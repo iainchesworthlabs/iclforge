@@ -236,7 +236,7 @@ configurations.all {
             "io.netty:netty-handler-proxy:4.2.20.Final",
             "io.netty:netty-resolver:4.2.20.Final",
             "io.netty:netty-transport:4.2.21.Final",
-            "io.netty:netty-transport-native-unix-common:4.2.19.Final",
+            "io.netty:netty-transport-native-unix-common:4.2.21.Final",
             // The protobuf-java and protobuf-kotlin pair stays matched: GHSA-735f-pc8j-v9w8.
             "com.google.protobuf:protobuf-java:4.36.2",
             "com.google.protobuf:protobuf-kotlin:4.36.2",
