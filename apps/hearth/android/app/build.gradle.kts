@@ -247,7 +247,7 @@ configurations.all {
             // GHSA-qp49-qgx5-5m26 and GHSA-c3fc-8qff-9hwx (bcprov) and GHSA-wg6q-6289-32hp (bcpkix).
             "org.bouncycastle:bcprov-jdk18on:1.87",
             "org.bouncycastle:bcpkix-jdk18on:1.86",
-            "org.bouncycastle:bcutil-jdk18on:1.86",
+            "org.bouncycastle:bcutil-jdk18on:1.87",
             // Guava in the lint tool and the unified test platform; build-time only, not in the APK.
             "com.google.guava:guava:33.8.0-jre"             // GHSA-xxph-c9ww-hj94
         )
