@@ -1852,7 +1852,7 @@ jobs:
       # wasm_decode_demo/ directory - the demo is a consumer of the package
       # (see docs/platforms/wasm.md), not a parallel implementation, so its
       # build output has to exist first.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
           cache: npm
@@ -1933,7 +1933,7 @@ jobs:
       # project drives the Embind API directly, checking the real encoded
       # byte count, QC verdict against a known signal, and round-trip
       # decode.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
           cache: npm
@@ -1978,7 +1978,7 @@ jobs:
           persist-credentials: false
           fetch-depth: ${{ inputs.fetch_depth }}
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
           cache: npm
@@ -2921,7 +2921,7 @@ jobs:
       # the one above stays as it is. The WASM demos' Playwright harness
       # (apps/demos/wasm/tests, device-ui.config.js's board project) comes into this
       # container with Node, which the IDF image does not carry.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: ${{ !cancelled() }}
         with:
           node-version: "24"
