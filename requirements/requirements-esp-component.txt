@@ -194,9 +194,9 @@ esp-pylib==1.1.5 \
     --hash=sha256:3006bc9562f9526957e09ee848817463c22fe10ccf8ea68b61553906cbc089e0 \
     --hash=sha256:be04824c2da8d0af3ae891f93d0e4059c14d5f2c3c828b19a1c12d916c6a4d74
     # via idf-component-manager
-idf-component-manager==3.1.2 \
-    --hash=sha256:424494493b47b61ea0f7666d3018a71deecb77f21186bc8b6761b0b6f98e8f90 \
-    --hash=sha256:75ad9e4452d1bf42bea0a77d72af679714e2bb147627d926cee114122b6e33a0
+idf-component-manager==3.1.3 \
+    --hash=sha256:4408a6efeeb3fe9e05853740ad0c3ab5f9649da0813cdea87e71ff59bed23334 \
+    --hash=sha256:999b10e518895ef87b959ad64f3abdce4131a3cfec2e820c7ec6ebf6ea3bbf4f
     # via -r requirements-esp-component.in
 idna==3.21 \
     --hash=sha256:13c8b14853c5c336eaab526f3390817e9c8fcd8fa175abdd1a7480a5c94f99cb \
