@@ -239,7 +239,7 @@ configurations.all {
             "io.netty:netty-transport-native-unix-common:4.2.21.Final",
             // The protobuf-java and protobuf-kotlin pair stays matched: GHSA-735f-pc8j-v9w8.
             "com.google.protobuf:protobuf-java:4.36.2",
-            "com.google.protobuf:protobuf-kotlin:4.36.2",
+            "com.google.protobuf:protobuf-kotlin:4.37.0",
             "commons-io:commons-io:2.22.0",                  // GHSA-78wr-2p64-hpwj
             "org.apache.commons:commons-lang3:3.22.0",       // GHSA-j288-q9x7-2f5v
             "org.apache.httpcomponents:httpclient:4.5.14",   // GHSA-7r82-7xv7-xcpj
