@@ -20,4 +20,4 @@ pillow==13.0.0
 # builds carrying dozens of disclosed CVEs (osv-scanner alerts, GHSA-mq44-7p77-q5h7 and friends).
 # Pinned here to versions aiosendspin's own constraint already permits, past every known advisory.
 aiohttp==3.14.5
-idna==3.21
+idna==3.22
