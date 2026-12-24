@@ -45,7 +45,7 @@ test('the page says what each output layout does with each stream', async ({ pag
     async function choose(layout) {
         await field.fill(layout);
         await page.getByRole('button', { name: 'Apply' }).click();
-        await expect(page.getByRole('status')).toHaveText(`Output layout ${layout} from the next play.`);
+        await expect(page.getByRole('status')).toHaveText(`Output layout ${layout} set.`);
     }
 
     await page.goto('./');

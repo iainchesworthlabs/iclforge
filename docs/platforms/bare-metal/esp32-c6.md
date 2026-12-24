@@ -169,7 +169,7 @@ These are the buffers of the Hearth sink for a 2.0 layout. All are in internal R
 
 | Buffer | Bytes |
 |---|---:|
-| Ring | 49,152 |
+| Ring | 65,536 |
 | Two chunk buffers | 9,824 |
 | Stack of the decode task | 24,576 |
 | Block buffers for 2 slots and 2 outputs | 8,192 |
@@ -178,15 +178,27 @@ These are the buffers of the Hearth sink for a 2.0 layout. All are in internal R
 
 The decoder uses the same memory for each frame. Thus the changes in the free heap during a play come from Wi-Fi and the network stack.
 
-**The block buffers have the size of the layout in use.** Before, they had the size of the largest layout (16 slots and 8 outputs), which is 34,816 bytes. The new size gives 26,624 bytes back for 2.0, and 23,552 for 2.1. There is no recorded measurement on a board with the new size. If there is no memory for a new layout, the board keeps the layout that it has.
+**The block buffers have the size of the layout in use.** Before, they had the size of the largest layout (16 slots and 8 outputs), which is 34,816 bytes. The new size gives 26,624 bytes back for 2.0, and 23,552 for 2.1. In 12 E-AC-3 plays each on a board (2026-12-24, with a ring of 49,152 bytes), the lowest free heap was 83.7 KB at 2.0 and 59.8 KB at 2.1. A change to 5.1 and back during a play left 51.6 KB. If there is no memory for a new layout, the board keeps the layout that it has.
 
 **A layout with more than two channels needs a larger DMA queue.** The line then sends TDM with 8 slots. With 16-bit slots, the queue is 49,152 bytes, which is 36,864 more than for 2.0. With the old block buffers and a 2.1 layout, the lowest free heap in 12 E-AC-3 plays was 5.8 KB, and the median was 23.7 KB. If the board has two speakers, set its layout to 2.0.
 
 ### PCM from a server
 
-If the board cannot decode a stream, Hearth sends PCM (`player@v1`). The player fills three quarters of its 48 KB ring. That is 36,864 bytes, or **192 ms** of 16-bit stereo. The same ring holds 1.65 s of AC-3 at 192 kbit/s. Thus a gap of more than 192 ms in the PCM stream is audible.
+If the board cannot decode a stream, Hearth sends PCM (`player@v1`). A server never has more unplayed audio with the board than the size of the ring. For the ring of 64 KB, that is 336 ms of 16-bit stereo from aiosendspin, which includes the 64 ms in the DMA queue. It is also 2.6 s of AC-3 at 192 kbit/s. If the link stops for longer, the listener hears a break.
 
-These results are from one afternoon at -60 dBm, with `hearth-testserver --pcm --tone` and a 15 s tone. The quality of the link changed from minute to minute:
+These are the breaks in 12 plays of 15 s from aiosendspin 14 for each build (2026-12-24, 2.0, ring of 48 KB, -53 to -63 dBm). The bench changed the build after each four plays:
+
+| Build | Plays with a break | Underruns | Audio left out |
+|---|---:|---:|---:|
+| Mailbox 6, window 5,760 (the defaults of lwIP) | 5 | 72 | 6.7 s |
+| Mailbox 32, window 5,760 | 5 | 7 | 13.4 s |
+| Mailbox 32, window 11,520 | 3 | 7 | 0.7 s |
+
+- With a mailbox of 6, a play could break 7 to 38 times. A full mailbox refuses a segment, and the server sends it again after about 250 ms.
+- The long breaks of 1 s and more came with pings of 0.4 to 1.7 s, so the link itself had stopped. No ring that fits can cover that.
+- The third build had no ping over 60 ms, and lost up to 0.37 s in one break. The ring is thus larger now. There is no recorded measurement with the ring of 64 KB.
+
+These older results are from one afternoon at -60 dBm, with `hearth-testserver --pcm --tone` and a 15 s tone. The quality of the link changed from minute to minute:
 
 | Test | Result |
 |---|---|
@@ -198,7 +210,7 @@ These results are from one afternoon at -60 dBm, with `hearth-testserver --pcm -
 | The CPU during a 320 ms gap | Idle for 70 to 90 ms of each 100 |
 | Ping from a wired PC to the ESP32 boards | 2 ms minimum, 8 to 18 ms mean, 35 to 90 ms maximum |
 
-**The cause is the link, not the CPU.** The player waits for the remaining part of a message. A larger window helps, but uses 22 KB of heap that the decoder needs. A larger ring does not fit.
+**The cause is the link, not the CPU.** The player waits for the remaining part of a message. At that time, a larger window and a larger ring did not fit beside the decoder.
 
 **The solution is a shorter chunk.** If the buffer of a sink holds less than one second, Hearth sends PCM in chunks of 10 ms or less.
 

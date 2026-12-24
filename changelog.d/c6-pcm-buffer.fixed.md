@@ -1,0 +1,1 @@
+**An ESP32-C6 sink has a larger buffer for uncompressed audio over Wi-Fi.** It holds about 336 ms of stereo in place of 250 ms, and the TCP mailbox and window are larger. Before, 5 of 12 plays of 15 s had a break on a test board. The full change has not been measured on a board.

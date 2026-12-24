@@ -42,7 +42,7 @@ test('landmarks, headings and a name for every control', async ({ page }) => {
     await expect(page.getByRole('radiogroup', { name: 'Common layouts' }).getByRole('radio')).toHaveCount(8);
     await expect(page.getByRole('textbox', { name: 'Output layout' })).toBeVisible();
     await expect(page.getByRole('textbox', { name: 'Output layout' })).toHaveAccessibleDescription(
-        /^The speakers this player drives, one per output slot: .+ It takes effect at the next play\. This sink has 2 slots\.$/,
+        /^The speakers this player drives, one per output slot: .+ It applies at once to a stream from a server, and at the next play to a stream that you start here\. This sink has 2 slots\.$/,
     );
     await expect(page.getByRole('button', { name: 'Show' })).toHaveAttribute('aria-controls', 'pass-input');
     await expect(page.locator('summary', { hasText: 'What an output layout does' })).toBeVisible();

@@ -158,7 +158,9 @@ class StandIn:
                     return
                 stand_in.layout = body
                 note = stand_in.layout_notes.get(body)
-                said = "ok; takes effect at the next play" + (f". Note: {note}" if note else "")
+                said = "ok; a server's stream takes it now, POST /play at the next play"
+                if note:
+                    said += f". Note: {note}"
                 self._send(200, (said + "\n").encode())
 
             def do_POST(self) -> None:
