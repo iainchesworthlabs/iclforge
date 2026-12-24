@@ -361,6 +361,7 @@ img.icl-card__icon { display: block; object-fit: cover; background: var(--app-pr
    tile link's ::after overlay and shrink the clickable area to that child (the heading only). */
 .icl-tile { isolation: isolate; }
 .icl-tile .icl-art { z-index: -1; }
+@media (max-width: 39.99rem) { .icl-tile .icl-art { top: auto; bottom: var(--icl-space-4); width: 4rem; } }
 .icl-hero--family > .icl-wrap { position: relative; }
 .icl-hero--family { position: relative; }
 .icl-hero--family .icl-art { top: 50%; bottom: auto; right: var(--icl-gutter); width: min(40%, 22rem); transform: translateY(-50%); opacity: 0.28; }
