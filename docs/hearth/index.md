@@ -86,7 +86,7 @@ is not played to, and the window decodes to the default output until it is.
 A network sink that another server holds, such as one Music Assistant holds, shows as in use by
 another server, with a **Take it back** button. From a paired ESP32 sink's settings page the app
 updates that sink's firmware. The engine and the Sendspin protocol are tested in CI, including
-against `hearth-testsink` and the aiosendspin 9.1.1 server library that Music Assistant uses;
+against `hearth-testsink` and the aiosendspin 14.0.0 server library that Music Assistant uses;
 Music Assistant itself has not been tested.
 
 ### Passthrough to a receiver

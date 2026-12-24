@@ -488,11 +488,8 @@ The card dims as the speakers do, and its dark screen names the song (*Playing -
 Davis*). What the store keeps is small and fixed (a title of 256 bytes, an artist or an album of 160,
 cut at a character and not in the middle of one), in strings that keep their capacity, so a server's
 update and the panel's five reads a second allocate nothing from the internal heap an AC-4 decoder
-leaves little of. Two servers say it differently, and the board reads each as it means it:
-the specification's object is the whole state, so what it leaves out is gone (and aiosendspin 10,
-which Music Assistant runs now, sends it so); aiosendspin 9.1.1's carried only what changed, a field it
-cleared given as `null`, so that a pause (a progress and nothing else) leaves the title alone and a track
-with no artist does not keep the last one's. A state stamped in the future (a scheduled change, which
+leaves little of. A server's metadata object is the whole state, so what it leaves out is gone, and a
+track with no artist does not keep the last one's. A state stamped in the future (a scheduled change, which
 aiosendspin can send up to 20 s ahead and Music Assistant does not) takes effect when it arrives.
 
 **Dark** is for a listener who wants no light at all while music plays. With it chosen, the backlight

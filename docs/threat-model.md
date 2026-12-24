@@ -439,7 +439,9 @@ move to wherever the packet says," never a compromised process.
 (`hearth-testsink` on a computer, or `hearth_sink` on an ESP32-S3, ESP32-C6 or ESP32-P4 board)
 accepts WebSocket connections on port 8928 and advertises `_sendspin._tcp`; Hearth's server
 listens on 8927, advertises `_sendspin-server._tcp`, and dials the players it finds. Anyone on the
-network can open a connection to either, and anyone can send them mDNS packets.
+network can open a connection to either, and anyone can send them mDNS packets. A sink refuses a
+WebSocket upgrade that carries an `Origin` header, so a web page in a browser on the network cannot
+open one: a Sendspin server sends no such header.
 
 **A peer without a key reaches the handshake and little more.** After the handshake's text
 frames, every message is sealed with Noise `KKpsk2` under a PSK both ends hold: a pairing
@@ -454,7 +456,7 @@ operator has approved. What such a peer can still do:
   code is accepted only in a five-minute window a gesture on the device opens, for at most five
   failures, and only on the connection that carried the window's first attempt.
 - **Show the server's operator a sentence.** A player's `client/pair-pending` message reaches the
-  operator as text from an unauthenticated device, cut to 800 bytes.
+  operator as text from an unauthenticated device, at most 200 bytes of it.
 - **Use connections, memory and time.** The server's listener takes 32 connections and the test
   sink's 4; a handshake, or a wait for the first activation, that stalls is closed after 30
   seconds; a message is refused at 4 MiB before anything is allocated for it; and a peer that
@@ -470,7 +472,7 @@ records as files in its state directory, readable and writable by their owner on
 file system supports it.
 
 **mDNS is unauthenticated.** A host on the network can advertise a service pointing at any
-address and port, and Hearth's server dials it every ten seconds while it is advertised. The
+address and port except a loopback or unspecified one, and Hearth's server dials it every ten seconds while it is advertised. The
 handshake fails unless that address holds a key the server accepts, but the connection attempt
 goes out. A browser remembers at most 64 instances and hosts, and reads packets of at most 9,000
 bytes.
