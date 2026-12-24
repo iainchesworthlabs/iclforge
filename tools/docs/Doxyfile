@@ -1,0 +1,55 @@
+# The API reference of the installed libraries. tools/docs/build_api_reference.py runs doxygen with
+# this file, and adds the version, the headers, the output directory and the filter.
+
+PROJECT_NAME           = "ICL Forge API"
+PROJECT_BRIEF          = "The installed C++ and C headers"
+GENERATE_LATEX         = NO
+GENERATE_HTML          = YES
+HTML_OUTPUT            = .
+HTML_COLORSTYLE        = AUTO_LIGHT
+GENERATE_TREEVIEW      = YES
+DISABLE_INDEX          = NO
+SEARCHENGINE           = YES
+TIMESTAMP              = NO
+
+RECURSIVE              = YES
+FILE_PATTERNS          = *.hpp *.h
+# A `detail` directory or namespace is covered by no promise (docs/library/api-stability.md).
+EXCLUDE_PATTERNS       = */detail/*
+EXCLUDE_SYMBOLS        = *::detail *::detail::* iclforge_c_detail*
+FULL_PATH_NAMES        = YES
+
+# The headers' comments are ordinary `//` ones. doxygen_comments.py makes them documentation.
+FILTER_SOURCE_FILES    = NO
+JAVADOC_AUTOBRIEF      = YES
+EXTRACT_ALL            = YES
+EXTRACT_PRIVATE        = NO
+HIDE_FRIEND_COMPOUNDS  = YES
+MARKDOWN_SUPPORT       = YES
+AUTOLINK_SUPPORT       = YES
+BUILTIN_STL_SUPPORT    = YES
+SORT_MEMBER_DOCS       = NO
+SOURCE_BROWSER         = NO
+VERBATIM_HEADERS       = NO
+HAVE_DOT               = NO
+CLASS_GRAPH            = TEXT
+WARN_IF_UNDOCUMENTED   = NO
+WARN_IF_DOC_ERROR      = YES
+QUIET                  = YES
+
+ENABLE_PREPROCESSING   = YES
+MACRO_EXPANSION        = YES
+EXPAND_ONLY_PREDEF     = YES
+SEARCH_INCLUDES        = NO
+PREDEFINED             = __cplusplus=202302L \
+                         ICLFORGE_AC3_EXPORT= \
+                         ICLFORGE_AC4_EXPORT= \
+                         ICLFORGE_ADM_EXPORT= \
+                         ICLFORGE_BASE_EXPORT= \
+                         ICLFORGE_CONTAINERS_EXPORT= \
+                         ICLFORGE_C_EXPORT= \
+                         ICLFORGE_DSP_EXPORT= \
+                         ICLFORGE_IAB_EXPORT= \
+                         ICLFORGE_OBJECTS_EXPORT= \
+                         ICLFORGE_RENDER_EXPORT= \
+                         ICLFORGE_TRUEHD_EXPORT=
