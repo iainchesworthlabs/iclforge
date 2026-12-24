@@ -8,15 +8,15 @@
 #   cmake --build build-preview
 #   build-preview/panel_preview <output directory>
 #
-# LVGL_DIR is a checkout of the lvgl 9.5 the firmware uses: the registry's copy that a P4 build of
+# LVGL_DIR is a checkout of the lvgl 9.6 the firmware uses: the registry's copy that a P4 build of
 # firmware/hearth-sink puts under managed_components/lvgl__lvgl. Not part of the project's own build,
 # and no CI job runs it: it is a developer's tool.
 cmake_minimum_required(VERSION 3.28)
 project(panel_preview LANGUAGES C CXX)
 
-set(LVGL_DIR "" CACHE PATH "lvgl 9.5 (managed_components/lvgl__lvgl of a P4 build)")
+set(LVGL_DIR "" CACHE PATH "lvgl 9.6 (managed_components/lvgl__lvgl of a P4 build)")
 if(NOT EXISTS "${LVGL_DIR}/lvgl.h")
-    message(FATAL_ERROR "set LVGL_DIR to an lvgl 9.5 checkout (no lvgl.h in '${LVGL_DIR}')")
+    message(FATAL_ERROR "set LVGL_DIR to an lvgl 9.6 checkout (no lvgl.h in '${LVGL_DIR}')")
 endif()
 
 set(HERE "${CMAKE_CURRENT_LIST_DIR}")

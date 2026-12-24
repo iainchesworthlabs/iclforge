@@ -147,8 +147,8 @@ lv_obj_t* make_scroller(const PrefsUi& ui, lv_obj_t* parent, int width) {
     lv_obj_t* const list = prefs_box(parent);
     lv_obj_set_width(list, width);
     lv_obj_set_flex_grow(list, 1);
-    lv_obj_add_flag(list, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_add_flag(list, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_scrollable(list, true);
+    lv_obj_set_clickable(list, true);
     lv_obj_set_scroll_dir(list, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(list, LV_SCROLLBAR_MODE_AUTO);
     lv_obj_set_style_bg_opa(list, LV_OPA_COVER, LV_PART_SCROLLBAR);
@@ -177,7 +177,7 @@ lv_obj_t* make_page_root(const PrefsUi& ui, const std::string& title, const std:
     lv_obj_set_pos(root, 0, 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(root, color(ui.c->bg), 0);
-    lv_obj_add_flag(root, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(root, true);
     lv_obj_set_flex_flow(root, LV_FLEX_FLOW_COLUMN);
 
     lv_obj_t* const bar = prefs_box(root);
@@ -264,7 +264,7 @@ void build_dialog() {
     lv_obj_set_pos(scrim, 0, 0);
     lv_obj_set_style_bg_opa(scrim, LV_OPA_80, 0);
     lv_obj_set_style_bg_color(scrim, color(ui.c->bg), 0);
-    lv_obj_add_flag(scrim, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(scrim, true);
     lv_obj_set_flex_flow(scrim, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(scrim, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
 
@@ -310,7 +310,7 @@ void build_dialog() {
             if (c.hold) {
                 // A held button carries its progress as a fill behind its label.
                 lv_obj_t* const button = prefs_box(buttons);
-                lv_obj_add_flag(button, LV_OBJ_FLAG_CLICKABLE);
+                lv_obj_set_clickable(button, true);
                 lv_obj_add_flag(button, kTouchTargetFlag);
                 lv_obj_set_size(button, w, m.row_target);
                 lv_obj_set_style_bg_opa(button, LV_OPA_COVER, 0);
@@ -336,7 +336,7 @@ void build_dialog() {
                                                      c.blocked ? ui.c->surface : ui.c->accent, c.blocked ? ui.c->faint : ui.c->bg);
                 if (c.blocked) {
                     prefs_style_button(accept, false, false);
-                    lv_obj_remove_flag(accept, LV_OBJ_FLAG_CLICKABLE);
+                    lv_obj_set_clickable(accept, false);
                 }
             }
         }
@@ -348,8 +348,8 @@ void build_dialog() {
     if (over > 0) {
         const int shorter = std::max(static_cast<int>(lv_obj_get_height(text)) - over, 2 * m.row_target);
         lv_obj_set_height(text, shorter);
-        lv_obj_add_flag(text, LV_OBJ_FLAG_SCROLLABLE);
-        lv_obj_add_flag(text, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_set_scrollable(text, true);
+        lv_obj_set_clickable(text, true);
         lv_obj_set_scroll_dir(text, LV_DIR_VER);
         lv_obj_set_scrollbar_mode(text, LV_SCROLLBAR_MODE_AUTO);
         lv_obj_set_style_bg_opa(text, LV_OPA_COVER, LV_PART_SCROLLBAR);

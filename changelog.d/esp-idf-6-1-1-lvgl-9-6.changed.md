@@ -1,0 +1,1 @@
+**The ESP32 images are built with ESP-IDF 6.1.1 and LVGL 9.6.1.** They were built with 6.1 and 9.5. The image for an ESP32-P4 with a screen draws the same screens; some lines of text break one word later.

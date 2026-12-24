@@ -483,8 +483,8 @@ Screen g;
 }
 
 void plain_box(lv_obj_t* object) {
-    lv_obj_remove_flag(object, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_remove_flag(object, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_scrollable(object, false);
+    lv_obj_set_clickable(object, false);
     lv_obj_set_style_bg_opa(object, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(object, 0, 0);
     lv_obj_set_style_outline_width(object, 0, 0);
@@ -624,7 +624,7 @@ void on_name_tap(lv_event_t* /*event*/) {
 lv_obj_t* make_button(lv_obj_t* parent, const char* text, int w, int h, Button which, bool accent) {
     lv_obj_t* const button = lv_obj_create(parent);
     plain_box(button);
-    lv_obj_add_flag(button, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(button, true);
     // A touch target: the preview tool holds every one of these to the fingertip size.
     lv_obj_add_flag(button, kTouchTargetFlag);
     lv_obj_set_size(button, w, h);
@@ -688,7 +688,7 @@ void build_sheet() {
     lv_obj_set_style_border_side(g.sheet, LV_BORDER_SIDE_TOP, 0);
     lv_obj_set_style_border_width(g.sheet, 2, 0);
     lv_obj_set_style_border_color(g.sheet, color(kAccent), 0);
-    lv_obj_add_flag(g.sheet, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(g.sheet, true);
 
     lv_obj_t* controls = sheet_row(g.sheet, "Lyric delay", content_w);
     make_button(controls, "-", m.target, m.target, Button::kDelayLess, false);
@@ -714,7 +714,7 @@ void build_sheet() {
     // At the bottom of the screen, over the footer: as tall as its rows.
     lv_obj_update_layout(g.sheet);
     lv_obj_set_pos(g.sheet, 0, g.height - lv_obj_get_height(g.sheet));
-    lv_obj_add_flag(g.sheet, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(g.sheet, true);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -729,13 +729,13 @@ void build_dim_cover() {
     lv_obj_set_pos(g.dim_cover, 0, 0);
     lv_obj_set_style_bg_opa(g.dim_cover, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(g.dim_cover, color(0x000000), 0);
-    lv_obj_add_flag(g.dim_cover, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(g.dim_cover, true);
     g.dim_text = make_label(g.dim_cover, "", g.small, kMuted);
     lv_obj_set_width(g.dim_text, g.width - 2 * g.m.margin);
     lv_obj_set_height(g.dim_text, lv_font_get_line_height(g.small.latin));
     lv_label_set_long_mode(g.dim_text, LV_LABEL_LONG_MODE_DOTS);
     lv_obj_set_pos(g.dim_text, g.m.margin, g.height - g.m.margin - lv_font_get_line_height(g.small.latin));
-    lv_obj_add_flag(g.dim_cover, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(g.dim_cover, true);
 }
 
 // The cover and the backlight for what the no-lyrics screen is doing: lit, dimmed (the speakers view, left
@@ -770,10 +770,10 @@ void set_dimmed(iclforge::nowview::Dim dim, bool waiting) {
             lv_label_set_text(g.dim_text, line.c_str());
         }
         lv_obj_set_style_bg_opa(g.dim_cover, clear ? LV_OPA_TRANSP : LV_OPA_COVER, 0);
-        lv_obj_remove_flag(g.dim_cover, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(g.dim_cover, false);
         g.backlight = off ? kBacklightOffPercent : kBacklightDimPercent;
     } else {
-        lv_obj_add_flag(g.dim_cover, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(g.dim_cover, true);
         g.backlight = kBacklightNormalPercent;
     }
     set_backlight(g.backlight);
@@ -840,12 +840,12 @@ void build_frame() {
     lv_label_set_long_mode(g.chip_name, LV_LABEL_LONG_MODE_CLIP);
     lv_obj_set_pos(g.chip_name, m.margin, label_y);
     if (name_w == 0) {
-        lv_obj_add_flag(g.chip_name, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(g.chip_name, true);
     }
     // The target of the three taps: the footer's whole height (a finger's, where the label is a line), from the edge
     // to the next thing, drawing nothing and moving nothing.
     lv_obj_t* const name_target = make_box(footer);
-    lv_obj_add_flag(name_target, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(name_target, true);
     lv_obj_set_size(name_target, std::min(340, std::max(room, 1)), m.footer);
     lv_obj_set_pos(name_target, 0, 0);
     lv_obj_add_event_cb(name_target, &on_name_tap, LV_EVENT_CLICKED, nullptr);
@@ -862,8 +862,8 @@ void build_frame() {
     lv_obj_set_width(g.chip_delay, delay_w + 4);
     lv_obj_set_pos(g.chip_delay, delay_x, label_y);
     if (!g.chips) {
-        lv_obj_add_flag(g.chip_line, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_flag(g.chip_delay, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(g.chip_line, true);
+        lv_obj_set_hidden(g.chip_delay, true);
     }
     // From the name to the buttons, less a gap each side.
     g.stream_x = wide ? 250 : m.margin + std::max(name_w, 0) + m.gap;
@@ -993,7 +993,7 @@ void build_words(lv_obj_t* flow, const LineText& line, bool rtl) {
         lv_obj_set_style_bg_opa(cell.underline, LV_OPA_COVER, 0);
         lv_obj_set_style_bg_color(cell.underline, color(kAccent), 0);
         lv_obj_align(cell.underline, LV_ALIGN_BOTTOM_LEFT, 0, 0);
-        lv_obj_add_flag(cell.underline, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(cell.underline, true);
         cell.fill_width = 0;
 
         g.words.push_back(cell);
@@ -1151,8 +1151,8 @@ void build_plain(int content_w) {
     lv_obj_t* const scroller = make_box(g.stage_box);
     lv_obj_set_size(scroller, content_w, lv_obj_get_height(g.stage_box) - 16);
     lv_obj_set_pos(scroller, g.m.margin, 8);
-    lv_obj_add_flag(scroller, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_add_flag(scroller, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_scrollable(scroller, true);
+    lv_obj_set_clickable(scroller, true);
     lv_obj_set_scrollbar_mode(scroller, LV_SCROLLBAR_MODE_OFF);
     // A line the fonts cannot draw is the one sentence, as it is elsewhere. The text being laid out is
     // as long as the file's, so it is built in LVGL's heap too.
@@ -1226,9 +1226,9 @@ void set_chrome_hidden(bool hidden) {
     g.chrome_hidden = hidden;
     for (lv_obj_t* const object : {g.footer, g.header_rule, g.progress, g.title, g.clock}) {
         if (hidden) {
-            lv_obj_add_flag(object, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(object, true);
         } else {
-            lv_obj_remove_flag(object, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(object, false);
         }
     }
     lv_obj_set_pos(g.stage_box, 0, hidden ? 0 : g.m.header);
@@ -1318,7 +1318,7 @@ void rebuild(const Signature& sig) {
     const std::int64_t started = time_us();
     clear_stage();
     if (g.chips) {
-        lv_obj_remove_flag(g.chip_delay, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(g.chip_delay, false);
     }
     const Stage& stage = g.snap.stage;
     const int content_w = g.width - 2 * g.m.margin;
@@ -1385,7 +1385,7 @@ void rebuild(const Signature& sig) {
     // The lyric delay does nothing for a song with no lyrics, and the speakers screen says so by not
     // showing it.
     if (g.np_active) {
-        lv_obj_add_flag(g.chip_delay, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(g.chip_delay, true);
     }
     if (std::strcmp(g.name, "plain") != 0) {
         place_rows(past, next, content_w);
@@ -1403,9 +1403,9 @@ void paint_word(WordCell& cell, int state, const Stage& stage) {
         cell.painted = state;
         lv_obj_set_style_text_color(cell.base, color(state == 1 ? kAccent : (state == 2 ? kText : kMuted)), 0);
         if (state == 2) {
-            lv_obj_remove_flag(cell.underline, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(cell.underline, false);
         } else {
-            lv_obj_add_flag(cell.underline, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(cell.underline, true);
             if (cell.fill_width != 0) {
                 cell.fill_width = 0;
                 lv_obj_set_width(cell.clip, 0);
@@ -1794,11 +1794,11 @@ bool screen_update() {
         g.sheet_visible = false;
     }
     if (g.sheet != nullptr) {
-        const bool hidden = lv_obj_has_flag(g.sheet, LV_OBJ_FLAG_HIDDEN);
+        const bool hidden = lv_obj_is_hidden(g.sheet);
         if (g.sheet_visible && hidden) {
-            lv_obj_remove_flag(g.sheet, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(g.sheet, false);
         } else if (!g.sheet_visible && !hidden) {
-            lv_obj_add_flag(g.sheet, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(g.sheet, true);
         }
     }
 

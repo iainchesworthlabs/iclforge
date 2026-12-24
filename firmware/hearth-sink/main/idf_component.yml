@@ -33,10 +33,9 @@ dependencies:
   # touch controller) or into a frame buffer with no panel behind it, for a board that has none.
   # Only the ESP32-P4 has the DSI host and the 2D engines, so no other target pulls them in. They
   # are compiled for every P4 image, and linked only where main/panel/lvgl is the panel the
-  # build picked (CONFIG_ICLFORGE_EXAMPLE_PANEL_*). 9.5 and not the newest:
-  # 9.6 has not been run on the panel.
+  # build picked (CONFIG_ICLFORGE_EXAMPLE_PANEL_*).
   lvgl/lvgl:
-    version: "~9.5.0"
+    version: "~9.6.1"
     rules:
       - if: "target in [esp32p4]"
   espressif/esp_lcd_ek79007:

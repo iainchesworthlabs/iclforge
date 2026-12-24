@@ -240,7 +240,7 @@ void on_target(lv_event_t* event) {
         case Op::kBack:
             g.want_close = true;
             if (g.root != nullptr) {
-                lv_obj_add_flag(g.root, LV_OBJ_FLAG_HIDDEN);
+                lv_obj_set_hidden(g.root, true);
             }
             break;
     }
@@ -399,7 +399,7 @@ void build_panel(const PrefsUi& ui, lv_obj_t* parent, int content_w) {
     g.applied = make_caption(who, "", ui.note, ui.c->muted);
     // Why the board refused the last thing asked of it, in the accent: a few lines, wrapped, for six seconds.
     g.status = prefs_paragraph(panel, "", ui.note, ui.c->accent, content_w);
-    lv_obj_add_flag(g.status, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(g.status, true);
 
     const int level_w = std::max(prefs_text_width(ui.body, "+11.5 dB"), prefs_text_width(ui.body, "-12 dB"));
     const int dist_w = std::max(prefs_text_width(ui.body, "9.95 m"), prefs_text_width(ui.body, "not set"));
@@ -492,7 +492,7 @@ void build_view() {
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(root, color(ui.c->bg), 0);
     // A tap on the sheet is the sheet's: it never reaches the one under it.
-    lv_obj_add_flag(root, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(root, true);
 
     // The bar at the top: the title and Back. A refusal is said in the page, where it can run to the lines it needs.
     lv_obj_t* const bar = prefs_box(root);
@@ -515,8 +515,8 @@ void build_view() {
     lv_obj_t* const list = prefs_box(root);
     lv_obj_set_size(list, m.width, body_h);
     lv_obj_set_pos(list, 0, m.bar);
-    lv_obj_add_flag(list, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_add_flag(list, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_scrollable(list, true);
+    lv_obj_set_clickable(list, true);
     lv_obj_set_scroll_dir(list, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(list, LV_SCROLLBAR_MODE_AUTO);
     lv_obj_set_style_bg_opa(list, LV_OPA_COVER, LV_PART_SCROLLBAR);
@@ -689,9 +689,9 @@ void paint() {
     const std::string notes = notes_text(*speaker);
     lv_label_set_text(g.notes, notes.c_str());
     if (notes.empty()) {
-        lv_obj_add_flag(g.notes, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(g.notes, true);
     } else {
-        lv_obj_remove_flag(g.notes, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(g.notes, false);
     }
 }
 
@@ -723,9 +723,9 @@ void refresh(std::uint32_t now) {
         g.status_shown = g.status_text;
         lv_label_set_text(g.status, g.status_text.c_str());
         if (g.status_text.empty()) {
-            lv_obj_add_flag(g.status, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(g.status, true);
         } else {
-            lv_obj_remove_flag(g.status, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(g.status, false);
         }
     }
 }
