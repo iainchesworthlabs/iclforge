@@ -347,7 +347,10 @@ class Suite(unittest.TestCase):
             self.assertEqual(path.stem, profile, path.name)
             self.assertIn(profile, self.suite["profiles"], path.name)
             rows = {row["id"]: row for row in self.suite["profiles"][profile]["plays"]}
-            self.assertEqual(set(record["plays"]), set(rows), path.name)
+            # A row marked `unrecorded` was added since the last recording: the next recording
+            # takes it in, and the mark goes.
+            recorded = {row_id for row_id, row in rows.items() if not row.get("unrecorded")}
+            self.assertEqual(set(record["plays"]), recorded, path.name)
             self.assertEqual(record["findings"], {}, path.name)
             self.assertRegex(record["profile_hash"], r"^[0-9a-f]{12}$", path.name)
             self.assertTrue(record["version"], path.name)

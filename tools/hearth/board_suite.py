@@ -920,8 +920,8 @@ def _judge(
         result.findings.append(f"the play did not finish: state {result.state}, why {result.why!r}")
         return
     if expected_slots is not None:
-        # The sink opened for this many slots: a TDM frame past two channels, which the board with
-        # no clock for it cannot open (the P4 below v3.0), shows as a play on fewer or none.
+        # The sink opened for this many slots: a sink that could not open the frame
+        # shows as a play on fewer or none.
         played_slots = (status.get("stream") or {}).get("slots")
         if played_slots != expected_slots:
             result.findings.append(
