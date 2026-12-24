@@ -76,6 +76,16 @@ Card {
     function refresh() {
         MicrophoneController.load(root.active ? root.itemPath : "", root.preferred);
     }
+    // Refreshed first: a click can come after the song changed and before the refresh that the
+    // change asked for, and the microphone and the take are of the song that plays now.
+    function turnOn() {
+        root.refresh();
+        MicrophoneController.start();
+    }
+    function record() {
+        root.refresh();
+        MicrophoneController.startRecording();
+    }
     onItemPathChanged: Qt.callLater(root.refresh)
     onPreferredChanged: Qt.callLater(root.refresh)
     onActiveChanged: {
@@ -213,7 +223,7 @@ Card {
             enabled: root.active
             text: root.on ? qsTr("Turn the microphone off") : qsTr("Turn the microphone on")
             primary: !root.on
-            onClicked: root.on ? MicrophoneController.stop() : MicrophoneController.start()
+            onClicked: root.on ? MicrophoneController.stop() : root.turnOn()
         }
         // The indicator: on screen whenever a microphone is open.
         RowLayout {
@@ -255,7 +265,7 @@ Card {
             //: A take is one recording of the singer's voice.
                 : qsTr("Record a take")
             onClicked: MicrophoneController.recording ? MicrophoneController.stopRecording()
-                                                      : MicrophoneController.startRecording()
+                                                      : root.record()
         }
         RowLayout {
             objectName: "microphoneRecordingIndicator"

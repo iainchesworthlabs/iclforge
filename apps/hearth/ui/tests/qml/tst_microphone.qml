@@ -410,10 +410,11 @@ TestCase {
         tryVerify(function() { return HearthController.playing && card.itemPath === song; }, 10000);
         compare(card.preferred, "v1");
         TestServices.scriptMicrophone(440, 0.2, 60);
-        verify(MicrophoneController.start(), "the scripted microphone would not turn on");
+        find(card, "microphoneToggle").clicked();
         try {
             tryCompare(MicrophoneController, "state", "on", 2000);
-            verify(MicrophoneController.startRecording(), "a take would not begin");
+            find(card, "microphoneRecord").clicked();
+            compare(MicrophoneController.recording, true, MicrophoneController.takeError);
             wait(600);
             MicrophoneController.stopRecording();
         } finally {
@@ -455,6 +456,43 @@ TestCase {
         tryCompare(MicrophoneController, "performanceStatus", "none", 10000);
         compare(find(card, "microphonePerformance").visible, false);
         MicrophoneController.deleteLastTake();
+    }
+
+    // The card tells the controller of a new song a turn of the event loop after the queue moves to
+    // it. A click that comes first still makes a take of the song that plays.
+    function test_a_take_begun_as_the_song_changes_is_of_that_song() {
+        // Into the suite's own folder, not the person's.
+        writeTakes(1);
+        const song = TestServices.writeAc3Stream("just begun.ac3", "karaoke-3/2");
+        verify(song.length > 0, "the song could not be written");
+        const card = createTemporaryObject(cardComponent, testCase,
+                                           { reproduction: "capable", vocals: "none" });
+        verify(card);
+        TestServices.scriptMicrophone(440, 0.2, 60);
+        let clicked = false;
+        const click = function() {
+            if (!clicked && card.itemPath === song) {
+                clicked = true;
+                find(card, "microphoneToggle").clicked();
+                find(card, "microphoneRecord").clicked();
+            }
+        };
+        card.itemPathChanged.connect(click);
+        HearthController.start();
+        HearthController.openAndPlay([song]);
+        tryVerify(function() { return clicked; }, 10000);
+        card.itemPathChanged.disconnect(click);
+        compare(MicrophoneController.recording, true, MicrophoneController.takeError);
+        tryVerify(function() { return MicrophoneController.takeSeconds > 0; }, 10000);
+        MicrophoneController.stop();
+        HearthController.stop();
+        HearthController.removeAt(0);
+
+        const take = MicrophoneController.lastTake.path;
+        const description = JSON.parse(TestServices.readTextFile(take.replace(/\.flac$/, ".take.json")));
+        compare(description.item.path, song);
+        compare(description.item.title, "just begun");
+        verify(MicrophoneController.deleteLastTake());
     }
 
     function test_the_page_shows_the_card() {

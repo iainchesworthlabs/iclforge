@@ -3029,369 +3029,369 @@
         <translation>אויס</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="121"/>
+        <location filename="../qml/MicrophoneCard.qml" line="131"/>
         <source>in tune</source>
         <translation>אין טאָן</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="123"/>
+        <location filename="../qml/MicrophoneCard.qml" line="133"/>
         <source>%1 cents sharp</source>
         <translation>%1 סענט צו הויך</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="123"/>
+        <location filename="../qml/MicrophoneCard.qml" line="133"/>
         <source>%1 cents flat</source>
         <translation>%1 סענט צו נידעריק</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="129"/>
+        <location filename="../qml/MicrophoneCard.qml" line="139"/>
         <source>You are about %1 ms behind the tune.</source>
         <translation>איר זענט אַן אומגעפֿער %1 ms הינטער דער מעלאָדיע.</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="130"/>
+        <location filename="../qml/MicrophoneCard.qml" line="140"/>
         <source>You are about %1 ms ahead of the tune.</source>
         <translation>איר זענט אַן אומגעפֿער %1 ms פֿאַר דער מעלאָדיע.</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="137"/>
+        <location filename="../qml/MicrophoneCard.qml" line="147"/>
         <source>Sing along and see how close your pitch is to the tune. The microphone is off until you turn it on, nothing is recorded, and nothing leaves this computer.</source>
         <translation>זינגט מיט און זעט ווי נאָענט אײַער טאָן־הייך איז צו דער מעלאָדיע. דער מיקראָפֿאָן איז אויס ביז איר שטעלט אים אָן, גאָרנישט ווערט אויפֿגענומען, און גאָרנישט פֿאַרלאָזט דעם דאָזיקן קאָמפּיוטער.</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="151"/>
+        <location filename="../qml/MicrophoneCard.qml" line="161"/>
         <source>Input</source>
         <translation>אַרײַנגאַנג</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="167"/>
+        <location filename="../qml/MicrophoneCard.qml" line="177"/>
         <source>The default input</source>
         <translation>דער דיפֿאָלט־אַרײַנגאַנג</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="170"/>
+        <location filename="../qml/MicrophoneCard.qml" line="180"/>
         <source>Microphone input</source>
         <translation>מיקראָפֿאָן־אַרײַנגאַנג</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="187"/>
+        <location filename="../qml/MicrophoneCard.qml" line="197"/>
         <source>Refresh</source>
         <translation>אויפֿפֿרישן</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="196"/>
+        <location filename="../qml/MicrophoneCard.qml" line="206"/>
         <source>I am wearing headphones</source>
         <translation>איך האָב קאָפּהערער אויף</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="197"/>
+        <location filename="../qml/MicrophoneCard.qml" line="207"/>
         <source>With open speakers, the microphone also hears the backing. Then the score can be almost perfect when you do not sing. Thus the score is visible only when you say that you use headphones.</source>
         <translation>דורך אָפֿענע הילכער הערט דער מיקראָפֿאָן די באַגלײטונג אַזוי ווי אײַך, און די אָפּשאַצונג קען אויסזען ווי כּמעט פּערפֿעקט אָן קיין זינגען. די אָפּשאַצונג ווערט געוויזן נאָר ווען איר זאָגט אַז איר האָט קאָפּהערער אויף.</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="214"/>
+        <location filename="../qml/MicrophoneCard.qml" line="224"/>
         <source>Turn the microphone off</source>
         <translation>שטעלט אויס דעם מיקראָפֿאָן</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="214"/>
+        <location filename="../qml/MicrophoneCard.qml" line="224"/>
         <source>Turn the microphone on</source>
         <translation>שטעלט אָן דעם מיקראָפֿאָן</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="233"/>
+        <location filename="../qml/MicrophoneCard.qml" line="243"/>
         <source>Microphone on</source>
         <translation>מיקראָפֿאָן אָן</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="254"/>
+        <location filename="../qml/MicrophoneCard.qml" line="264"/>
         <source>Stop recording</source>
         <translation>אָפּשטעלן דאָס אויפֿנעמען</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="256"/>
+        <location filename="../qml/MicrophoneCard.qml" line="266"/>
         <source>Record a take</source>
         <extracomment>A take is one recording of the singer&apos;s voice.</extracomment>
         <translation>אויפֿנעמען אַן אויפֿנאַמע</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="274"/>
+        <location filename="../qml/MicrophoneCard.qml" line="284"/>
         <source>Recording %1</source>
         <translation>אויפֿנעמען %1</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="298"/>
+        <location filename="../qml/MicrophoneCard.qml" line="308"/>
         <source>Takes go to</source>
         <extracomment>A take is one recording of the singer&apos;s voice. The folder that takes are saved in follows.</extracomment>
         <translation>אויפֿנאַמעס גייען אין</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="320"/>
+        <location filename="../qml/MicrophoneCard.qml" line="330"/>
         <source>Choose…</source>
         <translation>קלײַבן…</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="327"/>
+        <location filename="../qml/MicrophoneCard.qml" line="337"/>
         <source>Where takes are kept</source>
         <translation>וווּ אויפֿנאַמעס ווערן אָפּגעהיט</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="342"/>
+        <location filename="../qml/MicrophoneCard.qml" line="352"/>
         <source>Saved %1 (%2)</source>
         <translation>%1 אָפּגעהיט (%2)</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="362"/>
-        <location filename="../qml/MicrophoneCard.qml" line="433"/>
+        <location filename="../qml/MicrophoneCard.qml" line="372"/>
+        <location filename="../qml/MicrophoneCard.qml" line="443"/>
         <source>Save as a karaoke stream</source>
         <extracomment>Button: make a karaoke stream of the song with this take (the singer&apos;s voice) as its vocal.</extracomment>
         <translation>אָפּהיטן ווי אַ קאַראַאָקע־סטרים</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="369"/>
+        <location filename="../qml/MicrophoneCard.qml" line="379"/>
         <source>Show in folder</source>
         <translation>ווײַזן אין דער פּאַפּקע</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="376"/>
+        <location filename="../qml/MicrophoneCard.qml" line="386"/>
         <source>Delete this take</source>
         <translation>אויסמעקן די דאָזיקע אויפֿנאַמע</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="392"/>
+        <location filename="../qml/MicrophoneCard.qml" line="402"/>
         <source>Your takes</source>
         <translation>אײַערע אויפֿנאַמעס</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="441"/>
+        <location filename="../qml/MicrophoneCard.qml" line="451"/>
         <source>Delete</source>
         <translation>אויסמעקן</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="449"/>
+        <location filename="../qml/MicrophoneCard.qml" line="459"/>
         <source>Delete for good</source>
         <translation>אויסמעקן אויף תּמיד</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="458"/>
+        <location filename="../qml/MicrophoneCard.qml" line="468"/>
         <source>Keep</source>
         <extracomment>Button shown beside &quot;Delete for good&quot; once Delete is pressed: do not delete this take (a recording of the singer&apos;s voice), keep it.</extracomment>
         <translation>האַלטן</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="468"/>
+        <location filename="../qml/MicrophoneCard.qml" line="478"/>
         <source>and %1 more in the folder</source>
         <translation>און נאָך %1 אין דער פּאַפּקע</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="486"/>
+        <location filename="../qml/MicrophoneCard.qml" line="496"/>
         <source>Making the karaoke stream: %1%</source>
         <translation>מען מאַכט דעם קאַראַאָקע־סטרים: %1%</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="488"/>
+        <location filename="../qml/MicrophoneCard.qml" line="498"/>
         <source>Saved the karaoke stream %1</source>
         <translation>דער קאַראַאָקע־סטרים %1 איז אָפּגעהיט</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="497"/>
+        <location filename="../qml/MicrophoneCard.qml" line="507"/>
         <source>Cancel</source>
         <translation>אָפּזאָגן</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="497"/>
+        <location filename="../qml/MicrophoneCard.qml" line="507"/>
         <source>Play it</source>
         <translation>שפּילט אים</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="510"/>
+        <location filename="../qml/MicrophoneCard.qml" line="520"/>
         <source>A take is your voice alone, not the backing: a lossless file with a small description beside it saying where in the song it began. Through speakers the backing is in it too.</source>
         <translation>אַן אויפֿנאַמע איז אײַער קול אַליין, אָן דער באַגלײטונג: אַ טעקע אָן פֿאַרלוסט מיט אַ קלײנער באַשרײַבונג לעבן איר וואָס זאָגט וווּ אין דעם ליד זי האָט זיך אָנגעהויבן. דורך הילכער איז די באַגלײטונג אויך דאָרט.</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="536"/>
+        <location filename="../qml/MicrophoneCard.qml" line="546"/>
         <source>Level</source>
         <translation>ניוואָ</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="560"/>
+        <location filename="../qml/MicrophoneCard.qml" line="570"/>
         <source>Microphone level</source>
         <translation>מיקראָפֿאָן־ניוואָ</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="566"/>
+        <location filename="../qml/MicrophoneCard.qml" line="576"/>
         <source>Too loud</source>
         <translation>צו הויך</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="577"/>
+        <location filename="../qml/MicrophoneCard.qml" line="587"/>
         <source>No sound from the microphone. Make sure that it is not muted, and that the input is correct.</source>
         <translation>קיין קלאַנג פֿון דעם מיקראָפֿאָן. אפֿשר איז ער אָפּגעשטילט, אָדער דער פֿאַלשער אַרײַנגאַנג איז אויסגעקליבן.</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="589"/>
+        <location filename="../qml/MicrophoneCard.qml" line="599"/>
         <source>Scored against %1.</source>
         <translation>אָפּגעשאַצט קעגן %1.</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="592"/>
+        <location filename="../qml/MicrophoneCard.qml" line="602"/>
         <source>No melody to score against: %1</source>
         <translation>קיין מעלאָדיע צו אָפּשאַצן קעגן: %1</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="606"/>
+        <location filename="../qml/MicrophoneCard.qml" line="616"/>
         <source>Listening…</source>
         <translation>הערט צו…</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="609"/>
+        <location filename="../qml/MicrophoneCard.qml" line="619"/>
         <source>%1 · %2 Hz</source>
         <translation>%1 · %2 Hz</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="611"/>
+        <location filename="../qml/MicrophoneCard.qml" line="621"/>
         <source>%1 · %2</source>
         <translation>%1 · %2</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="639"/>
+        <location filename="../qml/MicrophoneCard.qml" line="649"/>
         <source>To see a score, say that you use headphones.</source>
         <translation>זאָגט אַז איר האָט קאָפּהערער אויף כּדי צו זען אַן אָפּשאַצונג.</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="642"/>
+        <location filename="../qml/MicrophoneCard.qml" line="652"/>
         <source>Sing a few notes to get a score.</source>
         <translation>זינגט עטלעכע טענער כּדי צו באַקומען אַן אָפּשאַצונג.</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="645"/>
+        <location filename="../qml/MicrophoneCard.qml" line="655"/>
         <source>Pitch score so far: %1 %</source>
         <translation>טאָן־הייך־אָפּשאַצונג ביז איצט: %1 %</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="656"/>
+        <location filename="../qml/MicrophoneCard.qml" line="666"/>
         <source>It counts how much of the tune&apos;s time your pitch was within %1 cents of it, in any octave. It hears pitch only, not timing, words or feeling.</source>
         <translation>זי ציילט וויפֿל פֿון דער צײַט פֿון דער מעלאָדיע אײַער טאָן־הייך איז געווען אין %1 סענט דערפֿון, אין יעדער אָקטאַווע. זי הערט נאָר טאָן־הייך, נישט טעמפּאָ, ווערטער אָדער געפֿיל.</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="671"/>
+        <location filename="../qml/MicrophoneCard.qml" line="681"/>
         <source>How close counts</source>
         <translation>ווי נאָענט עס ציילט</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="683"/>
+        <location filename="../qml/MicrophoneCard.qml" line="693"/>
         <source>Close: within half a semitone (50 cents)</source>
         <translation>ענג: אין אַ פֿערטל־טאָן (50 סענט)</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="684"/>
+        <location filename="../qml/MicrophoneCard.qml" line="694"/>
         <source>A semitone (100 cents)</source>
         <translation>אַ האַלב־טאָן (100 סענט)</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="685"/>
+        <location filename="../qml/MicrophoneCard.qml" line="695"/>
         <source>Loose: within a whole tone (200 cents)</source>
         <translation>ברייט: אין אַ גאַנצן טאָן (200 סענט)</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="689"/>
+        <location filename="../qml/MicrophoneCard.qml" line="699"/>
         <source>How close your pitch must be to the tune to count</source>
         <translation>ווי נאָענט אײַער טאָן־הייך מוז זײַן צו דער מעלאָדיע כּדי צו ציילן</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="706"/>
+        <location filename="../qml/MicrophoneCard.qml" line="716"/>
         <source>Score against my key</source>
         <extracomment>The key is the song&apos;s musical key (its tonality), not a cryptographic key.</extracomment>
         <translation>אָפּשאַצן לויט מײַן טאָנאַרט</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="707"/>
+        <location filename="../qml/MicrophoneCard.qml" line="717"/>
         <source>If you sing all the song a little sharp or flat, this scores the shape of your melody. Hearth finds your key from your first notes and corrects for it. It is off each time Hearth starts, and the card shows when it is on.</source>
         <translation>אויב איר זינגט דעם גאַנצן ליד אַ ביסל העכער אָדער נידעריקער פֿון דער מעלאָדיע, משפּטט אַנשטאָט דעם די פֿאָרעם פֿון אײַער מעלאָדיע: אײַער אײגענער טאָנאַרט ווערט גענומען פֿון אײַערע ערשטע געזונגענע טענער און אײַנגערעכנט. ער איז אויס יעדעס מאָל ווען Hearth הייבט זיך אָן, און די קאַרטע זאָגט ווען ער ווערט גענוצט.</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="719"/>
+        <location filename="../qml/MicrophoneCard.qml" line="729"/>
         <source>Waiting for a few sung notes to find your key.</source>
         <extracomment>The key is the singer&apos;s musical key (tonality), not a cryptographic key.</extracomment>
         <translation>וואַרט אויף עטלעכע געזונגענע טענער כּדי צו געפֿינען אײַער טאָנאַרט.</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="720"/>
+        <location filename="../qml/MicrophoneCard.qml" line="730"/>
         <source>The score uses your key. You are about %1 cents %2 the tune, and the score corrects for that.</source>
         <translation>אָפּגעשאַצט לויט אײַער טאָנאַרט: איר זענט אַן אומגעפֿער %1 סענט %2 דעם טאָנאַרט פֿון דער מעלאָדיע, און דאָס ווערט אײַנגערעכנט.</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="724"/>
-        <location filename="../qml/MicrophoneCard.qml" line="784"/>
+        <location filename="../qml/MicrophoneCard.qml" line="734"/>
+        <location filename="../qml/MicrophoneCard.qml" line="794"/>
         <source>sharp of</source>
         <extracomment>&apos;sharp of&apos; and &apos;flat of&apos; fill %2 of &quot;you are about %1 cents %2 the tune&apos;s&quot;: higher than, lower than. Fragments, not sentences.</extracomment>
         <translation>העכער ווי</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="724"/>
-        <location filename="../qml/MicrophoneCard.qml" line="784"/>
+        <location filename="../qml/MicrophoneCard.qml" line="734"/>
+        <location filename="../qml/MicrophoneCard.qml" line="794"/>
         <source>flat of</source>
         <translation>נידעריקער ווי</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="777"/>
+        <location filename="../qml/MicrophoneCard.qml" line="787"/>
         <source>Compared with %1, within %2 cents, in any octave%3. Lines the tune has no notes in were not scored. It is shown here and kept nowhere.</source>
         <translation>פֿאַרגליכן מיט %1, אין %2 סענט, אין יעדער אָקטאַווע%3. שורות אין וועלכע די מעלאָדיע האָט קיין טענער ניט זענען נישט אָפּגעשאַצט געוואָרן. עס ווערט געוויזן דאָ און ווערט נישט געהיט קיין ערגעץ.</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="782"/>
+        <location filename="../qml/MicrophoneCard.qml" line="792"/>
         <source>, against your own key (about %1 cents %2 the tune&apos;s)</source>
         <translation>, לויט אײַער אײגענעם טאָנאַרט (אַן אומגעפֿער %1 סענט %2 דעם טאָנאַרט פֿון דער מעלאָדיע)</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="741"/>
+        <location filename="../qml/MicrophoneCard.qml" line="751"/>
         <source>Last performance</source>
         <translation>לעצטער אויפֿטריט</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="750"/>
+        <location filename="../qml/MicrophoneCard.qml" line="760"/>
         <source>Pitch score: %1 %</source>
         <translation>טאָן־הייך־אָפּשאַצונג: %1 %</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="759"/>
+        <location filename="../qml/MicrophoneCard.qml" line="769"/>
         <source>You sang for %1 % of the tune&apos;s voiced time.</source>
         <translation>איר האָט געזונגען במשך פֿון %1 % פֿון דער קול־צײַט פֿון דער מעלאָדיע.</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="762"/>
+        <location filename="../qml/MicrophoneCard.qml" line="772"/>
         <source>On average you were %1.</source>
         <translation>אין דורכשניט זענט איר געווען %1.</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="801"/>
+        <location filename="../qml/MicrophoneCard.qml" line="811"/>
         <source>Microphone delay</source>
         <translation>מיקראָפֿאָן־פֿאַרשפּעטונג</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="822"/>
+        <location filename="../qml/MicrophoneCard.qml" line="832"/>
         <source>Microphone delay, milliseconds</source>
         <translation>מיקראָפֿאָן־פֿאַרשפּעטונג, מיליסעקונדעס</translation>
     </message>
     <message>
         <location filename="../qml/MicrophoneCard.qml" line="65"/>
-        <location filename="../qml/MicrophoneCard.qml" line="832"/>
-        <location filename="../qml/MicrophoneCard.qml" line="878"/>
+        <location filename="../qml/MicrophoneCard.qml" line="842"/>
+        <location filename="../qml/MicrophoneCard.qml" line="888"/>
         <source>%1 ms</source>
         <translation>%1 ms</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="847"/>
+        <location filename="../qml/MicrophoneCard.qml" line="857"/>
         <source>Move your timing</source>
         <translation>פֿאַרשיבט אײַער טײַמינג</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="868"/>
+        <location filename="../qml/MicrophoneCard.qml" line="878"/>
         <source>Move your timing, milliseconds</source>
         <translation>פֿאַרשיבט אײַער טײַמינג, מיליסעקונדעס</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="889"/>
+        <location filename="../qml/MicrophoneCard.qml" line="899"/>
         <source>A microphone&apos;s sound reaches the program a little after it was sung, and some take a tenth of a second or more. If you are told you are behind the tune when you are not, raise the delay.</source>
         <translation>דער קלאַנג פֿון אַ מיקראָפֿאָן דערגרייכט דאָס פּראָגראַם אַ ביסל נאָך דעם ווי עס איז געזונגען געוואָרן, און עטלעכע נעמען אַ צענטל סעקונדע אָדער מער. אויב מען זאָגט אײַך אַז איר זענט הינטער דער מעלאָדיע ווען איר זענט נישט, הייבט די פֿאַרשפּעטונג.</translation>
     </message>
