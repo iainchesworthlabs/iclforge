@@ -185,21 +185,32 @@ function(iclforge_add_library name)
         set(export_target ${shared})
         set_target_properties(${shared} PROPERTIES DEFINE_SYMBOL "${ARG_EXPORT_BASE}_BUILDING_SHARED")
     endif()
+    # Deprecation promises a grace period, which starts with the interface freeze.
+    set(no_deprecated DEFINE_NO_DEPRECATED)
+    if(PROJECT_VERSION_MAJOR GREATER 0)
+        set(no_deprecated "")
+    endif()
     generate_export_header(${export_target}
         BASE_NAME ${ARG_EXPORT_BASE}
         ${custom}
         EXPORT_MACRO_NAME ${ARG_EXPORT_BASE}_EXPORT
         EXPORT_FILE_NAME "${CMAKE_CURRENT_BINARY_DIR}/generated/${ARG_EXPORT_HEADER}"
-        DEFINE_NO_DEPRECATED
+        ${no_deprecated}
         STATIC_DEFINE ${ARG_EXPORT_BASE}_STATIC_DEFINE)
     target_compile_definitions(${objects} PRIVATE ${ARG_EXPORT_BASE}_BUILDING_SHARED)
     target_compile_definitions(${static} PUBLIC ${ARG_EXPORT_BASE}_STATIC_DEFINE)
 
     # Pre-1.0 there is no ABI promise between two releases, so the SONAME is the full version.
+    # From 1.0.0 it is the major version: one a program was linked with serves it until the next
+    # major release (docs/library/api-stability.md).
     if(NOT minimal)
+        set(soversion "${PROJECT_VERSION}")
+        if(PROJECT_VERSION_MAJOR GREATER 0)
+            set(soversion "${PROJECT_VERSION_MAJOR}")
+        endif()
         set_target_properties(${shared} PROPERTIES
             VERSION "${PROJECT_VERSION}"
-            SOVERSION "${PROJECT_VERSION}"
+            SOVERSION "${soversion}"
             OUTPUT_NAME "iclforge_${stem}"
             EXPORT_NAME "${stem}_shared")
         # A shared library needs the ones it links (ac4 needs base) from the directory it is in,

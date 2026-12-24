@@ -77,9 +77,11 @@ stream DEE has not been asked for cannot be made after that date.
 [`docs/library/api-stability.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/library/api-stability.md);
 C version macros; release criteria written.
 
-**Not done (deferred to the v1.0.0 cut):** flip `SOVERSION` to the major component; introduce
-`inline namespace v1`; make the ABI gate **required** (today advisory — see `_ci-core.yml`
-`ABI_ENFORCE`).
+**Prepared:** `SOVERSION` and the deprecation macros follow the major version, and
+`tools/release/freeze_abi.py` adds `inline namespace v1`, renames the symbol allowlists and makes
+the ABI gate required, in one run.
+
+**Not done (deferred to the v1.0.0 cut):** run that script, and rename the `libiclforge0` packages.
 
 ### Library — TrueHD module (was IM5, Partial)
 
@@ -121,7 +123,8 @@ yet.
 | Backend | State |
 |---|---|
 | Linux / ALSA passthrough | **Confirmed** on Raspberry Pi → AVR |
-| Linux / PipeWire | **Confirmed** on Pi; Crucible live path verified |
+| Linux / PipeWire | **Confirmed** on Pi; Crucible live path verified. The tap that follows an application across its streams has run against PipeWire 1.0.5 with software devices, not on the Pi |
+| Linux / ALSA device events | **Not verified** with a real card; tested with a stand-in for `/dev/snd` |
 | Windows / WASAPI exclusive | **Confirmed** on Onkyo TX-RZ740 |
 | macOS / CoreAudio tap and desktop apps | **Not verified** on real Mac hardware |
 | Pi 5; second Android TV | **Outstanding** |

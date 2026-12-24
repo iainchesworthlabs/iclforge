@@ -100,10 +100,9 @@ anything to deprecate *from*. The policy going forward:
 - **Before `v1.0.0`:** `DEFINE_NO_DEPRECATED` stays. A pre-1.0 break is just a break, documented
   in `CHANGELOG.md` like any other change — a deprecation cycle promises a grace period this
   project isn't promising yet.
-- **At and after `v1.0.0`:** drop `DEFINE_NO_DEPRECATED` from every `generate_export_header()`
-  call (ten libraries — `base`, `dsp`, `objects`, `render`, `containers`, `ac3`, `capi`, `adm`,
-  `iab` and `ac4`;
-  `iclforge::ac3_minimal` has no `SOVERSION` promise to protect and can keep it).
+- **At and after `v1.0.0`:** `cmake/IclforgeLibrary.cmake` stops passing `DEFINE_NO_DEPRECATED`
+  when the major version is above 0. The minimal profile has no `SOVERSION` promise to protect
+  and keeps it.
   A symbol scheduled for removal gets `ICLFORGE_DEPRECATED` (or its module's equivalent) in the
   same minor release its replacement ships, stays for at least one further minor release, and is
   only removed in a major release. No symbol needs this yet, so no macro use is being added by
@@ -111,38 +110,48 @@ anything to deprecate *from*. The policy going forward:
 
 ## SOVERSION
 
-**Deferred**, not decided against. `libs/ac3/CMakeLists.txt` (and the other twelve libraries)
-pin `SOVERSION` to the full `PROJECT_VERSION` today, with the comment already explaining why:
-pre-1.0, no ABI-compatibility promise holds across any two releases, so there is no meaningful
-"compatible" range narrower than an exact match. Flipping every library's `SOVERSION` to just the
-major component (`SOVERSION "${PROJECT_VERSION_MAJOR}"`) is the literal moment this project starts
-promising that a `libiclforge_ac3.so.1` built at `1.3.0` loads fine against a binary linked at
-`1.0.0` — that promise should ship *with* `v1.0.0`, once the ABI gate (already merged and
-running `abidiff` + `check_abi_symbols.py` advisory on every build) is promoted from advisory to
-required. Flipping the version scheme first and promoting the gate later would let a real ABI
-break through in the gap between the two; the gate's own promotion switch (flip one
-`ABI_ENFORCE` from `'false'` to `'true'`) is designed to be the last step specifically so this
-can't happen. Until then, the sequencing is:
+The `SOVERSION` follows the version. While the major version is 0, it is the full version, because
+no two `0.x` releases promise to work with each other. From `v1.0.0` it is the major version, so a
+program linked with `1.0.0` loads the `libiclforge_ac3.so.1` of `1.3.0`. `cmake/IclforgeLibrary.cmake`
+has the rule for every library, and nobody has to change it for the release.
 
-1. This page and its Public/Internal/Diagnostic split are in place.
-2. The `v1.0.0` release candidate is cut against the Public tier only, mechanically checked by
-   promoting the `abi-gate` job to required.
-3. `SOVERSION` flips to major-only in the same PR that flips `abi-gate`'s `ABI_ENFORCE` to
-   `'true'`, so both changes are reviewed and tagged together.
+That promise needs the ABI gate to be required, not advisory. If the version changed first and the
+gate later, a real ABI break could get through between the two. The next section has the one step
+that does both.
 
-## Inline namespace for future ABI tagging
+## Inline namespace for ABI tagging
 
-**Deferred, deliberately not introduced now.** An inline namespace (`namespace iclforge::ac3 {
-inline namespace v1 { ... } }`) is the standard way to let two ABI-incompatible major versions of a
-library coexist in one process without a linker collision — ELF/COFF spell the versioned symbol
-as `iclforge::ac3::v1::FrameEncoder`, and a consumer's ordinary `iclforge::ac3::FrameEncoder` resolves through the
-`inline` transparently. Introducing it now, before there is a `v1` to distinguish from anything,
-would touch every symbol in the tree for a distinction that does not exist yet and cannot be
-tested (there is no `iclforge::ac3::v2` to link against it). The plan is to introduce `inline namespace v1`
-in the same release that ships `SOVERSION` major-only — the two changes protect the same promise
-(two versions, once compatibility is real, must be distinguishable both at the linker level and
-at the C++ symbol level) and share the same "not yet meaningful" argument for staying out of
-`v1.0.0`'s prerequisites.
+From `v1.0.0`, every symbol is in `inline namespace v1`: the class is `iclforge::v1::ac3::FrameEncoder`
+in the binary, and source code continues to write `iclforge::ac3::FrameEncoder`. Two major versions
+of a library can then be in one process without a collision.
+
+The tree does not have the namespace before the release. It changes the name of every exported
+C++ symbol, and there is no `v1` to tell apart from anything until then.
+
+`tools/release/freeze_abi.py` makes the change. It does these things in one run:
+
+1. It puts every `namespace iclforge` block in the inline namespace. This includes the programs,
+   the firmware and the generators, because a block that is missed makes the name ambiguous.
+2. It changes the mangled names that build files and scripts contain.
+3. It changes the exported-symbol allowlists in `tools/ci/abi-allowlist/`.
+4. It sets `ABI_ENFORCE` to `'true'` in `_ci-core.yml`, which makes the ABI gate required.
+
+Run it without options to see what it would change, and with `--apply` in the pull request that
+prepares `v1.0.0`. The runtime package name (`libiclforge0`, in `cmake/Packaging.cmake` and
+`notices/forge/notices.cmake`) must change to `libiclforge1` in the same pull request. The script
+does not change it.
+
+The change was tried on 2026-12-24 on a copy of the source, with version `1.0.0`, shared libraries
+and Clang 22 on Linux x64. The codec libraries, the C API, the `forge` program, the examples and
+their tests built, and all 4,355 tests of that build passed. Each library had the `SONAME` ending
+`.so.1`, and no exported `iclforge` symbol was outside `v1`. These parts were not built with the
+change: Hearth, Crucible, the Qt programs, the ADM module, the Python package, the Windows, macOS and
+Android files, and the firmware.
+
+The trial also found that six of the ten allowlists are out of date. The change does not cause
+this: for example, `libiclforge_ac3.so.txt` lists `build_codec_config_box`, which the source no longer
+has. Regenerate them with `tools/ci/check_abi_symbols.py --update` from the CI build before the gate
+becomes required.
 
 ## C API compile-time version
 
@@ -204,8 +213,9 @@ settled `iclforge::adm`'s reader actually is.
 1. Every header above is tagged Public, Internal, Diagnostic or Experimental, and nothing new has
    been added to `ac3/` without that decision being made at merge time (a review checklist item,
    not a CI gate — there's no mechanical way to detect "this header needs a tier").
-2. The `abi-gate` job is required, not advisory, and `SOVERSION`/the inline namespace have flipped
-   together (see [SOVERSION](#soversion)).
+2. The `abi-gate` job is required, not advisory, and the inline namespace is in place, both by
+   `tools/release/freeze_abi.py` (see
+   [Inline namespace for ABI tagging](#inline-namespace-for-abi-tagging)).
 3. `CHANGELOG.md`'s `## [Unreleased]` → the release's own `### Known gaps` section contains
    nothing that reads as "the API isn't finished" — a platform-verification gap (exclusive-mode
    WASAPI/PipeWire/CoreAudio passthrough against real hardware, say) is an acceptable Known gap
