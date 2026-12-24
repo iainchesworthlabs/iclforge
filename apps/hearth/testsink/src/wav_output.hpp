@@ -18,7 +18,8 @@
 // in the output directory, with a play-time log beside it. The log's lines are
 // `local_time_us,first_frame,frames` for each chunk, and `clear,<frames>` where stream/clear
 // dropped what was buffered, so a group's alignment reads straight off two sinks' logs.
-// With no directory it decodes and counts.
+// A write to the WAV file that takes a second or more adds `first_frame,milliseconds` to a
+// `.slow.csv` file, which exists only then. With no directory it decodes and counts.
 //
 // Not thread-safe: the sink calls it from the session's callbacks, under the session's lock.
 
