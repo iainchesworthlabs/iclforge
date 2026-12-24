@@ -185,7 +185,7 @@ Played play_item(const std::vector<std::byte>& bytes, const iclforge::render::Ou
 
 // iclforge::ac4::Decoder's own decode() of `bytes` with `config`, each channel on the
 // slot of `layout` at its speaker's location, and a frame that waits for an
-// I-frame as silence of its length. A presentation with objects renders them the same way
+// I-frame as silence of its length, without the decoder's delay. A presentation with objects renders them the same way
 // place_ac4_frame() (stream_decoder.cpp)
 // does - through Ac4ObjectRenderer, at config.output.downmix - so this stays a
 // meaningful, independently-computed check of what the engine now does with
@@ -199,18 +199,7 @@ std::vector<std::vector<float>> reference(const std::vector<std::byte>& bytes,
     iclforge::ac4::Decoder decoder(config);
     std::optional<iclforge::apps::Ac4ObjectRenderer> objects;
     std::vector<std::vector<float>> rendered;
-    for (std::size_t i = 0; i < units->frames.size(); ++i) {
-        const auto decoded = decoder.decode(iclforge::hearth::raw_frame_of(units->frames[i]));
-        INFO("frame " << i << ": " << decoder.refusal_reason());
-        REQUIRE(decoded.has_value());
-        if (!decoded->has_value()) {
-            for (std::vector<float>& slot : out) {
-                slot.insert(slot.end(), units->samples[i], 0.0F);
-            }
-            continue;
-        }
-        const iclforge::ac4::DecodedFrame& frame = **decoded;
-        CHECK(frame.samples == units->samples[i]);
+    const auto place = [&](const iclforge::ac4::DecodedFrame& frame) {
         const std::size_t start = out.front().size();
         for (std::vector<float>& slot : out) {
             slot.resize(start + frame.samples, 0.0F);
@@ -230,7 +219,7 @@ std::vector<std::vector<float>> reference(const std::vector<std::byte>& bytes,
                           out[static_cast<std::size_t>(slot)].begin() +
                               static_cast<std::ptrdiff_t>(start));
             }
-            continue;
+            return;
         }
         for (std::size_t c = 0; c < frame.channels.size(); ++c) {
             const iclforge::ac3::eac3::chanmap::Layout bed = iclforge::hearth::ac4_bed(
@@ -240,6 +229,39 @@ std::vector<std::vector<float>> reference(const std::vector<std::byte>& bytes,
             std::copy(
                 frame.channels[c].begin(), frame.channels[c].end(),
                 out[static_cast<std::size_t>(slot)].begin() + static_cast<std::ptrdiff_t>(start));
+        }
+    };
+    // Where the decoder's first output starts, after any silence of frames that waited.
+    std::optional<std::size_t> first;
+    for (std::size_t i = 0; i < units->frames.size(); ++i) {
+        const auto decoded = decoder.decode(iclforge::hearth::raw_frame_of(units->frames[i]));
+        INFO("frame " << i << ": " << decoder.refusal_reason());
+        REQUIRE(decoded.has_value());
+        if (!decoded->has_value()) {
+            for (std::vector<float>& slot : out) {
+                slot.insert(slot.end(), units->samples[i], 0.0F);
+            }
+            continue;
+        }
+        const iclforge::ac4::DecodedFrame& frame = **decoded;
+        CHECK(frame.samples == units->samples[i]);
+        first = first.value_or(out.front().size());
+        place(frame);
+    }
+    // The item is as long as its units: the decoder's delay comes off the front, and what it holds
+    // back at the end follows.
+    if (first) {
+        const auto latency = static_cast<std::size_t>(decoder.latency_samples());
+        const std::size_t length = out.front().size();
+        while (out.front().size() < length + latency) {
+            const std::optional<iclforge::ac4::DecodedFrame> tail = decoder.drain();
+            REQUIRE(tail.has_value());
+            place(*tail);
+        }
+        for (std::vector<float>& slot : out) {
+            const auto from = slot.begin() + static_cast<std::ptrdiff_t>(*first);
+            slot.erase(from, from + static_cast<std::ptrdiff_t>(latency));
+            slot.resize(length);
         }
     }
     return out;
@@ -843,6 +865,16 @@ TEST_CASE("hearth ac4: a stereo or mono layout takes the downmix Part 1 clause 6
         holds(played, stereo, Location::kLeft, {1.0, 0.0, ltrt_c, lfe, -ltrt_s, -ltrt_s});
         holds(played, stereo, Location::kRight, {0.0, 1.0, ltrt_c, lfe, ltrt_s, ltrt_s});
     }
+    SECTION("Lt/Rt in its Pro Logic II form, asked for") {
+        DecoderSettings settings = as_coded();
+        settings.stereo_fold = iclforge::ac3::DownmixTarget::kLtRt;
+        settings.ac4.pro_logic_ii = true;
+        const Played played = play_item(tones(), stereo, settings);
+        const double near = ltrt_s * from_db(1.8);
+        const double far = ltrt_s * from_db(-3.2);
+        holds(played, stereo, Location::kLeft, {1.0, 0.0, ltrt_c, lfe, -near, -far});
+        holds(played, stereo, Location::kRight, {0.0, 1.0, ltrt_c, lfe, far, near});
+    }
     SECTION("the stream's preferred method, which it names Lt/Rt") {
         DecoderSettings settings = as_coded();
         settings.ac4.preferred_downmix = true;
@@ -1209,6 +1241,86 @@ TEST_CASE("hearth ac4: a presentation with objects is rendered through Ac4Object
         tone_in(played, layout, iclforge::ac3::eac3::chanmap::Location::kRight, kObjectHz);
     CHECK(std::abs(left) > 0.01);
     CHECK(std::abs(left) > std::abs(right) * 3.0);
+
+    // The report lists the object as the Play page draws it: unnamed, where its metadata puts it.
+    REQUIRE_FALSE(played.reports.empty());
+    for (const UnitReport& report : played.reports) {
+        CHECK_FALSE(report.objects.has_value());  // E-AC-3's own
+        REQUIRE(report.ac4.has_value());
+        REQUIRE(report.ac4->objects.size() == 1);
+        const iclforge::objects::oba::DisplayObject& shown = report.ac4->objects.front();
+        CHECK(shown.label.empty());
+        CHECK(shown.active);
+        CHECK(shown.position.x == 0.0);
+        CHECK(shown.position.y == 0.0);
+        CHECK(shown.position.z == 0.0);
+    }
+}
+
+TEST_CASE("hearth ac4: a decoder told to keep the delay leaves it in, for a group whose sinks do",
+          "[hearth][ac4]") {
+    const iclforge::render::OutputLayout layout = layout_of(kEverySpeaker);
+    const DecoderSettings settings = as_coded();
+    const Played trimmed = play_item(tones(), layout, settings);
+
+    auto session = Session::open("item", loader_of({{"item", tones()}}));
+    REQUIRE(session.has_value());
+    StreamDecoder decoder{layout, session->facts().sample_rate, settings};
+    decoder.keep_ac4_delay(true);
+    const Played kept = play(*session, decoder);
+
+    // As long, and the same samples 1,313 later: the end of the item is what goes missing.
+    constexpr std::size_t kDelay = 1313;
+    REQUIRE(kept.frames == trimmed.frames);
+    bool same = true;
+    for (std::size_t slot = 0; slot < kept.slots.size(); ++slot) {
+        same = same && std::equal(kept.slots[slot].begin() + kDelay, kept.slots[slot].end(),
+                                  trimmed.slots[slot].begin());
+    }
+    CHECK(same);
+}
+
+TEST_CASE("hearth ac4: a frame's objects are listed as a view draws them", "[hearth][ac4]") {
+    using iclforge::objects::oba::DisplayObject;
+    iclforge::ac4::DecodedFrame frame;
+    frame.objects.resize(4);
+    frame.objects[0].kind = iclforge::ac4::ObjectKind::kBed;
+    frame.objects[0].speaker = iclforge::ac4::Speaker::kTopBackRight;
+    frame.objects[0].properties.gain_db = -3.0;
+    // A bed object's own position says nothing: its speaker does.
+    frame.objects[0].properties.position = {0.25, 0.25, -1.0};
+    frame.objects[1].kind = iclforge::ac4::ObjectKind::kBed;
+    frame.objects[1].speaker = iclforge::ac4::Speaker::kLfe;
+    frame.objects[1].lfe = true;
+    frame.objects[2].properties.position = {0.75, 0.5, 0.5};
+    frame.objects[2].properties.snap = true;
+    frame.objects[2].properties.width = {0.1, 0.2, 0.3};
+    // Silent as the frame starts, and moved by the frame's own metadata.
+    frame.objects[3].properties.active = false;
+    frame.objects[3].updates.resize(1);
+    frame.objects[3].updates[0].sample = 1313;
+    frame.objects[3].updates[0].properties.position = {0.25, 1.0, 0.0};
+
+    std::vector<DisplayObject> shown(7);  // what an earlier frame left
+    iclforge::hearth::ac4_display_objects(frame, shown);
+    REQUIRE(shown.size() == 3);  // the LFE has no place to draw
+    CHECK(shown[0].label == "Tbr");
+    CHECK(shown[0].position.x == 1.0);
+    CHECK(shown[0].position.y == 1.0);
+    CHECK(shown[0].position.z == 1.0);
+    CHECK(shown[0].gain_db == -3.0);
+    CHECK(shown[1].label.empty());
+    CHECK(shown[1].position.x == 0.75);
+    CHECK(shown[1].position.z == 0.5);
+    CHECK(shown[1].snap);
+    CHECK(shown[1].size.depth == 0.2);
+    CHECK(shown[2].active);
+    CHECK(shown[2].position.x == 0.25);
+    CHECK(shown[2].position.y == 1.0);
+
+    frame.objects.clear();
+    iclforge::hearth::ac4_display_objects(frame, shown);
+    CHECK(shown.empty());
 }
 
 TEST_CASE("hearth ac4: the immersive layout control folds an object presentation the same way "

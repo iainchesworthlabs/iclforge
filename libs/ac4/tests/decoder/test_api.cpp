@@ -1099,3 +1099,97 @@ TEST_CASE("an engine in the shape of Hearth's decodes the streams of AC4_API_STR
     WARN(summary.str());
     CHECK(decoded > 0);
 }
+
+namespace {
+
+// The channels of a frame and then its objects, as one list of signals.
+std::vector<std::vector<float>> signals_of(const iclforge::ac4::DecodedFrame& frame) {
+    std::vector<std::vector<float>> out = frame.channels;
+    for (const iclforge::ac4::DecodedObject& object : frame.objects) {
+        out.push_back(object.samples);
+    }
+    return out;
+}
+
+void append(std::vector<std::vector<float>>& to, const std::vector<std::vector<float>>& more) {
+    if (to.empty()) {
+        to.resize(more.size());
+    }
+    REQUIRE(to.size() == more.size());
+    for (std::size_t c = 0; c < more.size(); ++c) {
+        to[c].insert(to[c].end(), more[c].begin(), more[c].end());
+    }
+}
+
+}  // namespace
+
+// The stream cut after a frame, and what the frame after it would have brought out of the
+// decoder's delay: what that frame's own content has not reached yet is the same whether it was
+// decoded or never came. The inverse transform overlaps a frame with the one before, so the last
+// samples of the time signal are made by the frames before the cut alone, and the delay after it
+// (d_pcm, then the QMF banks) is latency_samples().
+TEST_CASE("drain() brings out what the delay holds at the end of a stream, objects included",
+          "[ac4][decoder][api]") {
+    CHECK_FALSE(iclforge::ac4::Decoder{}.drain().has_value());
+
+    std::size_t compared = 0;
+    std::size_t with_objects = 0;
+    for (const fs::path& path : streams_to_play(committed_streams())) {
+        const std::vector<std::vector<std::byte>> frames = frames_of(path);
+        // Past the stream's start, and with what the delay holds still to come after it.
+        const std::size_t cut_after = frames.size() / 2;
+        if (frames.size() < 6) {
+            continue;
+        }
+        INFO(path.string());
+        iclforge::ac4::Decoder decoder;
+        std::vector<std::vector<float>> whole;
+        std::vector<std::vector<float>> cut;
+        std::size_t cut_at = 0;
+        bool plays = true;
+        bool objects = false;
+        for (std::size_t n = 0; n < frames.size() && plays; ++n) {
+            const auto decoded = decoder.decode(frames[n]);
+            plays = decoded.has_value() && decoded->has_value();
+            if (!plays) {
+                break;
+            }
+            append(whole, signals_of(**decoded));
+            objects = objects || !(*decoded)->objects.empty();
+            if (n + 1 == cut_after) {
+                cut_at = whole.empty() ? 0 : whole.front().size();
+            }
+        }
+        if (!plays || whole.empty()) {
+            continue;  // refused by name, which the engine's own test counts
+        }
+        const auto latency = static_cast<std::size_t>(decoder.latency_samples());
+        iclforge::ac4::Decoder short_decoder;
+        for (std::size_t n = 0; n < cut_after; ++n) {
+            REQUIRE(short_decoder.decode(frames[n]).has_value());
+        }
+        while (cut.empty() || cut.front().size() < latency) {
+            const std::optional<iclforge::ac4::DecodedFrame> tail = short_decoder.drain();
+            REQUIRE(tail.has_value());
+            REQUIRE(tail->samples > 0);
+            CHECK_FALSE(tail->concealed.has_value());
+            append(cut, signals_of(*tail));
+        }
+        REQUIRE(cut.size() == whole.size());
+        REQUIRE(whole.front().size() >= cut_at + latency);
+        double worst = 0.0;
+        double loudest = 0.0;
+        for (std::size_t c = 0; c < cut.size(); ++c) {
+            for (std::size_t n = 0; n < latency; ++n) {
+                worst = std::max(worst, std::abs(static_cast<double>(cut[c][n]) - static_cast<double>(whole[c][cut_at + n])));
+                loudest = std::max(loudest, std::abs(static_cast<double>(whole[c][cut_at + n])));
+            }
+        }
+        REQUIRE(loudest > 0.01);
+        CHECK(worst < 0.02 * loudest);
+        with_objects += objects ? 1U : 0U;
+        ++compared;
+    }
+    CHECK(compared > with_objects);
+    CHECK(with_objects > 0);
+}

@@ -1699,3 +1699,52 @@ TEST_CASE("MPEG-TS auto-selection passes over a codec that ReadOptions::auto_sel
         CHECK(nothing.error() == iclforge::containers::mpegts::DemuxError::kNoAudioStream);
     }
 }
+
+TEST_CASE("MPEG-TS lists the programme's other audio streams, and reads the one asked for by its PID",
+          "[mpegts][reader]") {
+    using iclforge::containers::mpegts::ReadOptions;
+    namespace mt = iclforge::test::multi_track;
+    const Bytes english = frame_of(120, 0x32);
+    const Bytes french = frame_of(130, 0x34);
+    const Bytes plain = frame_of(90, 0x36);
+    const std::array<mt::Track, 3> tracks{
+        mt::Track{.codec = mt::Codec::kEac3, .units = {english, english}, .language = "eng"},
+        mt::Track{.codec = mt::Codec::kAc3, .units = {french, french}, .language = "fra"},
+        mt::Track{.codec = mt::Codec::kAc3, .units = {plain}}};
+    const Bytes file = mt::mpegts_file(tracks);
+
+    const auto first = iclforge::containers::mpegts::demux(file);
+    REQUIRE(first.has_value());
+    CHECK(first->stream.elementary_pid == 0x100);
+    CHECK(first->stream.language == "eng");
+    REQUIRE(first->others.size() == 2);
+    CHECK(first->others[0].elementary_pid == 0x101);
+    CHECK(first->others[0].language == "fra");
+    CHECK_FALSE(first->others[0].eac3);
+    CHECK(first->others[1].elementary_pid == 0x102);
+    CHECK(first->others[1].language.empty());
+
+    // Whatever auto_select says, which is for the automatic choice.
+    const ReadOptions second{.auto_select = {.ac3 = false}, .elementary_pid = 0x101};
+    const auto chosen = iclforge::containers::mpegts::demux(file, second);
+    REQUIRE(chosen.has_value());
+    CHECK(chosen->stream.elementary_pid == 0x101);
+    CHECK(concat(chosen->payloads) == concat(std::vector<Bytes>{french, french}));
+    REQUIRE(chosen->others.size() == 2);
+    CHECK(chosen->others[0].elementary_pid == 0x100);
+
+    iclforge::containers::mpegts::Reader reader{second};
+    Bytes got;
+    const auto sink = [&got](std::span<const std::byte> payload) {
+        got.insert(got.end(), payload.begin(), payload.end());
+    };
+    REQUIRE(reader.push(file, sink).has_value());
+    REQUIRE(reader.finish(sink).has_value());
+    CHECK(got == concat(std::vector<Bytes>{french, french}));
+    CHECK(reader.others().size() == 2);
+
+    const auto absent =
+        iclforge::containers::mpegts::demux(file, ReadOptions{.elementary_pid = 0x222});
+    REQUIRE_FALSE(absent.has_value());
+    CHECK(absent.error() == iclforge::containers::mpegts::DemuxError::kNoAudioStream);
+}

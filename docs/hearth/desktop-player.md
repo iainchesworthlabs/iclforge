@@ -35,7 +35,7 @@ Hearth keeps the size and the position of the window, and whether it was maximis
 
 *The Play page, 9 seconds into an E-AC-3 stream with objects, on a stereo output.*
 
-**Queue.** Click **Add files…** or **Add folder…**, or drop files or a folder on the page. From a folder, Hearth adds the `.ac3`, `.ec3`, `.ac4`, `.thd`, `.mlp`, `.mp4`, `.mkv` and `.ts` files. Each row shows the codec, the number of channels, the sample rate, the bit rate and the length. The row of the current item also shows its progress. The window has no control to remove an item.
+**Queue.** Click **Add files…** or **Add folder…**, or drop files or a folder on the page. From a folder, Hearth adds the `.ac3`, `.ec3`, `.ac4`, `.thd`, `.mlp`, `.mp4`, `.mkv` and `.ts` files. Each row shows the codec, the number of channels, the sample rate, the bit rate and the length. The row of the current item also shows its progress. The **×** at the end of a row removes the item.
 
 If Hearth cannot read a file, it marks it as not playable, with the reason, when it comes to it.
 
@@ -75,9 +75,9 @@ If the output or the group is not there when the window opens, Hearth keeps your
 
 | Your selection | What Hearth does |
 |---|---|
-| A **passthrough** row, for example a receiver that is off | It decodes to the default output, and does not send a bitstream to a different output. It uses the receiver again at the next start when the computer lists it. |
+| A **passthrough** row, for example a receiver that is off | It decodes to the default output, and does not send a bitstream to a different output. When the computer lists the receiver again, Hearth uses it, unless you selected a different output. |
 | A **This computer · PCM** row | It decodes to the default output |
-| A **network group** | It waits until the group is ready, and the header tells you so. It does not play on this computer. If you removed the group, select a different row. |
+| A **network group** | It waits until the group is ready, and the header tells you so. If you click play, it starts when the group is ready, with a maximum of 15 seconds. It does not play on this computer. If you removed the group, select a different row. |
 
 While Hearth sends a bitstream, the receiver decodes it with its own settings and speakers:
 
@@ -101,7 +101,7 @@ The Media page shows what the decoder reads from a file. The file does not play.
 | Card | Contents |
 |---|---|
 | **Stream** | The codec, the sample rate, the measured bit rate, the length, the objects and the container |
-| **Container** (MP4, Matroska and MPEG-TS) | The format, the track that plays and, for MP4, the edit list |
+| **Container** (MP4, Matroska and MPEG-TS) | The format, the track that plays and, for MP4, the edit list. If the file has more than one audio track, **Audio track** selects the one that plays. |
 | **Bitstream information** (AC-3 and E-AC-3) | The service, the dialogue level, the surround mode, the downmix levels and the copyright bits |
 | **Objects · OAMD** (streams with objects) | The number of objects, with the position, the gain and the state of each one |
 | **Probe summary** | The dynamic range control, the heavy compression, the number of blocks with short transforms, the CRC count and the EMDF payloads |
@@ -139,7 +139,7 @@ The **AC-3 and E-AC-3** tab has these cards:
 | **Dynamic range** | Line mode, RF mode, or Custom with a scale for the cut and a scale for the boost. Also heavy compression, dialogue normalisation, and the maximum level of the output in RF mode. |
 | **Stereo and mono** | For the layout 2.0: a Lo/Ro or Lt/Rt downmix, the phase shift of the surround sum, and the LFE in the mix |
 | **This stream** | The values that the current stream has for these controls |
-| **Programme** | The independent programme of an E-AC-3 stream. For a 1+1 stream, channel 1, channel 2 or both. |
+| **Programme** | The independent programme of an E-AC-3 stream. For a 1+1 stream, channel 1, channel 2 or both. **Mix in** adds an associated service of the stream, such as an audio description, with its level. While Hearth mixes a service, it decodes the stream here and does not render its objects. |
 | **Objects** | Whether the decoder reconstructs the object layer, and in which domain. Auto does this when the layout has heights. |
 | **Errors and transform** | What plays in place of a frame that has an error (stop, repeat and fade, or mute), and the fast inverse transform |
 
@@ -154,7 +154,7 @@ The **AC-4** tab has these cards ([AC-4](index.md#ac-4) gives the ranges):
 | **Presentation** | The presentation that plays. Automatic selects the first one in your language. |
 | **Dialogue** | The dialogue enhancement, the level of the dialogue against the music and effects, and the audio description with its level |
 | **Dynamic range** | The device whose compression curve applies, the output level and the dialogue normalisation |
-| **Stereo and mono** | The downmix, the preferred downmix of the stream, and the LFE in the mix |
+| **Stereo and mono** | The downmix (Lo/Ro, Lt/Rt or Pro Logic II), the preferred downmix of the stream, and the LFE in the mix |
 | **Errors** | What plays in place of a frame that has an error |
 | **Immersive and objects** | The layout for the fold of an immersive stream, and core decoding, which decodes a simpler form of the immersive element and its objects |
 

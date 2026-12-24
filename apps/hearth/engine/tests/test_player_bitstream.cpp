@@ -376,14 +376,17 @@ Units karaoke_ac3_units(int count) {
 }
 
 // Two programmes in one E-AC-3 stream, a unit of each in turn: independent
-// substreams 0 and 1.
-Bytes two_programmes(int count) {
+// substreams 0 and 1, the second labelled audio description with `described`.
+Bytes two_programmes(int count, bool described = false) {
     iclforge::ac3::eac3::FrameConfig config;
     config.bitrate_kbps = 192;
     config.acmod = iclforge::ac3::Acmod::k2_0;
     config.substreamid = 0;
     iclforge::ac3::eac3::FrameEncoder first{config};
     config.substreamid = 1;
+    if (described) {
+        config.info.emplace().bsmod = iclforge::ac3::meta::BitstreamMode::kVisuallyImpaired;
+    }
     iclforge::ac3::eac3::FrameEncoder second{config};
     const std::vector<float> samples(iclforge::ac3::kSamplesPerFrame, 0.05F);
     const std::vector<std::span<const float>> views(2, samples);
@@ -1240,6 +1243,43 @@ TEST_CASE("bitstream: another programme of a stream is decoded, and the reason s
           "Decoding here and playing PCM to \"Speakers\". Programme 1 is chosen, and a receiver "
           "plays only a stream's first.");
     CHECK(rig.link->opens == 0);
+    REQUIRE(rig.play_out());
+}
+
+TEST_CASE("bitstream: an item with an associated service mixed in is decoded, and sent without it",
+          "[hearth][player][bitstream][associated]") {
+    Library library;
+    library.files["film.ec3"] = {.bytes = two_programmes(30, /*described=*/true)};
+    DecoderSettings described;
+    described.associated_service =
+        static_cast<int>(iclforge::ac3::meta::BitstreamMode::kVisuallyImpaired);
+    Rig rig{library, /*with_link=*/true, described};
+    rig.player->queue().add(item("film.ec3"));
+    rig.player->play();
+    CHECK(rig.player->transport().open_format().mode == OutputMode::kLocalPcm);
+    CHECK(rig.player->output_choice().reason ==
+          "Decoding here and playing PCM to \"Speakers\". The associated service chosen is mixed in "
+          "here; a receiver would play the programme without it.");
+    CHECK(rig.link->opens == 0);
+    rig.player->pump();
+    rig.advance(2 * iclforge::ac3::kSamplesPerFrame);
+    rig.player->pump();
+
+    // Another level is the same decision.
+    described.associated_service_db = -6.0;
+    rig.player->set_decoder_settings(described);
+    CHECK(rig.pcm->opens == 1);
+
+    // Given up while it plays, the item goes to the receiver; chosen again, it comes back.
+    rig.player->set_decoder_settings({});
+    CHECK(rig.pcm->closes == 1);
+    CHECK(rig.link->opens == 1);
+    CHECK(rig.player->transport().open_format().mode == OutputMode::kBitstream);
+    CHECK(rig.player->transport().state() == TransportState::kPlaying);
+    rig.player->set_decoder_settings(described);
+    CHECK(rig.link->closes == 1);
+    CHECK(rig.pcm->opens == 2);
+    CHECK(rig.player->transport().open_format().mode == OutputMode::kLocalPcm);
     REQUIRE(rig.play_out());
 }
 

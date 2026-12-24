@@ -60,6 +60,8 @@ inline constexpr std::uint8_t kTagAtscEac3Descriptor = 0xCC;
 // codec the third way the wild actually does it, alongside the ATSC
 // stream_types and the DVB descriptors above.
 inline constexpr std::uint8_t kTagRegistrationDescriptor = 0x05;
+// ISO/IEC 13818-1 section 2.6.18: a stream's language, as ISO 639-2 codes.
+inline constexpr std::uint8_t kTagLanguageDescriptor = 0x0A;
 
 // ISO/IEC 13818-1 Annex B: the CRC_32 every PSI section ends with is the
 // non-reflected CRC-32/MPEG-2 variant - generator polynomial 0x04C11DB7,

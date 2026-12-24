@@ -387,6 +387,76 @@ TestCase {
         verify(find(card, "microphoneTakesMore").text.indexOf("1") >= 0);
     }
 
+    function test_a_take_is_saved_as_a_karaoke_stream_in_one_press() {
+        const folder = writeTakes(1);
+        const song = TestServices.writeAc3Stream("performed.ac3", "karaoke-3/2");
+        verify(song.length > 0, "the song could not be written");
+        const card = createTemporaryObject(cardComponent, testCase,
+                                           { reproduction: "capable", vocals: "none" });
+        verify(card);
+        compare(find(card, "microphonePerformance").visible, false);
+
+        // A take whose song is not known cannot be placed, and says so.
+        H.find(card, function(item) { return item.objectName === "microphoneTakeSave"; }).clicked();
+        compare(MicrophoneController.performanceStatus, "error");
+        compare(find(card, "microphonePerformance").visible, true);
+        compare(find(card, "microphonePerformanceText").text, MicrophoneController.performanceError);
+        verify(MicrophoneController.performanceError.length > 0);
+        compare(find(card, "microphonePerformanceButton").visible, false);
+
+        // Sung to the stream, and saved.
+        HearthController.start();
+        HearthController.openAndPlay([song]);
+        tryVerify(function() { return HearthController.playing && card.itemPath === song; }, 10000);
+        compare(card.preferred, "v1");
+        TestServices.scriptMicrophone(440, 0.2, 60);
+        verify(MicrophoneController.start(), "the scripted microphone would not turn on");
+        try {
+            tryCompare(MicrophoneController, "state", "on", 2000);
+            verify(MicrophoneController.startRecording(), "a take would not begin");
+            wait(600);
+            MicrophoneController.stopRecording();
+        } finally {
+            MicrophoneController.stop();
+        }
+        HearthController.stop();
+        HearthController.removeAt(0);
+        tryVerify(function() { return MicrophoneController.lastTake.name !== undefined; }, 5000);
+        find(card, "microphoneSavePerformance").clicked();
+        compare(MicrophoneController.performanceStatus, "saving",
+                MicrophoneController.performanceError);
+        // One at a time: the buttons that begin one are off.
+        compare(find(card, "microphoneSavePerformance").enabled, false);
+        compare(MicrophoneController.savePerformance(MicrophoneController.lastTake.path), false);
+        tryCompare(MicrophoneController, "performanceStatus", "saved", 30000,
+                   MicrophoneController.performanceError);
+        compare(MicrophoneController.performanceProgress, 1);
+        const saved = MicrophoneController.performancePath.replace(/\\/g, "/");
+        compare(saved, MicrophoneController.lastTake.path.replace(/\\/g, "/").replace(/\.flac$/, ".ac3"));
+        verify(saved.indexOf(folder) === 0, saved);
+        verify(find(card, "microphonePerformanceText").text.indexOf(saved.split("/").pop()) >= 0);
+
+        // It plays, and it is a karaoke stream.
+        find(card, "microphonePerformanceButton").clicked();
+        tryVerify(function() {
+            return HearthController.queue.length === 1
+                && HearthController.queue[0].path.replace(/\\/g, "/") === saved;
+        }, 5000);
+        HearthController.inspectItem(0);
+        tryVerify(function() { return ((HearthController.inspectedMedia.programmes ?? [])[0] ?? {}).karaoke === true; }, 10000,
+                  "the stream is not karaoke");
+        HearthController.stop();
+        HearthController.removeAt(0);
+        verify(TestServices.removeFile(saved));
+
+        // Cancelled, it is as if it had not been begun.
+        verify(MicrophoneController.savePerformance(MicrophoneController.lastTake.path));
+        MicrophoneController.cancelPerformance();
+        tryCompare(MicrophoneController, "performanceStatus", "none", 10000);
+        compare(find(card, "microphonePerformance").visible, false);
+        MicrophoneController.deleteLastTake();
+    }
+
     function test_the_page_shows_the_card() {
         const page = createTemporaryObject(pageComponent, testCase);
         verify(page);

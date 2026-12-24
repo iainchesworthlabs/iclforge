@@ -350,8 +350,18 @@ Card {
             Layout.preferredWidth: root.stacked
                 ? -1
                 : Math.min(root.besideLimit,
-                           showTakesButton.implicitWidth + spacing + deleteTakeButton.implicitWidth)
+                           saveTakeButton.implicitWidth + spacing + showTakesButton.implicitWidth
+                           + spacing + deleteTakeButton.implicitWidth)
             spacing: Theme.gap
+            AppButton {
+                id: saveTakeButton
+                objectName: "microphoneSavePerformance"
+                width: Math.min(implicitWidth, lastTakeButtons.width)
+                enabled: MicrophoneController.performanceStatus !== "saving"
+                //: Button: make a karaoke stream of the song with this take (the singer's voice) as its vocal.
+                text: qsTr("Save as a karaoke stream")
+                onClicked: MicrophoneController.savePerformance(root.lastTake.path)
+            }
             AppButton {
                 id: showTakesButton
                 objectName: "microphoneShowTakes"
@@ -412,8 +422,17 @@ Card {
                         : Math.min(root.besideLimit,
                                    takeRow.confirming
                                        ? confirmButton.implicitWidth + spacing + keepButton.implicitWidth
-                                       : deleteButton.implicitWidth)
+                                       : saveButton.implicitWidth + spacing + deleteButton.implicitWidth)
                     spacing: Theme.gap
+                    AppButton {
+                        id: saveButton
+                        objectName: "microphoneTakeSave"
+                        visible: !takeRow.confirming
+                        width: Math.min(implicitWidth, takeButtons.width)
+                        enabled: MicrophoneController.performanceStatus !== "saving"
+                        text: qsTr("Save as a karaoke stream")
+                        onClicked: MicrophoneController.savePerformance(takeRow.modelData.path)
+                    }
                     AppButton {
                         id: deleteButton
                         objectName: "microphoneTakeDelete"
@@ -450,6 +469,39 @@ Card {
             color: Theme.textMuted
             font.pixelSize: Theme.fontSmall
             wrapMode: Text.WordWrap
+        }
+    }
+    // A take on its way to being a karaoke stream, and the stream once it is there.
+    GridLayout {
+        objectName: "microphonePerformance"
+        Layout.fillWidth: true
+        visible: MicrophoneController.performanceStatus !== "none"
+        columns: root.stacked ? 1 : 2
+        columnSpacing: Theme.gap
+        rowSpacing: Theme.gap
+        Text {
+            objectName: "microphonePerformanceText"
+            Layout.fillWidth: true
+            text: MicrophoneController.performanceStatus === "saving"
+                ? qsTr("Making the karaoke stream: %1%").arg(Math.round(MicrophoneController.performanceProgress * 100))
+                : MicrophoneController.performanceStatus === "saved"
+                    ? qsTr("Saved the karaoke stream %1").arg(MicrophoneController.performancePath.split(/[\\/]/).pop())
+                    : MicrophoneController.performanceError
+            color: MicrophoneController.performanceStatus === "error" ? Theme.accentInk : Theme.text
+            font.pixelSize: Theme.fontNormal
+            wrapMode: Text.Wrap
+        }
+        AppButton {
+            objectName: "microphonePerformanceButton"
+            visible: MicrophoneController.performanceStatus !== "error"
+            text: MicrophoneController.performanceStatus === "saving" ? qsTr("Cancel") : qsTr("Play it")
+            onClicked: {
+                if (MicrophoneController.performanceStatus === "saving") {
+                    MicrophoneController.cancelPerformance();
+                } else {
+                    HearthController.openAndPlay([MicrophoneController.performancePath]);
+                }
+            }
         }
     }
     Text {

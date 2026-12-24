@@ -202,6 +202,12 @@ TestCase {
 
         clickSegment(page, "best");
         tryVerify(function() { return HearthController.decoderSettings.truehdPresentation === "best"; }, 15000);
+
+        // Left as it was found: automatic, the output's own (OutputChoice::presentation).
+        const card = findChild(page, "truehdPresentationCard");
+        verify(card !== null);
+        clickSegment(card, "automatic");
+        tryVerify(function() { return HearthController.decoderSettings.truehdPresentation === "automatic"; }, 15000);
     }
 
     // The track choice on the same tab (DecoderTruehd.qml): automatic until it is chosen, written

@@ -83,7 +83,7 @@ We compared these tables with the standards of the headings below, with Annexes 
 | | Closed-loop `auto` tool selection | 🟢 | High | Essential | From the spectrum; only coupling, spectral extension and AHT |
 | **Metadata** | `mixmdate` downmix levels | 🟢 | High | Essential | Tables D2.2 to D2.6 |
 | | Programme-mix wire format (`pgmscl`, `mixdef`, pan, `blkmixcfg`, …) | 🟢 | Medium | Important | Written and decoded (§E2.3.1.12 to §E2.3.1.61) |
-| | Receiver-side programme mixer | 🟢 | Medium | Important | `AssociatedServiceMixer`, `forge decode associated=` and `forge monitor associated=` (§E3.10), with the gains, the scales and the pan of Tables E3.15 to E3.17. Not used, because Annex E gives no method: `premixcmp*`, speech enhancement and `blkmixcfginfo`. There is no external reference. `play` sends a coded programme and mixes nothing. Hearth does not mix |
+| | Receiver-side programme mixer | 🟢 | Medium | Important | `AssociatedServiceMixer`, `forge decode associated=` and `forge monitor associated=` (§E3.10), with the gains, the scales and the pan of Tables E3.15 to E3.17. Not used, because Annex E gives no method: `premixcmp*`, speech enhancement and `blkmixcfginfo`. There is no external reference. `play` sends a coded programme and mixes nothing. Hearth mixes the service that you select on its Decoder page |
 | | `infomdat` service / production | 🟢 | Medium | Important | Table E1.2 |
 | **Decoder** | Full E-AC-3 reconstruction | 🟢 | High | Essential | Each Annex E tool, alone or together |
 | | Dependent render (§E3.8.2) | 🟢 | High | Essential | Including 7.1.4 |

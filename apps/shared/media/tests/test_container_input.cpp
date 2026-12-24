@@ -18,6 +18,7 @@
 #include "iclforge/ac3/io/dec3.hpp"
 #include "iclforge/ac3/io/elementary.hpp"
 #include "container_input.hpp"
+#include "container_stream.hpp"
 #include "iclforge/containers/matroska/matroska.hpp"
 #include "iclforge/containers/mp4/mp4.hpp"
 #include "iclforge/containers/mp4/reader.hpp"
@@ -716,6 +717,51 @@ TEST_CASE("looks_like_truehd tells a bare TrueHD or MLP stream from the other st
         std::span<const std::byte>{streams.truehd_bytes}.first(7)));
     CHECK(iclforge::apps::codec_name(iclforge::apps::TrackCodec::kTruehd) == "TrueHD");
     CHECK(iclforge::apps::codec_name(iclforge::apps::TrackCodec::kEac3) == "E-AC-3");
+}
+
+TEST_CASE("a track asked for by its id is the one read, from bytes in memory and from a file",
+          "[containers][tracks]") {
+    using iclforge::apps::CodecSet;
+    using iclforge::apps::TrackCodec;
+    const TwoStreams streams;
+    const std::array<mt::Track, 2> both{streams.truehd, streams.eac3};
+    for (const ContainerCase& container : kContainers) {
+        SECTION(container.name) {
+            const Bytes file = container.build(both);
+            const std::uint64_t first =
+                container.kind == iclforge::apps::ContainerKind::kMpegTs ? 0x100 : 1;
+            // Whatever the codec set says, which is for the automatic choice.
+            const auto truehd = iclforge::apps::elementary_stream_from_bytes(file, {}, first);
+            CHECK(truehd.error.empty());
+            CHECK(truehd.bytes == streams.truehd_stream);
+            CHECK(truehd.container.track_codec == TrackCodec::kTruehd);
+            REQUIRE(truehd.container.other_tracks.size() == 1);
+            CHECK(truehd.container.other_tracks[0].id == first + 1);
+            CHECK(truehd.container.other_tracks[0].codec == TrackCodec::kEac3);
+            const auto eac3 = iclforge::apps::elementary_stream_from_bytes(
+                file, CodecSet{.truehd = true}, first + 1);
+            CHECK(eac3.bytes == streams.eac3_stream);
+
+            for (const std::uint64_t none : {first + 2, std::uint64_t{1} << 40U}) {
+                const auto absent = iclforge::apps::elementary_stream_from_bytes(file, {}, none);
+                CHECK(absent.bytes.empty());
+                CHECK(absent.error.find("with no track " + std::to_string(none)) !=
+                      std::string::npos);
+            }
+
+            if (container.kind == iclforge::apps::ContainerKind::kMpegTs) {
+                return;  // read whole (container_stream.hpp)
+            }
+            iclforge::apps::MemoryByteSource source{file};
+            const auto indexed = iclforge::apps::index_container_track(
+                source, CodecSet{.truehd = true}, {.track = first + 1});
+            CHECK(indexed.error.empty());
+            CHECK(iclforge::apps::read_track_bytes(source, indexed) == streams.eac3_stream);
+            const auto absent =
+                iclforge::apps::index_container_track(source, {}, {.track = first + 2});
+            CHECK(absent.error.find("with no track 3") != std::string::npos);
+        }
+    }
 }
 
 // --- HLS packed audio (RFC 8216 section 3.4) ---------------------------------------------------

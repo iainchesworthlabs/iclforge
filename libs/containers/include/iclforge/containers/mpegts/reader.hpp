@@ -7,6 +7,7 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -128,6 +129,9 @@ struct ReadStream {
     // elementary stream itself, the same source mux()'s caller used to fill
     // this in the first place.
     std::optional<ServiceInfo> service = std::nullopt;
+    // The first ISO 639-2 code of the stream's ISO_639_language_descriptor (ISO/IEC 13818-1
+    // section 2.6.18), as stored. Empty when the PMT has none for the stream.
+    std::string language{};
 };
 
 // The codecs the reader may take the programme's stream from. A stream of a codec left false is
@@ -147,6 +151,10 @@ struct ReadOptions {
     std::uint16_t program_number = 0;
     // Which codecs the first stream of the programme may be of.
     AutoSelect auto_select{};
+    // The PID of the audio stream to extract, whatever `auto_select` says. 0 takes the first one
+    // `auto_select` allows. A PID the PMT does not give to a stream this reader knows is
+    // kNoAudioStream.
+    std::uint16_t elementary_pid = 0;
     // The largest PES packet the reader will assemble. PES_packet_length is
     // 16 bits, so a bounded PES cannot exceed 64 KiB - but the UNBOUNDED
     // form (length 0) has no ceiling of its own and ends only at the next
@@ -164,6 +172,10 @@ struct ReadOptions {
 
 struct Demuxed {
     ReadStream stream;
+    // The programme's other streams in a codec this reader knows, in the PMT's order: a second
+    // language, an audio description, the AC-3 beside a disc's TrueHD. ReadOptions::elementary_pid
+    // reads one of them.
+    std::vector<ReadStream> others;
     // Each entry is one PES payload, NOT necessarily one access unit - see
     // the header comment. Concatenated, in order, they are the elementary
     // stream.
@@ -210,6 +222,8 @@ class ICLFORGE_CONTAINERS_EXPORT Reader {
     [[nodiscard]] std::expected<void, DemuxError> finish(const PayloadFn& on_payload);
 
     [[nodiscard]] const ReadStream& stream() const;
+    // As Demuxed::others, once stream_found().
+    [[nodiscard]] const std::vector<ReadStream>& others() const;
     [[nodiscard]] bool stream_found() const;
     [[nodiscard]] std::size_t payloads_read() const;
 

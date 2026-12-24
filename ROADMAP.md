@@ -37,12 +37,7 @@ Some rows have a size: **S** (some hours), **M** (one or two days), **L** (one w
 These parts of the desktop player are not complete:
 
 - A recorded run of the passthrough from the window to a real receiver. CI uses a test link, and `forge play` uses the same code with real receivers.
-- Playback to the last network group before the network finds it. Hearth refuses the item until the group is ready.
 - The pictures of a paired sink and of a group on the Network page.
-- The other tracks of a container.
-- A function to remove an item from the queue.
-- The AC-4 objects on the Play page, and a Pro Logic II control on the Decoder page.
-- The removal of the decoder delay at the start of an AC-4 item. There is a gap of about 27 ms between two items.
 - A review of the six machine translations by native speakers.
 
 These parts of karaoke are not complete:
@@ -50,9 +45,7 @@ These parts of karaoke are not complete:
 - Karaoke in AC-4. The specification has no karaoke mode.
 - The decode of a karaoke stream on Android (phase 4). Hearth for Android sends the stream to the receiver.
 - A recorded run on a Mac of the function that follows the media of a different application. Developers report that Apple blocks this function from macOS 15.4.
-- Lyrics in an MP4 or Matroska file.
 - A microphone on a board (M8 to M10 of the microphone plan), which waits for decision D3.
-- A function that saves a performance as a karaoke stream in one step.
 
 **These are the levels of the sink hardware**, for one PCB with a pair of ES9080 DACs:
 
@@ -76,7 +69,6 @@ The decoder, the encoder, the IEC 61937 bursts, the programs and the ESP32 build
 | Encoder, experimental options | No external program read their output. The layouts are 3.0, 7.0, 7.1, 7.0.4 and 7.1.4 with the back pair, 9.X.4 and 22.2, and the other configurations of 5.X. The tools are ASPX_ACPL_1, A-CPL in stereo, some A-SPX tools, A-JCC and spectral noise fill. Objects and the efficient high frame rate mode are also experimental. |
 | IEC 61937 bursts | All four burst types are complete, with passthrough on ALSA and Android. We found no receiver that accepts AC-4. |
 | Forge GUI | AC-4 objects in a live session. Dialogue stems, EMDF payloads, and the gains of a presentation. |
-| Hearth | Pro Logic II on the Decoder page, and the gap of about 27 ms between two AC-4 items |
 | ESP32-P4 | 5.1.4 with A-SPX in real time. It uses 0.94 to 1.15 of the time of a frame. |
 | ESP32-S3 | 5.1 with A-SPX or A-CPL in real time |
 | ESP32-C6 | The decoder needs 286,365 bytes, which the C6 does not have with Wi-Fi. Hearth sends it PCM. |
@@ -149,7 +141,6 @@ A release has these functions, but some work remains.
 | **Object signing of E-AC-3** | Nothing is planned. The project does not supply a key. See [Object signing](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/concepts/object-signing.md#decode-modes). |
 | **AC-4 content signing** | The open questions at the top of `libs/ac4/ERRATA.md`. The code does not have a second entry, revocation and other digests, and it refuses an MP4 file. The project does not supply a key or a certificate. TrueHD does not have this function. See [Signing](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/library/signing.md#ac-4-content-signing). |
 | **Dolby reference content** | See the list below. |
-| **E-AC-3 with more than one programme** | The live mix of an associated service in Hearth. `forge monitor associated=` has it. See [capabilities](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/library/capabilities.md). |
 | **The same output from each compiler** (was VX12) | The expected hashes of the float32 encoder, which do not agree with a new GCC build. A fixed-point version of the transient detector is optional. |
 | **Listening test** (was VX9) | A first session. The tools are in `tools/listening/`. See [`tools/listening/responses/README.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/tools/listening/responses/README.md). |
 | **Translations of Crucible** (was CR1) | A review of the six machine translations by native speakers |

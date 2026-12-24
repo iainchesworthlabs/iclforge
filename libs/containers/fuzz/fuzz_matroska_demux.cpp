@@ -1,9 +1,11 @@
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <span>
 #include <vector>
 
 #include "iclforge/containers/matroska/reader.hpp"
+#include "iclforge/containers/matroska/text.hpp"
 
 // iclforge::containers::matroska::demux and iclforge::containers::matroska::Reader are the first
 // thing to touch a container nobody has vetted: a disc rip, a broadcast capture, an HTTP download.
@@ -31,6 +33,26 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
                 sink = b;
             }
             (void)sink;
+        }
+    }
+
+    // The text tracks, by a walk of their own over a file that is read at offsets it names.
+    const auto read_at = [bytes](std::uint64_t offset, std::span<std::byte> out) {
+        if (offset >= bytes.size()) {
+            return std::size_t{0};
+        }
+        const auto from = bytes.subspan(static_cast<std::size_t>(offset));
+        const std::size_t take = std::min(out.size(), from.size());
+        std::copy_n(from.begin(), take, out.begin());
+        return take;
+    };
+    for (const auto& track : iclforge::containers::matroska::read_text_tracks(read_at, size)) {
+        for (const auto& cue : track.cues) {
+            volatile std::byte last{};
+            for (const auto b : cue.data) {
+                last = b;
+            }
+            (void)last;
         }
     }
 

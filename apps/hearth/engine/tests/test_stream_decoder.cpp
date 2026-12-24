@@ -416,6 +416,33 @@ TEST_CASE("stream decoder: a stereo layout folds a 5.1 stream and loses no sampl
     CHECK(ac3_played.slots == 2);
 }
 
+TEST_CASE("stream decoder: a mono stream on a stereo output plays on both of its speakers",
+          "[hearth][stream-decoder]") {
+    const auto layout = iclforge::render::OutputLayout::parse("2.0");
+    REQUIRE(layout.has_value());
+    for (const bool eac3 : {true, false}) {
+        INFO((eac3 ? "E-AC-3" : "AC-3"));
+        StreamDecoder decoder{*layout, 48000};
+        const Rendered played = render_alone(
+            decoder, eac3 ? eac3_frames(iclforge::ac3::Acmod::k1_0, /*lfe=*/false, 10)
+                          : ac3_frames(iclforge::ac3::Acmod::k1_0, /*lfe=*/false, 10));
+        std::array<double, 2> energy{};
+        std::size_t frames = 0;
+        for (std::size_t block = 0; block < played.blocks.size(); ++block) {
+            const std::size_t count = played.frames[block];
+            REQUIRE(played.blocks[block].size() == 2 * count);
+            frames += count;
+            for (std::size_t i = 0; i < 2 * count; ++i) {
+                const auto sample = static_cast<double>(played.blocks[block][i]);
+                energy[i / count] += sample * sample;
+            }
+        }
+        CHECK(frames == 10 * iclforge::ac3::kSamplesPerFrame);
+        CHECK(energy[0] > 1.0);
+        CHECK(energy[1] == energy[0]);
+    }
+}
+
 TEST_CASE("stream decoder: a frame still held back at the end of the stream is not lost",
           "[hearth][stream-decoder]") {
     const auto layout = iclforge::render::OutputLayout::parse("2.0");

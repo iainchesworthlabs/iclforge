@@ -500,6 +500,56 @@ TestCase {
         compare(TestServices.device().open, false);
     }
 
+    // The receiver chosen is switched on with the picker shut: it is listed as taking a bitstream,
+    // and the next item is sent to it as one.
+    function test_aChosenReceiverSwitchedOnIsSeenWithThePickerShut() {
+        TestServices.setEndpointPassthrough("fake-receiver", false);
+        const win = openWindow();
+        HearthController.selectPassthroughDevice("fake-receiver");
+        HearthController.setLayoutText("5.1");
+        // Ten of the watch's readings (20 ms here), so that it has read the receiver as off.
+        wait(200);
+        TestServices.setEndpointPassthrough("fake-receiver", true);
+        // The list is read again with nobody asking.
+        tryVerify(function() {
+            return HearthController.outputDevices.some(function(row) {
+                return row.id === "fake-receiver" && row.supportsEac3;
+            });
+        }, 10000, "the outputs were not read again");
+        HearthController.openAndPlay([firstAc3]);
+        tryVerify(function() { return TestServices.link().open; }, 10000, HearthController.outputReason);
+        compare(TestServices.link().endpoint, "fake-receiver");
+    }
+
+    // The receiver chosen last time is not there at the start, and is plugged in while an item
+    // plays: it is chosen again, and the item moves to it. A choice made meanwhile stands.
+    function test_theReceiverChosenLastTimeIsChosenAgainWhenItAppears() {
+        const win = openWindow();
+        playToTheReceiver(win);
+        HearthController.stop();
+
+        const later = TestServices.startAnotherWindow(["fake-receiver"]);
+        verify(later !== null);
+        compare(later.passthroughDeviceId, "");
+        later.openAndPlay([firstAc3]);
+        tryCompare(later, "currentDeviceId", "fake-speakers", 10000);
+        TestServices.plugIntoWindow(later, "fake-receiver");
+        tryCompare(later, "passthroughDeviceId", "fake-receiver", 10000);
+        tryVerify(function() { return later.outputFormat.mode === "bitstream"; }, 10000, later.outputReason);
+        compare(later.currentDeviceId, "fake-receiver");
+        TestServices.closeWindow(later);
+
+        const chooses = TestServices.startAnotherWindow(["fake-receiver"]);
+        verify(chooses !== null);
+        chooses.selectOutputDevice("fake-headphones");
+        TestServices.plugIntoWindow(chooses, "fake-receiver");
+        // refreshOutputDevices() lists it, so that the watch has something to have missed.
+        chooses.refreshOutputDevices();
+        wait(200);
+        compare(chooses.passthroughDeviceId, "");
+        TestServices.closeWindow(chooses);
+    }
+
     // A group made on the Network page is a row in the picker's network
     // section (FEATURE_COVERAGE.md row 91): Play here pins playback to it,
     // the reopened picker starts on it, and a device row picked again moves
@@ -676,6 +726,64 @@ TestCase {
     // window opens, so it is not ready at first, and the engine does not
     // replace a group that was chosen with a local output: it refuses the item,
     // and says why.
+    // The window gives the group it kept some time to be found (none in the case above, so that it
+    // is refused at once): an item asked for meanwhile is listed and waits, and plays once a sink
+    // of the group is connected.
+    function test_playWaitsForTheKeptGroupToBeReady() {
+        openWindow();
+        const groupId = NetworkController.createGroup("Slow lounge");
+        verify(groupId.length > 0, "the network did not start, so no group could be made");
+        HearthController.selectOutputGroup(groupId);
+        compare(kept().id, groupId);
+
+        // Out of time: refused as it is without the wait.
+        const late = TestServices.startAnotherWindow([], false, 1000);
+        late.openAndPlay([firstAc3]);
+        compare(late.waitingForGroup, true);
+        tryVerify(function() { return late.queue.length === 1; }, 5000, "the item is not listed while it waits");
+        compare(late.errorText, "");
+        tryCompare(late, "waitingForGroup", false, 10000);
+        tryVerify(function() { return late.errorText.indexOf("is not ready") >= 0; }, 10000, late.errorText);
+        TestServices.closeWindow(late);
+
+        // Given up by a person.
+        const stopped = TestServices.startAnotherWindow([], false, 60000);
+        stopped.openAndPlay([firstAc3]);
+        compare(stopped.waitingForGroup, true);
+        stopped.stop();
+        compare(stopped.waitingForGroup, false);
+        // Another output chosen: it plays there.
+        stopped.playItem(0);
+        compare(stopped.waitingForGroup, true);
+        stopped.selectOutputDevice("fake-headphones");
+        tryCompare(stopped, "currentDeviceId", "fake-headphones", 10000);
+        compare(stopped.waitingForGroup, false);
+        TestServices.closeWindow(stopped);
+        HearthController.selectOutputGroup(groupId);
+
+        // Ready while it waits.
+        const later = TestServices.startAnotherWindow([], false, 60000);
+        later.openAndPlay([firstAc3]);
+        compare(later.waitingForGroup, true);
+        compare(TestServices.startTestSink("Late sink"), "", "the test sink did not start");
+        function sink() {
+            return NetworkController.sinks.find(function(row) { return row.name === "Late sink"; });
+        }
+        tryVerify(function() { return sink() !== undefined; }, 15000, "the test sink never appeared");
+        const id = sink().id;
+        NetworkController.pairSink(id);
+        tryVerify(function() { return TestServices.testSinkCode().length === 6; }, 15000, "no pairing code");
+        NetworkController.submitPairingCode(id, TestServices.testSinkCode());
+        tryVerify(function() { return sink().badge === "paired"; }, 15000, NetworkController.pairingError);
+        compare(later.waitingForGroup, true);
+        NetworkController.addGroupMember(groupId, id);
+        tryCompare(later, "waitingForGroup", false, 15000);
+        tryCompare(later, "state", "playing", 15000);
+        compare(later.outputFormat.mode, "networkGroup");
+        TestServices.closeWindow(later);
+        NetworkController.deleteGroup(groupId);
+    }
+
     function test_theNextStartKeepsTheGroupAndRefusesItemsUntilItIsReady() {
         const win = openWindow();
         const groupId = NetworkController.createGroup("Kept lounge");

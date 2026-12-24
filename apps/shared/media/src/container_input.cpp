@@ -208,6 +208,31 @@ constexpr std::size_t kContainerSniffBytes = 64 * 1024;
     return (whole * to) + part;
 }
 
+// The codec a reader names a track's codec by, in the reader's own words: Matroska's CodecID,
+// MP4's sample entry type and MPEG-TS's stream type (reported as the flags ReadStream has).
+[[nodiscard]] std::optional<TrackCodec> codec_of_matroska(std::string_view codec_id) {
+    namespace mkv = iclforge::containers::matroska;
+    if (codec_id == mkv::kCodecAc3) return TrackCodec::kAc3;
+    if (codec_id == mkv::kCodecEac3) return TrackCodec::kEac3;
+    if (codec_id == mkv::kCodecTruehd) return TrackCodec::kTruehd;
+    return std::nullopt;
+}
+
+[[nodiscard]] std::optional<TrackCodec> codec_of_mp4(std::string_view codec_id) {
+    namespace mp4 = iclforge::containers::mp4;
+    if (codec_id == mp4::kCodecAc3) return TrackCodec::kAc3;
+    if (codec_id == mp4::kCodecEac3) return TrackCodec::kEac3;
+    if (codec_id == mp4::kCodecAc4) return TrackCodec::kAc4;
+    if (codec_id == mp4::kCodecTruehd) return TrackCodec::kTruehd;
+    return std::nullopt;
+}
+
+[[nodiscard]] TrackCodec codec_of_mpegts(const iclforge::containers::mpegts::ReadStream& stream) {
+    if (stream.truehd) return TrackCodec::kTruehd;
+    if (stream.ac4) return TrackCodec::kAc4;
+    return stream.eac3 ? TrackCodec::kEac3 : TrackCodec::kAc3;
+}
+
 [[nodiscard]] ContainerFacts mp4_facts(
     const iclforge::containers::mp4::ReadTrack& track,
     const std::vector<iclforge::containers::mp4::SkippedTrack>& skipped, std::size_t samples) {
@@ -217,6 +242,7 @@ constexpr std::size_t kContainerSniffBytes = 64 * 1024;
         OtherTrack listed{.id = other.track_id,
                           .kind = std::string{describe(other.kind)},
                           .codec_id = other.codec_id,
+                          .codec = codec_of_mp4(other.codec_id),
                           .language = other.language};
         if (other.protection.has_value()) {
             const iclforge::containers::mp4::Protection& p = *other.protection;
@@ -236,6 +262,7 @@ constexpr std::size_t kContainerSniffBytes = 64 * 1024;
     }
     facts.codec_id = track.codec_id;
     facts.track = track.track_id;
+    facts.track_codec = codec_of_mp4(track.codec_id);
     facts.language = track.language;
     facts.samples = samples;
     facts.sample_rate = track.sample_rate;
@@ -287,10 +314,12 @@ constexpr std::size_t kContainerSniffBytes = 64 * 1024;
         facts.other_tracks.push_back(OtherTrack{.id = other.track_number,
                                                 .kind = std::string{describe(other.kind)},
                                                 .codec_id = other.codec_id,
+                                                .codec = codec_of_matroska(other.codec_id),
                                                 .language = other.language});
     }
     facts.codec_id = track.codec_id;
     facts.track = track.track_number;
+    facts.track_codec = codec_of_matroska(track.codec_id);
     facts.language = track.language;
     facts.samples = frames;
     facts.sample_rate = track.sample_rate;
@@ -325,12 +354,21 @@ constexpr std::size_t kContainerSniffBytes = 64 * 1024;
     ContainerFacts facts;
     facts.kind = ContainerKind::kMpegTs;
     facts.track = stream.elementary_pid;
+    facts.track_codec = codec_of_mpegts(stream);
     facts.samples = demuxed.payloads.size();
     facts.program_number = stream.program_number;
     facts.pmt_pid = stream.pmt_pid;
     facts.stream_type = stream.stream_type;
     facts.signalling = std::string{signalling_token(stream.signalling)};
     facts.packet_size = stream.packet_size;
+    facts.language = stream.language;
+    for (const iclforge::containers::mpegts::ReadStream& other : demuxed.others) {
+        facts.other_tracks.push_back(OtherTrack{.id = other.elementary_pid,
+                                                .kind = "audio",
+                                                .codec_id = {},
+                                                .codec = codec_of_mpegts(other),
+                                                .language = other.language});
+    }
     if (stream.service.has_value()) {
         const iclforge::containers::mpegts::ServiceInfo& service = *stream.service;
         facts.service_present = true;
@@ -347,35 +385,27 @@ constexpr std::size_t kContainerSniffBytes = 64 * 1024;
     return facts;
 }
 
-// The codec a reader names a track's codec by, in the reader's own words: Matroska's CodecID,
-// MP4's sample entry type and MPEG-TS's stream type (reported as the flags ReadStream has).
-[[nodiscard]] std::optional<TrackCodec> codec_of_matroska(std::string_view codec_id) {
-    namespace mkv = iclforge::containers::matroska;
-    if (codec_id == mkv::kCodecAc3) return TrackCodec::kAc3;
-    if (codec_id == mkv::kCodecEac3) return TrackCodec::kEac3;
-    if (codec_id == mkv::kCodecTruehd) return TrackCodec::kTruehd;
-    return std::nullopt;
-}
-
-[[nodiscard]] std::optional<TrackCodec> codec_of_mp4(std::string_view codec_id) {
-    namespace mp4 = iclforge::containers::mp4;
-    if (codec_id == mp4::kCodecAc3) return TrackCodec::kAc3;
-    if (codec_id == mp4::kCodecEac3) return TrackCodec::kEac3;
-    if (codec_id == mp4::kCodecAc4) return TrackCodec::kAc4;
-    if (codec_id == mp4::kCodecTruehd) return TrackCodec::kTruehd;
-    return std::nullopt;
-}
-
-[[nodiscard]] TrackCodec codec_of_mpegts(const iclforge::containers::mpegts::ReadStream& stream) {
-    if (stream.truehd) return TrackCodec::kTruehd;
-    if (stream.ac4) return TrackCodec::kAc4;
-    return stream.eac3 ? TrackCodec::kEac3 : TrackCodec::kAc3;
-}
-
 // Every codec the readers select is allowed, so a track a demux did not find is not one the
 // caller's set left out.
 [[nodiscard]] bool allows_every_codec(const CodecSet& codecs) {
     return codecs.ac3 && codecs.eac3 && codecs.ac4 && codecs.truehd;
+}
+
+// The error for a track asked for by an id the file has no readable audio track for.
+[[nodiscard]] std::string no_such_track(std::string_view file, std::uint64_t track) {
+    return std::string{file} + " with no track " + std::to_string(track) +
+           " that this program reads";
+}
+
+// A track's id as the MP4 and MPEG-TS readers take it, 0 for none asked for. An id outside the
+// field's range is one no file has: the largest value stands for it, which is reserved in both
+// (ISO/IEC 14496-12's track_ID is allocated from 1, and PID 0x1FFF is the null packet's).
+[[nodiscard]] std::uint32_t mp4_track_id(std::optional<std::uint64_t> track) {
+    return static_cast<std::uint32_t>(
+        std::min<std::uint64_t>(track.value_or(0), std::numeric_limits<std::uint32_t>::max()));
+}
+[[nodiscard]] std::uint16_t elementary_pid(std::optional<std::uint64_t> track) {
+    return static_cast<std::uint16_t>(std::min<std::uint64_t>(track.value_or(0), 0x1FFF));
 }
 
 // The result for a container whose audio is all in codecs the caller's set leaves out: no bytes,
@@ -542,7 +572,8 @@ ContainerKind sniff_container(std::span<const std::byte> head) {
 }
 
 ElementaryStreamResult elementary_stream_from_bytes(std::span<const std::byte> file,
-                                                    const CodecSet& codecs) {
+                                                    const CodecSet& codecs,
+                                                    std::optional<std::uint64_t> track) {
     switch (sniff_container(file)) {
         case ContainerKind::kUnknown:
             if (auto packed = strip_packed_audio(file)) {
@@ -553,9 +584,13 @@ ElementaryStreamResult elementary_stream_from_bytes(std::span<const std::byte> f
         case ContainerKind::kMatroska: {
             namespace mkv = iclforge::containers::matroska;
             const auto demuxed = mkv::demux(
-                file, mkv::ReadOptions{.auto_select = {.ac3 = codecs.ac3,
+                file, mkv::ReadOptions{.track_number = track.value_or(0),
+                                       .auto_select = {.ac3 = codecs.ac3,
                                                        .eac3 = codecs.eac3,
                                                        .truehd = codecs.truehd}});
+            if (!demuxed && track && demuxed.error() == mkv::DemuxError::kNoAudioTrack) {
+                return {.bytes = {}, .error = no_such_track("Matroska/WebM file", *track)};
+            }
             if (!demuxed && demuxed.error() == mkv::DemuxError::kNoAudioTrack &&
                 !allows_every_codec(codecs)) {
                 // Nothing in a codec the caller can use: look again with every codec allowed,
@@ -573,6 +608,10 @@ ElementaryStreamResult elementary_stream_from_bytes(std::span<const std::byte> f
                             std::string{iclforge::containers::matroska::describe(demuxed.error())} +
                             ")"};
             }
+            if (track && !codec_of_matroska(demuxed->track.codec_id)) {
+                // The reader gives a named track whatever its codec.
+                return {.bytes = {}, .error = no_such_track("Matroska/WebM file", *track)};
+            }
             return {.bytes = concat_frames(demuxed->frames),
                     .error = {},
                     .container = facts_of(*demuxed),
@@ -581,10 +620,14 @@ ElementaryStreamResult elementary_stream_from_bytes(std::span<const std::byte> f
         case ContainerKind::kMp4: {
             namespace mp4 = iclforge::containers::mp4;
             const auto demuxed = mp4::demux(
-                file, mp4::ReadOptions{.auto_select = {.ac3 = codecs.ac3,
+                file, mp4::ReadOptions{.track_id = mp4_track_id(track),
+                                       .auto_select = {.ac3 = codecs.ac3,
                                                        .eac3 = codecs.eac3,
                                                        .ac4 = codecs.ac4,
                                                        .truehd = codecs.truehd}});
+            if (!demuxed && track && demuxed.error() == mp4::DemuxError::kNoAudioTrack) {
+                return {.bytes = {}, .error = no_such_track("MP4 file", *track)};
+            }
             if (!demuxed && demuxed.error() == mp4::DemuxError::kNoAudioTrack &&
                 !allows_every_codec(codecs)) {
                 const auto every = mp4::demux(file);
@@ -656,7 +699,11 @@ ElementaryStreamResult elementary_stream_from_bytes(std::span<const std::byte> f
                 file, ts::ReadOptions{.auto_select = {.ac3 = codecs.ac3,
                                                       .eac3 = codecs.eac3,
                                                       .ac4 = codecs.ac4,
-                                                      .truehd = codecs.truehd}});
+                                                      .truehd = codecs.truehd},
+                                      .elementary_pid = elementary_pid(track)});
+            if (!demuxed && track && demuxed.error() == ts::DemuxError::kNoAudioStream) {
+                return {.bytes = {}, .error = no_such_track("Transport Stream", *track)};
+            }
             if (!demuxed && demuxed.error() == ts::DemuxError::kNoAudioStream &&
                 !allows_every_codec(codecs)) {
                 const auto every = ts::demux(file);
@@ -760,9 +807,9 @@ namespace {
 }
 
 [[nodiscard]] StreamedTrack index_matroska(ByteSource& file, const CodecSet& codecs,
-                                           std::size_t window_bytes) {
+                                           const StreamOptions& options) {
     namespace mkv = iclforge::containers::matroska;
-    std::vector<std::byte> window(window_bytes);
+    std::vector<std::byte> window(std::max<std::size_t>(options.window_bytes, 4096));
     const std::uint64_t size = file.size();
 
     // Feeds the file to a reader in windows until the file ends, or `stop` says to; `on_frame`
@@ -786,7 +833,8 @@ namespace {
 
     StreamedTrack out;
     std::size_t frames = 0;
-    mkv::Reader reader(mkv::ReadOptions{.auto_select = {.ac3 = codecs.ac3,
+    mkv::Reader reader(mkv::ReadOptions{.track_number = options.track.value_or(0),
+                                        .auto_select = {.ac3 = codecs.ac3,
                                                         .eac3 = codecs.eac3,
                                                         .truehd = codecs.truehd}});
     const auto verdict = feed(
@@ -797,6 +845,9 @@ namespace {
         },
         [] { return false; });
     if (!verdict.has_value()) {
+        if (options.track && verdict.error() == mkv::DemuxError::kNoAudioTrack) {
+            return failed(no_such_track("Matroska/WebM file", *options.track));
+        }
         if (verdict.error() == mkv::DemuxError::kNoAudioTrack && !allows_every_codec(codecs)) {
             // Nothing in a codec the caller can use: look at the Tracks element again with every
             // codec allowed, to say what the file holds. The frames are not wanted.
@@ -816,10 +867,15 @@ namespace {
     }
     out.container = matroska_facts(reader.track(), reader.skipped(), frames);
     out.codec = codec_of_matroska(reader.track().codec_id);
+    if (options.track && !out.codec) {
+        // The reader gives a named track whatever its codec.
+        return failed(no_such_track("Matroska/WebM file", *options.track));
+    }
     return out;
 }
 
-[[nodiscard]] StreamedTrack index_mp4(ByteSource& file, const CodecSet& codecs) {
+[[nodiscard]] StreamedTrack index_mp4(ByteSource& file, const CodecSet& codecs,
+                                      const StreamOptions& options) {
     namespace mp4 = iclforge::containers::mp4;
     const auto read_at = [&file](std::uint64_t offset, std::span<std::byte> out) {
         return file.read(offset, out);
@@ -837,12 +893,16 @@ namespace {
             out.extents.add(at, sample.size(), join);
             ++samples;
         },
-        mp4::ReadOptions{.auto_select = {.ac3 = codecs.ac3,
+        mp4::ReadOptions{.track_id = mp4_track_id(options.track),
+                         .auto_select = {.ac3 = codecs.ac3,
                                          .eac3 = codecs.eac3,
                                          .ac4 = codecs.ac4,
                                          .truehd = codecs.truehd}},
         &skipped);
     if (!track.has_value()) {
+        if (options.track && track.error() == mp4::DemuxError::kNoAudioTrack) {
+            return failed(no_such_track("MP4 file", *options.track));
+        }
         if (track.error() == mp4::DemuxError::kNoAudioTrack && !allows_every_codec(codecs)) {
             // As for Matroska: the track the reader would have taken, found without reading a
             // sample. Once the boxes are read the source answers nothing more.
@@ -899,8 +959,8 @@ StreamedTrack index_container_track(ByteSource& file, const CodecSet& codecs,
             return out;
         }
         case ContainerKind::kMatroska:
-            return index_matroska(file, codecs, std::max<std::size_t>(options.window_bytes, 4096));
-        case ContainerKind::kMp4: return index_mp4(file, codecs);
+            return index_matroska(file, codecs, options);
+        case ContainerKind::kMp4: return index_mp4(file, codecs, options);
         case ContainerKind::kMpegTs: {
             StreamedTrack out;
             out.whole_file = true;

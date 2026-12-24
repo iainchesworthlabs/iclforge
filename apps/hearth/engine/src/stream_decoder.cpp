@@ -1,6 +1,7 @@
 #include "stream_decoder.hpp"
 
 #include <algorithm>
+#include <limits>
 #include <cstddef>
 #include <fmt/format.h>
 #include <optional>
@@ -17,12 +18,78 @@
 #include "iclforge/ac4/decoder/presentation.hpp"
 #include "iclforge/truehd/io/major_sync.hpp"
 #include "ac4_stream.hpp"
+#include "stream_playback.hpp"
 
 // See stream_decoder.hpp. The decode path is apps/hearth/testsink/
 // burst_output.cpp's, which a player needs as much as a test sink does; the
 // end-of-stream path is the part only a player needs.
 
 namespace iclforge::hearth {
+
+namespace {
+
+// The bed label of a loudspeaker a bed object can be assigned (TS 103 190-2 Tables 62 to 66), whose
+// nominal place in the room oba::bed_label_position() gives; none for the other speakers.
+[[nodiscard]] std::optional<oba::BedLabel> bed_label_of(iclforge::ac4::Speaker speaker) {
+    // clang-format off
+    switch (speaker) {
+        case iclforge::ac4::Speaker::kLeft: return oba::BedLabel::kL;
+        case iclforge::ac4::Speaker::kRight: return oba::BedLabel::kR;
+        case iclforge::ac4::Speaker::kCentre: return oba::BedLabel::kC;
+        case iclforge::ac4::Speaker::kLfe: return oba::BedLabel::kLfe;
+        case iclforge::ac4::Speaker::kLeftSurround: return oba::BedLabel::kLs;
+        case iclforge::ac4::Speaker::kRightSurround: return oba::BedLabel::kRs;
+        case iclforge::ac4::Speaker::kLeftBack: return oba::BedLabel::kLb;
+        case iclforge::ac4::Speaker::kRightBack: return oba::BedLabel::kRb;
+        case iclforge::ac4::Speaker::kLeftWide: return oba::BedLabel::kLw;
+        case iclforge::ac4::Speaker::kRightWide: return oba::BedLabel::kRw;
+        case iclforge::ac4::Speaker::kTopFrontLeft: return oba::BedLabel::kTfl;
+        case iclforge::ac4::Speaker::kTopFrontRight: return oba::BedLabel::kTfr;
+        case iclforge::ac4::Speaker::kTopBackLeft: return oba::BedLabel::kTbl;
+        case iclforge::ac4::Speaker::kTopBackRight: return oba::BedLabel::kTbr;
+        case iclforge::ac4::Speaker::kTopSideLeft: return oba::BedLabel::kTsl;
+        case iclforge::ac4::Speaker::kTopSideRight: return oba::BedLabel::kTsr;
+        case iclforge::ac4::Speaker::kLfe2: return oba::BedLabel::kLfe2;
+        default: return std::nullopt;
+    }
+    // clang-format on
+}
+
+}  // namespace
+
+void ac4_display_objects(const iclforge::ac4::DecodedFrame& frame,
+                         std::vector<oba::DisplayObject>& out) {
+    out.clear();
+    for (const iclforge::ac4::DecodedObject& object : frame.objects) {
+        if (object.lfe) {
+            continue;
+        }
+        // A frame's own metadata takes effect the decoder's delay into its output, which is where
+        // the frame's sound starts: the last update is the frame's, and what is in force at the
+        // first sample is the frame before's.
+        const iclforge::ac4::ObjectProperties& properties =
+            object.updates.empty() ? object.properties : object.updates.back().properties;
+        oba::DisplayObject shown;
+        shown.gain_db = properties.gain_db;
+        shown.active = properties.active;
+        shown.snap = properties.snap;
+        shown.enable_elevation = properties.enable_elevation;
+        const std::optional<oba::BedLabel> bed =
+            object.speaker ? bed_label_of(*object.speaker) : std::nullopt;
+        if (bed) {
+            shown.position = oba::bed_label_position(*bed);
+            shown.label = oba::describe(*bed);
+        } else {
+            shown.position = {.x = properties.position[0],
+                              .y = properties.position[1],
+                              .z = properties.position[2]};
+            shown.size = {.width = properties.width[0],
+                          .depth = properties.width[1],
+                          .height = properties.width[2]};
+        }
+        out.push_back(shown);
+    }
+}
 
 ac3::eac3::chanmap::Layout ac4_bed(std::span<const iclforge::ac4::Speaker> speakers) {
     using ac3::eac3::chanmap::Location;
@@ -385,6 +452,8 @@ void StreamDecoder::reset() {
     discard_variant_blocks();
     ac3_decoder_.reset();
     eac3_decoder_.reset();
+    mix_.reset();
+    mixed_layout_.reset();
     if (truehd_decoder_) {
         truehd_before_ += counted(truehd_decoder_->counters());
         truehd_decoder_.reset();
@@ -392,6 +461,8 @@ void StreamDecoder::reset() {
     if (ac4_decoder_) {
         ac4_decoder_->reset();
     }
+    ac4_lag_.reset();
+    ac4_drop_ = 0;
     ac4_speakers_.clear();
     ac4_objects_.reset();
     // The next stream's presentation may code the screen pair or not.
@@ -450,7 +521,15 @@ void StreamDecoder::set_variants(std::span<const render::OutputLayout> layouts, 
         variant.decoder =
             std::make_unique<StreamDecoder>(layout, sample_rate_, settings_, substreams_);
         variant.decoder->set_crossover_hz(crossover_hz_);
+        variant.decoder->keep_ac4_delay(keep_ac4_delay_);
         variants_.push_back(std::move(variant));
+    }
+}
+
+void StreamDecoder::keep_ac4_delay(bool keep) {
+    keep_ac4_delay_ = keep;
+    for (Variant& variant : variants_) {
+        variant.decoder->keep_ac4_delay(keep);
     }
 }
 
@@ -497,6 +576,18 @@ std::expected<std::size_t, std::string> StreamDecoder::decode(std::span<const st
     if (variants_.empty()) {
         return decode_unit(whole, deliver, reported, unit_samples, codec);
     }
+    // An error resets that decoder and leaves the next unit clean; this
+    // decoder's own result is the one that is reported.
+    const BlockFn merged = decode_variants(
+        [&](StreamDecoder& decoder, const BlockFn& keep) {
+            (void)decoder.decode(whole, keep, {}, unit_samples, codec);
+        },
+        deliver);
+    return decode_unit(whole, merged, reported, unit_samples, codec);
+}
+
+StreamDecoder::BlockFn StreamDecoder::decode_variants(const VariantDecodeFn& decode,
+                                                      const BlockFn& deliver) {
     // Every layout's decoder takes the unit first and keeps its blocks; this
     // decoder's own then go out one at a time, each with its layouts' ahead of
     // it. All of them hold units back the same way, so the blocks pair up.
@@ -513,16 +604,120 @@ std::expected<std::size_t, std::string> StreamDecoder::decode(std::span<const st
             }
             mine->blocks.emplace_back(std::move(planar), frames);
         };
-        // An error resets that decoder and leaves the next unit clean; this
-        // decoder's own result is the one that is reported.
-        (void)variant.decoder->decode(whole, keep, {}, unit_samples, codec);
+        decode(*variant.decoder, keep);
     }
-    const BlockFn merged = [this, &deliver](std::span<const std::span<const float>> slots,
-                                            std::size_t frames) {
+    return [this, &deliver](std::span<const std::span<const float>> slots, std::size_t frames) {
         release_variants(frames);
         deliver(slots, frames);
     };
-    return decode_unit(whole, merged, reported, unit_samples, codec);
+}
+
+std::expected<std::size_t, std::string> StreamDecoder::decode_with_service(
+    std::span<const std::byte> unit, const Associated& service, const BlockFn& deliver,
+    const UnitFn& reported) {
+    if (variants_.empty()) {
+        return decode_mixed_unit(unit, service, deliver, reported);
+    }
+    const BlockFn merged = decode_variants(
+        [&](StreamDecoder& decoder, const BlockFn& keep) {
+            (void)decoder.decode_with_service(unit, service, keep);
+        },
+        deliver);
+    return decode_mixed_unit(unit, service, merged, reported);
+}
+
+std::expected<std::size_t, std::string> StreamDecoder::decode_mixed_unit(
+    std::span<const std::byte> unit, const Associated& service, const BlockFn& deliver,
+    const UnitFn& reported) {
+    delivered_ = 0;
+    const auto header = ac3::io::read_frame_header(unit);
+    if (!header) {
+        reset();
+        return std::unexpected(std::string{"A frame header could not be read."});
+    }
+    if (!programme_) {
+        // An AC-3 core stands for substream 0 (A/52 §E2.3.1.2).
+        programme_ = header->kind == ac3::io::StreamKind::kEac3 ? header->substreamid : 0;
+    }
+    if (!eac3_decoder_) {
+        eac3_decoder_.emplace(config_);
+    }
+    if (!mix_) {
+        mix_.emplace(config_, *programme_, service.choice,
+                     std::vector<std::span<const std::byte>>{},
+                     std::clamp(settings_.associated_service_db, kAssociatedServiceMinDb,
+                                kAssociatedServiceMaxDb));
+    }
+    auto decoded = eac3_decoder_->decode_access_unit(unit);
+    if (!decoded) {
+        reset();
+        return std::unexpected(fmt::format("An E-AC-3 access unit could not be decoded: {}.",
+                                           describe(decoded.error())));
+    }
+    // In step with the programme, whether or not its decoder released a unit.
+    if (service.units.empty()) {
+        mix_->end();
+    }
+    for (const std::span<const std::byte> own : service.units) {
+        if (const auto heard = mix_->advance(own); !heard) {
+            const std::string why = heard.error().reason;
+            reset();
+            return std::unexpected(
+                fmt::format("The associated service could not be decoded: {}.", why));
+        }
+    }
+    if (*decoded) {
+        if (!mixed_layout_) {
+            mixed_layout_ = (*decoded)->layout;
+        }
+        mix_->push_main(std::move(**decoded));
+    }
+    if (auto placed = place_mixed(deliver, reported, unit.size()); !placed) {
+        reset();
+        return std::unexpected(std::move(placed.error()));
+    }
+    return delivered_;
+}
+
+std::expected<void, std::string> StreamDecoder::place_mixed(const BlockFn& deliver,
+                                                            const UnitFn& reported,
+                                                            std::optional<std::size_t> unit_bytes) {
+    for (;;) {
+        auto mixed = mix_->next();
+        if (!mixed) {
+            return std::unexpected(fmt::format("The associated service could not be mixed: {}.",
+                                               mixed.error().reason));
+        }
+        if (!*mixed) {
+            return {};
+        }
+        const ac3::DecodedAccessUnit& unit = **mixed;
+        if (!serving_.fold && (!renderer_bed_ || !same_layout(*renderer_bed_, unit.layout))) {
+            renderer_.set_bed(unit.layout);
+            renderer_bed_ = unit.layout;
+        }
+        const std::size_t length = unit.channels.empty() ? 0 : unit.channels.front().size();
+        const std::size_t blocks = length / ac3::kSamplesPerBlock;
+        std::vector<std::span<const float>> channels(unit.channels.size());
+        for (std::size_t b = 0; b < blocks; ++b) {
+            for (std::size_t c = 0; c < channels.size(); ++c) {
+                channels[c] = std::span<const float>(unit.channels[c])
+                                  .subspan(b * ac3::kSamplesPerBlock, ac3::kSamplesPerBlock);
+            }
+            place(ac3::PcmBlock{.index = static_cast<int>(b),
+                                .blocks = static_cast<int>(blocks),
+                                .channels = std::span<const std::span<const float>>(channels),
+                                .objects = {},
+                                .object_indices = {},
+                                .object_metadata = nullptr},
+                  deliver);
+        }
+        if (reported && blocks > 0) {
+            report_unit(unit, config_.output, report_);
+            finish_report(report_, unit_bytes);
+            reported(report_);
+        }
+    }
 }
 
 std::expected<std::size_t, std::string> StreamDecoder::decode_unit(std::span<const std::byte> whole,
@@ -677,38 +872,31 @@ std::size_t StreamDecoder::finish(const BlockFn& deliver, const UnitFn& reported
     if (variants_.empty()) {
         return finish_unit(deliver, reported);
     }
-    discard_variant_blocks();
-    for (Variant& variant : variants_) {
-        Variant* const mine = &variant;
-        const BlockFn keep = [mine](std::span<const std::span<const float>> slots,
-                                    std::size_t frames) {
-            std::vector<float> planar;
-            planar.reserve(slots.size() * frames);
-            for (const std::span<const float>& slot : slots) {
-                planar.insert(planar.end(), slot.begin(),
-                              slot.begin() + static_cast<std::ptrdiff_t>(frames));
-            }
-            mine->blocks.emplace_back(std::move(planar), frames);
-        };
-        (void)variant.decoder->finish(keep, {});
-    }
-    const BlockFn merged = [this, &deliver](std::span<const std::span<const float>> slots,
-                                            std::size_t frames) {
-        release_variants(frames);
-        deliver(slots, frames);
-    };
+    const BlockFn merged = decode_variants(
+        [](StreamDecoder& decoder, const BlockFn& keep) { (void)decoder.finish(keep, {}); },
+        deliver);
     return finish_unit(merged, reported);
 }
 
 std::size_t StreamDecoder::finish_unit(const BlockFn& deliver, const UnitFn& reported) {
     std::size_t frames = 0;
-    if (eac3_decoder_) {
+    if (mix_ && eac3_decoder_) {
+        // What each decoder still holds is its last unit, and the two are mixed as the rest were.
+        const std::size_t before = delivered_;
+        mix_->end();
+        if (auto held = apps::held_back_unit(eac3_decoder_->flush(), mixed_layout_,
+                                             serving_.fold.has_value())) {
+            mix_->push_main(std::move(*held));
+        }
+        (void)place_mixed(deliver, reported, std::nullopt);
+        frames = delivered_ - before;
+    } else if (eac3_decoder_) {
         std::vector<ac3::DecodedSubstream> released = eac3_decoder_->flush();
         frames = render_flushed(released, deliver, reported);
     }
     if (ac4_decoder_) {
         // The last frame was reported when it decoded; what comes out now is
-        // the rest of it, held back short of a whole block.
+        // the rest of it, which the decoder's delay held back.
         const std::size_t before = delivered_;
         flush_ac4(deliver);
         frames += delivered_ - before;
@@ -833,18 +1021,41 @@ std::expected<std::size_t, std::string> StreamDecoder::decode_ac4(std::span<cons
             "An AC-4 frame's channels (22.2's, or the screen pair of a 9.X.4 mode) are not all "
             "ones the layout renderer places."});
     }
-    place_ac4_frame(pcm, deliver);
+    if (!ac4_lag_) {
+        ac4_lag_ = keep_ac4_delay_ ? 0U : static_cast<std::size_t>(ac4_decoder_->latency_samples());
+        ac4_drop_ = *ac4_lag_;
+    }
+    place_ac4_frame(pcm, std::numeric_limits<std::size_t>::max(), deliver);
     report_ac4(pcm, unit.size(), reported);
     return delivered_;
 }
 
-void StreamDecoder::flush_ac4(const BlockFn& /*deliver*/) {
-    // decode_ac4() now reads whole frames through iclforge::ac4::Decoder::decode() and
-    // place_ac4_frame() delivers every one of a frame's samples before returning, so there is never
-    // anything left for iclforge::ac4::Decoder::decode_by_block()'s own internal buffering to hold
-    // - that mechanism is simply not exercised any more. Kept as a named no-op rather than removed
-    // so decode_ac4()'s and finish()'s call sites, and their comments on what "everything before
-    // this frame" means, do not have to special-case AC-4 for a distinction that no longer exists.
+void StreamDecoder::flush_ac4(const BlockFn& deliver) {
+    if (!ac4_lag_) {
+        return;  // nothing has decoded, or what it held is already out
+    }
+    // Every sample decoded comes out, less those of the delay that have not been dropped yet: an
+    // item shorter than the delay.
+    std::size_t owed = *ac4_lag_ - ac4_drop_;
+    while (owed > 0) {
+        const std::optional<iclforge::ac4::DecodedFrame> tail = ac4_decoder_->drain();
+        if (!tail || (tail->objects.empty() && !ac4_placeable(tail->speakers))) {
+            // No frame to go on from, or the frame that failed left channels no slot takes.
+            deliver_silence(owed, deliver);
+            break;
+        }
+        const std::size_t before = delivered_;
+        place_ac4_frame(*tail, owed, deliver);
+        const std::size_t placed = delivered_ - before;
+        if (placed == 0 && ac4_drop_ == 0) {
+            deliver_silence(owed, deliver);
+            break;
+        }
+        owed -= placed;
+    }
+    // The next frame decoded, if there is one, comes out behind the delay again.
+    ac4_lag_.reset();
+    ac4_drop_ = 0;
 }
 
 void StreamDecoder::deliver_silence(std::size_t frames, const BlockFn& deliver) {
@@ -861,7 +1072,7 @@ void StreamDecoder::deliver_silence(std::size_t frames, const BlockFn& deliver) 
     }
 }
 
-void StreamDecoder::place_ac4_frame(const iclforge::ac4::DecodedFrame& pcm,
+void StreamDecoder::place_ac4_frame(const iclforge::ac4::DecodedFrame& pcm, std::size_t most,
                                     const BlockFn& deliver) {
     // A presentation with objects renders both its objects and any channels beside them together,
     // through the same layout renderer forge's own 'decode' plays AC-4 objects with
@@ -899,9 +1110,13 @@ void StreamDecoder::place_ac4_frame(const iclforge::ac4::DecodedFrame& pcm,
 
     const std::size_t slots = layout_.slots();
     ac4_channel_spans_.resize(channels.size());
-    const std::size_t total =
+    const std::size_t made =
         std::min<std::size_t>(pcm.samples, channels.empty() ? 0 : channels[0].size());
-    for (std::size_t offset = 0; offset < total; offset += iclforge::ac4::kBlockSamples) {
+    // The decoder's delay, which comes out before the stream's first sample, is dropped.
+    const std::size_t first = std::min(ac4_drop_, made);
+    ac4_drop_ -= first;
+    const std::size_t total = first + std::min(most, made - first);
+    for (std::size_t offset = first; offset < total; offset += iclforge::ac4::kBlockSamples) {
         const std::size_t n = std::min<std::size_t>(iclforge::ac4::kBlockSamples, total - offset);
         for (std::size_t ch = 0; ch < channels.size(); ++ch) {
             ac4_channel_spans_[ch] = std::span<const float>(channels[ch]).subspan(offset, n);
@@ -964,12 +1179,17 @@ void StreamDecoder::report_ac4(const iclforge::ac4::DecodedFrame& info, std::siz
     out.karaoke = false;
     out.karaoke_reproduced = false;
     const iclforge::ac4::PresentationMetadata& metadata = ac4_decoder_->metadata();
+    // The last report's own storage, so that a stream of objects takes none a frame.
+    std::vector<oba::DisplayObject> objects =
+        out.ac4 ? std::move(out.ac4->objects) : std::vector<oba::DisplayObject>{};
+    ac4_display_objects(info, objects);
     out.ac4 = Ac4UnitReport{.presentation = info.presentation,
                             .presentation_id = info.presentation_id,
                             .dialnorm_dbfs = metadata.loudness.dialnorm_dbfs,
                             .drc_mode = metadata.drc ? metadata.drc->applied_mode : std::nullopt,
                             .samples = info.samples,
-                            .latency_samples = ac4_decoder_->latency_samples()};
+                            .latency_samples = ac4_decoder_->latency_samples(),
+                            .objects = std::move(objects)};
     out.sequence = ++sequence_;
     const double seconds = info.sample_rate_hz > 0 ? static_cast<double>(info.samples) /
                                                          static_cast<double>(info.sample_rate_hz)
@@ -1200,8 +1420,8 @@ std::size_t StreamDecoder::render_flushed(std::span<ac3::DecodedSubstream> subst
 
     // A programme that is one independent substream and karaoke came out of flush() already
     // reproduced, by the rule its units run by (Eac3Decoder::flush): what it holds is L, C, R and
-    // the LFE (a fold's channels, under a fold), not the coded bed, and the output stage has run
-    // on it. It is laid out as the shape the stage gave it and the stage is not run a second time.
+    // the LFE (a fold's channels, under a fold), not the coded bed. It is laid out as the shape the
+    // output stage gave it.
     const bool karaoke =
         dependents.empty() && config_.output.karaoke != ac3::KaraokeReproduction::kOff &&
         ac3::is_karaoke_programme(independent->info, independent->acmod, 1,
@@ -1213,9 +1433,16 @@ std::size_t StreamDecoder::render_flushed(std::span<ac3::DecodedSubstream> subst
         karaoke && shaped.acmod != independent->acmod
             ? ac3::eac3::chanmap::expand(ac3::eac3::chanmap::acmod_map(shaped.acmod, shaped.lfe))
             : coded;
+    // flush() has run the output stage on every substream it hands over, so none of what follows
+    // may run it again: dialnorm would be applied twice, and a fold folded.
     std::vector<std::vector<float>> channels;
-    if (karaoke) {
+    if (karaoke || serving_.fold) {
+        // The channels as the stage left them. A dependent's fold is of its own channels alone and
+        // cannot be added: the bed's is the programme's compatible rendering.
         channels = independent->channels;
+        for (std::vector<float>& channel : channels) {
+            channel.resize(length, 0.0F);
+        }
     } else {
         channels.assign(static_cast<std::size_t>(coded.count), std::vector<float>(length, 0.0F));
         const auto lay_over = [&](const ac3::DecodedSubstream& substream) {
@@ -1236,25 +1463,8 @@ std::size_t StreamDecoder::render_flushed(std::span<ac3::DecodedSubstream> subst
         for (const ac3::DecodedSubstream* dependent : dependents) {
             lay_over(*dependent);
         }
-
-        // The output stage the decoder would have run on the assembled
-        // programme: dialnorm for line mode, and the fold when there is one. A
-        // fresh stage - see the header on what that costs.
-        std::vector<std::span<float>> stage_spans;
-        stage_spans.reserve(channels.size());
-        for (std::vector<float>& channel : channels) {
-            stage_spans.emplace_back(channel);
-        }
-        ac3::OutputStage stage{config_.output};
-        stage.apply(std::span<const std::span<float>>(stage_spans), coded, independent->acmod,
-                    independent->lfe, levels_of(*independent), independent->dialnorm,
-                    independent->dialnorm2);
     }
-    const std::size_t count =
-        serving_.fold && !karaoke
-            ? static_cast<std::size_t>(
-                  output_channel_count(config_.output, independent->acmod, independent->lfe))
-            : channels.size();
+    const std::size_t count = channels.size();
 
     // Reconstructed objects travel with the independent substream when the
     // decoder produced them; the renderer places the bed alone otherwise.

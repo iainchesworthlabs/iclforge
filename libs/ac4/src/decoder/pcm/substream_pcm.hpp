@@ -421,6 +421,7 @@ class SubstreamPcm {
     bool add_ch_base_ = false;
     DownmixTarget downmix_target_ = DownmixTarget::kAsCoded;
     bool mix_lfe_ = true;
+    bool pro_logic_ii_ = false;
     std::optional<ImmersiveLayout> layout_;     // the immersive element's, for the renderer
     std::vector<Output> outputs_;               // in downmix_.speakers()'s order
     // The last good frame, which concealment repeats, and the frames lost

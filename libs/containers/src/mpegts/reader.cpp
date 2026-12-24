@@ -8,6 +8,7 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -205,6 +206,7 @@ struct ReaderState {
     std::vector<Programme> programmes;
 
     ReadStream stream;
+    std::vector<ReadStream> others;
     bool stream_found = false;
 
     SectionBuffer pat;
@@ -258,6 +260,21 @@ void emit_pes(ReaderState& s, const Reader::PayloadFn& on_payload) {
     s.pes.clear();
 }
 
+// A language descriptor's code (ISO/IEC 13818-1 section 2.6.18: three ISO 8859-1 characters of ISO
+// 639-2), or nothing for bytes that are not three letters.
+[[nodiscard]] std::string language_code(std::span<const std::byte> bytes) {
+    std::string code;
+    for (std::size_t i = 0; i < bytes.size(); ++i) {
+        const std::uint8_t c = byte_at(bytes, i);
+        const bool letter = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+        if (!letter) {
+            return {};
+        }
+        code.push_back(static_cast<char>(c));
+    }
+    return code;
+}
+
 // Reads a PMT section that has already passed its CRC, looking for the first
 // elementary stream this reader can use. Returns false when the section is
 // well-formed but names nothing usable, which is not an error - a multi-
@@ -299,7 +316,11 @@ void emit_pes(ReaderState& s, const Reader::PayloadFn& on_payload) {
         return false;
     }
 
-    while (at + 5 <= loop_end) {
+    // Every stream of a codec this reader knows, in the PMT's order. A layout that stops making
+    // sense ends the list, and what was read before that still counts.
+    std::vector<ReadStream> listed;
+    bool readable = true;
+    while (readable && at + 5 <= loop_end) {
         const std::uint8_t stream_type = byte_at(section, at);
         const auto pid = static_cast<std::uint16_t>(
             ((static_cast<std::uint16_t>(byte_at(section, at + 1)) & 0x1FU) << 8U) |
@@ -309,7 +330,7 @@ void emit_pes(ReaderState& s, const Reader::PayloadFn& on_payload) {
             byte_at(section, at + 4);
         const std::size_t descriptors_at = at + 5;
         if (descriptors_at + es_info_length > loop_end) {
-            return false;
+            break;
         }
 
         bool eac3 = false;
@@ -338,7 +359,8 @@ void emit_pes(ReaderState& s, const Reader::PayloadFn& on_payload) {
             const std::uint8_t tag = byte_at(section, d);
             const std::size_t length = byte_at(section, d + 1);
             if (d + 2 + length > descriptors_at + es_info_length) {
-                return false;
+                readable = false;
+                break;
             }
             if (stream_type == kStreamTypePrivateData &&
                 (tag == kTagAc3Descriptor || tag == kTagEnhancedAc3Descriptor)) {
@@ -376,17 +398,6 @@ void emit_pes(ReaderState& s, const Reader::PayloadFn& on_payload) {
         }
 
         if (matched) {
-            // A codec the caller left out of ReadOptions::auto_select is passed over, as if the
-            // PMT did not list the stream: the loop goes on to the next one.
-            const AutoSelect& allowed = s.options.auto_select;
-            const bool codec_allowed = truehd ? allowed.truehd
-                                       : ac4  ? allowed.ac4
-                                       : eac3 ? allowed.eac3
-                                              : allowed.ac3;
-            if (!codec_allowed) {
-                at = descriptors_at + es_info_length;
-                continue;
-            }
             // The loop above only IDENTIFIES the codec: ATSC's own
             // stream_type match never even looks at the descriptor loop
             // (matched is already true, so the `!matched` guard on that
@@ -398,6 +409,18 @@ void emit_pes(ReaderState& s, const Reader::PayloadFn& on_payload) {
             // changes matched/eac3/ac4/signalling, only what (if anything)
             // ends up in ReadStream::service.
             std::optional<ServiceInfo> service;
+            std::string language;
+            for (std::size_t d = descriptors_at; d + 2 <= descriptors_at + es_info_length;) {
+                const std::size_t length = byte_at(section, d + 1);
+                if (d + 2 + length > descriptors_at + es_info_length) {
+                    break;
+                }
+                if (byte_at(section, d) == kTagLanguageDescriptor && length >= 4) {
+                    language = language_code(section.subspan(d + 2, 3));
+                    break;
+                }
+                d += 2 + length;
+            }
             if (!ac4 && !truehd) {
                 const std::uint8_t dvb_tag =
                     eac3 ? kTagEnhancedAc3Descriptor : kTagAc3Descriptor;
@@ -418,22 +441,41 @@ void emit_pes(ReaderState& s, const Reader::PayloadFn& on_payload) {
                 }
             }
 
-            s.stream = ReadStream{.program_number = program_number,
-                                  .pmt_pid = pmt_pid,
-                                  .elementary_pid = pid,
-                                  .stream_type = stream_type,
-                                  .eac3 = eac3,
-                                  .ac4 = ac4,
-                                  .truehd = truehd,
-                                  .signalling = signalling,
-                                  .packet_size = s.grid.stride,
-                                  .service = service};
-            s.stream_found = true;
-            return true;
+            listed.push_back(ReadStream{.program_number = program_number,
+                                        .pmt_pid = pmt_pid,
+                                        .elementary_pid = pid,
+                                        .stream_type = stream_type,
+                                        .eac3 = eac3,
+                                        .ac4 = ac4,
+                                        .truehd = truehd,
+                                        .signalling = signalling,
+                                        .packet_size = s.grid.stride,
+                                        .service = service,
+                                        .language = std::move(language)});
         }
         at = descriptors_at + es_info_length;
     }
-    return false;
+
+    // The stream the caller names, or the first of a codec ReadOptions::auto_select allows: one it
+    // leaves out is passed over, as if the PMT did not list it.
+    const auto wanted = std::ranges::find_if(listed, [&s](const ReadStream& stream) {
+        if (s.options.elementary_pid != 0) {
+            return stream.elementary_pid == s.options.elementary_pid;
+        }
+        const AutoSelect& allowed = s.options.auto_select;
+        return stream.truehd ? allowed.truehd
+               : stream.ac4  ? allowed.ac4
+               : stream.eac3 ? allowed.eac3
+                             : allowed.ac3;
+    });
+    if (wanted == listed.end()) {
+        return false;
+    }
+    s.stream = *wanted;
+    s.stream_found = true;
+    listed.erase(wanted);
+    s.others = std::move(listed);
+    return true;
 }
 
 // Reads a PAT section that has already passed its CRC. Adds every programme with
@@ -740,6 +782,7 @@ std::expected<Demuxed, DemuxError> demux(std::span<const std::byte> file,
     }
 
     out.stream = s.stream;
+    out.others = s.others;
     out.storage = std::move(owned);
     out.payloads.reserve(out.storage.size());
     for (const auto& payload : out.storage) {
@@ -757,6 +800,7 @@ Reader& Reader::operator=(Reader&&) noexcept = default;
 Reader::~Reader() = default;
 
 const ReadStream& Reader::stream() const { return state_->stream; }
+const std::vector<ReadStream>& Reader::others() const { return state_->others; }
 bool Reader::stream_found() const { return state_->stream_found; }
 std::size_t Reader::payloads_read() const { return state_->payloads_read; }
 

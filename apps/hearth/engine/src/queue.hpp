@@ -98,6 +98,10 @@ struct QueueItem {
     // What to show. The file's own name until metadata has been read.
     std::string title{};
     ItemFacts facts{};
+    // The audio track of the file to play, by the id its container gives it
+    // (apps::ContainerFacts::track). Unset, the first this player can play,
+    // or the compressed one that goes to a receiver (TrackPreference).
+    std::optional<std::uint64_t> track = std::nullopt;
 
     [[nodiscard]] bool playable() const { return facts.unplayable_because.empty(); }
 };
@@ -149,6 +153,11 @@ public:
     // unplayable, or kNone at either end. `repeat` makes the ends meet.
     [[nodiscard]] std::size_t next_index(bool repeat = false) const;
     [[nodiscard]] std::size_t previous_index(bool repeat = false) const;
+
+    // Which audio track of its file an item plays. What a probe found of the
+    // track it had is forgotten, a reason it could not be played included.
+    // False, changing nothing, for an index out of range or the track it has.
+    bool set_track(std::size_t index, std::optional<std::uint64_t> track);
 
     // Facts for an item, as a probe learns them.
     bool set_facts(std::size_t index, ItemFacts facts);

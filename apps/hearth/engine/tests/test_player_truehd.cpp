@@ -16,6 +16,7 @@
 #include "diagnostics_report.hpp"
 #include "engine_thread.hpp"
 #include "item_source.hpp"
+#include "output_decision.hpp"
 #include "pcm_sink.hpp"
 #include "player.hpp"
 #include "session.hpp"
@@ -560,4 +561,84 @@ TEST_CASE("truehd player: the meters read the decoded channels, one to a speaker
     CHECK(latest.levels[0].peak_db < 0.0);
     CHECK(latest.levels[1].peak_db < -90.0);
     CHECK_FALSE(latest.levels[0].clipped);
+}
+
+namespace {
+
+// Everything the device was given for `items` plays of one eight-channel stream in `layout`, on an
+// output whose stated width is `widths[n]` for the nth item, with the listener's `chosen`
+// presentation.
+std::vector<std::int32_t> heard_on(const MadeStream& made, const iclforge::render::OutputLayout& layout,
+                                   std::vector<std::uint16_t> widths,
+                                   std::optional<th::Presentation> chosen, std::uint32_t* opens = nullptr) {
+    Library library;
+    auto log = std::make_shared<FakeDevice::Log>();
+    library.files["a.thd"] = made.bytes;
+    // The chooser is told an item's facts and not its path; the items are asked about in turn.
+    auto asked = std::make_shared<std::size_t>(0);
+    PlayerOutputs outputs;
+    outputs.pcm = std::make_unique<FakeDevice>(log, 8192);
+    outputs.choose = [widths, asked](const ItemFacts& facts, const HeldOutput&) {
+        const std::uint16_t width = widths[std::min(*asked, widths.size() - 1)];
+        ++*asked;
+        const std::vector<EndpointFacts> endpoints = {
+            EndpointFacts{.id = "out", .name = "Out", .is_default = true, .accepts_pcm = true,
+                          .channels = width}};
+        OutputRequest request;
+        request.endpoints = endpoints;
+        request.codec = facts.codec;
+        return choose_output(request);
+    };
+    DecoderSettings settings;
+    settings.truehd.presentation = chosen;
+    Player player(std::move(outputs), library.loader(), layout, settings);
+    for (std::size_t n = 0; n < widths.size(); ++n) {
+        player.queue().add(item("a.thd"));
+    }
+    player.play();
+    REQUIRE(play_out(player, *log));
+    if (opens != nullptr) {
+        *opens = log->opens;
+    }
+    return heard_by(*log);
+}
+
+}  // namespace
+
+TEST_CASE("truehd player: left automatic, the presentation decoded is the one the output and its speakers take",
+          "[hearth][truehd][player]") {
+    const MadeStream made = make_stream(8, 4800, 48000, 128, 7, -1, true);
+    const auto best = std::optional{th::Presentation::kBest};
+    const auto two = std::optional{th::Presentation::k2ch};
+    const auto six = std::optional{th::Presentation::k6ch};
+
+    const iclforge::render::OutputLayout stereo = stereo_room();
+    const std::vector<std::int32_t> stereo_two = heard_on(made, stereo, {2}, two);
+    REQUIRE(stereo_two != heard_on(made, stereo, {2}, best));
+    CHECK(heard_on(made, stereo, {2}, std::nullopt) == stereo_two);
+    // Eight channels stated, but two speakers set: the stream's own stereo mix still.
+    CHECK(heard_on(made, stereo, {8}, std::nullopt) == stereo_two);
+
+    const iclforge::render::OutputLayout wide = *iclforge::render::OutputLayout::named("7.1");
+    const std::vector<std::int32_t> wide_best = heard_on(made, wide, {8}, best);
+    CHECK(heard_on(made, wide, {8}, std::nullopt) == wide_best);
+    // An output that states no width: the layout says it.
+    CHECK(heard_on(made, wide, {0}, std::nullopt) == wide_best);
+    CHECK(heard_on(made, wide, {6}, std::nullopt) == heard_on(made, wide, {6}, six));
+    CHECK(heard_on(made, wide, {2}, std::nullopt) == heard_on(made, wide, {2}, two));
+}
+
+TEST_CASE("truehd player: an item that joins is decoded in the presentation its own decision states",
+          "[hearth][truehd][player]") {
+    const MadeStream made = make_stream(8, 4800, 48000, 128, 7, -1, true);
+    const iclforge::render::OutputLayout wide = *iclforge::render::OutputLayout::named("7.1");
+    std::vector<std::int32_t> expected = heard_on(made, wide, {8}, th::Presentation::kBest);
+    const std::vector<std::int32_t> second = heard_on(made, wide, {2}, th::Presentation::k2ch);
+    REQUIRE(second != expected);
+    expected.insert(expected.end(), second.begin(), second.end());
+
+    std::uint32_t opens = 0;
+    const std::vector<std::int32_t> heard = heard_on(made, wide, {8, 2}, std::nullopt, &opens);
+    CHECK(opens == 1);
+    CHECK(heard == expected);
 }
