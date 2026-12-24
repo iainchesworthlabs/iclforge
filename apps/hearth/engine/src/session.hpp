@@ -215,6 +215,15 @@ public:
     // receiver decodes when the stream is sent to it whole. Always, for AC-4:
     // see ac4_presentation().
     [[nodiscard]] bool first_programme() const { return first_programme_; }
+    // Mixes the associated service labelled `bsmod` into the programme from the next unit decoded,
+    // or none (DecoderSettings::associated_service). The first of the stream's other programmes
+    // with that label is taken; a stream without one, a 1+1 programme, which has no soundfield to
+    // mix into, and a karaoke one play as they are.
+    void choose_associated(std::optional<int> bsmod);
+    // The service being mixed in, or nothing.
+    [[nodiscard]] const std::optional<apps::AssociatedChoice>& associated() const {
+        return associated_;
+    }
     // Whether the item is AC-4.
     [[nodiscard]] bool ac4() const { return ac4_; }
     // The file holds an AC-3, E-AC-3 or AC-4 track that this item is not, because the track it
@@ -316,6 +325,9 @@ private:
     // decoded first and dropped.
     void start_at(std::size_t unit, StreamDecoder& decoder);
 
+    // The associated service's units that start in [from, to), in stream samples.
+    [[nodiscard]] std::span<const std::span<const std::byte>> service_units(std::uint64_t from,
+                                                                            std::uint64_t to) const;
     // The unit a decoder starting at `unit` begins with: the one before for
     // AC-3 and E-AC-3, for AC-4 an I-frame kAc4PreRollSamples or more
     // before it, where the stream has one, and for TrueHD or MLP the last
@@ -340,6 +352,11 @@ private:
     std::vector<std::uint64_t> starts_;
     int programme_ = 0;
     bool first_programme_ = true;
+    // The associated service mixed in: which it is, its access units, and the stream sample each
+    // starts at, one more entry than there are units.
+    std::optional<apps::AssociatedChoice> associated_;
+    std::vector<std::span<const std::byte>> associated_units_;
+    std::vector<std::uint64_t> associated_starts_;
     // AC-4: the first frame's table of contents, and which units are
     // I-frames (sized with the units, set by index).
     bool ac4_ = false;

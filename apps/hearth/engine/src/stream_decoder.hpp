@@ -24,6 +24,7 @@
 #include "iclforge/ac4/decoder/decoder.hpp"
 #include "iclforge/truehd/core/format.hpp"
 #include "iclforge/truehd/decoder/decoder.hpp"
+#include "associated_mix.hpp"
 #include "decoder_settings.hpp"
 
 // Access units in, rendered blocks out.
@@ -60,13 +61,9 @@
 // What the test sink never needed and a player does is the end of a stream.
 // A unit still held back when the stream ends is released by
 // Eac3Decoder::flush() as raw substreams rather than an assembled unit, so
-// finish() assembles them and runs them through a §7.8 output stage of its
-// own before rendering - without that, the last frame of every stream that
-// used the tool is silently lost (which `forge monitor` does today). The
-// stage is a fresh one, so the two parts of the output stage that carry state
-// between frames - the Lt/Rt phase shift's filter tail and RF mode's
-// protection gain - restart for that one frame; everything else, dialnorm
-// included, is exactly what the decoder would have applied.
+// finish() assembles them before rendering; without that, the last frame of
+// every stream that used the tool would be lost. flush() has run the
+// decoder's output stage on each of them, so it is not run again here.
 //
 // AC-4: a
 // unit that starts with an AC-4 sync word is one sync frame, which goes to
@@ -312,6 +309,22 @@ public:
         std::span<const std::byte> unit, const BlockFn& deliver, const UnitFn& reported = {},
         std::uint32_t unit_samples = 0, UnitCodec codec = UnitCodec::kDetect);
 
+    // The associated service beside an E-AC-3 programme: which it is, and its access units for the
+    // time the programme's unit covers, normally one. None says the service has ended.
+    struct Associated {
+        apps::AssociatedChoice choice{};
+        std::span<const std::span<const std::byte>> units{};
+    };
+
+    // decode() for a unit with an associated service beside it, which is decoded and mixed into the
+    // unit's channels as A/52 §E3.10 has it (associated_mix.hpp) before they are placed. Only with
+    // DecoderSettings::associated_service set, and then for every unit of an item from the first
+    // after a reset. The whole unit is decoded before any of it is delivered. A service unit that
+    // does not decode, under no concealment policy, fails the call as one of the programme's does.
+    [[nodiscard]] std::expected<std::size_t, std::string> decode_with_service(
+        std::span<const std::byte> unit, const Associated& service, const BlockFn& deliver,
+        const UnitFn& reported = {});
+
     // Input was dropped between the last unit decoded and the next one (a reader skipped bytes to
     // find the next TrueHD access unit): the decoder cannot see that, so it is told, and waits for
     // its next restart header. Nothing for the other codecs, which tell a lost unit by themselves.
@@ -400,6 +413,16 @@ private:
         std::span<const std::byte> unit, const BlockFn& deliver, const UnitFn& reported,
         std::uint32_t unit_samples, UnitCodec codec);
     std::size_t finish_unit(const BlockFn& deliver, const UnitFn& reported);
+    [[nodiscard]] std::expected<std::size_t, std::string> decode_mixed_unit(
+        std::span<const std::byte> unit, const Associated& service, const BlockFn& deliver,
+        const UnitFn& reported);
+    // Places every unit the mix has ready, `unit_bytes` being what decode_mixed_unit() was given.
+    [[nodiscard]] std::expected<void, std::string> place_mixed(
+        const BlockFn& deliver, const UnitFn& reported, std::optional<std::size_t> unit_bytes);
+    // Runs `decode` for each variant, keeping its blocks, and returns the BlockFn that puts them out
+    // ahead of this decoder's own.
+    using VariantDecodeFn = std::function<void(StreamDecoder& decoder, const BlockFn& keep)>;
+    [[nodiscard]] BlockFn decode_variants(const VariantDecodeFn& decode, const BlockFn& deliver);
     // `deliver` for this decoder's blocks while it has variants: each block of
     // theirs that goes with `frames` first, then the block.
     void release_variants(std::size_t frames);
@@ -475,6 +498,10 @@ private:
     double crossover_hz_ = render::LayoutRenderer::kDefaultCrossoverHz;
     std::optional<ac3::FrameDecoder> ac3_decoder_;
     std::optional<ac3::Eac3Decoder> eac3_decoder_;
+    // The associated service being mixed in (decode_with_service()), and the layout of the
+    // programme's units so far, which the last one held back is laid out against.
+    std::optional<apps::AssociatedMix> mix_;
+    std::optional<ac3::eac3::chanmap::Layout> mixed_layout_;
     std::optional<int> programme_;
     std::deque<UnitBed> beds_;
     std::optional<ac3::eac3::chanmap::Layout> renderer_bed_;

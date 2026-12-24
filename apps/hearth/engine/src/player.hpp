@@ -535,6 +535,8 @@ private:
     // where the output decision for it is a bitstream, else the TrueHD, decoded here. An item with a
     // track of its own plays that one.
     [[nodiscard]] std::expected<Session, std::string> open_session(const QueueItem& item) const;
+    // open_session() before the settings' associated service is chosen.
+    [[nodiscard]] std::expected<Session, std::string> open_track(const QueueItem& item) const;
     [[nodiscard]] HeldOutput held_output() const;
     // Why the prepared item cannot join the open output although the
     // transport would join it, or empty: another endpoint, or units the

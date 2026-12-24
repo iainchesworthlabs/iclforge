@@ -1,5 +1,7 @@
 #include <catch2/catch_approx.hpp>
+#include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <algorithm>
 #include <bit>
@@ -2751,4 +2753,218 @@ TEST_CASE("player: an item that would not open is tried again with another audio
     player->play_item(0);
     CHECK(player->transport().state() == TransportState::kPlaying);
     REQUIRE(play_out(*player, *log));
+}
+
+namespace {
+
+constexpr int kAudioDescription =
+    static_cast<int>(iclforge::ac3::meta::BitstreamMode::kVisuallyImpaired);
+
+// A 5.1 programme of 440 Hz as independent substream 0 and a mono audio description of 1 kHz as
+// substream 1, a frame of each per period. With `held_back` both encoders process transient
+// pre-noise (A/52 §E3.7) and both tones start late in a frame, so each decoder holds units back.
+std::vector<std::byte> described_stream(int frames, bool held_back = false) {
+    iclforge::ac3::eac3::FrameConfig main;
+    main.bitrate_kbps = 448;
+    main.acmod = iclforge::ac3::Acmod::k3_2;
+    main.lfe = true;
+    main.dialnorm = 27;
+    main.dither = false;  // see eac3_stream()
+    main.transient_prenoise = held_back;
+    iclforge::ac3::eac3::FrameConfig description;
+    description.bitrate_kbps = 96;
+    description.acmod = iclforge::ac3::Acmod::k1_0;
+    description.substreamid = 1;
+    description.dither = false;
+    description.transient_prenoise = held_back;
+    iclforge::ac3::meta::BsiInfo info;
+    info.bsmod = iclforge::ac3::meta::BitstreamMode::kVisuallyImpaired;
+    description.info = info;
+
+    iclforge::ac3::eac3::FrameEncoder main_encoder{main};
+    iclforge::ac3::eac3::FrameEncoder description_encoder{description};
+    const auto unit_of = [&](int f, double hz, int onset_unit) {
+        const std::size_t offset = static_cast<std::size_t>(f) * iclforge::ac3::kSamplesPerFrame;
+        std::vector<float> samples = tone(hz, 48000, offset);
+        const std::size_t onset =
+            held_back ? (static_cast<std::size_t>(onset_unit) * iclforge::ac3::kSamplesPerFrame) + 960
+                      : 0;
+        for (std::size_t n = 0; n < samples.size() && offset + n < onset; ++n) {
+            samples[n] = 0.0F;
+        }
+        return samples;
+    };
+    std::vector<std::byte> out;
+    for (int f = 0; f < frames; ++f) {
+        const auto programme = unit_of(f, 440.0, 2);
+        const std::vector<std::span<const float>> main_views(
+            static_cast<std::size_t>(main_encoder.channel_count()), programme);
+        const auto main_frame = main_encoder.encode_frame(main_views);
+        REQUIRE(main_frame.has_value());
+        out.insert(out.end(), main_frame->begin(), main_frame->end());
+        const auto spoken = unit_of(f, 1000.0, 5);
+        const std::vector<std::span<const float>> description_views(1, spoken);
+        const auto description_frame = description_encoder.encode_frame(description_views);
+        REQUIRE(description_frame.has_value());
+        out.insert(out.end(), description_frame->begin(), description_frame->end());
+    }
+    return out;
+}
+
+DecoderSettings describing(double level_db = 0.0) {
+    DecoderSettings settings;
+    settings.associated_service = kAudioDescription;
+    settings.associated_service_db = level_db;
+    return settings;
+}
+
+DecoderSettings playing_programme(int programme) {
+    DecoderSettings settings;
+    settings.programme = programme;
+    return settings;
+}
+
+// `a` with `gain` times `b` added.
+Slots added(const Slots& a, const Slots& b, double gain) {
+    REQUIRE(a.size() == b.size());
+    Slots out = a;
+    for (std::size_t slot = 0; slot < out.size(); ++slot) {
+        REQUIRE(a[slot].size() == b[slot].size());
+        for (std::size_t frame = 0; frame < out[slot].size(); ++frame) {
+            out[slot][frame] += static_cast<float>(gain * static_cast<double>(b[slot][frame]));
+        }
+    }
+    return out;
+}
+
+}  // namespace
+
+TEST_CASE("player: a unit held back at the end of a stream is as loud as the ones before it",
+          "[hearth][player]") {
+    // The decoder's flush has applied dialnorm (4 dB here) and the fold already.
+    const char* const layout = GENERATE("5.1", "2.0");
+    CAPTURE(layout);
+    Library library;
+    library.files["film.ec3"] = described_stream(12, /*held_back=*/true);
+    const Slots played = played_alone(library, "film.ec3", layout);
+    REQUIRE(played[0].size() == 12U * 1536U);
+    const auto peak_of = [&played](std::size_t slot, std::size_t unit) {
+        double peak = 0.0;
+        for (std::size_t n = unit * 1536U; n < (unit + 1) * 1536U; ++n) {
+            peak = std::max(peak, std::abs(static_cast<double>(played[slot][n])));
+        }
+        return peak;
+    };
+    for (std::size_t slot = 0; slot < played.size(); ++slot) {
+        CAPTURE(slot);
+        CHECK(peak_of(slot, 10) > 0.05);
+        CHECK(peak_of(slot, 11) == Catch::Approx(peak_of(slot, 10)).epsilon(0.02));
+    }
+}
+
+TEST_CASE("player: an associated service is mixed into the programme it goes with",
+          "[hearth][player][associated]") {
+    // What each programme gives when it plays alone is the reference: neither carries mixing
+    // metadata, so the mix is their sum (A/52 §E3.10), at the listener's level for the service.
+    const bool held_back = GENERATE(false, true);
+    CAPTURE(held_back);
+    Library library;
+    library.files["film.ec3"] = described_stream(12, held_back);
+    const Slots main = played_alone(library, "film.ec3");
+    const Slots service = played_alone(library, "film.ec3", "5.1", playing_programme(1));
+    REQUIRE(main[0].size() == 12U * 1536U);
+    REQUIRE(max_difference(main, added(main, service, 1.0)) > 0.1);
+
+    const Slots mixed = played_alone(library, "film.ec3", "5.1", describing());
+    CHECK(max_difference(mixed, added(main, service, 1.0)) < 1e-4);
+    const Slots quieter = played_alone(library, "film.ec3", "5.1", describing(-6.0));
+    CHECK(max_difference(quieter, added(main, service, std::pow(10.0, -6.0 / 20.0))) < 1e-4);
+
+    // Folded to stereo, the service is a centre: 3 dB down in both sides.
+    const Slots stereo = played_alone(library, "film.ec3", "2.0");
+    const auto layout = iclforge::render::OutputLayout::parse("5.1");
+    REQUIRE(layout.has_value());
+    const auto centre = static_cast<std::size_t>(
+        layout->index_of(iclforge::ac3::eac3::chanmap::Location::kCentre));
+    const Slots both_sides{service.at(centre), service.at(centre)};
+    CHECK(max_difference(played_alone(library, "film.ec3", "2.0", describing()),
+                         added(stereo, both_sides, std::numbers::sqrt2 / 2.0)) < 1e-4);
+}
+
+TEST_CASE("player: an associated service goes on in step after a seek",
+          "[hearth][player][associated]") {
+    Library library;
+    library.files["film.ec3"] = described_stream(40);
+    const Slots whole = played_alone(library, "film.ec3", "5.1", describing());
+
+    auto log = std::make_shared<FakeDevice::Log>();
+    log->keep = true;
+    const auto player = make_player(library, log, 8192, "5.1", describing());
+    player->queue().add(item("film.ec3"));
+    player->play();
+    player->seek(std::chrono::milliseconds{640});  // 20 units
+    log->kept.assign(log->kept.size(), {});
+    REQUIRE(play_out(*player, *log));
+    REQUIRE(log->kept.size() == whole.size());
+    const std::size_t heard = log->kept[0].size();
+    REQUIRE(heard >= 19U * 1536U);
+    CHECK(max_difference(log->kept, part(whole, whole[0].size() - heard, heard)) < 1e-4);
+}
+
+TEST_CASE("player: choosing an associated service reaches the playing item at a unit",
+          "[hearth][player][associated]") {
+    Library library;
+    library.files["film.ec3"] = described_stream(30);
+    const std::size_t total = 30U * 1536U;
+    const Slots without = played_alone(library, "film.ec3");
+    const Slots with = played_alone(library, "film.ec3", "5.1", describing());
+    const bool turned_on = GENERATE(true, false);
+    CAPTURE(turned_on);
+    const Slots& before = turned_on ? without : with;
+    const Slots& after = turned_on ? with : without;
+
+    auto log = std::make_shared<FakeDevice::Log>();
+    log->keep = true;
+    const auto player = make_player(library, log, 8192, "5.1",
+                                    turned_on ? DecoderSettings{} : describing());
+    player->queue().add(item("film.ec3"));
+    player->play();
+    for (int step = 0; step < 6; ++step) {
+        player->pump();
+        advance(*log, 480);
+    }
+    player->set_decoder_settings(turned_on ? describing() : DecoderSettings{});
+    REQUIRE(play_out(*player, *log));
+    REQUIRE(log->kept[0].size() == total);
+    bool found = false;
+    for (std::size_t unit = 1; unit < 30 && !found; ++unit) {
+        const std::size_t at = unit * 1536U;
+        found = max_difference(part(log->kept, 0, at), part(before, 0, at)) < 1e-4 &&
+                max_difference(part(log->kept, at, total - at), part(after, at, total - at)) < 1e-4;
+    }
+    CHECK(found);
+}
+
+TEST_CASE("player: an item without the associated service asked for plays as it does without",
+          "[hearth][player][associated]") {
+    Library library;
+    library.files["film.ec3"] = described_stream(8);
+    library.files["plain.ec3"] = eac3_stream(8);
+    DecoderSettings commentary;
+    commentary.associated_service = static_cast<int>(iclforge::ac3::meta::BitstreamMode::kCommentary);
+    CHECK(first_difference(played_alone(library, "film.ec3", "5.1", commentary),
+                           played_alone(library, "film.ec3")) == kSame);
+    CHECK(first_difference(played_alone(library, "plain.ec3", "5.1", describing()),
+                           played_alone(library, "plain.ec3")) == kSame);
+
+    // The two join in one output, each as it plays alone.
+    auto log = std::make_shared<FakeDevice::Log>();
+    log->keep = true;
+    const auto player = make_player(library, log, 8192, "5.1", describing());
+    player->queue().add(item("film.ec3"));
+    player->queue().add(item("plain.ec3"));
+    player->play();
+    REQUIRE(play_out(*player, *log));
+    CHECK(max_difference(log->kept, joined(played_alone(library, "film.ec3", "5.1", describing()),
+                                           played_alone(library, "plain.ec3"))) < 1e-4);
 }

@@ -234,10 +234,20 @@ std::optional<audio::BitstreamFormat> Player::sent_stream(const Session& session
             session.ac4_presentation(presentation_choice(settings_));
         return chosen == session.ac4_presentation({}) ? session.facts().stream : std::nullopt;
     }
-    return session.first_programme() ? session.facts().stream : std::nullopt;
+    // A receiver plays the programme alone, so one with a service mixed in is decoded here.
+    return session.first_programme() && !session.associated() ? session.facts().stream
+                                                              : std::nullopt;
 }
 
 std::expected<Session, std::string> Player::open_session(const QueueItem& item) const {
+    auto opened = open_track(item);
+    if (opened) {
+        opened->choose_associated(settings_.associated_service);
+    }
+    return opened;
+}
+
+std::expected<Session, std::string> Player::open_track(const QueueItem& item) const {
     const std::string& path = item.path;
     if (item.track) {
         return Session::open(path, loader_, settings_.programme, presentation_choice(settings_),
@@ -255,6 +265,7 @@ std::expected<Session, std::string> Player::open_session(const QueueItem& item) 
     auto compressed = Session::open(path, loader_, settings_.programme,
                                     presentation_choice(settings_), TrackPreference::kCompressed);
     if (compressed && !compressed->truehd()) {
+        compressed->choose_associated(settings_.associated_service);
         const OutputMode mode = decide(*compressed).mode;
         if (mode == OutputMode::kBitstream || mode == OutputMode::kBitstreamAsAc3) {
             return compressed;
@@ -295,6 +306,9 @@ OutputChoice Player::decide(const Session& session) const {
         choice.reason += session.ac4()
                              ? std::string{" A presentation is chosen that a sink would not choose "
                                            "itself."}
+                         : session.associated()
+                             ? std::string{" The associated service chosen is mixed in here; a "
+                                           "receiver would play the programme without it."}
                              : fmt::format(" Programme {} is chosen, and a receiver plays only a "
                                            "stream's first.",
                                            session.programme());
@@ -822,6 +836,28 @@ void Player::set_decoder_settings(const DecoderSettings& settings) {
             }
         }
     }
+    // An associated service chosen, or given up, for an item that carries it: the mix is made here,
+    // so what a receiver or a group's sinks were being sent changes, and the output may too. The
+    // next item was read with the old choice.
+    if (previous.associated_service != settings.associated_service) {
+        const auto playing = [this](std::optional<Session>& session) {
+            if (session) {
+                session->choose_associated(settings_.associated_service);
+            }
+        };
+        playing(prepared_);
+        prepared_choice_.reset();
+        if (session_) {
+            const bool mixed = session_->associated().has_value();
+            playing(session_);
+            if (choose_ && mixed != session_->associated().has_value()) {
+                const std::string moved = refollow();
+                if (!moved.empty()) {
+                    note(moved);
+                }
+            }
+        }
+    }
     if (!session_ || !decoder_) {
         // Nothing is being decoded: the next item to start builds its decoder
         // with these.
@@ -861,6 +897,11 @@ DecoderSettings Player::decoding_settings() const {
     DecoderSettings settings = settings_;
     if (!settings.truehd.presentation) {
         settings.truehd.presentation = choice_.presentation;
+    }
+    if (!session_ || !session_->associated()) {
+        // Nothing to mix: the item plays as with no service asked for, its objects included.
+        settings.associated_service.reset();
+        settings.associated_service_db = 0.0;
     }
     return settings;
 }

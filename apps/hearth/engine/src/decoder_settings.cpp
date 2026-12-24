@@ -211,7 +211,12 @@ DecoderSetup decoder_setup(const DecoderSettings& settings, const render::Output
     const ac3::DownmixTarget stereo = settings.stereo_fold == ac3::DownmixTarget::kLtRt
                                      ? ac3::DownmixTarget::kLtRt
                                      : ac3::DownmixTarget::kLoRo;
-    setup.serving = ac3::render::serve(layout, stereo, settings.objects);
+    // The associated service is mixed into the channels, which a reconstruction of the objects does
+    // not play.
+    setup.serving = ac3::render::serve(layout, stereo,
+                                       settings.associated_service
+                                           ? ac3::render::ObjectsPolicy::kNever
+                                           : settings.objects);
 
     ac3::DecoderConfig& config = setup.config;
     // The custom switches go in whatever the mode: the decoders ignore them
@@ -315,6 +320,10 @@ std::string describe(const DecoderSettings& settings) {
     }
     parts.push_back(settings.programme ? fmt::format("programme {}", *settings.programme)
                                        : std::string{"the first programme"});
+    if (settings.associated_service) {
+        parts.push_back(fmt::format("associated service bsmod {} at {:+.1f} dB",
+                                    *settings.associated_service, settings.associated_service_db));
+    }
     switch (settings.objects) {
         case ac3::render::ObjectsPolicy::kAuto:
             parts.emplace_back("objects for height layouts");

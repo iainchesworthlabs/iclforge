@@ -18,6 +18,7 @@
 #include "iclforge/ac4/decoder/presentation.hpp"
 #include "iclforge/truehd/io/major_sync.hpp"
 #include "ac4_stream.hpp"
+#include "stream_playback.hpp"
 
 // See stream_decoder.hpp. The decode path is apps/hearth/testsink/
 // burst_output.cpp's, which a player needs as much as a test sink does; the
@@ -451,6 +452,8 @@ void StreamDecoder::reset() {
     discard_variant_blocks();
     ac3_decoder_.reset();
     eac3_decoder_.reset();
+    mix_.reset();
+    mixed_layout_.reset();
     if (truehd_decoder_) {
         truehd_before_ += counted(truehd_decoder_->counters());
         truehd_decoder_.reset();
@@ -573,6 +576,18 @@ std::expected<std::size_t, std::string> StreamDecoder::decode(std::span<const st
     if (variants_.empty()) {
         return decode_unit(whole, deliver, reported, unit_samples, codec);
     }
+    // An error resets that decoder and leaves the next unit clean; this
+    // decoder's own result is the one that is reported.
+    const BlockFn merged = decode_variants(
+        [&](StreamDecoder& decoder, const BlockFn& keep) {
+            (void)decoder.decode(whole, keep, {}, unit_samples, codec);
+        },
+        deliver);
+    return decode_unit(whole, merged, reported, unit_samples, codec);
+}
+
+StreamDecoder::BlockFn StreamDecoder::decode_variants(const VariantDecodeFn& decode,
+                                                      const BlockFn& deliver) {
     // Every layout's decoder takes the unit first and keeps its blocks; this
     // decoder's own then go out one at a time, each with its layouts' ahead of
     // it. All of them hold units back the same way, so the blocks pair up.
@@ -589,16 +604,120 @@ std::expected<std::size_t, std::string> StreamDecoder::decode(std::span<const st
             }
             mine->blocks.emplace_back(std::move(planar), frames);
         };
-        // An error resets that decoder and leaves the next unit clean; this
-        // decoder's own result is the one that is reported.
-        (void)variant.decoder->decode(whole, keep, {}, unit_samples, codec);
+        decode(*variant.decoder, keep);
     }
-    const BlockFn merged = [this, &deliver](std::span<const std::span<const float>> slots,
-                                            std::size_t frames) {
+    return [this, &deliver](std::span<const std::span<const float>> slots, std::size_t frames) {
         release_variants(frames);
         deliver(slots, frames);
     };
-    return decode_unit(whole, merged, reported, unit_samples, codec);
+}
+
+std::expected<std::size_t, std::string> StreamDecoder::decode_with_service(
+    std::span<const std::byte> unit, const Associated& service, const BlockFn& deliver,
+    const UnitFn& reported) {
+    if (variants_.empty()) {
+        return decode_mixed_unit(unit, service, deliver, reported);
+    }
+    const BlockFn merged = decode_variants(
+        [&](StreamDecoder& decoder, const BlockFn& keep) {
+            (void)decoder.decode_with_service(unit, service, keep);
+        },
+        deliver);
+    return decode_mixed_unit(unit, service, merged, reported);
+}
+
+std::expected<std::size_t, std::string> StreamDecoder::decode_mixed_unit(
+    std::span<const std::byte> unit, const Associated& service, const BlockFn& deliver,
+    const UnitFn& reported) {
+    delivered_ = 0;
+    const auto header = ac3::io::read_frame_header(unit);
+    if (!header) {
+        reset();
+        return std::unexpected(std::string{"A frame header could not be read."});
+    }
+    if (!programme_) {
+        // An AC-3 core stands for substream 0 (A/52 §E2.3.1.2).
+        programme_ = header->kind == ac3::io::StreamKind::kEac3 ? header->substreamid : 0;
+    }
+    if (!eac3_decoder_) {
+        eac3_decoder_.emplace(config_);
+    }
+    if (!mix_) {
+        mix_.emplace(config_, *programme_, service.choice,
+                     std::vector<std::span<const std::byte>>{},
+                     std::clamp(settings_.associated_service_db, kAssociatedServiceMinDb,
+                                kAssociatedServiceMaxDb));
+    }
+    auto decoded = eac3_decoder_->decode_access_unit(unit);
+    if (!decoded) {
+        reset();
+        return std::unexpected(fmt::format("An E-AC-3 access unit could not be decoded: {}.",
+                                           describe(decoded.error())));
+    }
+    // In step with the programme, whether or not its decoder released a unit.
+    if (service.units.empty()) {
+        mix_->end();
+    }
+    for (const std::span<const std::byte> own : service.units) {
+        if (const auto heard = mix_->advance(own); !heard) {
+            const std::string why = heard.error().reason;
+            reset();
+            return std::unexpected(
+                fmt::format("The associated service could not be decoded: {}.", why));
+        }
+    }
+    if (*decoded) {
+        if (!mixed_layout_) {
+            mixed_layout_ = (*decoded)->layout;
+        }
+        mix_->push_main(std::move(**decoded));
+    }
+    if (auto placed = place_mixed(deliver, reported, unit.size()); !placed) {
+        reset();
+        return std::unexpected(std::move(placed.error()));
+    }
+    return delivered_;
+}
+
+std::expected<void, std::string> StreamDecoder::place_mixed(const BlockFn& deliver,
+                                                            const UnitFn& reported,
+                                                            std::optional<std::size_t> unit_bytes) {
+    for (;;) {
+        auto mixed = mix_->next();
+        if (!mixed) {
+            return std::unexpected(fmt::format("The associated service could not be mixed: {}.",
+                                               mixed.error().reason));
+        }
+        if (!*mixed) {
+            return {};
+        }
+        const ac3::DecodedAccessUnit& unit = **mixed;
+        if (!serving_.fold && (!renderer_bed_ || !same_layout(*renderer_bed_, unit.layout))) {
+            renderer_.set_bed(unit.layout);
+            renderer_bed_ = unit.layout;
+        }
+        const std::size_t length = unit.channels.empty() ? 0 : unit.channels.front().size();
+        const std::size_t blocks = length / ac3::kSamplesPerBlock;
+        std::vector<std::span<const float>> channels(unit.channels.size());
+        for (std::size_t b = 0; b < blocks; ++b) {
+            for (std::size_t c = 0; c < channels.size(); ++c) {
+                channels[c] = std::span<const float>(unit.channels[c])
+                                  .subspan(b * ac3::kSamplesPerBlock, ac3::kSamplesPerBlock);
+            }
+            place(ac3::PcmBlock{.index = static_cast<int>(b),
+                                .blocks = static_cast<int>(blocks),
+                                .channels = std::span<const std::span<const float>>(channels),
+                                .objects = {},
+                                .object_indices = {},
+                                .object_metadata = nullptr},
+                  deliver);
+        }
+        if (reported && blocks > 0) {
+            report_unit(unit, config_.output, report_);
+            finish_report(report_, unit_bytes);
+            reported(report_);
+        }
+    }
 }
 
 std::expected<std::size_t, std::string> StreamDecoder::decode_unit(std::span<const std::byte> whole,
@@ -753,32 +872,25 @@ std::size_t StreamDecoder::finish(const BlockFn& deliver, const UnitFn& reported
     if (variants_.empty()) {
         return finish_unit(deliver, reported);
     }
-    discard_variant_blocks();
-    for (Variant& variant : variants_) {
-        Variant* const mine = &variant;
-        const BlockFn keep = [mine](std::span<const std::span<const float>> slots,
-                                    std::size_t frames) {
-            std::vector<float> planar;
-            planar.reserve(slots.size() * frames);
-            for (const std::span<const float>& slot : slots) {
-                planar.insert(planar.end(), slot.begin(),
-                              slot.begin() + static_cast<std::ptrdiff_t>(frames));
-            }
-            mine->blocks.emplace_back(std::move(planar), frames);
-        };
-        (void)variant.decoder->finish(keep, {});
-    }
-    const BlockFn merged = [this, &deliver](std::span<const std::span<const float>> slots,
-                                            std::size_t frames) {
-        release_variants(frames);
-        deliver(slots, frames);
-    };
+    const BlockFn merged = decode_variants(
+        [](StreamDecoder& decoder, const BlockFn& keep) { (void)decoder.finish(keep, {}); },
+        deliver);
     return finish_unit(merged, reported);
 }
 
 std::size_t StreamDecoder::finish_unit(const BlockFn& deliver, const UnitFn& reported) {
     std::size_t frames = 0;
-    if (eac3_decoder_) {
+    if (mix_ && eac3_decoder_) {
+        // What each decoder still holds is its last unit, and the two are mixed as the rest were.
+        const std::size_t before = delivered_;
+        mix_->end();
+        if (auto held = apps::held_back_unit(eac3_decoder_->flush(), mixed_layout_,
+                                             serving_.fold.has_value())) {
+            mix_->push_main(std::move(*held));
+        }
+        (void)place_mixed(deliver, reported, std::nullopt);
+        frames = delivered_ - before;
+    } else if (eac3_decoder_) {
         std::vector<ac3::DecodedSubstream> released = eac3_decoder_->flush();
         frames = render_flushed(released, deliver, reported);
     }
@@ -1308,8 +1420,8 @@ std::size_t StreamDecoder::render_flushed(std::span<ac3::DecodedSubstream> subst
 
     // A programme that is one independent substream and karaoke came out of flush() already
     // reproduced, by the rule its units run by (Eac3Decoder::flush): what it holds is L, C, R and
-    // the LFE (a fold's channels, under a fold), not the coded bed, and the output stage has run
-    // on it. It is laid out as the shape the stage gave it and the stage is not run a second time.
+    // the LFE (a fold's channels, under a fold), not the coded bed. It is laid out as the shape the
+    // output stage gave it.
     const bool karaoke =
         dependents.empty() && config_.output.karaoke != ac3::KaraokeReproduction::kOff &&
         ac3::is_karaoke_programme(independent->info, independent->acmod, 1,
@@ -1321,9 +1433,16 @@ std::size_t StreamDecoder::render_flushed(std::span<ac3::DecodedSubstream> subst
         karaoke && shaped.acmod != independent->acmod
             ? ac3::eac3::chanmap::expand(ac3::eac3::chanmap::acmod_map(shaped.acmod, shaped.lfe))
             : coded;
+    // flush() has run the output stage on every substream it hands over, so none of what follows
+    // may run it again: dialnorm would be applied twice, and a fold folded.
     std::vector<std::vector<float>> channels;
-    if (karaoke) {
+    if (karaoke || serving_.fold) {
+        // The channels as the stage left them. A dependent's fold is of its own channels alone and
+        // cannot be added: the bed's is the programme's compatible rendering.
         channels = independent->channels;
+        for (std::vector<float>& channel : channels) {
+            channel.resize(length, 0.0F);
+        }
     } else {
         channels.assign(static_cast<std::size_t>(coded.count), std::vector<float>(length, 0.0F));
         const auto lay_over = [&](const ac3::DecodedSubstream& substream) {
@@ -1344,25 +1463,8 @@ std::size_t StreamDecoder::render_flushed(std::span<ac3::DecodedSubstream> subst
         for (const ac3::DecodedSubstream* dependent : dependents) {
             lay_over(*dependent);
         }
-
-        // The output stage the decoder would have run on the assembled
-        // programme: dialnorm for line mode, and the fold when there is one. A
-        // fresh stage - see the header on what that costs.
-        std::vector<std::span<float>> stage_spans;
-        stage_spans.reserve(channels.size());
-        for (std::vector<float>& channel : channels) {
-            stage_spans.emplace_back(channel);
-        }
-        ac3::OutputStage stage{config_.output};
-        stage.apply(std::span<const std::span<float>>(stage_spans), coded, independent->acmod,
-                    independent->lfe, levels_of(*independent), independent->dialnorm,
-                    independent->dialnorm2);
     }
-    const std::size_t count =
-        serving_.fold && !karaoke
-            ? static_cast<std::size_t>(
-                  output_channel_count(config_.output, independent->acmod, independent->lfe))
-            : channels.size();
+    const std::size_t count = channels.size();
 
     // Reconstructed objects travel with the independent substream when the
     // decoder produced them; the renderer places the bed alone otherwise.

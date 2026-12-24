@@ -48,7 +48,12 @@ std::expected<AssociatedChoice, AssociatedRefusal> choose_associated(
             .main = main,
             .detail = std::string{iclforge::ac3::io::describe(scanned.error())}});
     }
-    const auto& programmes = scanned->programmes;
+    return choose_associated(scanned->programmes, main, request);
+}
+
+std::expected<AssociatedChoice, AssociatedRefusal> choose_associated(
+    std::span<const iclforge::ac3::io::ScannedProgramme> programmes, int main,
+    const AssociatedRequest& request) {
     const auto find = [&](int id) -> const iclforge::ac3::io::ScannedProgramme* {
         for (const auto& programme : programmes) {
             if (programme.substreamid == id) {
@@ -226,7 +231,14 @@ std::expected<void, AssociatedMixError> AssociatedMix::advance() {
         release_held();
         return {};
     }
-    auto heard = decoder_->decode_access_unit(units_[next_unit_++]);
+    return advance(units_[next_unit_++]);
+}
+
+std::expected<void, AssociatedMixError> AssociatedMix::advance(std::span<const std::byte> unit) {
+    if (done_) {
+        return {};
+    }
+    auto heard = decoder_->decode_access_unit(unit);
     if (!heard.has_value()) {
         return std::unexpected(
             AssociatedMixError{.stage = AssociatedMixError::Stage::kDecode,

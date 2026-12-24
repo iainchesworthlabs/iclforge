@@ -15,6 +15,7 @@
 #include "iclforge/ac3/core/types.hpp"
 #include "iclforge/ac3/decoder/associated_service.hpp"
 #include "iclforge/ac3/decoder/decoder.hpp"
+#include "iclforge/ac3/io/elementary.hpp"
 
 // §E3.10's programme mixing for a player: which programme of a stream is the
 // associated service a listener asked for, and how its decoded units are paired
@@ -84,6 +85,12 @@ struct AssociatedRefusal {
 // decoded.
 [[nodiscard]] std::expected<AssociatedChoice, AssociatedRefusal> choose_associated(
     std::span<const std::byte> stream, int main, const AssociatedRequest& request);
+
+// The same, for a caller that has scanned the stream already: `programmes` is what
+// iclforge::ac3::io::scan() found.
+[[nodiscard]] std::expected<AssociatedChoice, AssociatedRefusal> choose_associated(
+    std::span<const iclforge::ac3::io::ScannedProgramme> programmes, int main,
+    const AssociatedRequest& request);
 
 // What the mixing applied over a stream, for a status report: the range each
 // gain took and where a mono service sat.
@@ -197,6 +204,11 @@ class AssociatedMix {
     // what its decoder held back and end it. Whether or not the main decoder
     // released a unit for it.
     [[nodiscard]] std::expected<void, AssociatedMixError> advance();
+
+    // The same for a caller that hands the service's units over as it comes to them, instead of
+    // all of them at the start (it constructs this with none): decodes `unit`. Where the service
+    // has no unit for the main's, the caller does not call; where it has no more, it calls end().
+    [[nodiscard]] std::expected<void, AssociatedMixError> advance(std::span<const std::byte> unit);
 
     // The main decoder released a unit (or, at the end, flush()'s).
     void push_main(iclforge::ac3::DecodedAccessUnit unit) { pairing_.push_main(std::move(unit)); }

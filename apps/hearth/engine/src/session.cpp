@@ -584,7 +584,13 @@ std::expected<std::size_t, std::string> Session::render(StreamDecoder& decoder,
                      start_of(next_) > window_start_ ? start_of(next_) - window_start_ : 0);
             }
         }
-        const auto got = decoder.decode(bytes, window, units_reported, unit_samples, codec);
+        const auto got =
+            associated_ ? decoder.decode_with_service(
+                              bytes,
+                              {.choice = *associated_,
+                               .units = service_units(start_of(next_), start_of(next_ + 1))},
+                              window, units_reported)
+                        : decoder.decode(bytes, window, units_reported, unit_samples, codec);
         ++next_;
         if (!got) {
             // The unit's samples never arrive, and the decoder has let go of
@@ -604,6 +610,43 @@ std::expected<std::size_t, std::string> Session::render(StreamDecoder& decoder,
         finished_ = true;
     }
     return frames;
+}
+
+void Session::choose_associated(std::optional<int> bsmod) {
+    associated_.reset();
+    associated_units_.clear();
+    associated_starts_.clear();
+    if (!bsmod || facts_.karaoke) {
+        return;
+    }
+    const auto chosen = apps::choose_associated(scanned_.programmes, programme_,
+                                                apps::AssociatedRequest{.bsmod = bsmod});
+    if (!chosen) {
+        return;
+    }
+    const auto programme = std::ranges::find(scanned_.programmes, chosen->id,
+                                             &ac3::io::ScannedProgramme::substreamid);
+    associated_units_ = programme->access_units;
+    associated_starts_.reserve(associated_units_.size() + 1);
+    std::uint64_t at = 0;
+    for (const std::span<const std::byte> unit : associated_units_) {
+        associated_starts_.push_back(at);
+        at += unit_samples(unit);
+    }
+    associated_starts_.push_back(at);
+    associated_ = *chosen;
+}
+
+std::span<const std::span<const std::byte>> Session::service_units(std::uint64_t from,
+                                                                   std::uint64_t to) const {
+    // The two programmes' frame periods are the same ones (§E2.3.1.2), so a unit of the service
+    // starts where one of the programme does.
+    const auto first = std::ranges::lower_bound(associated_starts_.begin(),
+                                                std::prev(associated_starts_.end()), from);
+    const auto last = std::ranges::lower_bound(first, std::prev(associated_starts_.end()), to);
+    return std::span<const std::span<const std::byte>>(associated_units_)
+        .subspan(static_cast<std::size_t>(first - associated_starts_.begin()),
+                 static_cast<std::size_t>(last - first));
 }
 
 std::optional<std::size_t> Session::ac4_presentation(
