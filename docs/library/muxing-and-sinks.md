@@ -313,10 +313,12 @@ Full program: [`examples/mux_ts.cpp`](https://github.com/iainchesworthlabs/iclfo
 
 `mux` returns the whole 188-byte-aligned Transport Stream as bytes, no file I/O, same testability
 reasoning as `iclforge::containers::matroska::mux`. It writes a single program — one PAT, one PMT (repeated
-periodically so a receiver tuning in mid-stream doesn't wait for byte zero), and one PES-wrapped
-elementary stream carrying PCR every access unit. No video, no other elementary streams, no PID
-remapping: a general-purpose multiplexer is out of scope, this is enough for a player or
-`ffprobe` to recognize one AC-3, E-AC-3 or AC-4 programme.
+at least every 100 ms so a receiver tuning in mid-stream doesn't wait for byte zero;
+`MuxOptions::psi_repeat_every_au` sets another period), and one PES-wrapped elementary stream
+carrying PCR every access unit. The PCR is the time an access unit starts to arrive, and its PTS is
+one access unit later, when all of it has. No video, no other elementary streams, no PID remapping:
+a general-purpose multiplexer is out of scope, this is enough for a player or `ffprobe` to
+recognize one AC-3, E-AC-3 or AC-4 programme.
 
 **Broadcast profile.** Two standards register AC-3/E-AC-3 for MPEG-TS carriage — ATSC and DVB —
 with different, non-interoperable signalling, so a stream is written to satisfy one of them,
@@ -361,7 +363,9 @@ so an ATSC `substream1`–`3` field for such a substream is left out with its fl
 
 `iclforge/containers/mpegts/reader.hpp`, same library. The read side of `iclforge::containers::mpegts::mux`/`Writer`, codec-blind in the
 same sense: it locks to the packet grid, follows PAT to PMT to an elementary PID, reassembles
-PES, and hands the payloads back as opaque bytes.
+PES, and hands the payloads back as opaque bytes. Of several programmes it takes the first whose
+PMT arrives with audio it reads, or the one `ReadOptions::program_number` names. A PAT or PMT that
+is marked as not current yet is passed over, and the second copy of a packet sent twice is dropped.
 
 **What comes back is not the same shape as the sibling readers.** A Matroska `SimpleBlock` and an
 MP4 sample each hold exactly one access unit, so `iclforge::containers::matroska::demux`/`iclforge::containers::mp4::demux` hand back access
@@ -435,7 +439,8 @@ A packet of the audio PID whose `transport_scrambling_control` bits are not 00 c
 payload (conditional access, not Common Encryption). The PES parse would take it for audio, so the
 reader stops at the first one with `kScrambled`; payloads delivered before it were clear packets.
 The PMT's `conditional_access_descriptor` is not read: it says a stream may be scrambled, and the
-packet bits say whether this one is. Nothing descrambles.
+packet bits say whether this one is. Nothing descrambles. A packet with `transport_error_indicator`
+set has bit errors, so its scrambling bits are not believed and it is dropped instead.
 
 **Untrusted input, and more so than the sibling formats.** A transport stream is designed to be
 tuned into mid-flight and to survive bit errors, so "malformed" is the ordinary case here, not

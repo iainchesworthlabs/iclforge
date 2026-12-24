@@ -688,6 +688,166 @@ TEST_CASE("MPEG-TS select_from_pat handles more than one programme entry", "[mpe
     CHECK(concat(out->payloads) == concat(frames));
 }
 
+namespace {
+
+// A PAT that lists several programmes, as {program_number, PMT PID}.
+Bytes pat_of(std::span<const std::pair<std::uint16_t, std::uint16_t>> programmes) {
+    Bytes section = pat_section(0, 0);
+    section.resize(8);  // the header, up to the programme loop
+    for (const auto& [number, pmt_pid] : programmes) {
+        put_u16(section, number);
+        put_u16(section, static_cast<std::uint16_t>(0xE000U | pmt_pid));
+    }
+    section[2] = static_cast<std::byte>(section.size() + 4 - 3);
+    append_crc(section);
+    return section;
+}
+
+// The same section with current_next_indicator 0: the one that will apply next.
+Bytes not_yet_current(Bytes section) {
+    section.resize(section.size() - 4);
+    section[5] &= std::byte{0xFE};
+    append_crc(section);
+    return section;
+}
+
+void append(Bytes& out, const Bytes& in) { out.insert(out.end(), in.begin(), in.end()); }
+
+}  // namespace
+
+TEST_CASE("MPEG-TS takes the first programme that has audio it reads", "[mpegts][reader]") {
+    std::uint8_t cc = 0;
+    std::uint8_t es_cc = 0;
+    const std::array<std::pair<std::uint16_t, std::uint16_t>, 3> programmes{
+        {{1, 0x1000}, {2, 0x1001}, {3, 0x1002}}};
+    const std::array<EsSpec, 1> aac{EsSpec{.stream_type = 0x0F, .pid = 0x0100, .descriptors = {}}};
+    const std::array<EsSpec, 1> ac3{EsSpec{.stream_type = 0x81, .pid = 0x0200, .descriptors = {}}};
+    const std::vector<Bytes> frames{frame_of(200, 0x91)};
+
+    Bytes file;
+    append(file, psi_packet(0x0000, cc, pat_of(programmes)));
+    // Programme 1 has no audio this reader can use, and 2 is listed and never sent, as in a
+    // recording of one programme that kept the multiplex's whole PAT.
+    append(file, psi_packet(0x1000, cc, pmt_section(1, aac)));
+    append(file, psi_packet(0x1002, cc, pmt_section(3, ac3)));
+    emit_pes(file, 0x0200, es_cc, pes_packet(frames.front(), false));
+
+    const auto out = iclforge::containers::mpegts::demux(file);
+    REQUIRE(out.has_value());
+    CHECK(out->stream.program_number == 3);
+    CHECK(out->stream.pmt_pid == 0x1002);
+    CHECK(concat(out->payloads) == concat(frames));
+
+    // A programme asked for by number is that one or nothing.
+    const auto first = iclforge::containers::mpegts::demux(file, {.program_number = 1});
+    REQUIRE_FALSE(first.has_value());
+    CHECK(first.error() == iclforge::containers::mpegts::DemuxError::kNoAudioStream);
+}
+
+TEST_CASE("MPEG-TS reads PSI sections wherever they lie in the packets", "[mpegts][reader]") {
+    std::uint8_t pat_cc = 0;
+    std::uint8_t pmt_cc = 0;
+    std::uint8_t es_cc = 0;
+    // A PMT too long for one packet, then a short section of another table on the same PID.
+    Bytes descriptors;
+    put_u8(descriptors, 0x80);
+    put_u8(descriptors, 200);
+    descriptors.resize(202);
+    const std::array<EsSpec, 1> streams{
+        EsSpec{.stream_type = 0x81, .pid = 0x0100, .descriptors = descriptors}};
+    const Bytes pmt = pmt_section(1, streams);
+    REQUIRE(pmt.size() > 183);
+    Bytes other{std::byte{0x42}, std::byte{0xB0}, std::byte{0x06}, std::byte{0x00}, std::byte{0x01}};
+    append_crc(other);
+    const std::vector<Bytes> frames{frame_of(200, 0x91)};
+
+    Bytes file = psi_packet(0x0000, pat_cc, pat_section(1, 0x1000));
+
+    SECTION("a section whose tail shares its packet with the start of the next") {
+        Bytes head{std::byte{0}};
+        put_bytes(head, std::span<const std::byte>{pmt}.first(183));
+        append(file, ts_packet(0x1000, true, pmt_cc, head));
+        Bytes tail{static_cast<std::byte>(pmt.size() - 183)};  // pointer_field: past the tail
+        put_bytes(tail, std::span<const std::byte>{pmt}.subspan(183));
+        append(tail, other);
+        append(file, ts_packet(0x1000, true, pmt_cc, tail));
+    }
+    SECTION("a section that starts after another in the same packet") {
+        Bytes payload{std::byte{0}};
+        append(payload, other);
+        const std::size_t fits = 184 - payload.size();
+        put_bytes(payload, std::span<const std::byte>{pmt}.first(fits));
+        append(file, ts_packet(0x1000, true, pmt_cc, payload));
+        append(file, ts_packet(0x1000, false, pmt_cc, std::span<const std::byte>{pmt}.subspan(fits)));
+    }
+    SECTION("a section whose length field is split between packets") {
+        // A section of another table, as long as leaves room for two bytes after it.
+        Bytes payload{std::byte{0}, std::byte{0x43}, std::byte{0xB0}, std::byte{184 - 2 - 4}};
+        payload.resize(184 - 2);
+        put_bytes(payload, std::span<const std::byte>{pmt}.first(2));
+        append(file, ts_packet(0x1000, true, pmt_cc, payload));
+        append(file, ts_packet(0x1000, false, pmt_cc,
+                               std::span<const std::byte>{pmt}.subspan(2, 184)));
+        append(file, ts_packet(0x1000, false, pmt_cc, std::span<const std::byte>{pmt}.subspan(186)));
+    }
+
+    emit_pes(file, 0x0100, es_cc, pes_packet(frames.front(), false));
+    const auto out = iclforge::containers::mpegts::demux(file);
+    REQUIRE(out.has_value());
+    CHECK(out->stream.elementary_pid == 0x0100);
+    CHECK(concat(out->payloads) == concat(frames));
+}
+
+TEST_CASE("MPEG-TS does not act on a PAT or PMT that is not current yet", "[mpegts][reader]") {
+    std::uint8_t pat_cc = 0;
+    std::uint8_t pmt_cc = 0;
+    std::uint8_t es_cc = 0;
+    const std::array<EsSpec, 1> now{EsSpec{.stream_type = 0x81, .pid = 0x0100, .descriptors = {}}};
+    const std::array<EsSpec, 1> next{EsSpec{.stream_type = 0x81, .pid = 0x0101, .descriptors = {}}};
+    const std::vector<Bytes> frames{frame_of(200, 0x91)};
+
+    Bytes file = psi_packet(0x0000, pat_cc, not_yet_current(pat_section(9, 0x1009)));
+    append(file, psi_packet(0x0000, pat_cc, pat_section(1, 0x1000)));
+    append(file, psi_packet(0x1000, pmt_cc, not_yet_current(pmt_section(1, next))));
+    append(file, psi_packet(0x1000, pmt_cc, pmt_section(1, now)));
+    emit_pes(file, 0x0100, es_cc, pes_packet(frames.front(), false));
+
+    const auto out = iclforge::containers::mpegts::demux(file);
+    REQUIRE(out.has_value());
+    CHECK(out->stream.program_number == 1);
+    CHECK(out->stream.elementary_pid == 0x0100);
+    CHECK(concat(out->payloads) == concat(frames));
+}
+
+TEST_CASE("MPEG-TS drops the second copy of a packet sent twice", "[mpegts][reader]") {
+    const std::array<EsSpec, 1> streams{
+        EsSpec{.stream_type = 0x81, .pid = 0x0100, .descriptors = {}}};
+    std::vector<Bytes> frames;
+    for (std::uint8_t i = 0; i < 4; ++i) {
+        frames.push_back(frame_of(500, static_cast<std::uint8_t>(0x20 + i)));
+    }
+    const Bytes clean = build_stream(streams, frames);
+
+    SECTION("every packet of the stream") {
+        Bytes twice;
+        for (std::size_t at = 0; at < clean.size(); at += 188) {
+            const auto packet = std::span<const std::byte>{clean}.subspan(at, 188);
+            put_bytes(twice, packet);
+            put_bytes(twice, packet);
+        }
+        const auto out = iclforge::containers::mpegts::demux(twice);
+        REQUIRE(out.has_value());
+        CHECK(concat(out->payloads) == concat(frames));
+        CHECK(read_in_chunks(twice, 191) == concat(frames));
+    }
+    SECTION("two packets with the same bytes and their own counters are both data") {
+        // 500 bytes of one value make middle packets that differ in the counter alone.
+        const auto out = iclforge::containers::mpegts::demux(clean);
+        REQUIRE(out.has_value());
+        CHECK(concat(out->payloads) == concat(frames));
+    }
+}
+
 TEST_CASE("MPEG-TS parse_packet drops what it cannot use without losing the rest",
          "[mpegts][reader]") {
     const auto with_extra_packet_before = [](Bytes extra) {
@@ -1427,6 +1587,19 @@ TEST_CASE("MPEG-TS refuses an audio PID whose packets are scrambled",
             REQUIRE_FALSE(out.has_value());
             CHECK(out.error() == DemuxError::kScrambled);
         }
+    }
+
+    SECTION("a packet marked as damaged is dropped, not believed") {
+        // transport_error_indicator: the scrambling bits may be among the wrong ones.
+        std::uint8_t cc = 0;
+        Bytes damaged = ts_packet(0x0100, false, cc, frame_of(184, 0x5A));
+        damaged[1] |= std::byte{0x80};
+        damaged[3] |= std::byte{0xC0};
+        Bytes file = clear;
+        file.insert(file.begin() + (2 * 188), damaged.begin(), damaged.end());
+        const auto out = iclforge::containers::mpegts::demux(file);
+        REQUIRE(out.has_value());
+        CHECK(concat(out->payloads) == concat(frames));
     }
 
     SECTION("the streaming Reader stops at the first scrambled packet") {
