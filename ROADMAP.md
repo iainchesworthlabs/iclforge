@@ -177,7 +177,7 @@ The checks with Dolby reference content are optional, and run only on a computer
 | A plug-in for a DAW or an NLE | Only a study | — |
 | Common Encryption (ISO/IEC 23001-7) for E-AC-3, AC-3, AC-4 and TrueHD in MP4 | The readers refuse a protected track, and give its scheme, its original format and its default KID. They also refuse a protected track in Matroska and MPEG-TS. There is no test for a protected TrueHD track. A decrypt with your own keys is a plan of about 2.5 weeks, and waits for a decision of the owner. A writer is not planned in detail. | — |
 | One PCB with an ES9080 pair for the ESP32 sinks | See the table of the levels above. The TDM output of the P4 and the PCB remain. | — |
-| A vcpkg git registry | For `vcpkg install iclforge` | DR3 |
+| A vcpkg git registry | `tools/release/update_vcpkg_registry.py` makes its content. The repository remains. | DR3 |
 | winget and ConanCenter | The manifests are ready. The CLA and the submission remain. | DR4 |
 | AC-4 in the reports of performance and quality (**M**) | The speed, the memory and the [decode quality](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/quality-trend.md#ac-4-decode-quality) are complete. The trend of the encode quality and the comparison with other tools remain. | [Performance and quality](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/performance-quality.md) |
 | New names (phase N1, **L**) | The names in the repository are complete ([Renamed](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/renamed.md)), and PyPI has `iclforge`. The SonarCloud project key and the Homebrew formula and cask still have the old names. | — |

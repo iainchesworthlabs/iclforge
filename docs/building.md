@@ -254,7 +254,7 @@ These tests are not in the programs above:
 | Option | Default | Effect |
 |---|---|---|
 | `ICLFORGE_FETCH_FMT` | `ON` | If there is no {fmt} 11.1.0 or later, CMake downloads v12.2.0. |
-| `ICLFORGE_FETCH_FAST_FLOAT` | `ON` | If there is no fast_float 8.0.0 or later, CMake downloads v8.2.10. |
+| `ICLFORGE_FETCH_FAST_FLOAT` | `ON` | If there is no fast_float 8 or 9, CMake downloads v8.2.10. |
 | `ICLFORGE_FETCH_NLOHMANN_JSON` | `ON` | If there is no nlohmann/json 3.12.0 or later, CMake downloads v3.12.0. |
 | `ICLFORGE_FETCH_CATCH2` | `ON` | If there is no Catch2 3, CMake downloads v3.15.3. |
 | `ICLFORGE_QT_ROOT` | Empty | The path of a Qt kit or of the Qt directory. See [Qt](#qt). |

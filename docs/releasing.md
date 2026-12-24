@@ -180,7 +180,32 @@ The port sets these options to OFF:
 
 If the library links an external library, do only steps 1 and 4 ([ADM](library/adm.md#why-opt-in)).
 
-**For each release, after the port is in the registry:**
+**Which registry.** `microsoft/vcpkg` accepts a component that has a release of six months or more, or six months of public development ([maturity](https://learn.microsoft.com/vcpkg/contributing/maintainer-guide)). It sees frequent changes of the name as a sign against a component. The first release was on 2026-08-10, and the name changed in `0.11.0-beta.1`. Thus do not submit the port before 2027-02-10.
+
+Until then, a git registry of the project can supply the port. It is a repository with `ports/` and `versions/` at its top, and it does not exist yet. To put a release into it:
+
+1. Clone the registry.
+2. Run `python3 tools/release/update_vcpkg_registry.py --registry <clone>`.
+3. Examine the change, commit it and push it.
+
+A project then names the registry in its `vcpkg-configuration.json`:
+
+```json
+{
+  "registries": [
+    {
+      "kind": "git",
+      "repository": "<address of the registry>",
+      "baseline": "<commit of the registry>",
+      "packages": ["iclforge"]
+    }
+  ]
+}
+```
+
+**The port of `0.11.0-beta.1` does not build** with the current vcpkg registry. That registry has fast_float 9, and that release accepts only version 8. The next release accepts the two versions.
+
+**For each release, after the port is in the `microsoft/vcpkg` registry:**
 
 1. Merge the pull request of [`manifest-bump.yml`](#post-release). It changes `version-semver`, `REF` and `SHA512`.
 2. Test the port on your computer (see below).
@@ -289,17 +314,15 @@ The manifests are in [`packaging/winget/manifests/`](https://github.com/iainches
 
 **The package is not in the winget registry.** The only submission was `0.8.0-beta.1` (`microsoft/winget-pkgs` #419594, on 2026-08-18). It passed the automatic validation. On 2026-09-21, a reviewer said that the manifest does not declare some dependencies. Nobody replied, and a bot closed the pull request on 2026-09-29.
 
-Before you submit again, find which dependencies the reviewer meant. No manifest has a `Dependencies:` block now.
+The reviewer probably meant the Visual C++ runtime. The packages up to `0.11.0-beta.1` contain `vc_redist.x64.exe`, but nothing starts it. Thus their programs do not start on a computer without the runtime. The packages now contain the DLLs of the runtime (`cmake/WindowsRuntime.cmake`), and `tools/ci/check_windows_runtime.py` examines each package. The manifest from `0.11.0-beta.1` also names `Microsoft.VCRedist.2015+.x64` as a dependency.
 
-**The type of installer.** The manifests use the Windows zip (`InstallerType: zip` with `NestedInstallerType: portable`), because `bump_manifests.py` writes this form. The releases have an NSIS installer from `v0.10.0-beta.1`, so use it for a submission. Do not change the manifest of an older release, because that release has no installer.
+**The type of installer.** `bump_manifests.py` uses the NSIS installer (`InstallerType: nullsoft`) if the release has one. If not, it uses the Windows zip (`InstallerType: zip` with `NestedInstallerType: portable`). Do not change the manifest of a release before `0.11.0-beta.1`.
 
 **For each release:**
 
 1. Merge the pull request of [`manifest-bump.yml`](#post-release). It makes the directory `packaging/winget/manifests/i/iainchesworthlabs/iclforge/<new-version>/` with three files.
-2. Change `InstallerType` to `nullsoft`, and remove `NestedInstallerType` and `NestedInstallerFiles`.
-3. Set `InstallerUrl` to the `win64.exe` of the release, and `InstallerSha256` to its SHA-256. `SHA512SUMS` does not have this value, so calculate it with `sha256sum`.
-4. Test the manifest (see below).
-5. Copy the directory into the `microsoft/winget-pkgs` fork, and open the pull request.
+2. Test the manifest (see below).
+3. Copy the directory into the `microsoft/winget-pkgs` fork, and open the pull request.
 
 The programs in the installer have no Authenticode signature, because the project has no certificate. Thus Windows SmartScreen can show a warning.
 
