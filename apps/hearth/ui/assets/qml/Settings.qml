@@ -264,19 +264,15 @@ ScrollView {
                             id: networkNameField
                             objectName: "settingsNetworkName"
                             Layout.preferredWidth: Math.round(320 * Theme.fontScale)
-                            text: HearthController.networkName
                             Accessible.name: qsTr("Name")
                             onEditingFinished: HearthController.networkName = text
-                            // Typing writes `text` directly, which destroys
-                            // the declarative binding for good - so the field
-                            // is re-read from the controller whenever it is
-                            // not the one being edited. Without this it shows
-                            // whatever was typed even when the engine kept
-                            // something else.
+                            // Re-read from the controller whenever it is not
+                            // the one being edited, so that it shows what the
+                            // engine kept and not what was typed.
                             Binding on text {
                                 value: HearthController.networkName
                                 when: !networkNameField.activeFocus
-                                restoreMode: Binding.RestoreBindingOrValue
+                                restoreMode: Binding.RestoreNone
                             }
                         }
                         Item { Layout.fillWidth: true }

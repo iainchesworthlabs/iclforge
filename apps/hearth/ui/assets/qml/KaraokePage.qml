@@ -735,7 +735,12 @@ ScrollView {
                                 Layout.fillWidth: true
                                 placeholderText: KaraokeController.fileFirstSingerName.length > 0
                                                  ? KaraokeController.fileFirstSingerName : "V1"
-                                text: KaraokeController.firstSingerName
+                                // Not while it is typed in: the next song, or a line timed, publishes the names again.
+                                Binding on text {
+                                    value: KaraokeController.firstSingerName
+                                    when: !firstSingerField.activeFocus
+                                    restoreMode: Binding.RestoreNone
+                                }
                                 Accessible.name: qsTr("Name of the first singer (V1)")
                                 onEditingFinished: KaraokeController.firstSingerName = text
                             }
@@ -751,7 +756,11 @@ ScrollView {
                                 Layout.fillWidth: true
                                 placeholderText: KaraokeController.fileSecondSingerName.length > 0
                                                  ? KaraokeController.fileSecondSingerName : "V2"
-                                text: KaraokeController.secondSingerName
+                                Binding on text {
+                                    value: KaraokeController.secondSingerName
+                                    when: !secondSingerField.activeFocus
+                                    restoreMode: Binding.RestoreNone
+                                }
                                 Accessible.name: qsTr("Name of the second singer (V2)")
                                 onEditingFinished: KaraokeController.secondSingerName = text
                             }

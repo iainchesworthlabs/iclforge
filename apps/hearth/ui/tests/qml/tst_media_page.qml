@@ -180,6 +180,93 @@ TestCase {
         compare(combo.displayText, "Track 2 · E-AC-3 · eng");
     }
 
+    // Choosing a track has the page read the file again. The list stays meanwhile, so that a second
+    // press of the key straight after the first has somewhere to go.
+    function test_trackPickerStaysWhileTheFileIsReadAgain() {
+        const film = TestServices.stageTwoTracks(shortAc3, longEac3, "Two tracks.mp4");
+        verify(film.length > 0, "the two-track file was not staged");
+        HearthController.addFiles([film]);
+        tryVerify(function() { return HearthController.queue.length === 1; }, 10000);
+        const page = makePage();
+        const combo = findChild(page, "trackCombo");
+        HearthController.inspectItem(0);
+        tryCompare(combo, "count", 3, 10000);
+        testCase.parent.Window.window.requestActivate();
+        tryVerify(function() { return testCase.parent.Window.window.active; }, 5000);
+        combo.forceActiveFocus();
+        tryVerify(function() { return combo.activeFocus; }, 5000);
+
+        const reading = [];
+        const look = function() {
+            if (HearthController.inspectedMedia.path === undefined) {
+                reading.push({ count: combo.count, row: combo.currentIndex, visible: combo.visible,
+                               focus: combo.activeFocus });
+            }
+        };
+        HearthController.inspectedMediaChanged.connect(look);
+        keyClick(Qt.Key_Down);
+        tryVerify(function() { return HearthController.queue[0].track === 1 && reading.length === 1
+                                      && HearthController.inspectedMedia.path === film; }, 10000);
+        // Back to Automatic, which shows no choice of its own to keep the picker up by.
+        keyClick(Qt.Key_Up);
+        tryVerify(function() { return HearthController.queue[0].track === -1 && reading.length === 2
+                                      && HearthController.inspectedMedia.path === film; }, 10000);
+        HearthController.inspectedMediaChanged.disconnect(look);
+        compare(reading[0], { count: 3, row: 1, visible: true, focus: true });
+        compare(reading[1], { count: 3, row: 0, visible: true, focus: true });
+    }
+
+    // A file added while the picker has the keyboard changes its list, and not what it shows.
+    function test_showingPickerKeepsItsRowWhenTheQueueGrows() {
+        queueTwo();
+        const page = makePage();
+        const combo = findChild(page, "showingCombo");
+        tryCompare(combo, "count", 2, 5000);
+        testCase.parent.Window.window.requestActivate();
+        tryVerify(function() { return testCase.parent.Window.window.active; }, 5000);
+        combo.forceActiveFocus();
+        tryVerify(function() { return combo.activeFocus; }, 5000);
+        keyClick(Qt.Key_Down);
+        tryCompare(HearthController, "inspectedIndex", 1, 5000);
+        HearthController.addFiles([shortAc3]);
+        tryCompare(combo, "count", 3, 10000);
+        compare(combo.currentIndex, 1);
+        compare(HearthController.inspectedIndex, 1);
+    }
+
+    // The two kinds of box: one that shows a setting, and one whose own row is the choice.
+    property var boxRows: [{ id: "a", name: "A" }, { id: "b", name: "B" }]
+    property int boxChosen: 1
+    Component {
+        id: settingBox
+        AppComboBox { model: testCase.boxRows.map(function(r) { return r.name; }); chosenIndex: testCase.boxChosen }
+    }
+    Component { id: choiceBox; AppComboBox { model: testCase.boxRows; textRole: "name"; valueRole: "id" } }
+
+    function test_aBoxKeepsItsChoiceWhenItsListChanges() {
+        const setting = createTemporaryObject(settingBox, testCase);
+        const choice = createTemporaryObject(choiceBox, testCase);
+        compare(setting.currentIndex, 1);
+        compare(choice.currentValue, "a");
+        // Not chosen, only shown: still what a button beside the box acts on.
+        testCase.boxRows = [{ id: "new", name: "New" }, { id: "a", name: "A" }, { id: "b", name: "B" }];
+        compare(setting.currentIndex, 1);
+        compare(choice.currentValue, "a");
+        testCase.parent.Window.window.requestActivate();
+        tryVerify(function() { return testCase.parent.Window.window.active; }, 5000);
+        choice.forceActiveFocus();
+        keyClick(Qt.Key_Down);
+        compare(choice.currentValue, "b");
+        testCase.boxRows = [{ id: "b", name: "B, renamed" }, { id: "a", name: "A" }];
+        compare(choice.currentValue, "b");
+        compare(choice.displayText, "B, renamed");
+        // Gone: the first there is.
+        testCase.boxRows = [{ id: "a", name: "A" }, { id: "c", name: "C" }];
+        compare(choice.currentValue, "a");
+        testCase.boxChosen = 0;
+        compare(setting.currentIndex, 0);
+    }
+
     function test_copyAndExportJson() {
         queueTwo();
         const page = makePage();

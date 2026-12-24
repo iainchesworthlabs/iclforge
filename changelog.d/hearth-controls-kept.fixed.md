@@ -1,0 +1,1 @@
+**Controls in Hearth keep what you select while the window reads new data.** When you selected an audio track, the list of tracks was empty until Hearth read the file again, and a second press of the key did nothing. The keys moved the volume of a speaker in a group by one step only. The box that adds a speaker to a group could go back to its first row.

@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Window
 import QtTest
 
 import Hearth
@@ -91,6 +92,26 @@ TestCase {
         const firmware = createTemporaryObject(firmwareComponent, testCase.parent);
         verify(firmware !== null);
         waitForRendering(firmware);
+    }
+
+    // A key moves a compression slider from where it stands, and not from the end of its track. No
+    // sink takes the setting here, so the slider is enabled by hand.
+    function test_aKeyMovesTheCompressionFromWhereItIs() {
+        const page = createTemporaryObject(decoderComponent, testCase.parent);
+        verify(page !== null);
+        waitForRendering(page);
+        testCase.parent.Window.window.requestActivate();
+        tryVerify(function() { return testCase.parent.Window.window.active; }, 5000);
+        for (const name of ["networkSinkDrcCut", "networkSinkDrcBoost"]) {
+            const slider = findChild(page, name);
+            verify(slider !== null, name);
+            compare(slider.value, 1);
+            slider.enabled = true;
+            slider.forceActiveFocus();
+            tryVerify(function() { return slider.activeFocus; }, 5000);
+            keyClick(Qt.Key_Left);
+            fuzzyCompare(slider.value, 0.9, 0.001);
+        }
     }
 
     // The Firmware tab asks the selected sink's

@@ -1,0 +1,1 @@
+**Text that you type in Hearth stays until you complete it.** New data from a speaker or from the player could replace it. On the page of a network speaker, a click in the layout, trim or delay box made the box empty, and a key moved a compression slider from 0.
