@@ -18,14 +18,13 @@
 # steps' `-m 32M` the PSRAM takes
 # the S3's whole external virtual address window and the partition table's flash mapping
 # finds none: "esp_mmu_map_virt: no such vaddr range" at app_main's first NVS call. An
-# allocation of 16 KB or more tries PSRAM first, which is the S3 board's limit (sdkconfig.psram;
-# the s3-n16r8 profile lowers it to 4 KB, sdkconfig.psram-4k) and is left as it is here: the lane
-# only needs its large scratch - the enhanced coupling scratch is 23 KB - out of internal RAM,
-# and a lower limit would move this shape's heap figures untried.
+# allocation of 4 KB or more tries PSRAM first, as on the S3 board (the s3-n16r8 profile,
+# sdkconfig.psram-4k). At 16 KB, 714-tpn's second PCM set was in internal RAM and left 12 to 27 KB
+# free, depending on which packets and tasks held memory when the play's lap line was printed.
 CONFIG_SPIRAM=y
 CONFIG_SPIRAM_MODE_QUAD=y
 CONFIG_SPIRAM_USE_MALLOC=y
-CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=16384
+CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=4096
 CONFIG_SPIRAM_MEMTEST=n
 # Asked for, not left to the default: a shape that means to run the lane says so, and
 # a change of the default cannot quietly stop it.
