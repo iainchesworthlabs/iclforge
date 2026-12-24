@@ -486,6 +486,8 @@ TEST_CASE("decoder settings: every control round-trips through the map", "[heart
     settings.mix_lfe = true;
     settings.dual_mono = iclforge::hearth::DualMonoChoice::kSecond;
     settings.objects = iclforge::ac3::render::ObjectsPolicy::kAlways;
+    settings.associated_service = 2;
+    settings.associated_service_db = -4.0;
     settings.joc_domain = iclforge::objects::oba::joc::Domain::kMdctBand;
     settings.concealment = iclforge::ac3::ConcealmentPolicy::kMute;
     settings.fast_inverse_transform = false;
@@ -502,9 +504,17 @@ TEST_CASE("decoder settings: every control round-trips through the map", "[heart
     CHECK(map.value(QStringLiteral("mixLfe")).toBool());
     CHECK(map.value(QStringLiteral("dualMono")).toString().toStdString() == "second");
     CHECK(map.value(QStringLiteral("objects")).toString().toStdString() == "always");
+    CHECK(map.value(QStringLiteral("associatedService")).toInt() == 2);
+    CHECK(map.value(QStringLiteral("associatedServiceDb")).toDouble() == Catch::Approx(-4.0));
     CHECK(map.value(QStringLiteral("jocDomain")).toString().toStdString() == "mdct");
     CHECK(map.value(QStringLiteral("concealment")).toString().toStdString() == "mute");
     CHECK_FALSE(map.value(QStringLiteral("fastInverseTransform")).toBool());
+
+    // No service is -1, and a map that says so clears one.
+    const QVariantMap none = iclforge::hearth::ui::decoder_settings_to_map(DecoderSettings{});
+    CHECK(none.value(QStringLiteral("associatedService")).toInt() == -1);
+    CHECK_FALSE(iclforge::hearth::ui::decoder_settings_from_map(none, settings)
+                    .associated_service.has_value());
 
     const DecoderSettings round_tripped = iclforge::hearth::ui::decoder_settings_from_map(map, DecoderSettings{});
     CHECK(round_tripped == settings);

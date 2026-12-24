@@ -725,7 +725,7 @@ bool write_ac4_stream(const std::string& path, const std::string& kind, std::str
 
 namespace {
 
-// An E-AC-3 programme of `kind` ("karaoke-3/2" or "karaoke-3/2+rear") as the AC-3 case's tones,
+// An E-AC-3 programme of `kind` ("karaoke-3/2", "karaoke-3/2+rear" or "described-3/2") as the AC-3 case's tones,
 // one independent substream flagged bsmod 7 with a 3/2 bed and an LFE; "+rear" adds the rear
 // pair in a dependent substream (a 7.1 programme, which Annex C has no vocals for).
 bool write_eac3_stream(const std::string& path, const std::string& kind, std::string* error) {
@@ -736,7 +736,8 @@ bool write_eac3_stream(const std::string& path, const std::string& kind, std::st
         return false;
     };
     const bool rear = kind == "karaoke-3/2+rear";
-    if (kind != "karaoke-3/2" && !rear) {
+    const bool described = kind == "described-3/2";
+    if (kind != "karaoke-3/2" && !rear && !described) {
         return fail("no such kind of E-AC-3 stream: " + kind);
     }
     iclforge::ac3::eac3::FrameConfig bed;
@@ -755,9 +756,19 @@ bool write_eac3_stream(const std::string& path, const std::string& kind, std::st
         pair.chanmap = iclforge::ac3::eac3::chanmap::k71Rear;
         config.dependents.push_back(pair);
     }
+    if (described) {
+        config.independent.info.reset();
+        iclforge::ac3::eac3::ProgrammeConfig description;
+        description.independent.sample_rate = iclforge::ac3::SampleRate::k48000;
+        description.independent.bitrate_kbps = 96;
+        description.independent.acmod = iclforge::ac3::Acmod::k1_0;
+        description.independent.info =
+            iclforge::ac3::meta::BsiInfo{.bsmod = iclforge::ac3::meta::BitstreamMode::kVisuallyImpaired};
+        config.additional.push_back(description);
+    }
     iclforge::ac3::eac3::AccessUnitEncoder encoder{config};
     const auto channels = static_cast<std::size_t>(encoder.channel_count());
-    // The bed's six, as the AC-3 case has them, then the dependent's four.
+    // The bed's six, as the AC-3 case has them, then the dependent's four or the description.
     constexpr std::array<double, 10> kHz = {440.0, 800.0, 620.0, 1030.0, 1270.0, 90.0,
                                             1500.0, 1700.0, 1900.0, 2100.0};
     std::vector<std::vector<float>> input;

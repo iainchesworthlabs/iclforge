@@ -280,6 +280,7 @@ constexpr int kPollMs = 60;
             to_qstring(ac3::analysis::layout_name(programme.acmod, programme.lfe));
         row[QStringLiteral("channels")] = programme.channels;
         row[QStringLiteral("bsid")] = programme.bsid;
+        row[QStringLiteral("bsmod")] = programme.bsmod;
         row[QStringLiteral("bsmodLabel")] =
             to_qstring(apps::probe_json::bsmod_label(programme.bsmod, programme.acmod));
         // Annex C's karaoke type, and what its channels are, for the Karaoke
@@ -1252,6 +1253,9 @@ void keep_output(QSettings& store, const KeptOutput& chosen) {
     }
     map[QStringLiteral("dualMono")] = dual_mono_name(settings.dual_mono);
     map[QStringLiteral("objects")] = objects_policy_name(settings.objects);
+    // The associated service mixed in, by its bsmod; -1 for none (DecoderEac3.qml).
+    map[QStringLiteral("associatedService")] = settings.associated_service.value_or(-1);
+    map[QStringLiteral("associatedServiceDb")] = settings.associated_service_db;
     map[QStringLiteral("jocDomain")] = joc_domain_name(settings.joc_domain);
     map[QStringLiteral("concealment")] = concealment_name(settings.concealment);
     map[QStringLiteral("fastInverseTransform")] = settings.fast_inverse_transform;
@@ -1324,6 +1328,13 @@ void keep_output(QSettings& store, const KeptOutput& chosen) {
     }
     if (map.contains(QStringLiteral("objects"))) {
         out.objects = objects_policy_from_name(map[QStringLiteral("objects")].toString());
+    }
+    if (map.contains(QStringLiteral("associatedService"))) {
+        const int bsmod = map[QStringLiteral("associatedService")].toInt();
+        out.associated_service = bsmod < 0 ? std::nullopt : std::optional<int>{bsmod};
+    }
+    if (map.contains(QStringLiteral("associatedServiceDb"))) {
+        out.associated_service_db = map[QStringLiteral("associatedServiceDb")].toDouble();
     }
     if (map.contains(QStringLiteral("jocDomain"))) {
         out.joc_domain = joc_domain_from_name(map[QStringLiteral("jocDomain")].toString());

@@ -240,7 +240,7 @@ struct DecoderSetup {
 
 // The levels the page's control for DecoderSettings::associated_service_db spans; a level outside
 // them is held to the nearer.
-inline constexpr double kAssociatedServiceMinDb = -24.0;
+inline constexpr double kAssociatedServiceMinDb = -12.0;
 inline constexpr double kAssociatedServiceMaxDb = 12.0;
 
 // What a decode for re-encoding uses: the programme as coded, with no dynamic
