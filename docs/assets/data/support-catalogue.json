@@ -2316,7 +2316,7 @@
       ],
       [
         "TrueHD encode",
-        "Public API (C++ and C): 1 to 8 channels, 44.1 to 192 kHz, 16, 20 and 24 bits. It does not write MLP. C++: also 1 to 16 object channels, a 7.1 bed and an Atmos substream (provisional).",
+        "Public API (C++ and C): 1 to 8 channels, 44.1 to 192 kHz, 16, 20 and 24 bits. C++: also MLP with 1 to 6 channels, and 1 to 16 object channels, a 7.1 bed and an Atmos substream (provisional).",
         "File: `truehd-encode` to a bare stream, MP4, Matroska, MPEG-TS or `.m2ts` (with an AC-3 core if you want it). `truehd-atmos` writes a 7.1 bed and up to 16 object channels with their metadata (provisional).",
         "File: 1 to 8 channels from WAV files, to a bare stream, Matroska, MP4 or MPEG-TS",
         "Pinned mode: the 5.1 bed rounded to 24 bits, tested over scripted devices only",

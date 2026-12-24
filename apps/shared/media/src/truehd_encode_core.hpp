@@ -168,7 +168,9 @@ struct Failure {
 };
 
 // Codes the whole WAV. `config` is the caller's, with the sample rate, the channel count, the bit
-// depth and the channel assignment filled in here from the WAV and `layout`.
+// depth and the channel assignment filled in here from the WAV and `layout`. The depth is 24, but
+// for an MLP stream, which declares its word length, it is the narrowest of 16, 20 and 24 that
+// holds every sample.
 [[nodiscard]] std::expected<Outcome, Failure> encode_wav(
     const iclforge::ac3::io::WavData& wav, const Layout& layout,
     iclforge::truehd::EncoderConfig config, const Progress& progress = {});

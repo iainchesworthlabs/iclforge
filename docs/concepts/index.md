@@ -66,7 +66,7 @@ is the older format on DVD-Audio. Their compression has no loss: a decoder gives
 samples that went in. The bit rate is much higher than that of E-AC-3 or AC-4.
 
 These formats have no
-openly published standard. ICL Forge reads and writes TrueHD and reads MLP from a specification that
+openly published standard. ICL Forge reads and writes TrueHD and MLP from a specification that
 its owner supplied. The [TrueHD and MLP](truehd.md) page explains the formats and shows which parts of
 them ICL Forge implements.
 

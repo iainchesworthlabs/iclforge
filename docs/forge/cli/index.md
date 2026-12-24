@@ -1,7 +1,7 @@
 # forge
 
-`forge` is the command-line program of ICL Forge. It has more than 50 commands to make, encode, decode, examine, wrap, capture and play streams. It reads and writes AC-3, E-AC-3 (with Atmos objects), AC-4
-and TrueHD. It also reads MLP. [Commands](commands.md) tells you which codecs each command accepts.
+`forge` is the command-line program of ICL Forge. It has more than 50 commands to make, encode, decode, examine, wrap, capture and play streams. It reads and writes AC-3, E-AC-3 (with Atmos objects), AC-4,
+TrueHD and MLP. [Commands](commands.md) tells you which codecs each command accepts.
 
 To see the full list of commands, run it without arguments:
 

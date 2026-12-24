@@ -1,7 +1,7 @@
-// `truehd-encode`: PCM in a WAV to a TrueHD stream, over iclforge::truehd::Encoder
-// (libs/truehd/include/iclforge/truehd/encoder/encoder.hpp). The stream is a bare .thd, or is
-// wrapped as Matroska, MP4 or a Blu-ray transport stream by the same writers `mkv`, `mp4` and `ts`
-// use.
+// `truehd-encode`: PCM in a WAV to a TrueHD stream (or an MLP one, for a .mlp name), over
+// iclforge::truehd::Encoder (libs/truehd/include/iclforge/truehd/encoder/encoder.hpp). The stream
+// is a bare .thd, or is wrapped as Matroska, MP4 or a Blu-ray transport stream by the same writers
+// `mkv`, `mp4` and `ts` use.
 
 #include <fmt/base.h>
 #include <fmt/format.h>
@@ -44,6 +44,10 @@ namespace th = iclforge::truehd;
 namespace wrap = iclforge::apps::truehd_wrap;
 
 namespace {
+
+// The peak rate an MLP stream declares unless the line says otherwise: what the MLP streams of
+// FFmpeg declare at every sample rate (libs/truehd/ERRATA.md, entry 103).
+constexpr std::uint32_t kMlpPeakRateBps = 9'600'000;
 
 constexpr double kFullScale = 8388608.0;  // 2^23: a 24 bit sample against the WAV reader's [-1, 1)
 
@@ -182,14 +186,16 @@ int run_truehd_encode(std::string_view in_path, std::string_view out_path, const
         return refused;
     }
     const Options::TruehdEncode& opts = meta.thdenc;
-    const EncodeOutput kind = output_kind(out_path);
+    // MLP has a name of its own and no container that forge writes, so the name is what asks for
+    // it.
+    const bool mlp = !is_stdio_path(out_path) && lower_extension(out_path) == ".mlp";
+    const EncodeOutput kind = mlp ? EncodeOutput::kRaw : output_kind(out_path);
     if (kind == EncodeOutput::kUnknown) {
         fmt::println(
             stderr,
-            "error: truehd-encode writes a bare .thd, or Matroska (.mkv), MP4 (.mp4) or a "
-            "Blu-ray transport stream (.ts, .m2ts) - not '{}'{}",
-            lower_extension(out_path),
-            lower_extension(out_path) == ".mlp" ? " (the encoder writes TrueHD, not MLP)" : "");
+            "error: truehd-encode writes a bare .thd or .mlp, or Matroska (.mkv), MP4 (.mp4) or a "
+            "Blu-ray transport stream (.ts, .m2ts) - not '{}'",
+            lower_extension(out_path));
         return kExitUsage;
     }
     if (const int refused = check_core_output(meta, out_path); refused != kExitOk) {
@@ -283,6 +289,10 @@ int run_truehd_encode(std::string_view in_path, std::string_view out_path, const
     config.sample_rate = wav->sample_rate;
     config.channels = static_cast<int>(wav->channels.size());
     config.bits = 24;
+    if (mlp) {
+        config.kind = th::StreamKind::kMlp;
+        config.peak_data_rate_bps = kMlpPeakRateBps;  // truehd-peak-rate= replaces it below
+    }
     // The settings the window's Encode TrueHD options share (truehd_encode_core.hpp), the channel
     // meaning (TH spec §14.1) among them: the fields the line names, the rest zero as FFmpeg's
     // streams have them. Provisional, no oracle until the DEE set (ERRATA.md, questions 51 to 55).

@@ -70,6 +70,8 @@ struct ChannelMeaning {
 inline constexpr int kChannelMeaningBits = 64;
 // TH spec §4.1.1: the major sync flags of an Atmos stream, and of a stream that is not.
 inline constexpr std::uint16_t kMajorSyncFlagsAtmos = 0x1000;
+// The flags of an MLP stream's major sync, as FFmpeg's streams have them (ERRATA.md entry 16).
+inline constexpr std::uint16_t kMajorSyncFlagsMlp = 0x4000;
 
 // Names the first field of `meaning` whose value its width cannot hold (TH spec §12.3, §12.5: the
 // two start-up gains are signed, 6 and 7 bits; the dialogue norms are 6 bits for the 2 channel
