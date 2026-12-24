@@ -2,14 +2,13 @@
 
 #include <cstdint>
 #include <filesystem>
-#include <fstream>
 #include <memory>
 #include <optional>
 #include <span>
 #include <string>
 #include <vector>
 
-#include "iclforge/ac3/io/wav.hpp"
+#include "file_writer.hpp"
 #include "iclforge/sendspin/codec.hpp"
 #include "iclforge/sendspin/messages.hpp"
 #include "iclforge/sink/sink.hpp"
@@ -18,8 +17,8 @@
 // in the output directory, with a play-time log beside it. The log's lines are
 // `local_time_us,first_frame,frames` for each chunk, and `clear,<frames>` where stream/clear
 // dropped what was buffered, so a group's alignment reads straight off two sinks' logs.
-// A write to the WAV file that takes a second or more adds `first_frame,milliseconds` to a
-// `.slow.csv` file, which exists only then. With no directory it decodes and counts.
+// With no directory it decodes and counts. The counts are of what came: the files, written on a
+// thread of their own (file_writer.hpp), can be behind them.
 //
 // Not thread-safe: the sink calls it from the session's callbacks, under the session's lock.
 
@@ -57,10 +56,8 @@ class WavOutput final : public sink::StreamOutput {
     std::string prefix_;
     std::optional<sendspin::messages::AudioFormat> format_;
     std::unique_ptr<sendspin::codec::Decoder> decoder_;
-    ac3::io::WavStreamWriter writer_;
-    std::ofstream log_;
+    StreamFiles files_;
     std::filesystem::path file_;
-    std::vector<float> samples_;
     std::uint64_t chunks_ = 0;
     std::uint64_t frames_ = 0;
     std::uint64_t undecodable_ = 0;

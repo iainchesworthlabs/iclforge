@@ -2,12 +2,11 @@
 
 #include <cstdint>
 #include <filesystem>
-#include <fstream>
 #include <memory>
 #include <span>
 #include <string>
 
-#include "iclforge/ac3/io/wav.hpp"
+#include "file_writer.hpp"
 #include "iclforge/render/layout.hpp"
 #include "iclforge/sink/decoding_output.hpp"
 
@@ -34,7 +33,7 @@ class WavPcmSink final : public sink::PcmSink {
     ~WavPcmSink() override;
 
     bool open(std::uint32_t sample_rate, std::uint16_t channels) override;
-    [[nodiscard]] bool taking() const override { return writer_.is_open(); }
+    [[nodiscard]] bool taking() const override { return files_.is_open(); }
     void burst(std::int64_t local_time_us, std::uint64_t first_frame, std::uint64_t frames) override;
     void write(std::span<const float> interleaved) override;
     void clear(std::uint64_t frames) override;
@@ -44,8 +43,7 @@ class WavPcmSink final : public sink::PcmSink {
    private:
     std::filesystem::path directory_;
     std::string prefix_;
-    ac3::io::WavStreamWriter writer_;
-    std::ofstream log_;
+    StreamFiles files_;
     std::filesystem::path file_;
     std::uint32_t streams_ = 0;
 };
