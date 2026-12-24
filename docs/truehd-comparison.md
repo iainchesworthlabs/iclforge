@@ -5,7 +5,7 @@
 
 TrueHD is lossless. A correct stream decodes to its source, so two correct encoders are different only in size.
 
-This page compares only the streams that decode to their source. FFmpeg's strict decode checks each stream, and the forge decoder also checks the forge streams. If a stream does not decode to its source, the table shows its size with `*`, but the ratios and the totals do not include it.
+This page compares only the streams that decode to their source. FFmpeg's strict decode checks each stream, and the forge decoder also checks the forge streams. A `*` shows a stream that does not decode to its source. The ratios and the totals do not include it.
 
 ## Encoder size
 
@@ -147,7 +147,7 @@ Two other methods are not in the encoder, because they give almost no improvemen
 
 ## Decoder speed
 
-The table compares `forge decode IN OUT.wav` with `ffmpeg -f truehd -i IN -f null -`, on the forge streams. Each value is the fastest of 9 runs. The times include the start of the program, which is most of the time for the short streams. forge also writes a WAV file, and FFmpeg does not.
+The table compares `forge decode IN OUT.wav` with `ffmpeg -f truehd -i IN -f null -`, on the forge streams. Each value is the fastest of 9 runs. The times include the start of the program. For the short streams, that is most of the time. forge also writes a WAV file, and FFmpeg does not.
 
 | Stream | Audio s | forge ms | FFmpeg ms | forge x real time | FFmpeg x real time |
 |---|---:|---:|---:|---:|---:|
@@ -188,7 +188,12 @@ This test makes one change to a 5.1 stream of 72,000 frames, and then decodes it
 | FFmpeg | The usual options |
 | FFmpeg strict | `-xerror -err_detect crccheck+bitstream+buffer+explode` |
 
-The stream is `ref-51-48-24`. Each cell has four values: the exit status, the frames written, the frames equal to the source, and the longest run of incorrect or missing frames.
+The stream is `ref-51-48-24`. Each cell has four values:
+
+1. The exit status
+2. The frames written
+3. The frames equal to the source
+4. The longest run of incorrect or missing frames
 
 | Damage | forge | forge lenient | FFmpeg | FFmpeg strict |
 |---|---|---|---|---|
@@ -204,7 +209,7 @@ The stream is `ref-51-48-24`. Each cell has four values: the exit status, the fr
 **What it shows, and what it does not.**
 
 - **The two decoders recover equally well.** If forge continues after the error, it recovers the same frames as FFmpeg in each case.
-- **A changed bit in the audio data gives different results.** FFmpeg shows a warning, writes 2,545 incorrect frames, and exits with status 0, also with the strict options. forge stops at that unit and exits with status 2. In lenient mode, forge does the same as FFmpeg and counts the error. A test changes 48 bits in a real stream, and forge refuses all 48.
+- **A changed bit in the audio data gives different results.** FFmpeg shows a warning, writes 2,545 incorrect frames, and exits with status 0. The strict options do not change this. forge stops at that unit and exits with status 2. In lenient mode, forge does the same as FFmpeg and counts the error. A test changes 48 bits in a real stream, and forge refuses all 48.
 - **The exit status is different.** forge refuses each type of damage except data before the first unit, which all the decoders ignore. FFmpeg exits with status 0 for all of them. FFmpeg strict refuses only a missing unit and a unit of zeros.
 
 You can select how forge handles an error, with `truehd-check`.
