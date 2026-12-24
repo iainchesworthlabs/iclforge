@@ -136,7 +136,7 @@ void append_utf8(std::string& out, std::uint32_t code) {
             continue;
         }
         const auto time = [&](std::uint32_t ticks) {
-            return cue.start_ms + (std::int64_t{ticks} * 1000 / std::max(timescale, 1U));
+            return cue.start_ms + (std::int64_t{ticks} * 1000 / std::max<std::uint32_t>(timescale, 1));
         };
         std::int64_t from = time(big_endian(box->second, 0, 4));
         const std::size_t count = std::min<std::size_t>(

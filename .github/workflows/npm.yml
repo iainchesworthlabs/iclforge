@@ -126,7 +126,7 @@ jobs:
           fi
 
       # The package carries the compiled modules (bindings/js/scripts/embed-wasm.mjs).
-      - uses: iainchesworthlabs/icl-common-infra/actions/setup-emscripten@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
+      - uses: iainchesworthlabs/icl-common-infra/actions/setup-emscripten@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
 
       - name: Build the WebAssembly modules
         run: |

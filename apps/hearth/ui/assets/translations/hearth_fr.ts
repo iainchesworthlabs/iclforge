@@ -3029,369 +3029,369 @@
         <translation>Désactivé</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="121"/>
+        <location filename="../qml/MicrophoneCard.qml" line="131"/>
         <source>in tune</source>
         <translation>juste</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="123"/>
+        <location filename="../qml/MicrophoneCard.qml" line="133"/>
         <source>%1 cents sharp</source>
         <translation>%1 cents trop haut</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="123"/>
+        <location filename="../qml/MicrophoneCard.qml" line="133"/>
         <source>%1 cents flat</source>
         <translation>%1 cents trop bas</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="129"/>
+        <location filename="../qml/MicrophoneCard.qml" line="139"/>
         <source>You are about %1 ms behind the tune.</source>
         <translation>Vous êtes environ&#xa0;%1 ms en retard sur la mélodie.</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="130"/>
+        <location filename="../qml/MicrophoneCard.qml" line="140"/>
         <source>You are about %1 ms ahead of the tune.</source>
         <translation>Vous êtes environ&#xa0;%1 ms en avance sur la mélodie.</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="137"/>
+        <location filename="../qml/MicrophoneCard.qml" line="147"/>
         <source>Sing along and see how close your pitch is to the tune. The microphone is off until you turn it on, nothing is recorded, and nothing leaves this computer.</source>
         <translation>Chantez et voyez à quel point votre justesse est proche de la mélodie. Le microphone reste désactivé tant que vous ne l&apos;activez pas, rien n&apos;est enregistré, et rien ne quitte cet ordinateur.</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="151"/>
+        <location filename="../qml/MicrophoneCard.qml" line="161"/>
         <source>Input</source>
         <translation>Entrée</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="167"/>
+        <location filename="../qml/MicrophoneCard.qml" line="177"/>
         <source>The default input</source>
         <translation>L&apos;entrée par défaut</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="170"/>
+        <location filename="../qml/MicrophoneCard.qml" line="180"/>
         <source>Microphone input</source>
         <translation>Entrée microphone</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="187"/>
+        <location filename="../qml/MicrophoneCard.qml" line="197"/>
         <source>Refresh</source>
         <translation>Actualiser</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="196"/>
+        <location filename="../qml/MicrophoneCard.qml" line="206"/>
         <source>I am wearing headphones</source>
         <translation>Je porte un casque</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="197"/>
+        <location filename="../qml/MicrophoneCard.qml" line="207"/>
         <source>With open speakers, the microphone also hears the backing. Then the score can be almost perfect when you do not sing. Thus the score is visible only when you say that you use headphones.</source>
         <translation>Avec des haut-parleurs ouverts, le microphone entend l&apos;accompagnement autant que vous, et le score peut paraître presque parfait sans que vous chantiez. Le score n&apos;est affiché que si vous indiquez porter un casque.</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="214"/>
+        <location filename="../qml/MicrophoneCard.qml" line="224"/>
         <source>Turn the microphone off</source>
         <translation>Désactiver le microphone</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="214"/>
+        <location filename="../qml/MicrophoneCard.qml" line="224"/>
         <source>Turn the microphone on</source>
         <translation>Activer le microphone</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="233"/>
+        <location filename="../qml/MicrophoneCard.qml" line="243"/>
         <source>Microphone on</source>
         <translation>Microphone activé</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="254"/>
+        <location filename="../qml/MicrophoneCard.qml" line="264"/>
         <source>Stop recording</source>
         <translation>Arrêter l&apos;enregistrement</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="256"/>
+        <location filename="../qml/MicrophoneCard.qml" line="266"/>
         <source>Record a take</source>
         <extracomment>A take is one recording of the singer&apos;s voice.</extracomment>
         <translation>Enregistrer une prise</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="274"/>
+        <location filename="../qml/MicrophoneCard.qml" line="284"/>
         <source>Recording %1</source>
         <translation>Enregistrement&#xa0;%1</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="298"/>
+        <location filename="../qml/MicrophoneCard.qml" line="308"/>
         <source>Takes go to</source>
         <extracomment>A take is one recording of the singer&apos;s voice. The folder that takes are saved in follows.</extracomment>
         <translation>Les prises vont dans</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="320"/>
+        <location filename="../qml/MicrophoneCard.qml" line="330"/>
         <source>Choose…</source>
         <translation>Choisir…</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="327"/>
+        <location filename="../qml/MicrophoneCard.qml" line="337"/>
         <source>Where takes are kept</source>
         <translation>Où les prises sont conservées</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="342"/>
+        <location filename="../qml/MicrophoneCard.qml" line="352"/>
         <source>Saved %1 (%2)</source>
         <translation>%1 enregistré (%2)</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="362"/>
-        <location filename="../qml/MicrophoneCard.qml" line="433"/>
+        <location filename="../qml/MicrophoneCard.qml" line="372"/>
+        <location filename="../qml/MicrophoneCard.qml" line="443"/>
         <source>Save as a karaoke stream</source>
         <extracomment>Button: make a karaoke stream of the song with this take (the singer&apos;s voice) as its vocal.</extracomment>
         <translation>Enregistrer comme flux de karaoké</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="369"/>
+        <location filename="../qml/MicrophoneCard.qml" line="379"/>
         <source>Show in folder</source>
         <translation>Afficher dans le dossier</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="376"/>
+        <location filename="../qml/MicrophoneCard.qml" line="386"/>
         <source>Delete this take</source>
         <translation>Supprimer cette prise</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="392"/>
+        <location filename="../qml/MicrophoneCard.qml" line="402"/>
         <source>Your takes</source>
         <translation>Vos prises</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="441"/>
+        <location filename="../qml/MicrophoneCard.qml" line="451"/>
         <source>Delete</source>
         <translation>Supprimer</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="449"/>
+        <location filename="../qml/MicrophoneCard.qml" line="459"/>
         <source>Delete for good</source>
         <translation>Supprimer définitivement</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="458"/>
+        <location filename="../qml/MicrophoneCard.qml" line="468"/>
         <source>Keep</source>
         <extracomment>Button shown beside &quot;Delete for good&quot; once Delete is pressed: do not delete this take (a recording of the singer&apos;s voice), keep it.</extracomment>
         <translation>Conserver</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="468"/>
+        <location filename="../qml/MicrophoneCard.qml" line="478"/>
         <source>and %1 more in the folder</source>
         <translation>et&#xa0;%1 autres dans le dossier</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="486"/>
+        <location filename="../qml/MicrophoneCard.qml" line="496"/>
         <source>Making the karaoke stream: %1%</source>
         <translation>Création du flux de karaoké : %1 %</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="488"/>
+        <location filename="../qml/MicrophoneCard.qml" line="498"/>
         <source>Saved the karaoke stream %1</source>
         <translation>Flux de karaoké %1 enregistré</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="497"/>
+        <location filename="../qml/MicrophoneCard.qml" line="507"/>
         <source>Cancel</source>
         <translation>Annuler</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="497"/>
+        <location filename="../qml/MicrophoneCard.qml" line="507"/>
         <source>Play it</source>
         <translation>Le lire</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="510"/>
+        <location filename="../qml/MicrophoneCard.qml" line="520"/>
         <source>A take is your voice alone, not the backing: a lossless file with a small description beside it saying where in the song it began. Through speakers the backing is in it too.</source>
         <translation>Une prise, c&apos;est votre voix seule, sans l&apos;accompagnement&#xa0;: un fichier sans perte accompagné d&apos;une petite description indiquant à quel endroit du morceau elle a commencé. Avec des haut-parleurs, l&apos;accompagnement s&apos;y trouve aussi.</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="536"/>
+        <location filename="../qml/MicrophoneCard.qml" line="546"/>
         <source>Level</source>
         <translation>Niveau</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="560"/>
+        <location filename="../qml/MicrophoneCard.qml" line="570"/>
         <source>Microphone level</source>
         <translation>Niveau du microphone</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="566"/>
+        <location filename="../qml/MicrophoneCard.qml" line="576"/>
         <source>Too loud</source>
         <translation>Trop fort</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="577"/>
+        <location filename="../qml/MicrophoneCard.qml" line="587"/>
         <source>No sound from the microphone. Make sure that it is not muted, and that the input is correct.</source>
         <translation>Aucun son du microphone. Il est peut-être coupé, ou la mauvaise entrée est choisie.</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="589"/>
+        <location filename="../qml/MicrophoneCard.qml" line="599"/>
         <source>Scored against %1.</source>
         <translation>Noté par rapport à&#xa0;%1.</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="592"/>
+        <location filename="../qml/MicrophoneCard.qml" line="602"/>
         <source>No melody to score against: %1</source>
         <translation>Aucune mélodie pour la notation&#xa0;:&#xa0;%1</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="606"/>
+        <location filename="../qml/MicrophoneCard.qml" line="616"/>
         <source>Listening…</source>
         <translation>Écoute…</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="609"/>
+        <location filename="../qml/MicrophoneCard.qml" line="619"/>
         <source>%1 · %2 Hz</source>
         <translation>%1 · %2 Hz</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="611"/>
+        <location filename="../qml/MicrophoneCard.qml" line="621"/>
         <source>%1 · %2</source>
         <translation>%1 · %2</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="639"/>
+        <location filename="../qml/MicrophoneCard.qml" line="649"/>
         <source>To see a score, say that you use headphones.</source>
         <translation>Indiquez que vous portez un casque pour voir un score.</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="642"/>
+        <location filename="../qml/MicrophoneCard.qml" line="652"/>
         <source>Sing a few notes to get a score.</source>
         <translation>Chantez quelques notes pour obtenir un score.</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="645"/>
+        <location filename="../qml/MicrophoneCard.qml" line="655"/>
         <source>Pitch score so far: %1 %</source>
         <translation>Score de justesse jusqu&apos;ici&#xa0;:&#xa0;%1&#xa0;%</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="656"/>
+        <location filename="../qml/MicrophoneCard.qml" line="666"/>
         <source>It counts how much of the tune&apos;s time your pitch was within %1 cents of it, in any octave. It hears pitch only, not timing, words or feeling.</source>
         <translation>Il compte la part du temps de la mélodie pendant laquelle votre justesse était à moins de&#xa0;%1 cents de celle-ci, dans n&apos;importe quelle octave. Il n&apos;entend que la hauteur, pas le rythme, les paroles ni l&apos;expression.</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="671"/>
+        <location filename="../qml/MicrophoneCard.qml" line="681"/>
         <source>How close counts</source>
         <translation>Seuil de justesse</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="683"/>
+        <location filename="../qml/MicrophoneCard.qml" line="693"/>
         <source>Close: within half a semitone (50 cents)</source>
         <translation>Serré&#xa0;: à moins d&apos;un quart de ton (50 cents)</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="684"/>
+        <location filename="../qml/MicrophoneCard.qml" line="694"/>
         <source>A semitone (100 cents)</source>
         <translation>Un demi-ton (100 cents)</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="685"/>
+        <location filename="../qml/MicrophoneCard.qml" line="695"/>
         <source>Loose: within a whole tone (200 cents)</source>
         <translation>Large&#xa0;: à moins d&apos;un ton entier (200 cents)</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="689"/>
+        <location filename="../qml/MicrophoneCard.qml" line="699"/>
         <source>How close your pitch must be to the tune to count</source>
         <translation>À quel point votre justesse doit être proche de la mélodie pour compter</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="706"/>
+        <location filename="../qml/MicrophoneCard.qml" line="716"/>
         <source>Score against my key</source>
         <extracomment>The key is the song&apos;s musical key (its tonality), not a cryptographic key.</extracomment>
         <translation>Noter selon ma tonalité</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="707"/>
+        <location filename="../qml/MicrophoneCard.qml" line="717"/>
         <source>If you sing all the song a little sharp or flat, this scores the shape of your melody. Hearth finds your key from your first notes and corrects for it. It is off each time Hearth starts, and the card shows when it is on.</source>
         <translation>Si vous chantez tout le morceau un peu plus haut ou un peu plus bas que la mélodie, jugez plutôt la forme de votre mélodie&#xa0;: votre propre tonalité est déduite de vos premières notes chantées et prise en compte. Elle est désactivée à chaque démarrage de Hearth, et la carte indique quand elle est utilisée.</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="719"/>
+        <location filename="../qml/MicrophoneCard.qml" line="729"/>
         <source>Waiting for a few sung notes to find your key.</source>
         <extracomment>The key is the singer&apos;s musical key (tonality), not a cryptographic key.</extracomment>
         <translation>En attente de quelques notes chantées pour trouver votre tonalité.</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="720"/>
+        <location filename="../qml/MicrophoneCard.qml" line="730"/>
         <source>The score uses your key. You are about %1 cents %2 the tune, and the score corrects for that.</source>
         <translation>Noté selon votre tonalité&#xa0;: vous êtes environ&#xa0;%1 cents&#xa0;%2 celle de la mélodie, et cela est pris en compte.</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="724"/>
-        <location filename="../qml/MicrophoneCard.qml" line="784"/>
+        <location filename="../qml/MicrophoneCard.qml" line="734"/>
+        <location filename="../qml/MicrophoneCard.qml" line="794"/>
         <source>sharp of</source>
         <extracomment>&apos;sharp of&apos; and &apos;flat of&apos; fill %2 of &quot;you are about %1 cents %2 the tune&apos;s&quot;: higher than, lower than. Fragments, not sentences.</extracomment>
         <translation>au-dessus de</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="724"/>
-        <location filename="../qml/MicrophoneCard.qml" line="784"/>
+        <location filename="../qml/MicrophoneCard.qml" line="734"/>
+        <location filename="../qml/MicrophoneCard.qml" line="794"/>
         <source>flat of</source>
         <translation>au-dessous de</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="777"/>
+        <location filename="../qml/MicrophoneCard.qml" line="787"/>
         <source>Compared with %1, within %2 cents, in any octave%3. Lines the tune has no notes in were not scored. It is shown here and kept nowhere.</source>
         <translation>Comparé à&#xa0;%1, à moins de&#xa0;%2 cents, dans n&apos;importe quelle octave%3. Les lignes où la mélodie n&apos;a pas de notes n&apos;ont pas été notées. Il s&apos;affiche ici et n&apos;est conservé nulle part.</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="782"/>
+        <location filename="../qml/MicrophoneCard.qml" line="792"/>
         <source>, against your own key (about %1 cents %2 the tune&apos;s)</source>
         <translation>, selon votre propre tonalité (environ&#xa0;%1 cents&#xa0;%2 celle de la mélodie)</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="741"/>
+        <location filename="../qml/MicrophoneCard.qml" line="751"/>
         <source>Last performance</source>
         <translation>Dernière interprétation</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="750"/>
+        <location filename="../qml/MicrophoneCard.qml" line="760"/>
         <source>Pitch score: %1 %</source>
         <translation>Score de justesse&#xa0;:&#xa0;%1&#xa0;%</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="759"/>
+        <location filename="../qml/MicrophoneCard.qml" line="769"/>
         <source>You sang for %1 % of the tune&apos;s voiced time.</source>
         <translation>Vous avez chanté pendant&#xa0;%1&#xa0;% du temps vocal de la mélodie.</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="762"/>
+        <location filename="../qml/MicrophoneCard.qml" line="772"/>
         <source>On average you were %1.</source>
         <translation>En moyenne, vous étiez&#xa0;%1.</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="801"/>
+        <location filename="../qml/MicrophoneCard.qml" line="811"/>
         <source>Microphone delay</source>
         <translation>Retard du microphone</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="822"/>
+        <location filename="../qml/MicrophoneCard.qml" line="832"/>
         <source>Microphone delay, milliseconds</source>
         <translation>Retard du microphone, millisecondes</translation>
     </message>
     <message>
         <location filename="../qml/MicrophoneCard.qml" line="65"/>
-        <location filename="../qml/MicrophoneCard.qml" line="832"/>
-        <location filename="../qml/MicrophoneCard.qml" line="878"/>
+        <location filename="../qml/MicrophoneCard.qml" line="842"/>
+        <location filename="../qml/MicrophoneCard.qml" line="888"/>
         <source>%1 ms</source>
         <translation>%1 ms</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="847"/>
+        <location filename="../qml/MicrophoneCard.qml" line="857"/>
         <source>Move your timing</source>
         <translation>Décaler votre synchronisation</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="868"/>
+        <location filename="../qml/MicrophoneCard.qml" line="878"/>
         <source>Move your timing, milliseconds</source>
         <translation>Décaler votre synchronisation, millisecondes</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="889"/>
+        <location filename="../qml/MicrophoneCard.qml" line="899"/>
         <source>A microphone&apos;s sound reaches the program a little after it was sung, and some take a tenth of a second or more. If you are told you are behind the tune when you are not, raise the delay.</source>
         <translation>Le son d&apos;un microphone arrive dans le programme un peu après avoir été chanté, et certains mettent un dixième de seconde ou plus. Si l&apos;on vous dit que vous êtes en retard sur la mélodie alors que ce n&apos;est pas le cas, augmentez le retard.</translation>
     </message>
