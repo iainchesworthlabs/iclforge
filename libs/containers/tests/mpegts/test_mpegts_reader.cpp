@@ -1884,6 +1884,38 @@ TEST_CASE("MPEG-TS follows a programme map that changes", "[mpegts][reader]") {
         CHECK(out->stream.elementary_pid == 0x0100);
     }
 
+    SECTION("a PID that the new map gives to another stream is not read on") {
+        // To another codec this reads, and to video, which it does not (H.264, stream_type 0x1B).
+        for (const std::uint8_t type : {std::uint8_t{0x87}, std::uint8_t{0x1B}}) {
+            for (const bool unbounded : {false, true}) {
+                CAPTURE(static_cast<int>(type), unbounded);
+                const std::size_t start = file.size();
+                const EsSpec other{.stream_type = type, .pid = 0x0100, .descriptors = {}};
+                pmt(std::array{ac3}, 0);
+                audio(0x0100, a, unbounded);
+                pmt(std::array{other, ac3_moved}, 1);
+                audio(0x0100, b, unbounded);
+                audio(0x0100, b, unbounded);
+                audio(0x0200, c);
+                const auto out = iclforge::containers::mpegts::demux(file);
+                REQUIRE(out.has_value());
+                CHECK(concat(out->payloads) == concat(std::vector<Bytes>{a, c}));
+                CHECK(out->stream.elementary_pid == 0x0200);
+                // And it is read again when a later map gives it back.
+                pmt(std::array{other}, 2);
+                audio(0x0200, b);
+                pmt(std::array{ac3}, 3);
+                audio(0x0100, a);
+                const auto back = iclforge::containers::mpegts::demux(file);
+                REQUIRE(back.has_value());
+                CHECK(concat(back->payloads) == concat(std::vector<Bytes>{a, c, b, a}));
+                file.resize(start);
+                es_cc.clear();
+                pmt_cc = 0;
+            }
+        }
+    }
+
     SECTION("another codec is reported and not joined on") {
         pmt(std::array{ac3}, 0);
         audio(0x0100, a);
@@ -1921,6 +1953,50 @@ TEST_CASE("MPEG-TS follows a programme map that changes", "[mpegts][reader]") {
         CHECK(concat(out->payloads) == concat(std::vector<Bytes>{a, c}));
         CHECK(out->stream.elementary_pid == 0x0300);
         CHECK_FALSE(out->stream.codec_changed);
+        CHECK_FALSE(out->stream.language_changed);
+
+        // While the new map has the other language alone, the audio has ended.
+        pmt(std::array{french}, 3);
+        audio(0x0200, b);
+        const auto ended = iclforge::containers::mpegts::demux(file);
+        REQUIRE(ended.has_value());
+        CHECK(concat(ended->payloads) == concat(std::vector<Bytes>{a, c}));
+        CHECK(ended->stream.language == "eng");
+        CHECK(ended->stream.language_changed);
+        CHECK_FALSE(ended->stream.codec_changed);
+    }
+
+    SECTION("the same language is taken before a stream that names none") {
+        const auto es = [](std::uint16_t pid, const std::string& code) {
+            return EsSpec{.stream_type = 0x81,
+                          .pid = pid,
+                          .descriptors = code.empty() ? Bytes{} : language(code)};
+        };
+        struct Case {
+            std::string before;
+            std::string first;
+            std::string second;
+            std::uint16_t taken;
+        };
+        for (const Case& map : {Case{"eng", "", "eng", 0x0300}, Case{"eng", "und", "ENG", 0x0300},
+                                Case{"eng", "fra", "", 0x0300}, Case{"eng", "fra", "und", 0x0300},
+                                Case{"und", "fra", "deu", 0x0200}, Case{"", "fra", "", 0x0300}}) {
+            CAPTURE(map.before, map.first, map.second);
+            const std::size_t start = file.size();
+            pmt(std::array{es(0x0100, map.before)}, 0);
+            audio(0x0100, a);
+            pmt(std::array{es(0x0200, map.first), es(0x0300, map.second)}, 1);
+            audio(0x0200, b);
+            audio(0x0300, b);
+            const auto out = iclforge::containers::mpegts::demux(file);
+            REQUIRE(out.has_value());
+            CHECK(concat(out->payloads) == concat(std::vector<Bytes>{a, b}));
+            CHECK(out->stream.elementary_pid == map.taken);
+            CHECK_FALSE(out->stream.language_changed);
+            file.resize(start);
+            es_cc.clear();
+            pmt_cc = 0;
+        }
     }
 
     SECTION("another programme's map on the same PID changes nothing") {

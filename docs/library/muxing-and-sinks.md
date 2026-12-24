@@ -264,7 +264,7 @@ const auto scanned = iclforge::ac3::io::scan(elementary_stream);
 - `kHdmvStreamType`, the Blu-ray `stream_type` for TrueHD (0x83) or E-AC-3 (0x84, or 0xA1 for secondary audio)
 - `kDvbExtensionDescriptor`, for AC-4. `ReadStream::ac4` is then true. Use `iclforge::ac4::scan` or `iclforge::ac4::SyncFrameSplitter` for the bytes.
 
-**A programme that changes.** A broadcast can send a new PMT that moves the audio to a different PID. The reader continues with the new PID if the codec is the same. If the codec is different, the payloads stop there and `ReadStream::codec_changed` is true.
+**A programme that changes.** A broadcast can send a new PMT that moves the audio to a different PID. The reader continues with the new PID if the codec is the same. If the codec is different, the payloads stop there and `ReadStream::codec_changed` is true. If the new PMT has only streams in other languages, the payloads also stop, and `ReadStream::language_changed` is true.
 
 **The packets** can have 188 bytes, 192 (M2TS, with a time in the first 4 bytes) or 204 (with Reed-Solomon parity). The reader looks for the sync byte `0x47` at a constant interval in some packets in sequence. Thus it can start in the middle of a packet.
 

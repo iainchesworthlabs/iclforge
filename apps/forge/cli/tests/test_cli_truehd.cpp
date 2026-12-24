@@ -1705,6 +1705,48 @@ TEST_CASE("transcode of TrueHD at 96 and 192 kHz gives AC-3 at 48 kHz",
     }
 }
 
+TEST_CASE("a transport stream whose programme goes to another codec or language is warned about",
+          "[forge-cli][containers]") {
+    namespace mt = iclforge::test::multi_track;
+    const fs::path dir = scratch_dir();
+    const fs::path log = dir / "programme.log";
+    const fs::path ec3 = dir / "programme.ec3";
+    REQUIRE(run_cli("eac3-sine " + cli_arg(ec3) + "1", log) == 0);
+    const std::vector<std::byte> stream = read_bytes(ec3);
+    const auto scanned = iclforge::ac3::io::scan(stream);
+    REQUIRE(scanned.has_value());
+    const mt::Track english{
+        .codec = mt::Codec::kEac3, .units = scanned->access_units, .language = "eng"};
+    const mt::Track french{
+        .codec = mt::Codec::kEac3, .units = scanned->access_units, .language = "fra"};
+    const std::vector<std::byte> unit(100);
+    const mt::Track truehd{.codec = mt::Codec::kTruehd, .units = {unit}};
+    const auto first = mt::mpegts_file(std::array{english});
+    struct Case {
+        std::vector<std::byte> second;
+        std::string message;
+    };
+    for (const Case& c :
+         {Case{mt::mpegts_file(std::array{truehd, french}),
+               "goes on in another language after its eng audio"},
+          Case{mt::mpegts_file(std::array{truehd}), "goes on in another codec after its E-AC-3"}}) {
+        CAPTURE(c.message);
+        const fs::path ts = dir / "programme.ts";
+        std::ofstream file(ts, std::ios::binary);
+        for (const auto* part : {&first, &c.second}) {
+            file.write(reinterpret_cast<const char*>(part->data()),
+                       static_cast<std::streamsize>(part->size()));
+        }
+        file.close();
+        const fs::path out = dir / "programme_out.ec3";
+        REQUIRE(run_cli("demux " + cli_arg(ts) + cli_arg(out), log) == 0);
+        CHECK(read_text(log).find(c.message) != std::string::npos);
+        CHECK(read_bytes(out) == stream);
+        REQUIRE(run_cli("decode " + cli_arg(ts) + cli_arg(dir / "programme.wav"), log) == 0);
+        CHECK(read_text(log).find(c.message) != std::string::npos);
+    }
+}
+
 TEST_CASE("an MLP stream in MP4 reports its own rate, not 192 kHz", "[forge-cli][truehd][containers]") {
     // dmlp's word is the major sync's, which for MLP opens with the bit depths: the depth code 2
     // (24 bit) is the code for 192 kHz in TrueHD's layout, and probe and demux said 192000.

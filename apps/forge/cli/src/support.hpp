@@ -1299,6 +1299,8 @@ std::vector<std::byte> read_all(std::string_view path);
 // The warning on stderr that a transport stream's programme map goes over to another codec, so that
 // what was read stops there (iclforge::containers::mpegts::ReadStream::codec_changed).
 void warn_codec_changed(std::string_view in_path, std::string_view codec);
+// The same for a map that goes over to other languages only (ReadStream::language_changed).
+void warn_language_changed(std::string_view in_path, std::string_view language);
 
 // The note on stderr that ID3v2 tags were set aside (read_elementary_stream, probe).
 void note_packed_audio(std::string_view in_path, const iclforge::apps::PackedAudio& packed);
