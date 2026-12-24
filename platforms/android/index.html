@@ -1,0 +1,6535 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="A clean-room AC-3 / E-AC-3 / AC-4 / Dolby Atmos codec library and a TrueHD / MLP codec in C++23, the Forge CLI and GUI over them, Crucible, a desktop per-application Atmos mixer, and Hearth, the player and its network sinks">
+      
+      
+      
+        <link rel="canonical" href="https://iainchesworthlabs.github.io/iclforge/platforms/android/">
+      
+      
+        <link rel="prev" href="../macos/">
+      
+      
+        <link rel="next" href="../wasm/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Android (Shield demo) - ICL Forge</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=IBM+Plex+Sans:300,300i,400,400i,700,700i%7CIBM+Plex+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"IBM Plex Sans";--md-code-font:"IBM Plex Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../stylesheets/extra.css">
+    
+      <link rel="stylesheet" href="../../stylesheets/new.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#android-nvidia-shield" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="ICL Forge" class="md-header__button md-logo" aria-label="ICL Forge" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            ICL Forge
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Android (Shield demo)
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/iainchesworthlabs/iclforge" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    iainchesworthlabs/iclforge
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+  
+
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../quickstart/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Getting started
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../library/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Library
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../karaoke/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Karaoke
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../verification/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Validation
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../performance-quality/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Performance & quality
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../forge/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Forge
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../crucible/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Crucible
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../hearth/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Hearth
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Platforms
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../contributing/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Project
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="ICL Forge" class="md-nav__button md-logo" aria-label="ICL Forge" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    ICL Forge
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/iainchesworthlabs/iclforge" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    iainchesworthlabs/iclforge
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Getting started
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quick start
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../concepts/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Concepts
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2_2" id="__nav_2_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Concepts
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/ac3-eac3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AC-3 & E-AC-3
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/atmos-joc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Atmos & JOC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/object-signing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Object signing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/ac4/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AC-4
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/truehd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TrueHD & MLP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../building/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Building from source
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../library/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Library
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3" id="__nav_3_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Library
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../projects/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The projects of the tree
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../library/capabilities/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Capabilities
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../library/development-status/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Development status
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../library/application-coverage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Application coverage
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_6" id="__nav_3_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Using the library
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Using the library
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../library/examples/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Example programs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../library/encoding-ac3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Encoding AC-3
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../library/encoding-eac3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Encoding E-AC-3
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../library/decoding/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Decoding
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../library/spatial-and-atmos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Spatial & Atmos objects
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../library/station-broadcast/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Worked example — station broadcast
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../library/channel-plans-and-routing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Channel plans & routing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../library/metadata/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Metadata
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../library/muxing-and-sinks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Muxing & sinks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../library/file-io/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    File I/O
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../library/iab/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IAB (SMPTE ST 2098-2) reading
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../library/adm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADM / BW64 reading
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../library/adm-bridge/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADM → Atmos bridging
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../library/iamf/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IAMF reading and writing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../library/ac4/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AC-4 decoding and encoding
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../library/truehd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TrueHD and MLP decoding and encoding
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../library/quality/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Measuring quality
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../library/signing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Object signing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../library/header-map/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Header map
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../library/api-stability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API stability
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_7" id="__nav_3_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bindings
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Bindings
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../library/c-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    C API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../library/python-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Python
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../library/rust-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rust
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../karaoke/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Karaoke
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_4" id="__nav_4_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Karaoke
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../karaoke/forced-alignment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Timing with a forced aligner
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Validation
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Validation
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../verification/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How output is checked
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../threat-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Threat model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../conformance-vectors/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Conformance vectors
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Performance & quality
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Performance & quality
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../performance-quality/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../performance-trend/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Performance trend
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../truehd-comparison/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TrueHD against FFmpeg and DEE
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../quality-trend/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quality trend
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tool-comparison-trend/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tool comparison trend
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../object-quality-trend/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Object quality trend
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../landscape/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Landscape
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../forge/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Forge
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_7" id="__nav_7_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Forge
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../forge/cli/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI reference
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_7_2" id="__nav_7_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_7_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    CLI reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../forge/cli/commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commands
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../forge/cli/metadata-options/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Options & grammars
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7_3" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../forge/gui/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GUI guide
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_7_3" id="__nav_7_3_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_7_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    GUI guide
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../forge/gui/loading-a-source/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Loading a source
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../forge/gui/format-and-channels/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Format & channels
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../forge/gui/objects-and-motion/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Objects & motion
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../forge/gui/live-session/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Live capture & session
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../forge/gui/source-assignment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multi-source & assignment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../forge/gui/karaoke/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Karaoke
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../forge/gui/projects/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Projects
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../forge/gui/coding-tools/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Coding tools
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../forge/gui/metadata/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Metadata
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../forge/gui/qc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    QC a stream
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../forge/gui/inspect-objects/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inspect objects
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../forge/gui/open-stream/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Open stream
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../forge/gui/truehd-encode/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Encode TrueHD
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../forge/gui/localisation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Localisation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../forge/gui/accessibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Keyboard & text size
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../crucible/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Crucible
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_8" id="__nav_8_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Crucible
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../crucible/install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install & first run
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../crucible/room/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The room
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../crucible/signal-path/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The signal path
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../crucible/settings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Settings
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../crucible/accessibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Keyboard & screen readers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../crucible/localisation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Languages
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../crucible/troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_9" id="__nav_8_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Design record
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Design record
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../crucible/design/promotion/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Promotion plan and record
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../windows-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The Windows demo it grew from
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../hearth/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hearth
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_9" id="__nav_9_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Hearth
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../hearth/desktop-player/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Using the desktop player
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../hearth/player/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hearth Player for Windows
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../hearth/android/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hearth for Android
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../hearth/sink-esp32-s3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    An ESP32-S3 sink
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../hearth/sink-esp32-c6/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    An ESP32-C6 sink
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../hearth/sink-esp32-p4/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    An ESP32-P4 sink
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../hearth/sink-speakers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Speaker levels and the test tone
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../hearth/sink-firmware/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sink firmware
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../hearth/sink-installer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install from the browser
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../hearth/sink-layouts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Choosing the speaker layout
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../hearth/design/player-appliance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Design record
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" checked>
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Platforms
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_10" id="__nav_10_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Platforms
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../windows/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Windows
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../linux/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Linux
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../raspberry-pi/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Raspberry Pi
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../macos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    macOS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Android (Shield demo)
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Android (Shield demo)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#status" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Status
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Status">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#android-support-by-variant" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Android support by variant
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#build-and-run" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Build and run
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#whats-reused-whats-new" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What's reused, what's new
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#toolchain" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Toolchain
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Toolchain">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#stdexpected-and-tail-padding" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        std::expected and tail padding
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#audio-backend-aaudio-for-monitor-jni-bridged-audiotrack-for-passthrough" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Audio backend: AAudio for monitor, JNI-bridged AudioTrack for passthrough
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Audio backend: AAudio for monitor, JNI-bridged AudioTrack for passthrough">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#ac-4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        AC-4
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#truehd-mat" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        TrueHD (MAT)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#diagnostic-file-replay" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Diagnostic file replay
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#partial-audiotrack-writes-are-resumed-from-not-restarted" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Partial AudioTrack writes are resumed from, not restarted
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#lifecycle-the-stream-stops-when-the-demo-leaves-the-screen" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Lifecycle: the stream stops when the demo leaves the screen
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#real-time-performance-relwithdebinfo-and-a-real-mdct-bug-it-uncovered" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Real-time performance: RelWithDebInfo, and a real MDCT bug it uncovered
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#objects-one-interactive-lead-two-ambient-all-on-pre-planned-paths" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Objects: one interactive lead, two ambient, all on pre-planned paths
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#scenes-and-a-demo-that-runs-itself" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Scenes, and a demo that runs itself
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#record-a-path-and-fly-it-back" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Record a path, and fly it back
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#rumble-on-the-crossings-that-need-a-second-opinion" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rumble, on the crossings that need a second opinion
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#settings-and-a-phone-as-a-second-controller" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Settings, and a phone as a second controller
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-wire-trace-a-decoder-reading-back-what-went-out" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The wire trace: a decoder reading back what went out
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The wire trace: a decoder reading back what went out">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#two-measurements-that-came-with-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Two measurements that came with it
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#thread-priorities" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Thread priorities
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#objects-off-taking-the-object-layer-away-live" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        OBJECTS OFF: taking the object layer away, live
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#input-shield-controller-and-basic-remote-both" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Input: Shield Controller and basic remote, both
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#visualization" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Visualization
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#hdmi-receiver-resilience-waiting-not-crashing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        HDMI receiver resilience: waiting, not crashing
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#object-signing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Object signing
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#building-and-running" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Building and running
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Building and running">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-native-libraries-hearth-for-android-links" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The native libraries Hearth for Android links
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#hearth-for-android-the-app-phase-1b" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Hearth for Android: the app (phase 1b)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#release-ci" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Release / CI
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-has-and-has-not-been-verified" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What has and has not been verified
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_10_7" id="__nav_10_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    WebAssembly
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_10_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    WebAssembly
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wasm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Browser support
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../wasm-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Decode demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../wasm-encode-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Encode demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10_8" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../bare-metal/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bare metal
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_10_8" id="__nav_10_8_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_10_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Bare metal
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../bare-metal/cortex-m3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cortex-M3 (QEMU reference)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../bare-metal/esp32-s3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ESP32-S3
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../bare-metal/esp32-p4/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ESP32-P4
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../bare-metal/esp32-c3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ESP32-C3
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../bare-metal/esp32-c6/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ESP32-C6
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../bare-metal/esphome/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ESPHome
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../bare-metal/memory-layout/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ESP32 memory layout
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../bare-metal/build-profiles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ESP32 build profiles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../bare-metal/board-bench/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Testing and benchmarking the boards
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../windows-driver-acx/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Windows null-sink driver
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_11" >
+        
+          
+          <label class="md-nav__link" for="__nav_11" id="__nav_11_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Project
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_11_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_11">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Project
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security policy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://github.com/iainchesworthlabs/iclforge/blob/main/CHANGELOG.md" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Release notes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../renamed/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Renamed
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releasing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Releasing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ci-self-hosted-runners/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Self-hosted CI runners
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ci-lanes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CI lane partitions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ci-agentic/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CI for many agents
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../history/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    History
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../roadmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#status" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Status
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Status">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#android-support-by-variant" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Android support by variant
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#build-and-run" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Build and run
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#whats-reused-whats-new" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What's reused, what's new
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#toolchain" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Toolchain
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Toolchain">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#stdexpected-and-tail-padding" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        std::expected and tail padding
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#audio-backend-aaudio-for-monitor-jni-bridged-audiotrack-for-passthrough" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Audio backend: AAudio for monitor, JNI-bridged AudioTrack for passthrough
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Audio backend: AAudio for monitor, JNI-bridged AudioTrack for passthrough">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#ac-4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        AC-4
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#truehd-mat" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        TrueHD (MAT)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#diagnostic-file-replay" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Diagnostic file replay
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#partial-audiotrack-writes-are-resumed-from-not-restarted" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Partial AudioTrack writes are resumed from, not restarted
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#lifecycle-the-stream-stops-when-the-demo-leaves-the-screen" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Lifecycle: the stream stops when the demo leaves the screen
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#real-time-performance-relwithdebinfo-and-a-real-mdct-bug-it-uncovered" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Real-time performance: RelWithDebInfo, and a real MDCT bug it uncovered
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#objects-one-interactive-lead-two-ambient-all-on-pre-planned-paths" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Objects: one interactive lead, two ambient, all on pre-planned paths
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#scenes-and-a-demo-that-runs-itself" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Scenes, and a demo that runs itself
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#record-a-path-and-fly-it-back" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Record a path, and fly it back
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#rumble-on-the-crossings-that-need-a-second-opinion" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rumble, on the crossings that need a second opinion
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#settings-and-a-phone-as-a-second-controller" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Settings, and a phone as a second controller
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-wire-trace-a-decoder-reading-back-what-went-out" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The wire trace: a decoder reading back what went out
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The wire trace: a decoder reading back what went out">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#two-measurements-that-came-with-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Two measurements that came with it
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#thread-priorities" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Thread priorities
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#objects-off-taking-the-object-layer-away-live" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        OBJECTS OFF: taking the object layer away, live
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#input-shield-controller-and-basic-remote-both" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Input: Shield Controller and basic remote, both
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#visualization" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Visualization
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#hdmi-receiver-resilience-waiting-not-crashing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        HDMI receiver resilience: waiting, not crashing
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#object-signing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Object signing
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#building-and-running" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Building and running
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Building and running">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-native-libraries-hearth-for-android-links" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The native libraries Hearth for Android links
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#hearth-for-android-the-app-phase-1b" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Hearth for Android: the app (phase 1b)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#release-ci" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Release / CI
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-has-and-has-not-been-verified" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What has and has not been verified
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="android-nvidia-shield">Android (NVIDIA Shield)<a class="headerlink" href="#android-nvidia-shield" title="Permanent link">&para;</a></h1>
+<p>There are two Android applications in this repository:</p>
+<ul>
+<li><strong>Shield Atmos Demo</strong> (<code>apps/demos/android/</code>) encodes an Atmos/JOC stream live, and sends it through the HDMI output of an NVIDIA Shield to an AV receiver. You move an object in the room with a controller or a remote. The demo shows the object audio of the encoder on consumer hardware. It is not a general-purpose encoder.</li>
+<li><strong>Hearth for Android</strong> (<code>apps/hearth/android</code>) is a Sendspin sink for Android TV (<a href="#hearth-for-android-the-app-phase-1b">below</a>).</li>
+</ul>
+<p><code>forge</code> and <code>forge-gui</code> do not run on Android. For the core library and the desktop platforms, see <a href="../../building/">Building from source</a>.</p>
+<h2 id="status">Status<a class="headerlink" href="#status" title="Permanent link">&para;</a></h2>
+<p>This table is for Shield Atmos Demo.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Live Atmos over HDMI</td>
+<td>Confirmed on a 2017 Shield with an AV receiver</td>
+</tr>
+<tr>
+<td>Object movement from the controller</td>
+<td>Confirmed. There is no recorded listening test of a sound that passes above the listener</td>
+</tr>
+<tr>
+<td>Capture</td>
+<td>None</td>
+</tr>
+<tr>
+<td>AC-4</td>
+<td>None. The application does not decode, encode or play AC-4 (<a href="#ac-4">AC-4</a>)</td>
+</tr>
+<tr>
+<td>Distribution</td>
+<td><strong>Sideload only</strong>, with <code>adb install</code>. Each release since v0.3.0-beta.1 has the APK</td>
+</tr>
+<tr>
+<td>CI</td>
+<td>The <code>build-android</code> job runs each night, and after a merge that changes <code>apps/demos/android/</code>. CI cannot test the HDMI output</td>
+</tr>
+</tbody>
+</table>
+<!-- Generated by tools/checks/generate_support_matrices.py from docs/assets/data/support-catalogue.json. Do not edit by hand. -->
+
+<h3 id="android-support-by-variant">Android support by variant<a class="headerlink" href="#android-support-by-variant" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Capability</th>
+<th>NVIDIA Shield arm64</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>C++ library</td>
+<td><strong>Source</strong><br>confirmed on hardware<br>linked in-tree through the NDK</td>
+</tr>
+<tr>
+<td>Shield Atmos Demo</td>
+<td><strong>Published</strong><br>confirmed on hardware<br>release APK; sideload with adb</td>
+</tr>
+<tr>
+<td>Forge CLI and GUI</td>
+<td><strong>Unavailable</strong><br>not ported</td>
+</tr>
+<tr>
+<td>Crucible</td>
+<td><strong>Unavailable</strong></td>
+</tr>
+<tr>
+<td>Hearth for Android (Sendspin sink)</td>
+<td><strong>In development</strong><br>confirmed on hardware<br>AC-3 and E-AC-3 from a Hearth server passed to the receiver, karaoke lyrics on screen; no decoding on the device yet; CI builds a debug APK, no release carries one</td>
+</tr>
+<tr>
+<td>Atmos encode and HDMI output</td>
+<td><strong>Source</strong><br>confirmed on hardware<br>confirmed through an AV receiver</td>
+</tr>
+<tr>
+<td>AC-4 decode and encode</td>
+<td><strong>Source</strong><br>build only<br>the NDK build compiles the AC-4 library; the Shield demo links none of it</td>
+</tr>
+<tr>
+<td>TrueHD and MLP decode and encode</td>
+<td><strong>Unavailable</strong><br>Hearth for Android sends TrueHD to the receiver and does not decode it</td>
+</tr>
+<tr>
+<td>AC-4 IEC 61937 output</td>
+<td><strong>Source</strong><br>build only<br>ENCODING_IEC61937; the demo never sends AC-4; no receiver accepts AC-4</td>
+</tr>
+<tr>
+<td>Audio capture</td>
+<td><strong>Unavailable</strong><br>playback-only demo</td>
+</tr>
+</tbody>
+</table>
+<p>The application is <strong>not in the Play Store</strong>, and this is a decision. You can build it with <a href="#object-signing">object signing</a>, and that build contains the key. Do not give a signed build to other persons.</p>
+<p><img alt="Live dashboard: 3D trail view, top-down and elevation panels, speaker-activity meter" src="../screenshots/android-dashboard.png" /></p>
+<h2 id="build-and-run">Build and run<a class="headerlink" href="#build-and-run" title="Permanent link">&para;</a></h2>
+<p>You must have an Android SDK with <strong>NDK 28.2.13676358</strong> (r28c) and <strong>CMake 3.31.6</strong>, with its path in <code>local.properties</code> as <code>sdk.dir</code>. You must also have a Shield TV, over the network or USB:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nb">cd</span><span class="w"> </span>apps/demos/android
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>./gradlew<span class="w"> </span>assembleDebug<span class="w"> </span>--no-daemon
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>adb<span class="w"> </span>connect<span class="w"> </span>&lt;shield-ip&gt;:5555<span class="w">          </span><span class="c1"># if not on USB</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>adb<span class="w"> </span>-s<span class="w"> </span>&lt;shield-ip&gt;:5555<span class="w"> </span>install<span class="w"> </span>-r<span class="w"> </span>app/build/outputs/apk/debug/app-debug.apk
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>adb<span class="w"> </span>-s<span class="w"> </span>&lt;shield-ip&gt;:5555<span class="w"> </span>shell<span class="w"> </span>am<span class="w"> </span>start<span class="w"> </span>-n<span class="w"> </span>com.iainchesworthlabs.shield/com.iclforge.shield.MainActivity
+</code></pre></div>
+<p>The application id is <code>com.iainchesworthlabs.shield</code>. The package of the code is <code>com.iclforge.shield</code>, so the command uses the full class name. <a href="#building-and-running">Building and running</a> has the SDK setup and the signed build.</p>
+<h2 id="whats-reused-whats-new">What's reused, what's new<a class="headerlink" href="#whats-reused-whats-new" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>The library has no change.</strong> <code>apps/demos/android/app/src/main/cpp/CMakeLists.txt</code> includes the repository root, and links <code>iclforge::ac3</code> and its libraries.</li>
+<li><strong><code>iclforge::audio</code> has an Android backend</strong>, <code>libs/audio/src/backend/android/</code>. CMake selects it with the <code>ANDROID</code> variable, with no <code>#ifdef</code> (<a href="../raspberry-pi/#why-theres-no-raspberry-pi-specific-code">the backend tree</a>).</li>
+<li><strong>All other code is in <code>apps/demos/android/</code></strong>: the Gradle project, the JNI code, the encode loop, the input and the room view.</li>
+</ul>
+<h2 id="toolchain">Toolchain<a class="headerlink" href="#toolchain" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Value and reason</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>NDK</td>
+<td><strong>r28c (28.2.13676358)</strong>, pinned in <code>app/build.gradle.kts</code></td>
+</tr>
+<tr>
+<td>CMake</td>
+<td><strong>3.31.6</strong>. The SDK manager has no 3.28.x package</td>
+</tr>
+<tr>
+<td>STL</td>
+<td><code>c++_shared</code>. A static STL can make two copies of the global state</td>
+</tr>
+<tr>
+<td><code>minSdk</code></td>
+<td>26 (Oreo). AAudio does not exist before this version</td>
+</tr>
+<tr>
+<td>ABI</td>
+<td><code>arm64-v8a</code>. The debug build also has <code>x86_64</code>, for the emulator in CI</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Text formatting.</strong> The project uses <a href="https://github.com/fmtlib/fmt">{fmt}</a> on all platforms, not <code>std::format</code> or <code>std::print</code>. NDK r26 did not have <code>&lt;format&gt;</code>. NDK r28c has it, but one library for all toolchains is simpler. <code>tools/checks/check_no_std_format.py</code> checks this rule.</p>
+<p><strong>Numbers from text.</strong> The libc++ of the NDK has no floating-point <code>from_chars</code>. The library calls <code>iclforge::base::parse_double</code> (<code>libs/base/src/number_parse.cpp</code>), which uses fast_float and gives the same answer on each platform.</p>
+<p><strong>Missing library features in r28c.</strong> These are <code>from_chars</code> for floating-point numbers, <code>std::views::enumerate</code>, <code>std::flat_map</code> and <code>std::atomic_ref</code>. <code>std::jthread</code> and <code>std::stop_token</code> need <code>-fexperimental-library</code>, which <code>cmake/AndroidExperimentalLibrary.cmake</code> sets.</p>
+<h3 id="stdexpected-and-tail-padding"><code>std::expected</code> and tail padding<a class="headerlink" href="#stdexpected-and-tail-padding" title="Permanent link">&para;</a></h3>
+<p>The libc++ of NDK r26 has a defect in <code>std::expected&lt;T, E&gt;</code>. For some types, the flag that shows "has a value" is in the padding of the value. A copy of the value then changes the flag, so a correct result becomes an error. On a Shield, this caused 15 test failures.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Upstream</td>
+<td><a href="https://github.com/llvm/llvm-project/issues/68552">llvm-project#68552</a> (corrected 2023-10-30) and <a href="https://github.com/llvm/llvm-project/issues/70494">#70494</a> (corrected 2024-01-22)</td>
+</tr>
+<tr>
+<td>NDK record</td>
+<td><a href="https://github.com/android/ndk/issues/1963">android/ndk#1963</a></td>
+</tr>
+<tr>
+<td>r26</td>
+<td>The two defects</td>
+</tr>
+<tr>
+<td>r27</td>
+<td>The first defect is corrected</td>
+</tr>
+<tr>
+<td>r28</td>
+<td>The two defects are corrected</td>
+</tr>
+</tbody>
+</table>
+<p>Two rules prevent this problem:</p>
+<ul>
+<li><code>cmake/AndroidNdkMinimum.cmake</code> refuses an Android Clang that is older than 19. To use an old NDK for a test, set <code>-DICLFORGE_ALLOW_OLD_NDK=ON</code>.</li>
+<li>The <code>[expected]</code> tests of <code>iclforge-base-tests</code> check the behaviour. They fail with r26 and pass with r28c on a device.</li>
+</ul>
+<p>To find the affected types with a new toolchain, compile with <code>-Xclang -fdump-record-layouts</code>. Then look at the position of <code>__has_val_</code> in each <code>std::expected</code> record.</p>
+<p>NDK r26 had two more defects, and the source does not depend on them now:</p>
+<ul>
+<li><code>std::ranges::binary_search</code> gave incorrect answers (<a href="https://github.com/llvm/llvm-project/issues/61160">llvm-project#61160</a>). <code>ac4::Encoder</code> uses <code>std::binary_search</code>.</li>
+<li>A temporary object in a range <code>for</code> statement ended before the first iteration. <code>iclforge-containers</code> now keeps the object in a variable.</li>
+</ul>
+<h2 id="audio-backend-aaudio-for-monitor-jni-bridged-audiotrack-for-passthrough">Audio backend: AAudio for monitor, JNI-bridged <code>AudioTrack</code> for passthrough<a class="headerlink" href="#audio-backend-aaudio-for-monitor-jni-bridged-audiotrack-for-passthrough" title="Permanent link">&para;</a></h2>
+<div class="admonition warning">
+<p class="admonition-title">AAudio has no compressed/bitstream passthrough support at all</p>
+<p>AAudio of the NDK is for PCM only. Passthrough on Android uses the <strong>Java</strong> class <code>android.media.AudioTrack</code> with a compressed encoding, as Kodi and ExoPlayer do. This application does the same through JNI. <code>AMediaCodec</code> decodes and encodes, but cannot send an encoded stream to the output.</p>
+</div>
+<p>The backend has these files:</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Function</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>monitor.cpp</code></td>
+<td>PCM playback through AAudio</td>
+</tr>
+<tr>
+<td><code>passthrough.cpp</code></td>
+<td><code>iclforge::audio::PassthroughSink</code>, through JNI. It copies each burst one time into a buffer from a small pool. <code>PassthroughBridge.kt</code> opens the <code>AudioTrack</code> with <code>ENCODING_IEC61937</code>, because the bursts already have their frame</td>
+</tr>
+<tr>
+<td><code>capture.cpp</code></td>
+<td>No function. The application does not capture</td>
+</tr>
+<tr>
+<td><code>audio_backend.cpp</code></td>
+<td>Reports what is available. At the start, it asks <code>AudioTrack.isDirectPlaybackSupported</code> for each format, because AC-3 and E-AC-3 have different carrier rates</td>
+</tr>
+<tr>
+<td><code>sink_capabilities.cpp</code></td>
+<td>Reports <code>kNoBackend</code>. The <code>AudioTrack</code> question gives sufficient information, and the hardware has one output</td>
+</tr>
+</tbody>
+</table>
+<h3 id="ac-4">AC-4<a class="headerlink" href="#ac-4" title="Permanent link">&para;</a></h3>
+<p><strong>The application does nothing with AC-4.</strong> Its library, <code>iclforge_jni</code>, does not link <code>libs/ac4</code>. The NDK build compiles the AC-4 library, only to make sure that it builds (<code>tools/checks/test_ac4_build_configurations.py</code>). The encode loop makes E-AC-3 only, and <code>play_file</code> refuses an AC-4 file.</p>
+<p>The backend itself can send AC-4 (IEC 61937-14):</p>
+<ul>
+<li>AC-4 uses the same track as AC-3, and AC-4 HBR4 uses the same track as E-AC-3.</li>
+<li>The sink refuses AC-4 HBR16 with <code>kUnsupportedFormat</code>, because it needs eight channels.</li>
+<li><code>supports_ac4_passthrough</code> has the same answer as for AC-3.</li>
+</ul>
+<p>There is no recorded run of this on a device, and no receiver is known to decode AC-4.</p>
+<h3 id="truehd-mat">TrueHD (MAT)<a class="headerlink" href="#truehd-mat" title="Permanent link">&para;</a></h3>
+<div class="admonition success">
+<p class="admonition-title">Run once on a Shield: TrueHD named by the receiver, within limits</p>
+<p>On 2026-11-04, Hearth for Android on an NVIDIA Shield Pro received stereo TrueHD at 48 kHz from <code>hearth-testserver</code> for 40 s. An Onkyo TX-RZ740 reported "Dolby TrueHD SUR, 48 kHz, 2.0 ch" after 1.4 s and until the end, with no underruns.</p>
+<p>There is no recorded result for 7.1 content, other sample rates, the space between two items, or a lost HDMI link. There is also no record of the front panel.</p>
+</div>
+<p>Hearth for Android sends TrueHD in these steps:</p>
+<ol>
+<li><code>isLinkSupported(carrierRateHz, channels)</code> asks if the output accepts the track. The application offers <code>truehd</code> to the server only if the answer is yes.</li>
+<li>The server sends TrueHD access units, 24 in each chunk.</li>
+<li><code>libs/sink</code> packs the access units into MAT bursts.</li>
+<li><code>openLink(carrierRateHz, channels)</code> opens an <code>ENCODING_IEC61937</code> track with eight channels (<code>CHANNEL_OUT_7POINT1_SURROUND</code>). The rate is 192 kHz, or 176.4 kHz for the 44.1 kHz family.</li>
+</ol>
+<p>Shield Atmos Demo does not have these two methods, so its sink refuses MAT with <code>kUnsupportedFormat</code>. In a separate test with <code>ENCODING_DOLBY_TRUEHD</code>, the receiver stayed on PCM, and the cause is not known.</p>
+<h3 id="diagnostic-file-replay">Diagnostic file replay<a class="headerlink" href="#diagnostic-file-replay" title="Permanent link">&para;</a></h3>
+<p><code>am start ... --es play_file /sdcard/Download/&lt;file&gt;.ec3</code> sends an E-AC-3 file through the same <code>PassthroughSink</code>, without the demo (<code>apps/demos/android/app/src/main/cpp/file_replay.cpp</code>). Use it with a commercial Dolby stream to find the source of a problem. If the receiver does not show Atmos for that stream, the problem is in the output configuration and not in the encoder.</p>
+<p>The replay stops if the sink accepts nothing for five seconds.</p>
+<h3 id="partial-audiotrack-writes-are-resumed-from-not-restarted">Partial <code>AudioTrack</code> writes are resumed from, not restarted<a class="headerlink" href="#partial-audiotrack-writes-are-resumed-from-not-restarted" title="Permanent link">&para;</a></h3>
+<p><code>AudioTrack.write</code> can accept only a part of a burst. The sink records how much the track accepted, and sends only the remaining part the next time. A burst that goes out two times causes a mute or a noise in the receiver.</p>
+<h2 id="lifecycle-the-stream-stops-when-the-demo-leaves-the-screen">Lifecycle: the stream stops when the demo leaves the screen<a class="headerlink" href="#lifecycle-the-stream-stops-when-the-demo-leaves-the-screen" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>The encode loop stops in <code>MainActivity.onStop</code></strong>, for example when you press HOME. It does not stop for the About screen, because a stop makes the receiver lock again.</li>
+<li><strong>The two drawing loops</strong> (<code>RoomView</code>, <code>ChannelMeterView</code>) run only while the window is visible.</li>
+<li><strong>The screen stays on</strong> (<code>FLAG_KEEP_SCREEN_ON</code>), because the demo waits for the next person.</li>
+<li><strong>BACK asks for a confirmation</strong> before the demo ends.</li>
+</ul>
+<p>If the native library does not load, <code>NativeBridge.available</code> is false and the application shows a screen that explains the failure.</p>
+<h2 id="real-time-performance-relwithdebinfo-and-a-real-mdct-bug-it-uncovered">Real-time performance: <code>RelWithDebInfo</code>, and a real MDCT bug it uncovered<a class="headerlink" href="#real-time-performance-relwithdebinfo-and-a-real-mdct-bug-it-uncovered" title="Permanent link">&para;</a></h2>
+<p>An Atmos frame is 32 ms, and the encoder must be faster than that. The <code>debug</code> build uses <code>-DCMAKE_BUILD_TYPE=RelWithDebInfo</code>, because an <code>-O0</code> build takes about 425 ms for each frame on the Tegra X1. The forward MDCT uses a table of cosines (<code>ForwardCosTable</code> in <code>libs/ac3/src/core/mdct.cpp</code>). With these two items, the Shield keeps 32.0 ms for each frame with no underruns.</p>
+<p>To measure the encoder, use <a href="https://github.com/wolfpld/tracy">Tracy</a> (<code>ICLFORGE_ENABLE_TRACY</code>). <a href="../../performance-trend/">Performance trend</a> has the CI check that finds a slower encoder.</p>
+<h2 id="objects-one-interactive-lead-two-ambient-all-on-pre-planned-paths">Objects: one interactive lead, two ambient, all on pre-planned paths<a class="headerlink" href="#objects-one-interactive-lead-two-ambient-all-on-pre-planned-paths" title="Permanent link">&para;</a></h2>
+<p>There are three objects. Each one follows its own path from the current <a href="#scenes-and-a-demo-that-runs-itself">scene</a>, around the middle of the room (<code>trajectory_position()</code> in <code>live_cursor.cpp</code>).</p>
+<ul>
+<li><strong>The lead object</strong> is the one that you move (<a href="#input-shield-controller-and-basic-remote-both">Input</a>). Its sound is a loop of a helicopter, <code>assets/lead_voice_48k_mono_s16le.raw</code>. That sound has sharp starts and high frequencies, so you can hear its position more easily than the position of a pure tone. If the file is missing, the application makes a similar sound.</li>
+<li><strong>The two ambient objects</strong> play tones that make an A major chord with the lead (<code>kToneHz</code>, <code>kToneGain</code>). Input does not move them.</li>
+</ul>
+<p><strong>Distance.</strong> An object is quieter when it is far from the listener (<code>distance_attenuation()</code>). It does not become fully silent.</p>
+<h2 id="scenes-and-a-demo-that-runs-itself">Scenes, and a demo that runs itself<a class="headerlink" href="#scenes-and-a-demo-that-runs-itself" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Scene</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Orbit</strong></td>
+<td>A circle around the listener, with a slow change of height. This is the first scene, and the best one for the controller</td>
+</tr>
+<tr>
+<td><strong>Flyover</strong></td>
+<td>From the front to the back and back again, with its highest point above the listener</td>
+</tr>
+<tr>
+<td><strong>Overhead</strong></td>
+<td>All three objects at the ceiling, for the height channels</td>
+</tr>
+<tr>
+<td><strong>Elevator</strong></td>
+<td>One object up and down above the listener, with the others silent</td>
+</tr>
+<tr>
+<td><strong>Front / back</strong></td>
+<td>Changes between front and back with no height. Use it to check the position of the speakers</td>
+</tr>
+</tbody>
+</table>
+<p>Each scene has three objects, because the encoder cannot change the number of objects during a stream. A scene makes an object silent with <code>gain_scale</code>. A change of scene moves the position and the gain slowly, so there is no jump or click.</p>
+<p><strong>The guided tour.</strong> After some time with no input, the demo shows each scene in sequence, with its name and what to listen for. The first input stops the tour, and the current scene stays.</p>
+<h2 id="record-a-path-and-fly-it-back">Record a path, and fly it back<a class="headerlink" href="#record-a-path-and-fly-it-back" title="Permanent link">&para;</a></h2>
+<p><strong>R2</strong> changes between idle, recording and loop. The recording has the true position of the lead object in each frame. During the loop, you can still push the object, and it goes back to the recorded path.</p>
+<p>The application ignores a recording of less than eight frames. A recording has a maximum of two minutes, and the loop then starts. This function is only on the controller.</p>
+<h2 id="rumble-on-the-crossings-that-need-a-second-opinion">Rumble, on the crossings that need a second opinion<a class="headerlink" href="#rumble-on-the-crossings-that-need-a-second-opinion" title="Permanent link">&para;</a></h2>
+<p>It is difficult to be sure of height by ear. <code>Haptics</code> makes the controller vibrate when the object goes above the seat, and more softly when it goes through the listening position. It uses the vibrator of the controller, not of the TV box. The application needs the <code>VIBRATE</code> permission for this.</p>
+<h2 id="settings-and-a-phone-as-a-second-controller">Settings, and a phone as a second controller<a class="headerlink" href="#settings-and-a-phone-as-a-second-controller" title="Permanent link">&para;</a></h2>
+<p><strong>L2</strong>, <strong>Guide</strong> or <strong>Settings</strong> opens a panel for the D-pad. It has the scene, the ambient tones, the object layer, the phone remote and the guided tour. The bitrate, the number of objects and the JOC domain are not in the panel, because a change needs a new encoder.</p>
+<p><strong>The phone remote</strong> (<code>WebRemote</code>) supplies one web page with a touch area, a height slider and scene buttons. A person in the room can move the object with a phone.</p>
+<div class="admonition warning">
+<p class="admonition-title">It is off by default, and that is not an oversight</p>
+<p>The phone remote opens a network port, so it starts only when you set it to on in the panel. It stops when the application leaves the screen.</p>
+<p><strong>It has no authentication.</strong> Each person who can connect to the port can move the object. The server has five fixed paths, reads no files, and limits each number to [-1, 1].</p>
+</div>
+<h2 id="the-wire-trace-a-decoder-reading-back-what-went-out">The wire trace: a decoder reading back what went out<a class="headerlink" href="#the-wire-trace-a-decoder-reading-back-what-went-out" title="Permanent link">&para;</a></h2>
+<p>A second thread decodes the same access units that go to HDMI, after signing. The lower part of the elevation card shows the height of the lead object in the last seconds. One line is the intended height, and the other is the height that the decoder read.</p>
+<p><strong>What it shows:</strong></p>
+<ul>
+<li><strong>The resolution of the format.</strong> Height has a sign and four bits of magnitude, which is sixteen steps. Left and right have six bits. Thus the decoded height is a staircase next to a smooth line.</li>
+<li><strong>The presence of the object layer.</strong> If the decoder finds no objects, the panel shows a gap. This confirms the function of <a href="#objects-off-taking-the-object-layer-away-live">OBJECTS OFF</a>.</li>
+</ul>
+<p><strong>What it does not show.</strong> It does not measure the quality of the reconstructed audio. The encoder and the decoder use the same filter prototype, which is not the prototype of Dolby. A measurement between them says nothing about a Dolby decoder.</p>
+<p><strong>How it operates.</strong> <code>DecoderConfig::skip_reconstruction</code> stops the decode before the audio steps, so each frame is independent. The two threads share a ring of 64 slots of 2 KB. The encode thread copies the access unit and its position, and never waits. If the ring is full, it drops the frame and counts it.</p>
+<p>The trace runs only in a build with a signing key, because other builds have no object layer.</p>
+<h3 id="two-measurements-that-came-with-it">Two measurements that came with it<a class="headerlink" href="#two-measurements-that-came-with-it" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong><code>frame X.X/32ms (enc Y.Y)</code></strong> in the status line. <code>enc</code> is the time of <code>encode_frame()</code>. <code>frame</code> is the time of all the work for a frame, and is the important number.</li>
+<li><strong>The decode time on ARM</strong>, in the header of the trace panel.</li>
+</ul>
+<h3 id="thread-priorities">Thread priorities<a class="headerlink" href="#thread-priorities" title="Permanent link">&para;</a></h3>
+<p>The encode thread has the audio priority, and the trace thread has the background priority. If Android refuses, the log shows it. The passthrough sink attaches each thread to the JVM one time, not for each burst.</p>
+<h2 id="objects-off-taking-the-object-layer-away-live">OBJECTS OFF: taking the object layer away, live<a class="headerlink" href="#objects-off-taking-the-object-layer-away-live" title="Permanent link">&para;</a></h2>
+<p><strong>X</strong> on a controller, or <strong>MENU</strong> on a remote, removes the object layer from the stream (<code>iclforge::ac3::io::strip_objects()</code>). The bed does not change. The receiver then gets a plain Dolby Digital Plus stream, and shows Atmos again when you press the key again. The screen shows how many bytes the object layer uses.</p>
+<ul>
+<li>The application removes the objects after it signs the frame, because the signature is for the object container.</li>
+<li>If the removal fails, the application sends the frame with its objects.</li>
+</ul>
+<div class="admonition warning">
+<p class="admonition-title">Only does anything on a key-bearing build</p>
+<p>A build with no signing key has no object layer (<a href="#object-signing">Object signing</a>), so the key press changes nothing.</p>
+</div>
+<h2 id="input-shield-controller-and-basic-remote-both">Input: Shield Controller and basic remote, both<a class="headerlink" href="#input-shield-controller-and-basic-remote-both" title="Permanent link">&para;</a></h2>
+<p><code>InputController.kt</code> accepts the two devices at any time. The input <strong>pushes the lead object away from its path</strong>. When you release the control, the object goes back to its path in about 1.5 s.</p>
+<table>
+<thead>
+<tr>
+<th>Control</th>
+<th>Function</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Analog sticks</td>
+<td>Push the object. The right stick also controls the height</td>
+</tr>
+<tr>
+<td><code>L1</code>, <code>R1</code></td>
+<td>Change the height</td>
+</tr>
+<tr>
+<td>D-pad left and right</td>
+<td>Move left and right</td>
+</tr>
+<tr>
+<td>D-pad up and down</td>
+<td>Move in depth or in height, as the header of the top-down panel shows</td>
+</tr>
+<tr>
+<td>Short press of D-pad centre, Enter or A</td>
+<td>Change between depth and height. A basic remote has no other control for height</td>
+</tr>
+<tr>
+<td>Long press of the same key</td>
+<td>Put the object back on its path immediately</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Dead zone.</strong> It is a circle, and the size comes from the device (<code>MotionRange.getFlat()</code>, or 0.15).</li>
+<li><strong>Height axis of the right stick.</strong> The application asks the device for <code>AXIS_RZ</code>, then <code>AXIS_RY</code>, then <code>AXIS_Z</code>, and writes the result to the log.</li>
+<li><strong>A lost device.</strong> If a controller disconnects while a key is down, the application releases the key. It does the same when the window loses the focus.</li>
+<li><strong>Rate.</strong> There is a maximum of one JNI call for each screen frame.</li>
+</ul>
+<h2 id="visualization">Visualization<a class="headerlink" href="#visualization" title="Permanent link">&para;</a></h2>
+<p><code>RoomView.kt</code> draws the room one time for each screen frame, from the position data of the encode loop (<code>NativeBridge.nativeGetObjectState()</code>). <code>Theme.kt</code> has the colours and the sizes.</p>
+<ul>
+<li><strong>3D track</strong> (left). It shows the room at an angle, with the path of the lead object behind it and in front of it. Vertical lines from the path to the floor show the height. The header shows the encode data.</li>
+<li><strong>Top-down (X/Y)</strong> and <strong>elevation (X/Z)</strong> (right). A ring marks the lead object, and a white diamond marks the listener. A dashed circle shows the planned path of the Orbit scene.</li>
+<li><strong>The soundfield arrow</strong> (top-down panel). It shows the direction and the strength of the energy in the encoded 5.1 bed (<code>iclforge::ac3::analysis::energy_vector()</code>). It comes from the audio, not from the position data, so it is an independent check.</li>
+<li><strong>Measured loudness</strong> (elevation panel). It shows the integrated LKFS of the bed and the dialnorm from it. It is empty until the meter has its first 400 ms block.</li>
+<li><strong>Speaker activity (bed)</strong> (bottom left). It shows the level of each bed channel, with a peak line. The levels come from <code>iclforge::ac3::analysis::LevelMeter</code>.</li>
+</ul>
+<p>Two messages can appear above the panels:</p>
+<ul>
+<li><strong>At the first start</strong>, a message shows which direction is the front wall. It goes away with the first input or after 5 s.</li>
+<li><strong>After 14 s with no input</strong>, "Press any button to take control" appears.</li>
+</ul>
+<p><img alt="First-launch orientation cue over the 3D track panel" src="../screenshots/android-orientation-cue.png" /></p>
+<h2 id="hdmi-receiver-resilience-waiting-not-crashing">HDMI receiver resilience: waiting, not crashing<a class="headerlink" href="#hdmi-receiver-resilience-waiting-not-crashing" title="Permanent link">&para;</a></h2>
+<p>If the receiver is off, the application shows "Waiting for receiver…". It starts the stream when the receiver is ready, and a restart is not necessary. <code>MainActivity.reconcileReceiverState()</code> checks the receiver on each <code>AudioManager.ACTION_HDMI_AUDIO_PLUG</code> message, and also each 2.5 s.</p>
+<table>
+<thead>
+<tr>
+<th>State</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>WAITING</td>
+<td>The output does not accept E-AC-3</td>
+</tr>
+<tr>
+<td>STARTING</td>
+<td>The application opened the stream, and waits for the result</td>
+</tr>
+<tr>
+<td>READY</td>
+<td>The sink is open and audio goes out (<code>nativeIsLiveCursorRunning()</code>)</td>
+</tr>
+</tbody>
+</table>
+<p>The waiting screen also shows what the output accepts: the encodings, the channel counts, and <code>ENCODING_E_AC3_JOC</code> for Atmos (<code>CapabilityProbe</code>). Thus you can see the difference between a receiver that is off and a receiver that does not accept E-AC-3.</p>
+<p><img alt="Waiting-for-receiver interstitial, shown until the AVR is detected" src="../screenshots/android-waiting-for-receiver.png" /></p>
+<div class="admonition warning">
+<p class="admonition-title"><code>AudioTrack.isDirectPlaybackSupported()</code> blocks indefinitely against your own active track</p>
+<p>On a Shield, this call does not return if a direct <code>AudioTrack</code> is open or opens on the same output. The full application then stops.</p>
+<p>For this reason, the application asks only when no stream runs and no start is in progress (3 s, <code>START_ATTEMPT_GRACE_MS</code>). During a stream, it finds a lost receiver from the underrun count (<code>nativeGetUnderrunCount()</code>).</p>
+</div>
+<h2 id="object-signing">Object signing<a class="headerlink" href="#object-signing" title="Permanent link">&para;</a></h2>
+<div class="admonition warning">
+<p class="admonition-title">Object motion is audible even without this, but not as reconstructable objects</p>
+<p>The encoder also puts each object into the 5.1 bed, so an unsigned build has audible movement on each decoder. The signature adds the <em>object</em> audio. A Dolby decoder reconstructs JOC objects only if the EMDF protection field has a correct HMAC. The key for it is not in this repository.</p>
+</div>
+<p><a href="../../concepts/object-signing/">Object signing</a> describes the signer, <code>iclforge::ac3::signing</code>. This section has only the facts for the application. <code>shield_signing_hook.{hpp,cpp}</code> signs each frame after <code>encode_frame()</code> and before the IEC 61937 step.</p>
+<p><strong>The key is a file in the APK.</strong> The file is <code>app/src/main/assets/signing.key</code>, in base64 or raw bytes. Git ignores it. CI writes it from the <code>ATMOS_SIGNING_KEY</code> secret, or you put your own file there.</p>
+<p><strong>An unsigned build has no object container.</strong> A decoder that checks the signature can refuse a stream with an unsigned container. Thus a build with no key uses the <code>bed51</code> mode, which each receiver can play.</p>
+<p>To make a signed APK, put your <code>signing.key</code> in <code>app/src/main/assets/</code> and build as usual:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>./gradlew<span class="w"> </span>assembleDebug<span class="w"> </span>--no-daemon
+</code></pre></div>
+<div class="admonition danger">
+<p class="admonition-title">A signed APK contains the key</p>
+<p>Each person who has a signed APK can get the key from it. Install it only on your own Shield with <code>adb install</code>, and never give it to other persons. A build without the key file is safe to share.</p>
+</div>
+<h2 id="building-and-running">Building and running<a class="headerlink" href="#building-and-running" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nb">cd</span><span class="w"> </span>apps/demos/android
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>./gradlew<span class="w"> </span>assembleDebug<span class="w"> </span>--no-daemon
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>adb<span class="w"> </span>connect<span class="w"> </span>&lt;shield-ip&gt;:5555<span class="w">          </span><span class="c1"># if not on USB</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>adb<span class="w"> </span>-s<span class="w"> </span>&lt;shield-ip&gt;:5555<span class="w"> </span>install<span class="w"> </span>-r<span class="w"> </span>app/build/outputs/apk/debug/app-debug.apk
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>adb<span class="w"> </span>-s<span class="w"> </span>&lt;shield-ip&gt;:5555<span class="w"> </span>shell<span class="w"> </span>am<span class="w"> </span>start<span class="w"> </span>-n<span class="w"> </span>com.iainchesworthlabs.shield/com.iclforge.shield.MainActivity
+</code></pre></div>
+<p><code>local.properties</code> must have <code>sdk.dir</code>, the path of an Android SDK with NDK 28.2.13676358 and CMake 3.31.6. Install them with the SDK Manager of Android Studio or with <code>sdkmanager --install</code>. For a signed build, also add the key (<a href="#object-signing">Object signing</a>).</p>
+<h3 id="the-native-libraries-hearth-for-android-links">The native libraries Hearth for Android links<a class="headerlink" href="#the-native-libraries-hearth-for-android-links" title="Permanent link">&para;</a></h3>
+<p>The Gradle project of the Shield demo has no vcpkg, so it cannot build <code>libs/sendspin</code>. This CMake preset builds it with the same NDK:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">ANDROID_NDK_HOME</span><span class="o">=</span><span class="s2">&quot;</span><span class="nv">$ANDROID_HOME</span><span class="s2">/ndk/28.2.13676358&quot;</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>cmake<span class="w"> </span>--preset<span class="w"> </span>config-android-arm64
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>cmake<span class="w"> </span>--build<span class="w"> </span>--preset<span class="w"> </span>build-android-arm64
+</code></pre></div>
+<p>The preset builds <code>libs/lyrics</code>, <code>libs/sendspin</code> and <code>libs/sink</code> for <code>arm64-v8a</code>, with five packages from vcpkg (cpp-httplib, mbedTLS, libFLAC, Opus and mdns). It also links three test programs: <code>iclforge-lyrics-tests</code>, <code>iclforge-sendspin-tests</code> and <code>iclforge-sink-tests</code>.</p>
+<p>The build does not run the tests, because they are arm64 programs. On 2026-10-12, the 83 lyrics tests and the 243 sendspin tests passed on a Shield, through <code>adb</code>. One test reads a file by a path of the build computer, so that file must be at the same relative path.</p>
+<h3 id="hearth-for-android-the-app-phase-1b">Hearth for Android: the app (phase 1b)<a class="headerlink" href="#hearth-for-android-the-app-phase-1b" title="Permanent link">&para;</a></h3>
+<p><code>apps/hearth/android</code> is a Sendspin sink for Android TV, in its own Gradle project. Its native build uses vcpkg with the NDK toolchain (<code>app/src/main/cpp/CMakeLists.txt</code>):</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">VCPKG_ROOT</span><span class="o">=</span>/path/to/vcpkg
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="nb">cd</span><span class="w"> </span>apps/hearth/android
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>./gradlew<span class="w"> </span>:app:assembleDebug
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>adb<span class="w"> </span>install<span class="w"> </span>-r<span class="w"> </span>app/build/outputs/apk/debug/app-debug.apk
+</code></pre></div>
+<p>The project gives the NDK path to vcpkg with <code>ANDROID_NDK_HOME</code>. It does not build the desktop applications of Hearth (<code>ICLFORGE_BUILD_HEARTH_APPS=OFF</code>), and builds only the <code>iclforge_hearth_jni</code> target. The first build takes about 25 minutes, because it builds the packages. With a full cache it takes about 2 minutes. The debug APK is 4.3 MB, and the release APK is 3.5 MB.</p>
+<p>These are the results on a 2017 Shield (Android 11) on 2026-10-12:</p>
+<ul>
+<li>The application starts a foreground service, and announces <code>Hearth on SHIELD</code> as <code>_sendspin._tcp</code> on port 8928.</li>
+<li><code>hearth-testserver</code> paired with it by the code on the screen, and played an AC-3 5.1 file two times. <strong>158 of 158 bursts played, with no underruns and no late, dropped or invalid bursts.</strong> That build counted the bursts and did not send them to HDMI.</li>
+<li><code>iclforge-sink-tests</code> passed on the device.</li>
+</ul>
+<p><a href="#truehd-mat">TrueHD (MAT)</a> has the later result with HDMI output.</p>
+<p><strong>The passthrough test.</strong> <code>iclforge::sink::harness::play_through</code> (<code>libs/sink</code>) sends a Dolby stream from a Sendspin server to the sink, and compares the output with the input. On 2026-10-12, five files (AC-3 5.1 and stereo, E-AC-3 5.1, Atmos JOC 5.1.4 and 9.1.6) were equal on the host (<code>ctest -L end-to-end</code>). All 20 sink tests passed on the Shield, with the files in <code>ICLFORGE_FIXTURE_ROOT</code>.</p>
+<p><strong>An incorrect Gradle failure.</strong> On this Shield, the instrumented tests report <code>3 tests, 0 failed</code>, but Gradle says <!-- ste-off -->"There were failing tests"<!-- ste-on -->. Read the report, not the exit status. The emulator in CI gives a correct exit status.</p>
+<h2 id="release-ci">Release / CI<a class="headerlink" href="#release-ci" title="Permanent link">&para;</a></h2>
+<p><strong>The <code>build-android</code> job</strong> (<code>.github/workflows/_build.yml</code>) builds the <strong>debug</strong> APK each night, and after a merge that changes <code>apps/demos/android/</code>. It installs the exact NDK version. If it fails, the run fails.</p>
+<p><strong>The signing key in CI.</strong> If the <code>ATMOS_SIGNING_KEY</code> secret is available, the job puts the key only into the debug build, as a test of the signing code. CI does not upload that build. The job then deletes the key file, and checks that the release APK has no <code>signing.key</code>. Thus <strong>a published <code>.apk</code> is always unsigned</strong>, and uses the <code>bed51</code> mode.</p>
+<p><strong>A release</strong> (<code>release.yml</code>) also builds the <strong>release</strong> APK, <code>iclforge-shield-&lt;version&gt;.apk</code>. It gets a checksum, a GPG signature and a build attestation, the same as the other packages.</p>
+<p><strong>The APK signature</strong> is a different signature. It uses the release keystore from <code>ANDROID_KEYSTORE_BASE64</code>, or the debug keystore if that secret is not available (<code>releaseSigningAvailable</code> in <code>build.gradle.kts</code>). It only makes sure that an update can replace an installed version.</p>
+<h2 id="what-has-and-has-not-been-verified">What has and has not been verified<a class="headerlink" href="#what-has-and-has-not-been-verified" title="Permanent link">&para;</a></h2>
+<div class="admonition note">
+<p class="admonition-title">Verified on real hardware</p>
+<p>These results are for the Shield of the developer (Tegra X1) with an AV receiver over HDMI:</p>
+<ul>
+<li>The encode loop keeps 32.0 ms for each frame with no underruns.</li>
+<li>The controller and the D-pad move the correct object. The path, the return to the path, the long press and the depth or height mode all work.</li>
+<li><strong>The receiver reconstructs the signed objects.</strong> Its front panel showed <strong>Atmos/DD+, 48kHz in, 5.0.4 out</strong>, with audible movement. <a href="../../concepts/atmos-joc/#two-limitations">Two limitations</a> still applies to an encoder that has no signing key.</li>
+<li>The lead sound loads (<code>loaded lead voice asset: 192000 samples (4.00s)</code>), and the panels and the messages show correctly.</li>
+<li>The application continues when the receiver starts late, and when the receiver goes off and on again.</li>
+<li>An unsigned release build shows <code>object container: bed51 (omitted, unsigned build)</code> in the log.</li>
+</ul>
+</div>
+<div class="admonition note">
+<p class="admonition-title">Automated in CI</p>
+<p><code>build-android</code> runs <code>NativeBridgeInstrumentedTest</code> and <code>PassthroughBridgeInstrumentedTest</code> on an x86_64 emulator (API 30). The emulator has no audio output. The tests check that the JNI and <code>AudioTrack</code> calls fail safely with no receiver. The desktop tests in <code>libs/audio/tests/backend/android/</code> check the burst size, the carrier rate and the device data.</p>
+</div>
+<div class="admonition note">
+<p class="admonition-title">The app now asks for two permissions</p>
+<p>Android gives the two permissions at installation, with no question. <code>VIBRATE</code> is for the controller. <code>INTERNET</code> is for the port of the phone remote. The application sends no requests to the internet.</p>
+</div>
+<div class="admonition warning">
+<p class="admonition-title">Added but not yet run on the hardware</p>
+<p>There is no recorded test of these items on a Shield with a receiver:</p>
+<ul>
+<li><strong>OBJECTS OFF.</strong> The receiver must change from Atmos to DD+ and back. This needs a signed build.</li>
+<li><strong>The height axis of the right stick.</strong> Read the axis in the log if the height does not change.</li>
+<li><strong><code>AudioManager.getDevices</code> during a stream.</strong> It is not known if this call can also block.</li>
+<li><strong>The soundfield arrow, the level meter and the loudness value</strong>, next to a sound that you can hear.</li>
+<li><strong>All scenes other than Orbit.</strong></li>
+<li><strong>Rumble.</strong> The log shows if the controller has a vibrator.</li>
+<li><strong>The phone remote</strong>, from a phone.</li>
+<li><strong>The wire trace.</strong> Its decode time on ARM is not known. A ring that drops frames for many minutes shows that the load is too high.</li>
+<li><strong>The <code>frame</code> time.</strong> The earlier value of 24.6 ms is for <code>encode</code> only.</li>
+<li><strong>The thread priorities.</strong> The log shows a refusal.</li>
+<li><strong>A partial write.</strong> The first one goes to the log.</li>
+</ul>
+</div>
+<div class="admonition warning">
+<p class="admonition-title">Not yet verified</p>
+<p>All receiver results are manual, for one Shield and one receiver. There is no recorded test of other Android TV hardware. <a href="../raspberry-pi/#live-hdmi-passthrough-to-a-real-receiver">Raspberry Pi</a> and <a href="../windows/#audio-backend-wasapi">Windows</a> are the other platforms with a receiver test.</p>
+</div>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.sections", "navigation.top", "navigation.indexes", "search.suggest", "search.highlight", "content.code.copy", "content.tabs.link", "toc.follow"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="../../javascripts/enhancements.js"></script>
+      
+        <script src="../../javascripts/hero-stats.js"></script>
+      
+    
+  </body>
+</html>

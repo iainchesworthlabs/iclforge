@@ -1,0 +1,6516 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="A clean-room AC-3 / E-AC-3 / AC-4 / Dolby Atmos codec library and a TrueHD / MLP codec in C++23, the Forge CLI and GUI over them, Crucible, a desktop per-application Atmos mixer, and Hearth, the player and its network sinks">
+      
+      
+      
+        <link rel="canonical" href="https://iainchesworthlabs.github.io/iclforge/library/decoding/">
+      
+      
+        <link rel="prev" href="../encoding-eac3/">
+      
+      
+        <link rel="next" href="../spatial-and-atmos/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Decoding - ICL Forge</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=IBM+Plex+Sans:300,300i,400,400i,700,700i%7CIBM+Plex+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"IBM Plex Sans";--md-code-font:"IBM Plex Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../stylesheets/extra.css">
+    
+      <link rel="stylesheet" href="../../stylesheets/new.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#decoding" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="ICL Forge" class="md-header__button md-logo" aria-label="ICL Forge" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            ICL Forge
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Decoding
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/iainchesworthlabs/iclforge" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    iainchesworthlabs/iclforge
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+  
+
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../quickstart/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Getting started
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Library
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../karaoke/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Karaoke
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../verification/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Validation
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../performance-quality/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Performance & quality
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../forge/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Forge
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../crucible/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Crucible
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../hearth/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Hearth
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../platforms/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Platforms
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../contributing/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Project
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="ICL Forge" class="md-nav__button md-logo" aria-label="ICL Forge" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    ICL Forge
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/iainchesworthlabs/iclforge" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    iainchesworthlabs/iclforge
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Getting started
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quick start
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../concepts/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Concepts
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2_2" id="__nav_2_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Concepts
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/ac3-eac3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AC-3 & E-AC-3
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/atmos-joc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Atmos & JOC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/object-signing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Object signing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/ac4/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AC-4
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts/truehd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TrueHD & MLP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../building/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Building from source
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" checked>
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Library
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3" id="__nav_3_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Library
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../projects/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The projects of the tree
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../capabilities/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Capabilities
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../development-status/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Development status
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../application-coverage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Application coverage
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_6" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_3_6" id="__nav_3_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Using the library
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_6_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_3_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Using the library
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Example programs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../encoding-ac3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Encoding AC-3
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../encoding-eac3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Encoding E-AC-3
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Decoding
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Decoding
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#reading-a-stream-iclforgeac3ioscan" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reading a stream: iclforge::ac3::io::scan
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-stream-that-arrives-in-pieces-iclforgeac3ioaccessunitaccumulator" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A stream that arrives in pieces: iclforge::ac3::io::AccessUnitAccumulator
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-access-unit-i-starts-iclforgeac3ioaccess_unit_timing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where access unit i starts: iclforge::ac3::io::access_unit_timing
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#changing-metadata-without-re-encoding-iclforgeac3iometadata_edit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Changing metadata without re-encoding: iclforge::ac3::io::metadata_edit
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#object-layer-strip" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Object-layer strip
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#decoding_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Decoding
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Decoding">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#block-granular-output" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Block-granular output
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-output-stage" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The output stage
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The output stage">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#rf-modes-level" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        RF mode's level
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-object-layer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The object layer
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-mirror-self-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The mirror self-check
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#recovering-from-a-damaged-frame" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Recovering from a damaged frame
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Recovering from a damaged frame">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#concealing-it-instead-decoderconfigconcealment" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Concealing it instead: DecoderConfig::concealment
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#latency-from-the-decoders-side" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Latency, from the decoder's side
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Latency, from the decoder&#39;s side">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#atmos-objects-lag-the-bed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Atmos objects lag the bed
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#streams-with-more-than-one-programme" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Streams with more than one programme
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Streams with more than one programme">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#mixing-an-associated-service-iclforgeac3associatedservicemixer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Mixing an associated service: iclforge::ac3::AssociatedServiceMixer
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#decoding-bytes-you-do-not-control" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Decoding bytes you do not control
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#testing-a-decoder-of-your-own" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Testing a decoder of your own
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../spatial-and-atmos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Spatial & Atmos objects
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../station-broadcast/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Worked example — station broadcast
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../channel-plans-and-routing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Channel plans & routing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../metadata/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Metadata
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../muxing-and-sinks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Muxing & sinks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../file-io/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    File I/O
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../iab/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IAB (SMPTE ST 2098-2) reading
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../adm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADM / BW64 reading
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../adm-bridge/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADM → Atmos bridging
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../iamf/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IAMF reading and writing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ac4/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AC-4 decoding and encoding
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../truehd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TrueHD and MLP decoding and encoding
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../quality/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Measuring quality
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../signing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Object signing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../header-map/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Header map
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api-stability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API stability
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_7" id="__nav_3_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bindings
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Bindings
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../c-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    C API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../python-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Python
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rust-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rust
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../karaoke/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Karaoke
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_4" id="__nav_4_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Karaoke
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../karaoke/forced-alignment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Timing with a forced aligner
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Validation
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Validation
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../verification/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How output is checked
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../threat-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Threat model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../conformance-vectors/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Conformance vectors
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Performance & quality
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Performance & quality
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../performance-quality/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../performance-trend/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Performance trend
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../truehd-comparison/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TrueHD against FFmpeg and DEE
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../quality-trend/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quality trend
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tool-comparison-trend/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tool comparison trend
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../object-quality-trend/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Object quality trend
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../landscape/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Landscape
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../forge/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Forge
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_7" id="__nav_7_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Forge
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../forge/cli/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI reference
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_7_2" id="__nav_7_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_7_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    CLI reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../forge/cli/commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commands
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../forge/cli/metadata-options/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Options & grammars
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7_3" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../forge/gui/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GUI guide
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_7_3" id="__nav_7_3_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_7_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    GUI guide
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../forge/gui/loading-a-source/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Loading a source
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../forge/gui/format-and-channels/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Format & channels
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../forge/gui/objects-and-motion/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Objects & motion
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../forge/gui/live-session/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Live capture & session
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../forge/gui/source-assignment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multi-source & assignment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../forge/gui/karaoke/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Karaoke
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../forge/gui/projects/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Projects
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../forge/gui/coding-tools/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Coding tools
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../forge/gui/metadata/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Metadata
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../forge/gui/qc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    QC a stream
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../forge/gui/inspect-objects/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inspect objects
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../forge/gui/open-stream/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Open stream
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../forge/gui/truehd-encode/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Encode TrueHD
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../forge/gui/localisation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Localisation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../forge/gui/accessibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Keyboard & text size
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../crucible/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Crucible
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_8" id="__nav_8_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Crucible
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../crucible/install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install & first run
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../crucible/room/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The room
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../crucible/signal-path/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The signal path
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../crucible/settings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Settings
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../crucible/accessibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Keyboard & screen readers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../crucible/localisation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Languages
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../crucible/troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_9" id="__nav_8_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Design record
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Design record
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../crucible/design/promotion/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Promotion plan and record
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../platforms/windows-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The Windows demo it grew from
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../hearth/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hearth
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_9" id="__nav_9_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Hearth
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../hearth/desktop-player/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Using the desktop player
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../hearth/player/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hearth Player for Windows
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../hearth/android/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hearth for Android
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../hearth/sink-esp32-s3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    An ESP32-S3 sink
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../hearth/sink-esp32-c6/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    An ESP32-C6 sink
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../hearth/sink-esp32-p4/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    An ESP32-P4 sink
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../hearth/sink-speakers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Speaker levels and the test tone
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../hearth/sink-firmware/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sink firmware
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../hearth/sink-installer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install from the browser
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../hearth/sink-layouts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Choosing the speaker layout
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../hearth/design/player-appliance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Design record
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../platforms/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Platforms
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_10" id="__nav_10_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Platforms
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../platforms/windows/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Windows
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../platforms/linux/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Linux
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../platforms/raspberry-pi/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Raspberry Pi
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../platforms/macos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    macOS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../platforms/android/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Android (Shield demo)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_10_7" id="__nav_10_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    WebAssembly
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_10_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    WebAssembly
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../platforms/wasm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Browser support
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../wasm-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Decode demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../wasm-encode-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Encode demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10_8" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../platforms/bare-metal/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bare metal
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_10_8" id="__nav_10_8_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_10_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Bare metal
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../platforms/bare-metal/cortex-m3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cortex-M3 (QEMU reference)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../platforms/bare-metal/esp32-s3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ESP32-S3
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../platforms/bare-metal/esp32-p4/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ESP32-P4
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../platforms/bare-metal/esp32-c3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ESP32-C3
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../platforms/bare-metal/esp32-c6/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ESP32-C6
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../platforms/bare-metal/esphome/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ESPHome
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../platforms/bare-metal/memory-layout/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ESP32 memory layout
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../platforms/bare-metal/build-profiles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ESP32 build profiles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../platforms/bare-metal/board-bench/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Testing and benchmarking the boards
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../platforms/windows-driver-acx/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Windows null-sink driver
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_11" >
+        
+          
+          <label class="md-nav__link" for="__nav_11" id="__nav_11_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Project
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_11_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_11">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Project
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security policy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://github.com/iainchesworthlabs/iclforge/blob/main/CHANGELOG.md" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Release notes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../renamed/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Renamed
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releasing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Releasing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ci-self-hosted-runners/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Self-hosted CI runners
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ci-lanes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CI lane partitions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ci-agentic/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CI for many agents
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../history/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    History
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../roadmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#reading-a-stream-iclforgeac3ioscan" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reading a stream: iclforge::ac3::io::scan
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-stream-that-arrives-in-pieces-iclforgeac3ioaccessunitaccumulator" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A stream that arrives in pieces: iclforge::ac3::io::AccessUnitAccumulator
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-access-unit-i-starts-iclforgeac3ioaccess_unit_timing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where access unit i starts: iclforge::ac3::io::access_unit_timing
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#changing-metadata-without-re-encoding-iclforgeac3iometadata_edit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Changing metadata without re-encoding: iclforge::ac3::io::metadata_edit
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#object-layer-strip" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Object-layer strip
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#decoding_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Decoding
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Decoding">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#block-granular-output" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Block-granular output
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-output-stage" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The output stage
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The output stage">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#rf-modes-level" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        RF mode's level
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-object-layer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The object layer
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-mirror-self-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The mirror self-check
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#recovering-from-a-damaged-frame" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Recovering from a damaged frame
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Recovering from a damaged frame">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#concealing-it-instead-decoderconfigconcealment" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Concealing it instead: DecoderConfig::concealment
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#latency-from-the-decoders-side" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Latency, from the decoder's side
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Latency, from the decoder&#39;s side">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#atmos-objects-lag-the-bed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Atmos objects lag the bed
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#streams-with-more-than-one-programme" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Streams with more than one programme
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Streams with more than one programme">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#mixing-an-associated-service-iclforgeac3associatedservicemixer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Mixing an associated service: iclforge::ac3::AssociatedServiceMixer
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#decoding-bytes-you-do-not-control" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Decoding bytes you do not control
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#testing-a-decoder-of-your-own" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Testing a decoder of your own
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="decoding">Decoding<a class="headerlink" href="#decoding" title="Permanent link">&para;</a></h1>
+<p>This page is for AC-3 and E-AC-3. Two other codecs have their own decoders:</p>
+<ul>
+<li>AC-4: <code>iclforge::ac4::Decoder</code> (<a href="../ac4/">AC-4</a>)</li>
+<li>TrueHD and MLP: <code>iclforge::truehd::Decoder</code> (<a href="../truehd/#decoding">TrueHD and MLP</a>). This codec is lossless, and does not have the output stage, the concealment or the programme functions of this page.</li>
+</ul>
+<h2 id="reading-a-stream-iclforgeac3ioscan">Reading a stream: <code>iclforge::ac3::io::scan</code><a class="headerlink" href="#reading-a-stream-iclforgeac3ioscan" title="Permanent link">&para;</a></h2>
+<p><code>iclforge/ac3/io/elementary.hpp</code> finds the access units in a stream, and tells you what the stream contains. A muxer needs this data, and the bitstream is the best source for it.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="c1">// Spans in the result point into `stream`, so it has to outlive them.</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">scanned</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">io</span><span class="o">::</span><span class="n">scan</span><span class="p">(</span><span class="n">stream</span><span class="p">);</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">scanned</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">    </span><span class="n">fmt</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;scan failed: %.*s</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">                </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="p">(</span><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">io</span><span class="o">::</span><span class="n">describe</span><span class="p">(</span><span class="n">scanned</span><span class="p">.</span><span class="n">error</span><span class="p">()).</span><span class="n">size</span><span class="p">()),</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="w">                </span><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">io</span><span class="o">::</span><span class="n">describe</span><span class="p">(</span><span class="n">scanned</span><span class="p">.</span><span class="n">error</span><span class="p">()).</span><span class="n">data</span><span class="p">());</span>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="p">}</span>
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="n">fmt</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;%s, %u Hz, %d channels, %zu access units</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span>
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="w">            </span><span class="n">scanned</span><span class="o">-&gt;</span><span class="n">kind</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">io</span><span class="o">::</span><span class="n">StreamKind</span><span class="o">::</span><span class="n">kAc3</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="s">&quot;AC-3&quot;</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="s">&quot;E-AC-3&quot;</span><span class="p">,</span>
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="w">            </span><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">sample_rate_hz</span><span class="p">(</span><span class="n">scanned</span><span class="o">-&gt;</span><span class="n">sample_rate</span><span class="p">),</span><span class="w"> </span><span class="n">scanned</span><span class="o">-&gt;</span><span class="n">channels</span><span class="p">,</span>
+<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="w">            </span><span class="n">scanned</span><span class="o">-&gt;</span><span class="n">access_units</span><span class="p">.</span><span class="n">size</span><span class="p">());</span>
+</code></pre></div>
+<ul>
+<li><strong><code>ScannedStream::channels</code></strong> is the number of channels that the stream <strong>renders</strong>. For E-AC-3, this includes the <code>chanmap</code> of each dependent substream, and is not only the bed.</li>
+<li><strong><code>access_units</code></strong> has one span for each AC-3 syncframe. For E-AC-3, a span is an independent substream with its dependents.</li>
+<li><strong><code>iclforge::ac3::stream_bsid</code></strong> reads only the <code>bsid</code>, which is at bit 40 in the two formats. It tells you which format the frame has.</li>
+</ul>
+<h2 id="a-stream-that-arrives-in-pieces-iclforgeac3ioaccessunitaccumulator">A stream that arrives in pieces: <code>iclforge::ac3::io::AccessUnitAccumulator</code><a class="headerlink" href="#a-stream-that-arrives-in-pieces-iclforgeac3ioaccessunitaccumulator" title="Permanent link">&para;</a></h2>
+<p><code>scan</code>, <code>split_frames</code> and <code>split_access_units</code> need the full stream. <code>AccessUnitAccumulator</code> (<code>iclforge/ac3/io/stream_accumulator.hpp</code>) finds the same access units in a stream that arrives in parts, for example from HTTP or a flash memory. You supply the memory, and it allocates nothing. Add data through <code>writable()</code> and <code>commit()</code>, and get each access unit from <code>next()</code>.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">std</span><span class="o">::</span><span class="n">array</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">byte</span><span class="p">,</span><span class="w"> </span><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">io</span><span class="o">::</span><span class="n">kRecommendedBuffer</span><span class="o">&gt;</span><span class="w"> </span><span class="n">storage</span><span class="p">;</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">io</span><span class="o">::</span><span class="n">AccessUnitAccumulator</span><span class="w"> </span><span class="n">accumulator</span><span class="p">{</span><span class="n">storage</span><span class="p">};</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="k">for</span><span class="w"> </span><span class="p">(;;)</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">next</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">accumulator</span><span class="p">.</span><span class="n">next</span><span class="p">();</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">next</span><span class="p">.</span><span class="n">status</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">io</span><span class="o">::</span><span class="n">AccessUnitAccumulator</span><span class="o">::</span><span class="n">Status</span><span class="o">::</span><span class="n">kNeedMoreInput</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">        </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">got</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">read_from_somewhere</span><span class="p">(</span><span class="n">accumulator</span><span class="p">.</span><span class="n">writable</span><span class="p">());</span>
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">got</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">            </span><span class="n">accumulator</span><span class="p">.</span><span class="n">finish</span><span class="p">();</span>
+<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="w">        </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">            </span><span class="n">accumulator</span><span class="p">.</span><span class="n">commit</span><span class="p">(</span><span class="n">got</span><span class="p">);</span>
+<a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w">        </span><span class="p">}</span>
+<a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="w">        </span><span class="k">continue</span><span class="p">;</span>
+<a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="w">    </span><span class="p">}</span>
+<a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">next</span><span class="p">.</span><span class="n">status</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">io</span><span class="o">::</span><span class="n">AccessUnitAccumulator</span><span class="o">::</span><span class="n">Status</span><span class="o">::</span><span class="n">kUnit</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a><span class="w">        </span><span class="k">break</span><span class="p">;</span><span class="w">  </span><span class="c1">// kEndOfStream, kBufferTooSmall or kError</span>
+<a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a><span class="w">    </span><span class="p">}</span>
+<a id="__codelineno-1-17" name="__codelineno-1-17" href="#__codelineno-1-17"></a><span class="w">    </span><span class="c1">// next.bytes is one access unit, valid until the next call</span>
+<a id="__codelineno-1-18" name="__codelineno-1-18" href="#__codelineno-1-18"></a><span class="p">}</span>
+</code></pre></div>
+<ul>
+<li><strong>The last unit.</strong> A unit ends where the next one starts. Thus call <code>finish()</code> at the end.</li>
+<li><strong>The buffer</strong> must have space for the largest access unit and the start of the next frame. <code>kMinimumBuffer</code> (4160 bytes) is sufficient for one syncframe in each unit. <code>kRecommendedBuffer</code> (16384 bytes) is sufficient for an independent substream with three dependents. If the buffer is too small, the status is <code>kBufferTooSmall</code>.</li>
+<li><strong>Errors.</strong> <code>error()</code> gives the <code>ScanError</code> of a <code>kError</code>. <code>resynchronised_bytes()</code> counts the bytes that it ignored before a sync word.</li>
+</ul>
+<p>For AC-4, use <code>iclforge::ac4::SyncFrameSplitter</code> (<a href="../ac4/#the-inspector">AC-4</a>).</p>
+<h2 id="where-access-unit-i-starts-iclforgeac3ioaccess_unit_timing">Where access unit <em>i</em> starts: <code>iclforge::ac3::io::access_unit_timing</code><a class="headerlink" href="#where-access-unit-i-starts-iclforgeac3ioaccess_unit_timing" title="Permanent link">&para;</a></h2>
+<p><code>ScannedStream::access_unit_samples</code> has the number of samples of each access unit. For AC-3, this is always 1536 (§5.3.1). For E-AC-3, it is 256, 512, 768 or 1536 (<code>numblkscod</code>, §E2.3.1.4), and one stream can have different lengths.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">at</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">io</span><span class="o">::</span><span class="n">access_unit_timing</span><span class="p">(</span><span class="o">*</span><span class="n">scanned</span><span class="p">,</span><span class="w"> </span><span class="n">index</span><span class="p">);</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="n">at</span><span class="o">-&gt;</span><span class="n">start_sample</span><span class="p">;</span><span class="w">                     </span><span class="c1">// samples from the start of the stream</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="n">at</span><span class="o">-&gt;</span><span class="n">duration_samples</span><span class="p">;</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="n">at</span><span class="o">-&gt;</span><span class="n">start_seconds</span><span class="p">();</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="n">at</span><span class="o">-&gt;</span><span class="n">start_in_timescale</span><span class="p">(</span><span class="mi">90&#39;000</span><span class="p">);</span><span class="w">       </span><span class="c1">// MPEG-2 systems clock</span>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="n">at</span><span class="o">-&gt;</span><span class="n">duration_in_timescale</span><span class="p">(</span><span class="mi">90&#39;000</span><span class="p">);</span>
+</code></pre></div>
+<p>The functions calculate each value from the <strong>absolute</strong> position in samples. The length of a frame is frequently not a full number of ticks in the time scale of a container. For example, 1536 samples at 44.1 kHz are 34.83 ms. A sum of rounded values becomes incorrect, but an absolute position is always correct to one tick. <code>duration_in_timescale</code> is the difference between two start times, and thus the sum of the durations agrees with them.</p>
+<table>
+<thead>
+<tr>
+<th>Function</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>stream_duration_samples</code>, <code>stream_duration_seconds</code></td>
+<td>The total length</td>
+</tr>
+<tr>
+<td><code>access_unit_at_sample</code>, <code>access_unit_at_seconds</code></td>
+<td>The full unit that contains a position. You can cut a stream only between units.</td>
+</tr>
+<tr>
+<td><code>uniform_access_unit_samples</code></td>
+<td>The length of the units, if all are equal. If not, there is no result.</td>
+</tr>
+</tbody>
+</table>
+<p>The <code>AudioTrack</code> types of <code>iclforge::containers::mp4</code>, <code>iclforge::containers::mpegts</code> and <code>iclforge::containers::matroska</code> have only one <code>samples_per_frame</code>. Thus they cannot describe a stream with different lengths. <code>mkv</code>, <code>mp4</code>, <code>fmp4</code> and <code>ts</code> of <code>forge</code> refuse such a stream, because its timing would be incorrect.</p>
+<h2 id="changing-metadata-without-re-encoding-iclforgeac3iometadata_edit">Changing metadata without re-encoding: <code>iclforge::ac3::io::metadata_edit</code><a class="headerlink" href="#changing-metadata-without-re-encoding-iclforgeac3iometadata_edit" title="Permanent link">&para;</a></h2>
+<p><code>iclforge/ac3/io/metadata_edit.hpp</code> changes <code>dialnorm</code>, <code>compr</code>, <code>bsmod</code> and <code>dsurmod</code> in a completed stream. These fields are before the audio blocks, and do not change the coefficients. Thus a new encode, with its loss of quality, is not necessary.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">byte</span><span class="o">&gt;</span><span class="w"> </span><span class="n">stream</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="cm">/* an AC-3 or E-AC-3 elementary stream */</span><span class="p">;</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">summary</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">io</span><span class="o">::</span><span class="n">edit_stream_metadata</span><span class="p">(</span><span class="n">stream</span><span class="p">,</span><span class="w"> </span><span class="p">{.</span><span class="n">dialnorm</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">24</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">bsmod</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">2</span><span class="p">});</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="c1">// summary-&gt;syncframes visited, summary-&gt;changed actually different afterwards</span>
+</code></pre></div>
+<p><code>read_frame_metadata</code> gives the metadata of one syncframe, and tells you which of these fields it has. This includes the <code>mixmdate</code> group of E-AC-3 and the two downmix levels of AC-3.</p>
+<p><strong>A field that is not in the stream.</strong> <code>edit_stream_metadata</code> only replaces a value. For a missing field, it returns <code>kFieldAbsent</code>. <code>compr</code> is there only if <code>compre</code> is set, and <code>bsmod</code> and <code>dsurmod</code> of E-AC-3 only with <code>infomdate</code>. <code>insert_stream_metadata</code> adds such a field to E-AC-3:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">grown</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">io</span><span class="o">::</span><span class="n">insert_stream_metadata</span><span class="p">(</span><span class="n">stream</span><span class="p">,</span><span class="w"> </span><span class="p">{.</span><span class="n">compr</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mh">0x40</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">bsmod</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">2</span><span class="p">});</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="c1">// grown-&gt;bytes is a new stream; grown-&gt;grown syncframes got longer, by grown-&gt;added_bytes</span>
+</code></pre></div>
+<p>The frames then become one or two words longer (<code>frmsiz</code>). The library copies the audio blocks bit for bit and calculates a new CRC. Thus the decoded samples are the same. It refuses (<code>kCannotInsert</code>) a frame with one of these:</p>
+<ul>
+<li>block start information (<code>blkstrtinfo</code>), because each position would be incorrect</li>
+<li>auxiliary data, because a decoder finds it from the end of the frame</li>
+<li>a substream that is not independent.</li>
+</ul>
+<p>You cannot add a field to AC-3, because <code>frmsizecod</code> sets the size of the frame. Encode the stream again with the field. In the E-AC-3 encoder of this project, <code>eac3::FrameConfig::info</code> writes <code>infomdate</code>.</p>
+<p><strong>The CRCs.</strong> <code>crc2</code> is a usual CRC at the end. <code>crc1</code> of AC-3 is <strong>before</strong> the data that it protects (A/52 §7.10.1). <code>iclforge::ac3::solve_leading_crc</code> (<code>iclforge/ac3/core/crc16.hpp</code>) calculates it, also for the encoder. If you change the metadata with your own code, use <code>restamp_crc</code>.</p>
+<p><strong>More rules:</strong></p>
+<ul>
+<li><strong>Dependent substreams</strong> of E-AC-3 show no <code>compr</code>. There, the <code>compre</code> bit identifies the last dependent (§E3.8.5).</li>
+<li><strong><code>strmtyp</code> 2</strong> (converted from AC-3, §E2.3.1.1) operates as an independent substream. <code>strmtyp</code> 3 is reserved, and the library refuses it.</li>
+<li><strong>All or nothing.</strong> If no syncframe has a field that you want to change, the function fails before it writes. The stream then does not change.</li>
+</ul>
+<p><strong>For a container,</strong> <code>ScannedStream</code> also has <code>bsid</code>, <code>bsmod</code> (with <code>bsmod_present</code>), <code>bit_rate_code</code>, <code>dsurmod</code>, <code>mix_metadata</code> and <code>oba_complexity_index</code>. For E-AC-3, it has <code>independent_substreams</code>, and a <code>SubstreamService</code> for the substreams 1 to 3. <code>iclforge::ac3::io::build_codec_config_box</code> and the descriptors of MPEG-TS use them (<a href="../muxing-and-sinks/#muxing-iclforgecontainersmpegtsmux">Muxing &amp; sinks</a>). <code>independent_substreams</code> only tells you which substreams there are. It does not change the access units.</p>
+<h2 id="object-layer-strip">Object-layer strip<a class="headerlink" href="#object-layer-strip" title="Permanent link">&para;</a></h2>
+<p><code>iclforge/ac3/io/object_strip.hpp</code> removes the object data (EMDF, OAMD and JOC) from a Dolby Digital Plus stream, and does not decode it.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">stripped</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">io</span><span class="o">::</span><span class="n">strip_objects</span><span class="p">(</span><span class="n">joc_stream</span><span class="p">);</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">stripped</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">    </span><span class="c1">// describe(stripped.error()) says why</span>
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="p">}</span>
+<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="c1">// stripped-&gt;bytes is a plain DD+ 5.1 stream; the bed decodes identically.</span>
+</code></pre></div>
+<p>A DD+ JOC stream is a 5.1 E-AC-3 stream with an EMDF container in the skip fields of its blocks. The bed has the <strong>full mix</strong>, with all the objects. Thus you get the 5.1 version if you remove the container:</p>
+<ul>
+<li>The library copies all the exponents and mantissas. The decoded PCM is the same, sample for sample. Our tests and FFmpeg confirm this.</li>
+<li>It removes the skip fields, and also the object marker in <code>addbsi</code> (TS 103 420 §8.3.1). Thus a <code>dec3</code> box or an HLS playlist does not announce objects.</li>
+<li>It calculates <code>frmsiz</code>, the padding and <code>crc2</code> again. E-AC-3 has no <code>crc1</code>.</li>
+</ul>
+<p><strong>The size.</strong> Each frame gets the size of its contents (§E2.3.1.3). Thus the output is smaller, and its bit rate is not constant. The library copies a frame that has nothing to remove.</p>
+<p><strong>No empty container.</strong> The library removes the full container, because an empty one also announces objects (<a href="../../concepts/atmos-joc/">Atmos &amp; JOC</a>).</p>
+<p><strong>Refused streams:</strong></p>
+<ul>
+<li>If a frame has object data but a structure that the library cannot read (<code>iclforge/ac3/emdf/frame_layout.hpp</code>), the error is <code>kUnsupportedFrame</code>. If it copied the frame, the objects would stay.</li>
+<li>For AC-3, the error is <code>kNotEac3</code>.</li>
+</ul>
+<p>This needs no key. <code>iclforge::ac3::signing</code> uses the same function to read a frame (<code>iclforge::ac3::emdf::walk_frame</code>). In the CLI, use <code>forge strip-objects in.ec3 out.ec3</code>. <code>forge fmp4 … fallback-51</code> uses it for the 5.1 version of an Atmos stream.</p>
+<h2 id="decoding_1">Decoding<a class="headerlink" href="#decoding_1" title="Permanent link">&para;</a></h2>
+<p><code>iclforge/ac3/decoder/decoder.hpp</code> has a class for each format:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="c1">// AC-3: one syncframe per access unit. For E-AC-3 use iclforge::ac3::Eac3Decoder and</span>
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="c1">// decode_access_unit, which applies the §E3.8.2 render across substreams.</span>
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">FrameDecoder</span><span class="w"> </span><span class="n">decoder</span><span class="p">;</span>
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">unit</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">scanned</span><span class="o">-&gt;</span><span class="n">access_units</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">decoded</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">decoder</span><span class="p">.</span><span class="n">decode_frame</span><span class="p">(</span><span class="n">unit</span><span class="p">);</span>
+<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">decoded</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="w">        </span><span class="n">fmt</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;decode failed: %.*s</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span>
+<a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="w">                    </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="p">(</span><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">describe</span><span class="p">(</span><span class="n">decoded</span><span class="p">.</span><span class="n">error</span><span class="p">()).</span><span class="n">size</span><span class="p">()),</span>
+<a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a><span class="w">                    </span><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">describe</span><span class="p">(</span><span class="n">decoded</span><span class="p">.</span><span class="n">error</span><span class="p">()).</span><span class="n">data</span><span class="p">());</span>
+<a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<a id="__codelineno-6-11" name="__codelineno-6-11" href="#__codelineno-6-11"></a><span class="w">    </span><span class="p">}</span>
+<a id="__codelineno-6-12" name="__codelineno-6-12" href="#__codelineno-6-12"></a><span class="w">    </span><span class="n">samples</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">decoded</span><span class="o">-&gt;</span><span class="n">channels</span><span class="p">.</span><span class="n">front</span><span class="p">().</span><span class="n">size</span><span class="p">();</span>
+<a id="__codelineno-6-13" name="__codelineno-6-13" href="#__codelineno-6-13"></a><span class="p">}</span>
+</code></pre></div>
+<p>Full program: <a href="https://github.com/iainchesworthlabs/iclforge/blob/main/examples/decode_stream.cpp"><code>examples/decode_stream.cpp</code></a>.</p>
+<ul>
+<li><strong>Sequence.</strong> The two decoders keep data from the previous frame. Thus give them the frames in sequence. <code>Eac3Decoder</code> keeps separate data for each <code>strmtyp</code> and <code>substreamid</code>. <code>decode_substream</code> for each syncframe gives the same audio as <code>decode_access_unit</code>.</li>
+<li><strong>Metadata.</strong> <code>DecodedFrame</code> gives the metadata, and applies it only if you ask. Thus a test can examine the <code>dynrng</code> words, and also their effect.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th><code>DecoderConfig</code></th>
+<th>Default</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>drc_scale</code></td>
+<td>0.0</td>
+<td>The quantity of DRC (§7.7.1). 0 ignores <code>dynrng</code>, and 1 applies it fully. A/52 recommends 1 for a consumer decoder. The default here is 0, because this decoder is a reference.</td>
+</tr>
+<tr>
+<td><code>drc_boost_scale</code></td>
+<td>none</td>
+<td><code>std::optional&lt;double&gt;</code>: a different scale for only the boost. For example, 0 keeps quiet parts quiet, while <code>drc_scale</code> 1 decreases loud ones. It operates only with <code>OperatingMode::kCustom</code>, as <code>drc_scale</code> does.</td>
+</tr>
+<tr>
+<td><code>fast_imdct</code></td>
+<td><code>true</code></td>
+<td>The fast inverse MDCT. Refer to the text below.</td>
+</tr>
+<tr>
+<td><code>heavy_compression</code></td>
+<td><code>false</code></td>
+<td>§7.7.2: uses <code>compr</code> if a syncframe has it, and <code>dynrng</code> if not.</td>
+</tr>
+<tr>
+<td><code>output</code></td>
+<td>all off</td>
+<td>The output stage of §7.8: dialnorm, downmix and operating mode (<a href="#the-output-stage">The output stage</a>).</td>
+</tr>
+<tr>
+<td><code>concealment</code></td>
+<td><code>kNone</code></td>
+<td>What to do with a damaged frame (§7.10).</td>
+</tr>
+<tr>
+<td><code>fast_mdct</code></td>
+<td><code>true</code></td>
+<td>The fast <em>forward</em> MDCT, only for JOC with <code>oba::joc::Domain::kMdctBand</code>.</td>
+</tr>
+<tr>
+<td><code>joc_domain</code></td>
+<td><code>oba::joc::Domain::kQmf</code></td>
+<td>The domain of the object reconstruction. <code>kQmf</code> is the filterbank of §7.1, as in a licensed decoder. <code>kMdctBand</code> uses less calculation, and is correct only if the encoder used it too (<code>AtmosConfig::joc_domain</code>). The delay is different (<code>oba::joc::reconstruction_delay(domain)</code>).</td>
+</tr>
+<tr>
+<td><code>trace</code>, <code>eac3_trace</code></td>
+<td><code>nullptr</code></td>
+<td>For the <a href="#the-mirror-self-check">mirror self-check</a>, of AC-3 and of E-AC-3.</td>
+</tr>
+<tr>
+<td><code>programme</code></td>
+<td>none</td>
+<td><code>std::optional&lt;int&gt;</code>: the programme to decode (§E2.3.1.2), if the stream has more than one. The decoder ignores the units of the others. It has no effect on <code>decode_substream</code>.</td>
+</tr>
+<tr>
+<td><code>syntax</code></td>
+<td><code>nullptr</code></td>
+<td><code>FrameSyntax*</code> (<code>iclforge/ac3/decoder/syntax_trace.hpp</code>): the coding tools of each block, and the exponent strategies. The two decoders write it. If the decoder refuses a frame, it has all the data up to the error.</td>
+</tr>
+<tr>
+<td><code>skip_reconstruction</code></td>
+<td><code>false</code></td>
+<td>Reads all the fields, but makes no audio. The metadata is the same, and <code>channels</code> and <code>object_audio</code> are empty. <code>forge probe</code> uses it.</td>
+</tr>
+<tr>
+<td><code>skip_object_reconstruction</code></td>
+<td><code>false</code></td>
+<td>Decodes the bed, and not the audio of the objects. <code>object_audio</code> and <code>object_indices</code> are empty. The object data needs 147,504 bytes on a 32-bit processor, which is too large a block for an ESP32-S3.</td>
+</tr>
+<tr>
+<td><code>diagnostics</code>, <code>diagnostics_context</code></td>
+<td><code>nullptr</code></td>
+<td>A function for events that are not errors: an incorrect CRC, or an unknown EMDF payload id.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>The fast inverse MDCT</strong> makes the decoder 4.5 to 4.7 times faster. Compared with the direct calculation on 180 s of audio, the SNR is 214.9 dB for AC-3 and 284.7 dB for E-AC-3. It is for all the inverse transforms of the decoder, and has no effect on an encoder. <code>false</code> selects the direct calculation, which is the reference for the tests. In <code>forge</code>, use <code>mode=performance</code> or <code>mode=reference</code>.</p>
+<h3 id="block-granular-output">Block-granular output<a class="headerlink" href="#block-granular-output" title="Permanent link">&para;</a></h3>
+<p>Each decoder gives its PCM in one of three forms:</p>
+<table>
+<thead>
+<tr>
+<th>Functions</th>
+<th>Form</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>decode_frame</code>, <code>decode_access_unit</code></td>
+<td>Vectors, which the decoder allocates</td>
+</tr>
+<tr>
+<td><code>decode_frame_into</code>, <code>decode_access_unit_into</code></td>
+<td>Your own memory, one frame for each channel</td>
+</tr>
+<tr>
+<td><code>decode_frame_by_block</code>, <code>decode_access_unit_by_block</code></td>
+<td>A <code>BlockSink</code>, one <code>PcmBlock</code> of 256 samples at a time</td>
+</tr>
+</tbody>
+</table>
+<p><code>BlockSink</code> refers to your function, and allocates nothing. The decoder calls it when the full frame or unit is complete, after the output stage. The samples are the same in the three forms. The spans are valid only during the call.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">Eac3Decoder</span><span class="w"> </span><span class="n">decoder</span><span class="p">;</span>
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">sink</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="o">&amp;</span><span class="p">](</span><span class="k">const</span><span class="w"> </span><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">PcmBlock</span><span class="o">&amp;</span><span class="w"> </span><span class="n">block</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="w">    </span><span class="c1">// block.index of block.blocks; block.channels[slot] is 256 samples of</span>
+<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="w">    </span><span class="c1">// the rendered layout&#39;s slot. Interleave it into a DMA ring one block deep.</span>
+<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="w">    </span><span class="n">ring</span><span class="p">.</span><span class="n">push</span><span class="p">(</span><span class="n">block</span><span class="p">.</span><span class="n">channels</span><span class="p">);</span>
+<a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a><span class="p">};</span>
+<a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">unit</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">scanned</span><span class="o">-&gt;</span><span class="n">access_units</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">decoded</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">decoder</span><span class="p">.</span><span class="n">decode_access_unit_by_block</span><span class="p">(</span><span class="n">unit</span><span class="p">,</span><span class="w"> </span><span class="n">sink</span><span class="p">);</span>
+<a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">decoded</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="cm">/* as above */</span><span class="w"> </span><span class="p">}</span>
+<a id="__codelineno-7-10" name="__codelineno-7-10" href="#__codelineno-7-10"></a><span class="p">}</span>
+</code></pre></div>
+<p>Use this form if a full frame is too large. On an ESP32-S3, a 7.1.4 frame needs 73,728 bytes, and a DMA buffer needs only one block. For E-AC-3, the decoder makes no copy. For AC-3, it keeps one frame of six channels. The decoder does not call your function if there is no output, but does so for a replacement frame. The <a href="../../platforms/bare-metal/cortex-m3/">test program for microcontrollers</a> uses these functions, and has no PCM buffer.</p>
+<p><strong>Objects.</strong> <code>PcmBlock::objects</code> has a view of the audio of each object, for the same block. <code>object_indices</code> and <code>object_metadata</code> are the same as in <code>DecodedAccessUnit</code>. They are empty for AC-3, without object data, and with <code>skip_object_reconstruction</code>. Thus a renderer needs no frame buffer. In the test program, <code>eac3_atmos_render</code> does this with <code>iclforge::spatial::pan_direction</code>.</p>
+<h2 id="the-output-stage">The output stage<a class="headerlink" href="#the-output-stage" title="Permanent link">&para;</a></h2>
+<p><code>iclforge/ac3/decoder/output.hpp</code> changes the decoded channels into the output for the listener. It applies the dialnorm, the downmix of §7.8, and the two operating modes of §7.7. It is off by default. The decoder then gives the coded channels without a change, for the tests of the encoder.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">FrameDecoder</span><span class="w"> </span><span class="n">decoder</span><span class="p">{{</span>
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="w">    </span><span class="p">.</span><span class="n">output</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{.</span><span class="n">target</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">DownmixTarget</span><span class="o">::</span><span class="n">kLoRo</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">mode</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">OperatingMode</span><span class="o">::</span><span class="n">kLine</span><span class="p">},</span>
+<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="p">}};</span>
+<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="c1">// decoded-&gt;channels now holds two channels, Lo then Ro, at the -31 dBFS</span>
+<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a><span class="c1">// reference. acmod/lfe still describe what was CODED.</span>
+</code></pre></div>
+<p>The samples are in the type of the decoder: <code>double</code>, or <code>float</code> in the <a href="../../building/#minimum-footprint-decoder-profile">minimum-footprint profile</a>. The gains and the coefficients are always <code>double</code>.</p>
+<table>
+<thead>
+<tr>
+<th><code>OutputConfig</code></th>
+<th>Default</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>target</code></td>
+<td><code>kAsCoded</code></td>
+<td><code>kLoRo</code> (stereo, §7.8.1), <code>kLtRt</code> (compatible with Dolby Surround, §7.8.2), <code>kMono</code> (§7.8), or no downmix.</td>
+</tr>
+<tr>
+<td><code>mode</code></td>
+<td><code>kCustom</code></td>
+<td><code>kLine</code> (§7.7.1): dialnorm and the full <code>dynrng</code>. <code>kRf</code> (§7.7.2): <code>compr</code> with 11 dB more, or <code>dynrng</code> if there is no <code>compr</code>, with protection from overload. These two <strong>replace</strong> <code>drc_scale</code> and <code>heavy_compression</code>.</td>
+</tr>
+<tr>
+<td><code>apply_dialnorm</code></td>
+<td><code>false</code></td>
+<td>Moves the dialogue to −31 dBFS (§5.4.2.8). The modes <code>kLine</code> and <code>kRf</code> always do this.</td>
+</tr>
+<tr>
+<td><code>mix_lfe</code></td>
+<td><code>false</code></td>
+<td>Adds the LFE to the downmix, which is optional in §7.8.</td>
+</tr>
+<tr>
+<td><code>ltrt_phase_shift</code></td>
+<td><code>true</code></td>
+<td>Shifts the surround of Lt/Rt by 90°. With <code>false</code>, it only changes the polarity.</td>
+</tr>
+<tr>
+<td><code>rf_ceiling</code></td>
+<td><code>1.0</code></td>
+<td>The maximum sample value in <code>kRf</code>.</td>
+</tr>
+<tr>
+<td><code>mix_override</code></td>
+<td>not set</td>
+<td><code>MixLevelOverride</code>: your own mix levels, one field at a time. The LFE level is used only if the stream permits the LFE in the downmix.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>The mix levels</strong> come from the stream, unless you use <code>mix_override</code>. AC-3 has two (<code>cmixlev</code>, <code>surmixlev</code>). E-AC-3 has more in <code>mixmdate</code>: a centre and a surround level for Lt/Rt and for Lo/Ro, and an LFE level. <code>DecodedFrame</code> and <code>DecodedSubstream::mixing</code> show them, and tell you if they are missing. <code>iclforge::ac3::mix_levels()</code> calculates the coefficients. If the levels are missing, the values for the centre and the surround are:</p>
+<ul>
+<li>AC-3: -4.5 dB and -6 dB</li>
+<li>E-AC-3 without <code>mixmdate</code>: -3 dB and -3 dB, as in the decoder of Dolby.</li>
+</ul>
+<p><strong>The preferred downmix.</strong> <code>MixLevels::preferred</code> has <code>dmixmod</code> (Table D2.2), but the decoder always uses your <code>target</code>. To follow the stream, use <code>iclforge::ac3::automatic_stereo_target(acmod, preferred)</code> (A/52 §D3.1.1). It gives <code>kLtRt</code> if the stream prefers it, and <code>kLoRo</code> for all other values. For 1+1, 1/0 and 2/0, the field has no meaning, and the result is <code>kLoRo</code>. <code>downmix=auto</code> of <code>forge</code> uses this function.</p>
+<p><strong>The level.</strong> In §7.8.1, the sum of the coefficients for an output is a maximum of 1. Thus a downmix is never louder than the loudest coded sample, and no limiter is necessary. Lt/Rt <em>with</em> the phase shift is an exception, because the shift can increase the peak. For a limited output, use <code>ltrt_phase_shift = false</code> or <code>kRf</code>.</p>
+<p><strong>The phase shift</strong> uses a Hilbert filter of 127 taps, and adds a delay of 63 samples. <code>OutputStage::latency_samples()</code> gives the delay, which is zero for all other configurations. With <code>ltrt_phase_shift = false</code>, there is no delay, but the surround does not have the 90° shift.</p>
+<p><strong>The protection in RF mode.</strong> <code>compr</code> protects only the mono downmix from overload, and §7.8.1 does not include the LFE. Thus <code>kRf</code> adds a gain for each frame, which changes gradually, and also a hard limit. <code>OutputStage::rf_protection_db()</code> gives the present attenuation.</p>
+<h3 id="rf-modes-level">RF mode's level<a class="headerlink" href="#rf-modes-level" title="Permanent link">&para;</a></h3>
+<p>A/52 describes RF mode (§7.7.2.1) and <code>compr</code> (§5.4.2.10, §7.7.2.2), but gives no output level. The level comes from the practice of Dolby. The dialogue is at −31 dBFS in line mode. In RF mode, it is 11 dB higher, at −20 dBFS.</p>
+<ul>
+<li><code>kRf</code> first moves <code>dialnorm</code> to −31 dBFS, as <code>kLine</code> does. Then it applies the <code>compr</code> word and 11 dB (<code>meta::kRfModeGainDb</code>).</li>
+<li>A syncframe without <code>compr</code> uses <code>dynrng</code> and gets no 11 dB. Thus a stream without <code>compr</code> has the same gain in the two modes.</li>
+<li><code>kCustom</code> with <code>heavy_compression</code> applies only the gain of the word, as <code>heavy_compr</code> of FFmpeg does.</li>
+<li>In E-AC-3 with dependent substreams, the <code>compr</code> of the last dependent is for all of them (§E3.8.5). An AC-3 core (§E2.3.1.2) keeps its own.</li>
+</ul>
+<p>We compared this with the decoder of the Dolby Reference Player (<code>dlbac3dec</code>, <code>drc-mode=rf</code> and <code>drc-mode=line</code>):</p>
+<table>
+<thead>
+<tr>
+<th>Stream</th>
+<th>Reference Player line / RF</th>
+<th>this decoder line / RF</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>DEE AC-3 2.0 music, 192 kbit/s, dialnorm 19, <code>compr</code> 0xFF</td>
+<td>−30.70 / −19.70 LUFS</td>
+<td>−30.70 / −19.90 LUFS</td>
+</tr>
+<tr>
+<td>DEE E-AC-3 2.0 music, 96 kbit/s, dialnorm 19, <code>compr</code> 0xFF</td>
+<td>−30.70 / −19.70 LUFS</td>
+<td>−30.70 / −19.90 LUFS</td>
+</tr>
+<tr>
+<td>DEE AC-3 5.1, 448 kbit/s, dialnorm 11, <code>compr</code> 0xFF</td>
+<td>−30.80 / −19.80 LUFS</td>
+<td>−30.70 / −20.00 LUFS</td>
+</tr>
+<tr>
+<td>DEE E-AC-3 5.1, 256 kbit/s, dialnorm 11, <code>compr</code> 0xFF</td>
+<td>−30.80 / −19.80 LUFS</td>
+<td>−30.70 / −20.00 LUFS</td>
+</tr>
+</tbody>
+</table>
+<p>The Reference Player also showed these facts:</p>
+<ul>
+<li><strong>Where the 11 dB apply.</strong> In a syncframe with a word, its RF output is line mode plus 11 dB plus the word. In the others, it is equal to line mode.</li>
+<li><strong>The words of the Dolby encoder</strong> agree with this. With the RF profile <code>none</code>, DEE writes 0xFF (−0.28 dB) for material at the dialogue level. It decreases the level only if the mono downmix would be above full scale. For clicks with a peak of −1.4 dBFS at dialnorm 28, this was 6.6 to 7.2 dB. <code>meta::HeavyCompressor</code> does the same.</li>
+<li><strong>7.1.</strong> It applied the word of the last dependent substream to all eight channels (§E3.8.5). For 5.1 or 2.0 output, it used that of the independent substream.</li>
+<li><strong>Its calculation is different by a maximum of 0.3 dB.</strong> Its gains are 2<sup>N</sup>·(1 + f), where N + f is the word as a signed 4.4 number of octaves plus 11/6. This is 11.29 dB above line mode for 0x00, and 10.98 dB for 0xFF. This decoder applies 11.00 and 10.72 dB.</li>
+<li><strong>The dialnorm.</strong> For a dialnorm n dB above the reference, it divides by 2<sup>n/6</sup>. This decoder divides by 10<sup>n/20</sup>, as A/52 says. For dialnorm 20, the results are −11.04 dB and −11.00 dB.</li>
+<li><strong>Lo/Ro.</strong> It does not use the normalization of §7.8.1. Thus a 3/2 stream with −3 dB for the centre and the surround is 7.66 dB louder than here, in the two modes.</li>
+</ul>
+<p><strong>Wide E-AC-3 layouts.</strong> §7.8 has a downmix only for the eight modes of AC-3, and not for a layout such as 7.1.4. Thus <code>OutputStage</code> first moves each channel to the nearest channel of an AC-3 mode, and then uses §7.8. For example, a top front left goes to the left. Two channels that share a position each get −3 dB. This is our own extension, and it does not change a plain AC-3 mode.</p>
+<p><strong>Compared with FFmpeg</strong> (<code>-ac 2</code>) for 3/2 with <code>cmixlev</code> −3 dB and <code>surmixlev</code> −6 dB, the SNR is 119 to 121 dB. The only difference is a constant factor of 1/2.20711. This is the normalization of §7.8.1 (1 + 0.7071 + 0.5), which FFmpeg does not apply.</p>
+<p><strong>Annex D streams (<code>bsid</code> 6).</strong> An AC-3 stream can have an <code>xbsi1</code> group with separate levels for Lt/Rt and Lo/Ro (Tables D2.3 to D2.6) and <code>dmixmod</code>. A decoder can ignore them (§D3), but <code>FrameDecoder</code> uses them (§D3.1.2, ETSI TS 102 366 clause D.2.1.2):</p>
+<ul>
+<li>Lt/Rt uses <code>ltrtcmixlev</code> and <code>ltrtsurmixlev</code>. Lo/Ro and mono use <code>lorocmixlev</code> and <code>lorosurmixlev</code>.</li>
+<li>Without <code>xbsi1</code>, the decoder uses <code>cmixlev</code> and <code>surmixlev</code>. A stream with <code>bsid</code> 6 also has these, for older decoders (§D4.2.1).</li>
+<li><code>dmixmod</code> applies only to 3/0 and larger.</li>
+<li>A reserved surround level is −1.5 dB (§D2.3.1.4, §D2.3.1.6), and <code>DecodedFrame::alternate_bsi</code> shows this.</li>
+<li>Annex D has no LFE level. <code>mix_lfe</code> uses the +10 dB of §7.8.</li>
+<li>For your own downmix, use <code>iclforge::ac3::mix_levels(acmod, cmixlev, surmixlev, alternate_bsi)</code>.</li>
+</ul>
+<p><strong>Karaoke streams (Annex C, informative).</strong> <code>bsmod</code> 7 with an <code>acmod</code> larger than 1/0 is a karaoke programme (<code>iclforge::ac3::meta::is_karaoke</code>). The channels are L and R, a guide melody M in the centre, and the vocals V1 and V2 in the surrounds (Table C.2.1). <code>cmixlev</code> and <code>surmixlev</code> are their levels.</p>
+<p>The <em>aware</em> reproduction is <code>OutputConfig::karaoke = KaraokeReproduction::kAware</code>, which is off by default. For two channels, it is the same as Lo/Ro. For three channels, use <code>DownmixTarget::kAsCoded</code>. The decoder then returns L, C, R and the LFE:</p>
+<table>
+<thead>
+<tr>
+<th>coded</th>
+<th>Lk</th>
+<th>Ck</th>
+<th>Rk</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>3/2 (L M R V1 V2)</td>
+<td>L + slev V1</td>
+<td>M</td>
+<td>R + slev V2</td>
+</tr>
+<tr>
+<td>3/1 (L M R V1)</td>
+<td>L</td>
+<td>M + slev V1</td>
+<td>R</td>
+</tr>
+<tr>
+<td>2/2 (L R V1 V2)</td>
+<td>L + slev V1</td>
+<td>-</td>
+<td>R + slev V2</td>
+</tr>
+<tr>
+<td>2/1 (L R V1)</td>
+<td>L</td>
+<td>slev V1</td>
+<td>R</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Levels.</strong> <code>slev</code> is the surround level for Lo/Ro (<code>mix_levels().loro_slev</code>). If the sum for an output is more than 1, all the outputs and the LFE decrease by the same factor. Thus the balance does not change.</li>
+<li><strong>The layout.</strong> <code>DecodedFrame::acmod</code> and <code>lfe</code> describe the coded stream. For the output, use <code>output_channel_count(config, acmod, lfe, karaoke)</code> and <code>output_mode(config, acmod, lfe, karaoke)</code>. If not, a renderer puts the three channels in the positions of 3/2.</li>
+<li><strong>E-AC-3.</strong> <code>Eac3Decoder</code> does the same for a programme with one independent substream, without dependents and objects (<code>is_karaoke_programme()</code>). A/52 does not describe this, but the decoder of Dolby does it. <code>DecodedAccessUnit::layout</code> continues to name the coded bed.</li>
+<li><strong>Not changed.</strong> 3/0 and 2/0 stay as they are, and <code>kLtRt</code> stays an Lt/Rt downmix.</li>
+</ul>
+<p>In <code>forge decode</code>, the option is <code>karaoke</code>.</p>
+<p>The <em>capable</em> reproduction (C.2.3.2) lets the listener select the vocals. Use <code>KaraokeReproduction::kCapable</code>, and set <code>OutputConfig::karaoke_vocals</code> to <code>kNone</code>, <code>kV1</code>, <code>kV2</code> or <code>kBoth</code>. The coefficients are those of Table C.2.3:</p>
+<table>
+<thead>
+<tr>
+<th>choice</th>
+<th>3/0 reproduction (<code>kAsCoded</code>)</th>
+<th>2/0 reproduction (<code>kLoRo</code>, <code>kMono</code>)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>none</td>
+<td>L, M in the centre, R</td>
+<td>L + clev M, R + clev M</td>
+</tr>
+<tr>
+<td>V1</td>
+<td>V1 in the centre with M</td>
+<td>V1 at 0.7 in both, with M at clev</td>
+</tr>
+<tr>
+<td>V2</td>
+<td>V2 in the centre with M</td>
+<td>V2 at 0.7 in both, with M at clev</td>
+</tr>
+<tr>
+<td>V1+V2</td>
+<td>V1 into L, V2 into R, at unity, M in the centre</td>
+<td>V1 into L, V2 into R, at unity, with M at clev</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><code>clev</code> is <code>mix_levels().loro_clev</code>, and "0.7" is 0.7071. The decoder does not read the surround level of the stream here.</li>
+<li>The 2/0 column replaces the Lo/Ro downmix. Mono is the sum of its left and right (C.2.3.1).</li>
+<li>If the stream does not have a vocal that you select, there is no sound for it.</li>
+<li>We have no karaoke stream from a different source. The tests compare each coefficient with the tables of the annex.</li>
+</ul>
+<p><strong>The levels of the parts.</strong> <code>OutputConfig::karaoke_melody_gain</code>, <code>karaoke_vocal1_gain</code> and <code>karaoke_vocal2_gain</code> are linear gains for M, V1 and V2, only with <code>kCapable</code>. The default of 1.0 is the table, and 0.0 is off. If you increase one part, the others can become quieter, because the sum stays at a maximum of 1. A value that is not a number, or is negative, turns the part off.</p>
+<p>Hearth, the Sendspin extension (<code>karaoke_melody_db</code>, <code>karaoke_vocal1_db</code>, <code>karaoke_vocal2_db</code>) and the sinks use dB. <code>karaoke_gain_from_db()</code> converts these from <code>kKaraokeMinLevelDb</code> (-24, which is off) to <code>kKaraokeMaxLevelDb</code> (+12). Here, a value that is not a number becomes 0 dB. <code>karaoke_level_db()</code> keeps a level in this range.</p>
+<p><strong>An AC-3 core in an E-AC-3 stream (§E2.3.1.2).</strong> An AC-3 syncframe (<code>bsid</code> 8 or less) is then the independent substream 0. It has no <code>mixmdate</code>. Thus the downmix of the full programme uses its <code>cmixlev</code> and <code>surmixlev</code>, or its <code>xbsi1</code> group. <code>DecodedSubstream</code> and <code>DecodedAccessUnit</code> have the <code>bsid</code>, which tells you which levels are correct. The decoder never uses the <code>mixmdate</code> of a dependent substream.</p>
+<p><strong>The Annex E tools.</strong> The E-AC-3 decoder reads all of them, alone or together, in each layout up to 7.1.4:</p>
+<ul>
+<li>standard coupling (§E3.3) and enhanced coupling (§E3.5), with the default bands of Tables E2.12 and E2.13 and the interpolation of the angles (<code>ecplangleintrp</code>, §3.5.5.3)</li>
+<li>spectral extension (§E3.6)</li>
+<li>the adaptive hybrid transform with GAQ (§E3.4)</li>
+<li>transient pre-noise processing (§3.7).</li>
+</ul>
+<p><strong>Transient pre-noise processing.</strong> The decoder counts the position of a correction from the first new sample of block 0, which is 256 samples into the decoded frame. A correction can start 1528 samples before its transient, and the transient can be in a subsequent frame, up to 4092 samples after that position. The Dolby Encoding Engine does this at its low rates, and the decoder of Dolby uses the same position (<code>iclforge/ac3/decoder/transient_prenoise.hpp</code>).</p>
+<p>If a stream uses this tool, <code>Eac3Decoder::decode_substream</code> keeps 1536 samples:</p>
+<ul>
+<li>It returns <code>std::nullopt</code> until it has these samples, and then each frame later.</li>
+<li>At the end of the stream, call <code>Eac3Decoder::flush()</code> one time to get the remainder.</li>
+<li><code>decode_access_unit</code> waits until all the substreams of a unit are ready. It keeps those that are ready first, and thus always puts the correct ones together. <code>flush()</code> also gives these.</li>
+<li>A stream without this tool has no such delay.</li>
+</ul>
+<p><strong>Block switching</strong> (§8.2.2, §7.9). <code>DecodedFrame::blksw</code> and <code>DecodedSubstream::blksw</code> tell you which blocks used the short transform.</p>
+<p><strong>Dual mono</strong> (<code>acmod</code> 0, 1+1) is two independent programmes. The result has a second <code>dialnorm2</code> and <code>compr2</code>, and each channel uses its own DRC and dialnorm, also in the output stage. <code>DecodedAccessUnit::layout</code> is empty, and the channels are Ch1 and Ch2.</p>
+<p><strong>Delta bit allocation</strong> (§7.2.2.6) operates in the two decoders, also for the coupling channel. For the selection in the encoder, refer to <a href="../encoding-ac3/#delta-bit-allocation">Encoding AC-3</a>.</p>
+<p><strong>Dither</strong> (§7.3.4). A bin without bits is zero if <code>dithflag</code> is 0, and dither if it is 1. The bin has a <code>bap</code> of 0, or a <code>hebap</code> of 0 in a channel with the adaptive hybrid transform. In coupling, each channel gets its own dither after the decoupling. The generator continues from frame to frame, and thus the noise does not repeat.</p>
+<p><strong>The low sample rates</strong> (<code>fscod2</code>: 24, 22.05 and 16 kHz) use the bit allocation tables of the double rate (§E2.3.1.4).</p>
+<h2 id="the-object-layer">The object layer<a class="headerlink" href="#the-object-layer" title="Permanent link">&para;</a></h2>
+<p>An Atmos stream in DD+ has OAMD and JOC data in an EMDF container in a skip field. <code>Eac3Decoder</code> always reads it:</p>
+<ul>
+<li><strong><code>DecodedSubstream::object_metadata</code></strong> has the programme. It is <code>std::nullopt</code> if there is no container, or if the decoder cannot read it. This never causes an error for the frame.</li>
+<li><strong><code>object_audio</code></strong> has the audio of each object, from JOC.</li>
+<li><strong><code>object_indices</code></strong> tells you what each audio is: a position in the sequence of the metadata (bed channels, ISF, dynamic objects). <code>oba::joc_object_indices()</code> calculates it. With only dynamic objects, as from our encoder, audio <em>i</em> is <code>object_metadata-&gt;objects[i]</code>. With a bed, <code>oba::bed_labels()</code> gives the name of the speaker.</li>
+</ul>
+<p><code>forge decode &lt;in&gt; &lt;out.wav&gt; &lt;objects_dir&gt;</code> writes one WAV for each object.</p>
+<p><strong>The parsers read more than our encoder writes,</strong> because real streams have more. In OAMD:</p>
+<ul>
+<li>any number of update blocks, at any position and with any ramp</li>
+<li>the size, zones, elevation, snap, screen reference, distance, priority and gain reuse (Table 18)</li>
+<li>positions relative to the previous block, and inactive objects</li>
+<li>more than one bed, and an intermediate spatial format</li>
+<li>the <code>trim_element</code>, and the <code>extended_object_element</code> with the divergence and the extended precision positions (§5.6.1.1.8 to §5.6.1.1.14, Tables 43 to 46).</li>
+</ul>
+<p>An extended position is more accurate by up to two fifths of a step (1/62 for x and y, 1/15 for z). It is only for its own block. No stream from a different source has one. Thus we could test this only against the text.</p>
+<p>If the decoder does not know an <code>oa_element</code>, it uses <code>oa_element_size</code> to go to the next, and puts the id in <code>DecodedProgram::skipped_elements</code>.</p>
+<p>In JOC, the parser reads all five downmix configurations of Table 47 and any clip gain. For each object, it reads the number of bands, the quantizer, the sparse mode, the slope and the data points. <code>DecodedPayload::config</code> has the full configuration of the EMDF payload (§H.2.1.3). Real Dolby streams do not always follow the one form of TS 103 420 Table 56.</p>
+<p><strong>What the parsers refuse:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Refused</th>
+<th>Cause</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>oa_md_version_bits</code> other than 0</td>
+<td>§5.6.0.1 has no layout for a different version.</td>
+</tr>
+<tr>
+<td><code>intermediate_spatial_format_idx</code> 6 or 7</td>
+<td>Table 11b reserves them, and the number of objects is not known.</td>
+</tr>
+<tr>
+<td><code>joc_dmx_config_idx</code> 5 to 7</td>
+<td>Table 48 gives no number of channels.</td>
+</tr>
+<tr>
+<td><code>joc_ext_config_idx</code> other than 0</td>
+<td>Table 49 reserves all the values. §6.2.1 gives no syntax and no length.</td>
+</tr>
+<tr>
+<td><code>emdf_version</code> other than 0</td>
+<td>§H.2.2.2 describes only version 0.</td>
+</tr>
+<tr>
+<td><code>protection_length_primary</code> = <code>0b00</code></td>
+<td>Table H.2.5 reserves it, and the width is not known.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>The clip gain</strong> (<code>joc_clipgain</code>, §6.3.3.2) is <code>1 + (y/32) * 2^(x-4)</code>, which agrees with the range of 1 to 8.75 in the clause. If you copy the text from the PDF, the "-4" can be missing. TS 103 420 does not tell where to apply this gain. A test with the Dolby Reference Player on 2026-09-22 showed that it applies to the audio of the <em>objects</em>, and never to the bed:</p>
+<ul>
+<li>the bed of the player agreed with ours at a correlation of 1.0000, for each clip gain</li>
+<li>the objects agreed with the formula to about 0.03 dB, with the limiter of the player off.</li>
+</ul>
+<p><strong>The phase shift configurations.</strong> Two configurations of Table 47 have a "90 degree phase shift". The decoder reconstructs them as those without it, because §6.6.6 does not tell it to remove the shift. A DEE stream of configuration 3 (<code>testdata/object-fixture/dee_joc_514.ec3</code>) gives each object in its own channel.</p>
+<p><strong>The wide configurations.</strong> <code>kDmxConfig7X</code> needs Lb and Rb, and <code>kDmxConfig5XPlus2</code> and <code>kDmxConfig5XPlus2PhaseShift</code> need Tfl and Tfr. These channels are in a dependent substream. Thus only <code>decode_access_unit</code> reconstructs the objects, in <code>Domain::kMdctBand</code>. With <code>decode_substream</code>, <code>object_audio</code> is empty, but the metadata is there.</p>
+<h2 id="the-mirror-self-check">The mirror self-check<a class="headerlink" href="#the-mirror-self-check" title="Permanent link">&para;</a></h2>
+<p><code>iclforge/ac3/verify/mirror.hpp</code> and <code>iclforge/ac3/verify/eac3_mirror.hpp</code> compare the encoder with the decoder. The two must calculate the same number of bits for each mantissa. If they do not agree, the decoder reads at an incorrect position, and the error shows only some blocks later. The self-check compares the calculations for each block, stream and substream, and thus finds the first difference.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="c1">// The driver most callers want: a drop-in for eac3::AccessUnitEncoder that also</span>
+<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="c1">// decodes every access unit it emits and diffs the two models.</span>
+<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">verify</span><span class="o">::</span><span class="n">Eac3MirrorEncoder</span><span class="w"> </span><span class="n">encoder</span><span class="p">{</span><span class="n">config</span><span class="p">};</span>
+<a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">checked</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">encoder</span><span class="p">.</span><span class="n">encode_access_unit</span><span class="p">(</span><span class="n">channels</span><span class="p">);</span>
+<a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">checked</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="o">!</span><span class="n">checked</span><span class="o">-&gt;</span><span class="n">ok</span><span class="p">())</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">puts</span><span class="p">(</span><span class="n">encoder</span><span class="p">.</span><span class="n">last_report</span><span class="p">().</span><span class="n">c_str</span><span class="p">());</span>
+<a id="__codelineno-9-7" name="__codelineno-9-7" href="#__codelineno-9-7"></a><span class="w">    </span><span class="c1">// &quot;frame 12 substream 1 block 3 channel 1: bap[87] encoder=5 decoder=4&quot;</span>
+<a id="__codelineno-9-8" name="__codelineno-9-8" href="#__codelineno-9-8"></a><span class="p">}</span>
+</code></pre></div>
+<p><code>iclforge::ac3::verify::MirrorEncoder</code> does this for AC-3. For E-AC-3, the check also includes the bit positions of the substreams, the AHT gains, and the coordinates of coupling and spectral extension. <code>forge eac3-encode … verify</code> does it for a full file.</p>
+<ul>
+<li>The two trace pointers are null by default. The cost is then one branch for each block.</li>
+<li>A trace never changes the output of the encoder.</li>
+<li>If the decoder refuses a frame, the trace has all the data up to the error.</li>
+<li>The delay of the transient pre-noise processing has no effect here, because the decoder writes the trace when it reads the frame.</li>
+</ul>
+<h2 id="recovering-from-a-damaged-frame">Recovering from a damaged frame<a class="headerlink" href="#recovering-from-a-damaged-frame" title="Permanent link">&para;</a></h2>
+<p><code>iclforge::ac3::split_frames</code> finds the syncframes from the sync word and the size, and does not examine the CRC. Thus it finds all the frames, also if the contents of one are damaged. Decode one frame at a time, and continue after an error:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">frames</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">split_frames</span><span class="p">(</span><span class="n">stream</span><span class="p">);</span>
+<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>
+<a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">FrameDecoder</span><span class="w"> </span><span class="n">decoder</span><span class="p">;</span>
+<a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="kt">int</span><span class="w"> </span><span class="n">recovered</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a><span class="kt">int</span><span class="w"> </span><span class="n">failed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">frames</span><span class="o">-&gt;</span><span class="n">size</span><span class="p">();</span><span class="w"> </span><span class="o">++</span><span class="n">i</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-10-7" name="__codelineno-10-7" href="#__codelineno-10-7"></a><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">decoded</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">decoder</span><span class="p">.</span><span class="n">decode_frame</span><span class="p">((</span><span class="o">*</span><span class="n">frames</span><span class="p">)[</span><span class="n">i</span><span class="p">]);</span>
+<a id="__codelineno-10-8" name="__codelineno-10-8" href="#__codelineno-10-8"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">decoded</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-10-9" name="__codelineno-10-9" href="#__codelineno-10-9"></a><span class="w">        </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">message</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">describe</span><span class="p">(</span><span class="n">decoded</span><span class="p">.</span><span class="n">error</span><span class="p">());</span>
+<a id="__codelineno-10-10" name="__codelineno-10-10" href="#__codelineno-10-10"></a><span class="w">        </span><span class="n">fmt</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;frame %zu: decode failed (%.*s) - skipping</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">i</span><span class="p">,</span>
+<a id="__codelineno-10-11" name="__codelineno-10-11" href="#__codelineno-10-11"></a><span class="w">                    </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="p">(</span><span class="n">message</span><span class="p">.</span><span class="n">size</span><span class="p">()),</span><span class="w"> </span><span class="n">message</span><span class="p">.</span><span class="n">data</span><span class="p">());</span>
+<a id="__codelineno-10-12" name="__codelineno-10-12" href="#__codelineno-10-12"></a><span class="w">        </span><span class="o">++</span><span class="n">failed</span><span class="p">;</span>
+<a id="__codelineno-10-13" name="__codelineno-10-13" href="#__codelineno-10-13"></a><span class="w">        </span><span class="k">continue</span><span class="p">;</span>
+<a id="__codelineno-10-14" name="__codelineno-10-14" href="#__codelineno-10-14"></a><span class="w">    </span><span class="p">}</span>
+<a id="__codelineno-10-15" name="__codelineno-10-15" href="#__codelineno-10-15"></a><span class="w">    </span><span class="o">++</span><span class="n">recovered</span><span class="p">;</span>
+<a id="__codelineno-10-16" name="__codelineno-10-16" href="#__codelineno-10-16"></a><span class="p">}</span>
+</code></pre></div>
+<p>Full program: <a href="https://github.com/iainchesworthlabs/iclforge/blob/main/examples/decode_robustness.cpp"><code>examples/decode_robustness.cpp</code></a>. It damages one of eight frames, and shows that the other seven decode.</p>
+<h3 id="concealing-it-instead-decoderconfigconcealment">Concealing it instead: <code>DecoderConfig::concealment</code><a class="headerlink" href="#concealing-it-instead-decoderconfigconcealment" title="Permanent link">&para;</a></h3>
+<p>If you ignore a frame, there is a gap in the audio. <code>DecoderConfig::concealment</code> replaces the frame (§7.10):</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">FrameDecoder</span><span class="w"> </span><span class="n">decoder</span><span class="p">{{.</span><span class="n">concealment</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">ConcealmentPolicy</span><span class="o">::</span><span class="n">kRepeatFade</span><span class="p">}};</span>
+<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">unit</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">scanned</span><span class="o">-&gt;</span><span class="n">access_units</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">decoded</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">decoder</span><span class="p">.</span><span class="n">decode_frame</span><span class="p">(</span><span class="n">unit</span><span class="p">);</span>
+<a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">decoded</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="cm">/* only at the head of a stream - see below */</span><span class="w"> </span><span class="p">}</span>
+<a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">decoded</span><span class="o">-&gt;</span><span class="n">concealed</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-11-6" name="__codelineno-11-6" href="#__codelineno-11-6"></a><span class="w">        </span><span class="o">++</span><span class="n">concealed</span><span class="p">;</span><span class="w">  </span><span class="c1">// decoded-&gt;concealed-&gt;error says what went wrong</span>
+<a id="__codelineno-11-7" name="__codelineno-11-7" href="#__codelineno-11-7"></a><span class="w">    </span><span class="p">}</span>
+<a id="__codelineno-11-8" name="__codelineno-11-8" href="#__codelineno-11-8"></a><span class="p">}</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th><code>ConcealmentPolicy</code></th>
+<th>Function</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>kNone</code></td>
+<td>Returns the error. This is the default, because a decoder for tests must show a damaged frame.</td>
+</tr>
+<tr>
+<td><code>kRepeatFade</code></td>
+<td>Repeats the last good block. The level decreases by about 20 dB in the frame, and continues to decrease if more frames are missing.</td>
+</tr>
+<tr>
+<td><code>kMute</code></td>
+<td>Replaces the frame with silence. The end of the last good block plays, and thus there is a short fade.</td>
+</tr>
+</tbody>
+</table>
+<p>The two methods use the windows and the overlap of the codec. Thus the next good frame decodes correctly, without a click.</p>
+<p><strong>The result.</strong> A replacement frame is a <strong>correct</strong> result with <code>DecodedFrame::concealed</code>, <code>DecodedSubstream::concealed</code> or <code>DecodedAccessUnit::concealed</code>. The other fields are those of the last good frame, and <code>dynrng</code> is unity. There is no object data, because old positions would be incorrect.</p>
+<p><strong>At the start of a stream,</strong> an error stays an error, because there is no good frame yet.</p>
+<p><strong>A damaged dependent substream.</strong> The decoder then gives only the bed, and <code>ConcealmentAction::kBedOnly</code>. If the independent substream is damaged, it replaces the full unit.</p>
+<p>In <code>forge decode</code> and <code>forge monitor</code>, use <code>conceal=repeat</code> or <code>conceal=mute</code>. They show the number of replaced frames.</p>
+<p><code>split_access_units</code> finds the units for <code>Eac3Decoder::decode_access_unit</code>. If a full access unit is lost, the library cannot restore it. Your transport must do this.</p>
+<h2 id="latency-from-the-decoders-side">Latency, from the decoder's side<a class="headerlink" href="#latency-from-the-decoders-side" title="Permanent link">&para;</a></h2>
+<p><a href="../encoding-ac3/#latency">Encoding AC-3</a> has the full latency. This is the part of the decoder:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Adds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>iclforge::ac3::FrameDecoder::latency_samples()</code></td>
+<td>Always <strong>0</strong></td>
+</tr>
+<tr>
+<td><code>iclforge::ac3::Eac3Decoder::latency_samples()</code></td>
+<td><strong>0</strong>, or 1536 if the stream uses the tool of §3.7</td>
+</tr>
+</tbody>
+</table>
+<p><code>decode_frame</code> returns all the 1536 samples of a frame immediately. The 256 samples of the transform are in the latency of the encoder.</p>
+<p>For transient pre-noise processing, <code>Eac3Decoder</code> keeps 1536 samples. This is one frame of six blocks, or six frames of one block. The samples are the same and at the same position in the stream, but you get them later. Accept <code>std::nullopt</code> as no output, and call <code>flush()</code> at the end.</p>
+<p><code>latency_samples()</code> is 0 until a frame sets <code>transproce</code>. To calculate your buffers before the start, use <code>eac3::eac3_latency</code> of the encoder.</p>
+<h3 id="atmos-objects-lag-the-bed">Atmos objects lag the bed<a class="headerlink" href="#atmos-objects-lag-the-bed" title="Permanent link">&para;</a></h3>
+<p>The audio of the objects is <strong>832</strong> samples after the input, and that of the bed 256. JOC calculates the objects from the decoded bed in the QMF filterbank of TS 103 420 §7.1 (<code>iclforge/dsp/qmf.hpp</code>), which adds <code>dsp::kQmfDelay</code> (576 samples). Thus <strong>the objects and the bed are not at the same time</strong>. If you mix them, delay the bed by 576 samples.</p>
+<ul>
+<li><code>oba::AtmosEncoder::latency()</code> gives the latency of the objects, and <code>bed_latency()</code> that of the bed. <a href="https://github.com/iainchesworthlabs/iclforge/blob/main/libs/ac3/tests/decoder/test_latency.cpp"><code>libs/ac3/tests/decoder/test_latency.cpp</code></a> measures the 832 samples.</li>
+<li>With <code>kMdctBand</code>, the delay is 256 samples and not 576. Delay the bed by 256.</li>
+<li><code>iclforge::render::LayoutRenderer</code> delays the LFE, which is the only bed channel that it plays together with objects. Tell it the domain with <code>set_joc_domain()</code>. <a href="https://github.com/iainchesworthlabs/iclforge/blob/main/libs/render/tests/test_object_lfe_timing.cpp"><code>libs/render/tests/test_object_lfe_timing.cpp</code></a> measures this.</li>
+</ul>
+<h2 id="streams-with-more-than-one-programme">Streams with more than one programme<a class="headerlink" href="#streams-with-more-than-one-programme" title="Permanent link">&para;</a></h2>
+<p>A stream can have eight independent substreams (I0 to I7, §E2.3.1.2), for example for different languages. Each is a full programme, and a decoder plays one of them.</p>
+<p>The programmes come in turn, one frame at a time. <code>split_access_units(stream)</code> gives the units of all of them. If you decode these in sequence, you mix parts of different programmes. Select one:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">ids</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">programme_ids</span><span class="p">(</span><span class="n">stream</span><span class="p">);</span><span class="w">          </span><span class="c1">// e.g. {0, 1}</span>
+<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">units</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">split_access_units</span><span class="p">(</span><span class="n">stream</span><span class="p">,</span><span class="w"> </span><span class="n">ids</span><span class="o">-&gt;</span><span class="n">front</span><span class="p">());</span>
+</code></pre></div>
+<p><code>split_access_units(stream, programme)</code> gives only the units of that programme. If the result is empty, the stream does not have it, and this is not an error.</p>
+<p>The decoder can also select the programme:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">Eac3Decoder</span><span class="w"> </span><span class="n">decoder</span><span class="p">{{.</span><span class="n">programme</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">}};</span>
+<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a><span class="c1">// A unit belonging to another programme returns std::nullopt, skipped before</span>
+<a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a><span class="c1">// any decoding — no per-substream state advances for a programme you did not</span>
+<a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a><span class="c1">// ask for. (std::nullopt also means the §3.7 hold-back; both call for the</span>
+<a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a><span class="c1">// same thing from a caller: take nothing and go on to the next unit.)</span>
+</code></pre></div>
+<p>Without <code>DecoderConfig::programme</code>, the decoder decodes each unit that you give it, and <code>DecodedAccessUnit::programme</code> tells you which programme it is.</p>
+<p>For a muxer, <code>ScannedStream::programmes</code> describes each programme: the layout, the number of channels, <code>bsmod</code> and the units. <code>ScannedStream::access_units</code> has only the units of the <strong>first</strong> programme.</p>
+<h3 id="mixing-an-associated-service-iclforgeac3associatedservicemixer">Mixing an associated service: <code>iclforge::ac3::AssociatedServiceMixer</code><a class="headerlink" href="#mixing-an-associated-service-iclforgeac3associatedservicemixer" title="Permanent link">&para;</a></h3>
+<p><code>iclforge/ac3/decoder/associated_service.hpp</code> mixes a main programme with an associated service, for example an audio description or a commentary. The stream has the levels and the position (§E3.10), and the receiver does the mix. Decode each programme with its own <code>Eac3Decoder</code>, and give the two results to the mixer:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">Eac3Decoder</span><span class="w"> </span><span class="n">main_decoder</span><span class="p">{{.</span><span class="n">programme</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">}};</span>
+<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">Eac3Decoder</span><span class="w"> </span><span class="n">description_decoder</span><span class="p">{{.</span><span class="n">programme</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">}};</span>
+<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">AssociatedServiceMixer</span><span class="w"> </span><span class="n">mixer</span><span class="p">;</span><span class="w">  </span><span class="c1">// one per pair of programmes</span>
+<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a>
+<a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a><span class="c1">// For each frame period, once both programmes have produced their unit:</span>
+<a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a><span class="k">auto</span><span class="w"> </span><span class="n">main</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">main_decoder</span><span class="p">.</span><span class="n">decode_access_unit</span><span class="p">(</span><span class="n">main_unit</span><span class="p">);</span>
+<a id="__codelineno-14-7" name="__codelineno-14-7" href="#__codelineno-14-7"></a><span class="k">auto</span><span class="w"> </span><span class="n">description</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">description_decoder</span><span class="p">.</span><span class="n">decode_access_unit</span><span class="p">(</span><span class="n">description_unit</span><span class="p">);</span>
+<a id="__codelineno-14-8" name="__codelineno-14-8" href="#__codelineno-14-8"></a><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">applied</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">mixer</span><span class="p">.</span><span class="n">mix</span><span class="p">(</span><span class="o">**</span><span class="n">main</span><span class="p">,</span><span class="w"> </span><span class="o">**</span><span class="n">description</span><span class="p">);</span><span class="w">  </span><span class="c1">// the description joins the main, in place</span>
+<a id="__codelineno-14-9" name="__codelineno-14-9" href="#__codelineno-14-9"></a><span class="c1">// applied-&gt;main_gain_db, applied-&gt;associated_gain_db and applied-&gt;panmean say what was done</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Applies to</th>
+<th>Clause</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>pgmscl</code>, and <code>pgmscl2</code> for the second channel of 1+1</td>
+<td>The programme that has it</td>
+<td>§E3.10.1</td>
+</tr>
+<tr>
+<td><code>extpgmscl</code></td>
+<td>The <strong>other</strong> programme. Thus a description can decrease the level of the main programme.</td>
+<td>§E3.10.2</td>
+</tr>
+<tr>
+<td><code>extpgmlscl</code>, <code>extpgmcscl</code>, <code>extpgmrscl</code>, <code>extpgmlsscl</code>, <code>extpgmrsscl</code>, <code>extpgmlfescl</code>, <code>extpgmaux1scl</code>, <code>extpgmaux2scl</code></td>
+<td>One channel of the other programme, in addition to <code>extpgmscl</code> (in dB)</td>
+<td>§E3.10.6</td>
+</tr>
+<tr>
+<td><code>dmixscl</code></td>
+<td>The other programme if it is already a stereo downmix, and <strong>not</strong> the values for each channel</td>
+<td>§E3.10.7</td>
+</tr>
+<tr>
+<td><code>panmean</code>, <code>panmean2</code></td>
+<td>The position of a <strong>mono</strong> service, with Table E3.15 for a stereo main programme and Tables E3.16 and E3.17 for 5.1. Without it, the position is the centre.</td>
+<td>§E3.10.8</td>
+</tr>
+</tbody>
+</table>
+<p><code>meta::pgm_scale_gain()</code> and <code>meta::external_scale_gain()</code> change the codes into linear gains. A new gain changes gradually during the first block of the unit.</p>
+<p><strong>Not applied.</strong> <code>DecodedAccessUnit::mixing</code> shows these fields, but Annex E gives them no function:</p>
+<ul>
+<li><code>premixcmpsel</code>, <code>drcsrc</code> and <code>premixcmpscl</code> (§E2.3.1.21, §E3.10.3)</li>
+<li>the fields for speech enhancement (§E2.3.1.45)</li>
+<li><code>blkmixcfginfo</code>, and the reserved bits of <code>paninfo</code>.</li>
+</ul>
+<p><strong>Our own decisions,</strong> where the text has no rule:</p>
+<ul>
+<li><strong>Other layouts.</strong> For 3.0, quad or 7.1, the mixer uses the tables for 5.1. If a speaker is missing, its part goes to the nearest one. Two speakers with the same position share the power. The heights and the LFE get nothing. The function is <code>pan_weights(panmean, locations)</code>, and the power is constant.</li>
+<li><strong>A stereo or wider service</strong> does not use the pan. Each channel goes to the same channel of the main programme, or to the nearest.</li>
+<li><strong>The level.</strong> The mixer applies only these gains. The dialnorm, the DRC and the downmix come from the configuration of each decoder, and there is no limiter. <code>AssociatedServiceMixConfig</code> tells the mixer which downmix each decoder made. Decode the service as it is coded, to use its pan. <code>associated_trim_db</code> is a volume control for the listener.</li>
+</ul>
+<p>The two programmes have the same sample rate and number of blocks (§E2.3.1.2). If the units have different lengths or rates, <code>mix()</code> returns a <code>MixError</code>.</p>
+<p><strong>Tests.</strong> No program outside this project decodes two programmes together, and FFmpeg refuses such a stream. Thus our tests compare the results with a separate copy of Tables E3.15 to E3.17. They also encode, decode and mix a 5.1 programme with a mono description (<code>tests/decoder/test_associated_service*.cpp</code>). In the CLI, use <code>associated=</code> with <code>forge decode</code> and <code>forge monitor</code> (<a href="../../forge/cli/metadata-options/#programme-options-decode-qc-levels-programme">Programme options</a>).</p>
+<p><strong>Keep the units of the two decoders together.</strong> A decoder with transient pre-noise processing gives its first unit later than the other. Thus count the units that you get, and not the calls. Keep the units of one side until the other has the same unit. When the service ends, play the remaining main programme without it.</p>
+<p><code>apps/shared/media/src/associated_mix.hpp</code> does this for <code>forge</code>. It also finds a service by its name from the <code>bsmod</code>.</p>
+<h2 id="decoding-bytes-you-do-not-control">Decoding bytes you do not control<a class="headerlink" href="#decoding-bytes-you-do-not-control" title="Permanent link">&para;</a></h2>
+<p>If the stream comes from a network or a user, read the <a href="../../threat-model/">threat model</a> first. These are the main points:</p>
+<ul>
+<li><strong>Memory.</strong> <code>scan</code>, <code>split_frames</code> and <code>split_access_units</code> need the full stream, and the library has no limit for its size. Set your own limit, decode one unit at a time, or use an <code>AccessUnitAccumulator</code> with your memory.</li>
+<li><strong>One frame</strong> cannot use an unlimited quantity of memory or time, because its fields have a constant width. The decoder refuses an incorrect <code>frmsiz</code> with <code>kTruncated</code> or <code>kInvalidStream</code>.</li>
+<li><strong>After an error,</strong> there is no audio, but the data in the decoder can be different. The contents of your buffer in the <code>_into</code> functions are then not known. If you need a clean start, make a new decoder.</li>
+<li><strong>The <code>_into</code> functions</strong> examine the size of your buffers only with <code>assert</code>. A release build does no such check.</li>
+</ul>
+<h2 id="testing-a-decoder-of-your-own">Testing a decoder of your own<a class="headerlink" href="#testing-a-decoder-of-your-own" title="Permanent link">&para;</a></h2>
+<p>Each release has a <a href="../../conformance-vectors/">set of conformance vectors</a>. These are streams from this project with their source PCM, and a list of what each one tests. Use them to test your own decoder.</p>
+<hr />
+<p>Refer also to:</p>
+<ul>
+<li><a href="../encoding-ac3/">Encoding AC-3</a> and <a href="../encoding-eac3/">Encoding E-AC-3</a>, for the encoders and the full latency</li>
+<li><a href="../muxing-and-sinks/">Muxing &amp; sinks</a>, for <code>iclforge::ac3::io::scan</code> with a muxer</li>
+<li><a href="../../building/">Building</a>, for the small decoder profile.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.sections", "navigation.top", "navigation.indexes", "search.suggest", "search.highlight", "content.code.copy", "content.tabs.link", "toc.follow"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="../../javascripts/enhancements.js"></script>
+      
+        <script src="../../javascripts/hero-stats.js"></script>
+      
+    
+  </body>
+</html>

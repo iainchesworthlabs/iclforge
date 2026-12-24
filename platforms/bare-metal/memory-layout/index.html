@@ -1,0 +1,6338 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="A clean-room AC-3 / E-AC-3 / AC-4 / Dolby Atmos codec library and a TrueHD / MLP codec in C++23, the Forge CLI and GUI over them, Crucible, a desktop per-application Atmos mixer, and Hearth, the player and its network sinks">
+      
+      
+      
+        <link rel="canonical" href="https://iainchesworthlabs.github.io/iclforge/platforms/bare-metal/memory-layout/">
+      
+      
+        <link rel="prev" href="../esphome/">
+      
+      
+        <link rel="next" href="../build-profiles/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>ESP32 memory layout - ICL Forge</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=IBM+Plex+Sans:300,300i,400,400i,700,700i%7CIBM+Plex+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"IBM Plex Sans";--md-code-font:"IBM Plex Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../../stylesheets/extra.css">
+    
+      <link rel="stylesheet" href="../../../stylesheets/new.css">
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#esp32-memory-layout" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../.." title="ICL Forge" class="md-header__button md-logo" aria-label="ICL Forge" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            ICL Forge
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              ESP32 memory layout
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/iainchesworthlabs/iclforge" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    iainchesworthlabs/iclforge
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+  
+
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../quickstart/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Getting started
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../library/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Library
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../karaoke/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Karaoke
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../verification/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Validation
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../performance-quality/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Performance & quality
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../forge/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Forge
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../crucible/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Crucible
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../hearth/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Hearth
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../../" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Platforms
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../contributing/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Project
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../.." title="ICL Forge" class="md-nav__button md-logo" aria-label="ICL Forge" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    ICL Forge
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/iainchesworthlabs/iclforge" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    iainchesworthlabs/iclforge
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Getting started
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quick start
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../concepts/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Concepts
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2_2" id="__nav_2_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Concepts
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../concepts/ac3-eac3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AC-3 & E-AC-3
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../concepts/atmos-joc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Atmos & JOC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../concepts/object-signing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Object signing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../concepts/ac4/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AC-4
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../concepts/truehd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TrueHD & MLP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../building/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Building from source
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../library/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Library
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3" id="__nav_3_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Library
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../projects/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The projects of the tree
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../library/capabilities/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Capabilities
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../library/development-status/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Development status
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../library/application-coverage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Application coverage
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_6" id="__nav_3_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Using the library
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Using the library
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../library/examples/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Example programs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../library/encoding-ac3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Encoding AC-3
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../library/encoding-eac3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Encoding E-AC-3
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../library/decoding/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Decoding
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../library/spatial-and-atmos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Spatial & Atmos objects
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../library/station-broadcast/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Worked example — station broadcast
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../library/channel-plans-and-routing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Channel plans & routing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../library/metadata/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Metadata
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../library/muxing-and-sinks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Muxing & sinks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../library/file-io/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    File I/O
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../library/iab/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IAB (SMPTE ST 2098-2) reading
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../library/adm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADM / BW64 reading
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../library/adm-bridge/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADM → Atmos bridging
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../library/iamf/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IAMF reading and writing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../library/ac4/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AC-4 decoding and encoding
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../library/truehd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TrueHD and MLP decoding and encoding
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../library/quality/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Measuring quality
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../library/signing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Object signing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../library/header-map/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Header map
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../library/api-stability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API stability
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_7" id="__nav_3_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bindings
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Bindings
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../library/c-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    C API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../library/python-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Python
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../library/rust-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rust
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../karaoke/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Karaoke
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_4" id="__nav_4_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Karaoke
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../karaoke/forced-alignment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Timing with a forced aligner
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Validation
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Validation
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../verification/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How output is checked
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../threat-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Threat model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../conformance-vectors/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Conformance vectors
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Performance & quality
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Performance & quality
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../performance-quality/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../performance-trend/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Performance trend
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../truehd-comparison/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TrueHD against FFmpeg and DEE
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../quality-trend/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quality trend
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../tool-comparison-trend/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tool comparison trend
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../object-quality-trend/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Object quality trend
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../landscape/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Landscape
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../forge/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Forge
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_7" id="__nav_7_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Forge
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../forge/cli/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI reference
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_7_2" id="__nav_7_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_7_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    CLI reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../forge/cli/commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commands
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../forge/cli/metadata-options/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Options & grammars
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7_3" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../forge/gui/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GUI guide
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_7_3" id="__nav_7_3_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_7_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    GUI guide
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../forge/gui/loading-a-source/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Loading a source
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../forge/gui/format-and-channels/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Format & channels
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../forge/gui/objects-and-motion/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Objects & motion
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../forge/gui/live-session/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Live capture & session
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../forge/gui/source-assignment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multi-source & assignment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../forge/gui/karaoke/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Karaoke
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../forge/gui/projects/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Projects
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../forge/gui/coding-tools/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Coding tools
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../forge/gui/metadata/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Metadata
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../forge/gui/qc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    QC a stream
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../forge/gui/inspect-objects/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inspect objects
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../forge/gui/open-stream/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Open stream
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../forge/gui/truehd-encode/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Encode TrueHD
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../forge/gui/localisation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Localisation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../forge/gui/accessibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Keyboard & text size
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../crucible/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Crucible
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_8" id="__nav_8_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Crucible
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../crucible/install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install & first run
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../crucible/room/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The room
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../crucible/signal-path/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The signal path
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../crucible/settings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Settings
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../crucible/accessibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Keyboard & screen readers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../crucible/localisation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Languages
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../crucible/troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_9" id="__nav_8_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Design record
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Design record
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../crucible/design/promotion/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Promotion plan and record
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../windows-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The Windows demo it grew from
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../hearth/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hearth
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_9" id="__nav_9_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Hearth
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../hearth/desktop-player/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Using the desktop player
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../hearth/player/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hearth Player for Windows
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../hearth/android/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hearth for Android
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../hearth/sink-esp32-s3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    An ESP32-S3 sink
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../hearth/sink-esp32-c6/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    An ESP32-C6 sink
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../hearth/sink-esp32-p4/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    An ESP32-P4 sink
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../hearth/sink-speakers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Speaker levels and the test tone
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../hearth/sink-firmware/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sink firmware
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../hearth/sink-installer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install from the browser
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../hearth/sink-layouts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Choosing the speaker layout
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../hearth/design/player-appliance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Design record
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" checked>
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Platforms
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_10" id="__nav_10_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Platforms
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../windows/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Windows
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../linux/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Linux
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../raspberry-pi/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Raspberry Pi
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../macos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    macOS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../android/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Android (Shield demo)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_10_7" id="__nav_10_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    WebAssembly
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_10_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    WebAssembly
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../wasm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Browser support
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../wasm-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Decode demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../wasm-encode-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Encode demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10_8" checked>
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bare metal
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_10_8" id="__nav_10_8_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_10_8_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_10_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Bare metal
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cortex-m3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cortex-M3 (QEMU reference)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../esp32-s3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ESP32-S3
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../esp32-p4/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ESP32-P4
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../esp32-c3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ESP32-C3
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../esp32-c6/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ESP32-C6
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../esphome/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ESPHome
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ESP32 memory layout
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ESP32 memory layout
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#reading-the-figures" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reading the figures
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#side-by-side" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Side by side
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-flash-map" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The flash map
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#heap-floors-and-how-a-refusal-is-reported" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Heap floors, and how a refusal is reported
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#esp32-s3-n16r8" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ESP32-S3 (N16R8)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="ESP32-S3 (N16R8)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-the-s3-keeps-in-psram" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What the S3 keeps in PSRAM
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#esp32-c6-4-mb-and-16-mb" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ESP32-C6 (4 MB and 16 MB)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#esp32-p4-v1x-and-v3x-with-the-panel" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ESP32-P4 (v1.x, and v3.x with the panel)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#rules-of-thumb" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rules of thumb
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Rules of thumb">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-to-keep-out-of-internal-ram" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What to keep out of internal RAM
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#how-to-measure" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How to measure
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#traps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Traps
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-to-go-next" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where to go next
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../build-profiles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ESP32 build profiles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../board-bench/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Testing and benchmarking the boards
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../windows-driver-acx/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Windows null-sink driver
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_11" >
+        
+          
+          <label class="md-nav__link" for="__nav_11" id="__nav_11_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Project
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_11_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_11">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Project
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../security/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security policy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://github.com/iainchesworthlabs/iclforge/blob/main/CHANGELOG.md" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Release notes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../renamed/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Renamed
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../releasing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Releasing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../ci-self-hosted-runners/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Self-hosted CI runners
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../ci-lanes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CI lane partitions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../ci-agentic/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CI for many agents
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../history/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    History
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../roadmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#reading-the-figures" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reading the figures
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#side-by-side" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Side by side
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-flash-map" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The flash map
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#heap-floors-and-how-a-refusal-is-reported" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Heap floors, and how a refusal is reported
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#esp32-s3-n16r8" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ESP32-S3 (N16R8)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="ESP32-S3 (N16R8)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-the-s3-keeps-in-psram" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What the S3 keeps in PSRAM
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#esp32-c6-4-mb-and-16-mb" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ESP32-C6 (4 MB and 16 MB)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#esp32-p4-v1x-and-v3x-with-the-panel" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ESP32-P4 (v1.x, and v3.x with the panel)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#rules-of-thumb" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rules of thumb
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Rules of thumb">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-to-keep-out-of-internal-ram" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What to keep out of internal RAM
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#how-to-measure" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How to measure
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#traps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Traps
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-to-go-next" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where to go next
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="esp32-memory-layout">ESP32 memory layout<a class="headerlink" href="#esp32-memory-layout" title="Permanent link">&para;</a></h1>
+<p>This page shows how the Hearth sink firmware (<code>hearth_sink</code>) uses flash and RAM on three ESP32 boards:</p>
+<ul>
+<li>an ESP32-S3-DevKitC-1-N16R8</li>
+<li>an ESP32-C6 with 4 MB or 16 MB of flash</li>
+<li>an ESP32-P4 of chip revision v1.x, or v3.x with the lyric panel.</li>
+</ul>
+<p>It is for a developer who ports, tunes or debugs the firmware. It has the results only. The board pages (<a href="../esp32-s3/">ESP32-S3</a>, <a href="../esp32-c6/">ESP32-C6</a>, <a href="../esp32-p4/">ESP32-P4</a>) and the sink guides explain the measurements.</p>
+<h2 id="reading-the-figures">Reading the figures<a class="headerlink" href="#reading-the-figures" title="Permanent link">&para;</a></h2>
+<p>Each image is built from a <strong>profile</strong>. A profile is a locked list of <code>sdkconfig</code> fragments, the values that control the memory, and the size limits (budgets) of the image. <a href="https://github.com/iainchesworthlabs/iclforge/blob/main/firmware/hearth-sink/profiles.json"><code>profiles.json</code></a> has the five profiles, and <a href="https://github.com/iainchesworthlabs/iclforge/blob/main/firmware/hearth-sink/README.md#build-profiles">the README of the firmware</a> lists them. On this page, a value from a profile is a setting. A value with a build and a date is a measurement.</p>
+<table>
+<thead>
+<tr>
+<th>Term</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Static internal RAM</strong></td>
+<td>The <code>DIRAM</code> figure of <code>idf.py size</code>: the code in RAM, <code>.data</code> and <code>.bss</code>. It is taken before <code>app_main</code> runs</td>
+</tr>
+<tr>
+<td><strong>Internal heap</strong></td>
+<td>The remaining internal RAM, for <code>malloc</code>, task stacks, the Wi-Fi buffers and the decoder. "Free" is <code>heap_caps_get_free_size(MALLOC_CAP_INTERNAL \| MALLOC_CAP_8BIT)</code></td>
+</tr>
+<tr>
+<td><strong>Largest free block</strong></td>
+<td>The largest single allocation that the internal heap can make. A stack or a ring is one allocation, so it must fit in this block</td>
+</tr>
+<tr>
+<td><strong>PSRAM</strong></td>
+<td>External RAM behind the data cache. With <code>CONFIG_SPIRAM_USE_MALLOC</code>, <code>malloc</code> selects the memory by size. A block smaller than <code>CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL</code> goes to internal RAM first. A larger block goes to PSRAM first. If the first memory is full, <code>malloc</code> uses the other</td>
+</tr>
+<tr>
+<td><strong>Baseline</strong></td>
+<td>The record of the board tests for a profile, in <a href="https://github.com/iainchesworthlabs/iclforge/tree/main/firmware/hearth-sink/baselines"><code>firmware/hearth-sink/baselines/</code></a>. The test starts a board eight times, and then plays each stream five times. The boot figures come from the <code>budget:</code> line of the board, with Wi-Fi and the Sendspin player on. A range on this page is the range of the eight starts</td>
+</tr>
+</tbody>
+</table>
+<p>These are the baselines, with UTC dates:</p>
+<table>
+<thead>
+<tr>
+<th>Baseline</th>
+<th>Board</th>
+<th>Image</th>
+<th>Date</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>s3-n16r8</code></td>
+<td>S3a</td>
+<td><code>v0.10.0-beta.1-5587-g2a14b2b96</code></td>
+<td>2026-10-28</td>
+</tr>
+<tr>
+<td><code>c6-16mb</code></td>
+<td>C6</td>
+<td><code>v0.10.0-beta.1-4738-g357812dae</code></td>
+<td>2026-10-12</td>
+</tr>
+<tr>
+<td><code>p4-rev1</code></td>
+<td>P4a</td>
+<td><code>v0.10.0-beta.1-4723-ge3da66cb3</code></td>
+<td>2026-10-12</td>
+</tr>
+<tr>
+<td><code>p4-rev3</code></td>
+<td>P4X, with its panel</td>
+<td><code>v0.10.0-beta.1-5587-g2a14b2b96</code></td>
+<td>2026-10-28</td>
+</tr>
+</tbody>
+</table>
+<p><code>c6-4mb</code> has no test board and no baseline. The S3 profile now uses internal RAM first only for allocations below 4 KB (<code>sdkconfig.psram-4k</code>). S3 measurements from before 2026-10-28 on this page used 16 KB.</p>
+<h2 id="side-by-side">Side by side<a class="headerlink" href="#side-by-side" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>ESP32-S3 (N16R8)</th>
+<th>ESP32-C6</th>
+<th>ESP32-P4</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Profile and its release image</td>
+<td><code>s3-n16r8</code> (<code>hearth-sink-esp32s3</code>)</td>
+<td><code>c6-4mb</code> (<code>hearth-sink-esp32c6</code>); <code>c6-16mb</code> (<code>hearth-sink-esp32c6-16mb</code>)</td>
+<td><code>p4-rev1</code> (<code>hearth-sink-esp32p4-rev1</code>); <code>p4-rev3</code> (<code>hearth-sink-esp32p4-rev3</code>, with the panel)</td>
+</tr>
+<tr>
+<td>Cores and arithmetic</td>
+<td>Two Xtensa LX7 at 240 MHz with a single-precision FPU; <code>float</code></td>
+<td>One RISC-V at 160 MHz with no FPU; fixed point</td>
+<td>Two RISC-V at 360 MHz (v1.x) or 400 MHz (v3.x) with a single-precision FPU; <code>float</code></td>
+</tr>
+<tr>
+<td>Internal RAM</td>
+<td>512 KB</td>
+<td>512 KB, shared with the radio</td>
+<td>768 KB, and 32 KB of low-power SRAM that is not in the heap</td>
+</tr>
+<tr>
+<td>PSRAM</td>
+<td>8 MB, octal, 80 MHz</td>
+<td>None</td>
+<td>32 MB, hex, 200 MHz</td>
+</tr>
+<tr>
+<td>Flash</td>
+<td>16 MB, QIO</td>
+<td>4 MB or 16 MB, QIO</td>
+<td>16 MB, QIO at 80 MHz</td>
+</tr>
+<tr>
+<td>Partition table and application slots</td>
+<td><code>partitions.csv</code>, two of 4 MiB</td>
+<td><code>partitions_c6.csv</code>, two of 1.875 MiB (4 MB); <code>partitions.csv</code> (16 MB)</td>
+<td><code>partitions.csv</code>, two of 4 MiB</td>
+</tr>
+<tr>
+<td>Space for the bootloader</td>
+<td>32,768 bytes from 0x0</td>
+<td>32,768 bytes from 0x0</td>
+<td>24,576 bytes from 0x2000</td>
+</tr>
+<tr>
+<td>Where the code runs</td>
+<td>PSRAM, copied at start: 2.3 MB of the 8</td>
+<td>Flash, through the cache</td>
+<td>PSRAM, copied at start</td>
+</tr>
+<tr>
+<td>Caches</td>
+<td>Instruction 32 KB; data 64 KB in 64-byte lines</td>
+<td>16 KB for code and data, in 32-byte lines</td>
+<td>16 KB instruction cache, and a 128 KB L2 cache in 64-byte lines</td>
+</tr>
+<tr>
+<td>Wi-Fi</td>
+<td>Its code in RAM; its buffers go to PSRAM first</td>
+<td>Its code in flash</td>
+<td>On the ESP32-C6 of the board; the buffers of the SDIO link in PSRAM</td>
+</tr>
+<tr>
+<td>Static internal RAM, and its budget</td>
+<td>176,854; 185,000</td>
+<td>111,823; 117,000</td>
+<td>166,948 for <code>p4-rev3</code>; 175,000. No figure for v1.x</td>
+</tr>
+<tr>
+<td>Internal heap free at boot, with Wi-Fi and the Sendspin player</td>
+<td>75,503 to 75,743</td>
+<td>136,668 to 140,304</td>
+<td>295,671 to 312,299 for <code>p4-rev1</code>; 86,967 to 86,979 for <code>p4-rev3</code></td>
+</tr>
+<tr>
+<td>Largest free block then</td>
+<td>34,816 on each boot</td>
+<td>118,784 to 124,928</td>
+<td>208,896 to 212,992; 56,320 for <code>p4-rev3</code></td>
+</tr>
+<tr>
+<td><code>malloc</code> uses internal RAM first below</td>
+<td>4,096 bytes; 512 bytes during an AC-4 play</td>
+<td>All sizes</td>
+<td>16,384 bytes</td>
+</tr>
+<tr>
+<td>Stack of the decode task</td>
+<td>40,960 bytes in PSRAM</td>
+<td>32,768 internal for an HTTP play; 24,576 internal for a Sendspin stream</td>
+<td>40,960 internal. In <code>p4-rev3</code>, the stack for an HTTP play is in PSRAM</td>
+</tr>
+<tr>
+<td>Sendspin ring</td>
+<td>262,144 bytes in PSRAM</td>
+<td>49,152 bytes, internal</td>
+<td>262,144 bytes in PSRAM</td>
+</tr>
+<tr>
+<td>Memory limit for a play</td>
+<td>AC-4: 286,365 bytes of heap. No limit for AC-3 and E-AC-3</td>
+<td>HTTP play: 160,796 bytes of internal RAM. Sendspin: 2 coded channels. AC-4: 286,365 bytes of heap</td>
+<td>AC-4: 286,365 bytes of heap. No limit for AC-3 and E-AC-3</td>
+</tr>
+<tr>
+<td>Lowest internal heap free, AC-3 2.0 on Sendspin</td>
+<td>64,335</td>
+<td>56,104</td>
+<td>259,719</td>
+</tr>
+<tr>
+<td>Lowest internal heap free, E-AC-3 2.0 on Sendspin</td>
+<td>44,135</td>
+<td>25,836</td>
+<td>207,527</td>
+</tr>
+</tbody>
+</table>
+<p>The heap rows come from the baselines. The two last rows for the P4 are for <code>p4-rev1</code>. The static RAM row is <code>idf.py size</code> on builds of 2026-10-12 and 2026-10-13.</p>
+<h2 id="the-flash-map">The flash map<a class="headerlink" href="#the-flash-map" title="Permanent link">&para;</a></h2>
+<p>Each board has two application slots, <code>ota_0</code> and <code>ota_1</code>. The <code>otadata</code> partition selects the slot that boots. The partition table is at 0x8000, and the bootloader is below it.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>partitions.csv: 16 MB of flash (the S3, the P4, and a C6 built with sdkconfig.flash16mb)
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>name      type  offset    size                 what
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>nvs       data  0x009000  0x006000    24 KiB   the board&#39;s name, network and pairings
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>phy_init  data  0x00F000  0x001000     4 KiB
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>otadata   data  0x010000  0x002000     8 KiB   which application slot boots
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>ota_0     app   0x020000  0x400000     4 MiB   application slot; a USB flash writes this one
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>ota_1     app   0x420000  0x400000     4 MiB   application slot
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>coredump  data  0x820000  0x010000    64 KiB   a panic&#39;s core dump (the S3 image writes none)
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>audio     data  0x830000  0x040000   256 KiB   the sample stream the partition source reads
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>storage   fat   0x870000  0x040000   256 KiB   the FAT volume of the fatfs source
+<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>reserve   data  0x8B0000  0x400000     4 MiB   unused; the table ends at 0xCB0000
+<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>
+<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>partitions_c6.csv: 4 MB of flash (any C6 module)
+<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>
+<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a>nvs       data  0x009000  0x006000    24 KiB
+<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a>phy_init  data  0x00F000  0x001000     4 KiB
+<a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a>otadata   data  0x010000  0x002000     8 KiB
+<a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a>ota_0     app   0x020000  0x1E0000  1.875 MiB
+<a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a>ota_1     app   0x200000  0x1E0000  1.875 MiB
+<a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a>coredump  data  0x3E0000  0x010000    64 KiB   the table ends at 0x3F0000; no audio, no storage
+</code></pre></div>
+<p>The two files are <a href="https://github.com/iainchesworthlabs/iclforge/blob/main/firmware/hearth-sink/partitions.csv"><code>partitions.csv</code></a> and <a href="https://github.com/iainchesworthlabs/iclforge/blob/main/firmware/hearth-sink/partitions_c6.csv"><code>partitions_c6.csv</code></a>.</p>
+<ul>
+<li><strong>An update over the network</strong> writes the slot that is not in use, and the new image boots on trial. If the board resets before the image accepts itself, the other slot boots again (<code>CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE</code>). <a href="../../../hearth/sink-firmware/#what-the-board-does-during-an-update">Sink firmware</a> has the sequence.</li>
+<li><strong>A USB flash</strong> writes the bootloader, the partition table, an empty <code>otadata</code>, the application (into <code>ota_0</code>), <code>audio</code> and <code>storage</code>. An empty <code>otadata</code> boots <code>ota_0</code>, and nothing is on trial.</li>
+<li><strong>Nothing writes <code>nvs</code>.</strong> It is at 0x9000 in the two tables. Thus a board keeps its name, its network and its pairings.</li>
+<li><strong>The partition table, the flash size, the flash mode and the bootloader</strong> change only over USB. The flash mode (DIO or QIO) belongs to the bootloader.</li>
+</ul>
+<h2 id="heap-floors-and-how-a-refusal-is-reported">Heap floors, and how a refusal is reported<a class="headerlink" href="#heap-floors-and-how-a-refusal-is-reported" title="Permanent link">&para;</a></h2>
+<p>A decoder that cannot allocate memory calls <code>abort()</code>, which starts the board again and ends its Sendspin session. The floors refuse a play before that. Each floor is the minimum for the smallest stream, and a wider stream needs more.</p>
+<p><strong>The boot budget line.</strong> When the network and the Sendspin player are on, the board prints <code>budget: when=boot net=1 internal_free=... largest=... ask_ring=... ask_decode_stack=... ask_fetch_stack=... ask_total=... ask_biggest=... headroom=... floor=... verdict=...</code>. The <code>ask</code> values are the ring and the stacks that an HTTP play takes from internal RAM. <code>headroom</code> is the largest free block minus the largest <code>ask</code>. These are the values of <code>verdict</code>:</p>
+<table>
+<thead>
+<tr>
+<th><code>verdict</code></th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ok</code></td>
+<td>There is sufficient memory</td>
+</tr>
+<tr>
+<td><code>short-block</code></td>
+<td>No free block holds the largest <code>ask</code></td>
+</tr>
+<tr>
+<td><code>short-total</code></td>
+<td>The total free memory is too small</td>
+</tr>
+<tr>
+<td><code>below-floor</code></td>
+<td>The floor for an HTTP play refuses the play</td>
+</tr>
+</tbody>
+</table>
+<p><strong>The HTTP play floor</strong> is <code>CONFIG_ICLFORGE_EXAMPLE_PLAY_MIN_FREE_BYTES</code>: 160,796 in the two C6 profiles, and 0 in the others. A <code>POST /play</code> with less free internal RAM fails immediately. <code>GET /status</code> shows <code>"failed": true</code> and <code>"why": "memory"</code>, with the free bytes in <code>error</code>. The console shows <code>player: a play here needs 160796 bytes of internal RAM free and N are: refused (CONFIG_ICLFORGE_EXAMPLE_PLAY_MIN_FREE_BYTES)</code>. This floor has no effect on a Sendspin stream.</p>
+<p><strong>The AC-4 floor</strong> is 286,365 bytes of heap, with PSRAM. This is the smallest peak of all the AC-4 test streams. Below it, an HTTP play fails with <code>"why": "memory"</code> and <code>player: AC-4 needs at least 286365 bytes of heap and N are free: refused</code>. For a Sendspin stream, the same line starts with <code>burst player:</code>. In practice, only a part with no PSRAM is below this floor.</p>
+<p><strong>Coded channels on Sendspin</strong> (<code>CONFIG_ICLFORGE_EXAMPLE_SENDSPIN_MAX_CODED_CHANNELS</code>): 2 on the C6. The player refuses a wider syncframe before it makes a decoder. The console shows <code>burst player: refusing a 6-channel syncframe: more than the 2 this part decodes in this build</code> one time for each stream. Each refused chunk counts as invalid.</p>
+<p><strong>A lyric document</strong> needs free internal RAM of three times its size and 8,192 bytes. If PSRAM has no space, it needs twelve times its size. If not, the console shows <code>sendspin: lyrics not taken: N bytes of internal heap free, M needed</code>, and the stream plays without lyrics.</p>
+<p><strong>An allocation that fails</strong> prints <code>heap: &lt;function&gt; could not allocate N bytes (caps 0x...); internal free X, largest Y</code> before the abort. <code>tools/checks/check_esp_console.py</code> refuses a console record with this line.</p>
+<p>CI runs the S3 under QEMU. The set of streams and the Sendspin configuration must keep 20,480 bytes of internal RAM free, and the decode lane configuration must keep 12,288 (<a href="../esp32-s3/#hearth-sink">ESP32-S3</a>).</p>
+<h2 id="esp32-s3-n16r8">ESP32-S3 (N16R8)<a class="headerlink" href="#esp32-s3-n16r8" title="Permanent link">&para;</a></h2>
+<p>The ESP32-S3-DevKitC-1-N16R8 has 16 MB of flash and 8 MB of octal PSRAM. Internal RAM is the limit of this board. Wi-Fi, lwIP, two HTTP servers, mDNS, the Sendspin session and the decoder share it.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Figure</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Flash</td>
+<td>16 MB in QIO mode (<code>sdkconfig.s3-fast</code>), with 4 MiB slots. Budgets: application 2,750,000 bytes, bootloader 32,768. QIO saves 8 % to 15 % of an AC-4 frame, and 11 % to 19 % of an AC-3 or E-AC-3 frame</td>
+<td><code>profiles.json</code>; <code>hearth-eb2c64</code>, 2026-10-10 (<a href="../esp32-s3/#playback-speed">Playback speed</a>)</td>
+</tr>
+<tr>
+<td>Internal RAM</td>
+<td>524,288 bytes. The instruction bus alone uses 32,768 at 0x40370000: 16 KB of instruction cache and 16 KB of IRAM. The other 491,520 are for data, minus the data cache</td>
+<td><a href="../esp32-s3/#memory">Memory</a></td>
+</tr>
+<tr>
+<td>Caches</td>
+<td>Instruction 32 KB (<code>sdkconfig.psram</code>), which is 16 KB above the minimum. Data 64 KB in 64-byte lines (<code>sdkconfig.s3-fast</code>, <code>sdkconfig.s3-dcache</code>), which takes 32 KB more of the heap than a 32 KB cache. An AC-4 play then starts with 62 KB free, not 95</td>
+<td><code>hearth-eb2c64</code>, 2026-10-11 (<a href="../esp32-s3/#playback-speed">Playback speed</a>)</td>
+</tr>
+<tr>
+<td>Code and constants</td>
+<td>In PSRAM (<code>CONFIG_SPIRAM_FETCH_INSTRUCTIONS</code>, <code>CONFIG_SPIRAM_RODATA</code>): 2.3 MB of the 8 MB. The three settings use about 1 KB of internal RAM</td>
+<td><code>sdkconfig.s3-fast</code></td>
+</tr>
+<tr>
+<td>Static internal RAM</td>
+<td>176,854 bytes, budget 185,000. The default configuration with no network has 88,563, with 46,232 of <code>.bss</code></td>
+<td><code>idf.py size</code>, 2026-10-12; <a href="https://github.com/iainchesworthlabs/iclforge/blob/main/firmware/hearth-sink/README.md#what-it-costs">the cost table in the README</a></td>
+</tr>
+<tr>
+<td>Heap with no network</td>
+<td>304,680 bytes free, largest block 241,664, in the footprint probe (16 KB instruction cache, 32 KB data cache). A board had 316,196 free on 2026-09-11</td>
+<td>QEMU, 2026-09-29 (<a href="../esp32-s3/#memory">Memory</a>, <a href="../esp32-s3/#contiguity">Contiguity</a>)</td>
+</tr>
+<tr>
+<td>Heap at boot, with Wi-Fi and the Sendspin player</td>
+<td>75,503 to 75,743 bytes free</td>
+<td>Baseline <code>s3-n16r8</code></td>
+</tr>
+<tr>
+<td>Largest free block, with Wi-Fi</td>
+<td>34,816 bytes, or 31,744 in the images of 2026-10-12. Thus a decode stack of 40,960 bytes cannot be in internal RAM. <code>POST /play</code> then fails with <code>could not allocate ... bytes</code></td>
+<td>Baseline; the failure on two boards, 2026-10-12</td>
+</tr>
+<tr>
+<td>In PSRAM</td>
+<td>The items in <a href="#what-the-s3-keeps-in-psram">the list below</a></td>
+<td><code>profiles.json</code></td>
+</tr>
+<tr>
+<td>The 512-byte rule</td>
+<td>During an AC-4 play, <code>malloc</code> uses internal RAM first only below <code>CONFIG_ICLFORGE_AC4_INTERNAL_BELOW</code>, 512 bytes on this part. The player sets 4,096 again after the play. The decoder then keeps 3 to 14 KB in internal RAM, and 0.42 to 1.83 MB in PSRAM. A limit of 4,096 saved 1 % to 2 % of a frame, but used 23 to 42 KB more internal RAM. A limit of 8,192 or more left only 0.4 to 5 KB</td>
+<td><a href="../esp32-s3/#where-its-memory-goes">Where its memory goes</a>; <code>hearth-eb2c64</code>, 2026-10-10 (<a href="../esp32-s3/#the-512-byte-limit-stays">The 512-byte limit stays</a>)</td>
+</tr>
+<tr>
+<td>In internal RAM</td>
+<td>The I2S queue: 12 descriptors of 256 frames, 24 KB for 2.0 in 32-bit slots. Allocations below the limit. Interrupt handlers, and code that runs with the flash cache off</td>
+<td><a href="../esp32-s3/#what-stays-in-internal-ram-and-why">What stays in internal RAM, and why</a></td>
+</tr>
+<tr>
+<td>Core dump</td>
+<td>None (<code>CONFIG_ESP_COREDUMP_ENABLE_TO_NONE</code>). It needs 4,016 bytes of internal RAM</td>
+<td><code>idf.py size</code>, 2026-09-25</td>
+</tr>
+<tr>
+<td>Floors</td>
+<td>No HTTP play floor. PSRAM is sufficient for the AC-4 floor. The only internal <code>ask</code> is the 8,192-byte fetch stack, so <code>headroom</code> is 26,624 and <code>verdict</code> is <code>ok</code></td>
+<td>Baseline</td>
+</tr>
+</tbody>
+</table>
+<p>This is the memory for each codec. The Sendspin figures for AC-3 and E-AC-3 come from an image with the older 16 KB limit:</p>
+<table>
+<thead>
+<tr>
+<th>Stream</th>
+<th>Decoder peak</th>
+<th>During a play</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AC-3 5.1</td>
+<td>56,597 bytes</td>
+<td>Sendspin: 21 to 79 KB of internal heap free at the lowest</td>
+<td>Peak: a P4 board, 2026-09-23 (<a href="../esp32-p4/#what-the-part-carries">What the part carries</a>). Sendspin: S3b, <code>ce0e099db</code>, 2026-10-12 (<a href="../esp32-s3/#ac-3-and-e-ac-3-in-the-hearth-player">AC-3 and E-AC-3 in the Hearth player</a>)</td>
+</tr>
+<tr>
+<td>E-AC-3 5.1</td>
+<td>102,342 bytes with AHT, spectral extension and coupling; 129,657 with enhanced coupling</td>
+<td>Sendspin: 0.8 to 14 KB free</td>
+<td>The same</td>
+</tr>
+<tr>
+<td>E-AC-3 7.1.4</td>
+<td>167,386 bytes as coded, 173,794 folded to stereo, 195,025 with objects on 7.1.4</td>
+<td>Sendspin: 23 to 1,100 bytes free</td>
+<td>Peak: QEMU, 2026-09-29. Sendspin: the same</td>
+</tr>
+<tr>
+<td>AC-4 2.0</td>
+<td>286,365 to 418,110 bytes</td>
+<td>HTTP: 0.40 to 0.43 MB of PSRAM, and 77 to 80 KB of internal RAM free. With the 64 KB cache, 31 to 49 KB free for all layouts. Sendspin: 47 to 74 KB free (2026-10-29)</td>
+<td><a href="../esp32-s3/#where-its-memory-goes">Where its memory goes</a>, <a href="../esp32-s3/#on-the-board">On the board</a>, <a href="../esp32-s3/#ac-4-from-a-server">AC-4 from a server</a></td>
+</tr>
+<tr>
+<td>AC-4 5.1</td>
+<td>696,375 to 859,616 bytes</td>
+<td>HTTP to 5.1: 0.78 to 1.06 MB of PSRAM, and 72 to 78 KB free. The decode stack used 32,560 bytes in A-CPL mode 3. On Sendspin, the image reports 2 channels, and the server sends PCM</td>
+<td>The same</td>
+</tr>
+<tr>
+<td>AC-4 5.1.4</td>
+<td>1,494,319 bytes</td>
+<td>HTTP to 5.1.4: 1.71 to 1.82 MB of PSRAM, and 62 to 75 KB free. It fits, but the decode takes more than two times real time</td>
+<td>The same; <a href="../esp32-s3/#playback-speed">Playback speed</a></td>
+</tr>
+<tr>
+<td>TrueHD 5.1</td>
+<td>188,740 bytes of internal heap</td>
+<td>Probe only: 88,064 bytes free with its own settings, and 32,952 with the memory settings of the sink. This probe had no Wi-Fi, no I2S and no player</td>
+<td><code>firmware/truehd-probe</code> on a board (<a href="../esp32-s3/#truehd">TrueHD</a>)</td>
+</tr>
+</tbody>
+</table>
+<p>With the 16 KB limit, the AC-3 and E-AC-3 decoders and the network filled the internal RAM. An E-AC-3 stream left only 247 to 543 bytes free, and an allocation that fails starts the board again. For this reason, the limit is now 4 KB. In the baseline, an E-AC-3 2.0 stream leaves 44,135 bytes free. The decode of an E-AC-3 stream takes about 14 % longer (<code>sdkconfig.psram-4k</code>).</p>
+<p>A new internal allocation in the player is thus a risk. <a href="../../../hearth/sink-esp32-s3/#memory">The sink guide</a> shows the console messages.</p>
+<h3 id="what-the-s3-keeps-in-psram">What the S3 keeps in PSRAM<a class="headerlink" href="#what-the-s3-keeps-in-psram" title="Permanent link">&para;</a></h3>
+<ul>
+<li>The code and the constants.</li>
+<li>The two rings: 32,768 bytes for an HTTP play, and 262,144 for Sendspin.</li>
+<li>The stack of the decode task: 32,768 bytes, or 40,960 with AC-4. This saves 28 KB of internal RAM. A 2.0 A-SPX frame takes 4 % to 5 % longer (<a href="../esp32-s3/#the-decode-stack-goes-in-psram">The decode stack goes in PSRAM</a>).</li>
+<li>The stack of the decode lane (16,384 bytes), and its working memory for enhanced coupling (23 KB).</li>
+<li>With AC-4, the stack of the worker on the second core (32,768 bytes).</li>
+<li>Allocations of 4 KB or more.</li>
+<li>The buffers of Wi-Fi and lwIP, which go to PSRAM first.</li>
+<li>The last 16 KiB of the console.</li>
+<li>A lyric document with a maximum of 2,048 bytes of text.</li>
+</ul>
+<h2 id="esp32-c6-4-mb-and-16-mb">ESP32-C6 (4 MB and 16 MB)<a class="headerlink" href="#esp32-c6-4-mb-and-16-mb" title="Permanent link">&para;</a></h2>
+<p>This part has one core, no FPU and no PSRAM. The code runs from flash. The buffers of the player, the Wi-Fi buffers and the decoder share the 512 KB. Only the partition table is different between the two images. Memory is the limit, and the sink plays AC-3 and E-AC-3 with a maximum of two coded channels (<a href="../../../hearth/sink-esp32-c6/">An ESP32-C6 sink</a>).</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Figure</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Flash</td>
+<td>QIO mode (<code>sdkconfig.c6</code>). <code>c6-4mb</code> has 1.875 MiB slots, and an application budget of 1,966,080 bytes, which is the slot. <code>c6-16mb</code> has 4 MiB slots (<code>sdkconfig.flash16mb</code>), and a budget of 2,000,000. The bootloader budget is 32,768. QIO keeps about 8 % of the part idle, and DIO keeps 1 %</td>
+<td><code>profiles.json</code>; AC-3 2.0 on Wi-Fi, 2026-09-17</td>
+</tr>
+<tr>
+<td>Cache</td>
+<td>16 KB for code and data, in 32-byte lines. For this reason, the tables of the fixed-point transform are in <code>.data</code>. As constants in flash, they made a burst 1.5 % of the part slower</td>
+<td>The C6 board, <code>c6-16mb</code> (<a href="https://github.com/iainchesworthlabs/iclforge/pull/1511">#1511</a>, 2026-10-13)</td>
+</tr>
+<tr>
+<td>Wi-Fi code</td>
+<td>In flash. <code>CONFIG_ESP_WIFI_IRAM_OPT</code>, <code>_EXTRA_IRAM_OPT</code>, <code>_RX_IRAM_OPT</code>, <code>_SLP_IRAM_OPT</code> and <code>CONFIG_ESP_PHY_IRAM_OPT</code> are off (<code>sdkconfig.sendspin-c6</code>)</td>
+<td>The probe, 2026-09-15 (<a href="../esp32-c6/#wifis-code-kept-in-flash">WiFi's code kept in flash</a>)</td>
+</tr>
+<tr>
+<td>Static internal RAM</td>
+<td>111,823 bytes for the two images, budget 117,000: <code>.bss</code> 43,664, <code>.data</code> 21,655, and code in RAM</td>
+<td><code>idf.py size</code>, 2026-10-12 and 2026-10-13 (<a href="https://github.com/iainchesworthlabs/iclforge/pull/1474">#1474</a>, <a href="https://github.com/iainchesworthlabs/iclforge/pull/1511">#1511</a>)</td>
+</tr>
+<tr>
+<td>Heap with no network</td>
+<td>383,416 bytes free, largest block 352,256, in the footprint probe</td>
+<td>A board, 2026-09-15 (<a href="../esp32-c6/#memory">Memory</a>)</td>
+</tr>
+<tr>
+<td>Heap at boot, with Wi-Fi and the Sendspin player</td>
+<td>136,668 to 140,304 bytes free, largest block 118,784 to 124,928</td>
+<td>Baseline <code>c6-16mb</code></td>
+</tr>
+<tr>
+<td>Memory for a Sendspin stream</td>
+<td>A ring of 49,152 bytes, a decode stack of 24,576, and chunks of 4,096 bytes maximum. No delay lines and no lyric document. With a 64 KB ring, the largest block was 1,824 bytes, and a Wi-Fi receive buffer needs 1,848</td>
+<td><code>sdkconfig.sendspin-c6</code>, 2026-09-17 to 2026-09-20</td>
+</tr>
+<tr>
+<td>Memory for an HTTP play</td>
+<td>134,008 bytes: the ring (32,768), the decode stack (32,768), the fetch stack (8,192), the I2S queue (12,672) and the smallest decoder (47,608, AC-3 1/0)</td>
+<td><code>sdkconfig.sendspin-c6</code></td>
+</tr>
+<tr>
+<td>I2S queue</td>
+<td>12 descriptors of 256 frames in 16-bit slots: 12,288 bytes for 2.0, with 384 of descriptors. Eight TDM slots need 49 KB</td>
+<td><code>sdkconfig.sendspin-c6</code></td>
+</tr>
+<tr>
+<td>Core dump and log</td>
+<td>A core dump is on, and uses 1,140 bytes of static RAM. <code>GET /log</code> keeps the last 2 KiB of the console</td>
+<td><code>idf.py size</code>, 2026-09-25</td>
+</tr>
+<tr>
+<td>Opus</td>
+<td>27,060 bytes of decoder state, and about 16.4 KB of the 24 KB decode stack</td>
+<td><a href="../esp32-c6/#opus-from-a-server">Opus from a server</a></td>
+</tr>
+<tr>
+<td>Floors</td>
+<td>An HTTP play needs 160,796 bytes of free internal RAM: the 134,008 above, and 26,788 for the network. The board has less at boot, so it refuses each HTTP play, and the boot line shows <code>verdict=below-floor</code>. It also refuses a Sendspin stream with more than 2 coded channels. An image with the AC-4 decoder refuses an AC-4 play below 286,365 bytes</td>
+<td>Baseline <code>c6-16mb</code></td>
+</tr>
+</tbody>
+</table>
+<p>This is the memory for each codec, in the fixed-point tier:</p>
+<table>
+<thead>
+<tr>
+<th>Stream</th>
+<th>Decoder peak</th>
+<th>In the sink</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AC-3 2.0</td>
+<td>49,328 bytes</td>
+<td>56,104 bytes free at the lowest on Sendspin</td>
+<td>Probe, 2026-09-15; baseline <code>c6-16mb</code></td>
+</tr>
+<tr>
+<td>E-AC-3 2.0</td>
+<td>108,094 bytes. A 2.0 stream with coupling now uses 24,576 less (<a href="https://github.com/iainchesworthlabs/iclforge/pull/1494">#1494</a>)</td>
+<td>25,836 bytes free on Sendspin</td>
+<td>The same</td>
+</tr>
+<tr>
+<td>AC-3 5.1 and E-AC-3 5.1</td>
+<td>56,685 and 164,066 bytes. E-AC-3 now uses 109,806</td>
+<td>Refused. The two streams fit in the probe with Wi-Fi. In the sink, each stopped in about 12 seconds, because an allocation failed. There is no recorded new run with the smaller decoder</td>
+<td>Probe, 2026-09-15 (<a href="../esp32-c6/#memory">Memory</a>). Sink, 2026-09-22 (<a href="../../../hearth/sink-esp32-c6/">An ESP32-C6 sink</a>)</td>
+</tr>
+<tr>
+<td>E-AC-3 7.1.4</td>
+<td>227,662 bytes. The CI probe now has 174,850</td>
+<td>Refused</td>
+<td>2026-09-15 (<a href="../esp32-c6/">ESP32-C6</a>)</td>
+</tr>
+<tr>
+<td>AC-4</td>
+<td>286,365 to 426,918 bytes for 2.0, 704,311 to 868,424 for 5.1, 1,502,903 for 5.1.4</td>
+<td>Refused: a play starts with 117,328 bytes free. Hearth sends PCM</td>
+<td>Cortex-M3 leg, 2026-10-03. <code>hearth-db4c40</code>, 2026-10-10 (<a href="../esp32-c6/#ac-4">AC-4</a>)</td>
+</tr>
+</tbody>
+</table>
+<p>On this board, each byte of static RAM is a byte less of heap. <a href="https://github.com/iainchesworthlabs/iclforge/pull/1474">#1474</a> removed 27,776 bytes of static tables. A stereo stream does not use their coding tools. They were for enhanced coupling (10,240 and 5,536), transient pre-noise (3,072) and the MDCT of the object decoder (8,928).</p>
+<h2 id="esp32-p4-v1x-and-v3x-with-the-panel">ESP32-P4 (v1.x, and v3.x with the panel)<a class="headerlink" href="#esp32-p4-v1x-and-v3x-with-the-panel" title="Permanent link">&para;</a></h2>
+<p>The P4 has the most internal RAM and 32 MB of PSRAM, but no radio. Wi-Fi comes from the ESP32-C6 on the board, through SDIO. The two chip generations need two images, and each image refuses the other chip (<a href="../../../hearth/sink-esp32-p4/#two-chips-two-images">An ESP32-P4 sink</a>). Unless the table says different, the measurements come from a DFRobot FireBeetle 2 with chip revision v1.3.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Figure</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Chip revision</td>
+<td><code>p4-rev1</code>: v1.0 to v1.99, 360 MHz. <code>p4-rev3</code>: v3.1 to v3.99, 400 MHz, with the lyric panel</td>
+<td><code>profiles.json</code> (<a href="../esp32-p4/#the-chip-revision-and-what-it-blocks">The chip revision</a>)</td>
+</tr>
+<tr>
+<td>Flash</td>
+<td>16 MB in QIO mode at 80 MHz (<code>sdkconfig.p4</code>), with 4 MiB slots. The application budget is 3,400,000 bytes for <code>p4-rev1</code> and 3,950,000 for <code>p4-rev3</code>, which has 473 KB of fonts. QIO saves 14 % to 25 % of an AC-4 frame, and 4 % to 8 % of an AC-3 or E-AC-3 frame</td>
+<td>2026-10-02 (<a href="../esp32-p4/#flash-mode">Flash mode</a>)</td>
+</tr>
+<tr>
+<td>Bootloader</td>
+<td>It must fit in 24,576 bytes, from 0x2000 to the partition table. For v1.x, it has 24,368 with the Info log level and QIO. For v3.x, it has 25,152 with Info, which is too large. <code>p4-rev3</code> thus uses the Warn level, with 22,448</td>
+<td><code>sdkconfig.p4</code>; <code>sdkconfig.p4-rev3</code>, 2026-10-12</td>
+</tr>
+<tr>
+<td>Internal RAM</td>
+<td>768 KB. The footprint probe, with no network and no PSRAM, had 514,820 bytes free at boot, and a largest block of 385,024</td>
+<td>A board, 2026-09-23 (<a href="../esp32-p4/#memory">Memory</a>)</td>
+</tr>
+<tr>
+<td>Low-power SRAM</td>
+<td>32 KB at 0x50108000, with no cache: 174 to 195 cycles for each access, against 6 to 7 for the main RAM. <code>CONFIG_ESP_SYSTEM_ALLOW_RTC_FAST_MEM_AS_HEAP=n</code> keeps it out of the heap. With it in the heap, the 29.97 fps converter took 93.8 ms for a frame, not 12.0. The 8 KB of tightly coupled memory at 0x30100000 is in the heap, and has no measurement</td>
+<td>2026-10-01 and 2026-10-02 (<a href="../esp32-p4/#the-low-power-sram">The low-power SRAM</a>)</td>
+</tr>
+<tr>
+<td>Caches</td>
+<td>A 16 KB instruction cache, and a 128 KB L2 cache in 64-byte lines. The firmware runs from PSRAM (<code>CONFIG_SPIRAM_XIP_FROM_PSRAM</code>): 1.4 MB of code and 0.8 MB of constants with AC-4. This saves 14 % to 36 % of the time of a frame on one core, and uses no internal RAM</td>
+<td>2026-10-11 (<a href="../esp32-p4/#the-firmware-in-psram-and-the-second-core">The firmware in PSRAM and the second core</a>)</td>
+</tr>
+<tr>
+<td>Static internal RAM</td>
+<td>166,948 bytes for <code>p4-rev3</code>, budget 175,000. The v1.x profile has no budget and no recorded figure</td>
+<td><code>idf.py size</code>, 2026-10-12</td>
+</tr>
+<tr>
+<td>Heap at boot, with Wi-Fi and the Sendspin player</td>
+<td><code>p4-rev1</code>: 295,671 to 312,299 free, largest 208,896 to 212,992. <code>p4-rev3</code>: 86,967 to 86,979 free, largest 56,320</td>
+<td>Baselines <code>p4-rev1</code> and <code>p4-rev3</code></td>
+</tr>
+<tr>
+<td>In PSRAM</td>
+<td>The firmware, and allocations of 16 KB or more. The two rings (32,768 and 262,144 bytes), the stack of the decode lane (16,384), and the last 16 KiB of the console. The buffers of the SDIO link, about 31 blocks of 1,536 bytes (<code>CONFIG_ESP_HOSTED_MEMPOOL_PREFER_SPIRAM</code>). A lyric document with a maximum of 16,384 bytes of text</td>
+<td><code>profiles.json</code>, <code>sdkconfig.p4</code></td>
+</tr>
+<tr>
+<td>In internal RAM</td>
+<td>The stack of the decode task: 40,960 bytes, and the AC-4 decoder uses 19 to 30 KB. In <code>p4-rev3</code>, the stack for an HTTP play is in PSRAM. With AC-4, the stack of the worker on the second core for an HTTP play: 24,576 bytes. A core dump uses 3,652 bytes of static RAM</td>
+<td>2026-10-02 (<a href="../esp32-p4/#what-the-decoder-holds">What the decoder holds</a>); <code>firmware/esp-idf/iclforge/src/player.cpp</code></td>
+</tr>
+<tr>
+<td>I2S queue</td>
+<td>In internal RAM: 12 descriptors of 256 frames, 24 KB for 2.0, or 196 KB for a TDM frame of sixteen slots</td>
+<td><code>profiles.json</code></td>
+</tr>
+<tr>
+<td>Allocation policy</td>
+<td>The policy of ESP-IDF: internal RAM first below 16,384 bytes, and <code>CONFIG_ICLFORGE_AC4_INTERNAL_BELOW</code> is also 16,384. A limit of 512 bytes left 281 to 298 KB of internal RAM free, but a frame took 1.08 to 1.24 times as long</td>
+<td>2026-10-02 (<a href="../esp32-p4/#allocation-policy">Allocation policy</a>)</td>
+</tr>
+<tr>
+<td>Panel (<code>p4-rev3</code>)</td>
+<td>All in PSRAM. The frame buffer has 1,228,800 bytes (1024 by 600 at 16 bits), and the two render buffers have 81,920 each. The LVGL heap has the glyph caches, with about 100 KB maximum for each of four faces. The stack of the screen task has 16,384 bytes</td>
+<td><code>sdkconfig.panel</code>; a v1.3 board with no panel (<a href="../../../hearth/sink-esp32-p4/#memory-and-time">Memory and time</a>)</td>
+</tr>
+<tr>
+<td>Floors</td>
+<td>No HTTP play floor. PSRAM is sufficient for the AC-4 floor. On Sendspin, the AC-4 image reports 6 channels, so it refuses a 5.1.4 stream, and the server sends PCM. For an E-AC-3 stream with more than 12 objects, the board plays the bed</td>
+<td>Board 1, 2026-10-12 (<a href="../esp32-p4/#ac-4-from-a-server">AC-4 from a server</a>)</td>
+</tr>
+</tbody>
+</table>
+<p>This is the memory for each codec:</p>
+<table>
+<thead>
+<tr>
+<th>Stream</th>
+<th>Decoder peak</th>
+<th>Internal RAM free at the lowest</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AC-3 5.1</td>
+<td>56,597 bytes</td>
+<td>259,719 bytes for AC-3 2.0 on Sendspin</td>
+<td>Probe, 2026-09-23 (<a href="../esp32-p4/#what-the-part-carries">What the part carries</a>); baseline <code>p4-rev1</code></td>
+</tr>
+<tr>
+<td>E-AC-3 5.1</td>
+<td>102,342 bytes</td>
+<td>Sendspin: 207,527 bytes for 2.0, and 211 to 218 KB for 5.1 on the AC-4 image</td>
+<td>The same; board 1, 2026-10-12</td>
+</tr>
+<tr>
+<td>E-AC-3 7.1.4</td>
+<td>167,386 bytes as coded. The eleven files of the stream set have 80,922 to 256,584</td>
+<td>Sendspin: 108 KB or more</td>
+<td>Probe, 2026-09-23 (<a href="../esp32-p4/#stream-set">Stream set</a>); board 1, <code>ce0e099db</code>, 2026-10-12 (<a href="../esp32-p4/#ac-3-and-e-ac-3-in-the-hearth-player">AC-3 and E-AC-3 in the Hearth player</a>)</td>
+</tr>
+<tr>
+<td>AC-4 2.0</td>
+<td>HTTP: 0.58 to 0.63 MB of internal RAM and PSRAM</td>
+<td>HTTP: 4 KB. Sendspin: 14 to 28 KB, or 2.9 KB with the frame-rate converter</td>
+<td>Board 2, 2026-10-02 (<a href="../esp32-p4/#decode-time-and-memory">Decode time and memory</a>); board 1, 2026-10-12 (<a href="../esp32-p4/#ac-4-from-a-server">AC-4 from a server</a>)</td>
+</tr>
+<tr>
+<td>AC-4 5.1</td>
+<td>HTTP to 5.1: 1.06 to 1.36 MB</td>
+<td>HTTP: 2 to 8 KB. Sendspin: 3.9 to 31 KB</td>
+<td>The same</td>
+</tr>
+<tr>
+<td>AC-4 5.1.4</td>
+<td>HTTP to 5.1.4: 2.06 to 2.18 MB</td>
+<td>HTTP: 1 KB. Refused on Sendspin</td>
+<td>The same</td>
+</tr>
+</tbody>
+</table>
+<p>An AC-4 play fills the internal RAM of this board. The blocks of 8 to 16 KB go to internal RAM until it is full. The large blocks go to PSRAM: 0.24 MB for 2.0, 0.7 to 1.0 MB for 5.1, and 1.7 to 1.8 MB for 5.1.4. This is the faster arrangement. There is no recorded run of a network update or a lyric document during an AC-4 stream (<a href="../esp32-p4/#ac-4-from-a-server">AC-4 from a server</a>).</p>
+<h2 id="rules-of-thumb">Rules of thumb<a class="headerlink" href="#rules-of-thumb" title="Permanent link">&para;</a></h2>
+<h3 id="what-to-keep-out-of-internal-ram">What to keep out of internal RAM<a class="headerlink" href="#what-to-keep-out-of-internal-ram" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>A block that is almost as large as the largest free block.</strong> On an S3 with Wi-Fi, that is 34,816 bytes. Put a 32 KB stack or a ring in PSRAM with its own option: <code>CONFIG_ICLFORGE_EXAMPLE_DECODE_STACK_IN_PSRAM</code>, <code>..._SENDSPIN_DECODE_STACK_IN_PSRAM</code> or <code>..._RING_IN_PSRAM</code>. The size rule of <code>malloc</code> has no effect on a task stack. FreeRTOS takes it from internal RAM, unless you create the task with capabilities.</li>
+<li><strong>Static tables in functions, for optional coding tools.</strong> They are <code>.bss</code> in each image, also if no stream uses the tool. Make the table a member of the heap object that exists only while the tool runs, or a constant in flash.</li>
+<li><strong>Constants, if a cache miss is cheap.</strong> On the S3 and the P4, the code and the constants run from PSRAM. On the C6, a table that the decoder reads in each block stays in <code>.data</code>, because the code shares the 16 KB cache (<a href="https://github.com/iainchesworthlabs/iclforge/pull/1511">#1511</a>).</li>
+<li><strong><code>thread_local</code> buffers.</strong> FreeRTOS takes the thread-local area of each task from the stack of that task, and its size comes from the full image. A <code>thread_local</code> buffer of 32 KB thus adds 32 KB to each task. The IPC task of ESP-IDF has a 1 KB stack, so the application fails before <code>app_main</code> <!-- ste-off -->(<a href="../esp32-s3/#what-the-port-required-from-the-library">What the port required from the library</a>)<!-- ste-on -->.</li>
+<li><strong>Documents with many small blocks.</strong> The peak of a parsed lyric document is about ten times its text, and each block is below 16 KB. The Sendspin player reads and keeps it with PSRAM first, for that task only (<code>PsramScope</code>).</li>
+<li><strong>Buffers that keep their largest size.</strong> A JSON document of more than 4,096 bytes releases the receive buffers of the Sendspin player. Audio chunks keep them, so a stream does not allocate memory for each chunk (<a href="https://github.com/iainchesworthlabs/iclforge/pull/1408">#1408</a>).</li>
+<li><strong>The low-power SRAM of the P4.</strong> If your own project decodes on a P4, set <code>CONFIG_ESP_SYSTEM_ALLOW_RTC_FAST_MEM_AS_HEAP=n</code>.</li>
+<li><strong>A second graphics heap.</strong> The allocator of LVGL uses only PSRAM (<code>CONFIG_LV_USE_CUSTOM_MALLOC</code>), because <code>malloc</code> puts each block below 16 KB in internal RAM.</li>
+</ul>
+<p>Two items must stay in internal RAM:</p>
+<ul>
+<li><strong>DMA buffers.</strong> The firmware allocates them by capability, and no limit moves them.</li>
+<li><strong>The working memory of the decoder.</strong> In PSRAM, a frame takes 1.08 to 1.24 times as long on the P4, and E-AC-3 on the S3 has underruns. The 512-byte rule of the S3 is only for AC-4 plays, where Wi-Fi had only 0.4 to 5 KB without it.</li>
+</ul>
+<h3 id="how-to-measure">How to measure<a class="headerlink" href="#how-to-measure" title="Permanent link">&para;</a></h3>
+<p>For static RAM, use a build:</p>
+<ul>
+<li><code>idf.py size --format json2</code> gives <code>DIRAM</code>. <code>python tools/hearth/sink_profile.py verify &lt;profile&gt; --build-dir &lt;dir&gt; --size-json &lt;file&gt;</code> compares it, the application and the bootloader with the budgets of the profile. CI runs the two commands for each profile that it builds.</li>
+<li><code>idf.py size-components</code> and <code>idf.py size-files</code> give the same figures for each archive and each object file.</li>
+<li>For <code>.bss</code> by section, read the linker map in the build directory. The total of an archive can be larger than its part of the image, because the linker removes copies. <code>tools/checks/footprint_report.py</code> reads the map for the <a href="../cortex-m3/">Cortex-M3</a> probe.</li>
+<li>The "remain" figure of <code>idf.py size</code> is an estimate of the linker. On the S3 probe it was 239,164, and the allocator reported 304,680.</li>
+</ul>
+<p>For the heap, use a board. The firmware has no heap route, but it prints these lines. <code>GET /log</code> returns the last 16 KiB of the console on a board with PSRAM, and 2 KiB on the C6. <code>python tools/hearth/ota.py log --host &lt;board&gt; --follow</code> shows it continuously.</p>
+<table>
+<thead>
+<tr>
+<th>Line</th>
+<th>When</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>budget:</code></td>
+<td>At boot, and when a network comes on later: the free heap, the largest block, the <code>ask</code> values and the verdict (<a href="#heap-floors-and-how-a-refusal-is-reported">above</a>)</td>
+</tr>
+<tr>
+<td><code>sendspin: player up with internal heap N free, largest block M</code></td>
+<td>When the Sendspin player starts</td>
+</tr>
+<tr>
+<td><code>heap: internal free N (largest block M), psram free P</code></td>
+<td>When an HTTP play has its source open, before the decoder allocates memory</td>
+</tr>
+<tr>
+<td><code>sendspin.progress ... heap_free=N heap_largest=M heap_least=L</code></td>
+<td>Each 125 chunks of a Sendspin stream</td>
+</tr>
+<tr>
+<td><code>sendspin.stream= ... heap_free=L</code></td>
+<td>At the end of a Sendspin stream. <code>L</code> is the lowest free internal heap during the stream</td>
+</tr>
+<tr>
+<td><code>stream.decode_stack_free=N</code></td>
+<td>At the end of an HTTP play. The <code>sendspin</code> object of <code>GET /status</code> also has <code>decode_stack_free</code> and <code>server_stack_free</code></td>
+</tr>
+<tr>
+<td><code>ac4.heap internal_start=... internal_least=... internal_peak=... psram_start=... psram_least=... psram_peak=...</code></td>
+<td>At the end of an AC-4 play</td>
+</tr>
+</tbody>
+</table>
+<p><code>GET /hardware</code> has <code>psram_bytes</code>, <code>profile</code> and <code>profile_hash</code>. <code>GET /firmware</code> has the partition table and the two slots.</p>
+<p>To compare a board with limits:</p>
+<ul>
+<li>Run <code>tools/checks/check_esp_console.py --min-heap-free &lt;bytes&gt; --min-budget-headroom &lt;bytes&gt;</code> on a console record. For the C6, add <code>--budget-verdict below-floor</code>.</li>
+<li>Run <code>python tools/hearth/board_suite.py run --profile &lt;profile&gt; --restart --boots 8 --repeat 5</code> with <code>--record</code> or <code>--compare &lt;baseline&gt;</code>, on a test board that you reserved.</li>
+<li>Run <code>tools/checks/run_esp32s3_probe.sh</code>, and also with <code>--ac4</code>, for the decoder alone under QEMU. It gives the peak heap of each fixture and, for AC-4, the internal RAM and the PSRAM.</li>
+<li>On an S3 image with AC-4, add <code>?below=N</code> to the location of a play to set the allocation limit for that play.</li>
+</ul>
+<h3 id="traps">Traps<a class="headerlink" href="#traps" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>An update over the network replaces the slot that is not in use.</strong> After one update, the previous image is in the other slot. After two updates, the first image is in neither slot, and you must send it again.</li>
+<li><strong>The chip revision of a P4 selects the image.</strong> A v1.x image refuses a v3.x chip, and a v3.x image refuses a v1.x chip. <code>GET /hardware</code> and <code>esptool chip-id</code> show the revision, and <code>ota.py</code> selects the image from it (<a href="../../../hearth/sink-firmware/#which-image">Sink firmware</a>). On v1.x, 400 MHz causes an assertion at each boot.</li>
+<li><strong>The flash mode belongs to the bootloader.</strong> With a DIO bootloader, a QIO application runs at DIO speed. An update over the network keeps the bootloader. Flash the board one time over USB, with its bootloader, to change to QIO.</li>
+<li><strong>The bootloader of the P4 has 24,576 bytes.</strong> A new ESP-IDF, log level or chip revision can make it too large, and the build then fails.</li>
+<li><strong>The largest free block controls an allocation.</strong> A C6 with 11,016 bytes free did not have a block for a 1,848-byte Wi-Fi buffer. The largest block was 1,824.</li>
+<li><strong>QEMU has no Wi-Fi.</strong> The release configuration of the S3 boots under QEMU with 226,679 bytes free and a largest block of 135,168. A board has about 75,000 and 34,816. Thus a large stack that fits under QEMU can fail on a board.</li>
+<li><strong>A lowest-free figure depends on the previous plays.</strong> On an S3, an AC-3 stream after an E-AC-3 stream showed 7.2 KB free. As the first stream after a boot, it showed 58 to 60 KB. Record the figures after a restart, in a fixed sequence.</li>
+<li><strong>More free RAM can make a floor too low.</strong> After the C6 got 27,776 bytes back, a play started and then failed. The floor changed from 134,008 to 160,796.</li>
+<li><strong><code>CONFIG_SPIRAM_MALLOC_RESERVE_INTERNAL</code> does not keep a reserve.</strong> In ESP-IDF v6.1, small allocations take the reserve when the other internal RAM is full.</li>
+</ul>
+<h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
+<ul>
+<li><a href="../esp32-s3/">ESP32-S3</a>, <a href="../esp32-c6/">ESP32-C6</a> and <a href="../esp32-p4/">ESP32-P4</a> have the measurements and their methods.</li>
+<li><a href="../../../hearth/sink-esp32-s3/">An ESP32-S3 sink</a>, <a href="../../../hearth/sink-esp32-c6/">An ESP32-C6 sink</a> and <a href="../../../hearth/sink-esp32-p4/">An ESP32-P4 sink</a> show how to build and flash each board.</li>
+<li><a href="../board-bench/">Testing and benchmarking the ESP32 boards</a> has the play suite, the baselines and the bench tools.</li>
+<li><a href="../../../hearth/sink-firmware/">Sink firmware</a> shows which image a board needs, and how to update it over the network.</li>
+<li><a href="https://github.com/iainchesworthlabs/iclforge/blob/main/firmware/hearth-sink/README.md">The README of the firmware</a> has all settings and console lines.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["navigation.tabs", "navigation.sections", "navigation.top", "navigation.indexes", "search.suggest", "search.highlight", "content.code.copy", "content.tabs.link", "toc.follow"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="../../../javascripts/enhancements.js"></script>
+      
+        <script src="../../../javascripts/hero-stats.js"></script>
+      
+    
+  </body>
+</html>
