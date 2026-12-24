@@ -835,7 +835,7 @@ These measurements do not include the reads of PSRAM by the DSI engine (74 MB/s 
 
 The scan-out adds 2.4 ms to a burst at 60 Hz, which is 0.04 ms for each hertz. No AXI priority setting changes this. The minimum free internal heap is 11 to 15 KB (27.7 KB on the v1.3 board). Before PR #1607, the TDM DMA queue used 124 KB more at 5.1.
 
-**The TDM DMA queue contains only the channels of the layout.** The sink always clocks sixteen slots. Before PR #1607, its queue of 64 ms had all of them. It used 196,608 bytes of internal RAM for each layout of three channels or more (24,576 at 2.0). Now it uses 4 bytes a frame for each channel, which is 73,728 bytes at 5.1. The minimum internal heap in a 5.1 karaoke play was 46,139 bytes, and is now 171,151 bytes.
+**The TDM DMA queue contains only the channels of the layout.** The sink always clocks sixteen slots. Before PR #1607, its queue of 64 ms had all of them. It used 196,608 bytes of internal RAM for each layout of three channels or more (24,576 at 2.0). Now it uses 4 bytes a frame for each channel, which is 73,728 bytes at 5.1. The minimum internal heap in a 5.1 karaoke play was 46,139 bytes, and is now 171,151 bytes. At 9.1.6 with 32-bit slots on the kit, an E-AC-3 2.0 play from a server had 20 to 23 KB free, and 8.9 KB for a moment in its first four seconds (2026-12-24). With 16-bit slots, the queue is half as large.
 
 ## Developing the screen without a panel
 

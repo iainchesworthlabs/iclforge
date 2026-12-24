@@ -1745,6 +1745,10 @@ bool Control::start(const ControlHandlers& handlers, std::uint16_t port, std::si
     config.max_uri_handlers = static_cast<decltype(config.max_uri_handlers)>(std::size(routes));
     config.max_open_sockets = 3;
     config.lru_purge_enable = true;
+    // A connection counts as used when it opens. esp_http_server gives a new one the count of the last one it
+    // answered, and of two equal ones it closes the one in the lower slot, which can be the new one: its first
+    // request is then lost to a connection reset.
+    config.open_fn = &httpd_sess_update_lru_counter;
     // The owner's callbacks run on this task too: see kDefaultStackBytes.
     config.stack_size = stack_bytes;
     if (httpd_start(&impl_->server, &config) != ESP_OK) {
