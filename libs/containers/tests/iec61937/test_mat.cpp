@@ -109,6 +109,9 @@ TEST_CASE("MAT frames equal the bursts of FFmpeg's spdif muxer", "[truehd][mat][
         // apart and up to 2,904 bytes long, which is what a stream near its peak rate looks like.
         {"uneven/truehd_m51_s24_192k_uneven.thd", 5,
          "faa4870e16b569569bfd8deace1592ba11fc83ce0a4343cc7b0c310c943fd228"},
+        // Two units 2,974 samples apart, 1.5 bursts, as FFmpeg 9.1 places them (6.1.1 does not).
+        {"timing-gap/truehd_m51_s24_192k_gap.thd", 6,
+         "1fd4e0b31531b69281256ebc56a72c81a9dea65d9a27f4edae54e45253ab62b7"},
     };
     for (const Case& c : cases) {
         SECTION(c.file) {
@@ -246,26 +249,72 @@ TEST_CASE("the MAT packer returns a burst when a unit reaches its end", "[truehd
     for (int i = 0; i < 24; ++i) {
         const auto burst = packer.push(unit_of(100, timing, 0x11, i == 0));
         REQUIRE(burst.has_value());
-        CHECK_FALSE(burst->has_value());
+        CHECK(burst->empty());
         timing = static_cast<std::uint16_t>(timing + 40);
     }
     CHECK(packer.pending() == 24);
     // The 25th starts in the next burst.
     auto burst = packer.push(unit_of(100, timing, 0x22));
     REQUIRE(burst.has_value());
-    CHECK(burst->has_value());
+    CHECK(burst->size() == 1);
     CHECK(packer.pending() == 1);
     // One that crosses into the burst after is held there, and in the one it completes.
     burst = packer.push(unit_of(4000, static_cast<std::uint16_t>(timing + 470), 0x33));
     REQUIRE(burst.has_value());
-    CHECK_FALSE(burst->has_value());
+    CHECK(burst->empty());
     burst = packer.push(unit_of(4000, static_cast<std::uint16_t>(timing + 930), 0x44));
     REQUIRE(burst.has_value());
-    REQUIRE(burst->has_value());
-    CHECK((*burst)->size() == mat::kMatBurstBytes);
+    REQUIRE(burst->size() == 1);
+    CHECK(burst->front().size() == mat::kMatBurstBytes);
     CHECK(packer.pending() == 1);
     CHECK(packer.flush().has_value());
     CHECK(packer.pending() == 0);
+}
+
+TEST_CASE("the MAT packer keeps a gap in the timing of up to 75 ms", "[truehd][mat]") {
+    // A unit that a low peak rate takes long to send starts early, and the one after it may start
+    // 75 ms later (TH spec §18.1): 3,600 samples at 48 kHz, 90 units, 3.75 bursts.
+    struct Case {
+        int step;               // samples from the start of the first unit to that of the second
+        std::size_t completed;  // bursts the second completes
+        std::size_t at;         // where it starts in the burst after them: 8 + 64 bytes a sample
+    };
+    for (const Case& c :
+         {Case{480, 0, 30728}, Case{481, 0, 30792}, Case{1000, 1, 2568}, Case{3600, 3, 46088}}) {
+        CAPTURE(c.step);
+        mat::MatPacker packer;
+        const std::uint16_t first = 65000;  // the field wraps between the two
+        REQUIRE(packer.push(unit_of(100, first, 0x11, true)).has_value());
+        const auto second = unit_of(100, static_cast<std::uint16_t>(first + c.step), 0x22);
+        const auto done = packer.push(second);
+        REQUIRE(done.has_value());
+        CHECK(done->size() == c.completed);
+        CHECK(packer.pending() == (c.completed == 0 ? 2U : 1U));
+        const auto last = packer.flush();
+        REQUIRE(last.has_value());
+        const std::vector<std::byte> bytes = natural(*last);
+        const auto found = std::search(bytes.begin(), bytes.end(), second.begin(), second.end());
+        REQUIRE(found != bytes.end());
+        CHECK(static_cast<std::size_t>(found - bytes.begin()) == c.at);
+
+        std::vector<std::byte> carrier;
+        for (const auto& burst : *done) {
+            carrier.insert(carrier.end(), burst.begin(), burst.end());
+        }
+        carrier.insert(carrier.end(), last->begin(), last->end());
+        const auto units = mat::unwrap_mat_stream(carrier);
+        REQUIRE(units.has_value());
+        REQUIRE(units->size() == 2);
+        CHECK(units->back() == second);
+    }
+
+    // A step that no stream has is a join: the unit follows one unit's time after the last.
+    mat::MatPacker packer;
+    REQUIRE(packer.push(unit_of(100, 0, 0x11, true)).has_value());
+    const auto joined = packer.push(unit_of(100, 3601, 0x22));
+    REQUIRE(joined.has_value());
+    CHECK(joined->empty());
+    CHECK(packer.pending() == 2);
 }
 
 TEST_CASE("a MAT carrier that starts part-way through a stream reads from the next major sync",
@@ -300,7 +349,7 @@ TEST_CASE("a last MAT frame that is not full is padded, and its empty part reads
     for (const auto& unit : stream.units) {
         const auto burst = packer.push(unit);
         REQUIRE(burst.has_value());
-        bursts += burst->has_value() ? 1U : 0U;
+        bursts += burst->size();
     }
     CHECK(bursts == 12);
     CHECK(packer.pending() == 12);

@@ -81,14 +81,17 @@ enum class MatError : std::uint8_t {
 // carrier expects.
 //
 // Two units are taken as not following on, and put one unit's time apart, when their timing says
-// that they are half a burst (12 units) apart or more: the join of two streams, whose input_timing
-// starts again. So are units before the first major sync, whose sampling rate is not known.
+// that they are more than 90 units (75 ms at 48 kHz) apart: the join of two streams, whose
+// input_timing starts again. No stream has a longer gap, because a unit starts to arrive at most
+// 75 ms before its decode (TH spec §18.1). So are units before the first major sync, whose sampling
+// rate is not known.
 class ICLFORGE_CONTAINERS_EXPORT MatPacker {
    public:
-    // Adds one access unit (the bytes the elementary stream holds, header first). Returns the burst
-    // that this unit completes, if it does. A burst is complete when a unit reaches its end, so the
-    // last burst of a run of units comes with the unit after them, or from flush().
-    [[nodiscard]] std::expected<std::optional<std::vector<std::byte>>, MatError> push(
+    // Adds one access unit (the bytes the elementary stream holds, header first). Returns the
+    // bursts that this unit completes, in order: usually none or one, and up to four after a long
+    // gap, of which those in the gap hold padding only. A burst is complete when a unit reaches its
+    // end, so the last burst of a run of units comes with the unit after them, or from flush().
+    [[nodiscard]] std::expected<std::vector<std::vector<std::byte>>, MatError> push(
         std::span<const std::byte> access_unit);
 
     // The burst that holds the last of the units pushed, the rest of it zero padding; nothing when

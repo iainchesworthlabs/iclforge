@@ -145,6 +145,8 @@ private:
     [[nodiscard]] bool ensure_spatial(bool has_lfe, std::size_t objects);
     void submit_raw(const RawFrame& raw);
     void submit_truehd(const RawFrame& raw);
+    // One whole MAT burst to the device, or to the pre-roll that it starts with.
+    void submit_mat_burst(std::span<const std::byte> burst);
     std::unique_ptr<Impl> impl_;
     OutputStageConfig config_;
     OutputStatus status_;

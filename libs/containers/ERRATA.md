@@ -187,9 +187,17 @@ The same holds for streams that are not committed: a Dolby Encoding Engine strea
 bursts) and 192 kHz noise bursts (100 bursts). Of the 128 units in FFmpeg's bursts of the Atmos sample, the fixed slots
 read back one.
 
-Two units that their timing puts half a burst apart or more do not follow on, as where two streams are joined; they are
+A gap in the timing is kept as padding, for as many bursts as it lasts. A unit starts to arrive at least one unit and at
+most 75 ms before its decode (TH spec §18.1), so the longest step from one start to the next is 75 ms: 3,600 samples at
+48 kHz, 3.75 bursts. A large unit in a stream of a low peak rate makes such a step. At a declared 1.5 Mbit/s, one of 2,904
+bytes at 192 kHz is followed by the next after 2,974 samples (`testdata/truehd/timing-gap`). Until 2026-12-24 a step of half
+a burst or more was closed to one unit's time, and everything after it came early by the difference. FFmpeg 9.1 places the
+units of that stream as this packer does, byte for byte; FFmpeg 6.1.1 closes the gap.
+
+Two units that their timing puts more than 90 units' time apart do not follow on, as where two streams are joined; they are
 placed one unit's time apart. FFmpeg 9.1 does the same on `truehd_cat_st48_s24.thd`. FFmpeg 6.1.1 places the units after
-that join elsewhere.
+that join elsewhere. The limits differ: when the timing of the stream above was changed by hand, FFmpeg 9.1 kept a step of
+7,680 samples (two bursts) and closed one of 9,000, where this packer keeps up to 14,400 (75 ms at 192 kHz).
 
 **M4. Code words** (payload byte order), the same in every burst of every fixture:
 

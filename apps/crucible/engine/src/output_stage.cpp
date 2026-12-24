@@ -521,33 +521,37 @@ void OutputStage::submit_truehd(const RawFrame& raw) {
         return;
     }
     for (const auto& unit : *units) {
-        auto burst = impl.mat_packer->push(unit.bytes);
-        if (!burst.has_value()) {
+        auto packed = impl.mat_packer->push(unit.bytes);
+        if (!packed.has_value()) {
             fail("the MAT packer refused an access unit: " +
-                 std::string(iclforge::containers::iec61937::describe(burst.error())));
+                 std::string(iclforge::containers::iec61937::describe(packed.error())));
             return;
         }
-        if (!*burst) {
-            continue;
+        for (const std::vector<std::byte>& bytes : *packed) {
+            submit_mat_burst(bytes);
         }
-        const std::span<const std::byte> bytes(**burst);
-        if (impl.truehd_primed) {
-            submit_with_patience(*impl.passthrough, status_.underruns, bytes);
-            continue;
-        }
-        // Still gathering the pre-roll: the device is not given the first burst until it can be
-        // given this many, so it never waits on the next batch for the burst after.
-        impl.truehd_held.insert(impl.truehd_held.end(), bytes.begin(), bytes.end());
-        if (impl.truehd_held.size() < impl.truehd_prefill_bursts * bytes.size()) {
-            continue;
-        }
-        for (std::size_t at = 0; at + bytes.size() <= impl.truehd_held.size(); at += bytes.size()) {
-            submit_with_patience(*impl.passthrough, status_.underruns,
-                                 std::span<const std::byte>(impl.truehd_held).subspan(at, bytes.size()));
-        }
-        impl.truehd_held.clear();
-        impl.truehd_primed = true;
     }
+}
+
+void OutputStage::submit_mat_burst(std::span<const std::byte> burst) {
+    auto& impl = *impl_;
+    if (impl.truehd_primed) {
+        submit_with_patience(*impl.passthrough, status_.underruns, burst);
+        return;
+    }
+    // Still gathering the pre-roll: the device is not given the first burst until it can be given
+    // this many, so it never waits on the next batch for the burst after.
+    impl.truehd_held.insert(impl.truehd_held.end(), burst.begin(), burst.end());
+    if (impl.truehd_held.size() < impl.truehd_prefill_bursts * burst.size()) {
+        return;
+    }
+    for (std::size_t at = 0; at + burst.size() <= impl.truehd_held.size(); at += burst.size()) {
+        submit_with_patience(
+            *impl.passthrough, status_.underruns,
+            std::span<const std::byte>(impl.truehd_held).subspan(at, burst.size()));
+    }
+    impl.truehd_held.clear();
+    impl.truehd_primed = true;
 }
 
 void OutputStage::submit(std::span<const std::byte> unit, const RawFrame& raw) {
