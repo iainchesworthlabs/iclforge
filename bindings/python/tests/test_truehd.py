@@ -261,3 +261,117 @@ def test_decode_equals_forge_decode(name: str, tmp_path: Path) -> None:
     # The WAV holds the stream's own width; ours is 24 bits with a narrower stream's values scaled.
     assert forge_pcm.shape == ours.pcm.shape
     assert np.array_equal(forge_pcm.astype(np.int64) << (24 - bits), ours.pcm.astype(np.int64))
+
+
+def encode(config, pcm: np.ndarray, piece: int = 1000) -> tuple[bytes, "truehd.EncoderStats"]:
+    encoder = truehd.Encoder.create(config)
+    units = []
+    for at in range(0, len(pcm), piece):
+        units += encoder.encode(pcm[at : at + piece])
+    units += encoder.flush()
+    assert units[0].has_major_sync
+    assert sum(u.samples - u.padding_samples for u in units) == len(pcm)
+    return b"".join(u.data for u in units), encoder.stats
+
+
+def test_a_fixture_encoded_again_gives_its_pcm(fixture: dict) -> None:
+    pcm = truehd.decode(stream_of(fixture)).pcm
+    config = truehd.EncoderConfig(
+        sample_rate=fixture["sample_rate"], channels=fixture["channels"], verify=True
+    )
+    stream, stats = encode(config, pcm)
+    again = truehd.decode(stream)
+    assert again.sample_rate == fixture["sample_rate"]
+    np.testing.assert_array_equal(again.pcm, pcm)
+    assert stats.input_samples == len(pcm)
+    assert stats.bytes == len(stream)
+    assert stats.verified_units == stats.access_units == again.units
+
+
+def surround_pcm(channels: int, bits: int, samples: int = 9000) -> np.ndarray:
+    rng = np.random.default_rng(channels * bits)
+    t = np.arange(samples)[:, None] * (np.arange(channels) + 3) * 0.01
+    tones = np.sin(t) * (1 << (bits - 3))
+    return (tones + rng.integers(-9, 9, (samples, channels))).astype(np.int32)
+
+
+@pytest.mark.parametrize(
+    ("channels", "bits", "rate"), [(1, 16, 44100), (6, 20, 96000), (8, 24, 48000)]
+)
+def test_the_encoder_is_lossless_at_each_width(channels: int, bits: int, rate: int) -> None:
+    pcm = surround_pcm(channels, bits)
+    stream, _ = encode(truehd.EncoderConfig(sample_rate=rate, channels=channels, bits=bits), pcm)
+    # The decoder gives 24-bit values, a narrower source in the high bits.
+    np.testing.assert_array_equal(truehd.decode(stream).pcm, pcm << (24 - bits))
+
+
+def test_the_standard_downmix_makes_the_lower_presentations() -> None:
+    pcm = surround_pcm(6, 24) // 4
+    pcm[:, 2] = 0  # the centre, whose gain into L and R is then the only difference below
+    plain, _ = encode(truehd.EncoderConfig(channels=6), pcm)
+    gains = truehd.DownmixGains(surround=0.0)
+    config = truehd.EncoderConfig(
+        channels=6, downmix=truehd.DownmixMode.kStandard, downmix_gains=gains, stereo_mode=1
+    )
+    assert config.downmix_gains.surround == 0.0
+    folded, _ = encode(truehd.EncoderConfig(channels=6, downmix=truehd.DownmixMode.kStandard), pcm)
+    for stream in (plain, folded, encode(config, pcm)[0]):
+        np.testing.assert_array_equal(truehd.decode(stream).pcm, pcm)
+    stereo = truehd.decode(folded, presentation=truehd.Presentation.k2ch).pcm
+    assert stereo.shape == (len(pcm), 2)
+    assert not np.array_equal(stereo, pcm[:, :2])  # the surrounds are folded in
+    np.testing.assert_array_equal(
+        truehd.decode(plain, presentation=truehd.Presentation.k2ch).pcm, pcm[:, :2]
+    )
+
+
+def test_the_encoder_says_what_it_refuses() -> None:
+    assert truehd.Encoder.refusal_reason(truehd.EncoderConfig()) == ""
+    bad = truehd.EncoderConfig(sample_rate=32000)
+    assert truehd.Encoder.refusal_reason(bad) != ""
+    with pytest.raises(ac3.TruehdEncodeError) as excinfo:
+        truehd.Encoder.create(bad)
+    assert excinfo.value.kind == truehd.EncodeErrorKind.kInvalidConfig
+    assert isinstance(excinfo.value, ac3.TruehdError)
+
+    encoder = truehd.Encoder.create(truehd.EncoderConfig(bits=16))
+    assert encoder.samples_per_access_unit == 40
+    assert encoder.substreams == 1
+    with pytest.raises(ac3.TruehdEncodeError) as excinfo:
+        encoder.encode(np.full((40, 2), 40000, dtype=np.int32))  # past 16 bits
+    assert excinfo.value.kind == truehd.EncodeErrorKind.kBadInput
+    # Nothing is converted that could lose a bit, and the shape is the encoder's.
+    for wrong in (np.zeros((40, 2), dtype=np.float32), np.zeros((40, 2), dtype=np.int64)):
+        with pytest.raises(TypeError):
+            encoder.encode(wrong)
+    for shape in ((2, 40), (80,)):
+        with pytest.raises(ValueError):
+            encoder.encode(np.zeros(shape, dtype=np.int32))
+    # The encoder is as it was: int16 PCM goes in and comes back.
+    pcm = surround_pcm(2, 16).astype(np.int16)
+    units = encoder.encode(pcm) + encoder.flush()
+    decoded = truehd.decode(b"".join(u.data for u in units)).pcm
+    np.testing.assert_array_equal(decoded, pcm.astype(np.int32) << 8)
+
+
+def test_a_stream_the_rate_cannot_hold_is_refused_or_counted() -> None:
+    rng = np.random.default_rng(1)
+    noise = rng.integers(-(1 << 23), 1 << 23, (20000, 8), dtype=np.int32)
+    config = truehd.EncoderConfig(channels=8, peak_data_rate_bps=2_000_000)
+    encoder = truehd.Encoder.create(config)
+    with pytest.raises(ac3.TruehdEncodeError) as excinfo:
+        encoder.encode(noise)
+        encoder.flush()
+    assert excinfo.value.kind == truehd.EncodeErrorKind.kRateExceeded
+    config.allow_rate_violations = True
+    stream, stats = encode(config, noise)
+    assert stats.rate_violations > 0
+    np.testing.assert_array_equal(truehd.decode(stream).pcm, noise)
+
+
+def test_the_default_channel_assignment_names_the_speakers() -> None:
+    assert truehd.default_channel_assignment(9) == 0
+    assignment = truehd.default_channel_assignment(6)
+    pcm = surround_pcm(6, 24)
+    stream, _ = encode(truehd.EncoderConfig(channels=6, channel_assignment=assignment), pcm)
+    assert len(truehd.decode(stream).speakers) == 6

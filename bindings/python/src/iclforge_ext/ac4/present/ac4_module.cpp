@@ -7,6 +7,7 @@
 
 #include "binding_support.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -23,19 +24,15 @@
 //
 // pybind11-direct on iclforge::ac4::Decoder/iclforge::ac4::Encoder, the same policy as the rest of
 // this extension (see bindings.cpp's own header comment) - no intermediate C
-// API. The surface bound here is a deliberate subset of what the two headers
+// API. The surface bound here is close to what the two headers
 // declare, matching the cut this project's AC-4 C API took for the same
 // reason (see libs/capi's own AC-4 header): decoder output config, presentation
 // selection, concealment, decoded PCM/speakers/objects (with their metadata
-// updates within a frame) and loudness metadata; encoder config - the core
-// fields, the I-frame lists, the experimental flags that need no nested group,
-// and one object substream (A-JOC or direct-coded) with its metadata updates -
-// encode/flush, and a minimal Toc wrapper for container muxing. Left out, on
-// both sides: the syntax trace, DRC/dialogue enhancement/downmix detail beyond
-// LoudnessInfo, the loudness/drc/downmix/dialogue configuration groups,
-// substream/presentation configuration lists, EMDF payloads and the
-// `drc_gains` and `three_zero` experimental flags - each is real surface the
-// C++ headers document, not yet bound here.
+// updates within a frame) and loudness metadata; the whole encoder config,
+// with a dialogue stem and object metadata updates to encode() - and a minimal
+// Toc wrapper for container muxing. Left out: the syntax trace, on both sides,
+// and what the decoder read of the stream's DRC, dialogue enhancement and
+// downmix metadata, beyond LoudnessInfo.
 //
 // Every AC-4 failure raises Ac4Error's subclasses: Ac4DecodeError for a frame
 // that will not decode and Ac4EncodeError for a configuration or an input the
@@ -132,39 +129,65 @@ struct EncodeFailure : std::runtime_error {
     iclforge::ac4::EncodeError code;
 };
 
-// --- the encoder configuration's object substream -----------------------------
+// --- the encoder configuration ---------------------------------------------------
 //
-// EncoderConfig.objects is a Python-level view of the one substream iclforge::ac4::
-// EncoderConfig::substreams holds when a stream has objects: no other
-// substream configuration is bound, so `substreams` is either empty or that one.
-[[nodiscard]] std::optional<iclforge::ac4::ObjectsConfig> objects_of(
-    const iclforge::ac4::EncoderConfig& config) {
-    if (config.substreams.size() == 1) {
-        return config.substreams.front().objects;
-    }
-    return std::nullopt;
-}
+// EncoderConfig as Python has it: iclforge::ac4::EncoderConfig, with the one object
+// substream a stream can have as `objects` instead of an entry of `substreams`,
+// which is where the C API has it too.
+struct PyEncoderConfig : iclforge::ac4::EncoderConfig {
+    std::optional<iclforge::ac4::ObjectsConfig> objects{};
+};
 
-void set_objects(iclforge::ac4::EncoderConfig& config,
-                 std::optional<iclforge::ac4::ObjectsConfig> objects) {
-    config.substreams.clear();
-    if (objects) {
-        iclforge::ac4::SubstreamConfig substream;
-        substream.objects = std::move(*objects);
-        config.substreams.push_back(std::move(substream));
-    }
-}
-
-// The configuration the encoder is given: with an object substream, the config's
-// codec_mode is that substream's - the stream's own stays kAuto, where the
-// substreams' codec_mode is the one in force (iclforge::ac4::EncoderConfig::substreams;
-// forge's ac4-encode objects= leaves it so).
-[[nodiscard]] iclforge::ac4::EncoderConfig effective(const iclforge::ac4::EncoderConfig& config) {
+// The configuration the encoder is given. An object substream takes the
+// config's codec_mode - the stream's own stays kAuto, where the substreams'
+// codec_mode is the one in force (iclforge::ac4::EncoderConfig::substreams;
+// forge's ac4-encode objects= leaves it so) - and its dialogue enhancement,
+// which the encoder refuses by name, as it does substreams beside this one.
+[[nodiscard]] iclforge::ac4::EncoderConfig effective(const PyEncoderConfig& config) {
     iclforge::ac4::EncoderConfig out = config;
-    if (out.substreams.size() == 1 && out.substreams.front().objects) {
-        out.substreams.front().codec_mode = config.codec_mode;
-        out.codec_mode = iclforge::ac4::CodecMode::kAuto;
+    if (config.objects) {
+        iclforge::ac4::SubstreamConfig substream;
+        substream.codec_mode = std::exchange(out.codec_mode, iclforge::ac4::CodecMode::kAuto);
+        substream.dialogue = std::exchange(out.dialogue, std::nullopt);
+        substream.objects = config.objects;
+        out.substreams.push_back(std::move(substream));
     }
+    return out;
+}
+
+// --- EmdfPayload from keyword arguments ----------------------------------------
+//
+// Its bytes are a Python bytes-like object, `data`, which the vector caster
+// KwargBinder would use refuses.
+std::vector<std::uint8_t> payload_bytes(const py::buffer& data) {
+    const std::vector<std::byte> given = iclforge::python::detail::to_bytes(data);
+    std::vector<std::uint8_t> out(given.size());
+    std::ranges::transform(given, out.begin(),
+                           [](std::byte b) { return std::to_integer<std::uint8_t>(b); });
+    return out;
+}
+
+iclforge::ac4::EmdfPayload make_payload(py::kwargs kwargs) {
+    using iclforge::ac4::EmdfPayload;
+    std::vector<std::uint8_t> bytes;
+    if (kwargs.contains("data")) {
+        bytes = payload_bytes(kwargs["data"].cast<py::buffer>());
+        PyDict_DelItemString(kwargs.ptr(), "data");
+    }
+    EmdfPayload out = iclforge::python::detail::KwargBinder<EmdfPayload>(std::move(kwargs))
+                          .field("id", &EmdfPayload::id)
+                          .field("sample_offset", &EmdfPayload::sample_offset)
+                          .field("duration", &EmdfPayload::duration)
+                          .field("group_id", &EmdfPayload::group_id)
+                          .field("codec_data", &EmdfPayload::codec_data)
+                          .field("discard_unknown", &EmdfPayload::discard_unknown)
+                          .field("frame_aligned", &EmdfPayload::frame_aligned)
+                          .field("create_duplicate", &EmdfPayload::create_duplicate)
+                          .field("remove_duplicate", &EmdfPayload::remove_duplicate)
+                          .field("priority", &EmdfPayload::priority)
+                          .field("processing_allowed", &EmdfPayload::processing_allowed)
+                          .finish();
+    out.bytes = std::move(bytes);
     return out;
 }
 
@@ -449,6 +472,77 @@ void register_ac4(py::module_& m) {
         .value("kBack", iclforge::ac4::AdditionalPair::kBack, "3/4/0: Lb and Rb")
         .value("kWide", iclforge::ac4::AdditionalPair::kWide, "5/2/0: Lw and Rw")
         .value("kTopFront", iclforge::ac4::AdditionalPair::kTopFront, "3/2/2: Tfl and Tfr");
+
+    py::enum_<iclforge::ac4::LoudnessPractice>(
+        ac4_module, "LoudnessPractice",
+        "The practice the programme loudness was measured by (Part 1 Table 156).")
+        .value("kNotIndicated", iclforge::ac4::LoudnessPractice::kNotIndicated)
+        .value("kAtscA85", iclforge::ac4::LoudnessPractice::kAtscA85)
+        .value("kEbuR128", iclforge::ac4::LoudnessPractice::kEbuR128)
+        .value("kAribTrB32", iclforge::ac4::LoudnessPractice::kAribTrB32)
+        .value("kFreeTvOp59", iclforge::ac4::LoudnessPractice::kFreeTvOp59)
+        .value("kManual", iclforge::ac4::LoudnessPractice::kManual)
+        .value("kConsumerLeveller", iclforge::ac4::LoudnessPractice::kConsumerLeveller);
+
+    py::enum_<iclforge::ac4::DialogueGating>(ac4_module, "DialogueGating",
+                                             "How dialogue was gated (Part 1 Table 157).")
+        .value("kNotIndicated", iclforge::ac4::DialogueGating::kNotIndicated)
+        .value("kCentreOrLeftRight", iclforge::ac4::DialogueGating::kCentreOrLeftRight,
+               "automated, on C or on the power sum of L and R")
+        .value("kLeftCentreRight", iclforge::ac4::DialogueGating::kLeftCentreRight,
+               "automated, on each front channel")
+        .value("kManual", iclforge::ac4::DialogueGating::kManual);
+
+    py::enum_<iclforge::ac4::DrcProfile>(ac4_module, "DrcProfile",
+                                         "A DRC compression profile (Part 1 Table 160).")
+        .value("kNone", iclforge::ac4::DrcProfile::kNone)
+        .value("kFilmStandard", iclforge::ac4::DrcProfile::kFilmStandard)
+        .value("kFilmLight", iclforge::ac4::DrcProfile::kFilmLight)
+        .value("kMusicStandard", iclforge::ac4::DrcProfile::kMusicStandard)
+        .value("kMusicLight", iclforge::ac4::DrcProfile::kMusicLight)
+        .value("kSpeech", iclforge::ac4::DrcProfile::kSpeech);
+
+    py::enum_<iclforge::ac4::PreferredDownmix>(ac4_module, "PreferredDownmix",
+                                               "The downmix the stream prefers (Part 1 Table 150).")
+        .value("kNotIndicated", iclforge::ac4::PreferredDownmix::kNotIndicated)
+        .value("kLoRo", iclforge::ac4::PreferredDownmix::kLoRo)
+        .value("kLtRt", iclforge::ac4::PreferredDownmix::kLtRt)
+        .value("kLtRtProLogicII", iclforge::ac4::PreferredDownmix::kLtRtProLogicII);
+
+    py::enum_<iclforge::ac4::HeightDownmix>(
+        ac4_module, "HeightDownmix",
+        "Where a downmix to 5.X takes an immersive layout's top channels (Part 2 clause 6.3.10.3).")
+        .value("kFront", iclforge::ac4::HeightDownmix::kFront, "both pairs into L and R")
+        .value("kSurround", iclforge::ac4::HeightDownmix::kSurround, "both pairs into Ls and Rs")
+        .value("kFrontAndSurround", iclforge::ac4::HeightDownmix::kFrontAndSurround,
+               "top front into L and R, top back into Ls and Rs");
+
+    py::enum_<iclforge::ac4::DialogueSource>(ac4_module, "DialogueSource",
+                                             "Where dialogue enhancement's parameters come from.")
+        .value("kMarkedChannels", iclforge::ac4::DialogueSource::kMarkedChannels,
+               "the channels marked carry dialogue alone")
+        .value("kStem", iclforge::ac4::DialogueSource::kStem,
+               "a dialogue stem, given to Encoder.encode() beside the programme");
+
+    py::enum_<iclforge::ac4::DialogueMethod>(
+        ac4_module, "DialogueMethod",
+        "How dialogue enhancement raises the dialogue (Part 1 Table 170, clause 5.7.8).")
+        .value("kChannelIndependent", iclforge::ac4::DialogueMethod::kChannelIndependent,
+               "each channel by its own parameter")
+        .value("kMid", iclforge::ac4::DialogueMethod::kMid, "the Mid of L and R")
+        .value("kCrossChannel", iclforge::ac4::DialogueMethod::kCrossChannel,
+               "from a stem, over two or three channels");
+
+    py::enum_<iclforge::ac4::ContentClassifier>(ac4_module, "ContentClassifier",
+                                                "What a substream carries (Part 1 Table 91).")
+        .value("kCompleteMain", iclforge::ac4::ContentClassifier::kCompleteMain)
+        .value("kMusicAndEffects", iclforge::ac4::ContentClassifier::kMusicAndEffects)
+        .value("kVisuallyImpaired", iclforge::ac4::ContentClassifier::kVisuallyImpaired)
+        .value("kHearingImpaired", iclforge::ac4::ContentClassifier::kHearingImpaired)
+        .value("kDialogue", iclforge::ac4::ContentClassifier::kDialogue)
+        .value("kCommentary", iclforge::ac4::ContentClassifier::kCommentary)
+        .value("kEmergency", iclforge::ac4::ContentClassifier::kEmergency)
+        .value("kVoiceOver", iclforge::ac4::ContentClassifier::kVoiceOver);
 
     // --- decoder-side plain structs (kwargs-constructible, every field defaulted) --------------
 
@@ -787,12 +881,300 @@ void register_ac4(py::module_& m) {
         .def_readwrite("ramp_samples", &iclforge::ac4::ObjectMetadataUpdate::ramp_samples)
         .def_readwrite("properties", &iclforge::ac4::ObjectMetadataUpdate::properties);
 
+    // --- the encoder's metadata, substreams and presentations ----------------------
+
+    py::class_<iclforge::ac4::FurtherLoudness>(
+        ac4_module, "FurtherLoudness",
+        "The programme's loudness as the caller measured it, without dialogue normalisation "
+        "or DRC applied (Part 1 clause 4.3.12.3), in steps of 0.1 dB. A value left at None is "
+        "not sent.")
+        .def(py::init([](py::kwargs kwargs) {
+            return KwargBinder<iclforge::ac4::FurtherLoudness>(std::move(kwargs))
+                .field("practice", &iclforge::ac4::FurtherLoudness::practice)
+                .field("corrected_with_gating",
+                       &iclforge::ac4::FurtherLoudness::corrected_with_gating)
+                .field("corrected_in_real_time",
+                       &iclforge::ac4::FurtherLoudness::corrected_in_real_time)
+                .field("integrated_lkfs", &iclforge::ac4::FurtherLoudness::integrated_lkfs)
+                .field("speech_gated_lkfs", &iclforge::ac4::FurtherLoudness::speech_gated_lkfs)
+                .field("speech_gating", &iclforge::ac4::FurtherLoudness::speech_gating)
+                .field("max_short_term_lufs", &iclforge::ac4::FurtherLoudness::max_short_term_lufs)
+                .field("max_true_peak_dbtp", &iclforge::ac4::FurtherLoudness::max_true_peak_dbtp)
+                .field("loudness_range_lu", &iclforge::ac4::FurtherLoudness::loudness_range_lu)
+                .field("loudness_range_v2", &iclforge::ac4::FurtherLoudness::loudness_range_v2)
+                .field("max_momentary_lufs", &iclforge::ac4::FurtherLoudness::max_momentary_lufs)
+                .finish();
+        }))
+        .def_readwrite("practice", &iclforge::ac4::FurtherLoudness::practice)
+        .def_readwrite("corrected_with_gating",
+                       &iclforge::ac4::FurtherLoudness::corrected_with_gating,
+                       "with a practice: the gating the loudness was corrected with")
+        .def_readwrite("corrected_in_real_time",
+                       &iclforge::ac4::FurtherLoudness::corrected_in_real_time)
+        .def_readwrite("integrated_lkfs", &iclforge::ac4::FurtherLoudness::integrated_lkfs,
+                       "BS.1770, relative gated")
+        .def_readwrite("speech_gated_lkfs", &iclforge::ac4::FurtherLoudness::speech_gated_lkfs,
+                       "gated as speech_gating says")
+        .def_readwrite("speech_gating", &iclforge::ac4::FurtherLoudness::speech_gating)
+        .def_readwrite("max_short_term_lufs", &iclforge::ac4::FurtherLoudness::max_short_term_lufs,
+                       "the loudest 3 s")
+        .def_readwrite("max_true_peak_dbtp", &iclforge::ac4::FurtherLoudness::max_true_peak_dbtp)
+        .def_readwrite("loudness_range_lu", &iclforge::ac4::FurtherLoudness::loudness_range_lu,
+                       "EBU Tech 3342, v2 or v1 as loudness_range_v2 says")
+        .def_readwrite("loudness_range_v2", &iclforge::ac4::FurtherLoudness::loudness_range_v2)
+        .def_readwrite("max_momentary_lufs", &iclforge::ac4::FurtherLoudness::max_momentary_lufs);
+
+    py::class_<iclforge::ac4::DrcModeConfig>(
+        ac4_module, "DrcModeConfig",
+        "One DRC decoder mode (Part 1 clause 4.3.13.3). `id` is Table 161's: 0 home theatre, "
+        "1 flat panel TV, 2 portable speakers, 3 portable headphones, and 4 to 7 for the "
+        "output levels from output_level_from_db down to output_level_to_db, 0 to -31 dBFS. "
+        "With neither `profile` nor `repeat_of`, the mode takes the DrcConfig's profile.")
+        .def(py::init([](py::kwargs kwargs) {
+            return KwargBinder<iclforge::ac4::DrcModeConfig>(std::move(kwargs))
+                .field("id", &iclforge::ac4::DrcModeConfig::id)
+                .field("output_level_from_db", &iclforge::ac4::DrcModeConfig::output_level_from_db)
+                .field("output_level_to_db", &iclforge::ac4::DrcModeConfig::output_level_to_db)
+                .field("profile", &iclforge::ac4::DrcModeConfig::profile)
+                .field("repeat_of", &iclforge::ac4::DrcModeConfig::repeat_of)
+                .field("gains_config", &iclforge::ac4::DrcModeConfig::gains_config)
+                .finish();
+        }))
+        .def_readwrite("id", &iclforge::ac4::DrcModeConfig::id)
+        .def_readwrite("output_level_from_db", &iclforge::ac4::DrcModeConfig::output_level_from_db)
+        .def_readwrite("output_level_to_db", &iclforge::ac4::DrcModeConfig::output_level_to_db)
+        .def_readwrite("profile", &iclforge::ac4::DrcModeConfig::profile)
+        .def_readwrite("repeat_of", &iclforge::ac4::DrcModeConfig::repeat_of,
+                       "the id of the mode whose configuration this one takes")
+        .def_readwrite("gains_config", &iclforge::ac4::DrcModeConfig::gains_config,
+                       "with experimental.drc_gains: Table 163's drc_gains_config, 0 to 3");
+
+    py::class_<iclforge::ac4::DrcConfig>(
+        ac4_module, "DrcConfig",
+        "DRC (Part 1 clause 4.3.13): the profile of the modes without their own and of a "
+        "transcoder to E-AC-3, and the modes. No modes sends the four of Table 161. Assign a "
+        "whole list to `modes`: reading it gives a copy.")
+        .def(py::init([](py::kwargs kwargs) {
+            return KwargBinder<iclforge::ac4::DrcConfig>(std::move(kwargs))
+                .field("profile", &iclforge::ac4::DrcConfig::profile)
+                .field("modes", &iclforge::ac4::DrcConfig::modes)
+                .finish();
+        }))
+        .def_readwrite("profile", &iclforge::ac4::DrcConfig::profile)
+        .def_readwrite("modes", &iclforge::ac4::DrcConfig::modes);
+
+    py::class_<iclforge::ac4::DownmixConfig>(
+        ac4_module, "DownmixConfig",
+        "The downmix values of a presentation of 5.X, 7.X or an immersive layout, in dB; each "
+        "is one of the values its table gives, float('-inf') where the table has it. Lo/Ro's "
+        "centre takes +3, +1.5, 0, -1.5, -3, -4.5 or -6 and its surrounds 0 to -6 (Part 1 "
+        "Tables 149 and 149a); lfe_db +5.5 to -25.5 in steps of 1; the loudness corrections "
+        "-7.5 to +7.5 dB2 in steps of 0.5.")
+        .def(py::init([](py::kwargs kwargs) {
+            return KwargBinder<iclforge::ac4::DownmixConfig>(std::move(kwargs))
+                .field("loro_centre_db", &iclforge::ac4::DownmixConfig::loro_centre_db)
+                .field("loro_surround_db", &iclforge::ac4::DownmixConfig::loro_surround_db)
+                .field("ltrt_centre_db", &iclforge::ac4::DownmixConfig::ltrt_centre_db)
+                .field("ltrt_surround_db", &iclforge::ac4::DownmixConfig::ltrt_surround_db)
+                .field("lfe_db", &iclforge::ac4::DownmixConfig::lfe_db)
+                .field("preferred", &iclforge::ac4::DownmixConfig::preferred)
+                .field("loro_correction_db2", &iclforge::ac4::DownmixConfig::loro_correction_db2)
+                .field("ltrt_correction_db2", &iclforge::ac4::DownmixConfig::ltrt_correction_db2)
+                .field("height", &iclforge::ac4::DownmixConfig::height)
+                .field("height_db", &iclforge::ac4::DownmixConfig::height_db)
+                .field("back_db", &iclforge::ac4::DownmixConfig::back_db)
+                .finish();
+        }))
+        .def_readwrite("loro_centre_db", &iclforge::ac4::DownmixConfig::loro_centre_db)
+        .def_readwrite("loro_surround_db", &iclforge::ac4::DownmixConfig::loro_surround_db)
+        .def_readwrite("ltrt_centre_db", &iclforge::ac4::DownmixConfig::ltrt_centre_db,
+                       "Lt/Rt's, where it differs from Lo/Ro's")
+        .def_readwrite("ltrt_surround_db", &iclforge::ac4::DownmixConfig::ltrt_surround_db)
+        .def_readwrite("lfe_db", &iclforge::ac4::DownmixConfig::lfe_db)
+        .def_readwrite("preferred", &iclforge::ac4::DownmixConfig::preferred)
+        .def_readwrite("loro_correction_db2", &iclforge::ac4::DownmixConfig::loro_correction_db2)
+        .def_readwrite("ltrt_correction_db2", &iclforge::ac4::DownmixConfig::ltrt_correction_db2)
+        .def_readwrite("height", &iclforge::ac4::DownmixConfig::height,
+                       "an immersive layout's downmix to 5.X: where the top channels go")
+        .def_readwrite("height_db", &iclforge::ac4::DownmixConfig::height_db,
+                       "with height: their gain there, 0 to -12 dB or -inf")
+        .def_readwrite("back_db", &iclforge::ac4::DownmixConfig::back_db,
+                       "with height: the back pair's gain into the surrounds");
+
+    py::class_<iclforge::ac4::DialogueConfig>(
+        ac4_module, "DialogueConfig",
+        "Dialogue enhancement (Part 1 clauses 4.3.14 and 5.7.8), which lets a decoder raise "
+        "the dialogue. `left`, `right` and `centre` name the channels that carry it; a mono "
+        "programme has only `centre`, a stereo one the other two.")
+        .def(py::init([](py::kwargs kwargs) {
+            return KwargBinder<iclforge::ac4::DialogueConfig>(std::move(kwargs))
+                .field("method", &iclforge::ac4::DialogueConfig::method)
+                .field("source", &iclforge::ac4::DialogueConfig::source)
+                .field("left", &iclforge::ac4::DialogueConfig::left)
+                .field("right", &iclforge::ac4::DialogueConfig::right)
+                .field("centre", &iclforge::ac4::DialogueConfig::centre)
+                .field("max_gain_db", &iclforge::ac4::DialogueConfig::max_gain_db)
+                .field("hybrid", &iclforge::ac4::DialogueConfig::hybrid)
+                .field("waveform_share", &iclforge::ac4::DialogueConfig::waveform_share)
+                .finish();
+        }))
+        .def_readwrite("method", &iclforge::ac4::DialogueConfig::method)
+        .def_readwrite("source", &iclforge::ac4::DialogueConfig::source)
+        .def_readwrite("left", &iclforge::ac4::DialogueConfig::left)
+        .def_readwrite("right", &iclforge::ac4::DialogueConfig::right)
+        .def_readwrite("centre", &iclforge::ac4::DialogueConfig::centre)
+        .def_readwrite("max_gain_db", &iclforge::ac4::DialogueConfig::max_gain_db,
+                       "the most a decoder may raise it: 3, 6, 9 or 12")
+        .def_readwrite(
+            "hybrid", &iclforge::ac4::DialogueConfig::hybrid,
+            "the dialogue as a waveform too, in a substream whose `enhances` names this one")
+        .def_readwrite("waveform_share", &iclforge::ac4::DialogueConfig::waveform_share,
+                       "with hybrid: the waveform's share, 0 to 1 in steps of 1/31");
+
+    py::class_<iclforge::ac4::DialogueMix>(
+        ac4_module, "DialogueMix",
+        "How a dialogue substream is mixed (Part 2 clause 6.2.7.4). pan_degrees has an angle "
+        "for each channel of mono or stereo dialogue, clockwise from the front, 0 to 358.5 in "
+        "steps of 1.5.")
+        .def(py::init([](py::kwargs kwargs) {
+            return KwargBinder<iclforge::ac4::DialogueMix>(std::move(kwargs))
+                .field("max_gain_db", &iclforge::ac4::DialogueMix::max_gain_db)
+                .field("pan_degrees", &iclforge::ac4::DialogueMix::pan_degrees)
+                .finish();
+        }))
+        .def_readwrite("max_gain_db", &iclforge::ac4::DialogueMix::max_gain_db,
+                       "the most a listener may raise it: 3, 6, 9 or 12; None for 0 dB")
+        .def_readwrite("pan_degrees", &iclforge::ac4::DialogueMix::pan_degrees);
+
+    py::class_<iclforge::ac4::EmdfPayload>(
+        ac4_module, "EmdfPayload",
+        "One EMDF payload (Part 1 clause 4.2.4.4), written as given in every frame. frame_aligned "
+        "to processing_allowed are sent where discard_unknown is False.")
+        .def(py::init([](py::kwargs kwargs) { return make_payload(std::move(kwargs)); }))
+        .def_readwrite("id", &iclforge::ac4::EmdfPayload::id, "1 and up")
+        .def_property(
+            "data",
+            [](const iclforge::ac4::EmdfPayload& p) {
+                return py::bytes(reinterpret_cast<const char*>(p.bytes.data()), p.bytes.size());
+            },
+            [](iclforge::ac4::EmdfPayload& p, const py::buffer& data) {
+                p.bytes = payload_bytes(data);
+            })
+        .def_readwrite("sample_offset", &iclforge::ac4::EmdfPayload::sample_offset)
+        .def_readwrite("duration", &iclforge::ac4::EmdfPayload::duration)
+        .def_readwrite("group_id", &iclforge::ac4::EmdfPayload::group_id)
+        .def_readwrite("codec_data", &iclforge::ac4::EmdfPayload::codec_data, "0 to 255")
+        .def_readwrite("discard_unknown", &iclforge::ac4::EmdfPayload::discard_unknown)
+        .def_readwrite("frame_aligned", &iclforge::ac4::EmdfPayload::frame_aligned)
+        .def_readwrite("create_duplicate", &iclforge::ac4::EmdfPayload::create_duplicate)
+        .def_readwrite("remove_duplicate", &iclforge::ac4::EmdfPayload::remove_duplicate)
+        .def_readwrite("priority", &iclforge::ac4::EmdfPayload::priority, "0 to 31")
+        .def_readwrite("processing_allowed", &iclforge::ac4::EmdfPayload::processing_allowed,
+                       "0 to 3");
+
+    py::class_<iclforge::ac4::SubstreamConfig>(
+        ac4_module, "SubstreamConfig",
+        "One of several substreams (Part 2 clause 4.5.1), which codes input channels of its "
+        "own. A stream's one object substream is EncoderConfig.objects instead. Assign a "
+        "whole list to `emdf`: reading it gives a copy.")
+        .def(py::init([](py::kwargs kwargs) {
+            return KwargBinder<iclforge::ac4::SubstreamConfig>(std::move(kwargs))
+                .field("channels", &iclforge::ac4::SubstreamConfig::channels)
+                .field("bitrate_kbps", &iclforge::ac4::SubstreamConfig::bitrate_kbps)
+                .field("codec_mode", &iclforge::ac4::SubstreamConfig::codec_mode)
+                .field("content", &iclforge::ac4::SubstreamConfig::content)
+                .field("language", &iclforge::ac4::SubstreamConfig::language)
+                .field("dialogue", &iclforge::ac4::SubstreamConfig::dialogue)
+                .field("dialogue_mix", &iclforge::ac4::SubstreamConfig::dialogue_mix)
+                .field("enhances", &iclforge::ac4::SubstreamConfig::enhances)
+                .field("emdf", &iclforge::ac4::SubstreamConfig::emdf)
+                .finish();
+        }))
+        .def_readwrite("channels", &iclforge::ac4::SubstreamConfig::channels,
+                       "as EncoderConfig.channels; also 3, L R C, with experimental.three_zero")
+        .def_readwrite("bitrate_kbps", &iclforge::ac4::SubstreamConfig::bitrate_kbps,
+                       "its share of the rate; None shares what the set ones leave")
+        .def_readwrite("codec_mode", &iclforge::ac4::SubstreamConfig::codec_mode)
+        .def_readwrite("content", &iclforge::ac4::SubstreamConfig::content)
+        .def_readwrite("language", &iclforge::ac4::SubstreamConfig::language,
+                       "an IETF BCP 47 tag, which needs `content`; empty for none")
+        .def_readwrite("dialogue", &iclforge::ac4::SubstreamConfig::dialogue)
+        .def_readwrite("dialogue_mix", &iclforge::ac4::SubstreamConfig::dialogue_mix,
+                       "a dialogue substream's mixing values")
+        .def_readwrite("enhances", &iclforge::ac4::SubstreamConfig::enhances,
+                       "the substream whose hybrid dialogue enhancement this is the waveform of")
+        .def_readwrite("emdf", &iclforge::ac4::SubstreamConfig::emdf);
+
+    py::class_<iclforge::ac4::AssociatedMix>(
+        ac4_module, "AssociatedMix",
+        "What associated audio does to the main audio it plays with (Part 1 clauses "
+        "4.3.12.4.4 to 4.3.12.4.9): gains of 0 to -76.2 dB in steps of 0.3, or float('-inf').")
+        .def(py::init([](py::kwargs kwargs) {
+            return KwargBinder<iclforge::ac4::AssociatedMix>(std::move(kwargs))
+                .field("main_db", &iclforge::ac4::AssociatedMix::main_db)
+                .field("main_centre_db", &iclforge::ac4::AssociatedMix::main_centre_db)
+                .field("main_front_db", &iclforge::ac4::AssociatedMix::main_front_db)
+                .field("pan_degrees", &iclforge::ac4::AssociatedMix::pan_degrees)
+                .finish();
+        }))
+        .def_readwrite("main_db", &iclforge::ac4::AssociatedMix::main_db, "every channel")
+        .def_readwrite("main_centre_db", &iclforge::ac4::AssociatedMix::main_centre_db, "C")
+        .def_readwrite("main_front_db", &iclforge::ac4::AssociatedMix::main_front_db, "L and R")
+        .def_readwrite("pan_degrees", &iclforge::ac4::AssociatedMix::pan_degrees,
+                       "where a mono associated substream sits");
+
+    py::class_<iclforge::ac4::PresentationConfig>(
+        ac4_module, "PresentationConfig",
+        "One presentation: the substreams a decoder plays together. `config` is Part 2 Table "
+        "53's: 0 music and effects with dialogue, 1 main with dialogue enhancement, 2 main "
+        "with associated audio, 3 music and effects with dialogue and associated audio, 4 "
+        "main with dialogue enhancement and associated audio, 5 roles by content classifier, "
+        "6 EMDF payloads alone; None for one substream alone. dialnorm_db, loudness, drc and "
+        "downmix are the stream's where None. Assign a whole list to a list field: reading it "
+        "gives a copy.")
+        .def(py::init([](py::kwargs kwargs) {
+            return KwargBinder<iclforge::ac4::PresentationConfig>(std::move(kwargs))
+                .field("config", &iclforge::ac4::PresentationConfig::config)
+                .field("substreams", &iclforge::ac4::PresentationConfig::substreams)
+                .field("presentation_id", &iclforge::ac4::PresentationConfig::presentation_id)
+                .field("md_compat", &iclforge::ac4::PresentationConfig::md_compat)
+                .field("enabled", &iclforge::ac4::PresentationConfig::enabled)
+                .field("pre_virtualized", &iclforge::ac4::PresentationConfig::pre_virtualized)
+                .field("name", &iclforge::ac4::PresentationConfig::name)
+                .field("dialnorm_db", &iclforge::ac4::PresentationConfig::dialnorm_db)
+                .field("loudness", &iclforge::ac4::PresentationConfig::loudness)
+                .field("drc", &iclforge::ac4::PresentationConfig::drc)
+                .field("downmix", &iclforge::ac4::PresentationConfig::downmix)
+                .field("gains_db", &iclforge::ac4::PresentationConfig::gains_db)
+                .field("associated", &iclforge::ac4::PresentationConfig::associated)
+                .field("emdf", &iclforge::ac4::PresentationConfig::emdf)
+                .finish();
+        }))
+        .def_readwrite("config", &iclforge::ac4::PresentationConfig::config)
+        .def_readwrite("substreams", &iclforge::ac4::PresentationConfig::substreams,
+                       "indices into EncoderConfig.substreams, in Table 53's order")
+        .def_readwrite("presentation_id", &iclforge::ac4::PresentationConfig::presentation_id,
+                       "None takes the least no other presentation has")
+        .def_readwrite("md_compat", &iclforge::ac4::PresentationConfig::md_compat,
+                       "Part 2 Table 55; None takes the least its tracks allow")
+        .def_readwrite("enabled", &iclforge::ac4::PresentationConfig::enabled)
+        .def_readwrite("pre_virtualized", &iclforge::ac4::PresentationConfig::pre_virtualized)
+        .def_readwrite("name", &iclforge::ac4::PresentationConfig::name,
+                       "an alternative presentation's name, at most 31 bytes; empty for none")
+        .def_readwrite("dialnorm_db", &iclforge::ac4::PresentationConfig::dialnorm_db)
+        .def_readwrite("loudness", &iclforge::ac4::PresentationConfig::loudness)
+        .def_readwrite("drc", &iclforge::ac4::PresentationConfig::drc)
+        .def_readwrite("downmix", &iclforge::ac4::PresentationConfig::downmix)
+        .def_readwrite("gains_db", &iclforge::ac4::PresentationConfig::gains_db,
+                       "a gain for each of `substreams`, 0 to -15.5 dB in steps of 0.25, or -inf")
+        .def_readwrite("associated", &iclforge::ac4::PresentationConfig::associated)
+        .def_readwrite("emdf", &iclforge::ac4::PresentationConfig::emdf);
+
     using Experimental = iclforge::ac4::EncoderConfig::Experimental;
     py::class_<Experimental>(
         ac4_module, "Experimental",
         "Syntax only this project's readers have read from this encoder, off unless asked for "
-        "(EncoderConfig.experimental). `drc_gains` and `three_zero`, which need the DRC modes "
-        "and the substream list this binding does not carry, are not bound.")
+        "(EncoderConfig.experimental).")
         .def(py::init([](py::kwargs kwargs) {
             return KwargBinder<Experimental>(std::move(kwargs))
                 .field("aspx_balance", &Experimental::aspx_balance)
@@ -804,6 +1186,12 @@ void register_ac4(py::module_& m) {
                 .field("back_pair", &Experimental::back_pair)
                 .field("ajcc", &Experimental::ajcc)
                 .field("objects", &Experimental::objects)
+                .field("nine_x_4", &Experimental::nine_x_4)
+                .field("drc_gains", &Experimental::drc_gains)
+                .field("three_zero", &Experimental::three_zero)
+                .field("noise_fill", &Experimental::noise_fill)
+                .field("frame_rate_fraction", &Experimental::frame_rate_fraction)
+                .field("twenty_two_two", &Experimental::twenty_two_two)
                 .finish();
         }))
         .def_readwrite("aspx_balance", &Experimental::aspx_balance,
@@ -821,58 +1209,74 @@ void register_ac4(py::module_& m) {
                        "7.0.4 and 7.1.4 with the back pair: eleven or twelve input channels")
         .def_readwrite("ajcc", &Experimental::ajcc, "the immersive element's ASPX_AJCC")
         .def_readwrite("objects", &Experimental::objects,
-                       "object audio: required by an EncoderConfig.objects");
+                       "object audio: required by an EncoderConfig.objects")
+        .def_readwrite("nine_x_4", &Experimental::nine_x_4,
+                       "9.0.4 and 9.1.4 with the screen pair: 13 or 14 input channels")
+        .def_readwrite("drc_gains", &Experimental::drc_gains,
+                       "DRC modes that send gains (DrcModeConfig.gains_config)")
+        .def_readwrite("three_zero", &Experimental::three_zero, "a 3.0 substream, L R C")
+        .def_readwrite("noise_fill", &Experimental::noise_fill,
+                       "spectral noise fill (Part 1 clause 5.1.4)")
+        .def_readwrite("frame_rate_fraction", &Experimental::frame_rate_fraction,
+                       "the efficient high frame rate mode: 2 or 4; 1 is off")
+        .def_readwrite("twenty_two_two", &Experimental::twenty_two_two,
+                       "the 22.2 channel element: 24 input channels");
 
-    py::class_<iclforge::ac4::EncoderConfig>(
+    py::class_<PyEncoderConfig>(
         ac4_module, "EncoderConfig",
         "An encoder's configuration (see the C++ header for the channel counts `channels` takes "
-        "at each value): the core fields, `iframes` and `fragment_starts` (frames, counted from "
-        "0, that must be I-frames; where the caller's fragments start, in samples of the decoded "
-        "output), `experimental`, and `objects` for a stream of one object substream instead of "
-        "channels (`channels` is then ignored, `codec_mode` is the object substream's, and "
-        "experimental.objects is required). Loudness/DRC/downmix/dialogue, several substreams "
-        "and presentations, and the syntax trace are not bound here.")
+        "at each value). `iframes` and `fragment_starts` are the frames, counted from 0, that "
+        "must be I-frames, and where the caller's fragments start, in samples of the decoded "
+        "output. `loudness`, `drc`, `downmix` and `dialogue` are written where they are set. "
+        "With `substreams`, encode() takes every substream's input channels, one substream after "
+        "the other, and `channels`, `codec_mode` and `dialogue` are each substream's own; several "
+        "substreams need `presentations`. `objects` makes a stream of one object substream "
+        "instead (`channels` is then ignored, `codec_mode` is the object substream's, and "
+        "experimental.objects is required). Assign a whole list to a list field: reading it "
+        "gives a copy. The syntax trace is not bound here.")
         .def(py::init([](py::kwargs kwargs) {
-            std::optional<iclforge::ac4::ObjectsConfig> objects;
-            if (kwargs.contains("objects")) {
-                objects = kwargs["objects"].cast<std::optional<iclforge::ac4::ObjectsConfig>>();
-                PyDict_DelItemString(kwargs.ptr(), "objects");
-            }
-            auto config =
-                KwargBinder<iclforge::ac4::EncoderConfig>(std::move(kwargs))
-                    .field("channels", &iclforge::ac4::EncoderConfig::channels)
-                    .field("sample_rate_hz", &iclforge::ac4::EncoderConfig::sample_rate_hz)
-                    .field("frame_rate_index", &iclforge::ac4::EncoderConfig::frame_rate_index)
-                    .field("bitrate_kbps", &iclforge::ac4::EncoderConfig::bitrate_kbps)
-                    .field("rate_mode", &iclforge::ac4::EncoderConfig::rate_mode)
-                    .field("codec_mode", &iclforge::ac4::EncoderConfig::codec_mode)
-                    .field("iframe_interval", &iclforge::ac4::EncoderConfig::iframe_interval)
-                    .field("dialnorm_db", &iclforge::ac4::EncoderConfig::dialnorm_db)
-                    .field("iframes", &iclforge::ac4::EncoderConfig::iframes)
-                    .field("fragment_starts", &iclforge::ac4::EncoderConfig::fragment_starts)
-                    .field("experimental", &iclforge::ac4::EncoderConfig::experimental)
-                    .finish();
-            set_objects(config, std::move(objects));
-            return config;
+            return KwargBinder<PyEncoderConfig>(std::move(kwargs))
+                .field("channels", &PyEncoderConfig::channels)
+                .field("sample_rate_hz", &PyEncoderConfig::sample_rate_hz)
+                .field("frame_rate_index", &PyEncoderConfig::frame_rate_index)
+                .field("bitrate_kbps", &PyEncoderConfig::bitrate_kbps)
+                .field("rate_mode", &PyEncoderConfig::rate_mode)
+                .field("codec_mode", &PyEncoderConfig::codec_mode)
+                .field("iframe_interval", &PyEncoderConfig::iframe_interval)
+                .field("dialnorm_db", &PyEncoderConfig::dialnorm_db)
+                .field("iframes", &PyEncoderConfig::iframes)
+                .field("fragment_starts", &PyEncoderConfig::fragment_starts)
+                .field("loudness", &PyEncoderConfig::loudness)
+                .field("drc", &PyEncoderConfig::drc)
+                .field("downmix", &PyEncoderConfig::downmix)
+                .field("dialogue", &PyEncoderConfig::dialogue)
+                .field("substreams", &PyEncoderConfig::substreams)
+                .field("presentations", &PyEncoderConfig::presentations)
+                .field("experimental", &PyEncoderConfig::experimental)
+                .field("objects", &PyEncoderConfig::objects)
+                .finish();
         }))
-        .def_readwrite("channels", &iclforge::ac4::EncoderConfig::channels)
-        .def_readwrite("sample_rate_hz", &iclforge::ac4::EncoderConfig::sample_rate_hz)
-        .def_readwrite("frame_rate_index", &iclforge::ac4::EncoderConfig::frame_rate_index)
-        .def_readwrite("bitrate_kbps", &iclforge::ac4::EncoderConfig::bitrate_kbps)
-        .def_readwrite("rate_mode", &iclforge::ac4::EncoderConfig::rate_mode)
-        .def_readwrite("codec_mode", &iclforge::ac4::EncoderConfig::codec_mode)
-        .def_readwrite("iframe_interval", &iclforge::ac4::EncoderConfig::iframe_interval)
-        .def_readwrite("dialnorm_db", &iclforge::ac4::EncoderConfig::dialnorm_db)
-        .def_readwrite("iframes", &iclforge::ac4::EncoderConfig::iframes)
-        .def_readwrite("fragment_starts", &iclforge::ac4::EncoderConfig::fragment_starts)
-        .def_readwrite("experimental", &iclforge::ac4::EncoderConfig::experimental)
-        .def_property(
-            "objects", [](const iclforge::ac4::EncoderConfig& self) { return objects_of(self); },
-            [](iclforge::ac4::EncoderConfig& self,
-               std::optional<iclforge::ac4::ObjectsConfig> objects) {
-                set_objects(self, std::move(objects));
-            },
-            "the stream's one object substream, or None for channels");
+        .def_readwrite("channels", &PyEncoderConfig::channels)
+        .def_readwrite("sample_rate_hz", &PyEncoderConfig::sample_rate_hz)
+        .def_readwrite("frame_rate_index", &PyEncoderConfig::frame_rate_index)
+        .def_readwrite("bitrate_kbps", &PyEncoderConfig::bitrate_kbps)
+        .def_readwrite("rate_mode", &PyEncoderConfig::rate_mode)
+        .def_readwrite("codec_mode", &PyEncoderConfig::codec_mode)
+        .def_readwrite("iframe_interval", &PyEncoderConfig::iframe_interval)
+        .def_readwrite("dialnorm_db", &PyEncoderConfig::dialnorm_db)
+        .def_readwrite("iframes", &PyEncoderConfig::iframes)
+        .def_readwrite("fragment_starts", &PyEncoderConfig::fragment_starts)
+        .def_readwrite("loudness", &PyEncoderConfig::loudness)
+        .def_readwrite("drc", &PyEncoderConfig::drc)
+        .def_readwrite("downmix", &PyEncoderConfig::downmix)
+        .def_readwrite("dialogue", &PyEncoderConfig::dialogue)
+        .def_readwrite("substreams", &PyEncoderConfig::substreams)
+        .def_readwrite(
+            "presentations", &PyEncoderConfig::presentations,
+            "the presentations made of `substreams`, or of the one substream without them")
+        .def_readwrite("experimental", &PyEncoderConfig::experimental)
+        .def_readwrite("objects", &PyEncoderConfig::objects,
+                       "the stream's one object substream, or None for channels");
 
     py::class_<iclforge::ac4::EncodedFrame>(
         ac4_module, "EncodedFrame",
@@ -937,7 +1341,7 @@ void register_ac4(py::module_& m) {
         "header for the rules a configuration must keep). Constructed only through create().")
         .def_static(
             "create",
-            [](const iclforge::ac4::EncoderConfig& config) {
+            [](const PyEncoderConfig& config) {
                 const iclforge::ac4::EncoderConfig given = effective(config);
                 auto result = iclforge::ac4::Encoder::create(given);
                 if (!result) {
@@ -952,7 +1356,7 @@ void register_ac4(py::module_& m) {
             "what this encoder writes, or whose rate cannot hold its least frame.")
         .def_static(
             "refusal_reason",
-            [](const iclforge::ac4::EncoderConfig& config) {
+            [](const PyEncoderConfig& config) {
                 return std::string(iclforge::ac4::Encoder::refusal_reason(effective(config)));
             },
             py::arg("config"),
@@ -962,12 +1366,20 @@ void register_ac4(py::module_& m) {
         .def(
             "encode",
             [](iclforge::ac4::Encoder& self, const py::object& channels,
-               const std::vector<iclforge::ac4::ObjectMetadataUpdate>& updates) {
+               const std::vector<iclforge::ac4::ObjectMetadataUpdate>& updates,
+               const std::optional<py::object>& dialogue) {
+                if (dialogue && !updates.empty()) {
+                    throw py::value_error(
+                        "updates are for an encoder of objects, which takes no dialogue stem");
+                }
                 auto views = extract_channel_views(channels);
+                const ChannelViews stem =
+                    dialogue ? extract_channel_views(*dialogue) : ChannelViews{};
                 std::vector<iclforge::ac4::EncodedFrame> frames;
                 {
                     py::gil_scoped_release release;
-                    auto result = self.encode(views.spans, updates);
+                    auto result = dialogue ? self.encode(views.spans, stem.spans)
+                                           : self.encode(views.spans, updates);
                     if (!result) {
                         throw EncodeFailure(result.error(),
                                             std::string(iclforge::ac4::describe(result.error())));
@@ -978,14 +1390,19 @@ void register_ac4(py::module_& m) {
             },
             py::arg("channels"),
             py::arg("updates") = std::vector<iclforge::ac4::ObjectMetadataUpdate>{},
+            py::arg("dialogue") = py::none(),
             "Planar float32 samples at full scale 1.0, one channel per EncoderConfig.channels (or "
-            "one per object of EncoderConfig.objects), any equal length - a 2-D array or a "
+            "one per input channel of EncoderConfig.substreams, or one per object of "
+            "EncoderConfig.objects), any equal length - a 2-D array or a "
             "sequence of 1-D arrays (zero-copy when already contiguous float32; don't mutate "
             "them from another thread while this call is in flight). `updates`, for an encoder "
             "of objects, are the changes to the objects' metadata within this input or after it, "
             "in any order (ObjectMetadataUpdate); one for an object the configuration lacks, "
             "before this input's first sample, or with a property off its range raises "
-            "Ac4EncodeError. Returns the frames this input completes, in order; the encoder's "
+            "Ac4EncodeError. `dialogue`, for an encoder whose dialogue enhancement has "
+            "DialogueSource.kStem and for no other, is the dialogue in the programme, sample for "
+            "sample, in the same shape as `channels`; a substream without a stem ignores its own "
+            "channels of it. Returns the frames this input completes, in order; the encoder's "
             "delay holds back the frames the last input still needs.")
         .def(
             "flush",

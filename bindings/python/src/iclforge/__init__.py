@@ -96,7 +96,7 @@ else:
 # and importing it with the names above would take `import iclforge` with it there. Absent,
 # `iclforge.truehd` is an AttributeError.
 try:
-    from ._iclforge import TruehdError, truehd
+    from ._iclforge import TruehdEncodeError, TruehdError, truehd
 except ImportError:  # pragma: no cover - a trimmed build; every wheel has the submodule
     _HAS_TRUEHD = False
 else:
@@ -159,6 +159,7 @@ __all__ = [
     "StreamType",
     "SubstreamService",
     "SurroundMixLevel",
+    "TruehdEncodeError",
     "TruehdError",
     "__version__",
     "ac4",
@@ -191,4 +192,5 @@ if not _HAS_LYRICS:
     __all__.remove("lyrics")
 if not _HAS_TRUEHD:  # pragma: no cover - the same trimmed build
     __all__.remove("truehd")
+    __all__.remove("TruehdEncodeError")
     __all__.remove("TruehdError")
