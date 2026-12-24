@@ -375,7 +375,6 @@ ParseResult parse_sf_data(BitReader& r, const SubstreamContext& ctx, const SfInf
                     "an SSF track read as an audio spectral frontend one");
     }
     const AsfPsyInfo& psy = info.psy;
-    reset_in_place(out);
     const bool hsf_active = hsf != nullptr && ctx.sf_multiplier.has_value();
     if (hsf_active) {
         hsf_out = HsfSfData{};

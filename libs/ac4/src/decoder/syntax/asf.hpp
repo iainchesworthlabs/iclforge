@@ -173,7 +173,8 @@ struct SfData {
 // on to get_max_sfb_hsf(g) instead of get_max_sfb(g) and the bands at or
 // past num_sfb_48 go to `hsf_out` rather than `out` (see HsfSfData). `out`'s
 // own fields are exactly as without HSF otherwise: a channel with no active
-// extension is unaffected byte for byte.
+// extension is unaffected byte for byte. `out` must be new: this function does
+// not clear its 11.8 KB again.
 [[nodiscard]] ParseResult parse_sf_data(BitReader& r, const SubstreamContext& ctx, const SfInfo& info,
                                         bool side_channel, const HsfExtHeader* hsf, SfData& out,
                                         HsfSfData& hsf_out);

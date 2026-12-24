@@ -870,7 +870,8 @@ void SubstreamPcm::apply_immersive_gains(const Control& control, std::span<const
                                          std::span<const aspx::SubbandGroups> groups) {
     // Every channel but the LFE comes out of A-SPX in the modes that apply a
     // gain; each takes its own unit's sbx.
-    for (std::size_t u = 0; u < units.size(); ++u) {
+    // The units share no channel.
+    run_lanes(executor_, units.size(), [&](std::size_t u, std::size_t) {
         for (std::size_t c = 0; c < units[u].count; ++c) {
             const int index = units[u].channels[c];
             if (index < 0) {
@@ -882,7 +883,7 @@ void SubstreamPcm::apply_immersive_gains(const Control& control, std::span<const
                 apply_band_gains(channels_[at(index)].out(), slots_, groups[u].sbx, gains);
             }
         }
-    }
+    });
 }
 
 // Clause 5.3: each channel data element's matrix on its tracks, in bitstream
@@ -1471,14 +1472,21 @@ ParseResult SubstreamPcm::render(const FrameInputs& frame_inputs,
     // come out as coded, and a stage that is not asked to process would never see them.
     downmix_.update(downmix);
     // A frame that was passed through whole is read from `ext` by the synthesis where nothing else
-    // takes its matrix: no dialogue enhancement, mixing, copy of the side chain, objects, DRC level
-    // gain or downmix. The stages that run (DRC's bookkeeping) do not read it. Everywhere else the
-    // matrix is copied now, ahead of the history's move, which overwrites the start of the window.
+    // changes its matrix: no dialogue enhancement, mixing, copy of the side chain, objects or DRC
+    // level gain. The stages that run (DRC's bookkeeping) do not read it. A downmix only reads it,
+    // so it takes its input from `ext` too. Everywhere else the matrix is copied now, ahead of the
+    // history's move, which overwrites the start of the window.
     const bool read_in_place = out_in_ext_ && !enhance && !mixing && !side_kept_ &&
                                !frame_inputs.objects && !frame_inputs.qmf_only &&
                                !frame_inputs.output.output_level_dbfs &&
-                               downmix_.passes_through() && outputs_.size() == channels_.size();
-    if (!read_in_place) {
+                               (!downmix_.passes_through() || outputs_.size() == channels_.size());
+    if (read_in_place) {
+        matrices_.clear();
+        for (Channel& channel : channels_) {
+            matrices_.push_back(QmfMatrix(channel.ext)
+                                    .subspan(at(aspx::kTsOffsetHfadj) * kSubbands, at(slots_) * kSubbands));
+        }
+    } else {
         materialize_out();
     }
     std::span<const QmfMatrix> side = matrices_;
@@ -1551,7 +1559,6 @@ ParseResult SubstreamPcm::render(const FrameInputs& frame_inputs,
     // Table 47 gives its phi_t.
     const auto grid = static_cast<std::int64_t>(converter_phase) * full_length_;
     const bool jumped = converter_phase_ && converter_phase != (*converter_phase_ + 1) % 5;
-    const std::size_t window = at(aspx::kTsOffsetHfadj) * kSubbands;
     prepare_lanes(executor != nullptr && outputs_.size() > 1
                       ? std::max<std::size_t>(executor->lanes(), 1)
                       : 1,
@@ -1561,10 +1568,7 @@ ParseResult SubstreamPcm::render(const FrameInputs& frame_inputs,
         Output& output = outputs_[o];
         std::vector<Real>& pcm = lane == 0 ? pcm_ : lanes_[lane - 1].pcm;
         std::vector<Real>& converted = lane == 0 ? converted_ : lanes_[lane - 1].converted;
-        output.synthesis.process(read_in_place ? std::span<const QmfValue>(channels_[o].ext)
-                                                     .subspan(window, at(slots_) * kSubbands)
-                                               : std::span<const QmfValue>(rendered[o]),
-                                 pcm, lane_qmf(lane));
+        output.synthesis.process(rendered[o], pcm, lane_qmf(lane));
         std::span<const Real> produced = pcm;
         if (output.converter) {
             if (!converter_phase_) {
