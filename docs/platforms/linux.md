@@ -27,15 +27,16 @@ hardware-confirmed aarch64 entries are measurements from one Raspberry Pi 4B.
 
 ## Toolchains
 
-Built and tested with **GCC 16** and **Clang 22.1** on **Ubuntu 26.04 (WSL2)** — the versions
+Built and tested with **GCC 16** and **Clang 23.1** on **Ubuntu 26.04** — the versions
 CI pins. Note that 26.04's own archive currently carries `gcc-16` as a pre-release/experimental
 trunk snapshot in its `universe` component (the shared `setup-gcc` action enables `universe` to reach
 it) rather than the finished 16.1 release, which lands in a later Ubuntu series first — this is
 Ubuntu's packaging timing, not a project choice, and the pin tracks whatever `apt` resolves for
-`gcc-16` without further action needed here once 26.04 backports the stable release. The pin
+`gcc-16` without further action needed here once 26.04 backports the stable release. Clang 23 is not in
+26.04's archive, which stops at 22: CI installs it from [apt.llvm.org](https://apt.llvm.org/). The pin
 itself is a CI reproducibility choice, not a hard floor of the code:
 `cmake/toolchains/linux.{gcc,llvm}.toolchain.cmake` `find_program` a fallback list
-(`gcc-16 gcc-15 gcc-14 gcc-13 gcc` / `clang-22 clang clang-21 clang-20`, in that order), so an older
+(`gcc-16 gcc-15 gcc-14 gcc-13 gcc` / `clang-23 clang clang-22 clang-21 clang-20`, in that order), so an older
 distro compiler is picked up automatically when it is one of those names — the [Raspberry Pi
 validation](raspberry-pi.md#verified-configuration) built and passed the full suite with
 GCC 14.2 and Clang 19.1.7, when the Clang list still named `clang-19` (it no longer does; see

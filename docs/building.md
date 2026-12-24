@@ -7,7 +7,7 @@ Every command here has been run on the configuration described under
 
 | | Version | Notes |
 |---|---|---|
-| A compiler | MSVC (VS 2026, toolset 14.5x), clang-cl 22, GCC 16, Clang 22, or Homebrew LLVM on macOS | C++23, including `std::expected` and deducing `this`. CI pins GCC 16, LLVM 22 and the MSVC toolset prefix 14.5 in `.github/toolchain-versions.json`; the Linux toolchain files fall back to older GCC versions so a machine one release behind still configures. See [Verified configuration](#verified-configuration) for the CI matrix. |
+| A compiler | MSVC (VS 2026, toolset 14.5x), clang-cl 23, GCC 16, Clang 23, or Homebrew LLVM on macOS | C++23, including `std::expected` and deducing `this`. CI pins GCC 16, LLVM 23 and the MSVC toolset prefix 14.5 in `.github/toolchain-versions.json`; the Linux toolchain files fall back to older GCC versions so a machine one release behind still configures. See [Verified configuration](#verified-configuration) for the CI matrix. |
 | CMake | ≥ 3.28 | `cmake_minimum_required(VERSION 3.28...4.3)`. |
 | Ninja | any recent | The presets hard-code the Ninja generator. |
 | vcpkg | a checkout that contains the commit in `vcpkg.json`'s `builtin-baseline` | Supplies fmt, Catch2, fast-float (decimal text) and nlohmann-json (the Forge programs' project file and the object scene file), and the `hearth` feature's cpp-httplib, mbedTLS, libFLAC, Opus and mdns (selected by every hosted preset), plus the opt-in `adm` (Boost) and `profiling` (Tracy) features. A shallow or old checkout that lacks the baseline commit cannot resolve it, which is why a shared store keeps one checkout per baseline: see [Which vcpkg a configure uses](#which-vcpkg-a-configure-uses). fmt, Catch2 and nlohmann-json can use `FetchContent` when vcpkg is unavailable. See [Options](#options). |
@@ -166,9 +166,9 @@ each with a matching `build-<platform>[-debug]` and `test-<platform>[-debug]` pr
 | Windows (arm64) | MSVC | `config-windows-msvc-arm64[-debug]` | `build-windows-msvc-arm64[-debug]` | `test-windows-msvc-arm64[-debug]` |
 | Windows | clang-cl | `config-windows-llvm[-debug]` | `build-windows-llvm[-debug]` | `test-windows-llvm[-debug]` |
 | Linux | GCC 16 | `config-linux-gcc[-debug]` | `build-linux-gcc[-debug]` | `test-linux-gcc[-debug]` |
-| Linux | Clang 22 | `config-linux-llvm[-debug]` | `build-linux-llvm[-debug]` | `test-linux-llvm[-debug]` |
+| Linux | Clang 23 | `config-linux-llvm[-debug]` | `build-linux-llvm[-debug]` | `test-linux-llvm[-debug]` |
 | Linux (arm64) | GCC 16 | `config-linux-gcc-arm64[-debug]` | `build-linux-gcc-arm64[-debug]` | `test-linux-gcc-arm64[-debug]` |
-| Linux (arm64) | Clang 22 | `config-linux-llvm-arm64[-debug]` | `build-linux-llvm-arm64[-debug]` | `test-linux-llvm-arm64[-debug]` |
+| Linux (arm64) | Clang 23 | `config-linux-llvm-arm64[-debug]` | `build-linux-llvm-arm64[-debug]` | `test-linux-llvm-arm64[-debug]` |
 | macOS | Homebrew LLVM | `config-macos-llvm[-debug]` | `build-macos-llvm[-debug]` | `test-macos-llvm[-debug]` |
 | macOS (x64) | Homebrew LLVM | `config-macos-llvm-x64[-debug]` | `build-macos-llvm-x64[-debug]` | `test-macos-llvm-x64[-debug]` |
 
@@ -884,7 +884,7 @@ than a return, and closing it properly is the same design change as the heap gap
 ## Building on Linux
 
 `config-linux-gcc` and `config-linux-llvm` (each with a `-debug` variant, same as the Windows
-presets) are GCC 16 and Clang 22 respectively. They do **not** share the `debug`/`release` bare
+presets) are GCC 16 and Clang 23 respectively. They do **not** share the `debug`/`release` bare
 names used elsewhere in this document — there is no `cmake --preset debug` on any platform; see
 [Presets](#presets) above.
 

@@ -50,9 +50,9 @@ and none is planned.
 ## Requirements
 
 Same as [Linux](linux.md#toolchains) generally, but Raspberry Pi OS's own package archive (Debian
-13 "Trixie" as of this writing) doesn't necessarily carry the exact GCC 16 / Clang 22 versions CI
+13 "Trixie" as of this writing) doesn't necessarily carry the exact GCC 16 / Clang 23 versions CI
 pins. `cmake/toolchains/linux.{gcc,llvm}.toolchain.cmake` `find_program` a fallback list
-(`gcc-16 gcc-15 gcc-14 gcc-13 gcc` / `clang-22 clang clang-21 clang-20`, in that order), so an older
+(`gcc-16 gcc-15 gcc-14 gcc-13 gcc` / `clang-23 clang clang-22 clang-21 clang-20`, in that order), so an older
 distro compiler is picked up automatically when it is one of those names. The version pin is a CI
 reproducibility choice, not a hard requirement of the code. Trixie's GCC 14 is in the list. Its
 Clang 19 is not, and is found only under the unversioned name `clang` (see below). See
@@ -72,7 +72,7 @@ every C++20/23 translation unit's module-dependency scan, not just files using `
 sudo apt install clang-19 lld-19 clang-tools-19
 ```
 
-The toolchain file looks for `clang-22`, `clang`, `clang-21` and `clang-20` (and `clang++` to
+The toolchain file looks for `clang-23`, `clang`, `clang-22`, `clang-21` and `clang-20` (and `clang++` to
 match); it named `clang-19` until the pin moved to 22 on 2026-08-23. Installing `clang-19` does not
 create an unversioned `clang`, so give it one, as the shared `setup-llvm` action does for
 CI with `update-alternatives`:

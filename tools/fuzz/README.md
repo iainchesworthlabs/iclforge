@@ -978,7 +978,7 @@ which has a separate dispatch budget for each (`encoder_space_seconds`,
 ## Running locally
 
 ```bash
-# One-time: Clang 22 with libFuzzer; CI installs it the way ci.yml's linux-llvm leg
+# One-time: Clang 23 with libFuzzer; CI installs it the way ci.yml's linux-llvm leg
 # does (icl-common-infra's setup-llvm action).
 tools/fuzz/run.sh                    # build, then run every default-list harness for 60s each
 tools/fuzz/run.sh fuzz_scan          # just one harness
@@ -1159,7 +1159,7 @@ gitignored; `tools/fuzz/run.sh` creates it on demand.
 
 ## CI
 
-`.github/workflows/fuzz.yml` runs on `ubuntu:26.04` with LLVM 22
+`.github/workflows/fuzz.yml` runs on `ubuntu:26.04` with LLVM 23
 (the shared `setup-llvm` action) and has six jobs:
 
 - `fuzz-regress` - replays `fuzz/seeds/` + `fuzz/regressions/` with no

@@ -29,7 +29,7 @@ package can exist even where its hardware-facing paths have not been exercised.
 
 ## Toolchains
 
-CI builds with **MSVC 14.51** (the Visual Studio 2026 Build Tools) and **clang-cl 22.1**; the
+CI builds with **MSVC 14.51** (the Visual Studio 2026 Build Tools) and **clang-cl 23.1**; the
 development workstation is Windows 11 (build 26200).
 
 Every Windows preset chainloads a toolchain file that locates `cl.exe`/`clang-cl.exe` and
