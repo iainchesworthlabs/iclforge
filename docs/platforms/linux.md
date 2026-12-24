@@ -1,254 +1,160 @@
 # Linux
 
-ICL Forge builds and is tested on Linux on both GCC and Clang, CLI and GUI alike: Linux GCC in
-every pull request, and the other legs in the run after a merge to main or the nightly run (see
-[CI for many agents](../ci-agentic.md)). This page covers what is specific to Linux; for the full
-preset reference, options list and troubleshooting, see [Building from source](../building.md). Crucible's Linux-only host tooling
-(live under [`apps/crucible/linux/README.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/apps/crucible/linux/README.md))
-is separate from the application in `apps/crucible/`.
+CI builds and tests ICL Forge on Linux with GCC and Clang, for the CLI and the GUI. Each pull request runs Linux GCC. The other legs run after a merge to main or in the nightly run ([CI for many agents](../ci-agentic.md)).
+
+This page has the facts that are specific to Linux. For all presets, options and troubleshooting, see [Building from source](../building.md). The Linux host tools of Crucible have their own page, [`apps/crucible/linux/README.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/apps/crucible/linux/README.md).
 
 ## Status
 
 | | |
 |---|---|
-| What runs here | The library, `forge`, `forge-gui` and Crucible. Hearth (`hearth`) builds and is packaged, and has not been run on Linux |
-| Build | GCC and Clang on x64, GCC on arm64: Linux GCC in the pull-request gate, all three after each merge to main. Clang on arm64, the two sanitizer legs and the AppImage run nightly |
-| GUI | Opt-in at build time (`-DICLFORGE_BUILD_GUI=ON`), not on by default as it is on Windows |
-| Audio backends | ALSA or PipeWire, selected at configure time. Crucible requires PipeWire |
-| Bitstream to a real receiver | Confirmed on one machine, a Raspberry Pi 4B: over ALSA on 2026-08-20, and over PipeWire on 2026-09-05, the receiver's own front panel read both times |
-| Other Linux hardware | Untried. Treat the Pi as two confirmed configurations on one box, not as Linux generally |
-| AC-4 | Decoded and encoded by `forge` and `forge-gui`, decoded by Hearth. ALSA carries AC-4 bursts (IEC 61937-14), tested against ALSA's null device; PipeWire has no AC-4 codec, and no receiver is known to accept AC-4 — see [AC-4](#ac-4) |
-| Packaging | TGZ, DEB and RPM, plus an x86_64 AppImage — see [Packaging](#packaging). v0.10.0-beta.1, the latest release, predates the AC-4 decoder and encoder |
+| What runs here | The library, `forge`, `forge-gui` and Crucible. Hearth (`hearth`) builds and has packages, but there is no recorded run of its window on Linux |
+| Build | GCC and Clang on x64, and GCC on arm64, after each merge to main. Clang on arm64, the two sanitizer legs and the AppImage run each night |
+| GUI | Optional at build time (`-DICLFORGE_BUILD_GUI=ON`). It is off by default |
+| Audio backends | ALSA or PipeWire. You select one when you configure. Crucible must have PipeWire |
+| Bitstream to a receiver | Confirmed on one Raspberry Pi 4B: over ALSA on 2026-08-20, over PipeWire on 2026-09-05, and TrueHD over both on 2026-11-01 |
+| Other Linux hardware | There is no recorded test. The Pi results do not show that all Linux hardware works |
+| AC-4 | `forge` and `forge-gui` decode and encode it, and Hearth decodes it. ALSA carries AC-4 bursts (IEC 61937-14), tested with the null device of ALSA. PipeWire has no AC-4 codec, and no receiver is known to accept AC-4. See [AC-4](#ac-4) |
+| Packages | TGZ, DEB and RPM, and an x86_64 AppImage. See [Packaging](#packaging) |
 
-The table below separates x86_64 from aarch64 and records where the evidence comes from. The
-hardware-confirmed aarch64 entries are measurements from one Raspberry Pi 4B.
+This table shows x86_64 and aarch64, and the source of the evidence. The aarch64 entries that are confirmed on hardware come from one Raspberry Pi 4B.
 
 --8<-- "docs-snippets/generated/platform-linux.md"
 
 ## Toolchains
 
-Built and tested with **GCC 16** and **Clang 22.1** on **Ubuntu 26.04 (WSL2)** — the versions
-CI pins. Note that 26.04's own archive currently carries `gcc-16` as a pre-release/experimental
-trunk snapshot in its `universe` component (`02-gcc-toolchain.sh` enables `universe` to reach
-it) rather than the finished 16.1 release, which lands in a later Ubuntu series first — this is
-Ubuntu's packaging timing, not a project choice, and the pin tracks whatever `apt` resolves for
-`gcc-16` without further action needed here once 26.04 backports the stable release. The pin
-itself is a CI reproducibility choice, not a hard floor of the code:
-`cmake/toolchains/linux.{gcc,llvm}.toolchain.cmake` `find_program` a fallback list
-(`gcc-16 gcc-15 gcc-14 gcc-13 gcc` / `clang-22 clang clang-21 clang-20`, in that order), so an older
-distro compiler is picked up automatically when it is one of those names — the [Raspberry Pi
-validation](raspberry-pi.md#verified-configuration) built and passed the full suite with
-GCC 14.2 and Clang 19.1.7, when the Clang list still named `clang-19` (it no longer does; see
-[Raspberry Pi → Requirements](raspberry-pi.md#requirements)).
+CI uses **GCC 16** and **Clang 22.1** on **Ubuntu 26.04**. The local development environment is Ubuntu 26.04 on WSL2. The `gcc-16` package of Ubuntu 26.04 is a pre-release snapshot in the `universe` component, which `02-gcc-toolchain.sh` enables.
 
-`config-linux-gcc` and `config-linux-llvm` (each with a `-debug` variant) find the compiler by
-that same known-name `find_program` walk, the same way the Windows presets pin MSVC/clang-cl,
-rather than trusting whatever is first on `PATH`.
+The code does not need those exact versions. The pinned versions make CI results repeatable. The toolchain files (`cmake/toolchains/linux.{gcc,llvm}.toolchain.cmake`) look for these compilers, in this order:
+
+- GCC: `gcc-16`, `gcc-15`, `gcc-14`, `gcc-13`, `gcc`
+- Clang: `clang-22`, `clang`, `clang-21`, `clang-20`.
+
+Thus the build finds an older compiler if it has one of those names. The [Raspberry Pi run](raspberry-pi.md#verified-configuration) passed the full suite with GCC 14.2 and Clang 19.1.7. At that time, `clang-19` was also in the list ([Raspberry Pi requirements](raspberry-pi.md#requirements)).
+
+The presets `config-linux-gcc` and `config-linux-llvm`, and their `-debug` versions, use this list. They do not use the first compiler on `PATH`.
 
 ## Audio backend: ALSA, or PipeWire
 
-On Linux, live capture (`forge devices`/`record`), monitor playback (`forge monitor`) and IEC
-61937 bitstream passthrough (`forge outputs`/`play`) are implemented over **ALSA** when its
-headers are present, and over **PipeWire**'s native `pw_stream` API (not its ALSA-compatibility
-shim) when they are not but PipeWire's are. Everything else is file I/O and needs no audio stack
-at all — `forge spdif` in particular reaches an AV receiver by writing a WAV, on any machine,
-and `forge unspdif` reads one back the same way.
+On Linux, one of two backends does live capture (`forge devices` and `record`), monitor playback (`forge monitor`) and IEC 61937 passthrough (`forge outputs` and `play`):
 
-Capture in the other direction — an S/PDIF or HDMI **input** carrying somebody else's bitstream
-— is ordinary PCM as far as ALSA and PipeWire are concerned, exactly as passthrough output is
-(see [Why ALSA still comes first](#why-alsa-still-comes-first) for why that is the shape of the
-problem on Linux). Nothing in either API says "this is Dolby Digital", so `forge record`
-recognises the IEC 61937 burst framing itself and writes the elementary stream rather than
-encoding the bursts as audio; `forge live` detects the same thing and stops. Neither is
-hardware-confirmed — see [What has and has not been verified](#what-has-and-has-not-been-verified)
-below — but the burst framing they rely on is verified both ways against FFmpeg's `spdif` muxer.
+- **ALSA**, if its headers are available.
+- **PipeWire**, through its native `pw_stream` API, if its headers are available and the ALSA headers are not.
 
-Both dependencies are optional, detected packages:
+All other functions use files only, and do not need an audio backend. For example, `forge spdif` writes a WAV that a player can send to a receiver, and `forge unspdif` reads such a WAV.
+
+An S/PDIF or HDMI **input** can also carry a bitstream. ALSA and PipeWire give those samples as usual PCM, and do not identify the codec. `forge record` finds the IEC 61937 bursts, and writes the elementary stream. `forge live` finds the bursts and stops. There is no recorded test of this with capture hardware, but the burst format agrees with the `spdif` muxer of FFmpeg in the two directions.
+
+The two dependencies are optional. For ALSA:
 
 ```bash
 sudo apt-get install libasound2-dev
 ```
 
-(`alsa-lib-devel` on Fedora, `alsa-lib` on Arch), or
+(`alsa-lib-devel` on Fedora, `alsa-lib` on Arch). For PipeWire:
 
 ```bash
 sudo apt-get install libpipewire-0.3-dev
 ```
 
-(`pipewire-devel` on Fedora), or both — ALSA wins when both are present, see [Why ALSA still
-comes first](#why-alsa-still-comes-first). No PulseAudio development headers, vcpkg port, or
-runtime daemon are ever needed by either. Without either set of headers, configure succeeds
-anyway and the build selects a no-backend fallback whose entry points return `kNoBackend`;
-`forge` marks the affected commands `UNAVAILABLE HERE` in its usage rather than pretending they
-exist. `ICLFORGE_WITH_ALSA` and `ICLFORGE_WITH_PIPEWIRE` both default to `AUTO` (build the one
-that's found); set either to `ON` to make its own missing headers a configure error instead,
-which is what a packaging build wants.
+(`pipewire-devel` on Fedora). If the headers of both are available, the build uses ALSA. You do not need PulseAudio headers or a vcpkg port.
+
+If no headers are available, configure continues and the build has no audio backend. Its functions return `kNoBackend`, and the usage text of `forge` marks the affected commands as `UNAVAILABLE HERE`. `ICLFORGE_WITH_ALSA` and `ICLFORGE_WITH_PIPEWIRE` have the default `AUTO`. Set one to `ON` to stop configure if its headers are missing. Package builds must do this.
 
 ### Why ALSA still comes first
 
-Capture and monitor playback are ordinary PCM, which every Linux audio API can do, and both
-backends implement them. Passthrough is the discriminator, and it's what the whole
-project is for. On Linux, a bitstream isn't a distinct "format" the way it is on Windows: it's
-opened as plain 16-bit stereo PCM, and what tells the receiver these bytes are Dolby Digital
-rather than music is the IEC 60958 **channel status** travelling beside them (the non-audio bit,
-AES0 bit 1). ALSA is the layer where that bit is expressed, as arguments on the device name
-(`iec958:CARD=PCH,DEV=0,AES0=0x06,…`), and it works unconditionally the moment compatible
-hardware exists.
+The two backends do capture and monitor playback in the same way. Passthrough is the difference.
 
-PipeWire has its own current, native mechanism for the same bit —
-`SPA_MEDIA_SUBTYPE_iec958`, confirmed against a shipped client (Kodi's own PipeWire passthrough
-support), not assumed from memory, and since 2026-09-05 against this project's own Raspberry Pi
-and its receiver. What it lacks is ALSA's "just works": a PipeWire sink only offers a compressed codec
-once its `iec958.codecs` property has been populated by the session manager. WirePlumber does
-populate it, from the display's own EDID, so on a receiver that advertises its codecs nothing
-needs configuring by hand — the Pi's Atmos receiver came up with
-`[PCM, DTS, AC3, EAC3, TrueHD, DTS-HD]` set on its HDMI sink unprompted. On a sink that
-advertises nothing, or under a session manager that does not read EDID, the codec list is still
-configuration this library cannot perform on a caller's behalf. That dependence on the session
-manager — not a capability gap — is why ALSA keeps first precedence whenever both are found,
-rather than PipeWire winning by default for being the modern norm on most current desktops. The
-full reasoning, and the explicit override for a machine where PipeWire's compressed codecs are
-configured, is in [Why ALSA still comes first](../building.md#why-alsa-still-comes-first).
+On Linux, a program opens a bitstream as 16-bit stereo PCM. The IEC 60958 **channel status** tells the receiver that the data is not audio (AES0 bit 1). ALSA puts that bit in the device name (`iec958:CARD=PCH,DEV=0,AES0=0x06,…`). This always works if the hardware is compatible.
+
+PipeWire has a native mechanism, `SPA_MEDIA_SUBTYPE_iec958`. But a PipeWire sink offers a compressed codec only if the session manager sets the `iec958.codecs` property of the sink. WirePlumber sets it from the EDID of the display. On the test Pi, the HDMI sink had `[PCM, DTS, AC3, EAC3, TrueHD, DTS-HD]` with no manual configuration.
+
+If the sink gives no EDID data, or the session manager does not read it, a person must set the codec list. The library cannot do that. For this reason, ALSA is first when both are available. [Why ALSA still comes first](../building.md#why-alsa-still-comes-first) has the full reason, and the option that selects PipeWire.
 
 ### AC-4
 
-AC-4's bursts (IEC 61937-14) need nothing from ALSA that AC-3's do not: the channel status says
-"not audio" whatever the codec, so `PassthroughSink` sends AC-4 on a link at the content rate, as
-AC-3 goes, and AC-4 HBR4 at four times it, as E-AC-3 goes. An AC-4 burst is as long as its
-frame, so the sink queues bursts of different lengths at the 1000/1001 frame rates. PipeWire
-names the codec instead, and its IEC 958 codec list (`spa/param/audio/iec958.h`, 1.6) has no
-AC-4, so the PipeWire backend refuses AC-4 with `kUnsupportedFormat`. Both refuse AC-4 HBR16,
-which needs the eight-channel high-bit-rate link neither opens. The ALSA path is tested against
-ALSA's `null` device (`libs/audio/tests/test_alsa_null_backend.cpp`); no receiver found so far accepts
-AC-4, so none has been tried.
+For ALSA, AC-4 bursts (IEC 61937-14) are the same as AC-3 bursts: the channel status says "not audio" for each codec. `PassthroughSink` sends AC-4 at the content rate, and AC-4 HBR4 at four times the content rate. An AC-4 burst has the length of its frame, so the sink accepts bursts of different lengths at the 1000/1001 frame rates.
 
-So `forge play` decodes an AC-4 stream and plays it as PCM, the way `monitor` does, and `forge
-live` with `codec=ac4` gives a bitstream output a 5.1 AC-3 leg. `forge spdif` writes AC-4's
-bursts to a WAV and `unspdif` reads them back. In the other direction the capture-side detector
-recognises AC-4 bursts as it does AC-3's, and `forge record` then writes the AC-4 elementary
-stream; that is tested on synthetic carriers, and no capture device or receiver has produced one.
+PipeWire must have a name for the codec. Its IEC 958 codec list (`spa/param/audio/iec958.h`, 1.6) has no AC-4, so the PipeWire backend refuses AC-4 with `kUnsupportedFormat`. The two backends refuse AC-4 HBR16, which must have the eight-channel high-bit-rate link.
+
+The ALSA code is tested with the `null` device (`libs/audio/tests/test_alsa_null_backend.cpp`). No receiver is known to accept AC-4, so there is no receiver test.
+
+Thus the commands do this with AC-4:
+
+| Command | Result |
+|---|---|
+| `forge play` | Decodes the stream and plays PCM, the same as `monitor` |
+| `forge live` with `codec=ac4` | Sends 5.1 AC-3 to a bitstream output |
+| `forge spdif` and `unspdif` | Write the AC-4 bursts to a WAV, and read them |
+| `forge record` | Finds AC-4 bursts in a capture and writes the AC-4 stream. Tested with synthetic input only |
 
 ### TrueHD (MAT)
 
 !!! success "Run on one receiver: ALSA and PipeWire, from a Raspberry Pi 4B into an Onkyo TX-RZ740"
-    On 2026-11-01 a WAV made by `forge spdif` and played with `aplay` on a Raspberry Pi 4B (vc4hdmi0, ALSA) into an Onkyo TX-RZ740 was reported as
-    TrueHD by the receiver's eISCP status ("Dolby Audio - TrueHD, 48 kHz, 5.1 ch"), and its LCD showed "DD DTHD 2.0" (the receiver's abbreviation, to be confirmed
-    by the owner), at 48 kHz and 96 kHz content. The carrier below worked for that receiver.
-    This library's `PassthroughSink` was then run on ALSA and on PipeWire, 26 seconds each with no underruns, and the receiver's status reported TrueHD
-    each time. The receiver took 1.5 to 4.8 seconds to lock from the start of the carrier, so the link must start before the first burst. The other
-    platforms are not run. The code does what the carrier decision of 2026-10-29
-    says, which is itself provisional ([libs/containers/ERRATA.md](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/containers/ERRATA.md),
-    question 7): eight channels of 16 bits at 192 kHz for content in the 48 kHz family and 176.4 kHz for the 44.1 kHz family,
-    3,840 frames to a 61,440-byte burst. The list of what has been run is `apps/hearth/engine/src/mat_status.hpp`, and
-    the output decision quotes it.
+    The runs were on 2026-11-01, over HDMI. The receiver reported TrueHD for each of them:
 
-`PassthroughSink` opens TrueHD (`BitstreamFormat::kMat`) as ordinary 16-bit PCM of **eight channels** at the link rate, with the
-non-audio channel status at that rate (192 kHz is `AES3=0x0e`, 176.4 kHz `0x0c`). Only an HDMI output offers eight channels
-at 192 kHz, so a S/PDIF output answers no, and a device that is stereo only is refused (`kFormatRejected`) rather than opened at two
-channels, where a MAT burst would be noise. The sink's descriptor read now reports a MAT entry (CEA-861 audio format code 12) beside AC-3 and
-E-AC-3, from the ELD under ALSA and from the `iec958.codecs` list under PipeWire.
+    - A WAV from `forge spdif`, played with `aplay` over ALSA, with 48 kHz and 96 kHz content. The display showed "DD DTHD 2.0", and the network status was "Dolby Audio - TrueHD, 48 kHz, 5.1 ch".
+    - The `PassthroughSink` of this library over ALSA and over PipeWire, for 26 seconds each, with no underruns.
 
-PipeWire negotiates SPA's `TRUEHD` codec (the Pi's Atmos receiver listed `TrueHD` unprompted, above) on the link rate. `pw-dump` during the
-run shows the stream and the sink node both as an iec958 format with codec TrueHD and rate 192000; that format has no channel count or frame size to read.
+    The receiver took 1.5 to 4.8 seconds to lock, so the link must start before the first burst. There is no recorded test on other Linux hardware or with another receiver.
 
-Tested: the device names, the channel status, the codec list and the ELD parse (headless); the ALSA open against ALSA's `null`
-and `file` devices, with a 61,440-byte burst read back from an eight-channel device byte for byte
-(`libs/audio/tests/test_alsa_null_backend.cpp`, run in a container on Ubuntu 24.04 for this change). Not tested: any HDMI device, any PipeWire
-sink, any receiver.
+A MAT burst has 3,840 frames of eight 16-bit channels, which is 61,440 bytes. The link rate is 192 kHz for content in the 48 kHz family, and 176.4 kHz for the 44.1 kHz family. This carrier decision is provisional ([libs/containers/ERRATA.md](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/containers/ERRATA.md), question 7). `apps/hearth/engine/src/mat_status.hpp` lists the recorded runs for each platform.
+
+`PassthroughSink` opens TrueHD (`BitstreamFormat::kMat`) as 16-bit PCM with **eight channels**. The channel status has the non-audio bit and the link rate (`AES3=0x0e` for 192 kHz, `0x0c` for 176.4 kHz). Only an HDMI output has eight channels at 192 kHz, so a S/PDIF output does not accept TrueHD. The sink refuses a stereo device (`kFormatRejected`), because a MAT burst on two channels is noise.
+
+The capability data of a sink has a MAT entry (CEA-861 audio format code 12), together with AC-3 and E-AC-3. It comes from the ELD with ALSA, and from the `iec958.codecs` list with PipeWire. PipeWire uses the `TRUEHD` codec of SPA at the link rate.
+
+The automatic tests check the device names, the channel status, the codec list and the ELD data. They also write a burst to the `null` and `file` devices of ALSA, and compare the eight-channel output with the input (`libs/audio/tests/test_alsa_null_backend.cpp`).
 
 ### What has and has not been verified
 
 !!! note "ALSA and PipeWire are each hardware-confirmed once, on one Raspberry Pi"
-    The development loop itself — WSL2 Ubuntu 26.04 with GCC 16 and Clang 22.1 — is headless:
-    ALSA with libasound present and absent and under ASan+UBSan with leak detection; PipeWire
-    (libpipewire-0.3 1.6.2) with the selection forced via `-DICLFORGE_WITH_ALSA=OFF
-    -DICLFORGE_WITH_PIPEWIRE=ON`, since WSL2's image has both sets of headers and ALSA wins by
-    default. The full test suite passes in every configuration tried. ALSA's device-independent
-    halves (device-name construction, channel-status derivation, negotiation, the render/capture
-    threads, start/stop, error mapping) were additionally driven end to end against ALSA's
-    software `null` PCM device. WSL2 has no sound devices, no kernel sound modules, and no
-    PipeWire session running at all, so nothing built there has ever been bitstreamed to an
-    S/PDIF or HDMI output from that environment, and PipeWire's own enumeration has only ever
-    seen "no session" (`pw_context_connect()` failing fast, with no graph and no nodes) and never
-    a node to negotiate a compressed format against.
+    The local development environment (WSL2) has no sound devices and no PipeWire session. The full suite passes there with ALSA, without ALSA, with PipeWire, and with the address and undefined-behaviour sanitizers. The `null` device of ALSA tests the ALSA backend from start to stop.
 
-    Both backends have met hardware elsewhere, on one Pi 4B and one receiver. ALSA, on
-    2026-08-20: see [Raspberry Pi → Live HDMI passthrough to a real
-    receiver](raspberry-pi.md#live-hdmi-passthrough-to-a-real-receiver) for every
-    AC-3/E-AC-3/Atmos shape tried, bitstreamed to an Atmos-capable AVR over HDMI and correctly
-    identified every time. PipeWire, on 2026-09-05: the backend enumerated the receiver's HDMI sink
-    with its compressed codecs set by WirePlumber from the EDID, and streamed E-AC-3 bursts to it.
-    The receiver's own front panel was read the same evening: "5.1 DD+" from a pre-encoded
-    fixture, and "Atmos/DD+" at 7.1 from Crucible's live engine with a placed object, so this is
-    confirmed rather than merely delivered. Whether a given output accepts a bitstream is
-    per-device anyway; `forge outputs` probes each one and reports what it finds, and since the
-    PipeWire run it reports a bitstream format only on a sink whose `iec958.codecs` lists it,
-    because the connect alone said yes on a headphone jack. No other Linux hardware has been tried.
+    The hardware results come from one Pi 4B and one receiver:
+
+    - **ALSA, 2026-08-20.** The receiver identified AC-3, E-AC-3 and Atmos streams correctly over HDMI. See [the Raspberry Pi page](raspberry-pi.md#live-hdmi-passthrough-to-a-real-receiver).
+    - **PipeWire, 2026-09-05.** The display showed "5.1 DD+" for an E-AC-3 file, and "Atmos/DD+" at 7.1 for the live engine of Crucible with an object.
+    - **TrueHD, 2026-11-01**, over the two backends. See [TrueHD (MAT)](#truehd-mat).
+
+    Each output accepts different formats. `forge outputs` examines each one and shows the result. With PipeWire, it shows a bitstream format only if the `iec958.codecs` list of the sink has that format.
 
 ## Crucible requires PipeWire
 
-The library's ALSA and PipeWire backends are used by `forge` and `forge-gui`
-([Forge](../forge/index.md)). [Crucible](../crucible/index.md) requires PipeWire for
-per-application capture. Its build rejects ALSA configurations.
+`forge` and `forge-gui` use ALSA or PipeWire ([Forge](../forge/index.md)). [Crucible](../crucible/index.md) must have PipeWire to capture the sound of each application, and its build refuses an ALSA configuration.
 
-That trade has a cost: forcing PipeWire gives up ALSA's `iec958` route, which works whenever
-compatible hardware exists, for PipeWire's, which needs the session manager to have populated
-`iec958.codecs` (see above) and has met a receiver once, on the Pi. See
-[the plan](../crucible/design/promotion.md#alsa-or-pipewire).
+As a result, Crucible cannot use the `iec958` device names of ALSA. Its passthrough depends on the `iec958.codecs` property, which the session manager sets. See [the plan](../crucible/design/promotion.md#alsa-or-pipewire).
 
 ## Reading a sink's own EDID/ELD
 
-`forge play`, given a `device_index`, asks the sink what it actually accepts before committing
-to a format — see [CLI → Following the sink](../forge/cli/commands.md#following-the-sink). On ALSA
-the HD-audio kernel driver populates
-`/proc/asound/<card>/eld#<dev>.<port>` with the sink's own CEA-861 Short Audio Descriptors,
-already decoded into text fields, for every HDMI/DisplayPort output — a documented, stable
-kernel interface, not a private one this project reaches around. `iclforge::audio::read_sink_capabilities()`
-locates the right card/device the same way `enumerate_render_devices()` already does
-(`libs/audio/src/backend/alsa/candidates.hpp`, shared between the two) and reads that file.
+If you give `forge play` a `device_index`, it reads which formats the sink accepts before it selects a format ([Following the sink](../forge/cli/commands.md#following-the-sink)). `iclforge::audio::read_sink_capabilities()` does this:
 
-On PipeWire the read is the session manager's: WirePlumber sets `iec958.codecs` on an HDMI or
-S/PDIF node from the sink's ELD, and `read_sink_capabilities()` reports the codecs that property
-lists. It gives no LPCM channel count or rate list, because the property carries
-neither. A node without the property reads as having no descriptor. The mapping from a node to
-the `/proc/asound` file is not attempted, since no property name for it was found confirmed
-stable across PipeWire versions and session managers. `play` falls back to the live probe
-`outputs` already uses wherever no descriptor can be read.
+- **ALSA.** The HD-audio kernel driver puts the CEA-861 Short Audio Descriptors of each HDMI and DisplayPort sink in `/proc/asound/<card>/eld#<dev>.<port>`. The function finds the card and the device in the same way as `enumerate_render_devices()` (`libs/audio/src/backend/alsa/candidates.hpp`), and reads that file.
+- **PipeWire.** WirePlumber sets `iec958.codecs` on an HDMI or S/PDIF node from the ELD of the sink. The function gives those codecs. The property has no channel count or sample rates for PCM. If a node does not have the property, the result is "no descriptor".
 
-**Not verified on hardware.** Like the passthrough gap above, the parser
-(`parse_eld_proc_text`, `libs/audio/tests/backend/alsa/test_alsa_eld_parsing.cpp`) is unit-tested against
-synthesized fixture text matching `/proc/asound` output found in the wild, but this
-development loop has no Linux box with an HDMI/DisplayPort sink attached to confirm the file
-path resolution and field parsing against. It is also not yet taught to disambiguate multiple
-HDMI ports on one card beyond the raw hardware device index embedded in the ALSA device name —
-the same numbering [Raspberry Pi](raspberry-pi.md#live-hdmi-passthrough-to-a-real-receiver)
-found a classifier bug in already (vc4-hdmi's identically-named PCMs), worth a second
-look once multi-port hardware is available to test against.
+If there is no descriptor, `play` uses the same live check as `outputs`.
+
+**There is no recorded hardware test of the ALSA file path.** The unit tests use example text in the format of `/proc/asound` (`libs/audio/tests/backend/alsa/test_alsa_eld_parsing.cpp`). If a card has more than one HDMI port, the function identifies a port only by the device index in the ALSA name. This has no test with such hardware.
 
 ## GUI: opt-in, not on by default
 
-Unlike Windows, where `ICLFORGE_BUILD_GUI` defaults **ON**, both Linux presets default it
-**OFF** — not because the GUI can't be built on Linux (`cmake/icl/FindQt6.cmake` resolves a Linux Qt
-kit the same way it resolves a Windows one, and `forge-gui` builds clean and passes its headless
-`--smoke` run under both Linux presets in CI), but because a Qt kit isn't assumed to be present
-on every Linux machine that builds this project. Opt in explicitly once Qt 6.5+ is installed:
+The Linux presets set `ICLFORGE_BUILD_GUI` to **OFF**, because many Linux computers have no Qt kit. The GUI builds on Linux, and passes its `--smoke` run in CI. `cmake/icl/FindQt6.cmake` finds the Qt kit. Install Qt 6.5 or later, and then set the option:
 
 ```bash
 cmake --preset config-linux-gcc-debug -DICLFORGE_BUILD_GUI=ON
 ```
 
-On Debian/Ubuntu:
+On Debian and Ubuntu, install these packages:
 
 ```bash
 sudo apt install qt6-base-dev qt6-base-dev-tools qt6-declarative-dev qt6-declarative-dev-tools
 ```
 
-Other distros need the equivalent Qt6 base + declarative (QML/Quick) packages (Fedora:
-`qt6-qtbase-devel` / `qt6-qtdeclarative-devel`). Hearth's and Crucible's windows need Qt 6.8 or
-later and are skipped with a warning on an older kit; Hearth builds by default when Qt is found,
-and Crucible needs `-DICLFORGE_BUILD_CRUCIBLE=ON` and PipeWire. See [GUI on Linux](../building.md#gui-on-linux)
-for the CMake warnings you'll see about unlinked QML plugins (harmless — a property of how
-distro-packaged Qt6 is built, not a missing dependency).
+Other distributions have packages with other names (Fedora: `qt6-qtbase-devel` and `qt6-qtdeclarative-devel`).
+
+The windows of Hearth and Crucible need Qt 6.8 or later. With an older kit, the build gives a warning and does not build them. Hearth builds by default if Qt is available. Crucible needs `-DICLFORGE_BUILD_CRUCIBLE=ON` and PipeWire.
+
+CMake can give warnings about QML plugins that are not linked. You can ignore them ([GUI on Linux](../building.md#gui-on-linux)).
 
 ## Building
 
@@ -259,15 +165,13 @@ cmake --build --preset build-linux-gcc-debug
 ctest --preset test-linux-gcc-debug
 ```
 
-Substitute `linux-llvm` for `linux-gcc` to build with Clang instead. Add
-`-DICLFORGE_BUILD_GUI=ON` to either configure line to build `forge-gui` too, once Qt is installed
-(see [GUI](#gui-opt-in-not-on-by-default) above). A vcpkg checkout is needed (`ICL_VCPKG_STORE` makes one on the first
-configure, or `VCPKG_ROOT` names yours; see
-[building.md](../building.md#which-vcpkg-a-configure-uses)) —
-it supplies Catch2 and {fmt}, mbedTLS, cpp-httplib, libFLAC, Opus and mdns through the `hearth`
-feature the desktop presets select, and Boost and Tracy only if you opt into the
-`adm`/`profiling` features (see [building.md](../building.md)), same as on Windows. Any path
-works for a `VCPKG_ROOT` (CI's runners use a clone under `RUNNER_TEMP`).
+To build with Clang, use `linux-llvm` in the place of `linux-gcc`. To build `forge-gui`, install Qt and add `-DICLFORGE_BUILD_GUI=ON` to the configure command.
+
+A vcpkg checkout is necessary. `ICL_VCPKG_STORE` makes one at the first configure, or `VCPKG_ROOT` gives the path of yours ([which vcpkg](../building.md#which-vcpkg-a-configure-uses)). It supplies these packages:
+
+- Catch2 and {fmt}
+- mbedTLS, cpp-httplib, libFLAC, Opus and mdns, through the `hearth` feature that the desktop presets select
+- Boost and Tracy, only if you select the `adm` and `profiling` features.
 
 ## Packaging
 
@@ -275,57 +179,35 @@ works for a `VCPKG_ROOT` (CI's runners use a clone under `RUNNER_TEMP`).
 cpack --preset pack-linux-gcc
 ```
 
-(or `pack-linux-llvm` for the Clang build; append `-arm64` for the arm64 presets). Produces a
-plain tarball, plus DEB/RPM on top when the corresponding packaging tool is on `PATH`. A local
-run packages whatever the tree was configured with — the GUI only if you opted in. Tagged
-releases run `pack-linux-gcc` and `pack-linux-gcc-arm64`, and CI configures those legs
-with `-DICLFORGE_BUILD_GUI=ON`, so released Linux packages include `forge-gui`; an arm64 `.deb`
-has also been produced and inspected on Raspberry Pi hardware (see
-[Raspberry Pi](raspberry-pi.md#verified-configuration)). The packages split by component:
-`iclforge` (`forge` and `forge-gui`), `libiclforge0`, `libiclforge-dev` (`iclforge-devel` as an
-RPM) and, from main on, `iclforge-hearth`; Crucible's `iclforge-crucible` comes from its own
-PipeWire pass. v0.10.0-beta.1, the latest release, has the first three for both architectures
-and the x86_64 AppImage; the Hearth and Crucible packages are in no release yet. See
-[Packaging](../building.md#packaging).
+For the Clang build, use `pack-linux-llvm`. For arm64, add `-arm64` to the preset name. The command makes a tarball. If the packaging tools are on `PATH`, it also makes a DEB and an RPM. A local package contains the parts that you configured, so it has the GUI only if you selected it.
 
-A GUI-enabled package also installs `com.iainchesworthlabs.forge-gui.desktop` (`Exec=forge-gui %F`), an
-AppStream metainfo file, and a shared-mime-info fragment declaring the two media types (`audio/ac3` and
-`audio/eac3`) against `*.ac3`/`*.ec3` — `apps/forge/gui/packaging/linux/`, wired into `install()`
-behind `if(LINUX)` in `apps/forge/gui/CMakeLists.txt`. `com.iainchesworthlabs.forge-gui.desktop` claims
-no media type, because Hearth is the default handler: `com.iainchesworthlabs.hearth.desktop` in the
-`iclforge-hearth` package (`apps/hearth/ui/packaging/linux/`) carries `MimeType=audio/ac3;audio/eac3;`.
-Nothing declares or claims AC-4.
+A release uses `pack-linux-gcc` and `pack-linux-gcc-arm64` with the GUI on. These are the packages:
 
-The desktop file names, the AppStream ids and the window's application id (what Wayland calls its
-`app_id`, set with `QGuiApplication::setDesktopFileName()`) are `com.iainchesworthlabs.<program>`:
-`com.iainchesworthlabs.forge-gui`, `com.iainchesworthlabs.hearth` and `com.iainchesworthlabs.crucible`,
-the repository's account, as the macOS bundle ids are. Each `.desktop` file also names the window class
-the program's X11 windows have (`StartupWMClass=`), which is what ties a running window to its launcher
-there. Before any release carried them they were `forge-gui.desktop`, `hearth.desktop` and
-`crucible.desktop`; the only desktop file a release has carried is `ac3gui.desktop`, in
-v0.10.0-beta.1's AppImage. Configure/build-verified only: nobody has installed the resulting `.deb`/`.rpm` on a
-desktop and double-clicked an `.ac3` file to confirm the launcher fires.
+| Package | Content |
+|---|---|
+| `iclforge` | `forge` and `forge-gui` |
+| `libiclforge0` | The shared library |
+| `libiclforge-dev` (`iclforge-devel` as an RPM) | The headers and the development files |
+| `iclforge-hearth` | Hearth |
+| `iclforge-crucible` | Crucible, from a separate PipeWire build |
+
+v0.11.0-beta.1 has all of them for x86_64 and aarch64, and the x86_64 AppImage. Crucible has no RPM. See [Packaging](../building.md#packaging).
+
+A package with the GUI also installs these files from `apps/forge/gui/packaging/linux/`:
+
+- `com.iainchesworthlabs.forge-gui.desktop`
+- an AppStream metadata file
+- a MIME file for `audio/ac3` (`*.ac3`) and `audio/eac3` (`*.ec3`).
+
+Hearth is the default application for these two types, so only `com.iainchesworthlabs.hearth.desktop` has the `MimeType` line (`apps/hearth/ui/packaging/linux/`). No package declares a type for AC-4.
+
+The desktop files, the AppStream ids and the application ids of the windows have the form `com.iainchesworthlabs.<program>`. Each desktop file also has a `StartupWMClass=` line, which connects an X11 window to its launcher. CI builds these packages. There is no recorded test of a person who installs one and opens an `.ac3` file from the desktop.
 
 ## AppImage
 
-The `.deb`/`.rpm` above are only as portable as the host distro's own Qt 6 packaging: a distro
-whose Qt is too old for this project's `find_package(Qt6 6.5 REQUIRED ...)` floor, or whose
-`qml6-module-*` split doesn't match what `qt6-declarative-dev`/`qt6-declarative-dev-tools` expect,
-cannot install one of them. `forge-gui` also ships as a self-contained
-AppImage that carries its own Qt 6 and QML modules, so that gap doesn't apply — the two package
-kinds are complementary, not a replacement for each other.
+The `.deb` and `.rpm` packages use the Qt 6 of the distribution. They do not install if that Qt is older than 6.5 or if its QML packages are different. The AppImage of `forge-gui` contains its own Qt 6 and QML modules, so it does not have this limit.
 
-**AppImage, not Flatpak: the decision is settled.** `forge-gui`'s whole
-reason to exist is `iclforge::audio`'s IEC 61937 passthrough — locking a device in exclusive/hog mode
-and writing a raw compressed bitstream straight to an AVR, over ALSA's `iec958:...,AES0=0x06`
-device arguments or PipeWire's native `SPA_MEDIA_SUBTYPE_iec958` (see [Why ALSA still comes
-first](#why-alsa-still-comes-first) above). That is exactly the kind of raw device access
-Flatpak's sandbox exists to take away by default; getting it back would mean either a portal that
-doesn't speak this vocabulary or blanket `--device=all`/`--filesystem=host` opt-outs that defeat
-the sandbox for no benefit here, on top of a Flathub review process and a second (KDE) Qt 6
-runtime to track alongside this project's own pinned Qt version. AppImage carries no sandbox at
-all, so ALSA/PipeWire device access from inside one works exactly like it does from a normally
-installed binary — no portal, no opt-out flags, nothing to maintain going forward.
+**The project uses AppImage and not Flatpak.** `forge-gui` must have direct access to audio devices for IEC 61937 passthrough. The sandbox of Flatpak prevents that access, unless the package removes most of the sandbox. A Flatpak also adds a Flathub review and a second Qt 6 runtime. An AppImage has no sandbox, so ALSA and PipeWire work as they do for an installed program.
 
 ### Build recipe
 
@@ -343,93 +225,42 @@ linuxdeploy-x86_64.AppImage --appdir AppDir \
   --plugin qt --output appimage
 ```
 
-The `apps/forge/gui/CMakeLists.txt` `if(LINUX)` block described above already installs exactly the
-XDG-shaped layout [linuxdeploy](https://github.com/linuxdeploy/linuxdeploy) expects for an
-AppDir — the `--install --component runtime` line is the whole of the CMake side of this, no
-extra packaging target needed.
+The install rules in `apps/forge/gui/CMakeLists.txt` make the directory layout that [linuxdeploy](https://github.com/linuxdeploy/linuxdeploy) uses. The `--install --component runtime` step does the CMake part, and there is no separate package target.
 
 ### The actual glibc floor
 
-CI builds the AppImage in an `ubuntu:22.04` container — deliberately *older* than the
-`ubuntu:26.04` every other Linux CI leg uses — because an AppImage's whole purpose is running on
-a distro older than, or differently put together from, the one that built it; compiling it
-against 26.04's much newer glibc would make the result *less* portable than the `.deb`/`.rpm` it
-exists to supplement. Ubuntu 22.04 ships glibc 2.35 (`ldd --version`), so that is the floor this
-AppImage carries: it needs at least glibc 2.35 on the machine that runs it, and nothing older.
-`.github/toolchain/02-gcc-toolchain.sh`'s existing archive-then-PPA fallback (see that script's
-own header) reaches GCC 16 on 22.04's older archive with no changes needed. The PPA step writes
-the PPA's apt source and its pinned signing key itself, rather than calling
-`add-apt-repository ppa:...`, so this leg needs the PPA's archive but not Launchpad's API, which
-answers 503 for minutes at a time now and then. Qt comes from
-`jurplel/install-qt-action` rather than `apt`, decoupling the Qt version entirely from the base
-image's age, the same way the Windows CI leg already does.
+The AppImage must have **glibc 2.35 or later** on the computer that runs it. CI builds it in an `ubuntu:22.04` container, which has glibc 2.35. The other Linux legs use `ubuntu:26.04`. With the older glibc, the AppImage can run on more distributions.
 
-That glibc floor is not the whole portability story, though: GCC 16 also ships a `libstdc++.so.6`
-newer than most distros' own, and `linuxdeploy` normally treats `libstdc++`/`libgcc_s` as safe to
-assume present the same way it treats glibc itself (they're on the standard AppImage excludelist
-its own tooling generates from) — a reasonable default for the AppImage ecosystem's usual case of
-building with an *old* toolchain for backwards compatibility, but wrong here, where the toolchain
-is deliberately the newest one this project pins. `linux-appimage` force-bundles both with
-`linuxdeploy --library` (confirmed necessary against a run's own `usr/lib/`, not assumed) so
-the AppImage doesn't quietly trade the glibc floor above for a `libstdc++`/`GLIBCXX` one just as
-narrow.
+- GCC 16 comes from the PPA that `.github/toolchain/02-gcc-toolchain.sh` adds. The script writes the apt source and its pinned key, and does not use the Launchpad API.
+- Qt comes from `jurplel/install-qt-action`, so its version does not depend on the container.
+- The AppImage contains `libstdc++` and `libgcc_s` (`linuxdeploy --library`). By default, `linuxdeploy` does not include them. But GCC 16 has a newer `libstdc++` than most distributions.
 
 ### How this is verified
 
-Configure/build/package-verified in CI (the `linux-appimage` job in `.github/workflows/_build.yml`,
-which runs in the nightly run and in a release, never in a pull request or the run after a merge)
-— and, one step further than a plain `.deb`/`.rpm` gets, run: the same job then launches
-the built AppImage headlessly (`forge-gui --smoke`, `QT_QPA_PLATFORM=offscreen`) inside a **second, separate
-container that never had Qt or a single build tool installed** — `debian:12-slim`, reached via
-Docker against the GitHub-hosted runner's own Docker daemon — and asserts it exits 0. That is the
-concrete answer to "does this actually run on a distro whose own Qt packages were never
-installed". No desktop has installed the produced
-`.AppImage` and double-clicked an `.ac3` file, the same caveat the `.deb`/`.rpm` packaging above
-carries.
+The `linux-appimage` job in `.github/workflows/_build.yml` builds the AppImage in the nightly run and in a release. Then it runs `forge-gui --smoke` from the AppImage in a second container, `debian:12-slim`, with `QT_QPA_PLATFORM=offscreen`. That container has no Qt and no build tools. The job passes only if the exit code is 0. There is no recorded test on a desktop.
 
-One package is still installed in that second container first: `libasound2`, ALSA's runtime
-library, which `debian:12-slim` doesn't ship at all. This is deliberate, not a gap in the AppImage
-— it draws the exact same boundary the `.deb`/`.rpm` already draw (`CPACK_DEBIAN_PACKAGE_SHLIBDEPS`/
-`CPACK_RPM_PACKAGE_AUTOREQPROV` in `cmake/Packaging.cmake` declare `libasound2` as a runtime
-package dependency rather than bundling it), because ALSA is part of the base multimedia stack on
-effectively every desktop Linux install, unlike Qt6, which is exactly the piece this AppImage
-exists to stop depending on the host for. Bundling `libasound.so.2` instead would also risk a
-worse failure than not bundling it: ALSA's plugin/config ecosystem
-(`/usr/lib/*/alsa-lib/`, `/etc/asound.conf`) is tied to the *host* system, so a bundled `.so` with
-none of that around it could load and then fail to enumerate any device — the opposite
-of the point made above for why AppImage was chosen over Flatpak in the first place ("ALSA/PipeWire
-access works exactly like a normal installed binary").
+The job installs one package in the second container: `libasound2`. The `.deb` and `.rpm` packages also declare it as a dependency. ALSA uses plugins and configuration files of the host computer. A copy of `libasound.so.2` in the AppImage can load and then find no devices.
 
 ## CI
 
-The pull-request gate builds and tests `linux-gcc`, and the run after a merge to main runs
-`linux-gcc`, `linux-llvm` and `linux-gcc-arm64` ([CI for many agents](../ci-agentic.md#the-tiers)).
-Each of those installs a Qt6 kit and builds and smoke-tests `forge-gui` in addition to the CLI. The
-nightly run adds the rest. Two sanitizer legs, `linux-llvm-asan-ubsan` (AddressSanitizer +
-UndefinedBehaviorSanitizer) and `linux-llvm-tsan` (ThreadSanitizer, over the `concurrency` ctest
-label only — `libs/audio/tests/` plus `apps/forge/cli/tests/test_cli_live.cpp`), run only in the nightly run, and
-both stay **CLI-only on purpose**, to keep a Qt kit out of the sanitizer legs' install time. They
-are separate presets because the two runtimes are mutually exclusive: Clang refuses
-`-fsanitize=address,thread`. Some slow passes inside the plain legs are nightly-only too: the
-no-ALSA pass and the float32 and fixed-point variants on `linux-gcc`, the no-ALSA pass on
-`linux-gcc-arm64`, and the shared-library pass on `linux-llvm` (`deep_only` in
-`.github/ci/legs.jsonc`).
+| Run | Linux legs |
+|---|---|
+| Pull request | `linux-gcc` |
+| After a merge to main | `linux-gcc`, `linux-llvm`, `linux-gcc-arm64` |
+| Nightly | All of the above, `linux-llvm-arm64`, `linux-llvm-asan-ubsan`, `linux-llvm-tsan`, `linux-appimage` |
 
-Two arm64 legs, `linux-gcc-arm64` and `linux-llvm-arm64`, run the same matrix on ARM hardware
-(GitHub's `ubuntu-24.04-arm` hosted runner, not QEMU emulation), the first after each merge and
-the second nightly — see [Raspberry Pi](raspberry-pi.md), which is the hardware this arch target
-is validated against. `linux-llvm-arm64` also carries the Crucible pass, so the window, its Qt
-Quick suite and its `.deb` are built and checked on aarch64 as well as on x86_64 — aarch64 being
-the architecture Crucible's Linux half was verified on in the first place.
+The first three legs install Qt 6, and build and run `forge-gui` ([CI for many agents](../ci-agentic.md#the-tiers)).
 
-A separate job, `linux-appimage`, is nightly-only as well: an `ubuntu:22.04` container
-(deliberately older than `ubuntu:26.04`) building `forge-gui`'s AppImage and then launching it inside
-a second container that never had Qt installed at all — see [AppImage](#appimage) above for what
-it builds and why.
+**Sanitizer legs.** `linux-llvm-asan-ubsan` uses AddressSanitizer and UndefinedBehaviorSanitizer. `linux-llvm-tsan` uses ThreadSanitizer, and runs only the tests with the `concurrency` label. These are `libs/audio/tests/` and `apps/forge/cli/tests/test_cli_live.cpp`. Clang refuses `-fsanitize=address,thread`, so there are two presets. The two legs build the CLI only, because a Qt install takes too much time.
 
-The ALSA backend has tests of its own (`libs/audio/tests/backend/alsa/`, `libs/audio/tests/test_alsa_null_backend.cpp`
-and `apps/forge/cli/tests/test_cli_live_alsa.cpp`) on top of the base suite, and they run only in a build that
-selected ALSA: a Linux build with the GUI on and `libasound2-dev` absent runs the same suite as
-Windows without them. `ctest --preset test-linux-gcc-debug` (or whichever preset matches your
-build) runs the full suite. See [Verified configuration](../building.md#verified-configuration)
-for the full CI matrix.
+**Nightly parts of the usual legs.** Some slow parts run only each night (`deep_only` in `.github/ci/legs.jsonc`):
+
+- the pass without ALSA on `linux-gcc` and `linux-gcc-arm64`
+- the float32 and fixed-point variants on `linux-gcc`
+- the shared-library pass on `linux-llvm`.
+
+**arm64 legs.** `linux-gcc-arm64` and `linux-llvm-arm64` run on ARM hardware (the `ubuntu-24.04-arm` runner of GitHub), not on QEMU. [Raspberry Pi](raspberry-pi.md) has the hardware results for this architecture. `linux-llvm-arm64` also builds Crucible, runs its Qt Quick tests and makes its `.deb`.
+
+**ALSA tests.** The ALSA backend has tests of its own: `libs/audio/tests/backend/alsa/`, `libs/audio/tests/test_alsa_null_backend.cpp` and `apps/forge/cli/tests/test_cli_live_alsa.cpp`. They run only in a build that uses ALSA. If the GUI is on and `libasound2-dev` is not there, a Linux build runs the same suite as Windows, without these tests.
+
+To run the full suite, use `ctest --preset test-linux-gcc-debug`, or the preset for your build. [Verified configuration](../building.md#verified-configuration) has the full CI matrix.
