@@ -30,6 +30,7 @@
 #include "iclforge/ac3/encoder/plan.hpp"
 #include "iclforge/ac3/io/wav.hpp"
 #include "iclforge/audio/capture.hpp"
+#include "iclforge/audio/live_positions.hpp"
 #include "iclforge/audio/monitor.hpp"
 #include "iclforge/audio/passthrough.hpp"
 #include "iclforge/audio/pcm_output.hpp"
@@ -38,10 +39,14 @@
 #include "iclforge/audio/speakers.hpp"
 #include "iclforge/audio/watchdog.hpp"
 #include "iclforge/containers/iec61937/iec61937.hpp"
+#include "iclforge/containers/iec61937/mat.hpp"
 #include "iclforge/render/identify.hpp"
 #include "iclforge/render/layout.hpp"
 #include "iclforge/render/routing.hpp"
+#include "iclforge/truehd/core/error.hpp"
+#include "iclforge/truehd/core/format.hpp"
 #include "iclforge/truehd/encoder/encoder.hpp"
+#include "iclforge/truehd/io/elementary.hpp"
 #include "live_audio.hpp"
 #include "recording_sink.hpp"
 #include "sink_wait.hpp"
@@ -49,10 +54,32 @@
 #include "stream_tools.hpp"
 #include "truehd.hpp"
 #include "truehd_encode_core.hpp"
+#include "truehd_play_route.hpp"
 
 namespace forge_cli::commands {
 
 namespace plan = iclforge::ac3::plan;
+
+namespace {
+
+// What 'live positions=' can name, each kind only when there is one: most machines have neither.
+void print_control_inputs() {
+    const auto print = [](std::string_view heading, std::string_view scheme,
+                          std::span<const iclforge::audio::ControlInput> inputs) {
+        if (inputs.empty()) {
+            return;
+        }
+        fmt::println("");
+        fmt::println("{} (live mode=atmos positions={}:<idx>)", heading, scheme);
+        for (std::size_t i = 0; i < inputs.size(); ++i) {
+            fmt::println("{:>3}  {}", i, inputs[i].name);
+        }
+    };
+    print("MIDI inputs", "midi", iclforge::audio::midi_inputs());
+    print("game controllers", "gamepad", iclforge::audio::game_controllers());
+}
+
+}  // namespace
 
 int run_devices() {
     const auto devices = iclforge::audio::enumerate_devices();
@@ -62,6 +89,7 @@ int run_devices() {
     }
     if (devices->empty()) {
         fmt::println("no active capture endpoints found");
+        print_control_inputs();
         return 0;
     }
     fmt::println("{:>3}  {:<9} {:>7}  {:>3}  {}", "idx", "kind", "rate", "ch", "name");
@@ -71,6 +99,7 @@ int run_devices() {
                      d.kind == iclforge::audio::DeviceKind::kInput ? "input" : "loopback",
                      d.sample_rate, d.channels, d.name, d.is_default ? "  [default]" : "");
     }
+    print_control_inputs();
     return 0;
 }
 
@@ -968,6 +997,21 @@ struct SplitStream {
     return result;
 }
 
+// Lets the queue drain before the endpoint is torn down.
+int drain_bursts(iclforge::audio::PassthroughSink& sink, std::string_view device_name) {
+    const bool played_out =
+        iclforge::apps::wait_while_running(sink, std::chrono::milliseconds(10), [&sink] {
+            const auto stats = sink.stats();
+            return stats.bursts_rendered >= stats.bursts_submitted;
+        });
+    if (!played_out) {
+        fmt::println(stderr, "error: \"{}\" went away ({}) before the last bursts played",
+                     device_name, kOutputGoneReasons);
+        return kExitRuntime;
+    }
+    return kExitOk;
+}
+
 // Wraps `units` into IEC 61937 bursts and feeds them to `sink`, already
 // started - the tail every 'play' path shares: native passthrough, and
 // play/monitor follow mode's AC-3 transcode fallback. `device_name` is how
@@ -1006,18 +1050,7 @@ int submit_units_to_sink(iclforge::audio::PassthroughSink& sink,
             return kExitRuntime;
         }
     }
-    // Let the queue drain before tearing the endpoint down.
-    const bool played_out =
-        iclforge::apps::wait_while_running(sink, std::chrono::milliseconds(10), [&sink] {
-            const auto stats = sink.stats();
-            return stats.bursts_rendered >= stats.bursts_submitted;
-        });
-    if (!played_out) {
-        fmt::println(stderr, "error: \"{}\" went away ({}) before the last bursts played",
-                     device_name, kOutputGoneReasons);
-        return kExitRuntime;
-    }
-    return kExitOk;
+    return drain_bursts(sink, device_name);
 }
 
 // A path unique across concurrent processes and repeated calls within one -
@@ -1058,10 +1091,9 @@ int play_via_ac3_transcode(std::string_view in_path, const std::string& device_i
                            std::string_view device_name, const Options& meta) {
     warn_associated_not_mixed(meta, "play",
                               "it transcodes one programme to AC-3 for the receiver without mixing");
-    // Only an E-AC-3 stream comes here, transcoded to AC-3 for a receiver, which reproduces what
-    // it is sent (the transcode carries the stream's bsmod).
-    warn_karaoke_not_applied(meta, "play",
-                             "it transcodes the E-AC-3 stream to AC-3 for the receiver");
+    // An E-AC-3 or a TrueHD stream comes here, transcoded to AC-3 for a receiver, which reproduces
+    // what it is sent (the transcode carries an E-AC-3 stream's bsmod).
+    warn_karaoke_not_applied(meta, "play", "it transcodes the stream to AC-3 for the receiver");
     const auto temp_path = make_temp_ac3_path();
     if (!claim_temp_path(temp_path)) {
         fmt::println(stderr, "error: could not claim temp path {}", temp_path.string());
@@ -1101,6 +1133,141 @@ int play_via_ac3_transcode(std::string_view in_path, const std::string& device_i
     return result;
 }
 
+// 'play' for TrueHD and MLP. A receiver takes TrueHD as MAT bursts on an eight-channel link, and
+// only an output that opened that link is sent them: unlike AC-3's, the default endpoint is not
+// taken at its word, since a link this wide is also what an ordinary PCM output accepts, and there
+// the bursts are full-scale noise. Every other output gets the route truehd_play_route() picks.
+int play_truehd(std::span<const std::byte> stream, std::string_view in_path, int device_index,
+                const Options& meta) {
+    namespace th = iclforge::truehd;
+    namespace iec = iclforge::containers::iec61937;
+    using iclforge::apps::TruehdPlayRoute;
+    if (const int refused = check_options_applied(meta, {"follow="}); refused != kExitOk) {
+        return refused;
+    }
+    const auto info = th::probe_stream(stream);
+    if (!info) {
+        fmt::println(stderr, "error: {}: {}", in_path, th::to_string(info.error().kind));
+        return kExitInput;
+    }
+    const bool mlp = info->major_sync.kind == th::StreamKind::kMlp;
+    const std::string_view codec = mlp ? "MLP" : "TrueHD";
+
+    iclforge::apps::TruehdPlayFacts facts{
+        .mat_carriage = !mlp && iclforge::audio::link_rate(iclforge::audio::BitstreamFormat::kMat,
+                                                           info->sample_rate) != 0,
+        .channels = std::max({info->channels[0], info->channels[1], info->channels[2]}),
+        .sample_rate = info->sample_rate,
+        .follow = meta.follow_sink,
+    };
+    std::string device_id;
+    std::string device_name = "default endpoint";
+    const auto devices = iclforge::audio::enumerate_render_devices(info->sample_rate);
+    const iclforge::audio::RenderDeviceInfo* chosen = nullptr;
+    if (device_index >= 0) {
+        if (!devices.has_value()) {
+            fmt::println(stderr, "error: {}", iclforge::audio::describe(devices.error()));
+            return kExitUnavailable;
+        }
+        if (static_cast<std::size_t>(device_index) >= devices->size()) {
+            fmt::println(stderr, "error: device index {} out of range (see 'forge outputs')",
+                         device_index);
+            return kExitUsage;
+        }
+        chosen = &(*devices)[static_cast<std::size_t>(device_index)];
+    } else if (devices.has_value()) {
+        const auto found =
+            std::ranges::find_if(*devices, [](const auto& device) { return device.is_default; });
+        chosen = found != devices->end() ? &*found : nullptr;
+    }
+    if (chosen != nullptr) {
+        device_id = chosen->id;
+        device_name = chosen->name;
+        facts.takes_mat = chosen->supports_mat_passthrough;
+        facts.takes_ac3 = chosen->supports_ac3_passthrough;
+        facts.pcm_channels = chosen->channels;
+        if (const auto edid = iclforge::audio::read_sink_capabilities(chosen->id)) {
+            // The descriptor says whether the receiver has the decoder; the probe above, whether
+            // the output opens the link. Both have to say yes.
+            facts.takes_mat = facts.takes_mat && edid->mat;
+            facts.takes_ac3 = edid->ac3;
+            facts.pcm_channels = edid->max_pcm_channels;
+        }
+    }
+    // The ordinary output mixes and converts, so it is tried whatever exclusive mode answers, and
+    // says itself what it does not take.
+    facts.takes_pcm = true;
+
+    const auto route = iclforge::apps::truehd_play_route(facts);
+    // follow= is this command's own and means nothing to the two it hands over to.
+    Options handed_on = meta;
+    std::erase_if(handed_on.given,
+                  [](const std::string& token) { return token.starts_with("follow="); });
+    switch (route) {
+        case TruehdPlayRoute::kPassthrough:
+            break;
+        case TruehdPlayRoute::kDecodePcm:
+            status_println(status_stream(),
+                           "\"{}\" does not take {} over IEC 61937; playing it decoded",
+                           device_name, codec);
+            return run_monitor(in_path, device_index, handed_on);
+        case TruehdPlayRoute::kTranscodeAc3:
+            status_println(status_stream(),
+                           "\"{}\" does not take {} over IEC 61937 and its PCM is stereo; "
+                           "transcoding to AC-3 instead",
+                           device_name, codec);
+            return play_via_ac3_transcode(in_path, device_id, device_name, handed_on);
+        case TruehdPlayRoute::kUnavailable:
+            fmt::println(stderr,
+                         "error: \"{}\" does not take {} over IEC 61937 (see 'forge outputs') "
+                         "(drop follow=off to let play fall back instead of refusing)",
+                         device_name, codec);
+            return kExitUnavailable;
+    }
+
+    std::vector<std::span<const std::byte>> units;
+    th::ElementaryReader reader(stream);
+    while (const auto unit = reader.next()) {
+        units.push_back(*unit);
+    }
+    const auto bursts = iec::wrap_mat_stream(units);
+    if (!bursts) {
+        fmt::println(stderr, "error: {}: {}", in_path, iec::describe(bursts.error()));
+        return kExitInput;
+    }
+    iclforge::audio::PassthroughSink sink;
+    const auto started =
+        sink.start(device_id, info->sample_rate, iclforge::audio::BitstreamFormat::kMat);
+    if (!started.has_value()) {
+        fmt::println(stderr, "error: {}", iclforge::audio::describe(started.error()));
+        return kExitUnavailable;
+    }
+    status_println(
+        status_stream(),
+        "streaming {} TrueHD access units to \"{}\" as MAT ({} Hz, eight-channel "
+        "carrier at {} Hz)…",
+        units.size(), device_name, info->sample_rate,
+        iclforge::audio::link_rate(iclforge::audio::BitstreamFormat::kMat, info->sample_rate));
+    int result = kExitOk;
+    for (std::span<const std::byte> rest{*bursts}; !rest.empty() && result == kExitOk;
+         rest = rest.subspan(iec::kMatBurstBytes)) {
+        if (!iclforge::apps::submit_while_running(sink, std::chrono::milliseconds(4),
+                                                  rest.first(iec::kMatBurstBytes))) {
+            fmt::println(stderr, "error: \"{}\" went away ({}); playback stopped", device_name,
+                         kOutputGoneReasons);
+            result = kExitRuntime;
+        }
+    }
+    if (result == kExitOk) {
+        result = drain_bursts(sink, device_name);
+    }
+    const auto stats = sink.stats();
+    sink.stop();
+    status_println(status_stream(), "submitted {} bursts, rendered {}, {} underruns",
+                   stats.bursts_submitted, stats.bursts_rendered, stats.underruns);
+    return result;
+}
+
 }  // namespace
 
 int run_play(std::string_view in_path, int device_index, const Options& meta) {
@@ -1109,7 +1276,7 @@ int run_play(std::string_view in_path, int device_index, const Options& meta) {
         return kExitInput;
     }
     if (is_truehd_stream(stream)) {
-        return refuse_truehd("play", in_path);
+        return play_truehd(stream, in_path, device_index, meta);
     }
     // AC-4: no receiver found takes it over IEC 61937, so 'play' decodes it on an ordinary output,
     // as its fallback for a

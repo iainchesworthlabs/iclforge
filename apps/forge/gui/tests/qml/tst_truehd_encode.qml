@@ -241,6 +241,12 @@ TestCase {
         verify(win !== null);
         encodeAndWait(speakers51Url);
         compare(TruehdEncodeController.summary.indexOf("channel meaning"), -1);
+        // With no norm in the stream QC shows none, rather than a level nobody stated.
+        QcController.measureFile(outputUrl);
+        tryCompare(QcController, "busy", false, 30000);
+        compare(QcController.programmes.length, 2);
+        compare(QcController.programmes[0].hasDialnorm, false);
+        compare(QcController.programmes[1].hasDialnorm, false);
 
         TruehdEncodeController.setOption("dialnorm-2ch", "20");
         TruehdEncodeController.setOption("dialnorm-6ch", "27");
@@ -254,7 +260,8 @@ TestCase {
         compare(QcController.error, "");
         const programmes = QcController.programmes;
         compare(programmes.length, 2);
-        compare(programmes[0].dialnorm, 20);
+        // The 2 channel field holds the norm plus 6, and QC takes the 6 off as `forge qc` does.
+        compare(programmes[0].dialnorm, 14);
         compare(programmes[1].dialnorm, 27);
     }
 

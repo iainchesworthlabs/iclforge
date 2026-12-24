@@ -412,8 +412,8 @@ signed-but-unchecked stream decodes exactly like an unsigned one. This project s
 
 ### OSC live-position input has no authentication or encryption
 
-`positions=osc:<port>` (`forge live mode=atmos`) and the GUI live room's "Drive objects from
-OSC" toggle open a plain UDP socket. OSC 1.0 has no authentication or encryption of its own, and
+`positions=osc:<port>` (`forge live mode=atmos`) and the GUI live room's **OSC** choice under
+**Move objects with** open a plain UDP socket. OSC 1.0 has no authentication or encryption of its own, and
 this project adds neither: anyone who can reach the bound address and port can send
 `/object/<n>/xyz` and move that object, full stop. The source IP is not checked — UDP has no
 connection to check it against, and it is trivially spoofable regardless — so "only my
@@ -423,7 +423,7 @@ The default bind is loopback (`127.0.0.1`): a session accepts datagrams only fro
 running it unless the operator explicitly widens that — `positions=osc:any:<port>` on the CLI,
 or the GUI's "any interface" checkbox, both of which bind `0.0.0.0` instead. This is opt-in
 surface on top of opt-in surface: a session listens for OSC at all only when `positions=` (or
-the GUI toggle) is explicitly used, and listens on every interface only when that is explicitly
+the GUI's choice) is explicitly used, and listens on every interface only when that is explicitly
 widened too.
 
 What a successful spoof or injection buys an attacker is narrow. `iclforge::objects::oba::apply`

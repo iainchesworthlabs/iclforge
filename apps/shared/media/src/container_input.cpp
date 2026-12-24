@@ -113,6 +113,63 @@ constexpr int kTsSyncRuns = 5;
     return false;
 }
 
+// The size of the ID3v2 tag at the start of `bytes`, or 0 when there is none
+// (ID3v2.4.0 section 3.1): "ID3", a version and revision that are never 0xFF,
+// flags, and a body size of four bytes whose top bits are clear. A footer
+// (flag 0x10) repeats the header's ten bytes after the body.
+[[nodiscard]] std::size_t id3v2_tag_bytes(std::span<const std::byte> bytes) {
+    constexpr std::size_t kHeader = 10;
+    const auto at = [&bytes](std::size_t i) { return std::to_integer<std::uint8_t>(bytes[i]); };
+    if (bytes.size() < kHeader || at(0) != 'I' || at(1) != 'D' || at(2) != '3' || at(3) == 0xFF ||
+        at(4) == 0xFF) {
+        return 0;
+    }
+    std::size_t body = 0;
+    for (std::size_t i = 6; i < kHeader; ++i) {
+        if (at(i) >= 0x80) {
+            return 0;
+        }
+        body = (body << 7U) | at(i);
+    }
+    const std::size_t footer = (at(5) & 0x10U) != 0 ? kHeader : 0;
+    return kHeader + body + footer;
+}
+
+// The presentation time in an ID3v2 tag's PRIV frame of that owner (RFC 8216
+// section 3.4): eight bytes, big-endian, the top 31 bits zero. ID3v2.4 frame
+// sizes are four 7-bit bytes; this frame is under 128 bytes, where ID3v2.3's
+// plain size reads the same.
+[[nodiscard]] std::optional<std::uint64_t> packed_audio_timestamp(std::span<const std::byte> tag) {
+    constexpr std::string_view kOwner{"com.apple.streaming.transportStreamTimestamp\0", 45};
+    constexpr std::size_t kFrameHeader = 10;
+    const std::string_view text{reinterpret_cast<const char*>(tag.data()), tag.size()};
+    const std::size_t owner = text.find(kOwner);
+    if (owner == std::string_view::npos || owner < kFrameHeader ||
+        text.substr(owner - kFrameHeader, 4) != "PRIV" || tag.size() - owner < kOwner.size() + 8) {
+        return std::nullopt;
+    }
+    std::uint64_t ticks = 0;
+    for (std::size_t i = 0; i < 8; ++i) {
+        ticks = (ticks << 8U) | std::to_integer<std::uint64_t>(tag[owner + kOwner.size() + i]);
+    }
+    return ticks;
+}
+
+// The size the sync frame at the start of `bytes` states, whether or not all
+// of it is there; 0 when no AC-3, E-AC-3 or AC-4 sync frame starts there. AC-4's
+// is Annex G.3.1's ac4_syncframe (TS 103 190-1): sync word 0xAC40, or 0xAC41
+// with a 16-bit CRC at the end, and a 16-bit size that 0xFFFF extends to 24.
+[[nodiscard]] std::size_t sync_frame_bytes(std::span<const std::byte> bytes) {
+    const auto at = [&bytes](std::size_t i) { return std::to_integer<std::size_t>(bytes[i]); };
+    if (bytes.size() >= 7 && at(0) == 0xAC && (at(1) == 0x40 || at(1) == 0x41)) {
+        const std::size_t crc = at(1) == 0x41 ? 2 : 0;
+        const std::size_t size = (at(2) << 8U) | at(3);
+        return size != 0xFFFF ? 4 + size + crc : 7 + ((at(4) << 16U) | (at(5) << 8U) | at(6)) + crc;
+    }
+    const auto header = iclforge::ac3::io::read_frame_header(bytes);
+    return header.has_value() ? header->bytes : 0;
+}
+
 // How much of the head of a file sniff_container needs to look at. Every
 // magic/grid check above resolves within a few hundred bytes at most; this is
 // generous headroom rather than a measured minimum, and small enough that
@@ -402,6 +459,48 @@ StreamTrim trim_from_edit_list(const iclforge::containers::mp4::ReadTrack& track
     return trim;
 }
 
+bool looks_like_packed_audio(std::span<const std::byte> head) {
+    std::size_t at = 0;
+    while (const std::size_t tag = id3v2_tag_bytes(head.subspan(at))) {
+        if (tag >= head.size() - at) {
+            return false;
+        }
+        at += tag;
+    }
+    return at != 0 && sync_frame_bytes(head.subspan(at)) != 0;
+}
+
+std::optional<PackedAudioStrip> strip_packed_audio(std::span<const std::byte> stream) {
+    if (!looks_like_packed_audio(stream)) {
+        return std::nullopt;
+    }
+    PackedAudioStrip out;
+    out.bytes.reserve(stream.size());
+    std::size_t at = 0;
+    while (at < stream.size()) {
+        const auto rest = stream.subspan(at);
+        if (const std::size_t tag = id3v2_tag_bytes(rest); tag != 0 && tag <= rest.size()) {
+            const auto after = rest.subspan(tag);
+            if (after.empty() || id3v2_tag_bytes(after) != 0 || sync_frame_bytes(after) != 0) {
+                if (out.facts.tags == 0) {
+                    out.facts.first_timestamp = packed_audio_timestamp(rest.first(tag));
+                }
+                ++out.facts.tags;
+                out.facts.tag_bytes += tag;
+                at += tag;
+                continue;
+            }
+        }
+        // A whole frame is copied without a look inside it, and a byte that begins neither a frame
+        // nor a tag by itself.
+        const std::size_t frame = std::max<std::size_t>(sync_frame_bytes(rest), 1);
+        const auto taken = rest.first(std::min(frame, rest.size()));
+        out.bytes.insert(out.bytes.end(), taken.begin(), taken.end());
+        at += taken.size();
+    }
+    return out;
+}
+
 ContainerKind sniff_container(std::span<const std::byte> head) {
     const auto sniffed = head.first(std::min(head.size(), kContainerSniffBytes));
     if (sniffed.size() >= kEbmlMagic.size() &&
@@ -425,6 +524,10 @@ ContainerKind sniff_container(std::span<const std::byte> head) {
     if (iclforge::ac3::io::read_frame_header(sniffed).has_value()) {
         return ContainerKind::kUnknown;
     }
+    // Packed audio is that stream behind an ID3v2 tag, and its frames repeat at the same stride.
+    if (looks_like_packed_audio(sniffed)) {
+        return ContainerKind::kUnknown;
+    }
     // A WAV likewise, by its magic - see has_riff_wave_magic.
     if (has_riff_wave_magic(sniffed)) {
         return ContainerKind::kUnknown;
@@ -442,6 +545,10 @@ ElementaryStreamResult elementary_stream_from_bytes(std::span<const std::byte> f
                                                     const CodecSet& codecs) {
     switch (sniff_container(file)) {
         case ContainerKind::kUnknown:
+            if (auto packed = strip_packed_audio(file)) {
+                return {
+                    .bytes = std::move(packed->bytes), .error = {}, .packed_audio = packed->facts};
+            }
             return {.bytes = std::vector<std::byte>(file.begin(), file.end()), .error = {}};
         case ContainerKind::kMatroska: {
             namespace mkv = iclforge::containers::matroska;

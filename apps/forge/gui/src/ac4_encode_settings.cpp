@@ -1,11 +1,15 @@
 #include "ac4_encode_settings.hpp"
+#include "iclforge/ac3/meta/drc.hpp"
 #include "iclforge/ac4/io/carriage.hpp"
 #include "iclforge/base/number_parse.hpp"
 
+#include <algorithm>
 #include <charconv>
 #include <cmath>
 #include <fmt/format.h>
+#include <fmt/ranges.h>
 #include <limits>
+#include <utility>
 
 #include "ac4_encode_core.hpp"
 
@@ -43,6 +47,27 @@ constexpr std::array<iclforge::ac4::PreferredDownmix, 4> kPreferred{
     iclforge::ac4::PreferredDownmix::kLtRtProLogicII,
     iclforge::ac4::PreferredDownmix::kNotIndicated};
 
+constexpr std::array<iclforge::ac4::AdditionalPair, 3> kSevenX{
+    iclforge::ac4::AdditionalPair::kBack, iclforge::ac4::AdditionalPair::kWide,
+    iclforge::ac4::AdditionalPair::kTopFront};
+constexpr std::array<iclforge::ac4::HeightDownmix, 3> kHeights{
+    iclforge::ac4::HeightDownmix::kFront, iclforge::ac4::HeightDownmix::kSurround,
+    iclforge::ac4::HeightDownmix::kFrontAndSurround};
+constexpr std::array<double, 8> kHeightDb{0.0, -1.5, -3.0, -4.5, -6.0, -9.0, -12.0, kOff};
+constexpr std::array<iclforge::ac4::ContentClassifier, 8> kContents{
+    iclforge::ac4::ContentClassifier::kCompleteMain,
+    iclforge::ac4::ContentClassifier::kMusicAndEffects,
+    iclforge::ac4::ContentClassifier::kVisuallyImpaired,
+    iclforge::ac4::ContentClassifier::kHearingImpaired,
+    iclforge::ac4::ContentClassifier::kDialogue,
+    iclforge::ac4::ContentClassifier::kCommentary,
+    iclforge::ac4::ContentClassifier::kEmergency,
+    iclforge::ac4::ContentClassifier::kVoiceOver};
+constexpr std::array<std::optional<int>, 5> kPresentationConfigs{std::nullopt, 0, 2, 3, 5};
+
+// The experimental= name a source's layout needs, empty where it needs none.
+[[nodiscard]] std::string_view layout_tool(const Ac4EncodeSettings& s, std::size_t channels);
+
 // The index `at` of a table of `size` entries, or the first where it is past
 // the end.
 [[nodiscard]] std::size_t within(std::size_t at, std::size_t size) {
@@ -63,15 +88,111 @@ constexpr std::array<iclforge::ac4::PreferredDownmix, 4> kPreferred{
     return out;
 }
 
+std::string_view layout_tool(const Ac4EncodeSettings& s, std::size_t channels) {
+    switch (channels) {
+        case 3:
+            return "three-zero";
+        case 7:
+        case 8:
+            return kAc4SevenX[within(s.seven_x, kAc4SevenX.size())].token;
+        case 11:
+        case 12:
+            return "back-pair";
+        case 13:
+        case 14:
+            return "nine-x-4";
+        case 24:
+            return "twenty-two-two";
+        default:
+            return {};
+    }
+}
+
+// Whether the settings say something of a source that only a substream carries.
+[[nodiscard]] bool names_substream(const Ac4SubstreamSettings& s) {
+    return s.content.has_value() || !s.language.empty() || s.bitrate_kbps > 0;
+}
+
+[[nodiscard]] Ac4SubstreamSettings substream_of(const Ac4EncodeSettings& s, std::size_t source) {
+    return source < s.substreams.size() ? s.substreams[source] : Ac4SubstreamSettings{};
+}
+
+[[nodiscard]] std::string joined_numbers(const std::vector<int>& numbers) {
+    return fmt::format("{}", fmt::join(numbers, ","));
+}
+
 }  // namespace
 
 bool ac4_downmix_named(const Ac4EncodeSettings& settings) {
     return settings.centre_level.has_value() || settings.surround_level.has_value() ||
-           settings.preferred_downmix.has_value();
+           settings.preferred_downmix.has_value() || settings.height_downmix.has_value() ||
+           settings.height_gain.has_value();
 }
 
 bool ac4_dialogue_named(const Ac4EncodeSettings& settings) {
     return settings.dialogue_left || settings.dialogue_right || settings.dialogue_centre;
+}
+
+std::optional<std::string> ac4_take_refusal(const Ac4EncodeSettings& s) {
+    if (s.measure_dialnorm) {
+        return "a measured dialnorm, which needs the whole programme before its first frame";
+    }
+    if (s.loudness) {
+        return "loudness information, which is measured from the whole programme";
+    }
+    if (!ac4_object_dialnorm(s)) {
+        return "a dialnorm that is not a whole number of dB from 1 to 31";
+    }
+    const Ac4EncodeSettings defaults;
+    if (s.frame_rate != defaults.frame_rate) {
+        return "a frame rate other than the native one";
+    }
+    if (s.rate_mode != defaults.rate_mode) {
+        return "a rate mode other than constant";
+    }
+    if (s.codec_mode != defaults.codec_mode) {
+        return "a chosen codec mode";
+    }
+    if (ac4_downmix_named(s)) {
+        return "stereo downmix levels";
+    }
+    if (ac4_dialogue_named(s)) {
+        return "dialogue enhancement";
+    }
+    if (s.iframe_interval != defaults.iframe_interval) {
+        return "an I-frame interval";
+    }
+    if (!s.crc) {
+        return "frames without a CRC";
+    }
+    return std::nullopt;
+}
+
+iclforge::ac3::plan::Metadata ac4_take_metadata(const Ac4EncodeSettings& s) {
+    // kAc4DrcProfiles' order.
+    constexpr std::array<iclforge::ac3::meta::ProfileId, kAc4DrcProfiles.size()> kTakeProfiles{
+        iclforge::ac3::meta::ProfileId::kFilmStandard, iclforge::ac3::meta::ProfileId::kFilmLight,
+        iclforge::ac3::meta::ProfileId::kMusicStandard, iclforge::ac3::meta::ProfileId::kMusicLight,
+        iclforge::ac3::meta::ProfileId::kSpeech};
+    iclforge::ac3::plan::Metadata meta;
+    meta.dialnorm = ac4_object_dialnorm(s).value_or(31);
+    if (s.drc) {
+        meta.drc =
+            iclforge::ac3::meta::profile(kTakeProfiles[within(*s.drc, kTakeProfiles.size())]);
+    }
+    return meta;
+}
+
+std::vector<std::string> ac4_take_cli_tokens(const Ac4EncodeSettings& s) {
+    std::vector<std::string> out;
+    if (const int dialnorm = ac4_object_dialnorm(s).value_or(31); dialnorm != 31) {
+        out.push_back(fmt::format("dialnorm={}", dialnorm));
+    }
+    if (s.drc) {
+        out.push_back(
+            fmt::format("drc={}", kAc4DrcProfiles[within(*s.drc, kAc4DrcProfiles.size())].token));
+    }
+    return out;
 }
 
 std::optional<iclforge::ac4::LoudnessPractice> ac4_loudness_practice(
@@ -120,6 +241,13 @@ std::vector<std::string> ac4_cli_tokens(const Ac4EncodeSettings& s, bool mp4) {
         put("dmixmod",
             kAc4PreferredDownmixes[within(*s.preferred_downmix, kPreferred.size())].token);
     }
+    if (s.height_downmix) {
+        put("height-downmix",
+            kAc4HeightDownmixes[within(*s.height_downmix, kHeights.size())].token);
+    }
+    if (s.height_gain) {
+        put("height-gain", kAc4HeightGains[within(*s.height_gain, kHeightDb.size())].token);
+    }
     if (ac4_dialogue_named(s)) {
         put("dialogue-channels", dialogue_channels(s));
         if (s.dialogue_mid) {
@@ -136,6 +264,56 @@ std::vector<std::string> ac4_cli_tokens(const Ac4EncodeSettings& s, bool mp4) {
     }
     if (!s.crc && !mp4) {
         put("crc", "off");
+    }
+    return out;
+}
+
+std::vector<std::string> ac4_source_tokens(const Ac4EncodeSettings& s,
+                                           std::span<const Ac4SourceShape> sources,
+                                           bool with_files) {
+    std::vector<std::string> out;
+    if (s.experimental_layouts) {
+        std::vector<std::string_view> tools;
+        for (const Ac4SourceShape& source : sources) {
+            const std::string_view tool = layout_tool(s, source.channels);
+            if (!tool.empty() && std::ranges::find(tools, tool) == tools.end()) {
+                tools.push_back(tool);
+            }
+        }
+        if (!tools.empty()) {
+            out.push_back(fmt::format("experimental={}", fmt::join(tools, ",")));
+        }
+    }
+    for (std::size_t n = 0; n < sources.size(); ++n) {
+        const Ac4SubstreamSettings substream = substream_of(s, n);
+        if (n > 0 && with_files) {
+            out.push_back(fmt::format("substream{}={}", n + 1, sources[n].name));
+        }
+        if (substream.content) {
+            out.push_back(
+                fmt::format("substream{}-content={}", n + 1,
+                            kAc4Contents[within(*substream.content, kContents.size())].token));
+        }
+        if (!substream.language.empty()) {
+            out.push_back(fmt::format("substream{}-language={}", n + 1, substream.language));
+        }
+        if (substream.bitrate_kbps > 0) {
+            out.push_back(fmt::format("substream{}-bitrate={}", n + 1, substream.bitrate_kbps));
+        }
+    }
+    for (std::size_t n = 0; n < s.presentations.size(); ++n) {
+        const Ac4PresentationSettings& p = s.presentations[n];
+        out.push_back(fmt::format("presentation{}={}", n + 1, joined_numbers(p.substreams)));
+        if (const std::size_t config = within(p.config, kPresentationConfigs.size()); config != 0) {
+            out.push_back(fmt::format("presentation{}-config={}", n + 1,
+                                      kAc4PresentationConfigs[config].token));
+        }
+        if (!p.name.empty()) {
+            out.push_back(fmt::format("presentation{}-name={}", n + 1, p.name));
+        }
+        if (p.dialnorm_db) {
+            out.push_back(fmt::format("presentation{}-dialnorm={:g}", n + 1, *p.dialnorm_db));
+        }
     }
     return out;
 }
@@ -181,15 +359,205 @@ std::optional<int> whole_of(std::string_view text) {
 }  // namespace
 
 const std::vector<std::string_view>& ac4_option_keys() {
-    static const std::vector<std::string_view> keys{
-        "frame-rate",  "rate-mode", "codec-mode", "dialnorm",         "loudness",
-        "drc",         "cmixlev",   "surmixlev",  "dmixmod",          "dialogue-channels",
-        "dialogue-method", "dialogue-max-gain", "iframe-interval", "crc", "coding"};
+    static const std::vector<std::string_view> keys{"frame-rate",
+                                                    "rate-mode",
+                                                    "codec-mode",
+                                                    "dialnorm",
+                                                    "loudness",
+                                                    "drc",
+                                                    "cmixlev",
+                                                    "surmixlev",
+                                                    "dmixmod",
+                                                    "dialogue-channels",
+                                                    "dialogue-method",
+                                                    "dialogue-max-gain",
+                                                    "iframe-interval",
+                                                    "crc",
+                                                    "height-downmix",
+                                                    "height-gain",
+                                                    "experimental",
+                                                    "substream1-content",
+                                                    "substream1-language",
+                                                    "substream1-bitrate",
+                                                    "presentation1",
+                                                    "presentation1-config",
+                                                    "presentation1-name",
+                                                    "presentation1-dialnorm",
+                                                    "coding"};
     return keys;
+}
+
+namespace {
+
+// "substream2-content" as 2 and "content", and "presentation1" as 1 and nothing: a key of the
+// `prefix` family, numbered from 1 to `most` as forge's parser counts them.
+std::optional<std::pair<std::size_t, std::string_view>> numbered_key(std::string_view key,
+                                                                     std::string_view prefix,
+                                                                     std::size_t most) {
+    if (!key.starts_with(prefix)) {
+        return std::nullopt;
+    }
+    const std::string_view rest = key.substr(prefix.size());
+    const std::size_t dash = rest.find('-');
+    const std::string_view digits = rest.substr(0, dash);
+    const auto n = whole_of(digits);
+    if (!n || *n < 1 || static_cast<std::size_t>(*n) > most || digits.front() == '0') {
+        return std::nullopt;
+    }
+    return std::pair{static_cast<std::size_t>(*n),
+                     dash == std::string_view::npos ? std::string_view{} : rest.substr(dash + 1)};
+}
+
+// Part 1 clause 4.3.12.2.1: 0 to 31.75 dB below full scale in steps of 0.25.
+std::optional<double> dialnorm_of(std::string_view value) {
+    const auto db = number_of(value);
+    if (!db || !(*db >= 0.0 && *db <= 31.75) ||
+        std::fabs(*db * 4.0 - std::round(*db * 4.0)) > 1e-9) {
+        return std::nullopt;
+    }
+    return db;
+}
+
+Ac4OptionResult apply_substream_option(Ac4EncodeSettings& s, std::size_t n, std::string_view suffix,
+                                       std::string_view value) {
+    Ac4SubstreamSettings substream = substream_of(s, n - 1);
+    if (suffix == "content") {
+        substream.content = choice_of(kAc4Contents, value);
+        if (!substream.content) {
+            return Ac4OptionResult::kBadValue;
+        }
+    } else if (suffix == "language") {
+        if (!ac4_language_tag(value)) {
+            return Ac4OptionResult::kBadValue;
+        }
+        substream.language = std::string{value};
+    } else if (suffix == "bitrate") {
+        const auto kbps = whole_of(value);
+        if (!kbps || *kbps < 1 || *kbps > 3000) {
+            return Ac4OptionResult::kBadValue;
+        }
+        substream.bitrate_kbps = *kbps;
+    } else {
+        // The path (substreamN=) is the source's own, and the rest is the command line's.
+        return Ac4OptionResult::kNotHeld;
+    }
+    if (s.substreams.size() < n) {
+        s.substreams.resize(n);
+    }
+    s.substreams[n - 1] = std::move(substream);
+    return Ac4OptionResult::kApplied;
+}
+
+Ac4OptionResult apply_presentation_option(Ac4EncodeSettings& s, std::size_t n,
+                                          std::string_view suffix, std::string_view value) {
+    Ac4PresentationSettings p =
+        n <= s.presentations.size() ? s.presentations[n - 1] : Ac4PresentationSettings{};
+    if (suffix.empty()) {
+        const auto numbers = ac4_substream_list(value);
+        if (!numbers) {
+            return Ac4OptionResult::kBadValue;
+        }
+        p.substreams = *numbers;
+    } else if (suffix == "config") {
+        const auto config = choice_of(kAc4PresentationConfigs, value);
+        if (!config || *config == 0) {
+            // 1, 4 and 6 are the command's, and the page has no control for them.
+            const bool commands = value == "1" || value == "4" || value == "6";
+            return commands ? Ac4OptionResult::kNotHeld : Ac4OptionResult::kBadValue;
+        }
+        p.config = *config;
+    } else if (suffix == "name") {
+        if (value.empty()) {
+            return Ac4OptionResult::kBadValue;
+        }
+        p.name = std::string{value};
+    } else if (suffix == "dialnorm") {
+        p.dialnorm_db = dialnorm_of(value);
+        if (!p.dialnorm_db) {
+            return Ac4OptionResult::kBadValue;
+        }
+    } else {
+        return Ac4OptionResult::kNotHeld;
+    }
+    if (s.presentations.size() < n) {
+        s.presentations.resize(n);
+    }
+    s.presentations[n - 1] = std::move(p);
+    return Ac4OptionResult::kApplied;
+}
+
+// experimental='s list: the layouts, which are the page's, and the tools, which are not.
+Ac4OptionResult apply_experimental(Ac4EncodeSettings& s, std::string_view value) {
+    constexpr std::array<std::string_view, 4> kLayoutTools{"three-zero", "back-pair", "nine-x-4",
+                                                           "twenty-two-two"};
+    constexpr std::array<std::string_view, 10> kOtherTools{
+        "aspx-balance", "aspx-varvar", "aspx-interleave", "coding-configs", "acpl",
+        "ajcc",         "objects",     "noise-fill",      "hfr-2",          "hfr-4"};
+    Ac4OptionResult result = Ac4OptionResult::kApplied;
+    std::optional<std::size_t> seven_x;
+    std::string_view rest = value;
+    while (!rest.empty()) {
+        const std::size_t comma = rest.find(',');
+        const std::string_view tool = rest.substr(0, comma);
+        rest = comma == std::string_view::npos ? std::string_view{} : rest.substr(comma + 1);
+        if (const auto pair = choice_of(kAc4SevenX, tool)) {
+            seven_x = pair;
+        } else if (std::ranges::find(kLayoutTools, tool) == kLayoutTools.end()) {
+            const bool commands = std::ranges::find(kOtherTools, tool) != kOtherTools.end() ||
+                                  tool.starts_with("drc-gains-");
+            result = commands && result != Ac4OptionResult::kBadValue ? Ac4OptionResult::kNotHeld
+                                                                      : Ac4OptionResult::kBadValue;
+        }
+    }
+    if (value.empty() || result != Ac4OptionResult::kApplied) {
+        return value.empty() ? Ac4OptionResult::kBadValue : result;
+    }
+    s.experimental_layouts = true;
+    s.seven_x = seven_x.value_or(s.seven_x);
+    return Ac4OptionResult::kApplied;
+}
+
+}  // namespace
+
+bool ac4_language_tag(std::string_view text) {
+    return !text.empty() && text.size() <= 63 && std::ranges::all_of(text, [](char c) {
+        return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
+               c == '-';
+    });
+}
+
+std::optional<std::vector<int>> ac4_substream_list(std::string_view text) {
+    std::vector<int> out;
+    std::string_view rest = text;
+    while (true) {
+        const std::size_t comma = rest.find(',');
+        std::string_view item = rest.substr(0, comma);
+        while (item.starts_with(' ')) {
+            item.remove_prefix(1);
+        }
+        while (item.ends_with(' ')) {
+            item.remove_suffix(1);
+        }
+        const auto n = whole_of(item);
+        if (!n || *n < 1 || static_cast<std::size_t>(*n) > kAc4MaxSubstreams) {
+            return std::nullopt;
+        }
+        out.push_back(*n);
+        if (comma == std::string_view::npos) {
+            return out;
+        }
+        rest.remove_prefix(comma + 1);
+    }
 }
 
 Ac4OptionResult ac4_apply_option(Ac4EncodeSettings& s, std::string_view key,
                                  std::string_view value) {
+    if (const auto at = numbered_key(key, "substream", kAc4MaxSubstreams)) {
+        return apply_substream_option(s, at->first, at->second, value);
+    }
+    if (const auto at = numbered_key(key, "presentation", kAc4MaxPresentations)) {
+        return apply_presentation_option(s, at->first, at->second, value);
+    }
     using Result = Ac4OptionResult;
     // The choice lists whose token is the whole answer.
     const auto choose = [&](const auto& choices, std::size_t& into) {
@@ -230,10 +598,8 @@ Ac4OptionResult ac4_apply_option(Ac4EncodeSettings& s, std::string_view key,
             s.measure_dialnorm = true;
             return Result::kApplied;
         }
-        // Part 1 clause 4.3.12.2.1: 0 to 31.75 dB below full scale in steps of 0.25.
-        const auto db = number_of(value);
-        if (!db || !(*db >= 0.0 && *db <= 31.75) ||
-            std::fabs(*db * 4.0 - std::round(*db * 4.0)) > 1e-9) {
+        const auto db = dialnorm_of(value);
+        if (!db) {
             return Result::kBadValue;
         }
         s.dialnorm_db = *db;
@@ -320,25 +686,107 @@ Ac4OptionResult ac4_apply_option(Ac4EncodeSettings& s, std::string_view key,
         s.crc = value == "on";
         return Result::kApplied;
     }
+    if (key == "height-downmix") {
+        return choose_optional(kAc4HeightDownmixes, s.height_downmix);
+    }
+    if (key == "height-gain") {
+        return choose_optional(kAc4HeightGains, s.height_gain);
+    }
+    if (key == "experimental") {
+        return apply_experimental(s, value);
+    }
     if (key == "coding") {
         return choose(kAc4ObjectCodings, s.object_coding);
     }
     return Result::kNotHeld;
 }
 
+std::vector<iclforge::ac4::Speaker> ac4_source_speakers(const Ac4EncodeSettings& s,
+                                                        std::size_t channels) {
+    const bool on = s.experimental_layouts;
+    return iclforge::apps::ac4_input_speakers(
+        channels,
+        on ? kSevenX[within(s.seven_x, kSevenX.size())] : iclforge::ac4::AdditionalPair::kNone, on,
+        on, on, on);
+}
+
+std::string ac4_source_layout(const Ac4EncodeSettings& s, std::size_t channels) {
+    return std::string{
+        iclforge::apps::ac4_layout_name(channels, kSevenX[within(s.seven_x, kSevenX.size())])};
+}
+
 std::optional<std::string> ac4_settings_refusal(const Ac4EncodeSettings& settings,
                                                 std::size_t channels, int sample_rate_hz) {
+    return ac4_settings_refusal(settings, std::span{&channels, 1}, sample_rate_hz);
+}
+
+std::optional<std::string> ac4_settings_refusal(const Ac4EncodeSettings& settings,
+                                                std::span<const std::size_t> channels,
+                                                int sample_rate_hz) {
+    if (channels.empty()) {
+        return std::nullopt;
+    }
+    if (channels.size() > kAc4MaxSubstreams) {
+        return fmt::format("a stream has at most {} substreams", kAc4MaxSubstreams);
+    }
+    for (std::size_t n = 0; n < channels.size(); ++n) {
+        if (!ac4_source_speakers(settings, channels[n]).empty()) {
+            continue;
+        }
+        const std::string_view tool = layout_tool(settings, channels[n]);
+        return tool.empty()
+                   ? fmt::format("source {} has {} channels, and AC-4 has no layout of that many",
+                                 n + 1, channels[n])
+                   : fmt::format(
+                         "source {} has {} channels, {}, a layout no other decoder has "
+                         "checked; allow experimental layouts to write it",
+                         n + 1, channels[n], ac4_source_layout(settings, channels[n]));
+    }
     if (sample_rate_hz == 44100 && within(settings.frame_rate, kAc4FrameRates.size()) !=
                                        kAc4NativeFrameRate) {
         return std::string{
             "at 44.1 kHz AC-4 has the native frame rate alone (Part 1 Table 83); frame-rate= "
             "names another"};
     }
-    if (ac4_downmix_named(settings) && channels < 5) {
-        return fmt::format(
-            "the downmix options describe the stereo downmix of 5.0, 5.1, 7.0, 7.1 and the "
-            "immersive layouts; the source is {}",
-            iclforge::apps::ac4_layout_name(channels, iclforge::ac4::AdditionalPair::kNone));
+    const std::size_t main = channels.front();
+    if (settings.height_gain && !settings.height_downmix) {
+        return std::string{"the height gain is the gain a height downmix is sent at; choose one"};
+    }
+    if (channels.size() > 1) {
+        if (settings.measure_dialnorm || settings.loudness) {
+            return std::string{
+                "a measured dialnorm and the loudness values describe one programme, and this "
+                "stream has several substreams"};
+        }
+        if (settings.presentations.empty()) {
+            return std::string{
+                "several substreams need a presentation to play them; add one on the AC-4 page"};
+        }
+    } else {
+        if (ac4_downmix_named(settings) && (main < 5 || main == 24)) {
+            return fmt::format(
+                "the downmix options describe the stereo downmix of 5.0, 5.1, 7.0, 7.1 and the "
+                "immersive layouts; the source is {}",
+                ac4_source_layout(settings, main));
+        }
+        if (settings.height_downmix && (main < 9 || main > 12)) {
+            return fmt::format(
+                "the height downmix describes the top channels of 5.0.4, 5.1.4, 7.0.4 and 7.1.4; "
+                "the source is {}",
+                ac4_source_layout(settings, main));
+        }
+    }
+    for (std::size_t n = 0; n < settings.presentations.size(); ++n) {
+        const std::vector<int>& plays = settings.presentations[n].substreams;
+        if (plays.empty()) {
+            return fmt::format("presentation {} plays no substream", n + 1);
+        }
+        for (const int s : plays) {
+            if (static_cast<std::size_t>(s) > channels.size()) {
+                return fmt::format("presentation {} names substream {}, which the stream lacks",
+                                   n + 1, s);
+            }
+        }
     }
     return std::nullopt;
 }
@@ -427,6 +875,12 @@ iclforge::ac4::EncoderConfig ac4_encoder_config(const Ac4EncodeSettings& s, int 
         if (s.preferred_downmix) {
             downmix.preferred = kPreferred[within(*s.preferred_downmix, kPreferred.size())];
         }
+        if (s.height_downmix) {
+            downmix.height = kHeights[within(*s.height_downmix, kHeights.size())];
+        }
+        if (s.height_gain) {
+            downmix.height_db = kHeightDb[within(*s.height_gain, kHeightDb.size())];
+        }
         config.downmix = downmix;
     }
     if (ac4_dialogue_named(s)) {
@@ -440,6 +894,63 @@ iclforge::ac4::EncoderConfig ac4_encoder_config(const Ac4EncodeSettings& s, int 
         dialogue.right = s.dialogue_right;
         dialogue.centre = s.dialogue_centre;
         config.dialogue = dialogue;
+    }
+    return config;
+}
+
+iclforge::ac4::EncoderConfig ac4_encoder_config(const Ac4EncodeSettings& s,
+                                                std::span<const std::size_t> channels,
+                                                int sample_rate_hz, int bitrate_kbps) {
+    const std::size_t main = channels.empty() ? 0 : channels.front();
+    iclforge::ac4::EncoderConfig config =
+        ac4_encoder_config(s, static_cast<int>(main), sample_rate_hz, bitrate_kbps);
+    // Each tool where a source's layout names it, as the echoed experimental= does.
+    if (s.experimental_layouts) {
+        const auto any = [&channels](std::size_t a, std::size_t b) {
+            return std::ranges::any_of(channels,
+                                       [a, b](std::size_t c) { return c == a || c == b; });
+        };
+        if (any(7, 8)) {
+            config.experimental.seven_x = kSevenX[within(s.seven_x, kSevenX.size())];
+        }
+        config.experimental.three_zero = any(3, 3);
+        config.experimental.back_pair = any(11, 12);
+        config.experimental.nine_x_4 = any(13, 14);
+        config.experimental.twenty_two_two = any(24, 24);
+    }
+    // One source with nothing a substream alone carries is the configuration's own channels.
+    if (channels.size() > 1 || names_substream(substream_of(s, 0))) {
+        const std::optional<iclforge::ac4::DialogueConfig> dialogue = config.dialogue;
+        config.dialogue.reset();
+        for (std::size_t n = 0; n < channels.size(); ++n) {
+            const Ac4SubstreamSettings settings = substream_of(s, n);
+            iclforge::ac4::SubstreamConfig substream;
+            substream.channels = static_cast<int>(channels[n]);
+            if (settings.bitrate_kbps > 0) {
+                substream.bitrate_kbps = settings.bitrate_kbps;
+            }
+            if (n == 0) {
+                substream.codec_mode = config.codec_mode;
+                substream.dialogue = dialogue;
+            }
+            if (settings.content) {
+                substream.content = kContents[within(*settings.content, kContents.size())];
+            }
+            substream.language = settings.language;
+            config.substreams.push_back(std::move(substream));
+        }
+    }
+    for (const Ac4PresentationSettings& p : s.presentations) {
+        iclforge::ac4::PresentationConfig presentation;
+        presentation.config = kPresentationConfigs[within(p.config, kPresentationConfigs.size())];
+        for (const int number : p.substreams) {
+            presentation.substreams.push_back(number - 1);
+        }
+        presentation.name = p.name;
+        if (p.dialnorm_db) {
+            presentation.dialnorm_db = -*p.dialnorm_db;
+        }
+        config.presentations.push_back(std::move(presentation));
     }
     return config;
 }

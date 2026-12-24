@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <fmt/base.h>
 #include <fmt/format.h>
 #include <fstream>
@@ -17,6 +18,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -33,6 +35,7 @@
 #include "iclforge/ac3/meta/drc.hpp"
 #include "iclforge/ac3/meta/loudness.hpp"
 #include "iclforge/ac3/meta/qc.hpp"
+#include "iclforge/ac3/version.hpp"
 #include "iclforge/ac4/core/toc.hpp"
 #include "iclforge/ac4/decoder/frame.hpp"
 #include "iclforge/ac4/decoder/presentation.hpp"
@@ -985,6 +988,32 @@ bool report_qc_programme(const QcProgrammeResult& p, const std::optional<std::st
     return report_qc_gates(heading, p.integrated_lkfs, p.true_peak_dbtp, preset_arg);
 }
 
+// One programme's measurement as the report file holds it (qc_report.hpp).
+iclforge::apps::QcReportProgramme reported_figures(const QcProgrammeResult& p,
+                                                   std::string_view method) {
+    iclforge::apps::QcReportProgramme out{.label = std::string{p.label},
+                                          .method = std::string{method},
+                                          .integrated_lkfs = p.integrated_lkfs,
+                                          .loudness_range_lu = p.lra_lu,
+                                          .true_peak_dbtp = p.true_peak_dbtp,
+                                          .stated_lkfs = p.stated_lkfs};
+    if (p.ac4) {
+        out.dialnorm_lkfs = p.dialnorm_db;
+    } else {
+        out.dialnorm_lkfs = -static_cast<double>(p.dialnorm);
+        if (p.compr.has_value()) {
+            out.compr_db = iclforge::ac3::meta::to_db(iclforge::ac3::meta::compr_gain(*p.compr));
+        }
+    }
+    if (p.integrated_lkfs.has_value() && out.dialnorm_lkfs.has_value()) {
+        out.derived_dialnorm_lkfs =
+            p.ac4
+                ? ac4_dialnorm_from_lkfs(*p.integrated_lkfs)
+                : -static_cast<double>(iclforge::ac3::meta::dialnorm_from_lkfs(*p.integrated_lkfs));
+    }
+    return out;
+}
+
 // E-AC-3's own level report. The rendered layout is a chanmap rather than an
 // acmod, so it cannot go through LevelMeter's Table 5.8 naming; the figures
 // still come from iclforge::ac3::analysis, so a level reads the same here as anywhere.
@@ -1196,6 +1225,52 @@ bool report_qc_gates(const std::string& heading, std::optional<double> integrate
     return all_pass;
 }
 
+int write_qc_reports(iclforge::apps::QcReport& report, std::string_view in_path,
+                     const Options& meta) {
+    if (meta.qc_reports.empty()) {
+        return kExitOk;
+    }
+    if (meta.qc_preset == "all") {
+        report.presets.assign(iclforge::ac3::meta::kQcPresetIds.begin(),
+                              iclforge::ac3::meta::kQcPresetIds.end());
+    } else if (meta.qc_preset.has_value()) {
+        iclforge::ac3::meta::QcPresetId id{};
+        if (iclforge::ac3::meta::parse_qc_preset(*meta.qc_preset, id)) {
+            report.presets.push_back(id);
+        }
+    }
+    report.tool = fmt::format("forge {}", iclforge::ac3::version_full);
+    if (!iclforge::apps::describe_qc_source(report, std::filesystem::path{std::string{in_path}})) {
+        fmt::println(stderr, "error: cannot read {} again for the report", in_path);
+        return kExitInput;
+    }
+    for (const std::string& path : meta.qc_reports) {
+        std::error_code ec;
+        if (std::filesystem::equivalent(std::filesystem::path{path},
+                                        std::filesystem::path{std::string{in_path}}, ec)) {
+            fmt::println(stderr, "error: report={} is the file being measured", path);
+            return kExitUsage;
+        }
+        // parse_options() has refused a name that says no format.
+        const auto format = iclforge::apps::qc_report_format(path);
+        const std::string text = iclforge::apps::render_qc_report(
+            report, format.value_or(iclforge::apps::QcReportFormat::kJson));
+        EncodedStreamSink sink;
+        if (!sink.open(path, meta.keep_partial)) {
+            return kExitOutput;
+        }
+        if (!sink.push(std::as_bytes(std::span<const char>{text}))) {
+            sink.abort();
+            return kExitOutput;
+        }
+        if (!sink.close()) {
+            return kExitOutput;
+        }
+        status_println(stdout, "report -> {}", path);
+    }
+    return kExitOk;
+}
+
 std::optional<StreamLoudness> measure_stream_loudness(std::span<const std::byte> stream) {
     const auto bsid = iclforge::ac3::stream_bsid(stream);
     if (!bsid.has_value()) {
@@ -1341,26 +1416,40 @@ int run_qc(std::string_view in_path, const Options& meta) {
     // Which algorithm the figures below came out of. Two different BS.1770
     // algorithms over the same stream are both correct and need not agree, so
     // a loudness figure that does not say which one produced it is ambiguous.
-    fmt::println("  layout={}  ({})", result->rendered ? "rendered" : "bed",
-                 result->rendered ? "BS.1770-5 Annex 3, weighted by channel position"
-                                  : "BS.1770 Annex 1, Table 3 weights over the Table 5.8 bed");
+    const std::string_view method = result->rendered
+                                        ? "BS.1770-5 Annex 3, weighted by channel position"
+                                        : "BS.1770 Annex 1, Table 3 weights over the Table 5.8 bed";
+    fmt::println("  layout={}  ({})", result->rendered ? "rendered" : "bed", method);
+    iclforge::apps::QcReport report{.codec = std::string{result->codec_label},
+                                    .layout = result->layout_label,
+                                    .sample_rate_hz = result->sample_rate_hz,
+                                    .units = result->unit_count,
+                                    .unit_label = std::string{result->unit_label},
+                                    .seconds = result->seconds};
     if (result->bed_hid_dependents) {
         fmt::println("  note: this stream carries dependent substreams whose channels "
                      "(height, wide, rear)");
         fmt::println("        are NOT in the figures above - layout=rendered measures them "
                      "as well");
+        report.notes.emplace_back(
+            "This stream carries dependent substreams whose channels (height, wide, rear) are not "
+            "in these figures. layout=rendered measures them as well.");
     }
     if (result->bed_hid_pair) {
         fmt::println(
             "  note: this presentation is 7.X, whose last pair is NOT in the figures "
             "above -");
         fmt::println("        layout=rendered measures it as well");
+        report.notes.emplace_back(
+            "This presentation is 7.X, whose last pair is not in these figures. layout=rendered "
+            "measures it as well.");
     }
     bool all_pass = true;
     for (const auto& programme : result->programmes) {
         if (!report_qc_programme(programme, preset_arg)) {
             all_pass = false;
         }
+        report.programmes.push_back(reported_figures(programme, method));
     }
     if (object_result) {
         // object_result is only ever set a few lines up in the `if
@@ -1375,6 +1464,14 @@ int run_qc(std::string_view in_path, const Options& meta) {
         if (!report_qc_programme(*object_result, preset_arg)) {
             all_pass = false;
         }
+        report.programmes.push_back(reported_figures(
+            *object_result,
+            fmt::format("BS.1770-5 Annex 4, dynamic objects rendered to {} by their OAMD position, "
+                        "then Annex 3",
+                        objects_layout_label)));
+    }
+    if (const int written = write_qc_reports(report, in_path, meta); written != kExitOk) {
+        return written;
     }
     return all_pass ? kExitOk : kExitQcGate;
 }

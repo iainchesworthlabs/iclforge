@@ -1,0 +1,15 @@
+# Software ALSA devices for the tests/qml-live suites: the default capture replays the raw
+# 32-bit float file the suite writes, and the default playback accepts everything.
+# tests/support/alsa_null_device.hpp has the CLI suites' own, and says what each plugin does.
+pcm.!null { type null }
+pcm.!default {
+    type asym
+    playback.pcm "null"
+    capture.pcm {
+        type file
+        slave.pcm "null"
+        file "/dev/null"
+        infile "@ICLFORGE_GUI_LIVE_CAPTURE@"
+        format raw
+    }
+}

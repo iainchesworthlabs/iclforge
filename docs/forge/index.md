@@ -10,12 +10,11 @@ Forge contains two applications built on the [ICL Forge library](../library/inde
   project file the GUI saved. See the [CLI reference](cli/index.md).
 - `forge-gui` is a two-pane workbench over the same work: loading a source, choosing the codec
   (AC-3, E-AC-3 or AC-4), format and channels, placing and moving objects in a plan view, live
-  capture (AC-3 and E-AC-3), metadata, QC, and channel-level metering, and it plays back and
-  inspects a finished stream. It does not open, play, check or encode TrueHD or MLP, and has no
-  signing or verifying of an AC-4 stream. A [Karaoke flow](gui/karaoke.md) builds a karaoke stream from a
+  capture (AC-3, E-AC-3 and AC-4), metadata, QC, and channel-level metering, and it plays back and
+  inspects a finished stream. It opens, plays, checks and encodes TrueHD, and signs an AC-4 stream as
+  it encodes it. A [Karaoke flow](gui/karaoke.md) builds a karaoke stream from a
   backing, a melody guide and vocals, and a [project file](gui/projects.md) keeps a session to
-  open again. It shows the equivalent `forge` command at the bottom of the window. It does not
-  open, play, check or encode TrueHD or MLP; `forge` does. See the [GUI guide](gui/index.md).
+  open again. It shows the equivalent `forge` command at the bottom of the window. See the [GUI guide](gui/index.md).
 
 The CLI and GUI ship together where both are available.
 
