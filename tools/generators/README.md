@@ -72,6 +72,8 @@ Run all the scripts from the root of the repository. "Python only" means that th
 | `gen_gold_reference_wav.py` | `testdata/audio/reference_51.wav` | Python only |
 | `gen_stereo_reference_wav.py` | `testdata/audio/reference_stereo.wav` | Python only |
 | `gen_object_scene_wav.py` | `reference_objects.wav` and `reference_objects.paths`, for the object quality test | Python only |
+| `gen_gui_speaker_mask_wavs.py` | `apps/forge/gui/tests/fixtures/speakers-*.wav`, for the GUI tests of the channel mask | Python only |
+| `gen_truehd_ffmpeg.py` | The TrueHD and MLP streams in `testdata/truehd/`, and their `manifest.json` | `ffmpeg` |
 | `gen_gui_resample_test_wav.py` | `libs/base/fuzz/seeds/fuzz_wav_read/resample-44100.wav`, which a GUI test also uses | Python only |
 | `gen_programme_fixtures.py` | The two recordings and `corpus.json` | `--source-dir`, `ffmpeg` |
 | `gen_external_baseline.py` | `testdata/external-baseline/` | **Dolby DEE**, `ffmpeg`, `forge` |
@@ -108,6 +110,7 @@ Run all the scripts from the root of the repository. "Python only" means that th
 | `gen_ac4_qmf_twiddles.py` | `libs/dsp/src/tiered/tables/qmf_twiddles.hpp`. `--check` compares it. | Python only |
 | `gen_ac4_fixed_tables.py` | `libs/dsp/src/tiered/tables/qmf_tables_fixed.hpp`, from the `float` tables. `--check` compares it. | Python only |
 | `gen_ac4_transform_tables.py` | `libs/dsp/src/tiered/tables/transform_tables.hpp`. `--check` compares it. | Python only. Run it on the platform that wrote the file, because it uses `cos` and `sin` of the C library. |
+| `gen_esp_idf_notices.py` | `notices/licences/ESP-IDF-components.txt`, the licences of the parts in the ESP32 images | The ESP-IDF components |
 | `gen_pseudo_locale.py` | `apps/forge/gui/assets/translations/forge_gui_xx.ts` | Python only |
 
 To make the recordings again:
