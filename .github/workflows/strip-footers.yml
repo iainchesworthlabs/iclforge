@@ -1,26 +1,32 @@
-# Removes the attribution footer that a Claude Code web session adds to a pull request body each
-# time it saves one, whatever .claude/settings.json says (anthropics/claude-code issue 107892).
-# The work is done by the reusable workflow of icl-common-infra, which every repository shares; the
-# using.md of that repository describes it. It checks out nothing, and an edit made with the Actions token
-# starts no new run, so it cannot loop.
+# Removes the attribution footer that a Claude Code web session adds to each pull request body,
+# issue, comment and review it saves, whatever .claude/settings.json says (anthropics/claude-code
+# issue 107892). The work is done by the reusable workflow of icl-common-infra, which every
+# repository shares; "Attribution footers" in that repository's using.md describes it. It checks
+# out nothing, a text with nothing to remove takes no runner, and an edit made with the Actions
+# token starts no new run, so it cannot loop.
 #
-# Commits are not touched. .claude/settings.json keeps the trailers out of the commits that a
-# local session makes.
+# Commits are not touched. .claude/settings.json keeps the trailers out of the commits of a session
+# that reads it, and the patch attribution check of pr-gate.yml refuses a commit that has them.
 name: Strip Footers
 
 on:
+  issues:
+    types: [opened, edited]
+  issue_comment: # zizmor: ignore[dangerous-triggers] checks out nothing; the text goes from the API to a script
+    types: [created, edited]
   pull_request:
     types: [opened, edited, reopened, ready_for_review]
+  pull_request_review:
+    types: [submitted, edited]
+  pull_request_review_comment:
+    types: [created, edited]
 
 permissions: {}
-
-concurrency:
-  group: strip-footers-${{ github.event.pull_request.number }}
-  cancel-in-progress: false
 
 jobs:
   strip:
     name: Strip the footer
     permissions:
+      issues: write
       pull-requests: write
-    uses: iainchesworthlabs/icl-common-infra/.github/workflows/strip-pr-footer.yml@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
+    uses: iainchesworthlabs/icl-common-infra/.github/workflows/strip-footers.yml@2a048efa5585660b10d754f0e761805522783255 # develop after v0.1.48, no tag yet
