@@ -7,6 +7,7 @@
 #include <expected>
 #include <limits>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -14,8 +15,9 @@
 
 #include "iclforge/sendspin/iclforge_player.hpp"
 #include "iclforge/sendspin/base64.hpp"
-#include "iclforge/sendspin/dialect.hpp"
+#include "iclforge/sendspin/base64url.hpp"
 #include "iclforge/sendspin/json.hpp"
+#include "iclforge/sendspin/plain_text.hpp"
 #include "iclforge/sendspin/state_roles.hpp"
 #include "iclforge/sendspin/stream_roles.hpp"
 
@@ -74,22 +76,10 @@ constexpr std::array<Named<PlayerCommand>, 3> kPlayerCommands{{
     {PlayerCommand::kSetOutputDelay, "set_output_delay"},
 }};
 
-constexpr std::array<Named<PlayerCommand>, 3> kPlayerCommands911{{
-    {PlayerCommand::kVolume, "volume"},
-    {PlayerCommand::kMute, "mute"},
-    {PlayerCommand::kSetOutputDelay, "set_static_delay"},
-}};
-
 constexpr std::array<Named<PairMethod>, 3> kPairMethods{{
     {PairMethod::kPairingPsk, "pairing_psk"},
     {PairMethod::kDynamicCode, "dynamic_pairing_code"},
     {PairMethod::kStaticCode, "static_pairing_code"},
-}};
-
-constexpr std::array<Named<PairMethod>, 3> kPairMethods911{{
-    {PairMethod::kPairingPsk, "pairing_psk"},
-    {PairMethod::kDynamicCode, "dynamic_pin"},
-    {PairMethod::kStaticCode, "static_pin"},
 }};
 
 constexpr std::array<Named<SecretLocation>, 3> kLocations{{
@@ -129,17 +119,14 @@ constexpr std::array<Named<GoodbyeReason>, 8> kGoodbyeReasons{{
     {GoodbyeReason::kUnpaired, "unpaired"},
 }};
 
-[[nodiscard]] const std::array<Named<PlayerCommand>, 3>& player_commands(Dialect dialect) {
-    return dialect == Dialect::kSpecification ? kPlayerCommands : kPlayerCommands911;
-}
-
-[[nodiscard]] const std::array<Named<PairMethod>, 3>& pair_methods(Dialect dialect) {
-    return dialect == Dialect::kSpecification ? kPairMethods : kPairMethods911;
-}
-
-// aiosendspin 9.1.1 refuses these above 30,000 ms (C30).
-constexpr std::int32_t kMaxTiming911 = 30000;
 constexpr std::int32_t kMaxOutputDelay = 5000;
+constexpr std::int32_t kMaxMinBuffer = 5000;
+constexpr std::size_t kMaxLanguages = 8;
+constexpr std::size_t kMaxLanguageBytes = 35;
+// group_id and multichannel group identifiers: 32 bytes as unpadded base64url.
+constexpr std::size_t kGroupIdBytes = 32;
+// fLaC, the metadata block header and STREAMINFO.
+constexpr std::size_t kFlacHeaderBytes = 42;
 constexpr std::int64_t kMaxInt32 = std::numeric_limits<std::int32_t>::max();
 
 // --- Writing ----------------------------------------------------------------------------
@@ -235,18 +222,30 @@ template <class E, std::size_t N>
     return out;
 }
 
-// An audio format, or nothing when its codec is not recognised. Sets `malformed` when a
-// field is missing or out of range.
-[[nodiscard]] std::optional<AudioFormat> read_format(json::Value value, bool& malformed) {
-    if (!value.is_object()) {
-        malformed = true;
-        return std::nullopt;
+// A string of at most `max_bytes` bytes of UTF-8.
+[[nodiscard]] std::optional<std::string> read_text(json::Value value, std::size_t max_bytes) {
+    std::optional<std::string> text = value.as_string();
+    return text && text->size() <= max_bytes ? std::move(text) : std::nullopt;
+}
+
+// The `roles` of a message that ends or clears streams: absent for every stream, otherwise not empty,
+// each a role `known` names or an application-specific one.
+[[nodiscard]] bool read_role_list(json::Value value, std::span<const std::string_view> known,
+                                  std::optional<std::vector<std::string>>& out) {
+    if (!value.exists()) {
+        return true;
     }
+    out = read_strings(value);
+    return out && !out->empty() && std::all_of(out->begin(), out->end(), [&](const std::string& role) {
+        return role.starts_with('_') || std::find(known.begin(), known.end(), role) != known.end();
+    });
+}
+
+// An audio format, or nothing when its codec is not recognised, which leaves the rest of the object
+// unread. Sets `malformed` when a field is missing or out of range.
+[[nodiscard]] std::optional<AudioFormat> read_format(json::Value value, bool& malformed) {
     const json::Value codec_value = value["codec"];
-    const std::optional<std::int32_t> channels = read_int32(value["channels"], 1, 255);
-    const std::optional<std::int32_t> sample_rate = read_int32(value["sample_rate"], 1, 1000000);
-    const std::optional<std::int32_t> bit_depth = read_int32(value["bit_depth"], 0, 64);
-    if (!codec_value.is_string() || !channels || !sample_rate || !bit_depth) {
+    if (!value.is_object() || !codec_value.is_string()) {
         malformed = true;
         return std::nullopt;
     }
@@ -254,39 +253,71 @@ template <class E, std::size_t N>
     if (!codec) {
         return std::nullopt;
     }
+    // The specification stops at 8 (roles/player/v1.md). Hearth sends PCM of more to its own sinks that
+    // list it, for a layout such as 7.1.4 of a programme the sink cannot place itself.
+    const std::int32_t most = *codec == Codec::kOpus ? 2 : *codec == Codec::kFlac ? 8 : 255;
+    const std::optional<std::int32_t> channels = read_int32(value["channels"], 1, most);
+    const std::optional<std::int32_t> sample_rate = read_int32(value["sample_rate"], 1, kMaxInt32);
+    const std::optional<std::int64_t> bit_depth = value["bit_depth"].as_int();
+    if (!channels || !sample_rate || !bit_depth) {
+        malformed = true;
+        return std::nullopt;
+    }
+    if (*codec == Codec::kOpus) {
+        // Any integer, and ignored.
+        return AudioFormat{.codec = *codec, .channels = *channels, .sample_rate = *sample_rate, .bit_depth = 16};
+    }
+    if (*bit_depth < 1 || *bit_depth > 32) {
+        malformed = true;
+        return std::nullopt;
+    }
     return AudioFormat{
         .codec = *codec,
         .channels = *channels,
         .sample_rate = *sample_rate,
-        .bit_depth = *bit_depth,
+        .bit_depth = static_cast<std::int32_t>(*bit_depth),
     };
+}
+
+// stream/start's and client-stream/start's codec_header: 42 bytes of FLAC header that say the same
+// as the format, and nothing for the other codecs, whose header is not read.
+[[nodiscard]] bool read_codec_header(json::Value object, const AudioFormat& format, std::vector<std::uint8_t>& out) {
+    if (format.codec != Codec::kFlac) {
+        return true;
+    }
+    const std::optional<std::string> text = object["codec_header"].as_string();
+    std::optional<std::vector<std::uint8_t>> bytes = text ? base64::decode(*text) : std::nullopt;
+    if (!bytes || !is_flac_header(*bytes, format)) {
+        return false;
+    }
+    out = std::move(*bytes);
+    return true;
 }
 
 [[nodiscard]] std::unexpected<MessageError> malformed() {
     return std::unexpected(MessageError::kMalformed);
 }
 
+[[nodiscard]] std::unexpected<MessageError> bad_extension() {
+    return std::unexpected(MessageError::kExtension);
+}
+
 // --- client/hello's pieces --------------------------------------------------------------
 
-void write_pair_method(json::Writer& w, const PairMethodDescriptor& descriptor, Dialect dialect) {
+void write_pair_method(json::Writer& w, const PairMethodDescriptor& descriptor) {
     const bool dynamic = descriptor.method == PairMethod::kDynamicCode;
     if (dynamic) {
         write_names(w, "out_channels", kOutChannels, descriptor.out_channels);
-        if (dialect == Dialect::kSpecification) {
-            write_names(w, "formats", kCodeFormats, descriptor.formats);
-        } else {
-            w.member("min_pin_length", descriptor.min_pin_length);
-        }
+        write_names(w, "formats", kCodeFormats, descriptor.formats);
     } else if (!descriptor.locations.empty()) {
         write_names(w, "locations", kLocations, descriptor.locations);
     }
 }
 
-// One descriptor's body; nothing when the reader cannot use it. The specification treats a
-// dynamic-code descriptor left with no recognised format or channel as unrecognised.
+// One descriptor's body; nothing when the reader cannot use it: a dynamic-code descriptor left with
+// no recognised format or channel counts as unrecognised.
 [[nodiscard]] std::optional<PairMethodDescriptor> read_pair_method(PairMethod method,
-                                                                   json::Value body,
-                                                                   Dialect dialect) {
+                                                                   json::Value body) {
     if (!body.is_object()) {
         return std::nullopt;
     }
@@ -294,22 +325,12 @@ void write_pair_method(json::Writer& w, const PairMethodDescriptor& descriptor, 
     descriptor.method = method;
     if (method == PairMethod::kDynamicCode) {
         std::optional<std::vector<OutChannel>> channels = read_names(body["out_channels"], kOutChannels);
-        if (dialect == Dialect::kSpecification) {
-            std::optional<std::vector<CodeFormat>> formats = read_names(body["formats"], kCodeFormats);
-            if (!channels || channels->empty() || !formats || formats->empty()) {
-                return std::nullopt;
-            }
-            descriptor.formats = std::move(*formats);
-        } else {
-            const std::optional<std::int32_t> length = read_int32(body["min_pin_length"], 4, 12);
-            if (!length) {
-                return std::nullopt;
-            }
-            descriptor.min_pin_length = *length;
+        std::optional<std::vector<CodeFormat>> formats = read_names(body["formats"], kCodeFormats);
+        if (!channels || channels->empty() || !formats || formats->empty()) {
+            return std::nullopt;
         }
-        if (channels) {
-            descriptor.out_channels = std::move(*channels);
-        }
+        descriptor.formats = std::move(*formats);
+        descriptor.out_channels = std::move(*channels);
     } else if (const json::Value locations = body["locations"]; locations.exists()) {
         std::optional<std::vector<SecretLocation>> read = read_names(locations, kLocations);
         if (read) {
@@ -319,54 +340,25 @@ void write_pair_method(json::Writer& w, const PairMethodDescriptor& descriptor, 
     return descriptor;
 }
 
-[[nodiscard]] bool read_pair_methods(json::Value value, Dialect dialect,
-                                     std::vector<PairMethodDescriptor>& out) {
-    if (dialect == Dialect::kSpecification) {
-        if (!value.is_object()) {
-            return false;
-        }
-        for (const json::Member& member : value.members()) {
-            const std::optional<std::string_view> key = member.key.raw();
-            const std::optional<PairMethod> method =
-                key ? find_value(kPairMethods, *key) : std::nullopt;
-            if (!method) {
-                continue;
-            }
-            if (std::optional<PairMethodDescriptor> descriptor =
-                    read_pair_method(*method, member.value, dialect)) {
-                out.push_back(std::move(*descriptor));
-            }
-        }
-    } else {
-        if (!value.is_array()) {
-            return false;
-        }
-        for (const json::Value element : value.elements()) {
-            const std::optional<PairMethod> method = find_value(kPairMethods911, element["method"]);
-            if (!method) {
-                continue;
-            }
-            if (std::optional<PairMethodDescriptor> descriptor =
-                    read_pair_method(*method, element, dialect)) {
-                out.push_back(std::move(*descriptor));
-            }
-        }
+[[nodiscard]] bool read_pair_methods(json::Value value, std::vector<PairMethodDescriptor>& out) {
+    if (!value.is_object()) {
+        return false;
     }
-    // A static-code descriptor beside a dynamic one is disregarded (pairing.md,
-    // client/hello pair-method descriptor).
-    const bool dynamic = std::find_if(out.begin(), out.end(), [](const PairMethodDescriptor& d) {
-                             return d.method == PairMethod::kDynamicCode;
-                         }) != out.end();
-    if (dynamic) {
-        std::erase_if(out, [](const PairMethodDescriptor& d) {
-            return d.method == PairMethod::kStaticCode;
-        });
+    for (const json::Member& member : value.members()) {
+        const std::optional<std::string_view> key = member.key.raw();
+        const std::optional<PairMethod> method = key ? find_value(kPairMethods, *key) : std::nullopt;
+        if (!method) {
+            continue;
+        }
+        if (std::optional<PairMethodDescriptor> descriptor = read_pair_method(*method, member.value)) {
+            out.push_back(std::move(*descriptor));
+        }
     }
     return true;
 }
 
-[[nodiscard]] bool read_player_support(json::Value value, Dialect dialect, PlayerSupport& out) {
-    if (!value.is_object() || !value["supported_formats"].is_array()) {
+[[nodiscard]] bool read_player_support(json::Value value, PlayerSupport& out) {
+    if (!value.is_object() || !value["supported_formats"].is_array() || value["supported_formats"].size() == 0) {
         return false;
     }
     for (const json::Value element : value["supported_formats"].elements()) {
@@ -384,15 +376,6 @@ void write_pair_method(json::Writer& w, const PairMethodDescriptor& descriptor, 
         return false;
     }
     out.buffer_capacity = static_cast<std::uint64_t>(*capacity);
-    if (dialect == Dialect::kAiosendspin911) {
-        std::optional<std::vector<PlayerCommand>> commands =
-            read_names(value["supported_commands"], kPlayerCommands911);
-        if (!commands) {
-            return false;
-        }
-        std::erase(*commands, PlayerCommand::kSetOutputDelay);
-        out.commands = std::move(*commands);
-    }
     return true;
 }
 
@@ -417,19 +400,64 @@ std::optional<Codec> parse_codec(std::string_view name) {
     return find_value(kCodecs, name);
 }
 
+bool operator==(const AudioFormat& a, const AudioFormat& b) {
+    return a.codec == b.codec && a.channels == b.channels && a.sample_rate == b.sample_rate &&
+           (a.codec == Codec::kOpus || a.bit_depth == b.bit_depth);
+}
+
+bool is_flac_header(std::span<const std::uint8_t> header, const AudioFormat& format) {
+    constexpr std::array<std::uint8_t, 4> kMarker{'f', 'L', 'a', 'C'};
+    if (header.size() != kFlacHeaderBytes || !std::equal(kMarker.begin(), kMarker.end(), header.begin())) {
+        return false;
+    }
+    // The block header: its last-metadata-block flag, which is ignored, type 0, and 34 bytes.
+    if ((header[4] & 0x7FU) != 0 || header[5] != 0 || header[6] != 0 || header[7] != 34) {
+        return false;
+    }
+    // STREAMINFO after its block and frame sizes: 20 bits of sample rate, 3 of channels less one,
+    // 5 of bits a sample less one.
+    const std::uint32_t fields = (static_cast<std::uint32_t>(header[18]) << 24U) |
+                                 (static_cast<std::uint32_t>(header[19]) << 16U) |
+                                 (static_cast<std::uint32_t>(header[20]) << 8U) | header[21];
+    return static_cast<std::int32_t>(fields >> 12U) == format.sample_rate &&
+           static_cast<std::int32_t>((fields >> 9U) & 0x7U) + 1 == format.channels &&
+           static_cast<std::int32_t>((fields >> 4U) & 0x1FU) + 1 == format.bit_depth;
+}
+
+bool RoleFilter::reads(std::string_view role) const {
+    if (every_) {
+        return true;
+    }
+    if (!playback_ && (role == kPlayerRole || role == player::kRole || role == visualizer::kRole)) {
+        return false;
+    }
+    return std::find(active_.begin(), active_.end(), role) != active_.end();
+}
+
 // --- server/hello and client/hello ------------------------------------------------------
 
 std::string write_server_hello(const ServerHello& hello) {
     return envelope("server/hello", [&](json::Writer& w) {
-        w.member("name", std::string_view{hello.name});
-        if (!hello.languages.empty()) {
-            write_strings(w, "languages", hello.languages);
+        w.member("name", clip_utf8(hello.name, kMaxNameBytes));
+        std::vector<std::string> languages;
+        for (const std::string& language : hello.languages) {
+            if (language.size() <= kMaxLanguageBytes && languages.size() < kMaxLanguages) {
+                languages.push_back(language);
+            }
+        }
+        if (!languages.empty()) {
+            write_strings(w, "languages", languages);
+        }
+        if (!hello.source_codecs.empty()) {
+            w.key(source::kSupportKey).begin_object();
+            write_names(w, "supported_codecs", kCodecs, hello.source_codecs);
+            w.end_object();
         }
     });
 }
 
 std::expected<ServerHello, MessageError> read_server_hello(json::Value payload) {
-    std::optional<std::string> name = payload["name"].as_string();
+    std::optional<std::string> name = read_text(payload["name"], kMaxNameBytes);
     if (!name) {
         return malformed();
     }
@@ -437,29 +465,39 @@ std::expected<ServerHello, MessageError> read_server_hello(json::Value payload) 
     hello.name = std::move(*name);
     if (const json::Value languages = payload["languages"]; languages.exists()) {
         std::optional<std::vector<std::string>> read = read_strings(languages);
-        if (!read) {
+        if (!read || read->empty() || read->size() > kMaxLanguages ||
+            std::any_of(read->begin(), read->end(),
+                        [](const std::string& language) { return language.size() > kMaxLanguageBytes; })) {
             return malformed();
         }
         hello.languages = std::move(*read);
     }
+    if (const json::Value support = payload[source::kSupportKey]; support.exists()) {
+        const json::Value codecs = support["supported_codecs"];
+        std::optional<std::vector<Codec>> read = read_names(codecs, kCodecs);
+        if (!support.is_object() || !read || codecs.size() == 0) {
+            return malformed();
+        }
+        hello.source_codecs = std::move(*read);
+    }
     return hello;
 }
 
-std::string write_client_hello(const ClientHello& hello, Dialect dialect) {
+std::string write_client_hello(const ClientHello& hello) {
     return envelope("client/hello", [&](json::Writer& w) {
-        w.member("name", std::string_view{hello.name});
+        w.member("name", clip_utf8(hello.name, kMaxNameBytes));
         const DeviceInfo& info = hello.device_info;
         if (!info.product_name.empty() || !info.manufacturer.empty() ||
             !info.software_version.empty() || !info.mac_address.empty()) {
             w.key("device_info").begin_object();
             if (!info.product_name.empty()) {
-                w.member("product_name", std::string_view{info.product_name});
+                w.member("product_name", clip_utf8(info.product_name, kMaxNameBytes));
             }
             if (!info.manufacturer.empty()) {
-                w.member("manufacturer", std::string_view{info.manufacturer});
+                w.member("manufacturer", clip_utf8(info.manufacturer, kMaxNameBytes));
             }
             if (!info.software_version.empty()) {
-                w.member("software_version", std::string_view{info.software_version});
+                w.member("software_version", clip_utf8(info.software_version, kMaxNameBytes));
             }
             if (!info.mac_address.empty()) {
                 w.member("mac_address", std::string_view{info.mac_address});
@@ -474,58 +512,30 @@ std::string write_client_hello(const ClientHello& hello, Dialect dialect) {
                 write_format(w, format);
             }
             w.end_array().key("buffer_capacity").unsigned_integer(support.buffer_capacity);
-            if (dialect == Dialect::kAiosendspin911) {
-                w.key("supported_commands").begin_array();
-                for (const PlayerCommand command : support.commands) {
-                    if (command != PlayerCommand::kSetOutputDelay) {
-                        w.string(find_name(kPlayerCommands911, command));
-                    }
-                }
-                w.end_array();
-            }
             w.end_object();
         }
         if (hello.iclforge_support) {
             w.key(player::kSupportKey);
             player::write_support(w, *hello.iclforge_support);
         }
-        if (hello.source_support) {
-            w.key(source::kSupportKey);
-            source::write_support(w, *hello.source_support);
-        }
         if (hello.visualizer_support) {
             w.key(visualizer::kSupportKey);
             visualizer::write_support(w, *hello.visualizer_support);
         }
-        if (dialect == Dialect::kSpecification) {
-            w.key("supported_pair_methods").begin_object();
-            for (const PairMethodDescriptor& descriptor : hello.pair_methods) {
-                w.key(find_name(kPairMethods, descriptor.method)).begin_object();
-                write_pair_method(w, descriptor, dialect);
-                w.end_object();
-            }
+        w.key("supported_pair_methods").begin_object();
+        for (const PairMethodDescriptor& descriptor : hello.pair_methods) {
+            w.key(find_name(kPairMethods, descriptor.method)).begin_object();
+            write_pair_method(w, descriptor);
             w.end_object();
-        } else {
-            w.member("trust_level", std::string_view{hello.trusts_server ? "user" : "none"});
-            w.key("supported_pair_methods").begin_array();
-            for (const PairMethodDescriptor& descriptor : hello.pair_methods) {
-                w.begin_object().member("method", find_name(kPairMethods911, descriptor.method));
-                write_pair_method(w, descriptor, dialect);
-                w.end_object();
-            }
-            w.end_array();
         }
+        w.end_object();
         w.key("unpaired_access").begin_object().member("enabled", hello.unpaired_access).end_object();
     });
 }
 
-Dialect client_hello_dialect(json::Value payload) {
-    return payload["trust_level"].exists() ? Dialect::kAiosendspin911 : Dialect::kSpecification;
-}
-
-std::expected<ClientHello, MessageError> read_client_hello(json::Value payload, Dialect dialect) {
+std::expected<ClientHello, MessageError> read_client_hello(json::Value payload) {
     ClientHello hello;
-    std::optional<std::string> name = payload["name"].as_string();
+    std::optional<std::string> name = read_text(payload["name"], kMaxNameBytes);
     std::optional<std::vector<std::string>> roles = read_strings(payload["supported_roles"]);
     if (!name || !roles) {
         return malformed();
@@ -533,138 +543,106 @@ std::expected<ClientHello, MessageError> read_client_hello(json::Value payload, 
     hello.name = std::move(*name);
     hello.supported_roles = std::move(*roles);
 
-    if (const json::Value info = payload["device_info"]; info.is_object()) {
+    if (const json::Value info = payload["device_info"]; info.exists()) {
         const auto copy = [&](std::string_view key, std::string& out) {
-            if (std::optional<std::string> text = info[key].as_string()) {
+            const json::Value value = info[key];
+            if (!value.exists()) {
+                return true;
+            }
+            std::optional<std::string> text = read_text(value, kMaxNameBytes);
+            if (text) {
                 out = std::move(*text);
             }
+            return text.has_value();
         };
-        copy("product_name", hello.device_info.product_name);
-        copy("manufacturer", hello.device_info.manufacturer);
-        copy("software_version", hello.device_info.software_version);
-        copy("mac_address", hello.device_info.mac_address);
+        DeviceInfo& out = hello.device_info;
+        if (!info.is_object() || !copy("product_name", out.product_name) || !copy("manufacturer", out.manufacturer) ||
+            !copy("software_version", out.software_version) || !copy("mac_address", out.mac_address)) {
+            return malformed();
+        }
     }
 
-    if (const json::Value support = payload["player@v1_support"]; support.exists()) {
+    // A support object is defined for a role the client lists; without the object the role is not
+    // one a server activates.
+    const RoleFilter listed(hello.supported_roles);
+    if (const json::Value support = payload["player@v1_support"]; support.exists() && listed.reads(kPlayerRole)) {
         PlayerSupport player;
-        if (!read_player_support(support, dialect, player)) {
+        if (!read_player_support(support, player)) {
             return malformed();
         }
         hello.player_support = std::move(player);
     }
-    if (const json::Value support = payload[player::kSupportKey]; support.exists()) {
+    if (const json::Value support = payload[player::kSupportKey]; support.exists() && listed.reads(player::kRole)) {
         hello.iclforge_support = player::read_support(support);
     }
-    if (const json::Value support = payload[source::kSupportKey]; support.exists()) {
-        hello.source_support = source::read_support(support);
-    }
-    if (const json::Value support = payload[visualizer::kSupportKey]; support.exists()) {
+    if (const json::Value support = payload[visualizer::kSupportKey];
+        support.exists() && listed.reads(visualizer::kRole)) {
         hello.visualizer_support = visualizer::read_support(support);
-    }
-
-    // Required in the specification; aiosendspin 9.1.1 leaves it out when it offers none.
-    const json::Value methods = payload["supported_pair_methods"];
-    if (methods.exists() || dialect == Dialect::kSpecification) {
-        if (!read_pair_methods(methods, dialect, hello.pair_methods)) {
+        if (!hello.visualizer_support) {
             return malformed();
         }
     }
 
-    const json::Value unpaired = payload["unpaired_access"];
-    if (unpaired.exists()) {
-        const std::optional<bool> enabled = unpaired["enabled"].as_bool();
-        if (!enabled) {
-            return malformed();
-        }
-        hello.unpaired_access = *enabled;
-    } else if (dialect == Dialect::kSpecification) {
+    const std::optional<bool> unpaired = payload["unpaired_access"]["enabled"].as_bool();
+    if (!read_pair_methods(payload["supported_pair_methods"], hello.pair_methods) || !unpaired) {
         return malformed();
     }
-
-    if (dialect == Dialect::kAiosendspin911) {
-        hello.trusts_server = payload["trust_level"].equals("user");
-    }
+    hello.unpaired_access = *unpaired;
     return hello;
 }
 
 // --- server/activate --------------------------------------------------------------------
 
-std::string write_activate(const Activate& activate, Dialect dialect) {
+std::string write_activate(const Activate& activate) {
     return envelope("server/activate", [&](json::Writer& w) {
-        w.key("activities").begin_array();
-        for (const Activity activity : activate.activities) {
-            if (activity != Activity::kOther) {
-                w.string(find_name(kActivities, activity));
-            }
-        }
-        w.end_array();
+        write_names(w, "activities", kActivities, activate.activities);
         if (activate.active_roles) {
             write_strings(w, "active_roles", *activate.active_roles);
         }
         if (activate.pairing && activate.pairing->method) {
             const PairingActivation& pairing = *activate.pairing;
-            w.key("pairing").begin_object().member("method",
-                                                    find_name(pair_methods(dialect), *pairing.method));
-            if (*pairing.method == PairMethod::kDynamicCode) {
-                if (dialect == Dialect::kSpecification) {
-                    if (pairing.format) {
-                        w.member("format", find_name(kCodeFormats, *pairing.format));
-                    }
-                } else {
-                    w.member("pin_length", pairing.pin_length);
-                    if (!pairing.languages.empty()) {
-                        write_strings(w, "languages", pairing.languages);
-                    }
-                }
+            w.key("pairing").begin_object().member("method", find_name(kPairMethods, *pairing.method));
+            if (*pairing.method == PairMethod::kDynamicCode && pairing.format) {
+                w.member("format", find_name(kCodeFormats, *pairing.format));
             }
             w.end_object();
         }
     });
 }
 
-std::expected<Activate, MessageError> read_activate(json::Value payload, Dialect dialect) {
+std::expected<Activate, MessageError> read_activate(json::Value payload) {
     const json::Value activities = payload["activities"];
-    if (!activities.is_array()) {
+    std::optional<std::vector<Activity>> read = read_names(activities, kActivities);
+    // An activity the reader does not know, and one given twice, are both left out of `read`.
+    if (!read || read->size() != activities.size()) {
         return malformed();
     }
     Activate activate;
-    std::vector<std::string_view> seen;
-    for (const json::Value element : activities.elements()) {
-        const std::optional<std::string_view> text = element.raw();
-        if (!element.is_string() || !text ||
-            std::find(seen.begin(), seen.end(), *text) != seen.end()) {
-            return malformed();
-        }
-        seen.push_back(*text);
-        activate.activities.push_back(find_value(kActivities, element).value_or(Activity::kOther));
-    }
+    activate.activities = std::move(*read);
 
     if (const json::Value roles = payload["active_roles"]; roles.exists()) {
-        std::optional<std::vector<std::string>> read = read_strings(roles);
-        if (!read) {
+        activate.active_roles = read_strings(roles);
+        if (!activate.active_roles) {
             return malformed();
         }
-        activate.active_roles = std::move(*read);
     }
 
-    const bool pairing = std::find(activate.activities.begin(), activate.activities.end(),
-                                   Activity::kPairing) != activate.activities.end();
-    if (pairing) {
+    const bool pairs = std::find(activate.activities.begin(), activate.activities.end(), Activity::kPairing) !=
+                       activate.activities.end();
+    if (pairs) {
         const json::Value object = payload["pairing"];
         if (!object.is_object() || !object["method"].is_string()) {
             return malformed();
         }
-        PairingActivation read;
-        read.method = find_value(pair_methods(dialect), object["method"]);
-        if (dialect == Dialect::kSpecification) {
-            read.format = find_value(kCodeFormats, object["format"]);
-        } else {
-            read.pin_length = read_int32(object["pin_length"], 0, 64).value_or(0);
-            if (std::optional<std::vector<std::string>> languages = read_strings(object["languages"])) {
-                read.languages = std::move(*languages);
+        PairingActivation pairing;
+        pairing.method = find_value(kPairMethods, object["method"]);
+        if (pairing.method == PairMethod::kDynamicCode) {
+            if (!object["format"].is_string()) {
+                return malformed();
             }
+            pairing.format = find_value(kCodeFormats, object["format"]);
         }
-        activate.pairing = std::move(read);
+        activate.pairing = pairing;
     }
     return activate;
 }
@@ -709,15 +687,11 @@ std::expected<ServerTime, MessageError> read_server_time(json::Value payload) {
 
 // --- client/state -----------------------------------------------------------------------
 
-std::string write_client_state(const ClientState& state, Dialect dialect) {
+std::string write_client_state(const ClientState& state) {
     return envelope("client/state", [&](json::Writer& w) {
         w.member("available", state.available);
         if (state.player) {
             const PlayerState& player = *state.player;
-            const bool spec = dialect == Dialect::kSpecification;
-            const auto timing = [&](std::int32_t value) {
-                return spec ? value : std::min(value, kMaxTiming911);
-            };
             w.key("player").begin_object();
             if (player.volume) {
                 w.member("volume", *player.volume);
@@ -725,19 +699,11 @@ std::string write_client_state(const ClientState& state, Dialect dialect) {
             if (player.muted) {
                 w.member("muted", *player.muted);
             }
-            w.member(spec ? "output_delay_ms" : "static_delay_ms", player.output_delay_ms.value_or(0))
-                .member("required_lead_time_ms", timing(player.required_lead_time_ms.value_or(0)))
-                .member("min_buffer_ms", timing(player.min_buffer_ms.value_or(0)));
-            w.key("supported_commands").begin_array();
-            if (player.supported_commands) {
-                for (const PlayerCommand command : *player.supported_commands) {
-                    if (spec || command == PlayerCommand::kSetOutputDelay) {
-                        w.string(find_name(player_commands(dialect), command));
-                    }
-                }
-            }
-            w.end_array();
-            if (spec && player.format) {
+            w.member("output_delay_ms", player.output_delay_ms)
+                .member("required_lead_time_ms", player.required_lead_time_ms)
+                .member("min_buffer_ms", std::min(player.min_buffer_ms, kMaxMinBuffer));
+            write_names(w, "supported_commands", kPlayerCommands, player.supported_commands);
+            if (player.format) {
                 w.key("format");
                 write_format(w, *player.format);
             }
@@ -749,7 +715,9 @@ std::string write_client_state(const ClientState& state, Dialect dialect) {
         }
         if (state.artwork) {
             w.key("artwork");
-            artwork::write_channels(w, *state.artwork);
+            // The client's array has one entry at least.
+            artwork::write_channels(w, state.artwork->channels.empty() ? artwork::Channels{.channels = {{}}}
+                                                                        : *state.artwork);
         }
         if (state.visualizer) {
             w.key("visualizer");
@@ -762,103 +730,88 @@ std::string write_client_state(const ClientState& state, Dialect dialect) {
     });
 }
 
-std::expected<ClientState, MessageError> read_client_state(json::Value payload, Dialect dialect) {
-    const bool spec = dialect == Dialect::kSpecification;
+std::expected<ClientState, MessageError> read_client_state(json::Value payload, const RoleFilter& roles) {
     ClientState state;
     const std::optional<bool> available = payload["available"].as_bool();
-    if (!available && spec) {
+    if (!available) {
         return malformed();
     }
-    state.available = available.value_or(false);
+    state.available = *available;
 
-    if (const json::Value extension = payload[player::kObjectKey]; extension.exists()) {
-        state.iclforge = player::read_state(extension);
-        if (!state.iclforge) {
-            return malformed();
-        }
-    }
-    if (const json::Value object = payload["source"]; object.exists()) {
+    if (const json::Value object = payload["source"]; object.exists() && roles.reads(source::kRole)) {
         state.source = source::read_state(object);
         if (!state.source) {
             return malformed();
         }
     }
-    if (const json::Value object = payload["artwork"]; object.exists()) {
-        state.artwork = artwork::read_channels(object);
+    if (const json::Value object = payload["artwork"]; object.exists() && roles.reads(artwork::kRole)) {
+        state.artwork = artwork::read_channels(object, 1);
         if (!state.artwork) {
             return malformed();
         }
     }
-    if (const json::Value object = payload["visualizer"]; object.exists()) {
+    if (const json::Value object = payload["visualizer"]; object.exists() && roles.reads(visualizer::kRole)) {
         state.visualizer = visualizer::read_state(object);
         if (!state.visualizer) {
             return malformed();
         }
     }
-    const json::Value object = payload["player"];
-    if (!object.exists()) {
-        return state;
-    }
-    if (!object.is_object()) {
-        return malformed();
-    }
-    PlayerState player;
-    if (const json::Value volume = object["volume"]; volume.exists()) {
-        player.volume = read_int32(volume, 0, 100);
-        if (!player.volume) {
+    if (const json::Value object = payload["player"]; object.exists() && roles.reads(kPlayerRole)) {
+        PlayerState player;
+        if (const json::Value volume = object["volume"]; volume.exists()) {
+            player.volume = read_int32(volume, 0, 100);
+            if (!player.volume) {
+                return malformed();
+            }
+        }
+        if (const json::Value muted = object["muted"]; muted.exists()) {
+            player.muted = muted.as_bool();
+            if (!player.muted) {
+                return malformed();
+            }
+        }
+        const std::optional<std::int32_t> delay = read_int32(object["output_delay_ms"], 0, kMaxOutputDelay);
+        const std::optional<std::int32_t> lead = read_int32(object["required_lead_time_ms"], 0, kMaxInt32);
+        const std::optional<std::int32_t> buffer = read_int32(object["min_buffer_ms"], 0, kMaxMinBuffer);
+        std::optional<std::vector<PlayerCommand>> commands = read_names(object["supported_commands"], kPlayerCommands);
+        if (!object.is_object() || !delay || !lead || !buffer || !commands) {
             return malformed();
         }
-    }
-    if (const json::Value muted = object["muted"]; muted.exists()) {
-        player.muted = muted.as_bool();
-        if (!player.muted) {
+        const auto lists = [&](PlayerCommand command) {
+            return std::find(commands->begin(), commands->end(), command) != commands->end();
+        };
+        if ((lists(PlayerCommand::kVolume) && !player.volume) || (lists(PlayerCommand::kMute) && !player.muted)) {
             return malformed();
         }
-    }
-    // Each of the four must be valid where it is present, and in the specification's
-    // dialect present.
-    const auto optional_int = [&](std::string_view key, std::int64_t max,
-                                  std::optional<std::int32_t>& out) {
-        const json::Value value = object[key];
-        if (!value.exists()) {
-            return !spec;
+        player.output_delay_ms = *delay;
+        player.required_lead_time_ms = *lead;
+        player.min_buffer_ms = *buffer;
+        player.supported_commands = std::move(*commands);
+        if (const json::Value format = object["format"]; format.exists()) {
+            bool bad = false;
+            player.format = read_format(format, bad);
+            if (bad) {
+                return malformed();
+            }
         }
-        out = read_int32(value, 0, max);
-        return out.has_value();
-    };
-    if (!optional_int(spec ? "output_delay_ms" : "static_delay_ms", kMaxOutputDelay,
-                      player.output_delay_ms) ||
-        !optional_int("required_lead_time_ms", kMaxInt32, player.required_lead_time_ms) ||
-        !optional_int("min_buffer_ms", kMaxInt32, player.min_buffer_ms)) {
-        return malformed();
+        state.player = std::move(player);
     }
-    if (const json::Value commands = object["supported_commands"]; commands.exists()) {
-        player.supported_commands = read_names(commands, player_commands(dialect));
-        if (!player.supported_commands) {
-            return malformed();
-        }
-    } else if (spec) {
-        return malformed();
-    }
-    if (const json::Value format = object["format"]; spec && format.exists()) {
-        bool bad = false;
-        player.format = read_format(format, bad);
-        if (bad) {
-            return malformed();
+    if (const json::Value extension = payload[player::kObjectKey]; extension.exists() && roles.reads(player::kRole)) {
+        state.iclforge = player::read_state(extension);
+        if (!state.iclforge) {
+            return bad_extension();
         }
     }
-    state.player = std::move(player);
     return state;
 }
 
 // --- server/command ---------------------------------------------------------------------
 
-std::string write_server_command(const ServerCommand& command, Dialect dialect) {
+std::string write_server_command(const ServerCommand& command) {
     return envelope("server/command", [&](json::Writer& w) {
         if (command.player) {
             const PlayerCommandMessage& player = *command.player;
-            w.key("player").begin_object().member("command",
-                                                   find_name(player_commands(dialect), player.command));
+            w.key("player").begin_object().member("command", find_name(kPlayerCommands, player.command));
             switch (player.command) {
                 case PlayerCommand::kVolume:
                     w.member("volume", player.volume);
@@ -867,8 +820,7 @@ std::string write_server_command(const ServerCommand& command, Dialect dialect) 
                     w.member("mute", player.mute);
                     break;
                 case PlayerCommand::kSetOutputDelay:
-                    w.member(dialect == Dialect::kSpecification ? "output_delay_ms" : "static_delay_ms",
-                             player.output_delay_ms);
+                    w.member("output_delay_ms", player.output_delay_ms);
                     break;
             }
             w.end_object();
@@ -884,122 +836,97 @@ std::string write_server_command(const ServerCommand& command, Dialect dialect) 
     });
 }
 
-std::expected<ServerCommand, MessageError> read_server_command(json::Value payload, Dialect dialect) {
+std::expected<ServerCommand, MessageError> read_server_command(json::Value payload, const RoleFilter& roles) {
     ServerCommand command;
-    if (const json::Value extension = payload[player::kObjectKey]; extension.exists()) {
+    if (const json::Value object = payload["source"]; object.exists() && roles.reads(source::kRole)) {
+        if (!source::read_command(object, command.source)) {
+            return malformed();
+        }
+    }
+    if (const json::Value object = payload["player"]; object.exists() && roles.reads(kPlayerRole)) {
+        if (!object.is_object() || !object["command"].is_string()) {
+            return malformed();
+        }
+        // A command the reader does not know is one no supported_commands lists, and is ignored.
+        if (const std::optional<PlayerCommand> which = find_value(kPlayerCommands, object["command"])) {
+            PlayerCommandMessage player;
+            player.command = *which;
+            switch (*which) {
+                case PlayerCommand::kVolume: {
+                    const std::optional<std::int32_t> volume = read_int32(object["volume"], 0, 100);
+                    if (!volume) {
+                        return malformed();
+                    }
+                    player.volume = *volume;
+                    break;
+                }
+                case PlayerCommand::kMute: {
+                    const std::optional<bool> mute = object["mute"].as_bool();
+                    if (!mute) {
+                        return malformed();
+                    }
+                    player.mute = *mute;
+                    break;
+                }
+                case PlayerCommand::kSetOutputDelay: {
+                    const std::optional<std::int32_t> delay = read_int32(object["output_delay_ms"], 0, kMaxOutputDelay);
+                    if (!delay) {
+                        return malformed();
+                    }
+                    player.output_delay_ms = *delay;
+                    break;
+                }
+            }
+            command.player = player;
+        }
+    }
+    if (const json::Value extension = payload[player::kObjectKey]; extension.exists() && roles.reads(player::kRole)) {
         std::expected<player::CommandMessage, player::CommandFailure> read = player::read_command(extension);
         if (read) {
             command.iclforge = std::move(*read);
         } else if (read.error().error == player::CommandError::kSettingsRefused) {
             command.iclforge_refused = std::move(read.error().settings);
         } else {
-            return malformed();
+            return bad_extension();
         }
     }
-    if (const json::Value object = payload["source"]; object.exists()) {
-        command.source = source::read_command(object);
-        if (!command.source) {
-            return malformed();
-        }
-    }
-    const json::Value object = payload["player"];
-    if (!object.exists()) {
-        return command;
-    }
-    const std::optional<PlayerCommand> which = find_value(player_commands(dialect), object["command"]);
-    if (!object.is_object() || !which) {
-        return malformed();
-    }
-    PlayerCommandMessage player;
-    player.command = *which;
-    switch (*which) {
-        case PlayerCommand::kVolume: {
-            const std::optional<std::int32_t> volume = read_int32(object["volume"], 0, 100);
-            if (!volume) {
-                return malformed();
-            }
-            player.volume = *volume;
-            break;
-        }
-        case PlayerCommand::kMute: {
-            const std::optional<bool> mute = object["mute"].as_bool();
-            if (!mute) {
-                return malformed();
-            }
-            player.mute = *mute;
-            break;
-        }
-        case PlayerCommand::kSetOutputDelay: {
-            const std::optional<std::int32_t> delay = read_int32(
-                object[dialect == Dialect::kSpecification ? "output_delay_ms" : "static_delay_ms"],
-                0, kMaxOutputDelay);
-            if (!delay) {
-                return malformed();
-            }
-            player.output_delay_ms = *delay;
-            break;
-        }
-    }
-    command.player = player;
     return command;
 }
 
 // --- server/state and client/command ----------------------------------------------------
 
-std::string write_server_state(const ServerState& state, Dialect dialect) {
+std::string write_server_state(const ServerState& state) {
     return envelope("server/state", [&](json::Writer& w) {
         if (state.metadata) {
             w.key("metadata");
-            if (*state.metadata) {
-                metadata::write_state(w, **state.metadata, dialect);
-            } else {
-                w.null();
-            }
+            metadata::write_state(w, *state.metadata);
         }
         if (state.controller) {
             w.key("controller");
-            if (*state.controller) {
-                controller::write_state(w, **state.controller);
-            } else {
-                w.null();
-            }
+            controller::write_state(w, *state.controller);
         }
         if (state.color) {
             w.key("color");
-            if (*state.color) {
-                color::write_state(w, **state.color, dialect);
-            } else {
-                w.null();
-            }
+            color::write_state(w, *state.color);
         }
     });
 }
 
-std::expected<ServerState, MessageError> read_server_state(json::Value payload) {
+std::expected<ServerState, MessageError> read_server_state(json::Value payload, const RoleFilter& roles) {
     ServerState state;
-    // Each object: left out, null, or one its reader accepts.
-    const auto read = [&]<class T>(std::string_view key, RoleObject<T>& out, std::optional<T> (*reader)(json::Value)) {
+    const auto read = [&]<class T>(std::string_view key, std::string_view role, std::optional<T>& out,
+                                   std::optional<T> (*reader)(json::Value)) {
         const json::Value object = payload[key];
-        if (!object.exists()) {
+        if (!object.exists() || !roles.reads(role)) {
             return true;
         }
-        if (object.is_null()) {
-            out.emplace(std::nullopt);
-            return true;
-        }
-        std::optional<T> parsed = reader(object);
-        if (!parsed) {
-            return false;
-        }
-        out.emplace(std::move(parsed));
-        return true;
+        out = reader(object);
+        return out.has_value();
     };
-    if (!read("metadata", state.metadata, metadata::read_state) ||
-        !read("controller", state.controller, controller::read_state) || !read("color", state.color, color::read_state)) {
+    if (!read("metadata", metadata::kRole, state.metadata, metadata::read_state) ||
+        !read("controller", controller::kRole, state.controller, controller::read_state) ||
+        !read("color", color::kRole, state.color, color::read_state)) {
         return malformed();
-    }
-    if (state.metadata && *state.metadata) {
-        state.metadata_nulls = metadata::null_fields(payload["metadata"]);
     }
     return state;
 }
@@ -1017,18 +944,17 @@ std::string write_client_command(const ClientCommand& command) {
     });
 }
 
-std::expected<ClientCommand, MessageError> read_client_command(json::Value payload) {
+std::expected<ClientCommand, MessageError> read_client_command(json::Value payload, const RoleFilter& roles) {
     ClientCommand command;
-    if (const json::Value object = payload["controller"]; object.exists()) {
-        command.controller = controller::read_command(object);
-        if (!command.controller) {
+    if (const json::Value object = payload["controller"]; object.exists() && roles.reads(controller::kRole)) {
+        if (!controller::read_command(object, command.controller)) {
             return malformed();
         }
     }
-    if (const json::Value object = payload[player::kObjectKey]; object.exists()) {
+    if (const json::Value object = payload[player::kObjectKey]; object.exists() && roles.reads(player::kRole)) {
         command.iclforge = player::read_request(object);
         if (!command.iclforge) {
-            return malformed();
+            return bad_extension();
         }
     }
     return command;
@@ -1066,58 +992,50 @@ std::string write_stream_start(const StreamStart& start) {
     });
 }
 
-std::expected<StreamStart, MessageError> read_stream_start(json::Value payload) {
+std::expected<StreamStart, MessageError> read_stream_start(json::Value payload, const RoleFilter& roles) {
     const std::optional<std::int64_t> transmitted = payload["server_transmitted"].as_int();
     if (!transmitted) {
         return malformed();
     }
     StreamStart start;
     start.server_transmitted = *transmitted;
-    if (const json::Value extension = payload[player::kObjectKey]; extension.exists()) {
-        start.iclforge = player::read_stream_start(extension);
-        if (!start.iclforge) {
-            return malformed();
-        }
-    }
-    if (const json::Value object = payload["artwork"]; object.exists()) {
-        start.artwork = artwork::read_channels(object);
+    if (const json::Value object = payload["artwork"]; object.exists() && roles.reads(artwork::kRole)) {
+        start.artwork = artwork::read_channels(object, 0);
         if (!start.artwork) {
             return malformed();
         }
     }
-    if (const json::Value object = payload["visualizer"]; object.exists()) {
+    if (const json::Value object = payload["visualizer"]; object.exists() && roles.reads(visualizer::kRole)) {
         start.visualizer = visualizer::read_stream_start(object);
         if (!start.visualizer) {
             return malformed();
         }
     }
-    const json::Value object = payload["player"];
-    if (!object.exists()) {
-        return start;
-    }
-    bool bad = false;
-    const std::optional<AudioFormat> format = read_format(object, bad);
-    if (bad || !format) {
-        return malformed();
-    }
-    PlayerStream player;
-    player.format = *format;
-    if (const json::Value header = object["codec_header"]; header.exists()) {
-        const std::optional<std::string> text = header.as_string();
-        std::optional<std::vector<std::uint8_t>> bytes =
-            text ? base64::decode(*text) : std::nullopt;
-        if (!bytes) {
+    if (const json::Value object = payload["player"]; object.exists() && roles.reads(kPlayerRole)) {
+        bool bad = false;
+        const std::optional<AudioFormat> format = read_format(object, bad);
+        PlayerStream player;
+        if (bad || !format || !read_codec_header(object, *format, player.codec_header)) {
             return malformed();
         }
-        player.codec_header = std::move(*bytes);
+        player.format = *format;
+        start.player = std::move(player);
     }
-    start.player = std::move(player);
+    if (const json::Value extension = payload[player::kObjectKey]; extension.exists() && roles.reads(player::kRole)) {
+        start.iclforge = player::read_stream_start(extension);
+        if (!start.iclforge) {
+            return bad_extension();
+        }
+    }
     return start;
 }
 
 std::string write_stream_clear(const StreamClear& clear) {
     return envelope("stream/clear", [&](json::Writer& w) {
         w.member("server_transmitted", clear.server_transmitted);
+        if (clear.from_timestamp) {
+            w.member("from_timestamp", *clear.from_timestamp);
+        }
         if (clear.roles) {
             write_strings(w, "roles", *clear.roles);
         }
@@ -1131,11 +1049,15 @@ std::expected<StreamClear, MessageError> read_stream_clear(json::Value payload) 
     }
     StreamClear clear;
     clear.server_transmitted = *transmitted;
-    if (const json::Value roles = payload["roles"]; roles.exists()) {
-        clear.roles = read_strings(roles);
-        if (!clear.roles) {
+    if (const json::Value from = payload["from_timestamp"]; from.exists()) {
+        clear.from_timestamp = from.as_int();
+        if (!clear.from_timestamp) {
             return malformed();
         }
+    }
+    constexpr std::array<std::string_view, 2> kClearable{"player", "visualizer"};
+    if (!read_role_list(payload["roles"], kClearable, clear.roles)) {
+        return malformed();
     }
     return clear;
 }
@@ -1150,11 +1072,9 @@ std::string write_stream_end(const StreamEnd& end) {
 
 std::expected<StreamEnd, MessageError> read_stream_end(json::Value payload) {
     StreamEnd end;
-    if (const json::Value roles = payload["roles"]; roles.exists()) {
-        end.roles = read_strings(roles);
-        if (!end.roles) {
-            return malformed();
-        }
+    constexpr std::array<std::string_view, 3> kStreams{"player", "artwork", "visualizer"};
+    if (!read_role_list(payload["roles"], kStreams, end.roles)) {
+        return malformed();
     }
     return end;
 }
@@ -1176,72 +1096,58 @@ std::string write_client_stream_start(const ClientStreamStart& start) {
     });
 }
 
-std::expected<ClientStreamStart, MessageError> read_client_stream_start(json::Value payload) {
+std::expected<std::optional<ClientStreamStart>, MessageError> read_client_stream_start(json::Value payload,
+                                                                                       const RoleFilter& roles) {
     const json::Value object = payload["source"];
+    if (!object.exists() || !roles.reads(source::kRole)) {
+        return std::nullopt;
+    }
     bool bad = false;
     const std::optional<AudioFormat> format = read_format(object, bad);
-    if (bad || !format) {
+    ClientStreamStart start;
+    if (bad || !format || !read_codec_header(object, *format, start.codec_header)) {
         return malformed();
     }
-    ClientStreamStart start;
     start.format = *format;
-    if (const json::Value header = object["codec_header"]; header.exists()) {
-        const std::optional<std::string> text = header.as_string();
-        std::optional<std::vector<std::uint8_t>> bytes = text ? base64::decode(*text) : std::nullopt;
-        if (!bytes) {
-            return malformed();
-        }
-        start.codec_header = std::move(*bytes);
-    }
     return start;
 }
 
 std::string write_client_stream_end() {
-    return empty_envelope("client-stream/end");
+    return envelope("client-stream/end", [](json::Writer& w) {
+        w.key("roles").begin_array().string("source").end_array();
+    });
+}
+
+std::expected<ClientStreamEnd, MessageError> read_client_stream_end(json::Value payload) {
+    ClientStreamEnd end;
+    constexpr std::array<std::string_view, 1> kStreams{"source"};
+    std::optional<std::vector<std::string>> roles;
+    if (!read_role_list(payload["roles"], kStreams, roles)) {
+        return malformed();
+    }
+    end.source = !roles || std::find(roles->begin(), roles->end(), "source") != roles->end();
+    return end;
 }
 
 // --- group/update -----------------------------------------------------------------------
 
 std::string write_group_update(const GroupUpdate& update) {
     return envelope("group/update", [&](json::Writer& w) {
-        if (update.playback_state) {
-            w.member("playback_state", find_name(kPlaybackStates, *update.playback_state));
-        }
-        if (update.group_id) {
-            w.member("group_id", std::string_view{*update.group_id});
-        }
-        if (update.group_name) {
-            w.member("group_name", std::string_view{*update.group_name});
-        }
+        w.member("playback_state", find_name(kPlaybackStates, update.playback_state))
+            .member("group_id", std::string_view{update.group_id})
+            .member("group_name", clip_utf8(update.group_name, kMaxNameBytes));
     });
 }
 
-std::expected<GroupUpdate, MessageError> read_group_update(json::Value payload, Dialect dialect) {
-    GroupUpdate update;
-    const json::Value state = payload["playback_state"];
-    if (state.exists()) {
-        update.playback_state = find_value(kPlaybackStates, state);
-        if (!update.playback_state) {
-            return malformed();
-        }
-    }
-    if (const json::Value id = payload["group_id"]; id.exists()) {
-        update.group_id = id.as_string();
-        if (!update.group_id) {
-            return malformed();
-        }
-    }
-    if (const json::Value name = payload["group_name"]; name.exists()) {
-        update.group_name = name.as_string();
-        if (!update.group_name) {
-            return malformed();
-        }
-    }
-    if (dialect == Dialect::kSpecification &&
-        (!update.playback_state || !update.group_id || !update.group_name)) {
+std::expected<GroupUpdate, MessageError> read_group_update(json::Value payload) {
+    const std::optional<PlaybackState> state = find_value(kPlaybackStates, payload["playback_state"]);
+    std::optional<std::string> id = payload["group_id"].as_string();
+    std::optional<std::string> name = read_text(payload["group_name"], kMaxNameBytes);
+    std::array<std::uint8_t, kGroupIdBytes> id_bytes{};
+    if (!state || !id || !base64url::decode_exact(*id, id_bytes) || !name) {
         return malformed();
     }
-    return update;
+    return GroupUpdate{.playback_state = *state, .group_id = std::move(*id), .group_name = std::move(*name)};
 }
 
 // --- client/goodbye, client/leave, server/unpair ----------------------------------------
@@ -1253,11 +1159,10 @@ std::string write_client_goodbye(GoodbyeReason reason) {
 }
 
 std::expected<GoodbyeReason, MessageError> read_client_goodbye(json::Value payload) {
-    const std::optional<GoodbyeReason> reason = find_value(kGoodbyeReasons, payload["reason"]);
-    if (!reason) {
+    if (!payload["reason"].is_string()) {
         return malformed();
     }
-    return *reason;
+    return find_value(kGoodbyeReasons, payload["reason"]).value_or(GoodbyeReason::kUnrecognized);
 }
 
 std::string write_client_leave() {

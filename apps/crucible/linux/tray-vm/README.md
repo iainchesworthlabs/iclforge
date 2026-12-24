@@ -1,59 +1,36 @@
 # A Linux guest for the Crucible tray crash
 
-Publishing a `StatusNotifierItem` from Crucible's window used to kill the process before it drew
-a frame, on nine or ten launches out of ten, so the Linux build published no tray. This is the
-machine that found out why.
+Crucible on Linux crashed when it published its tray icon, on nine or ten starts of ten. This virtual machine showed the cause, and it can show it again.
 
-**It was a type confusion in Qt.** `QDBusPlatformMenu` implements no `createSubMenu()`, so a
-`Qt.labs.platform` `Menu` nested inside a tray icon's menu is handed Qt Labs Platform's QWidget
-fallback and then `static_cast` to the D-Bus one; the panel's first request for the menu layout
-reads a `QWidgetPlatformMenu` as a `QDBusPlatformMenu` and refcounts whatever is at the offset.
-The tray's menu is flat now and the tray is back.
-[`apps/crucible/ui/src/platform/linux/tray_support.cpp`](../../ui/src/platform/linux/tray_support.cpp)
-carries the finding and
-[docs/crucible/design/promotion.md](../../../../docs/crucible/design/promotion.md) the measurements, under
-Phase 4.
+**The cause is an error in Qt.** `QDBusPlatformMenu` does not have a function `createSubMenu()`. If the menu of a tray icon has a submenu, Qt uses an object of the incorrect type. The first request of the panel for the menu then reads incorrect memory.
 
-The crash was found on a Raspberry Pi 4B with 1844 MB of usable RAM. That machine cannot run an
-address sanitiser over Qt and has no room for Debian's Qt debug archive, which is where the
-investigation stopped, four wrong explanations in. This is a scripted, throwaway VMware
-Workstation guest that can, the same shape as the Windows one in
-[`apps/crucible/windows/driver-vm/`](../../windows/driver-vm/): it provisions itself into a desktop with
-a StatusNotifier host, Qt 6.8.2, Qt's own `-dbgsym` packages, `gdb` and `valgrind`.
+Thus the tray menu of Crucible has no submenu, and the crash does not occur. Qt still has the error, so do not add a submenu. See [`tray_support.cpp`](../../ui/src/platform/linux/tray_support.cpp), and [the measurements](../../../../docs/crucible/design/promotion.md) (Phase 4).
 
-Debian 13 (trixie) because it carries **Qt 6.8.2**, the same Qt the Pi carries, and because
-Debian publishes matching debug symbols for it. x86_64, so the architecture differs from the
-Pi's aarch64 — deliberately: if a fault does not cross, that is a finding too. This one crossed,
-and the signal differs only because the AArch64 read was an `ldaxr`, which faults unaligned as
-`SIGBUS` where x86-64 faults unmapped as `SIGSEGV`.
-
-It is kept because the bug is still in Qt: the constraint that the tray menu stays flat is only
-as good as the machine that can show what happens when it does not.
+The crash first occurred on a Raspberry Pi 4B, which does not have sufficient memory for the sanitizers and the debug symbols of Qt. The scripts make a VMware Workstation virtual machine with Debian 13 (trixie). It has Qt 6.8.2, which is the version on the Pi, its debug symbols, `gdb`, `valgrind` and a desktop with a StatusNotifier host. The architecture is x86_64, so the signal is `SIGSEGV` and not `SIGBUS`.
 
 ## What you supply
 
-Nothing. Unlike the Windows guest, which needs an install ISO from Microsoft,
-`New-TrayTestVm.ps1` downloads Debian's own published cloud image (a 305 MB `tar.xz`) into
-`D:\ISOs` the first time and verifies it against Debian's `SHA512SUMS`.
+Nothing. `New-TrayTestVm.ps1` downloads the Debian cloud image (305 MB) to `D:\ISOs` one time, and compares it with the `SHA512SUMS` of Debian.
 
 ## The scripts
 
 | Script | What it does |
 |---|---|
-| `New-TrayTestVm.ps1` | Creates the VM under `D:\Virtual Machines\Crucible Tray Test` (EFI, Secure Boot off, 8 vCPU, 16 GB, 60 GB NVMe, NAT, HD Audio, console on VNC port 5952), turns Debian's raw cloud image into a VMware disk, grows it, seeds it and starts it. |
-| `New-SeedIso.ps1` | Writes the cloud-init seed CD from `seed/` and `guest/`, and the ssh key that goes with it. `-Reboot` stops the guest, re-seeds and starts it again — which is how a change to `guest/provision.sh` reaches an existing VM without recreating it. |
-| `Wait-TrayTestVm.ps1` | Polls until provisioning has finished, prints what the guest ended up with **and which process owns `org.kde.StatusNotifierWatcher`**, then takes the `clean-install` snapshot. |
-| `Sync-Source.ps1` | Pushes the working tree to `~/src` in the guest — `git ls-files -co --exclude-standard`, so uncommitted work goes too and build directories do not. |
-| `Test-Tray.ps1` | The measurement: builds `crucible` and launches it ten times in the guest's own session, reporting how many survived. `-NestSubmenu` adds a second arm with a submenu put back in the tray's menu, which is the Qt bug. `-Gdb` runs each launch under gdb and prints the backtrace and registers on death; `-Valgrind` runs one under memcheck; `-Asan` builds our half with AddressSanitizer. |
-| `TrayVmCommon.ps1` | Dot-sourced by the others: where the guest is, its address, and `Invoke-TrayGuest` to run something in it over ssh. |
-| `guest/provision.sh` | Runs in the guest at first boot (`sudo crucible-provision` re-runs it): the archives, the toolchain, the Qt kit, the desktop, PipeWire, the debug tools and symbols, autologin, and vcpkg. |
-| `guest/build-crucible.sh` | `crucible-build` in the guest. `--nest-submenu` puts a submenu back in the tray's menu, `--tray` forces the tray on where the seam says the session has none, `--asan` instruments our half. Both edits are reverted from a pristine copy after every build, so the shipped source in the guest never drifts. |
-| `guest/run-trials.sh` | `crucible-trials` in the guest: N launches, a survival count, and the gdb and valgrind modes. |
+| `New-TrayTestVm.ps1` | It makes the virtual machine in `D:\Virtual Machines\Crucible Tray Test`, and starts it. The machine has 8 vCPU, 16 GB of memory, a 60 GB disk, NAT, and a console on VNC port 5952. |
+| `New-SeedIso.ps1` | It writes the cloud-init CD from `seed/` and `guest/`, and the ssh key. With `-Reboot`, it restarts the machine with the new CD. Use this after a change to `guest/provision.sh`. |
+| `Wait-TrayTestVm.ps1` | It waits until the installation is complete. It then shows the installed versions and **the process that owns `org.kde.StatusNotifierWatcher`**, and makes the snapshot `clean-install`. |
+| `Sync-Source.ps1` | It copies the working tree to `~/src`, with changes that are not in a commit, but without build directories. |
+| `Test-Tray.ps1` | It builds `crucible`, starts it ten times and counts the successful starts. `-NestSubmenu` also tests a menu with a submenu. `-Gdb` prints the backtrace of a crash, `-Valgrind` uses memcheck, and `-Asan` builds Crucible with AddressSanitizer. |
+| `TrayVmCommon.ps1` | The functions that the other scripts use |
+| `guest/provision.sh` | The installation in the machine. `sudo crucible-provision` runs it again. |
+| `guest/build-crucible.sh` | The command `crucible-build` in the machine. `--nest-submenu` adds a submenu, `--tray` always turns the tray on, and `--asan` adds the sanitizer. After each build, it restores the source. |
+| `guest/run-trials.sh` | The command `crucible-trials` in the machine: a number of starts, the count, and the modes for gdb and valgrind |
 
-`apps/crucible/windows/driver-vm/guest_console.py` works against this guest too — `--port 5952` — for the
-stretch before ssh is up.
+Before ssh operates, you can use `apps/crucible/windows/driver-vm/guest_console.py` with `--port 5952`.
 
 ## A run
+
+The first command takes 20 to 40 minutes.
 
 ```powershell
 cd apps\crucible\linux\tray-vm
@@ -70,83 +47,38 @@ cd apps\crucible\linux\tray-vm
 
 ## The reproducer
 
-`crucible-build --nest-submenu` adds one `Platform.Menu` of literals to the tray's menu in
-`apps/crucible/ui/assets/qml/Main.qml`, and reverts it from a pristine copy after the build, so the
-shipped source never drifts. A single launch is evidence of nothing; ten is the measurement.
-Read on this guest, 2026-09-06:
+`crucible-build --nest-submenu` adds one `Platform.Menu` to the tray menu in `apps/crucible/ui/assets/qml/Main.qml`, and removes it after the build. Always do ten starts, because one start proves nothing. These are the results of 2026-09-06:
 
 ```
 === shipped ===          10 of 10 survived, 0 died
 === nested-submenu ===    0 of 10 survived, 10 died      (SIGSEGV)
 ```
 
-The window survived 20 of 20 as it ships, and valgrind reports no invalid read or write in
-180 seconds.
+The usual program started 20 times of 20. valgrind found no incorrect read or write in 180 seconds.
 
 ## The precondition
 
-The crash needs a desktop that owns `org.kde.StatusNotifierWatcher`. Reading a clean run on a
-session with no such host as "it does not reproduce" is the first mistake this crash caused, and
-it is recorded as such in `promotion.md`. So `run-trials.sh` refuses to report anything until
-`busctl --user list` shows a host, and `Wait-TrayTestVm.ps1` prints which process owns the name.
+The crash occurs only if a process owns `org.kde.StatusNotifierWatcher`. If there is no such host, a successful start proves nothing. Thus `run-trials.sh` stops if `busctl --user list` does not show a host.
 
-The Pi's host is `wf-panel-pi` under `labwc`, a Raspberry Pi package with no amd64 build, so this
-guest runs the same stack a step out: **labwc**, the same wlroots compositor, with **waybar** as
-the panel. Debian's waybar is linked against `libdbusmenu-gtk3` — the library that makes the
-`GetLayout` call the crash arrives on — so the client half of the protocol is the same code.
-`agetty` logs the user in on tty1 and the login shell execs labwc; there is no display manager.
+The compositor is **labwc**, as on the Pi. The panel is **waybar**, because the panel of the Pi has no amd64 package. The two panels use the same library for the menu. `agetty` logs the user in, and there is no display manager.
 
-`Xwayland` and `qt6-wayland` are both installed, so the window can be put on either platform
-plugin from the same session: `QT_QPA_PLATFORM=wayland` (the default `run-trials.sh` sets) or
-`xcb`.
+The window can use the two Qt platforms: `QT_QPA_PLATFORM=wayland` (the default of `run-trials.sh`) or `xcb`.
 
 ## Things learned the hard way
 
-- **`Build-Iso.ps1` was writing UDF, not ISO 9660.** `ChooseImageDefaultsForMediaType` overwrites
-  `FileSystemsToCreate` with its own choice for the media, so setting the filesystem *before* that
-  call silently had no effect and the `-Udf` switch did nothing. Windows reads UDF without
-  noticing, which is why the Windows guest never showed it; cloud-init's NoCloud datasource
-  intersects "labelled cidata" with "type vfat or iso9660" and so found nothing at all. The guest
-  booted to a login prompt with no user on it. Fixed in `Build-Iso.ps1` by calling
-  `ChooseImageDefaultsForMediaType` first.
-- **`ssh-keygen -N '""'` from PowerShell sets the passphrase to two literal quote characters**,
-  not to nothing, and the key is then unusable. `New-SeedIso.ps1` strips it afterwards and
-  asserts the result is unencrypted.
-- **`vmrun getGuestIPAddress` needs VMware Tools**, and open-vm-tools is one of the things
-  provisioning installs — so asking vmrun for the address deadlocks against the work that needs
-  the address. `Get-TrayVmAddress` reads VMware's own `vmnetdhcp.leases` instead, keyed on the
-  MAC in the VMX, which is there from the guest's first DHCP request.
-- **`vmware-vdiskmanager` cannot read a raw image.** It can read a `monolithicFlat` descriptor,
-  which is a dozen lines of text naming an extent file — and Debian's `disk.raw` is already the
-  extent file. Write the descriptor beside it, convert, then grow.
-- **cloud-init runs its per-instance modules once.** Re-seeding without changing `instance-id`
-  gets you a guest that reads the new seed and does nothing with it; `New-SeedIso.ps1` bumps it
-  on every write.
-- **An ssh session is not in the desktop's session**, so it has neither the display nor the
-  session bus the tray needs. An autostart entry writes the session's own environment to
-  `~/.crucible-session-env` and `run-trials.sh` sources it.
-- **`mks.enable3d = "TRUE"` in the VMX is load-bearing.** Without it the guest's `vmwgfx`
-  reports "No 3D enabled", mesa cannot make a DRI2 screen, and labwc exits at "unable to create
-  renderer" — no compositor, no panel, no host, no experiment.
-- **…and `LIBGL_ALWAYS_SOFTWARE=1` is load-bearing for the window.** With the accelerated
-  driver, wlroots cannot import the dmabufs Qt hands it and the window dies at once with
-  "importing the supplied dmabufs failed" — a graphics-stack argument, not this bug. llvmpipe's
-  buffers import fine and the window still runs the ordinary OpenGL scene graph rather than Qt's
-  software fallback. This is the one place the guest is not the Pi.
-- **`--no-install-recommends` does not give you a desktop.** `xserver-xorg` is only a
-  *recommend* of the desktop metapackages, and `apt-get install` is all or nothing, so one name
-  a release does not have takes the whole group with it. `install_group` filters on
-  `apt-cache policy` and falls back to one at a time.
-- **Xfce was tried first and does not work on this image**: `xfconfd` cannot resolve its own
-  configuration directory, exits, and the panel comes up with no plugins. That is a session with
-  no host on it, which reads exactly like "the crash does not reproduce".
-- **This repository is developed on Windows with `core.autocrlf` on**, so a tar of the working
-  tree carries CRLF into the guest. The compiler does not mind; an anchored `sed` — which is
-  what the reproducer edit is — matches nothing. `Sync-Source.ps1` strips it from the build
-  inputs on the way in.
-- **`crucible_lupdate` sees only the platform it runs on.** Running it in this guest deletes
-  the *Windows* tray sentence from all six catalogues, translated, and replaces it with the
-  Linux one, unfinished (docs/crucible/localisation.md).
+| Subject | What you must know |
+|---|---|
+| The ISO format | Cloud-init reads only `vfat` and ISO 9660. In `Build-Iso.ps1`, call `ChooseImageDefaultsForMediaType` before you set the file system, because the call changes it. |
+| `ssh-keygen -N '""'` in PowerShell | It sets a password of two quotation marks. `New-SeedIso.ps1` removes it. |
+| `vmrun getGuestIPAddress` | It needs VMware Tools, which are not there at first. `Get-TrayVmAddress` reads `vmnetdhcp.leases` instead. |
+| `vmware-vdiskmanager` | It cannot read a raw image. Write a `monolithicFlat` descriptor next to `disk.raw`, convert it, and then make the disk larger. |
+| cloud-init | It runs one time for each `instance-id`. `New-SeedIso.ps1` changes the id each time. |
+| An ssh session | It does not have the display and the session bus of the desktop. The desktop writes them to `~/.crucible-session-env`, and `run-trials.sh` reads the file. |
+| `mks.enable3d = "TRUE"` | Without it, labwc stops with "unable to create renderer". |
+| `LIBGL_ALWAYS_SOFTWARE=1` | Without it, the window stops with "importing the supplied dmabufs failed". This is a problem of the graphics driver, and not the crash. |
+| `--no-install-recommends` | It does not install `xserver-xorg` with a desktop. Also, `apt-get install` stops if one package does not exist, so `install_group` examines each name first. |
+| Xfce | It does not operate with this image. `xfconfd` stops, and the panel has no plugins. |
+| Line endings | A working tree from Windows has CRLF, and an anchored `sed` then finds nothing. `Sync-Source.ps1` removes the CR. |
+| `crucible_lupdate` | It sees only the text of its own platform. Do not run it here, because it deletes the Windows text from the six catalogues ([localisation](../../../../docs/crucible/localisation.md)). |
 
-The guest's credentials are deliberately trivial (`crucible` / `crucible`) and it is NAT-only; do
-not put anything on it you care about.
+The user name and the password are `crucible`, and the machine uses only NAT. Do not put important data on it.

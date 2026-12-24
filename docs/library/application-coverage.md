@@ -1,16 +1,10 @@
 # Library capabilities in the applications
 
-The library contains more functionality than any one application exposes. This table answers
-which application provides a route to each broad capability. It records the public product
-surface, not every internal call site.
+The library has more functions than each application. This table shows which application gives you each function. It shows what a user can do, and not each internal call.
 
 --8<-- "docs-snippets/generated/application-capabilities.md"
 
-“Internal audio layer” means `iclforge::audio`, which applications in this repository link directly
-but the library development packages do not install. “Output policy” means Crucible selects that
-path according to the active device rather than presenting it as a separate command.
+- The internal audio layer is `iclforge::audio`. The applications in this repository link it, but the development packages do not install it.
+- An output policy means that Crucible selects the path for the active device. There is no separate command for it.
 
-For codec-level detail—layouts, rates, metadata fields and individual coding tools—see
-[Capabilities and limitations](capabilities.md). For the compact status matrix across every
-codec and bitstream feature, see [Development status](development-status.md). For
-operating-system and architecture differences, see [Platforms](../platforms/index.md).
+For the layouts, rates, metadata fields and coding tools of each codec, refer to [Capabilities and limitations](capabilities.md). [Development status](development-status.md) has the status of each function. [Platforms](../platforms/index.md) has the differences between operating systems and processors.

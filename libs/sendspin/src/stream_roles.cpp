@@ -121,9 +121,9 @@ void write_channels(json::Writer& w, const Channels& channels) {
     w.end_array().end_object();
 }
 
-std::optional<Channels> read_channels(json::Value value) {
+std::optional<Channels> read_channels(json::Value value, std::size_t at_least) {
     const json::Value list = value["channels"];
-    if (!value.is_object() || !list.is_array() || list.size() > kMaxChannels) {
+    if (!value.is_object() || !list.is_array() || list.size() < at_least || list.size() > kMaxChannels) {
         return std::nullopt;
     }
     Channels channels;
@@ -283,7 +283,7 @@ void write_spectrum(json::Writer& w, const Spectrum& spectrum) {
     const std::optional<Scale> scale = value_of(kScales, value["scale"]);
     const std::optional<std::int32_t> f_min = read_int32(value["f_min"], 0, kMaxInt32);
     const std::optional<std::int32_t> f_max = read_int32(value["f_max"], 0, kMaxInt32);
-    if (!value.is_object() || !bins || !scale || !f_min || !f_max || *f_min > *f_max) {
+    if (!value.is_object() || !bins || !scale || !f_min || !f_max || *f_min >= *f_max) {
         return std::nullopt;
     }
     return Spectrum{.n_disp_bins = *bins, .scale = *scale, .f_min = *f_min, .f_max = *f_max};
@@ -519,53 +519,45 @@ constexpr std::array<Named<Command>, 2> kCommands{{
 
 }  // namespace
 
-void write_support(json::Writer& w, const Support& support) {
-    w.begin_object().key("features").begin_object().member("line_sense", support.line_sense).end_object().end_object();
+void write_state(json::Writer& w, const State& state) {
+    w.begin_object().member("signal", name_of(kSignals, state.signal)).end_object();
 }
 
-std::optional<Support> read_support(json::Value value) {
-    if (!value.is_object()) {
+std::optional<State> read_state(json::Value value) {
+    const std::optional<Signal> signal = value_of(kSignals, value["signal"]);
+    if (!value.is_object() || !signal) {
         return std::nullopt;
     }
-    Support support;
-    if (const json::Value line_sense = value["features"]["line_sense"]; line_sense.exists()) {
-        const std::optional<bool> on = line_sense.as_bool();
-        if (!on) {
-            return std::nullopt;
-        }
-        support.line_sense = *on;
-    }
-    return support;
+    return State{.signal = *signal};
 }
 
-void write_state(json::Writer& w, const State& state) {
-    w.begin_object();
-    if (state.signal) {
-        w.member("signal", name_of(kSignals, *state.signal));
+void write_command(json::Writer& w, const CommandMessage& command) {
+    w.begin_object().member("command", name_of(kCommands, command.command));
+    if (command.command == Command::kStop && command.unsupported_format) {
+        w.member("unsupported_format", true);
     }
     w.end_object();
 }
 
-std::optional<State> read_state(json::Value value) {
-    if (!value.is_object()) {
-        return std::nullopt;
+bool read_command(json::Value value, std::optional<CommandMessage>& out) {
+    out.reset();
+    if (!value.is_object() || !value["command"].is_string()) {
+        return false;
     }
-    State state;
-    if (const json::Value signal = value["signal"]; signal.exists()) {
-        state.signal = value_of(kSignals, signal);
-        if (!state.signal) {
-            return std::nullopt;
+    const std::optional<Command> which = value_of(kCommands, value["command"]);
+    if (!which) {
+        return true;
+    }
+    CommandMessage command{.command = *which};
+    if (const json::Value unsupported = value["unsupported_format"]; unsupported.exists()) {
+        const std::optional<bool> on = unsupported.as_bool();
+        if (!on) {
+            return false;
         }
+        command.unsupported_format = *which == Command::kStop && *on;
     }
-    return state;
-}
-
-void write_command(json::Writer& w, Command command) {
-    w.begin_object().member("command", name_of(kCommands, command)).end_object();
-}
-
-std::optional<Command> read_command(json::Value value) {
-    return value_of(kCommands, value["command"]);
+    out = command;
+    return true;
 }
 
 std::optional<Chunk> parse_chunk(std::span<const std::uint8_t> message) {

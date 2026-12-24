@@ -133,6 +133,9 @@ def main(argv: list[str]) -> int:
     results = [check_branch()]
     results.append(run([py, "tools/checks/check_doc_paths.py"], name="doc and script paths"))
     results.append(run([py, "tools/checks/check_platform_matrix.py"], name="platform matrix"))
+    results.append(
+        run([py, "tools/checks/check_gradle_forced_versions.py"], name="forced android versions")
+    )
     results.append(run([py, "tools/checks/check_layering.py"], name="project layering"))
     results.append(run([py, "tools/checks/check_workflow_paths.py"], name="workflow path filters"))
     results.append(

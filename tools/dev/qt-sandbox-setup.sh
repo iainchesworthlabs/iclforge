@@ -12,8 +12,8 @@
 #      Qt 6.12.0 with qttasktree, qtquick3d and qtshadertools (without qtshadertools Quick 3D is
 #      found but unusable, CMake drops the Qt and font sections from Crucible's notices and one
 #      Crucible test fails);
-#   3. for Hearth, a private prefix: mbedTLS built from its release tarball, cpp-httplib's header
-#      with the repository's patch applied, mdns.h, the CMake package files the project looks for,
+#   3. for Hearth, a private prefix: mbedTLS built from its release tarball, cpp-httplib's header,
+#      mdns.h, the CMake package files the project looks for,
 #      the vcpkg-shaped licence and version files its notices read, and a toolchain file that does
 #      nothing (so a configure that names vcpkg's variables does not need vcpkg).
 #
@@ -38,7 +38,7 @@
 #   --print-only    print the configure line for PREFIX and do nothing else
 #
 # The tests of this script (tools/ci/test_qt_sandbox_setup.py) run the offline parts: the pins
-# against .github/toolchain-versions.json and the repository's patch, and the package files
+# against .github/toolchain-versions.json, and the package files that
 # --no-apt --no-qt --mirror writes.
 #
 # Exit status: 0 done, 1 a step failed, 2 bad usage.
@@ -55,7 +55,7 @@ MDNS_URL="https://raw.githubusercontent.com/mjansson/mdns/${MDNS_VERSION}/mdns.h
 MDNS_SHA256="62ef311060b2db8e267e21d7a981e9c54d0698af781225c3c8e827cb84633a5d"
 MDNS_LICENCE_URL="https://raw.githubusercontent.com/mjansson/mdns/${MDNS_VERSION}/LICENSE"
 MDNS_LICENCE_SHA256="88d9b4eb60579c191ec391ca04c16130572d7eedc4a86daa58bf28c6e14c9bcd"
-HTTPLIB_SHA256="1f99e51881c4c9d0649b27c611442c2f4d9bcfec5a22a14d5fcd1f8106f730b4"
+HTTPLIB_SHA256="f80415b523826eba32ce12cbcea998e90b0af70074216335baa1b61c677e5ed6"
 HTTPLIB_LICENCE_SHA256="4b45cbe16d7b71b89ae6127e26e0d90a029198ca5e958ad8e3d0b8bbed364d8b"
 TRIPLET="x64-linux-gcc"
 
@@ -64,7 +64,7 @@ APT_PACKAGES=(
     libgl-dev libegl-dev libxkbcommon-dev
     libasound2-dev libpipewire-0.3-dev libspa-0.2-dev
     libflac-dev libopus-dev
-    ninja-build cmake build-essential curl bzip2 patch python3-venv git
+    ninja-build cmake build-essential curl bzip2 python3-venv git
 )
 
 die() { echo "qt-sandbox-setup: $*" >&2; exit "${2:-1}"; }
@@ -260,7 +260,6 @@ install_hearth_prefix() {
     fetch httplib-LICENSE \
         "https://raw.githubusercontent.com/yhirose/cpp-httplib/v$httplib_version/LICENSE" \
         "$HTTPLIB_LICENCE_SHA256" "$dl/httplib-LICENSE"
-    patch --silent -p1 "$dl/httplib.h" <"$repo_root/cmake/vcpkg/ports/cpp-httplib/wait-inside-a-frame.patch"
     cp "$dl/httplib.h" "$hearth_prefix/include/httplib.h"
 
     fetch mdns.h "$MDNS_URL" "$MDNS_SHA256" "$dl/mdns.h"

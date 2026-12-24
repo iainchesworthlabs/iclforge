@@ -47,7 +47,7 @@ TEST_CASE("handshake: client/init round-trips", "[sendspin][handshake]") {
     CHECK(parsed->suite == Suite::kAesGcmSha256);
 }
 
-TEST_CASE("handshake: client/init as aiosendspin 9.1.1 orders it", "[sendspin][handshake]") {
+TEST_CASE("handshake: client/init with its members in another order", "[sendspin][handshake]") {
     // mashumaro writes the payload first; member order is not significant.
     const std::string text = R"({"payload":{"client_id":")" + key_text() +
                              R"(","version":1,"suite":"25519_ChaChaPoly_SHA256"},"type":"client/init"})";
@@ -81,7 +81,9 @@ TEST_CASE("handshake: client/init failures pick the specification's reason",
     CHECK(reason(client_init_text(R"("suite":"25519_AESGCM_SHA256",)" + id)) == InitError::kMalformed);
     CHECK(reason(client_init_text(R"("version":"1","suite":"25519_AESGCM_SHA256",)" + id)) ==
           InitError::kMalformed);
-    CHECK(reason(client_init_text(R"("version":1.0,"suite":"25519_AESGCM_SHA256",)" + id)) ==
+    // 1.0 is the number 1, as any JSON reader has it; 1.5 is no integer.
+    CHECK(parse_client_init(client_init_text(R"("version":1.0,"suite":"25519_AESGCM_SHA256",)" + id)).has_value());
+    CHECK(reason(client_init_text(R"("version":1.5,"suite":"25519_AESGCM_SHA256",)" + id)) ==
           InitError::kMalformed);
     CHECK(reason(client_init_text(R"("version":1,"suite":7,)" + id)) == InitError::kMalformed);
     CHECK(reason(client_init_text(R"("version":1,"suite":"25519_AESGCM_SHA256","client_id":"short")")) ==
@@ -160,12 +162,10 @@ TEST_CASE("handshake: message 1's payload names a PSK and its category",
                                                                  PskCategory::kSentinel) ==
           R"({"psk_id":"GFsV9tLaSQm9HcFWpKsgYQOr7wFTvNUtkmFwuVz3zoo","psk_category":"sn"})");
 
-    // aiosendspin 9.1.1 names no category.
-    const auto legacy = iclforge::sendspin::handshake::parse_message_1_payload(
-        bytes_of(R"({"psk_id":"GFsV9tLaSQm9HcFWpKsgYQOr7wFTvNUtkmFwuVz3zoo"})"));
-    REQUIRE(legacy.has_value());
-    CHECK_FALSE(legacy->category.has_value());
-
+    // Without a category, with one this version does not know, or with an ID of another length.
+    CHECK_FALSE(iclforge::sendspin::handshake::parse_message_1_payload(
+                    bytes_of(R"({"psk_id":"GFsV9tLaSQm9HcFWpKsgYQOr7wFTvNUtkmFwuVz3zoo"})"))
+                    .has_value());
     CHECK_FALSE(iclforge::sendspin::handshake::parse_message_1_payload(
                     bytes_of(R"({"psk_id":"GFsV9tLaSQm9HcFWpKsgYQOr7wFTvNUtkmFwuVz3zoo","psk_category":"xx"})"))
                     .has_value());

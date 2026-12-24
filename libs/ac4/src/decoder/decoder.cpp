@@ -209,7 +209,9 @@ using detail::SubstreamContext;
 // element, its metadata() and the presentation's pres_ch_mode. The Python
 // transcription found the same. The first code is an observation of one
 // encoder, the second a statement of a supplementary specification, neither the
-// text of Part 2; the errata register records both.
+// text of Part 2; the errata register records both. A group that such a
+// presentation does not name is read the same way where its substream is one
+// another group gives as stereo.
 constexpr int kImsAnyContentChannelMode = 0b1111000;
 constexpr int kImsAtmosChannelMode = 0b1111001;
 
@@ -228,14 +230,43 @@ void apply_observed_stereo_rule(Toc& toc) {
             }
         }
     }
+    const auto immersive_stereo_code = [](const GroupSubstream& sub) {
+        return sub.kind == GroupSubstream::Kind::kChan && sub.chan &&
+               (sub.chan->channel_mode == kImsAnyContentChannelMode ||
+                sub.chan->channel_mode == kImsAtmosChannelMode);
+    };
+    bool elsewhere = false;  // a group no such presentation names carries a code
     for (std::size_t group_index = 0; group_index < named.size(); ++group_index) {
-        if (!named[group_index]) {
-            continue;
-        }
         for (GroupSubstream& sub : toc.substream_groups[group_index].substreams) {
-            if (sub.kind == GroupSubstream::Kind::kChan && sub.chan &&
-                (sub.chan->channel_mode == kImsAnyContentChannelMode ||
-                 sub.chan->channel_mode == kImsAtmosChannelMode)) {
+            if (!immersive_stereo_code(sub)) {
+                continue;
+            }
+            if (named[group_index]) {
+                sub.chan->ch_mode = detail::ch_mode::kStereo;
+            } else {
+                elsewhere = true;
+            }
+        }
+    }
+    if (!elsewhere) {
+        return;
+    }
+    // Two groups may name one substream, which holds one channel element: where
+    // one of them gives it as stereo, the other's code can only be immersive
+    // stereo's, whatever the presentation_version over it.
+    std::set<int> stereo;
+    for (const SubstreamGroupInfo& group : toc.substream_groups) {
+        for (const GroupSubstream& sub : group.substreams) {
+            if (sub.kind == GroupSubstream::Kind::kChan && sub.chan && sub.chan->substream_index &&
+                sub.chan->ch_mode == detail::ch_mode::kStereo) {
+                stereo.insert(*sub.chan->substream_index);
+            }
+        }
+    }
+    for (SubstreamGroupInfo& group : toc.substream_groups) {
+        for (GroupSubstream& sub : group.substreams) {
+            if (immersive_stereo_code(sub) && sub.chan->substream_index &&
+                stereo.contains(*sub.chan->substream_index)) {
                 sub.chan->ch_mode = detail::ch_mode::kStereo;
             }
         }

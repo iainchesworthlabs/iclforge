@@ -11,7 +11,8 @@ the oracle, in both directions and bit-exactly, over the committed fixtures
                   gives back is the raw stream, byte for byte
   round trip      mux then demux with the tool alone gives the raw stream back
   MAT             the tool's MAT bursts equal the bursts of FFmpeg's `spdif` muxer for every
-                  whole frame
+                  whole frame; also over the streams in testdata/truehd/uneven/, whose access
+                  units are not evenly spaced in time
 
 A leg whose container FFmpeg cannot write or read is reported as SKIP with the reason, never as a
 pass. The MLP fixtures are not carried (FFmpeg's muxers take TrueHD only for these containers).
@@ -96,10 +97,15 @@ def ffmpeg_pcm(
     return done.stdout, ""
 
 
+def raw_format(raw: Path) -> list[str]:
+    """The input format of a raw fixture, stated: FFmpeg's probe misreads one of 10 KB."""
+    return ["-f", "mlp" if raw.suffix == ".mlp" else "truehd"]
+
+
 def check_format(report: Report, tool: str, ffmpeg: str, name: str, raw: Path, work: Path) -> None:
     tool_name, muxer, ext, out_opts = FORMATS[name]
     leg = f"{raw.name} {name}"
-    reference, why = ffmpeg_pcm(ffmpeg, raw)
+    reference, why = ffmpeg_pcm(ffmpeg, raw, raw_format(raw))
     if reference is None:
         report.fail(f"{leg} reference", f"ffmpeg cannot decode the raw stream: {why}")
         return
@@ -142,6 +148,7 @@ def check_format(report: Report, tool: str, ffmpeg: str, name: str, raw: Path, w
                 "-v",
                 "error",
                 "-y",
+                *raw_format(raw),
                 "-i",
                 str(raw),
                 "-c",
@@ -162,6 +169,7 @@ def check_format(report: Report, tool: str, ffmpeg: str, name: str, raw: Path, w
                 "-v",
                 "error",
                 "-y",
+                *raw_format(raw),
                 "-i",
                 str(raw),
                 "-c",
@@ -197,7 +205,20 @@ def check_mat(report: Report, tool: str, ffmpeg: str, raw: Path, work: Path) -> 
         return
     theirs = work / f"{raw.stem}.ffmpeg.spdif"
     made = run(
-        [ffmpeg, "-v", "error", "-y", "-i", str(raw), "-c", "copy", "-f", "spdif", str(theirs)]
+        [
+            ffmpeg,
+            "-v",
+            "error",
+            "-y",
+            *raw_format(raw),
+            "-i",
+            str(raw),
+            "-c",
+            "copy",
+            "-f",
+            "spdif",
+            str(theirs),
+        ]
     )
     if made.returncode != 0:
         report.skip(
@@ -330,6 +351,9 @@ def main() -> int:
                 if name in wanted:
                     check_format(report, args.tool, args.ffmpeg, name, raw, work_root)
             if "mat" in wanted:
+                check_mat(report, args.tool, args.ffmpeg, raw, work_root)
+        if "mat" in wanted:
+            for raw in sorted((fixtures / "uneven").glob("*.thd")):
                 check_mat(report, args.tool, args.ffmpeg, raw, work_root)
     finally:
         if not args.keep:

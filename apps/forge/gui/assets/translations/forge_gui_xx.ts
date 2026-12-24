@@ -51,8 +51,28 @@
             <translation>[ÀC-4 õbjécts tàké thé cõdîng, thé dîàlnõrm în whõlé dB ànd à ràw stréàm's CRC, às “fõrgé àtmõs-éncõdé … cõdéc=àc4” dõés. Théy àré wrîttén àt thé nàtîvé fràmé ràté, 2 048 sàmplés, àt à cõnstànt ràté. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
-            <source>AC-4 encodes the source in its own layout (mono, stereo, 5.0 or 5.1) to a raw stream or an MP4 file, as “forge ac4-encode” does.</source>
-            <translation>[ÀC-4 éncõdés thé sõûrcé în îts õwn làyõût (mõnõ, stéréõ, 5.0 õr 5.1) tõ à ràw stréàm õr àn MP4 fîlé, às “fõrgé àc4-éncõdé” dõés. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+            <source>Choose your private key</source>
+            <translation>[Chõõsé yõûr prîvàté kéy ~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Keys (*.pem *.key *.der)</source>
+            <translation>[Kéys (*.pém *.kéy *.dér) ~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>All files (*)</source>
+            <translation>[Àll fîlés (*) ~~~~~]</translation>
+        </message>
+        <message>
+            <source>Choose the certificates for your key</source>
+            <translation>[Chõõsé thé cértîfîcàtés fõr yõûr kéy ~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Certificates (*.pem *.crt *.cer *.der)</source>
+            <translation>[Cértîfîcàtés (*.pém *.crt *.cér *.dér) ~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>AC-4 encodes each source in its own layout to a raw stream or an MP4 file, as “forge ac4-encode” does. With more than one source, each is a substream, and the presentations say which of them play together.</source>
+            <translation>[ÀC-4 éncõdés éàch sõûrcé în îts õwn làyõût tõ à ràw stréàm õr àn MP4 fîlé, às “fõrgé àc4-éncõdé” dõés. Wîth mõré thàn õné sõûrcé, éàch îs à sûbstréàm, ànd thé préséntàtîõns sày whîch õf thém plày tõgéthér. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
             <source>Frames and rate</source>
@@ -107,6 +127,22 @@
             <translation>[Cõdîng ~~]</translation>
         </message>
         <message>
+            <source>Layouts</source>
+            <translation>[Làyõûts ~~~]</translation>
+        </message>
+        <message>
+            <source>Allow experimental layouts</source>
+            <translation>[Àllõw éxpérîméntàl làyõûts ~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Mono, stereo, 5.0, 5.1, 5.0.4 and 5.1.4 need no permission. 3.0, 7.0, 7.1, 7.0.4, 7.1.4, 9.0.4, 9.1.4 and 22.2 do: no other decoder has checked those streams.</source>
+            <translation>[Mõnõ, stéréõ, 5.0, 5.1, 5.0.4 ànd 5.1.4 nééd nõ pérmîssîõn. 3.0, 7.0, 7.1, 7.0.4, 7.1.4, 9.0.4, 9.1.4 ànd 22.2 dõ: nõ õthér décõdér hàs chéckéd thõsé stréàms. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Channels 7 and 8 are</source>
+            <translation>[Chànnéls 7 ànd 8 àré ~~~~~~~~]</translation>
+        </message>
+        <message>
             <source>Stereo downmix</source>
             <translation>[Stéréõ dõwnmîx ~~~~~~]</translation>
         </message>
@@ -121,6 +157,14 @@
         <message>
             <source>Preferred downmix</source>
             <translation>[Préférréd dõwnmîx ~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Height downmix to</source>
+            <translation>[Héîght dõwnmîx tõ ~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Height gain</source>
+            <translation>[Héîght gàîn ~~~~]</translation>
         </message>
         <message>
             <source>Dialogue enhancement</source>
@@ -139,8 +183,108 @@
             <translation>[Làrgést dîàlõgûé bõõst ~~~~~~~~~]</translation>
         </message>
         <message>
-            <source>Left to “forge ac4-encode”: several substreams and presentations, dialogue stems, a DRC profile per decoder mode, the LFE mix and the other layouts.</source>
-            <translation>[Léft tõ “fõrgé àc4-éncõdé”: sévéràl sûbstréàms ànd préséntàtîõns, dîàlõgûé stéms, à DRC prõfîlé pér décõdér mõdé, thé LFÉ mîx ànd thé õthér làyõûts. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+            <source>Substreams</source>
+            <translation>[Sûbstréàms ~~~~]</translation>
+        </message>
+        <message>
+            <source>%1. %2 (%3)</source>
+            <translation>[%1. %2 (%3) ~~~~]</translation>
+        </message>
+        <message>
+            <source>Content of substream %1</source>
+            <translation>[Cõntént õf sûbstréàm %1 ~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Language of substream %1</source>
+            <translation>[Làngûàgé õf sûbstréàm %1 ~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Language</source>
+            <translation>[Làngûàgé ~~~]</translation>
+        </message>
+        <message>
+            <source>Rate of substream %1 in kbps</source>
+            <translation>[Ràté õf sûbstréàm %1 în kbps ~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Shared</source>
+            <translation>[Shàréd ~~]</translation>
+        </message>
+        <message>
+            <source>Presentations</source>
+            <translation>[Préséntàtîõns ~~~~~]</translation>
+        </message>
+        <message>
+            <source>The substreams are numbers from the list above, in the order the kind names them.</source>
+            <translation>[Thé sûbstréàms àré nûmbérs frõm thé lîst àbõvé, în thé õrdér thé kînd nàmés thém. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>One source plays by itself. Several sources need a presentation.</source>
+            <translation>[Õné sõûrcé plàys by îtsélf. Sévéràl sõûrcés nééd à préséntàtîõn. ~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Kind of presentation %1</source>
+            <translation>[Kînd õf préséntàtîõn %1 ~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Substreams of presentation %1</source>
+            <translation>[Sûbstréàms õf préséntàtîõn %1 ~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Name of presentation %1</source>
+            <translation>[Nàmé õf préséntàtîõn %1 ~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Name (optional)</source>
+            <translation>[Nàmé (õptîõnàl) ~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Remove</source>
+            <translation>[Rémõvé ~~]</translation>
+        </message>
+        <message>
+            <source>Remove presentation %1</source>
+            <translation>[Rémõvé préséntàtîõn %1 ~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Add a presentation</source>
+            <translation>[Àdd à préséntàtîõn ~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Content signature</source>
+            <translation>[Cõntént sîgnàtûré ~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Sign the stream with your own key</source>
+            <translation>[Sîgn thé stréàm wîth yõûr õwn kéy ~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Private key…</source>
+            <translation>[Prîvàté kéy… ~~~~~]</translation>
+        </message>
+        <message>
+            <source>No key chosen</source>
+            <translation>[Nõ kéy chõsén ~~~~~]</translation>
+        </message>
+        <message>
+            <source>Certificates…</source>
+            <translation>[Cértîfîcàtés… ~~~~~]</translation>
+        </message>
+        <message>
+            <source>No certificates chosen</source>
+            <translation>[Nõ cértîfîcàtés chõsén ~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Publisher UUID</source>
+            <translation>[Pûblîshér ÛÛÎD ~~~~~~]</translation>
+        </message>
+        <message>
+            <source>A strict check refuses a signature without one</source>
+            <translation>[À strîct chéck réfûsés à sîgnàtûré wîthõût õné ~~~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Left to “forge ac4-encode”: dialogue stems, EMDF payloads, a presentation's gains and identifiers, a DRC profile per decoder mode and the LFE mix.</source>
+            <translation>[Léft tõ “fõrgé àc4-éncõdé”: dîàlõgûé stéms, ÉMDF pàylõàds, à préséntàtîõn's gàîns ànd îdéntîfîérs, à DRC prõfîlé pér décõdér mõdé ànd thé LFÉ mîx. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
     </context>
     <context>
@@ -2889,10 +3033,6 @@
             <translation>[À lîvé séssîõn àlwàys rûns àt thé fîxéd bît ràté — pàssthrõûgh bûrsts àré fîxéd-sîzé, sõ fràmés cànnõt flõàt. Vàrîàblé ràté àpplîés tõ fîlé éncõdés õnly. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
-            <source>Drive objects from OSC</source>
-            <translation>[Drîvé õbjécts frõm ÕSC ~~~~~~~~~]</translation>
-        </message>
-        <message>
             <source>port</source>
             <translation>[põrt ~~]</translation>
         </message>
@@ -2977,10 +3117,6 @@
             <translation>[Thé éncõdé îs à 5.1 béd wîth %1 õbjécts; thé récéîvér lég îs thàt Dõlby Dîgîtàl Plûs 5.1 béd. Évéry õbjéct mõvé îs vîsîblé õn thé métérs ànd thé sõûndfîéld, bût à cõnsûmér décõdér gàtés õbjéct décõdîng — thé àmplîfîér plàys thé béd, nõt thé mõtîõn. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
-            <source>The encode is %1; the receiver leg is a Dolby Digital 5.1 downmix — everything past it is visible on the meters, not audible on the amplifier.</source>
-            <translation>[Thé éncõdé îs %1; thé récéîvér lég îs à Dõlby Dîgîtàl 5.1 dõwnmîx — évérythîng pàst ît îs vîsîblé õn thé métérs, nõt àûdîblé õn thé àmplîfîér. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
-        </message>
-        <message>
             <source>No passthrough opened — %1 The session still encodes, meters and monitors; only the receiver leg is missing.</source>
             <translation>[Nõ pàssthrõûgh õpénéd — %1 Thé séssîõn stîll éncõdés, métérs ànd mõnîtõrs; õnly thé récéîvér lég îs mîssîng. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
@@ -3023,6 +3159,58 @@
         <message>
             <source>Off — the stream is a plain channel bed. Turning this on writes E-AC-3 over 5.1, or AC-4 objects where AC-4 is the codec.</source>
             <translation>[Õff — thé stréàm îs à plàîn chànnél béd. Tûrnîng thîs õn wrîtés É-ÀC-3 õvér 5.1, õr ÀC-4 õbjécts whéré ÀC-4 îs thé cõdéc. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Move objects with</source>
+            <translation>[Mõvé õbjécts wîth ~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>the mouse</source>
+            <translation>[thé mõûsé ~~~~]</translation>
+        </message>
+        <message>
+            <source>MIDI</source>
+            <translation>[MÎDÎ ~~]</translation>
+        </message>
+        <message>
+            <source>a game controller</source>
+            <translation>[à gàmé cõntrõllér ~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>none found</source>
+            <translation>[nõné fõûnd ~~~~]</translation>
+        </message>
+        <message>
+            <source>Device</source>
+            <translation>[Dévîcé ~~]</translation>
+        </message>
+        <message>
+            <source>Look again</source>
+            <translation>[Lõõk àgàîn ~~~~]</translation>
+        </message>
+        <message>
+            <source>MIDI channel 1 is the first object, channel 2 the second. Controllers 16, 17 and 18 are x, y and height, 7 the gain, 19 the LFE send; 121 gives the object back. An object with no message stays where you left it.</source>
+            <translation>[MÎDÎ chànnél 1 îs thé fîrst õbjéct, chànnél 2 thé sécõnd. Cõntrõllérs 16, 17 ànd 18 àré x, y ànd héîght, 7 thé gàîn, 19 thé LFÉ sénd; 121 gîvés thé õbjéct bàck. Àn õbjéct wîth nõ méssàgé stàys whéré yõû léft ît. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>The left stick moves one object across the room and the right stick moves it up and down. The shoulder buttons choose the object; B (circle) gives it back.</source>
+            <translation>[Thé léft stîck mõvés õné õbjéct àcrõss thé rõõm ànd thé rîght stîck mõvés ît ûp ànd dõwn. Thé shõûldér bûttõns chõõsé thé õbjéct; B (cîrclé) gîvés ît bàck. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>POSITIONS</source>
+            <translation>[PÕSÎTÎÕNS ~~~~]</translation>
+        </message>
+        <message>
+            <source>device unplugged</source>
+            <translation>[dévîcé ûnplûggéd ~~~~~~]</translation>
+        </message>
+        <message>
+            <source>object %1, %2 updates</source>
+            <translation>[õbjéct %1, %2 ûpdàtés ~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>The encode is %1; the receiver leg is a Dolby Digital %2 downmix — everything past it is visible on the meters, not audible on the amplifier.</source>
+            <translation>[Thé éncõdé îs %1; thé récéîvér lég îs à Dõlby Dîgîtàl %2 dõwnmîx — évérythîng pàst ît îs vîsîblé õn thé métérs, nõt àûdîblé õn thé àmplîfîér. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
             <source>Live object channel</source>
@@ -3077,6 +3265,10 @@
             <translation>[Dõttéd làyõûts éncõdé ànd métér fûlly — %1 bîtstréàms Dõlby Dîgîtàl õnly, sõ thîs récéîvér héàrs à 5.1 dõwnmîx õf thém. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
+            <source>Receivers do not take AC-4 over this link yet, so %1 gets the same channels as Dolby Digital.</source>
+            <translation>[Récéîvérs dõ nõt tàké ÀC-4 õvér thîs lînk yét, sõ %1 géts thé sàmé chànnéls às Dõlby Dîgîtàl. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
             <source>%1 takes Dolby Digital Plus — every layout here bitstreams as encoded.</source>
             <translation>[%1 tàkés Dõlby Dîgîtàl Plûs — évéry làyõût héré bîtstréàms às éncõdéd. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
@@ -3103,10 +3295,6 @@
         <message>
             <source>Input</source>
             <translation>[Înpût ~~]</translation>
-        </message>
-        <message>
-            <source>5.1</source>
-            <translation>[5.1 ~]</translation>
         </message>
         <message>
             <source>Lock</source>
@@ -3734,6 +3922,10 @@
             <translation>[ÀC-4 (*.àc4) ~~~~~]</translation>
         </message>
         <message>
+            <source>TrueHD / MLP (*.thd *.mlp)</source>
+            <translation>[TrûéHD / MLP (*.thd *.mlp) ~~~~~~~~~~]</translation>
+        </message>
+        <message>
             <source>Containers (*.mkv *.webm *.mp4 *.m4a *.mov *.ts *.m2ts)</source>
             <translation>[Cõntàînérs (*.mkv *.wébm *.mp4 *.m4à *.mõv *.ts *.m2ts) ~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
@@ -3742,8 +3934,24 @@
             <translation>[Àll fîlés (*) ~~~~~]</translation>
         </message>
         <message>
+            <source>Save the QC report</source>
+            <translation>[Sàvé thé QC répõrt ~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Web page (*.html)</source>
+            <translation>[Wéb pàgé (*.html) ~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>JSON (*.json)</source>
+            <translation>[JSÕN (*.jsõn) ~~~~~]</translation>
+        </message>
+        <message>
             <source>QC a stream</source>
             <translation>[QC à stréàm ~~~~]</translation>
+        </message>
+        <message>
+            <source>Save report…</source>
+            <translation>[Sàvé répõrt… ~~~~~]</translation>
         </message>
         <message>
             <source>Close</source>
@@ -3780,6 +3988,14 @@
         <message>
             <source>Choose a file above to measure it against these gates.</source>
             <translation>[Chõõsé à fîlé àbõvé tõ méàsûré ît àgàînst thésé gàtés. ~~~~~~~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Integrity: PASS</source>
+            <translation>[Întégrîty: PÀSS ~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Integrity: FAIL</source>
+            <translation>[Întégrîty: FÀÎL ~~~~~~]</translation>
         </message>
         <message>
             <source>Programme %1</source>
@@ -3967,8 +4183,8 @@
     <context>
         <name>StreamPlayerDialog</name>
         <message>
-            <source>Choose an AC-3 / E-AC-3 stream</source>
-            <translation>[Chõõsé àn ÀC-3 / É-ÀC-3 stréàm ~~~~~~~~~~~~]</translation>
+            <source>Choose an AC-3, E-AC-3, AC-4 or TrueHD stream</source>
+            <translation>[Chõõsé àn ÀC-3, É-ÀC-3, ÀC-4 õr TrûéHD stréàm ~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
             <source>AC-3 / E-AC-3 (*.ac3 *.ec3)</source>
@@ -3977,6 +4193,14 @@
         <message>
             <source>AC-4 (*.ac4)</source>
             <translation>[ÀC-4 (*.àc4) ~~~~~]</translation>
+        </message>
+        <message>
+            <source>TrueHD / MLP (*.thd *.mlp)</source>
+            <translation>[TrûéHD / MLP (*.thd *.mlp) ~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>TrueHD in a container (*.mkv *.mp4 *.m4a *.m2ts *.ts)</source>
+            <translation>[TrûéHD în à cõntàînér (*.mkv *.mp4 *.m4à *.m2ts *.ts) ~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
             <source>All files (*)</source>
@@ -3999,12 +4223,16 @@
             <translation>[Õpén stréàm ~~~~]</translation>
         </message>
         <message>
+            <source>Encode TrueHD…</source>
+            <translation>[Éncõdé TrûéHD… ~~~~~~]</translation>
+        </message>
+        <message>
             <source>Close</source>
             <translation>[Clõsé ~~]</translation>
         </message>
         <message>
-            <source>Decodes an already-encoded AC-3/E-AC-3 file and plays its decoded bed through an ordinary output — like every other decode in this window, an Atmos stream plays its 5.1 bed here, not unmixed objects (see Inspect objects for those). Export writes the decode to a WAV, and for an Atmos stream one WAV per object.</source>
-            <translation>[Décõdés àn àlréàdy-éncõdéd ÀC-3/É-ÀC-3 fîlé ànd plàys îts décõdéd béd thrõûgh àn õrdînàry õûtpût — lîké évéry õthér décõdé în thîs wîndõw, àn Àtmõs stréàm plàys îts 5.1 béd héré, nõt ûnmîxéd õbjécts (séé Înspéct õbjécts fõr thõsé). Éxpõrt wrîtés thé décõdé tõ à WÀV, ànd fõr àn Àtmõs stréàm õné WÀV pér õbjéct. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+            <source>Decodes an already-encoded AC-3, E-AC-3, AC-4 or TrueHD file and plays its decoded bed through an ordinary output — like every other decode in this window, an Atmos stream plays its 5.1 bed here, not unmixed objects (see Inspect objects for those). Export writes the decode to a WAV, and for an Atmos stream one WAV per object.</source>
+            <translation>[Décõdés àn àlréàdy-éncõdéd ÀC-3, É-ÀC-3, ÀC-4 õr TrûéHD fîlé ànd plàys îts décõdéd béd thrõûgh àn õrdînàry õûtpût — lîké évéry õthér décõdé în thîs wîndõw, àn Àtmõs stréàm plàys îts 5.1 béd héré, nõt ûnmîxéd õbjécts (séé Înspéct õbjécts fõr thõsé). Éxpõrt wrîtés thé décõdé tõ à WÀV, ànd fõr àn Àtmõs stréàm õné WÀV pér õbjéct. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
             <source>Choose file…</source>
@@ -4081,6 +4309,249 @@
         <message>
             <source>Solid dots are bed positions this stream carries. Objects are not here — this plays the 5.1 bed only; open Inspect objects for per-object playback and position.</source>
             <translation>[Sõlîd dõts àré béd põsîtîõns thîs stréàm càrrîés. Õbjécts àré nõt héré — thîs plàys thé 5.1 béd õnly; õpén Înspéct õbjécts fõr pér-õbjéct plàybàck ànd põsîtîõn. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+        </message>
+    </context>
+    <context>
+        <name>TruehdEncodeDialog</name>
+        <message>
+            <source>Choose a WAV file</source>
+            <translation>[Chõõsé à WÀV fîlé ~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>WAV audio (*.wav)</source>
+            <translation>[WÀV àûdîõ (*.wàv) ~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>All files (*)</source>
+            <translation>[Àll fîlés (*) ~~~~~]</translation>
+        </message>
+        <message>
+            <source>Choose another WAV file</source>
+            <translation>[Chõõsé ànõthér WÀV fîlé ~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Save the TrueHD stream as</source>
+            <translation>[Sàvé thé TrûéHD stréàm às ~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>TrueHD stream (*.thd)</source>
+            <translation>[TrûéHD stréàm (*.thd) ~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Matroska (*.mkv)</source>
+            <translation>[Màtrõskà (*.mkv) ~~~~~~]</translation>
+        </message>
+        <message>
+            <source>MP4 (*.mp4)</source>
+            <translation>[MP4 (*.mp4) ~~~~]</translation>
+        </message>
+        <message>
+            <source>Blu-ray transport stream (*.m2ts *.ts)</source>
+            <translation>[Blû-rày trànspõrt stréàm (*.m2ts *.ts) ~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>default</source>
+            <translation>[défàûlt ~~~]</translation>
+        </message>
+        <message>
+            <source>Encode TrueHD</source>
+            <translation>[Éncõdé TrûéHD ~~~~~]</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>[Clõsé ~~]</translation>
+        </message>
+        <message>
+            <source>Codes a WAV file losslessly as TrueHD: the stream decodes to exactly the samples that went in. The WAV's channel mask names the speakers; a file with none is taken in the order forge decode writes. The output is a bare .thd stream, or Matroska (.mkv), MP4 (.mp4) or a Blu-ray transport stream (.m2ts, .ts), whichever its name asks for.</source>
+            <translation>[Cõdés à WÀV fîlé lõssléssly às TrûéHD: thé stréàm décõdés tõ éxàctly thé sàmplés thàt wént în. Thé WÀV's chànnél màsk nàmés thé spéàkérs; à fîlé wîth nõné îs tàkén în thé õrdér fõrgé décõdé wrîtés. Thé õûtpût îs à bàré .thd stréàm, õr Màtrõskà (.mkv), MP4 (.mp4) õr à Blû-rày trànspõrt stréàm (.m2ts, .ts), whîchévér îts nàmé àsks fõr. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Choose WAV…</source>
+            <translation>[Chõõsé WÀV… ~~~~]</translation>
+        </message>
+        <message>
+            <source>No file chosen</source>
+            <translation>[Nõ fîlé chõsén ~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Save as…</source>
+            <translation>[Sàvé às… ~~~]</translation>
+        </message>
+        <message>
+            <source>Not chosen yet</source>
+            <translation>[Nõt chõsén yét ~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Verify: decode every access unit and compare it with the input</source>
+            <translation>[Vérîfy: décõdé évéry àccéss ûnît ànd cõmpàré ît wîth thé înpût ~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Write the 2 and 6 channel presentations as folded-down mixes (truehd-downmix=standard)</source>
+            <translation>[Wrîté thé 2 ànd 6 chànnél préséntàtîõns às fõldéd-dõwn mîxés (trûéhd-dõwnmîx=stàndàrd) ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Hide the sources</source>
+            <translation>[Hîdé thé sõûrcés ~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Several sources…</source>
+            <translation>[Sévéràl sõûrcés… ~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Each WAV is a source; the one chosen above is source 0. The map says where each channel of each source goes, as source.channel:place with the places named as TrueHD names them, separated by commas. A source can start some seconds in; a shorter one is padded with silence.</source>
+            <translation>[Éàch WÀV îs à sõûrcé; thé õné chõsén àbõvé îs sõûrcé 0. Thé màp sàys whéré éàch chànnél õf éàch sõûrcé gõés, às sõûrcé.chànnél:plàcé wîth thé plàcés nàméd às TrûéHD nàmés thém, sépàràtéd by cõmmàs. À sõûrcé càn stàrt sõmé sécõnds în; à shõrtér õné îs pàddéd wîth sîléncé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Source %1</source>
+            <translation>[Sõûrcé %1 ~~~~]</translation>
+        </message>
+        <message>
+            <source>Starts at (s)</source>
+            <translation>[Stàrts àt (s) ~~~~~]</translation>
+        </message>
+        <message>
+            <source>Remove</source>
+            <translation>[Rémõvé ~~]</translation>
+        </message>
+        <message>
+            <source>Add a WAV…</source>
+            <translation>[Àdd à WÀV… ~~~~]</translation>
+        </message>
+        <message>
+            <source>Where each channel goes</source>
+            <translation>[Whéré éàch chànnél gõés ~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Fewer options</source>
+            <translation>[Féwér õptîõns ~~~~~]</translation>
+        </message>
+        <message>
+            <source>More options…</source>
+            <translation>[Mõré õptîõns… ~~~~~]</translation>
+        </message>
+        <message>
+            <source>These are the truehd- options of forge truehd-encode. Leave one empty for the encoder's own choice.</source>
+            <translation>[Thésé àré thé trûéhd- õptîõns õf fõrgé trûéhd-éncõdé. Léàvé õné émpty fõr thé éncõdér's õwn chõîcé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Access units between restarts</source>
+            <translation>[Àccéss ûnîts bétwéén réstàrts ~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>1 or 8 to 4096</source>
+            <translation>[1 õr 8 tõ 4096 ~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Access units between major syncs</source>
+            <translation>[Àccéss ûnîts bétwéén màjõr syncs ~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>0 or a multiple of the restart, up to 65536</source>
+            <translation>[0 õr à mûltîplé õf thé réstàrt, ûp tõ 65536 ~~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Peak data rate (kbit/s)</source>
+            <translation>[Péàk dàtà ràté (kbît/s) ~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>1 to 100000</source>
+            <translation>[1 tõ 100000 ~~~~]</translation>
+        </message>
+        <message>
+            <source>Hold the rate to (kbit/s)</source>
+            <translation>[Hõld thé ràté tõ (kbît/s) ~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>1000 to 100000</source>
+            <translation>[1000 tõ 100000 ~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Highest prediction filter order</source>
+            <translation>[Hîghést prédîctîõn fîltér õrdér ~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>0 to 8</source>
+            <translation>[0 tõ 8 ~~]</translation>
+        </message>
+        <message>
+            <source>Downmix gains in dB</source>
+            <translation>[Dõwnmîx gàîns în dB ~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>C, Ls and Rs, LFE, Lrs and Rrs: -3,-3,off,-3</source>
+            <translation>[C, Ls ànd Rs, LFÉ, Lrs ànd Rrs: -3,-3,õff,-3 ~~~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Peak rate check</source>
+            <translation>[Péàk ràté chéck ~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Matrix search</source>
+            <translation>[Màtrîx séàrch ~~~~~]</translation>
+        </message>
+        <message>
+            <source>Stereo presentation</source>
+            <translation>[Stéréõ préséntàtîõn ~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Back to the defaults</source>
+            <translation>[Bàck tõ thé défàûlts ~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Hide channel meaning</source>
+            <translation>[Hîdé chànnél méànîng ~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Channel meaning…</source>
+            <translation>[Chànnél méànîng… ~~~~~~]</translation>
+        </message>
+        <message>
+            <source>The channel meaning of each presentation (TH spec §14.1), written into every major sync of the stream. Provisional: no decoder here applies it and what the values mean is not settled, so there is no oracle until the DEE set. A field left empty is written as zero.</source>
+            <translation>[Thé chànnél méànîng õf éàch préséntàtîõn (TH spéc §14.1), wrîttén întõ évéry màjõr sync õf thé stréàm. Prõvîsîõnàl: nõ décõdér héré àpplîés ît ànd whàt thé vàlûés méàn îs nõt séttléd, sõ théré îs nõ õràclé ûntîl thé DÉÉ sét. À fîéld léft émpty îs wrîttén às zérõ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Dialogue norm</source>
+            <translation>[Dîàlõgûé nõrm ~~~~~]</translation>
+        </message>
+        <message>
+            <source>Mix level</source>
+            <translation>[Mîx lévél ~~~~]</translation>
+        </message>
+        <message>
+            <source>Source format</source>
+            <translation>[Sõûrcé fõrmàt ~~~~~]</translation>
+        </message>
+        <message>
+            <source>Control</source>
+            <translation>[Cõntrõl ~~~]</translation>
+        </message>
+        <message>
+            <source>2 channel</source>
+            <translation>[2 chànnél ~~~~]</translation>
+        </message>
+        <message>
+            <source>6 channel</source>
+            <translation>[6 chànnél ~~~~]</translation>
+        </message>
+        <message>
+            <source>8 channel</source>
+            <translation>[8 chànnél ~~~~]</translation>
+        </message>
+        <message>
+            <source>Heavy DRC start-up gain</source>
+            <translation>[Héàvy DRC stàrt-ûp gàîn ~~~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>DRC start-up gain</source>
+            <translation>[DRC stàrt-ûp gàîn ~~~~~~~]</translation>
+        </message>
+        <message>
+            <source>Encode</source>
+            <translation>[Éncõdé ~~]</translation>
+        </message>
+        <message>
+            <source>Stop</source>
+            <translation>[Stõp ~~]</translation>
         </message>
     </context>
     <context>

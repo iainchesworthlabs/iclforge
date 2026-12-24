@@ -2,9 +2,9 @@
 
 What every user-facing feature of the Forge GUI (`apps/forge/gui/assets/qml`, driven by
 `EncoderController`, `QcController`, `ObjectDecodeController`,
-`StreamPlayerController`, `LanguageManager`) is exercised by. Two sets of tests
-hold it: the Qt Quick suites in `apps/forge/gui/tests/qml/tst_*.qml` (38 suites, 238
-test functions), and the Qt-free C++ cases in `apps/forge/gui/tests/*.cpp` (six files, 51
+`StreamPlayerController`, `LanguageManager`) is exercised by. There are two sets
+of tests. The Qt Quick suites are in `apps/forge/gui/tests/qml/tst_*.qml` (38 suites, 238
+test functions). The Qt-free C++ cases are in `apps/forge/gui/tests/*.cpp` (six files, 51
 cases, tagged `[gui]` and built into `iclforge-forge-gui-tests`). All the QML suites run the
 real controllers, not mocks.
 
@@ -19,14 +19,14 @@ Columns: **Before** is the status before the tst_e2e_* suites were added
 - **none**: nothing covers it.
 
 Picker seam: every `FileDialog` has an `objectName`. A test presses the real
-button, checks that the picker it opened is showing, fills in
+button, checks that the picker is visible, fills in
 `selectedFile`/`selectedFolder` and calls `accept()`. This runs the same
 `onAccepted` handler that a real pick runs.
 
 Hardware: no platform output exists under the offscreen harness, and this
-repo has no null sink. The Play and Audition cases assert whichever honest
-outcome the machine gives: the dialog shows an error naming the output it
-could not open, or playback really starts and the same button stops it. Live
+repo has no null sink. The Play and Audition cases accept two
+results. The dialog shows an error with the name of the output that did not open,
+or playback starts and the same button stops it. Live
 capture, recording and receiver passthrough need a real capture device or an
 S/PDIF/HDMI endpoint. They are covered only at the level the existing suites
 reach without a device.
@@ -46,7 +46,7 @@ reach without a device.
 | A WAV that states its speakers (a `WAVE_FORMAT_EXTENSIBLE` mask) loads as that coding mode, with or without an LFE | new | logic | SourceLoading::test_aFileThatStatesItsSpeakersIsLoadedAsThatCodingMode, test_aStatedLfeIsKeptNotMadeIntoAFifthFullBandwidthChannel |
 | A WAV that states no speakers keeps the reading its width gave | new | logic | SourceLoading::test_aFileThatStatesNoSpeakersKeepsTheReadingItsWidthGave |
 | Source offset spin box / timeline length | logic | logic | TimelineTimeModel::test_timelineLengthDerivesFromSourcesAndOffsets, test_encodeWithASourceOffsetProducesADoneRun |
-| Drag-and-drop / `forge-gui <file>` dispatch: a WAV becomes a source, a second WAV adds one, an `.ec3` opens the player, the window has a drop area for file URLs | logic | logic | DesktopIntegration::* (calls `openDroppedFile`, since an OS drag cannot be synthesised) |
+| Drag-and-drop / `forge-gui <file>` dispatch: a WAV becomes a source, and a second WAV adds one. An `.ec3` opens the player. The window has a drop area for file URLs. | logic | logic | DesktopIntegration::* (calls `openDroppedFile`, since an OS drag cannot be synthesised) |
 | A dropped or launched `.ac4` | new | none | No case. `openDroppedFile` routes on the `.ac3`/`.ec3` suffix alone, so an `.ac4` goes to the WAV source loader. |
 | Session restore of sources and assignments | logic | logic | TiersAndFlows::test_sessionSaveAndRestoreRoundTripsSourcesAndAssignments |
 
@@ -125,7 +125,7 @@ reach without a device.
 | Cancel a running encode (run-chip Cancel) | none | none | Needs a run long enough to press Cancel mid-flight without a fixed wait. Not deterministic on the small fixtures. |
 | Keep partial output on failure | none | none | Needs a mid-run failure or cancel |
 | Run chip Play to receiver / Show in folder | logic | logic | RunHistory::test_playFileToReceiverIsANoOpForAnInvalidDeviceOrEmptyPath, test_outputDeviceSupportsFormatIsFalseOutOfRange. Needs a bitstream-capable endpoint. |
-| Run chip Play on a finished AC-4 run | new | none | No case. The chip reports the run as AC-3, so the button follows the device's AC-3 passthrough, and `playFileToReceiver` finds no AC-3 or E-AC-3 stream in the file. |
+| Run chip Play on a finished AC-4 run | new | none | No case. The chip reports the run as AC-3, so the button follows the AC-3 passthrough of the device. `playFileToReceiver` finds no AC-3 or E-AC-3 stream in the file. |
 | Command bar CLI chip → popover, Copy | UI | UI | SweepConformance::test_cliChipOpensThePopoverWithTheLiveLine |
 | CLI line content (src map, meta tokens, containers) | logic | logic | SweepConformance::test_cliLine*, test_*IsHonestlyTwoCommands |
 
@@ -160,6 +160,9 @@ suites, so **Before** reads "new".
 | Object page: presentations, bed and dynamic objects, the note that it exports nothing | new | UI | Ac4Decode::test_objectPageListsWhatTheDecoderReports, E2eAc4::test_rawStream… |
 | The AC-4 name filter of the QC, Inspect objects and Open stream file pickers | new | none | No case. The tests set the picker's `selectedFile` and accept it, so a name filter is not exercised. |
 | AC-4 page settings → ac4-encode tokens and iclforge::ac4::EncoderConfig; presentation labels | new | logic | iclforge-forge-gui-tests [gui]: apps/forge/gui/tests/test_ac4_encode_settings.cpp (Qt-free) |
+| Layouts to 5.1.4, and the experimental ones with their switch on: the line shown writes the bytes of the page | new | logic | E2eAc4Substreams::test_layouts |
+| Substreams and presentations of several sources. Sources of different lengths are refused | new | UI | E2eAc4Substreams::test_substreamsAndPresentations, test_sourcesOfDifferentLengthsAreRefused |
+| Content signature with a key and certificates from the page, which `forge ac4-verify` accepts | new | UI | E2eAc4Substreams::test_theStreamIsSignedWithTheOperatorsKey |
 
 ## AC-4 objects
 
@@ -168,20 +171,20 @@ objects `forge atmos-encode … codec=ac4` writes, so **Before** reads "new".
 
 | Feature | Before | Now | Test case(s) |
 |---|---|---|---|
-| Object mode keeps AC-4 as the codec; the AC-4 tab, the plan strip, the summary and the Encode button say AC-4 objects; the bit rate is left alone | new | UI | Ac4Objects::test_objectModeKeepsAc4AndOffersItsTabBesideTheObjectsTab |
+| Object mode keeps AC-4 as the codec. The AC-4 tab, the plan strip, the summary and the Encode button say AC-4 objects. The bit rate does not change. | new | UI | Ac4Objects::test_objectModeKeepsAc4AndOffersItsTabBesideTheObjectsTab |
 | Codec combo in object mode: E-AC-3 and AC-4, never AC-3 (its entry is greyed out; the setter refuses it) | new | UI | Ac4Objects::test_codecPickerInObjectModeTakesEac3AndAc4ButNotAc3 |
-| AC-4 tab in object mode: coding, dialnorm and CRC are controls; frame rate (shown native), rate mode, codec mode, I-frame interval, loudness and DRC are off; downmix and dialogue cards hidden | new | UI | Ac4Objects::test_ac4TabCarriesTheObjectControlsAndSwitchesOffWhatDescribesChannels |
+| AC-4 tab in object mode: coding, dialnorm and CRC are controls. Frame rate (shown native), rate mode, codec mode, I-frame interval, loudness and DRC are off. The downmix and dialogue cards are hidden. | new | UI | Ac4Objects::test_ac4TabCarriesTheObjectControlsAndSwitchesOffWhatDescribesChannels |
 | Object coding combo (A-JOC or direct-coded), dialnorm in whole dB and CRC reach the echoed line; the CRC token goes for MP4 | new | UI | Ac4Objects::test_codingDialnormAndCrcReachTheEchoedLine |
-| The writer's limits in the Objects tab's text (2 048 samples a frame, 64 objects, the scene file's name); the count line reads of 64; the LFE send is off | new | UI | Ac4Objects::test_theWritersLimitsAreOnTheObjectsTabAndTheLfeSendIsOff |
-| The count line counts a channel assigned to a speaker as an object held there ("assigned to speakers"), against 64; E-AC-3's "pinned to the bed" and its fifteen are as they were | new | UI | Ac4Objects::test_theCountLineCountsAChannelAssignedToASpeakerAsAnObjectNotAsABed |
+| The Objects tab shows the limits of the writer (2 048 samples a frame, 64 objects, the name of the scene file). The count line has a maximum of 64. The LFE send is off. | new | UI | Ac4Objects::test_theWritersLimitsAreOnTheObjectsTabAndTheLfeSendIsOff |
+| The count line counts a channel with a speaker as an object ("assigned to speakers"), with a maximum of 64. E-AC-3 keeps "pinned to the bed" and its maximum of fifteen. | new | UI | Ac4Objects::test_theCountLineCountsAChannelAssignedToASpeakerAsAnObjectNotAsABed |
 | A container that is not raw or MP4 is refused beside the controls and before Encode | new | UI | Ac4Objects::test_aContainerAnObjectStreamCannotBeIsRefusedBesideTheControlsAndBeforeEncode |
 | One LFE object is taken, two are refused, an LFE alone is no object stream | new | logic | Ac4Objects::test_oneLfeObjectIsTakenAndTwoAreRefused |
 | A dialnorm off the whole-dB grid, and a measured one, are refused | new | logic | Ac4Objects::test_aDialnormOffTheWholeDbGridIsRefusedAndMeasuringIsToo |
 | Export paths… suggests `<source>-paths.json`, the scene the echoed command reads | new | UI | Ac4Objects::test_exportPathsSuggestsTheNameTheEchoedCommandReads |
 | Guided's Movement card writes E-AC-3 objects even where AC-4 was the codec | new | UI | GuidedWizard::test_movementCardKeepsGuidedsObjectsEac3WhenAc4WasTheCodec |
-| The echoed `forge atmos-encode … codec=ac4` line, run through forge, writes the page's bytes (raw A-JOC; MP4 direct-coded of two sources with an assignment, an offset, a trim, a fold, a speaker and an LFE) | new | UI | E2eAc4Objects::test_rawStreamOfOneSource…, test_mp4OfSeveralSources… (qml_test_main.cpp's cliRunner) |
+| The echoed `forge atmos-encode … codec=ac4` line, in forge, writes the same bytes as the page. One case is raw A-JOC. The other is a direct-coded MP4 of two sources, with each option of the page. | new | UI | E2eAc4Objects::test_rawStreamOfOneSource…, test_mp4OfSeveralSources… (qml_test_main.cpp's cliRunner) |
 | The object page reads the page's AC-4 objects: their count, movement and gain | new | UI | E2eAc4Objects::test_rawStreamOfOneSource…, test_mp4OfSeveralSources… |
-| An ADM master's scene (two bed channels, one object that jumps) authored on the page decodes with its objects within 0.06 per axis and 2 dB | new | logic | E2eAc4Objects::test_anAdmMasterAuthoredOnThePageDecodesWithItsObjectsInTolerance (controller-level; the page reads audio, not ADM) |
+| The page makes the scene of an ADM master (two bed channels, one object that jumps). After a decode, the objects are correct to 0.06 for each axis and 2 dB. | new | logic | E2eAc4Objects::test_anAdmMasterAuthoredOnThePageDecodesWithItsObjectsInTolerance (controller-level; the page reads audio, not ADM) |
 | Object slots, pinned places, flat planes, object planes, the encode; AC-4 object settings → tokens and parameters | new | logic | iclforge-forge-gui-tests [gui]: apps/shared/media/tests/test_ac4_objects_core.cpp, test_ac4_encode_settings.cpp (Qt-free); [cli][atmos][ac4]: apps/forge/cli/tests/test_cli_atmos_encode_ac4.cpp |
 
 ## Stream player (decode)
@@ -198,7 +201,7 @@ objects `forge atmos-encode … codec=ac4` writes, so **Before** reads "new".
 | Export objects (one WAV per object) | none | UI | E2eInspect::test_playerExportsOneWavPerObjectFromAnAtmosStream |
 | Export objects, AC-4 (A-JOC or direct-coded) | new | UI | E2eInspect::test_playerExportsOneWavPerObjectFromAnAc4Stream |
 | Closing the dialog stops playback | none | UI | E2eInspect::test_playerPlayScrubAndPauseFromItsOwnControls |
-| Quitting while a decode, QC measurement, object inspection or encode is running | new | logic | Ac4Decode::cleanupTestCase (the first three) and Teardown::test_anEncodeStartedAsTheSuiteEnds leave the work running as the suite ends; the process must exit with code 0 |
+| Quit during a decode, QC measurement, object inspection or encode | new | logic | Ac4Decode::cleanupTestCase (the first three) and Teardown::test_anEncodeStartedAsTheSuiteEnds leave the work running as the suite ends; the process must exit with code 0 |
 
 ## QC panel and gate meters
 
@@ -209,20 +212,21 @@ objects `forge atmos-encode … codec=ac4` writes, so **Before** reads "new".
 | QC of a non-stream shows the error | none | UI | E2eInspect::test_qcOnAFileThatIsNotAStreamSaysSoInTheDialog |
 | QC report data / preset constants | logic | logic | QcPanel::test_measuringRealFileIsAsyncAndReportsRealData, test_presetSelectionNarrowsToTheChosenPresetsRealNumbers |
 | The dialog shows the measurement: the summary line and one programme card | logic | logic | QcPanel::test_dialogRendersTheRealMeasurement |
+| "Save report…" writes the page and the JSON | new | logic | QcPanel::test_saveReportWritesThePageAndTheJson |
 | Gate meter pass/fail visuals and accessibility | logic | logic | QcPanel::test_gateMeter*, Accessibility::test_qcGateMeter* |
 
 ## TrueHD and MLP (player, QC and encode)
 
-The player reads these files a window at a time (`src/truehd_pcm_source.hpp`), never a whole decode:
-a two-hour film at 48 kHz and eight channels is about 11 GB. The Qt-free cases hold the samples to
-FFmpeg's decode (the SHA-256 of `testdata/truehd/manifest.json`); the Qt Quick suite holds the
-controllers and the dialogs. Nothing is pressed in these rows: the tests call the controllers and
-`openDroppedFile`, and the pickers' name filters are not exercised (as for AC-4 above).
+The player reads these files in small parts (`src/truehd_pcm_source.hpp`), because the decoded
+audio of a film is about 11 GB. The Qt-free cases compare the samples with the decode of FFmpeg
+(the SHA-256 of `testdata/truehd/manifest.json`). The Qt Quick suite tests the controllers and the
+dialogs. The tests in these rows press no buttons. They call the controllers and `openDroppedFile`,
+and do not test the name filters of the pickers (as for AC-4 above).
 
 | Feature | Before | Now | Test case(s) |
 |---|---|---|---|
 | The windows of a TrueHD or MLP file add up to FFmpeg's decode (4 fixtures, 3 window sizes) | new | logic | iclforge-forge-gui-tests [gui][truehd]: the TrueHD player's windows add up to FFmpeg's decode |
-| A seek lands on the sample asked for (forward over restarts, back, mid-unit, at and past the end) | new | logic | [gui][truehd]: a seek in a TrueHD stream lands on the sample asked for; a seek past the last restart of a stream with few of them |
+| A seek lands on the sample asked for (forward over restarts, back, mid-unit, at and past the end) | new | logic | [gui][truehd]: "a seek in a TrueHD stream lands on the sample asked for". Also "a seek past the last restart of a stream with few of them" |
 | The length stops where the stream does: the last unit's padding is not delivered (44.1 kHz fixture, 15 samples) | new | logic | [gui][truehd]: the padding of the last unit is not part of the stream the player delivers |
 | A TrueHD track in Matroska, MP4 or a Blu-ray transport stream delivers the bare stream's samples (FFmpeg's SHA-256), with the same speakers, length and seeks | new | logic | [gui][truehd][container]: a TrueHD track in Matroska, MP4 or a Blu-ray transport stream plays as the bare stream does |
 | An MP4 edit list's priming is skipped and its end cut; a seek counts from the trimmed start | new | logic | [gui][truehd][container]: an MP4 edit list's priming is not delivered and its end is cut |
@@ -242,11 +246,11 @@ controllers and the dialogs. Nothing is pressed in these rows: the tests call th
 | "Encode TrueHD…" → Choose WAV → Encode: a bare `.thd` that opens in the player as TrueHD of the WAV's length and passes QC | new | logic | TruehdEncode::test_aWavIsCodedVerifiedAndTheStreamOpensInThePlayerAndPassesQc |
 | The command line the dialog is the twin of names the files and the options ticked; an output is made `.thd` | new | logic | TruehdEncode::test_theCommandLineNamesTheFilesAndTheOptionsChosen, test_chooseSourceProposesAnOutputBesideItAndOutputsAreMadeThd |
 | A file that is not a WAV is refused with a sentence and nothing is written | new | logic | TruehdEncode::test_aFileThatIsNotAWavIsRefusedAndNothingIsWritten |
-| The output's name picks the container: `.mkv`, `.mp4`, `.m2ts`, `.ts` are kept in any case, anything else is made `.thd`; each container is written and the summary names it; each hands back the stream that went in | new | logic | TruehdEncode::test_aContainerNameIsKeptAndAnyOtherIsMadeThd, test_eachContainerIsWrittenAndNamedInTheSummary; test_truehd_wrap.cpp ("each container hands back the TrueHD stream it was given") |
-| "More options…": the `truehd-` options of the command line (restart, major sync, peak rate, bitrate, FIR order, downmix gains, rate check, matrix, stereo mode) go into the command line shown, a value the command line would refuse is refused with its sentence and stops the encode, and an option reaches the encoder | new | logic | TruehdEncode::test_theOptionsAreInTheCommandLineAndABadOneIsRefused, test_anOptionChangesWhatTheEncoderWrites, test_thePanelShowsAndSetsTheOptions; test_truehd_encode_settings.cpp |
-| "Several sources…": more than one WAV (`src=`), the map saying where each channel of each source goes (`map=`, TrueHD's channel names) and a start offset per source (`offset=`) go into the command line shown, a map or an offset the command line would refuse is refused with a sentence and stops the encode, and the stream is coded from the placed channels | new | logic | TruehdEncode::test_severalSourcesNeedAMapAndTheCommandLineCarriesThem, test_twoWavsAreCodedAsOneStreamAndAnOffsetLengthensIt, test_theSourcesPanelShowsAndSetsTheSources |
-| The dialog is saved as a project of codec truehd and comes back: the WAV files with their offsets (`offsetSeconds`), the map as `assignments`, verify, the downmix and the options (`encode.truehd`: restart, peakRate, rateCheck, bitrate, majorSync, firOrder, matrix, stereoMode, downmixGains); a project with fewer settings clears the last one's, and a key of another version's goes back as it came. `forge project` prints the dialog's line and writes the same bytes | new | logic | TruehdEncode::test_aTrueHdSessionIsSavedAsAProjectAndComesBack, test_severalSourcesTheirOffsetsAndTheOptionsAreSavedAndComeBack; iclforge-forge-cli-tests [cli][project][truehd] |
-| "Channel meaning…": the 13 channel meaning options (dialogue norm, mix level, source format, control bit per presentation, the two DRC start-up gains) go into the command line shown, a value the command line would refuse is refused under its field with its sentence and stops the encode, and an empty field is written as zero | new | logic | TruehdEncode::test_theChannelMeaningIsInTheCommandLineAndABadValueIsRefused, test_theChannelMeaningPanelShowsAndSetsTheFields; test_truehd_encode_settings.cpp [meaning] |
+| The output's name picks the container: `.mkv`, `.mp4`, `.m2ts` and `.ts` stay, in upper or lower case. All other names get `.thd`. The summary names the container, and each container gives back the same stream. | new | logic | TruehdEncode::test_aContainerNameIsKeptAndAnyOtherIsMadeThd, test_eachContainerIsWrittenAndNamedInTheSummary; test_truehd_wrap.cpp ("each container hands back the TrueHD stream it was given") |
+| "More options…": the `truehd-` options of the command line go into the command line on the page. The page refuses an incorrect value with the message of the command line, and the encode stops. An option changes the output of the encoder. | new | logic | TruehdEncode::test_theOptionsAreInTheCommandLineAndABadOneIsRefused, test_anOptionChangesWhatTheEncoderWrites, test_thePanelShowsAndSetsTheOptions; test_truehd_encode_settings.cpp |
+| "Several sources…": the command line on the page gets each WAV (`src=`), the channel map (`map=`) and the start offsets (`offset=`). The page refuses an incorrect map or offset with a message, and the encode stops. The stream has the channels of the map. | new | logic | TruehdEncode::test_severalSourcesNeedAMapAndTheCommandLineCarriesThem, test_twoWavsAreCodedAsOneStreamAndAnOffsetLengthensIt, test_theSourcesPanelShowsAndSetsTheSources |
+| The page saves the dialog as a TrueHD project, and opens it again. The project has the WAV files with `offsetSeconds`, the map as `assignments`, and the options in `encode.truehd`. A project with fewer settings clears the old settings. A key of a different version stays in the file. `forge project` prints the same command line and writes the same bytes. | new | logic | TruehdEncode::test_aTrueHdSessionIsSavedAsAProjectAndComesBack, test_severalSourcesTheirOffsetsAndTheOptionsAreSavedAndComeBack; iclforge-forge-cli-tests [cli][project][truehd] |
+| "Channel meaning…": the 13 options go into the command line on the page. The page refuses an incorrect value with a message below its field, and the encode stops. An empty field is zero. | new | logic | TruehdEncode::test_theChannelMeaningIsInTheCommandLineAndABadValueIsRefused, test_theChannelMeaningPanelShowsAndSetsTheFields; test_truehd_encode_settings.cpp [meaning] |
 | The channel meaning reaches the stream: QC reads back the dialogue norm each presentation stores; the summary says it is provisional | new | logic | TruehdEncode::test_theChannelMeaningIsWrittenIntoTheStream; test_truehd_encode_settings.cpp (the major sync of the stream the encode writes) |
 | The WAV and output pickers of the encode dialog, the Stop button | new | none | No case: the tests set the source and the output through the controller, and the run is short. |
 
@@ -269,7 +273,7 @@ controllers and the dialogs. Nothing is pressed in these rows: the tests call th
 | Inspector: Choose file → object rows, scrub to last frame updates rows | logic | UI | E2eInspect::test_inspectorChosenFromItsButtonListsObjectsAndScrubsFrames |
 | Inspector plan/elevation markers | logic | logic | ObjectInspector::test_dialogRendersOneMarkerPerObject |
 | Inspector: the decode is asynchronous and reports every frame's motion; scrubbing moves to another frame | logic | logic | ObjectInspector::test_inspectingRealObjectStreamIsAsyncAndReportsRealMotion, test_scrubbingMovesToADifferentDecodedFrame |
-| Inspector audition | none | UI (hardware) | E2eInspect::test_inspectorChosenFromItsButton… (error line, or a real audition that the button stops); test_auditionButtonsFitInsideTheInspectorDialog (each row's Audition button lies inside the dialog at the window's 1280x900 minimum, and a mouse click on it reaches it) |
+| Inspector audition | none | UI (hardware) | E2eInspect::test_inspectorChosenFromItsButton… (error line, or an audition that the button stops). Then test_auditionButtonsFitInsideTheInspectorDialog (at 1280x900, each Audition button is inside the dialog and gets a mouse click) |
 | Soundfield view | logic | UI | E2eInspect (spSoundfield shown for a decode); DualMono::test_dualMonoHasNoSoundstage (logic) |
 
 ## Live capture (multi-device)
@@ -278,10 +282,13 @@ controllers and the dialogs. Nothing is pressed in these rows: the tests call th
 |---|---|---|---|
 | Input mode File / Live | UI | UI | TiersAndFlows::test_firstRunCaptureSwitchesToTheLiveBranch |
 | Device rows, add/remove, cap, totals, channel labels | logic (hardware) | logic (hardware) | LiveMultiDevice::* (with whatever devices the machine has; `addCaptureDeviceButton` clicked) |
-| Start/Stop session gating, safety copy, OSC toggle, receiver combo | UI/logic (hardware) | UI/logic (hardware) | LiveSession::* (checkboxes clicked; no session actually started) |
+| Start/Stop session gating, safety copy, receiver combo | UI/logic (hardware) | UI/logic (hardware) | LiveSession::* (clicks the checkboxes, but starts no session) |
 | Running a live session, recording, reconnect banner, layout switch mid-session, live objects | none (hardware) | none (hardware) | Needs a real capture device. The no-op paths are covered in LiveSession/LiveMultiDevice. |
-| A live session or the rail's Monitor with AC-4 as the codec is refused with a status line | new | none | No case. `startLiveSession` refuses before it looks at the capture device, so no device is needed to reach it. |
-| The take a live session or Record… writes: raw stream, MPEG-TS, IEC 61937 WAV, Matroska, fragmented-MP4 folder, and each one's reporting of a bad destination, a full disk and an empty take | logic | logic | iclforge-forge-gui-tests [gui]: apps/shared/media/tests/test_recording_sink.cpp (19 cases, Qt-free; `RecordingSink` is shared with the CLI's `record`) |
+| AC-4 from a capture device: a live session (raw, S/PDIF, MPEG-TS, fragmented MP4), Monitor, Record…, and the settings that a take refuses | new | logic (ALSA's software devices) | LiveAc4::* (`tests/qml-live`, only in a build with the ALSA backend) |
+| "Move objects with": the choices, the controls of each, and the device list | new | logic | LiveSession::test_positionSourceIsOfferedForObjectsOnlyAndShowsItsOwnControls |
+| An OSC session listens. MIDI or a game controller with no device refuses the session | new | logic (ALSA's software devices) | LivePositions::* (`tests/qml-live`) |
+| Objects that a MIDI port or a controller moves in a session | new | none (hardware) | Needs a device. The test below the window is libs/audio/tests/test_control_nodes_linux.cpp |
+| The take a live session or Record… writes: raw stream, MPEG-TS, IEC 61937 WAV, Matroska, fragmented-MP4 folder. Each one reports a bad destination, a full disk and an empty take. | logic | logic | iclforge-forge-gui-tests [gui]: apps/shared/media/tests/test_recording_sink.cpp (19 cases, Qt-free; `RecordingSink` is shared with the CLI's `record`) |
 | The same take with AC-4 frames: raw, MPEG-TS, IEC 61937-14 bursts, fragments at I-frames; Matroska refused | new | logic | iclforge-forge-gui-tests [gui]: apps/shared/media/tests/test_recording_sink.cpp (4 cases) |
 | Receiver passthrough (Play to receiver) | none (hardware) | none (hardware) | Needs an S/PDIF/HDMI endpoint |
 
@@ -337,8 +344,8 @@ C++ line coverage of `apps/forge/gui/*.cpp|hpp` as it stood on 2026-09-24 (commi
 `8ee7eb7f2`), from the QML suites plus the C++ unit tests that also compile
 `gui_diagnostics.cpp`. It was measured with `/opt/gui-cov.sh`, a script kept
 outside this repository. Before that change `forge_gui_qmltests` was not
-instrumented at all; `iclforge::coverage` is now linked into it. The figures have
-not been measured again. The six suites added since (the AC-4 ones and
+instrumented at all; `iclforge::coverage` is now linked into it. There is no newer
+measurement. The six suites added since (the AC-4 ones and
 `Teardown`) and the AC-4 code they reach are not in them.
 
 | File | Before (26 suites) | After (30 suites) |

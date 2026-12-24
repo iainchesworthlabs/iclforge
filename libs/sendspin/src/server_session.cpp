@@ -17,13 +17,11 @@
 #include "iclforge/sendspin/channel.hpp"
 #include "iclforge/sendspin/chunks.hpp"
 #include "iclforge/sendspin/crypto.hpp"
-#include "iclforge/sendspin/dialect.hpp"
 #include "iclforge/sendspin/frames.hpp"
 #include "iclforge/sendspin/handshake.hpp"
 #include "iclforge/sendspin/handshake_session.hpp"
 #include "iclforge/sendspin/json.hpp"
 #include "iclforge/sendspin/messages.hpp"
-#include "iclforge/sendspin/pairing.hpp"
 #include "iclforge/sendspin/pairing_flow.hpp"
 #include "iclforge/sendspin/session.hpp"
 #include "iclforge/sendspin/state_roles.hpp"
@@ -36,8 +34,8 @@ namespace {
 
 namespace m = messages;
 using handshake::PskCategory;
+using m::kPlayerRole;
 
-constexpr std::string_view kPlayerRole = "player@v1";
 constexpr std::size_t kMaxTokens = 4096;
 
 [[nodiscard]] std::string_view text_of(std::span<const std::uint8_t> bytes) {
@@ -68,12 +66,13 @@ constexpr std::size_t kMaxTokens = 4096;
     return found == methods.end() ? nullptr : &*found;
 }
 
-// aiosendspin 9.1.1's dynamic code is never shorter than this on a Hearth server (C20).
-constexpr std::int32_t kMinimumCodeDigits = 6;
+[[nodiscard]] bool contains(const std::vector<std::string>& roles, std::string_view role) {
+    return std::find(roles.begin(), roles.end(), role) != roles.end();
+}
 
 // The _iclforge_player settings a server/command's text carries, read back as a client reads
 // them; nothing when the reader refuses them.
-[[nodiscard]] std::optional<player::Settings> settings_read_back(std::string_view text, Dialect dialect) {
+[[nodiscard]] std::optional<player::Settings> settings_read_back(std::string_view text) {
     json::TokenStorage tokens;
     json::Document document;
     if (!document.parse(text, tokens, kMaxTokens)) {
@@ -83,7 +82,7 @@ constexpr std::int32_t kMinimumCodeDigits = 6;
     if (!envelope) {
         return std::nullopt;
     }
-    const std::expected<m::ServerCommand, m::MessageError> read = m::read_server_command(envelope->payload, dialect);
+    const std::expected<m::ServerCommand, m::MessageError> read = m::read_server_command(envelope->payload);
     if (!read || !read->iclforge) {
         return std::nullopt;
     }
@@ -165,6 +164,7 @@ SessionOutput ServerSession::receive(const transport::Frame& frame) {
         return close_silently();
     }
     if (opened.message.empty()) {
+        // A fragment of a message still arriving.
         return {};
     }
     if (opened.message.front() == message_id::kSourceFirst) {
@@ -205,65 +205,51 @@ SessionOutput ServerSession::established(handshake::Initiator& initiator) {
     suite_ = initiator.suite();
     category_ = initiator.category();
     mismatch_ = initiator.credential_mismatch();
-    if (channel_) {
-        channel_->rekey(std::move(*keys));
-    } else {
-        channel_.emplace(std::move(*keys), dialect_, config_.max_message_bytes);
+    crypto::wipe(pairing_psk_);
+    if (category_ == PskCategory::kPairing) {
+        pairing_psk_ = initiator.named_psk();
     }
-    initiator_.reset();
-
-    // A new session: nothing activated before it carries into it.
-    hello_.reset();
-    state_.reset();
-    player_state_received_ = false;
-    iclforge_state_received_ = false;
-    activities_.clear();
-    active_roles_.clear();
-    stream_.reset();
-    burst_stream_.reset();
-    metadata_sent_ = false;
-    controller_sent_ = false;
-    color_sent_ = false;
-    controller_state_.reset();
-    artwork_state_received_ = false;
-    visualizer_state_received_ = false;
-    source_state_received_ = false;
-    artwork_stream_.reset();
-    artwork_transfer_.reset();
-    visualizer_stream_.reset();
-    visualizer_pending_.clear();
-    source_started_ = false;
-    source_stream_open_ = false;
     attempt_.reset();
     pairing_index_ = 0;
-
+    phase_started_ = clock_->now_us();
+    if (channel_) {
+        // The keys alone change: server/activate is the first message under the new ones.
+        channel_->rekey(std::move(*keys));
+        initiator_.reset();
+        phase_ = Phase::kReady;
+        listener_->on_hello(*hello_);
+        return {};
+    }
+    channel_.emplace(std::move(*keys), config_.max_message_bytes);
+    initiator_.reset();
     SessionOutput out;
-    if (!seal_json(m::write_server_hello({.name = config_.name, .languages = config_.languages}), out)) {
+    if (!seal_json(m::write_server_hello({.name = config_.name,
+                                          .languages = config_.languages,
+                                          .source_codecs = config_.source_codecs}),
+                   out)) {
         return close_silently();
     }
     phase_ = Phase::kHello;
-    phase_started_ = clock_->now_us();
     return out;
 }
 
 SessionOutput ServerSession::on_json(std::string_view text, std::int64_t arrival) {
     json::TokenStorage tokens;
     json::Document document;
-    if (!document.parse(text, tokens, kMaxTokens)) {
-        return {};
+    if (const auto parsed = document.parse(text, tokens, kMaxTokens); !parsed) {
+        // One with more values than this reader holds is no message it reads; the rest are not JSON.
+        return parsed.error == json::Error::kTooManyTokens ? SessionOutput{} : close_silently();
     }
     const std::optional<m::Envelope> envelope = m::read_envelope(document);
     if (!envelope) {
-        return {};
+        return close_silently();
     }
     const std::string_view type = envelope->type;
     const json::Value payload = envelope->payload;
 
-    if (phase_ == Phase::kRehandshake) {
-        // Application messages under the old keys, sent before the client saw message 1,
-        // are tolerated and discarded (connection.md, Re-handshake).
-        if (type != "noise/handshake" || !initiator_) {
-            return {};
+    if (type == "noise/handshake") {
+        if (phase_ != Phase::kRehandshake || !initiator_) {
+            return close_silently();
         }
         const handshake::Step step = initiator_->receive(text);
         if (step.outcome != handshake::Outcome::kEstablished) {
@@ -271,38 +257,40 @@ SessionOutput ServerSession::on_json(std::string_view text, std::int64_t arrival
         }
         return established(*initiator_);
     }
-
     if (type == "client/goodbye") {
         if (const auto reason = m::read_client_goodbye(payload)) {
             listener_->on_goodbye(*reason);
         }
-        phase_ = Phase::kClosed;
-        return {.frames = {}, .close = true};
+        return close_silently();
     }
-    if (type == "client/hello") {
-        if (phase_ != Phase::kHello) {
+    if (phase_ == Phase::kHello) {
+        if (type != "client/hello") {
             return {};
         }
-        dialect_ = m::client_hello_dialect(payload);
-        std::expected<m::ClientHello, m::MessageError> hello = m::read_client_hello(payload, dialect_);
+        std::expected<m::ClientHello, m::MessageError> hello = m::read_client_hello(payload);
         if (!hello) {
             return close_silently();
         }
-        channel_->set_dialect(dialect_);
         hello_ = std::move(*hello);
         phase_ = Phase::kReady;
         listener_->on_hello(*hello_);
         return {};
     }
-    if (phase_ != Phase::kReady && phase_ != Phase::kActive) {
+    if (!activated_) {
+        // Nothing else comes before the first activation.
         return {};
     }
+    // During a re-handshake the client's messages under the old keys count as if it had not started,
+    // except these, whose answers could not go out (connection.md, Re-handshake).
     if (is_pairing_message(type)) {
-        return on_pairing_message(type, payload, arrival);
+        return phase_ == Phase::kActive ? on_pairing_message(type, payload, arrival) : SessionOutput{};
     }
     if (type == "client/time") {
         const auto time = m::read_client_time(payload);
         if (!time) {
+            return close_silently();
+        }
+        if (phase_ != Phase::kActive) {
             return {};
         }
         SessionOutput out;
@@ -317,124 +305,150 @@ SessionOutput ServerSession::on_json(std::string_view text, std::int64_t arrival
         return out;
     }
     if (type == "client/state") {
-        std::expected<m::ClientState, m::MessageError> state = m::read_client_state(payload, dialect_);
-        if (!state) {
-            return {};
-        }
-        // aiosendspin 9.1.1 reports only what changed after its first report (C29), and may
-        // leave out `available`.
-        if (dialect_ == Dialect::kAiosendspin911 && state_) {
-            if (!payload["available"].exists()) {
-                state->available = state_->available;
-            }
-            if (state->player && state_->player) {
-                m::PlayerState& next = *state->player;
-                const m::PlayerState& previous = *state_->player;
-                next.volume = next.volume ? next.volume : previous.volume;
-                next.muted = next.muted ? next.muted : previous.muted;
-                next.output_delay_ms = next.output_delay_ms ? next.output_delay_ms : previous.output_delay_ms;
-                next.required_lead_time_ms =
-                    next.required_lead_time_ms ? next.required_lead_time_ms : previous.required_lead_time_ms;
-                next.min_buffer_ms = next.min_buffer_ms ? next.min_buffer_ms : previous.min_buffer_ms;
-                if (!next.supported_commands) {
-                    next.supported_commands = previous.supported_commands;
-                }
-            } else if (!state->player) {
-                state->player = state_->player;
-            }
-        }
-        if (state->player && player_active()) {
-            player_state_received_ = true;
-        }
-        if (state->iclforge && iclforge_active()) {
-            iclforge_state_received_ = true;
-        }
-        artwork_state_received_ = artwork_state_received_ || (state->artwork && role_active(artwork::kRole));
-        visualizer_state_received_ = visualizer_state_received_ || (state->visualizer && role_active(visualizer::kRole));
-        source_state_received_ = source_state_received_ || (state->source && role_active(source::kRole));
-        // Omitting a role object leaves that role's state as it was (messaging.md, client/state),
-        // for a role still active.
-        if (state_) {
-            const auto keep = [&]<class T>(std::optional<T>& next, const std::optional<T>& previous, std::string_view role) {
-                if (!next && role_active(role)) {
-                    next = previous;
-                }
-            };
-            keep(state->player, state_->player, kPlayerRole);
-            keep(state->iclforge, state_->iclforge, player::kRole);
-            keep(state->artwork, state_->artwork, artwork::kRole);
-            keep(state->visualizer, state_->visualizer, visualizer::kRole);
-            keep(state->source, state_->source, source::kRole);
-        }
-        if (!state->available) {
-            // A source that becomes unavailable has stopped streaming (roles/source/v1.md).
-            source_started_ = false;
-        }
-        state_ = std::move(*state);
-        listener_->on_state(*state_);
-        return {};
+        return on_state(payload);
     }
     if (type == "client/leave") {
         listener_->on_leave();
         return {};
     }
     if (type == "client/command") {
-        const auto command = m::read_client_command(payload);
-        if (command && command->iclforge && iclforge_active() && hello_ && hello_->iclforge_support) {
-            // A sink's request: only the keys it listed, and only while it plays the role.
-            if (const std::optional<player::Request> accepted =
-                    player::accept_request(*command->iclforge, *hello_->iclforge_support)) {
-                listener_->on_iclforge_request(*accepted);
-            }
-        }
-        if (!command || !command->controller || !role_active(controller::kRole) || !controller_state_) {
-            return {};
-        }
-        // Only a command the latest controller state lists, and a seek inside its range
-        // (roles/controller/v1.md).
-        const controller::CommandMessage& which = *command->controller;
-        const std::vector<controller::Command>& listed = controller_state_->supported_commands;
-        if (std::find(listed.begin(), listed.end(), which.command) == listed.end() ||
-            (which.command == controller::Command::kSeek &&
-             (!controller_state_->seek_max_ms || which.position_ms > *controller_state_->seek_max_ms))) {
-            return {};
-        }
-        listener_->on_controller_command(which);
-        return {};
+        return on_command(payload);
     }
     if (type == "client-stream/start") {
-        if (!role_active(source::kRole)) {
-            return {};
-        }
-        // A stream the server did not start is a protocol error (roles/source/v1.md).
-        if (!source_started_) {
-            return close_silently();
-        }
-        const auto start = m::read_client_stream_start(payload);
-        if (!start) {
-            return {};
-        }
-        source_stream_open_ = true;
-        listener_->on_source_stream_start(*start);
-        return {};
+        return on_source_stream(payload);
     }
     if (type == "client-stream/end") {
-        if (source_stream_open_) {
-            source_stream_open_ = false;
-            listener_->on_source_stream_end();
+        return on_source_stream_end(payload);
+    }
+    return {};
+}
+
+SessionOutput ServerSession::on_state(json::Value payload) {
+    std::expected<m::ClientState, m::MessageError> state = m::read_client_state(payload, m::RoleFilter(active_roles_));
+    if (!state) {
+        return state.error() == m::MessageError::kMalformed ? close_silently() : SessionOutput{};
+    }
+    player_state_received_ = player_state_received_ || state->player;
+    iclforge_state_received_ = iclforge_state_received_ || state->iclforge;
+    artwork_state_received_ = artwork_state_received_ || state->artwork;
+    visualizer_state_received_ = visualizer_state_received_ || state->visualizer;
+    source_state_received_ = source_state_received_ || state->source;
+    // Omitting a role object leaves that role's state as it was (messaging.md, client/state),
+    // for a role still active.
+    if (state_) {
+        const auto keep = [&]<class T>(std::optional<T>& next, const std::optional<T>& previous, std::string_view role) {
+            if (!next && holds(role)) {
+                next = previous;
+            }
+        };
+        keep(state->player, state_->player, kPlayerRole);
+        keep(state->iclforge, state_->iclforge, player::kRole);
+        keep(state->artwork, state_->artwork, artwork::kRole);
+        keep(state->visualizer, state_->visualizer, visualizer::kRole);
+        keep(state->source, state_->source, source::kRole);
+    }
+    state_ = std::move(*state);
+    listener_->on_state(*state_);
+    return {};
+}
+
+SessionOutput ServerSession::on_command(json::Value payload) {
+    const auto command = m::read_client_command(payload, m::RoleFilter(active_roles_));
+    if (!command) {
+        return command.error() == m::MessageError::kMalformed ? close_silently() : SessionOutput{};
+    }
+    if (command->iclforge && hello_->iclforge_support) {
+        // A sink's request: only the keys it listed, and only while it plays the role.
+        if (const std::optional<player::Request> accepted =
+                player::accept_request(*command->iclforge, *hello_->iclforge_support)) {
+            listener_->on_iclforge_request(*accepted);
         }
+    }
+    if (!command->controller || !controller_state_) {
         return {};
+    }
+    // Only a command the latest controller state lists, and a seek inside its range
+    // (roles/controller/v1.md).
+    const controller::CommandMessage& which = *command->controller;
+    const std::vector<controller::Command>& listed = controller_state_->supported_commands;
+    if (std::find(listed.begin(), listed.end(), which.command) == listed.end() ||
+        (which.command == controller::Command::kSeek &&
+         (!controller_state_->seek_max_ms || which.position_ms > *controller_state_->seek_max_ms))) {
+        return {};
+    }
+    listener_->on_controller_command(which);
+    return {};
+}
+
+SessionOutput ServerSession::on_source_stream(json::Value payload) {
+    const auto start = m::read_client_stream_start(payload, m::RoleFilter(active_roles_));
+    if (!start) {
+        return close_silently();
+    }
+    if (!*start && !(payload["source"].exists() && source_starts_ > 0)) {
+        return {};
+    }
+    if (!source_stream_open_) {
+        // A start sent before the client's last client-stream/end arrived still authorises this one;
+        // with none, the client opened a stream it was not asked for (roles/source/v1.md).
+        if (source_starts_ == 0) {
+            return close_silently();
+        }
+        --source_starts_;
+        source_stream_open_ = true;
+    }
+    if (!*start) {
+        // Sent before the client saw the role removed: only that the stream is open counts.
+        return {};
+    }
+    const std::vector<m::Codec>& codecs = config_.source_codecs;
+    if (std::find(codecs.begin(), codecs.end(), (*start)->format.codec) == codecs.end()) {
+        SessionOutput out;
+        m::ServerCommand stop;
+        stop.source = source::CommandMessage{.command = source::Command::kStop, .unsupported_format = true};
+        if (phase_ == Phase::kActive && !seal_json(m::write_server_command(stop), out)) {
+            return close_silently();
+        }
+        return out;
+    }
+    source_reported_ = true;
+    listener_->on_source_stream_start(**start);
+    return {};
+}
+
+SessionOutput ServerSession::on_source_stream_end(json::Value payload) {
+    const auto end = m::read_client_stream_end(payload);
+    if (!end) {
+        return close_silently();
+    }
+    if (!end->source) {
+        return {};
+    }
+    // With no stream open this declines the start.
+    const bool declined = !source_stream_open_ && source_starts_ > 0;
+    if (declined) {
+        --source_starts_;
+    }
+    source_stream_open_ = false;
+    if (source_reported_ || (declined && holds(source::kRole))) {
+        source_reported_ = false;
+        listener_->on_source_stream_end();
     }
     return {};
 }
 
 SessionOutput ServerSession::on_source_chunk(std::span<const std::uint8_t> message) {
-    // Rejected with no open input stream or from an unavailable client; after a stop, chunks may
-    // still arrive until the client ends its stream, and are passed on while it is open.
-    if (!source_stream_open_ || !state_ || !state_->available || !role_active(source::kRole)) {
+    if (!holds(source::kRole)) {
         return {};
     }
-    if (const std::optional<source::Chunk> chunk = source::parse_chunk(message)) {
+    // The client's messages arrive in the order it sent them, so a chunk outside its stream or from
+    // an unavailable client is no accident of timing. After a stop, chunks may still arrive until the
+    // client ends its stream, and are passed on.
+    const std::optional<source::Chunk> chunk = source::parse_chunk(message);
+    if (!chunk || !source_stream_open_ || !state_ || !state_->available) {
+        return close_silently();
+    }
+    if (source_reported_) {
         listener_->on_source_audio(chunk->timestamp, chunk->frame);
     }
     return {};
@@ -505,8 +519,7 @@ SessionOutput ServerSession::paired(pairing_flow::Step step) {
             return out;
         }
     }
-    // Noise message 1 of the re-handshake to the new PSK follows at once: Music Assistant's
-    // client reads it as the next message (C6).
+    // Noise message 1 of the re-handshake to the new PSK follows at once.
     std::expected<SessionOutput, Refusal> rehandshake =
         begin_rehandshake({.psk = psk, .category = PskCategory::kLongTerm});
     crypto::wipe(psk);
@@ -519,75 +532,65 @@ SessionOutput ServerSession::paired(pairing_flow::Step step) {
 
 void ServerSession::leave_pairing(SessionOutput& out) {
     attempt_.reset();
-    if (dialect_ == Dialect::kAiosendspin911 && category_ == PskCategory::kPairing) {
-        // aiosendspin 9.1.1 refuses an activation declaring nothing on the pairing PSK (C11).
-        phase_ = Phase::kClosed;
-        out.close = true;
-        return;
-    }
-    const m::Activate none{.activities = {}, .active_roles = std::vector<std::string>{}, .pairing = std::nullopt};
-    if (seal_json(m::write_activate(none, dialect_), out)) {
-        activities_.clear();
+    std::erase(activities_, m::Activity::kPairing);
+    if (!playback_capable()) {
         active_roles_.clear();
     }
+    (void)seal_json(m::write_activate({.activities = activities_, .active_roles = active_roles_, .pairing = std::nullopt}),
+                    out);
 }
 
 bool ServerSession::pairing() const {
     return phase_ == Phase::kActive && contains(activities_, m::Activity::kPairing);
 }
 
-bool ServerSession::player_active() const {
-    return phase_ == Phase::kActive &&
-           std::find(active_roles_.begin(), active_roles_.end(), kPlayerRole) != active_roles_.end();
-}
-
-bool ServerSession::iclforge_active() const {
-    return phase_ == Phase::kActive &&
-           std::find(active_roles_.begin(), active_roles_.end(), player::kRole) != active_roles_.end();
+bool ServerSession::holds(std::string_view role) const {
+    return contains(active_roles_, role);
 }
 
 bool ServerSession::role_active(std::string_view role) const {
-    return phase_ == Phase::kActive && std::find(active_roles_.begin(), active_roles_.end(), role) != active_roles_.end();
+    return phase_ == Phase::kActive && holds(role);
 }
 
-bool ServerSession::end_removed_roles(const std::vector<std::string>& roles, SessionOutput& out) {
-    const auto removed = [&](std::string_view role) {
-        return role_active(role) && std::find(roles.begin(), roles.end(), role) == roles.end();
-    };
-    if (artwork_stream_ && removed(artwork::kRole)) {
+bool ServerSession::playing_role(std::string_view role) const {
+    return role_active(role) && contains(activities_, m::Activity::kPlayback);
+}
+
+bool ServerSession::playback_capable() const {
+    // Unpaired access only when the client offers it, and not to a client that has lost its pairing.
+    // The engine decides operator approval.
+    return category_ == PskCategory::kLongTerm || (hello_ && hello_->unpaired_access && !mismatch_);
+}
+
+bool ServerSession::end_streams(const std::vector<std::string>& roles, bool playback, SessionOutput& out) {
+    std::vector<std::string> ended;
+    if (stream_ && (!playback || !contains(roles, kPlayerRole))) {
+        stream_.reset();
+        ended.emplace_back("player");
+    }
+    if (burst_stream_ && (!playback || !contains(roles, player::kRole))) {
+        burst_stream_.reset();
+        ended.emplace_back(player::kObjectKey);
+    }
+    if (visualizer_stream_ && (!playback || !contains(roles, visualizer::kRole))) {
+        visualizer_stream_.reset();
+        visualizer_pending_.clear();
+        ended.emplace_back("visualizer");
+    }
+    if (artwork_stream_ && !contains(roles, artwork::kRole)) {
         if (artwork_transfer_ && !seal_binary(artwork::cancel(artwork_transfer_->channel), out)) {
             return false;
         }
         artwork_transfer_.reset();
         artwork_stream_.reset();
-        if (!seal_json(m::write_stream_end({.roles = std::vector<std::string>{"artwork"}}), out)) {
-            return false;
-        }
+        ended.emplace_back("artwork");
     }
-    if (visualizer_stream_ && removed(visualizer::kRole)) {
-        visualizer_stream_.reset();
-        visualizer_pending_.clear();
-        if (!seal_json(m::write_stream_end({.roles = std::vector<std::string>{"visualizer"}}), out)) {
-            return false;
-        }
-    }
-    m::ServerState cleared;
-    if (metadata_sent_ && removed(metadata::kRole)) {
-        cleared.metadata.emplace(std::nullopt);
-    }
-    if (controller_sent_ && removed(controller::kRole)) {
-        cleared.controller.emplace(std::nullopt);
-    }
-    if (color_sent_ && removed(color::kRole)) {
-        cleared.color.emplace(std::nullopt);
-    }
-    if ((cleared.metadata || cleared.controller || cleared.color) &&
-        !seal_json(m::write_server_state(cleared, dialect_), out)) {
+    if (!ended.empty() && !seal_json(m::write_stream_end({.roles = std::move(ended)}), out)) {
         return false;
     }
-    if (source_stream_open_ && removed(source::kRole)) {
-        // The client ends its input stream on the activation; the stream is over for the server now.
-        source_stream_open_ = false;
+    if (source_reported_ && (!playback || !contains(roles, source::kRole))) {
+        // The client ends its input stream on the activation; for the listener it is over now.
+        source_reported_ = false;
         listener_->on_source_stream_end();
     }
     return true;
@@ -606,30 +609,16 @@ std::optional<m::PairingActivation> ServerSession::pairing_parameters(
         return std::nullopt;
     }
     const m::PairMethodDescriptor* descriptor = offered(hello_->pair_methods, method);
-    // A client listing both code methods is taken to offer only the dynamic one (pairing.md,
-    // client/hello pair-method descriptor).
-    if (descriptor == nullptr ||
-        (method == m::PairMethod::kStaticCode && offered(hello_->pair_methods, m::PairMethod::kDynamicCode))) {
+    if (descriptor == nullptr) {
         return std::nullopt;
     }
-    m::PairingActivation parameters{.method = method, .format = std::nullopt, .pin_length = 0, .languages = {}};
+    m::PairingActivation parameters{.method = method, .format = std::nullopt};
     if (method == m::PairMethod::kDynamicCode) {
-        if (dialect_ == Dialect::kSpecification) {
-            const std::vector<m::CodeFormat>& formats = descriptor->formats;
-            if (!requested->format ||
-                std::find(formats.begin(), formats.end(), *requested->format) == formats.end()) {
-                return std::nullopt;
-            }
-            parameters.format = requested->format;
-        } else {
-            // The client's minimum, never under six digits (C20), and the language order for a
-            // spoken code, which 9.1.1 reads from here (C9).
-            parameters.pin_length = std::max({requested->pin_length, descriptor->min_pin_length, kMinimumCodeDigits});
-            if (parameters.pin_length > pairing::kMaximumCodeDigits) {
-                return std::nullopt;
-            }
-            parameters.languages = requested->languages.empty() ? config_.languages : requested->languages;
+        const std::vector<m::CodeFormat>& formats = descriptor->formats;
+        if (!requested->format || std::find(formats.begin(), formats.end(), *requested->format) == formats.end()) {
+            return std::nullopt;
         }
+        parameters.format = requested->format;
     }
     return parameters;
 }
@@ -640,96 +629,69 @@ std::expected<SessionOutput, Refusal> ServerSession::activate(const m::Activate&
     }
     const bool playback = contains(activate.activities, m::Activity::kPlayback);
     const bool pairing = contains(activate.activities, m::Activity::kPairing);
-    if (contains(activate.activities, m::Activity::kOther) || (playback && pairing)) {
+    const std::size_t declared = (playback ? 1U : 0U) + (pairing ? 1U : 0U);
+    if (activate.activities.size() != declared || (playback && !playback_capable())) {
         return refuse(Refusal::kBadActivation);
     }
     m::Activate written = activate;
-    std::vector<std::string> roles;
+    written.pairing.reset();
     if (pairing) {
-        // No roles while pairing, and a method the client offers and the PSK allows.
-        std::optional<m::PairingActivation> parameters = pairing_parameters(activate.pairing);
-        if ((activate.active_roles && !activate.active_roles->empty()) || !parameters) {
+        // A method the client offers and the PSK allows.
+        written.pairing = pairing_parameters(activate.pairing);
+        if (!written.pairing) {
             return refuse(Refusal::kBadActivation);
         }
-        written.pairing = std::move(parameters);
-    } else {
-        written.pairing.reset();
-        // aiosendspin 9.1.1 takes the pairing PSK for pairing only (C11): cancel_pairing() closes.
-        if (dialect_ == Dialect::kAiosendspin911 && category_ == PskCategory::kPairing) {
-            return refuse(Refusal::kBadActivation);
-        }
-        roles = activate.active_roles.value_or(active_roles_);
     }
-    // Playback-capable: the sets messaging.md allows per matched PSK, with unpaired access
-    // on the Sentinel only when the client offers it. The engine decides operator approval.
-    const bool capable = category_ == PskCategory::kLongTerm ||
-                         (category_ == PskCategory::kSentinel && hello_->unpaired_access && !mismatch_);
-    if ((playback || !roles.empty()) && !capable) {
-        return refuse(Refusal::kBadActivation);
+    // Roles only where playback is allowed: those declared before lapse with it.
+    std::vector<std::string> roles;
+    if (activate.active_roles) {
+        roles = *activate.active_roles;
+        if (!roles.empty() && !playback_capable()) {
+            return refuse(Refusal::kBadActivation);
+        }
+    } else if (playback_capable()) {
+        roles = active_roles_;
     }
     std::vector<std::string_view> families;
     for (const std::string& role : roles) {
-        const bool listed = std::find(hello_->supported_roles.begin(), hello_->supported_roles.end(), role) !=
-                            hello_->supported_roles.end();
         const std::string_view family = family_of(role);
-        // A role whose support object is missing is never activated; nor, for an aiosendspin 9.1.1
-        // client, are the three roles whose 9.1.1 forms differ (C33 to C35).
+        // A role whose support object is missing is never activated.
         const bool unsupported = (role == kPlayerRole && !hello_->player_support) ||
                                  (role == player::kRole && !hello_->iclforge_support) ||
-                                 (role == source::kRole && !hello_->source_support) ||
+                                 (role == source::kRole && config_.source_codecs.empty()) ||
                                  (role == visualizer::kRole && !hello_->visualizer_support);
-        const bool not_911 = dialect_ == Dialect::kAiosendspin911 &&
-                             (role == source::kRole || role == artwork::kRole || role == visualizer::kRole);
-        if (!listed || std::find(families.begin(), families.end(), family) != families.end() || unsupported || not_911) {
+        if (!contains(hello_->supported_roles, role) || unsupported ||
+            std::find(families.begin(), families.end(), family) != families.end()) {
             return refuse(Refusal::kBadActivation);
         }
         families.push_back(family);
     }
 
     SessionOutput out;
-    if (!end_removed_roles(roles, out)) {
+    if (!end_streams(roles, playback, out)) {
         return refuse(Refusal::kCrypto);
     }
-    const bool keeps_player = std::find(roles.begin(), roles.end(), kPlayerRole) != roles.end();
-    const bool keeps_iclforge = std::find(roles.begin(), roles.end(), player::kRole) != roles.end();
-    if (stream_ && !keeps_player) {
-        // A role's stream ends before the role does (messaging.md, server/activate).
-        if (!seal_json(m::write_stream_end({.roles = std::vector<std::string>{"player"}}), out)) {
-            return refuse(Refusal::kCrypto);
-        }
-        stream_.reset();
-    }
-    if (burst_stream_ && !keeps_iclforge) {
-        if (!seal_json(m::write_stream_end({.roles = std::vector<std::string>{std::string(player::kObjectKey)}}),
-                       out)) {
-            return refuse(Refusal::kCrypto);
-        }
-        burst_stream_.reset();
-    }
-    // aiosendspin 9.1.1 takes a missing active_roles as the persisted roles even where the
-    // specification would clear them, so they always go out (C11).
+    // The roles always go out, so that both sides hold the same ones whatever came before.
     written.active_roles = roles;
-    if (!seal_json(m::write_activate(written, dialect_), out)) {
+    if (!seal_json(m::write_activate(written), out)) {
         return refuse(Refusal::kCrypto);
     }
-    const bool had_player = player_active();
-    const bool had_iclforge = iclforge_active();
-    const std::vector<std::string> previous = active_roles_;
+    const std::vector<std::string> previous = std::move(active_roles_);
     activities_ = activate.activities;
-    active_roles_ = roles;
+    active_roles_ = std::move(roles);
+    activated_ = true;
     phase_ = Phase::kActive;
-    if (!had_player || !keeps_player) {
-        // A newly activated player owes a fresh client/state before its stream starts.
-        player_state_received_ = false;
-    }
-    if (!had_iclforge || !keeps_iclforge) {
-        iclforge_state_received_ = false;
-    }
     // A role added or re-added starts again: a fresh client/state before its stream, and a state
     // not yet sent (messaging.md, server/state and client/state).
     const auto renewed = [&](std::string_view role) {
-        return std::find(previous.begin(), previous.end(), role) == previous.end() || !role_active(role);
+        return !contains(previous, role) || !holds(role);
     };
+    if (renewed(kPlayerRole)) {
+        player_state_received_ = false;
+    }
+    if (renewed(player::kRole)) {
+        iclforge_state_received_ = false;
+    }
     if (renewed(metadata::kRole)) {
         metadata_sent_ = false;
     }
@@ -747,9 +709,8 @@ std::expected<SessionOutput, Refusal> ServerSession::activate(const m::Activate&
         visualizer_state_received_ = false;
     }
     if (renewed(source::kRole)) {
+        // A stream the client has yet to end stays open until it does.
         source_state_received_ = false;
-        source_started_ = false;
-        source_stream_open_ = false;
     }
     // An activation ends the attempt in progress, whose messages still in flight are then
     // discarded, and a pairing activation admits a new one.
@@ -757,7 +718,10 @@ std::expected<SessionOutput, Refusal> ServerSession::activate(const m::Activate&
     if (pairing) {
         ++pairing_index_;
         attempt_ = std::make_unique<pairing_flow::ServerPairing>(pairing_flow::ServerPairingConfig{
-            .suite = suite_, .dialect = dialect_, .handshake_hash = channel_->handshake_hash(), .matched = category_});
+            .suite = suite_,
+            .handshake_hash = channel_->handshake_hash(),
+            .matched = category_,
+            .pairing_psk = pairing_psk_});
         attempt_->activated(*written.pairing, pairing_index_);
         attempt_since_ = clock_->now_us();
     }
@@ -765,18 +729,16 @@ std::expected<SessionOutput, Refusal> ServerSession::activate(const m::Activate&
 }
 
 std::expected<SessionOutput, Refusal> ServerSession::start_stream(const m::PlayerStream& stream) {
-    if (!player_active() || !player_state_received_ || !hello_ || !hello_->player_support) {
+    if (!playing_role(kPlayerRole) || !player_state_received_) {
         return refuse(Refusal::kNoPlayerState);
     }
     if (!state_ || !state_->available) {
         return refuse(Refusal::kUnavailable);
     }
     const std::vector<m::AudioFormat>& formats = hello_->player_support->supported_formats;
-    if (std::find(formats.begin(), formats.end(), stream.format) == formats.end()) {
+    if (std::find(formats.begin(), formats.end(), stream.format) == formats.end() ||
+        (stream.format.codec == m::Codec::kFlac && !m::is_flac_header(stream.codec_header, stream.format))) {
         return refuse(Refusal::kFormatNotListed);
-    }
-    if (stream_ && dialect_ == Dialect::kAiosendspin911 && !(stream_->format == stream.format)) {
-        return refuse(Refusal::kFormatChange);
     }
     SessionOutput out;
     const bool ok = seal_json(
@@ -789,14 +751,14 @@ std::expected<SessionOutput, Refusal> ServerSession::start_stream(const m::Playe
 
 std::expected<SessionOutput, Refusal> ServerSession::send_audio(std::int64_t timestamp_us,
                                                                 std::span<const std::uint8_t> frame) {
-    if (!stream_ || !player_active()) {
+    if (!stream_ || !playing_role(kPlayerRole)) {
         return refuse(Refusal::kNoStream);
     }
-    const std::size_t header = audio_chunk_header_bytes(dialect_);
+    constexpr std::size_t header = kAudioChunkHeaderBytes;
     std::vector<std::uint8_t> message(header + frame.size());
     std::copy(frame.begin(), frame.end(), message.begin() + static_cast<std::ptrdiff_t>(header));
     const std::uint32_t send_ahead = saturate_send_ahead(timestamp_us - clock_->now_us());
-    if (!write_player_chunk_header(message, timestamp_us, send_ahead, dialect_)) {
+    if (!write_player_chunk_header(message, timestamp_us, send_ahead)) {
         return refuse(Refusal::kCrypto);
     }
     std::vector<std::vector<std::uint8_t>> sealed;
@@ -817,6 +779,7 @@ std::expected<SessionOutput, Refusal> ServerSession::clear_stream() {
     }
     SessionOutput out;
     const bool ok = seal_json(m::write_stream_clear({.server_transmitted = clock_->now_us(),
+                                                     .from_timestamp = std::nullopt,
                                                      .roles = std::vector<std::string>{"player"}}),
                               out);
     return sent(std::move(out), ok);
@@ -833,40 +796,33 @@ std::expected<SessionOutput, Refusal> ServerSession::end_stream() {
 }
 
 std::expected<SessionOutput, Refusal> ServerSession::update_group(const m::GroupUpdate& update) {
-    // An aiosendspin 9.1.1 client fails a pairing attempt on any other message (C25).
-    if (phase_ != Phase::kActive || (dialect_ == Dialect::kAiosendspin911 && attempt_running())) {
+    if (phase_ != Phase::kActive) {
         return refuse(Refusal::kNotReady);
     }
     SessionOutput out;
     const bool ok = seal_json(m::write_group_update(update), out);
+    if (ok) {
+        group_ = update;
+    }
     return sent(std::move(out), ok);
 }
 
 std::expected<SessionOutput, Refusal> ServerSession::command(const m::PlayerCommandMessage& command) {
-    if (!player_active() || !player_state_received_ || !state_ || !state_->player || !hello_ ||
-        !hello_->player_support) {
+    if (!role_active(kPlayerRole) || !player_state_received_ || !state_ || !state_->player) {
         return refuse(Refusal::kNoPlayerState);
     }
-    // Settable only when listed: in client/state, or for aiosendspin 9.1.1's volume and mute
-    // in the hello's support object (C28, C29).
-    const std::vector<m::PlayerCommand> none;
-    const std::vector<m::PlayerCommand>& in_state =
-        state_->player->supported_commands ? *state_->player->supported_commands : none;
-    const std::vector<m::PlayerCommand>& in_hello = hello_->player_support->commands;
-    const bool from_hello = dialect_ == Dialect::kAiosendspin911 && command.command != m::PlayerCommand::kSetOutputDelay;
-    const std::vector<m::PlayerCommand>& listed = from_hello ? in_hello : in_state;
+    const std::vector<m::PlayerCommand>& listed = state_->player->supported_commands;
     if (std::find(listed.begin(), listed.end(), command.command) == listed.end()) {
         return refuse(Refusal::kCommandNotListed);
     }
     SessionOutput out;
     const bool ok = seal_json(
-        m::write_server_command({.player = command, .iclforge = std::nullopt, .iclforge_refused = std::nullopt}, dialect_),
-        out);
+        m::write_server_command({.player = command, .iclforge = std::nullopt, .iclforge_refused = std::nullopt}), out);
     return sent(std::move(out), ok);
 }
 
 std::expected<SessionOutput, Refusal> ServerSession::start_burst_stream(const player::StreamStart& stream) {
-    if (!iclforge_active() || !iclforge_state_received_ || !hello_ || !hello_->iclforge_support) {
+    if (!playing_role(player::kRole) || !iclforge_state_received_) {
         return refuse(Refusal::kNoPlayerState);
     }
     if (!state_ || !state_->available) {
@@ -892,7 +848,7 @@ std::expected<SessionOutput, Refusal> ServerSession::start_burst_stream(const pl
 std::expected<SessionOutput, Refusal> ServerSession::send_burst(std::int64_t timestamp_us, std::uint16_t pc,
                                                                 std::uint16_t pd,
                                                                 std::span<const std::uint8_t> payload) {
-    if (!burst_stream_ || !iclforge_active()) {
+    if (!burst_stream_ || !playing_role(player::kRole)) {
         return refuse(Refusal::kNoStream);
     }
     std::vector<std::uint8_t> message(kBurstChunkHeaderBytes + payload.size());
@@ -924,6 +880,7 @@ std::expected<SessionOutput, Refusal> ServerSession::clear_burst_stream() {
     }
     SessionOutput out;
     const bool ok = seal_json(m::write_stream_clear({.server_transmitted = clock_->now_us(),
+                                                     .from_timestamp = std::nullopt,
                                                      .roles = std::vector<std::string>{std::string(player::kObjectKey)}}),
                               out);
     return sent(std::move(out), ok);
@@ -941,8 +898,7 @@ std::expected<SessionOutput, Refusal> ServerSession::end_burst_stream() {
 }
 
 std::expected<SessionOutput, Refusal> ServerSession::iclforge_command(const player::CommandMessage& command) {
-    if (!iclforge_active() || !iclforge_state_received_ || !state_ || !state_->iclforge || !hello_ ||
-        !hello_->iclforge_support) {
+    if (!role_active(player::kRole) || !iclforge_state_received_ || !state_ || !state_->iclforge) {
         return refuse(Refusal::kNoPlayerState);
     }
     const std::vector<player::Command>& listed = state_->iclforge->supported_commands;
@@ -951,11 +907,11 @@ std::expected<SessionOutput, Refusal> ServerSession::iclforge_command(const play
     }
     m::ServerCommand message;
     message.iclforge = command;
-    const std::string text = m::write_server_command(message, dialect_);
+    const std::string text = m::write_server_command(message);
     if (command.command == player::Command::kSettings) {
         // Settings go out only as the client reads them whole: inside the reader's ranges as
         // written, and inside what its support object admits.
-        const std::optional<player::Settings> read = settings_read_back(text, dialect_);
+        const std::optional<player::Settings> read = settings_read_back(text);
         if (!read || player::check_settings(*read, *hello_->iclforge_support)) {
             return refuse(Refusal::kBadSettings);
         }
@@ -968,28 +924,31 @@ std::expected<SessionOutput, Refusal> ServerSession::iclforge_command(const play
 // --- The other roles ---------------------------------------------------------------------------
 
 std::expected<SessionOutput, Refusal> ServerSession::send_state(const m::ServerState& state) {
-    // An aiosendspin 9.1.1 client fails a pairing attempt on any other message (C25).
-    if (phase_ != Phase::kActive || (dialect_ == Dialect::kAiosendspin911 && attempt_running())) {
+    if (phase_ != Phase::kActive) {
         return refuse(Refusal::kNotReady);
     }
     if ((state.metadata && !role_active(metadata::kRole)) || (state.controller && !role_active(controller::kRole)) ||
         (state.color && !role_active(color::kRole))) {
         return refuse(Refusal::kNoRole);
     }
+    if (!state_) {
+        // Not before the client's first state, by which it has the server's clock.
+        return refuse(Refusal::kNoRole);
+    }
     // A role's first state brings the client up to date before anything is scheduled.
     const std::int64_t now = clock_->now_us();
-    if ((!metadata_sent_ && state.metadata && *state.metadata && (**state.metadata).timestamp > now) ||
-        (!color_sent_ && state.color && *state.color && (**state.color).timestamp > now)) {
+    if ((!metadata_sent_ && state.metadata && state.metadata->timestamp > now) ||
+        (!color_sent_ && state.color && state.color->timestamp > now)) {
         return refuse(Refusal::kScheduled);
     }
     SessionOutput out;
-    const bool ok = seal_json(m::write_server_state(state, dialect_), out);
+    const bool ok = seal_json(m::write_server_state(state), out);
     if (ok) {
         metadata_sent_ = metadata_sent_ || state.metadata.has_value();
         color_sent_ = color_sent_ || state.color.has_value();
         if (state.controller) {
             controller_sent_ = true;
-            controller_state_ = *state.controller;
+            controller_state_ = state.controller;
         }
     }
     return sent(std::move(out), ok);
@@ -1121,7 +1080,7 @@ std::optional<std::size_t> ServerSession::artwork_transfer() const {
 }
 
 std::expected<SessionOutput, Refusal> ServerSession::start_visualizer_stream(const visualizer::StreamStart& start) {
-    if (!role_active(visualizer::kRole) || !visualizer_state_received_ || !state_ || !state_->visualizer ||
+    if (!playing_role(visualizer::kRole) || !visualizer_state_received_ || !state_ || !state_->visualizer ||
         !hello_->visualizer_support) {
         return refuse(Refusal::kNoRole);
     }
@@ -1158,7 +1117,9 @@ std::expected<SessionOutput, Refusal> ServerSession::start_visualizer_stream(con
 }
 
 std::expected<SessionOutput, Refusal> ServerSession::send_visualizer_frame(const visualizer::Frame& frame) {
-    if (!visualizer_stream_ || !role_active(visualizer::kRole) || !hello_->visualizer_support) {
+    // Nothing to show while the group is stopped (roles/visualizer/v1.md).
+    if (!visualizer_stream_ || !playing_role(visualizer::kRole) || !group_ ||
+        group_->playback_state != m::PlaybackState::kPlaying) {
         return refuse(Refusal::kNoStream);
     }
     const visualizer::StreamStart& stream = *visualizer_stream_;
@@ -1202,6 +1163,7 @@ std::expected<SessionOutput, Refusal> ServerSession::clear_visualizer_stream() {
     }
     SessionOutput out;
     const bool ok = seal_json(m::write_stream_clear({.server_transmitted = clock_->now_us(),
+                                                     .from_timestamp = std::nullopt,
                                                      .roles = std::vector<std::string>{"visualizer"}}),
                               out);
     if (ok) {
@@ -1224,25 +1186,26 @@ std::expected<SessionOutput, Refusal> ServerSession::end_visualizer_stream() {
     return sent(std::move(out), ok);
 }
 
-std::expected<SessionOutput, Refusal> ServerSession::source_command(source::Command command) {
-    if (!role_active(source::kRole) || !source_state_received_ || !state_ || !state_->source) {
+std::expected<SessionOutput, Refusal> ServerSession::source_command(const source::CommandMessage& command) {
+    const bool start = command.command == source::Command::kStart;
+    if (!role_active(source::kRole) || !source_state_received_ || (start && !playing_role(source::kRole))) {
         return refuse(Refusal::kNoRole);
     }
-    if (command == source::Command::kStart && !state_->available) {
+    if (start && !state_->available) {
         return refuse(Refusal::kUnavailable);
     }
     m::ServerCommand message;
     message.source = command;
     SessionOutput out;
-    const bool ok = seal_json(m::write_server_command(message, dialect_), out);
-    if (ok) {
-        source_started_ = command == source::Command::kStart;
+    const bool ok = seal_json(m::write_server_command(message), out);
+    if (ok && start) {
+        ++source_starts_;
     }
     return sent(std::move(out), ok);
 }
 
 std::expected<SessionOutput, Refusal> ServerSession::unpair() {
-    if (phase_ != Phase::kReady && phase_ != Phase::kActive) {
+    if (phase_ != Phase::kActive) {
         return refuse(Refusal::kNotReady);
     }
     if (category_ != PskCategory::kLongTerm) {
@@ -1296,6 +1259,17 @@ std::expected<SessionOutput, Refusal> ServerSession::begin_rehandshake(const han
         return refuse(Refusal::kCrypto);
     }
     SessionOutput out;
+    if (!activated_) {
+        // Nothing but server/activate may come first (messaging.md, Communication).
+        if (!seal_json(m::write_activate({.activities = {}, .active_roles = std::vector<std::string>{}, .pairing = {}}),
+                       out)) {
+            return refuse(Refusal::kCrypto);
+        }
+        activated_ = true;
+    }
+    if (choice.category != PskCategory::kLongTerm && !end_streams({}, false, out)) {
+        return refuse(Refusal::kCrypto);
+    }
     for (const std::string& reply : step.replies) {
         if (!seal_json(reply, out)) {
             return refuse(Refusal::kCrypto);

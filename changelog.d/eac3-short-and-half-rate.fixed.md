@@ -1,0 +1,1 @@
+**Lengths and rates are right for short and half-rate E-AC-3 frames.** `forge qc` and the quality check, object view and stream player in the Forge window counted 1536 samples for each frame, so a stream of one-block frames read as six times its length. `forge spdif` and the "play to receiver" paths took a 22.05 or 16 kHz stream for 24 kHz and ran the IEC 61937 carrier too fast.

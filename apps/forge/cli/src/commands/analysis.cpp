@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <fmt/base.h>
 #include <fmt/format.h>
 #include <fstream>
@@ -17,6 +18,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -33,6 +35,7 @@
 #include "iclforge/ac3/meta/drc.hpp"
 #include "iclforge/ac3/meta/loudness.hpp"
 #include "iclforge/ac3/meta/qc.hpp"
+#include "iclforge/ac3/version.hpp"
 #include "iclforge/ac4/core/toc.hpp"
 #include "iclforge/ac4/decoder/frame.hpp"
 #include "iclforge/ac4/decoder/presentation.hpp"
@@ -285,6 +288,7 @@ std::optional<QcResult> measure_qc_eac3_bed(std::span<const std::byte> stream, i
 
     bool have_first = false;
     bool dual_mono = false;
+    std::size_t samples = 0;
     std::optional<iclforge::ac3::meta::LoudnessMeter> meter;
     std::optional<iclforge::ac3::meta::LoudnessMeter> meter_ch1;
     std::optional<iclforge::ac3::meta::LoudnessMeter> meter_ch2;
@@ -339,6 +343,8 @@ std::optional<QcResult> measure_qc_eac3_bed(std::span<const std::byte> stream, i
             }
         }
         ++result.unit_count;
+        // §E2.3.1.4: a frame codes 1, 2, 3 or 6 blocks, so its length is its own.
+        samples += sub.channels.front().size();
         if (dual_mono) {
             const std::array<std::span<const float>, 1> ch1{sub.channels[0]};
             const std::array<std::span<const float>, 1> ch2{sub.channels[1]};
@@ -403,9 +409,7 @@ std::optional<QcResult> measure_qc_eac3_bed(std::span<const std::byte> stream, i
         // NOLINTNEXTLINE(bugprone-unchecked-optional-access)
         result.programmes[0].true_peak_dbtp = meter->true_peak_dbtp();
     }
-    result.seconds = static_cast<double>(result.unit_count) *
-                     static_cast<double>(iclforge::ac3::kSamplesPerFrame) /
-                     static_cast<double>(result.sample_rate_hz);
+    result.seconds = static_cast<double>(samples) / static_cast<double>(result.sample_rate_hz);
     return result;
 }
 
@@ -451,6 +455,7 @@ std::optional<QcResult> measure_qc_eac3_rendered(std::span<const std::byte> stre
     result.rendered = true;
 
     bool have_first = false;
+    std::size_t samples = 0;
     std::optional<iclforge::ac3::meta::LoudnessMeter> meter;
 
     for (const auto& unit : *units) {
@@ -497,6 +502,7 @@ std::optional<QcResult> measure_qc_eac3_rendered(std::span<const std::byte> stre
                 QcProgrammeResult{.dialnorm = out.dialnorm, .compr = out.compr});
         }
         ++result.unit_count;
+        samples += out.channels.front().size();
         std::vector<std::span<const float>> views;
         views.reserve(out.channels.size());
         for (const auto& channel : out.channels) {
@@ -528,9 +534,7 @@ std::optional<QcResult> measure_qc_eac3_rendered(std::span<const std::byte> stre
     result.programmes[0].lra_lu = meter->loudness_range();
     // NOLINTNEXTLINE(bugprone-unchecked-optional-access)
     result.programmes[0].true_peak_dbtp = meter->true_peak_dbtp();
-    result.seconds = static_cast<double>(result.unit_count) *
-                     static_cast<double>(iclforge::ac3::kSamplesPerFrame) /
-                     static_cast<double>(result.sample_rate_hz);
+    result.seconds = static_cast<double>(samples) / static_cast<double>(result.sample_rate_hz);
     return result;
 }
 
@@ -985,6 +989,32 @@ bool report_qc_programme(const QcProgrammeResult& p, const std::optional<std::st
     return report_qc_gates(heading, p.integrated_lkfs, p.true_peak_dbtp, preset_arg);
 }
 
+// One programme's measurement as the report file holds it (qc_report.hpp).
+iclforge::apps::QcReportProgramme reported_figures(const QcProgrammeResult& p,
+                                                   std::string_view method) {
+    iclforge::apps::QcReportProgramme out{.label = std::string{p.label},
+                                          .method = std::string{method},
+                                          .integrated_lkfs = p.integrated_lkfs,
+                                          .loudness_range_lu = p.lra_lu,
+                                          .true_peak_dbtp = p.true_peak_dbtp,
+                                          .stated_lkfs = p.stated_lkfs};
+    if (p.ac4) {
+        out.dialnorm_lkfs = p.dialnorm_db;
+    } else {
+        out.dialnorm_lkfs = -static_cast<double>(p.dialnorm);
+        if (p.compr.has_value()) {
+            out.compr_db = iclforge::ac3::meta::to_db(iclforge::ac3::meta::compr_gain(*p.compr));
+        }
+    }
+    if (p.integrated_lkfs.has_value() && out.dialnorm_lkfs.has_value()) {
+        out.derived_dialnorm_lkfs =
+            p.ac4
+                ? ac4_dialnorm_from_lkfs(*p.integrated_lkfs)
+                : -static_cast<double>(iclforge::ac3::meta::dialnorm_from_lkfs(*p.integrated_lkfs));
+    }
+    return out;
+}
+
 // E-AC-3's own level report. The rendered layout is a chanmap rather than an
 // acmod, so it cannot go through LevelMeter's Table 5.8 naming; the figures
 // still come from iclforge::ac3::analysis, so a level reads the same here as anywhere.
@@ -1113,8 +1143,10 @@ bool wrap_eac3_units(std::span<const std::span<const std::byte>> units, std::uin
     if (units.empty()) {
         return false;
     }
-    const auto byte4 = std::to_integer<std::uint32_t>(units[0][4]);
-    rate_out = sample_rate_hz(static_cast<iclforge::ac3::SampleRate>(byte4 >> 6));
+    rate_out = iclforge::apps::unit_sample_rate_hz(units.front());
+    if (rate_out == 0) {
+        return false;
+    }
 
     iclforge::containers::iec61937::Eac3BurstPacker packer;
     for (const auto& unit : units) {
@@ -1196,6 +1228,52 @@ bool report_qc_gates(const std::string& heading, std::optional<double> integrate
     return all_pass;
 }
 
+int write_qc_reports(iclforge::apps::QcReport& report, std::string_view in_path,
+                     const Options& meta) {
+    if (meta.qc_reports.empty()) {
+        return kExitOk;
+    }
+    if (meta.qc_preset == "all") {
+        report.presets.assign(iclforge::ac3::meta::kQcPresetIds.begin(),
+                              iclforge::ac3::meta::kQcPresetIds.end());
+    } else if (meta.qc_preset.has_value()) {
+        iclforge::ac3::meta::QcPresetId id{};
+        if (iclforge::ac3::meta::parse_qc_preset(*meta.qc_preset, id)) {
+            report.presets.push_back(id);
+        }
+    }
+    report.tool = fmt::format("forge {}", iclforge::ac3::version_full);
+    if (!iclforge::apps::describe_qc_source(report, std::filesystem::path{std::string{in_path}})) {
+        fmt::println(stderr, "error: cannot read {} again for the report", in_path);
+        return kExitInput;
+    }
+    for (const std::string& path : meta.qc_reports) {
+        std::error_code ec;
+        if (std::filesystem::equivalent(std::filesystem::path{path},
+                                        std::filesystem::path{std::string{in_path}}, ec)) {
+            fmt::println(stderr, "error: report={} is the file being measured", path);
+            return kExitUsage;
+        }
+        // parse_options() has refused a name that says no format.
+        const auto format = iclforge::apps::qc_report_format(path);
+        const std::string text = iclforge::apps::render_qc_report(
+            report, format.value_or(iclforge::apps::QcReportFormat::kJson));
+        EncodedStreamSink sink;
+        if (!sink.open(path, meta.keep_partial)) {
+            return kExitOutput;
+        }
+        if (!sink.push(std::as_bytes(std::span<const char>{text}))) {
+            sink.abort();
+            return kExitOutput;
+        }
+        if (!sink.close()) {
+            return kExitOutput;
+        }
+        status_println(stdout, "report -> {}", path);
+    }
+    return kExitOk;
+}
+
 std::optional<StreamLoudness> measure_stream_loudness(std::span<const std::byte> stream) {
     const auto bsid = iclforge::ac3::stream_bsid(stream);
     if (!bsid.has_value()) {
@@ -1206,7 +1284,7 @@ std::optional<StreamLoudness> measure_stream_loudness(std::span<const std::byte>
     // this measured before that option existed) runs, which is the point: a
     // stream's loudness must not depend on which command asked.
     std::optional<QcResult> result;
-    if (*bsid > 8) {
+    if (iclforge::apps::reads_as_access_units(stream)) {
         // §E2.3.1.2: measures the first programme the stream carries, the
         // same default `run_qc`'s own want_programme=std::nullopt case picks
         // via choose_programme - a caller of this function has no programme
@@ -1298,7 +1376,7 @@ int run_qc(std::string_view in_path, const Options& meta) {
     } else if (const auto bsid = iclforge::ac3::stream_bsid(stream); !bsid.has_value()) {
         fmt::println(stderr, "error: {} is too short to hold a syncframe", in_path);
         return kExitInput;
-    } else if (*bsid > 8) {
+    } else if (iclforge::apps::reads_as_access_units(stream)) {
         // §E2.3.1.2: one programme is measured - see measure_qc_eac3_bed's own
         // ingest() for why folding two into one meter reports a loudness
         // neither of them has.
@@ -1341,26 +1419,40 @@ int run_qc(std::string_view in_path, const Options& meta) {
     // Which algorithm the figures below came out of. Two different BS.1770
     // algorithms over the same stream are both correct and need not agree, so
     // a loudness figure that does not say which one produced it is ambiguous.
-    fmt::println("  layout={}  ({})", result->rendered ? "rendered" : "bed",
-                 result->rendered ? "BS.1770-5 Annex 3, weighted by channel position"
-                                  : "BS.1770 Annex 1, Table 3 weights over the Table 5.8 bed");
+    const std::string_view method = result->rendered
+                                        ? "BS.1770-5 Annex 3, weighted by channel position"
+                                        : "BS.1770 Annex 1, Table 3 weights over the Table 5.8 bed";
+    fmt::println("  layout={}  ({})", result->rendered ? "rendered" : "bed", method);
+    iclforge::apps::QcReport report{.codec = std::string{result->codec_label},
+                                    .layout = result->layout_label,
+                                    .sample_rate_hz = result->sample_rate_hz,
+                                    .units = result->unit_count,
+                                    .unit_label = std::string{result->unit_label},
+                                    .seconds = result->seconds};
     if (result->bed_hid_dependents) {
         fmt::println("  note: this stream carries dependent substreams whose channels "
                      "(height, wide, rear)");
         fmt::println("        are NOT in the figures above - layout=rendered measures them "
                      "as well");
+        report.notes.emplace_back(
+            "This stream carries dependent substreams whose channels (height, wide, rear) are not "
+            "in these figures. layout=rendered measures them as well.");
     }
     if (result->bed_hid_pair) {
         fmt::println(
             "  note: this presentation is 7.X, whose last pair is NOT in the figures "
             "above -");
         fmt::println("        layout=rendered measures it as well");
+        report.notes.emplace_back(
+            "This presentation is 7.X, whose last pair is not in these figures. layout=rendered "
+            "measures it as well.");
     }
     bool all_pass = true;
     for (const auto& programme : result->programmes) {
         if (!report_qc_programme(programme, preset_arg)) {
             all_pass = false;
         }
+        report.programmes.push_back(reported_figures(programme, method));
     }
     if (object_result) {
         // object_result is only ever set a few lines up in the `if
@@ -1375,6 +1467,14 @@ int run_qc(std::string_view in_path, const Options& meta) {
         if (!report_qc_programme(*object_result, preset_arg)) {
             all_pass = false;
         }
+        report.programmes.push_back(reported_figures(
+            *object_result,
+            fmt::format("BS.1770-5 Annex 4, dynamic objects rendered to {} by their OAMD position, "
+                        "then Annex 3",
+                        objects_layout_label)));
+    }
+    if (const int written = write_qc_reports(report, in_path, meta); written != kExitOk) {
+        return written;
     }
     return all_pass ? kExitOk : kExitQcGate;
 }
@@ -1456,9 +1556,8 @@ int run_levels(std::string_view in_path, const Options& meta) {
 
     if (syncword) {
         // E-AC-3 has its own decoder here now, so this is no longer a wall to
-        // turn a wider syntax away at - bsid only decides which reader runs.
-        const auto bsid = iclforge::ac3::stream_bsid(bytes);
-        if (bsid.has_value() && *bsid > 8) {
+        // turn a wider syntax away at - the syntax only decides which reader runs.
+        if (iclforge::apps::reads_as_access_units(bytes)) {
             return run_levels_eac3(bytes, in_path, want_programme);
         }
         const auto frames = iclforge::ac3::split_frames(bytes);
@@ -1591,12 +1690,13 @@ int run_loudness(std::string_view in_path, const Options& meta) {
     }
     if (bytes.size() >= 6 && std::to_integer<int>(bytes[0]) == 0x0B &&
         std::to_integer<int>(bytes[1]) == 0x77) {
-        const auto bsid = iclforge::ac3::stream_bsid(bytes);
         const auto measured = measure_stream_loudness(bytes);
-        if (!bsid.has_value() || !measured.has_value()) {
+        if (!measured.has_value()) {
             return kExitInput;
         }
-        fmt::println("{}: {}", in_path, *bsid > 8 ? "E-AC-3, the first programme" : "AC-3");
+        fmt::println(
+            "{}: {}", in_path,
+            iclforge::apps::reads_as_access_units(bytes) ? "E-AC-3, the first programme" : "AC-3");
         if (!measured->integrated_lkfs.has_value()) {
             fmt::println("no audio above the -70 LKFS absolute gate: loudness undefined");
             return kExitRuntime;
@@ -1754,7 +1854,9 @@ int run_spdif(std::string_view in_path, std::string_view out_path, const Options
         fmt::println(stderr, "error: {} is too short to hold a syncframe", in_path);
         return kExitInput;
     }
-    const bool eac3 = *bsid > 8;
+    // An AC-3 core with E-AC-3 dependents (§E2.3.1.2) goes to a receiver whole, an
+    // access unit to an E-AC-3 burst: its dependents are no AC-3 frames to wrap.
+    const bool eac3 = iclforge::apps::reads_as_access_units(stream);
     warn_karaoke_not_applied(meta, "spdif",
                              "it wraps the coded stream in IEC 61937 bursts without decoding it");
 

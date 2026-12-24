@@ -1660,3 +1660,12 @@ exactly where the Reference Player puts them (only that every stream seen is ins
 declared rate is the smallest that satisfies (1) (an authoring question, not a gate), and what a stream does to a player whose lead is out of the law. Tests:
 `probe json=1` of every fixture is its golden document (the `rate_model` member), `qc` of a stream written over its rate exits 6, and the cases `[gui][truehd][rate]` of
 `apps/forge/gui/tests/test_truehd_rate_model.cpp` hold each of the four, with a mutation for each.
+
+**102. A substream with no channel of its own, and a mono presentation (TH spec §7.4).** The library refused a restart header whose `min_chan` is above
+`max_chan` or whose `max_chan` is above `max_matrix_chan`. FFmpeg's FATE sample `truehd/ticket-1726-monocut.thd` is a mono stream of two substreams:
+substream 0 (sync 0x31EA) codes two channels, and substream 1 (sync 0x31EB) has `min_chan` 2, `max_chan` 1 and `max_matrix_chan` 0. **Reading:** `min_chan`
+equal to `max_chan + 1` says that the substream codes no channel; its matrices make its presentation (one channel here) from the channels of the substreams
+before it, and the limit of `max_chan` to `max_matrix_chan` holds only for a substream that codes a channel. Every other range that runs backwards is still
+refused. Evidence: with this reading all 805 access units of the sample decode, the 12 lossless checks pass, and the 32,200 samples are those of FFmpeg
+9.1's decode, bit for bit; `tools/references/truehd_syntax.py`, which does not check the range, gives the same samples. Tests: `test_syntax.cpp` and
+`test_decoder.cpp` build such a header and such a stream.

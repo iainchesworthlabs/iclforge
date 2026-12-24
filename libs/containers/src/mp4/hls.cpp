@@ -1,7 +1,6 @@
 #include "iclforge/containers/mp4/hls.hpp"
 
 #include <algorithm>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <fmt/format.h>
@@ -16,9 +15,10 @@ namespace iclforge::containers::mp4 {
 
 namespace {
 
-using manifest_detail::estimate_bandwidth_bps;
+using manifest_detail::peak_bandwidth_bps;
 using manifest_detail::segment_infos;
 using manifest_detail::segment_seconds;
+using manifest_detail::target_duration_seconds;
 
 // Substitutes the FIRST "{}" in `pattern` with `number` - HlsOptions'
 // documented placeholder convention. A pattern without one is returned
@@ -49,20 +49,12 @@ std::string build_hls_media_playlist(const AudioTrack& track,
                                      std::span<const SegmentInfo> segments,
                                      const HlsOptions& options) {
     const std::uint32_t timescale = timescale_of(track);
-    double max_seconds = 0.0;
-    for (const auto& segment : segments) {
-        max_seconds = std::max(max_seconds, segment_seconds(segment, timescale));
-    }
-    // RFC 8216 §4.3.3.1: an integer number of seconds, "MUST be less than
-    // or equal to the target duration" for every segment - rounding UP
-    // (rather than to nearest) is what keeps that true when a segment's
-    // exact duration is not itself an integer.
-    const auto target_duration = static_cast<std::uint64_t>(std::ceil(max_seconds));
 
     std::string out;
     out += "#EXTM3U\n";
     out += fmt::format("#EXT-X-VERSION:{}\n", options.version);
-    out += fmt::format("#EXT-X-TARGETDURATION:{}\n", target_duration);
+    out += fmt::format("#EXT-X-TARGETDURATION:{}\n",
+                       target_duration_seconds(segments, timescale));
     if (!segments.empty()) {
         out += fmt::format("#EXT-X-MEDIA-SEQUENCE:{}\n", segments.front().sequence_number);
     }
@@ -106,7 +98,7 @@ std::string build_hls_master_playlist(std::span<const HlsRendition> renditions,
     std::uint64_t bandwidth = 0;
     for (const auto& rendition : renditions) {
         bandwidth = std::max(
-            bandwidth, estimate_bandwidth_bps(rendition.segments, timescale_of(rendition.track)));
+            bandwidth, peak_bandwidth_bps(rendition.segments, timescale_of(rendition.track)));
     }
 
     std::string out;

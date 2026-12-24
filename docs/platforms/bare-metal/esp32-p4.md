@@ -1,148 +1,77 @@
 # ESP32-P4
 
-The minimum-footprint decoder on an Espressif ESP32-P4: a dual-core RISC-V (RV32IMAFC) with a
-single-precision FPU, 768 KB of L2MEM, and no radio of its own. It decodes in the float tier, as
-the [ESP32-S3](esp32-s3.md) does, from the same `firmware/esp-idf/iclforge/` component, whose manifest
-lists `esp32p4` beside `esp32s3`, `esp32c3` and `esp32c6`.
+The ESP32-P4 has two RISC-V cores (RV32IMAFC) with a single-precision FPU, 768 KB of L2MEM, and no radio. It uses the float tier of the decoder, from the same component as the [ESP32-S3](esp32-s3.md), `firmware/esp-idf/iclforge/`. It is the fastest module in the family of Hearth sinks ([ESP32-C3](esp32-c3.md#why-not-the-esp32-p4) compares the modules).
 
-It is the "best" tier of the shared C6/S3/P4 sink family:
-closed 2026-09-08 as a replacement for the S3 Wi-Fi Sendspin sink (no on-die radio, the S3 probe
-already real-time), reopened 2026-09-21 as a complementary module once a board existed to measure
-it on. This page is the probe and a board timing table, with no network —
-and, in its [AC-4](#ac-4) section, what `hearth_sink` measured on the same board with Wi-Fi up.
+This page has two groups of measurements:
 
-Every figure on this page outside its [AC-4](#ac-4) section was measured on a board on 2026-09-23, with no network.
+- The AC-3 and E-AC-3 probe, with no network, on 2026-09-23.
+- `hearth_sink` with Wi-Fi, from 2026-09-29 to 2026-10-13: [AC-4](#ac-4), [AC-3 and E-AC-3 in the Hearth player](#ac-3-and-e-ac-3-in-the-hearth-player) and [AC-4 from a server](#ac-4-from-a-server).
+
+Unless a section says different, the board has chip revision v1.3 at 360 MHz. In the tables, "x real time" is the decode time divided by the length of the audio. A figure below 1 is real time.
 
 ## Status
 
 | | |
 |---|---|
-| Decode | Correct: all fourteen fixtures, every channel's level within the probe's tolerance, and every float-tier PCM hash matching the values the probe pins for this build. Also all eleven stream-set `714-*` files (a scratch probe copy, not committed — see [Stream set](#stream-set)), levels to the digit against `streams.json`'s own reference |
-| Real time, no network | **Every fixture and every stream-set file**, from 0.027x (`ac3_mono`) to 0.448x (`eac3_714_fold`, 7.1.4 folded to Lo/Ro) among the fixtures, up to 0.700x (`714-ecpl`) among the stream set — comfortably inside a 32 ms frame even at this chip's 360 MHz ceiling, not the part's 400 MHz datasheet maximum (see [The chip revision](#the-chip-revision-and-what-it-blocks)) |
-| Memory | 514,820 bytes free at boot, largest block 385,024; peak heap across every fixture 195,025 (`eac3_atmos_render`), leaving well over half the free total unused at the worst point measured |
-| AC-4 decode | Behind `CONFIG_ICLFORGE_AC4`, off by default. Twenty plays of DEE's streams (2.0, 5.1 and 5.1.4; SIMPLE, A-SPX, A-CPL and S-CPL; the converter's four frame rates) run from an HTTP source with the network up, and the probe's six fixtures decode to its pinned `float` PCM hashes exactly. The board's hash equals the host's (GCC 16, Clang 22 and MSVC) on all twenty plays and on all six core-decoding plays, and the Cortex-M3 leg's on the 24-frame cut of each, since D14a4 took the `float` calls whose last bit differs between C libraries out of libm, see [AC-4](#ac-4) |
-| AC-4 real time | Since D14g (the firmware in PSRAM and a second core, [The firmware in PSRAM and the second core](#the-firmware-in-psram-and-the-second-core)): 2.0 streams in SIMPLE mode take 0.15 of a frame, in A-SPX mode 0.21 and, through the converter, 0.31 to 0.38 at 23.976, 24, 25 and 29.97 fps; 5.1 to its own layout 0.42 in SIMPLE mode, 0.53 in A-SPX mode, 0.58 with A-CPL mode 2 and 0.63 with A-CPL mode 3 (0.40, 0.50, 0.53 and 0.59 folded to 2.0; D14h's single precision A-CPL interpolation took the last two from 0.55 and 0.69, [A-CPL's interpolation in single precision](#a-cpls-interpolation-in-single-precision)); and 5.1.4 in full decoding 1.01 to 1.21 (0.85 to 1.04 folded; D14i's next-frame syntax on the second core took it to 0.94 to 1.15, [The next frame's syntax on the second core](#the-next-frames-syntax-on-the-second-core)), which does not keep up yet. Before D14g, with D14e's figures: 2.0 streams in SIMPLE mode (0.28 of a frame), in A-SPX mode (0.37) and, through the converter, at 24 fps (0.51), 25 fps (0.53), 23.976 fps (0.68) and 29.97 fps (0.68), played to a 2.0 layout; and, since D14e, 5.1 to its own layout in SIMPLE mode (0.64), in A-SPX mode (0.83) and in A-SPX mode with A-CPL mode 2 (0.90), which folded to 2.0 take 0.60, 0.77 and 0.82. A-CPL mode 3 takes 1.13 at 5.1 (1.06 folded to 2.0), 5.1.4 in full decoding 1.55 to 1.89 (1.32 to 1.63 folded) and in core decoding 1.23 to 1.57 (1.04 to 1.38 folded). D14e took a 5.1 frame from 1.17, 1.52, 1.94 and 3.86 times its duration (SIMPLE, A-SPX, A-SPX with A-CPL mode 2 and 3) to those, with the decoder's transforms, A-CPL and output in fewer passes, the compiler's settings and the flash read in quad mode ([What D14e changed](#what-d14e-changed)). Before it D14a6 had taken the low-power SRAM out of the heap, D14a's third part had made a frame 1.1 to 2.5 times faster, D14a4's `float` converter and D14a5's tables had made the converter's streams run. AC-3 and E-AC-3 5.1 through the same image each take 0.18 (0.16 since D14g), and E-AC-3 7.1.4 0.36 (0.35) |
-| AC-4 memory | A peak heap of 0.58 MB at 2.0 to 2.2 MB at 5.1.4, with internal RAM used up under ESP-IDF's default allocation policy (1 to 8 KB free at its least, of the 344 to 350 KB of main RAM a play starts with; the low-power SRAM has not been in the heap since D14a6). The decode task uses 19 to 30 KB of a 64 KB stack (30 KB in A-CPL mode 3), from 20 to 24 KB at D14a6 and 49 to 50 KB before D14a's third part |
-| Encode | Not measured. Both encoders are floating-point; nothing here rules it out |
-| QEMU | Not emulated, see [QEMU](#qemu) |
-| CI | The component pack builds for `esp32p4` from its archive, with the AC-4 decoder too (`pack_esp_component.py --with-ac4 --verify --verify-targets esp32p4`); `.github/workflows/_build.yml` builds this probe target (decoder direction) and `hearth_sink` for the part, with and without AC-4, and runs nothing, the same gap the ESP32-C6 leg has. These are in the `esp` lane of `ci.yml`, which runs after a merge to main that changes the ESP32 trees or a tree its component ships (the [lane table](../../ci-lanes.md#lane-table) lists them), and nightly ([CI for many agents](../../ci-agentic.md#the-tiers)) |
+| AC-3 and E-AC-3 decode | Correct: all fourteen fixtures, with the correct level in each channel and the correct PCM hashes. The eleven `714-*` files of the [stream set](#stream-set) are also correct |
+| AC-3 and E-AC-3 real time | **Each fixture and each stream-set file.** The fixtures take 0.027 to 0.448, and the stream set takes a maximum of 0.700 |
+| Memory of the probe | 514,820 bytes free at boot, largest block 385,024. The highest peak is 195,025 (`eac3_atmos_render`) |
+| AC-4 decode | An option, `CONFIG_ICLFORGE_AC4`. It is off in the component, and on in the two release profiles. The PCM is identical to the PCM of the host for all twenty test plays and all six core-decoding plays |
+| AC-4 real time | 2.0 takes 0.15 to 0.38, and 5.1 takes 0.39 to 0.62. 5.1.4 takes 0.94 to 1.15, so only the S-CPL mode is in real time ([What it decodes in real time](#what-it-decodes-in-real-time)) |
+| AC-4 memory | The peak heap is 0.58 MB for 2.0 and 2.2 MB for 5.1.4. The decoder fills the internal RAM: 1 to 8 KB stay free at the lowest |
+| TrueHD | `firmware/truehd-probe` measured 0.13 for 2.0 and 0.32 for 5.1 at 24 bits and 48 kHz, on one core with no network. No published image has the decoder. There is no recorded play through the sink on this part |
+| Encode | Not measured. The two encoders use floating point |
+| QEMU | Does not emulate this part ([QEMU](#qemu)) |
+| CI | Builds this probe, the component with AC-4 (`pack_esp_component.py --with-ac4 --verify --verify-targets esp32p4`) and `hearth_sink` for the two chip revisions. It runs none of them. The jobs are in the `esp` lane of `ci.yml`. They run each night, and after a merge that changes the ESP32 code ([lane table](../../ci-lanes.md#lane-table), [CI for many agents](../../ci-agentic.md#the-tiers)) |
 
 ## The board
 
-A DFRobot FireBeetle 2 ESP32-P4 (the compact AI-vision SKU: two MIPI FPC connectors for camera
-and display, GPIO headers along both edges, no separate UART bridge chip). It carries:
+The board is a DFRobot FireBeetle 2 ESP32-P4, with these parts:
 
-- The ESP32-P4 itself, chip revision v1.3, efuse block revision v0.3 — pre-production silicon,
-  not the v3.x this part's mass-production runs ship as (see below).
-- An ESP32-C6-MINI-1 module wired to the P4 over SDIO (`GPIO14`-`GPIO19`) for Wi-Fi 6 and
-  Bluetooth LE, per DFRobot's documentation. This probe does not touch it. `hearth_sink` does: it
-  reaches Wi-Fi through `esp_hosted` over that link ([the example's
-  README](https://github.com/iainchesworthlabs/iclforge/blob/main/firmware/hearth-sink/README.md#on-the-esp32-p4)),
-  and the [AC-4](#ac-4) figures were measured that way.
-- **Two USB-C connectors**, wired to two different on-die USB peripherals, not one connector
-  shared between them: one silkscreened "USB 2.0 OTG", reaching the part's native high-speed
-  USB-OTG controller (`SOC_USB_OTG_SUPPORTED`; the ROM's download mode answers here — esptool
-  reports "USB mode: USB-OTG" connecting to it); the other reaching
-  `SOC_USB_SERIAL_JTAG_SUPPORTED`, the lightweight controller the S3/C3/C6 boards use for their
-  console, confirmed by a new composite device (`VID_303A`, `PID_1001`, the same PID those boards
-  present) enumerating there the moment the chip boots an application, independent of whether the
-  OTG connector is plugged in at all. Building against this board needs both connected: the OTG
-  one to flash, the other to read anything back.
-- 16 MB of flash (confirmed at boot: `SPI Flash Size: 16MB`; a Winbond part, which `hearth_sink` reads in QIO mode at 80 MHz since D14e, see [Flash mode](#flash-mode)) and 32 MB of PSRAM, per DFRobot's
-  listing. PSRAM is not used by this profile — see [ESP32-S3 → Building](esp32-s3.md) for why a
-  minimum-footprint probe leaves it off even when the board has it. The AC-4 decoder uses it
-  ([AC-4](#ac-4)).
+- **The ESP32-P4**, chip revision v1.3. New parts have v3.x ([The chip revision](#the-chip-revision-and-what-it-blocks)).
+- **An ESP32-C6-MINI-1** for Wi-Fi 6 and Bluetooth LE. It connects to the P4 through SDIO (`GPIO14` to `GPIO19`). The probe does not use it. `hearth_sink` uses it through `esp_hosted` ([README](https://github.com/iainchesworthlabs/iclforge/blob/main/firmware/hearth-sink/README.md#on-the-esp32-p4)).
+- **Two USB-C connectors**, for two different USB units of the chip. The connector with the label "USB 2.0 OTG" is for the download mode of the ROM. The other connector is the console (`VID_303A`, `PID_1001`). You must connect the two: one to flash, and one to read the output.
+- **16 MB of flash and 32 MB of PSRAM.** The probe does not use the PSRAM. The AC-4 decoder does.
 
 ## The chip revision, and what it blocks
 
-This is the finding that cost the most time, and the one most worth reading before touching this
-part on this kind of board.
-
-**ESP-IDF v6.1 defaults to ESP32-P4 chip revision v3.1 and above.** Its own Kconfig says why
-(`components/esp_hw_support/port/esp32p4/Kconfig.hw_support`): revisions below v3.0 and v3.0-and-above
-"have huge hardware difference... not compatible with 0.x and 1.x." This is not an errata floor
-that a workaround papers over — it is IDF's own statement that these are two hardware generations
-under one part number, and a default build's bootloader refuses outright to start on this board's
-v1.3 silicon:
+ESP-IDF v6.1 builds for ESP32-P4 chip revision v3.1 and later by default. The revisions before v3.0 are different hardware, and are not compatible (`components/esp_hw_support/port/esp32p4/Kconfig.hw_support`). On a v1.3 chip, the bootloader refuses to start:
 
 ```
 ERROR: A fatal error occurred: 'bootloader.bin' requires chip revision in range
 [v3.1 - v3.99] (this chip is revision v1.3). Use the force argument to flash anyway.
 ```
 
-The costly part was not the error — it was that `idf.py flash` never showed it. Its `ninja flash`
-target passes esptool `--skip-flashed` by default, and against this board that produced a
-`write-flash` step with **no write-progress output at all**, an exit code of 0 up to the point
-its own post-flash hard-reset touch failed for an unrelated reason (see
-[Reading the console](#reading-the-console)), and whatever had been in flash before — blank,
-factory, or an earlier build — left running. The probe looked silent rather than never written,
-which is a harder failure to diagnose than an error is. It surfaced only by flashing with esptool
-directly, dropping `--skip-flashed`, which forces the real write-flash path and its checks to run.
+**`idf.py flash` can hide this error.** It uses the `--skip-flashed` option of esptool. On this board, it then wrote nothing, showed no progress, and did not report the cause. The board continued to run its old program. To see the error, flash with esptool directly, without `--skip-flashed`.
 
-The fix is the Kconfig path IDF already has for this, not a forced flash:
+To build for v1.x, set these keys. Do not force the flash:
 
 ```
 CONFIG_ESP32P4_SELECTS_REV_LESS_V3=y
 CONFIG_ESP32P4_REV_MIN_100=y
 ```
 
-(`components/esp_system/port/soc/esp32p4/Kconfig.cpu`'s own default confirms the pairing: once
-`ESP32P4_SELECTS_REV_LESS_V3` is set, `ESP_DEFAULT_CPU_FREQ_MHZ_360` becomes the *default* CPU
-frequency choice, not merely an option — see below.)
+**v1.x has a maximum of 360 MHz.** With 400 MHz, `esp_clk_init` stops with `assert failed: esp_clk_init clk.c:105 (res)`, and the chip starts again and again. ESP-IDF selects `CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_360` when you set `ESP32P4_SELECTS_REV_LESS_V3`.
 
-**400 MHz is the other half of the same split, not a separate bug.** It is v3.x silicon's
-maximum, reached from a 360 MHz base by a CPLL calibration IDF runs at startup
-(`components/esp_hw_support/port/esp32p4/rtc_clk.c`). Asking for it on this board's v1.3 chip
-does not fail cleanly: `esp_clk_init` hits `assert failed: esp_clk_init clk.c:105 (res)`
-immediately after `cpu_start: Multicore app`, and the chip reboots into the same assertion in a
-loop of about 160 ms a cycle, never reaching `app_main`. 187 such cycles were counted in one
-30-second console capture before the clock setting was found and corrected. 360 MHz
-(`CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_360`) is this chip revision's ceiling, and every figure on this
-page is measured there — DFRobot's own listing for this board says "360MHz" for the same reason.
-
-**On a v3.x chip** the same firmware family has its own image (`hearth-sink-esp32p4-rev3`, built with
-`sdkconfig.p4-rev3` after `sdkconfig.p4`): revisions v3.1 to v3.99, 400 MHz, PSRAM at 200 MHz by
-ESP-IDF's default, and the I2S controller's 160 MHz PLL as its clock source, which is what the
-sixteen-slot TDM frame needs. Every figure on this page is the v1.3 board's; **none has been
-measured on a v3.x chip**, and the decoders scale with the clock almost exactly, so these are a
-floor. The image carries the lyric screen for a 7-inch panel
-([An ESP32-P4 sink](../../hearth/sink-esp32-p4.md)).
+**A v3.x chip** has its own image, `hearth-sink-esp32p4-rev3`. It uses `sdkconfig.p4-rev3` after `sdkconfig.p4`. This sets revisions v3.1 to v3.99, 400 MHz, and PSRAM at 200 MHz. The clock of the I2S controller is the 160 MHz PLL. The TDM frame of sixteen slots needs that clock. [An ESP32-P4 sink](../../hearth/sink-esp32-p4.md#on-the-v3x-kit) has the measurements of a v3.2 chip, and [the board tests](board-bench.md#real-time-figures) have its baseline.
 
 ## Reading the console
 
-This board has no USB-UART bridge chip, so "attach a terminal" is not the formality it is on the
-other three boards' pages. Two things about it cost real time:
+**Use the second connector.** The OTG connector is only for the download mode of the ROM. The console is on the other connector, with `CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y` ([Building](#building)). The chip does not have the `CONFIG_ESP_CONSOLE_USB_CDC` option of the S2 and the S3.
 
-**Which connector.** The OTG connector answers only the ROM's download-mode protocol; the
-console is on the *other* one, once `CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y` is set (see
-[Building](#building)) — `CONFIG_ESP_CONSOLE_USB_CDC`, the option the S2 and S3 use for a ROM CDC
-console over their OTG-style peripheral, is not offered here at all: it depends on
-`SOC_USB_OTG_CONSOLE_SUPPORTED`, which this part's `soc_caps.h` does not define.
+**Use `idf.py monitor`**, or a different tool that toggles DTR and RTS when it connects. A plain serial connection with `pyserial` received nothing in about eight tests. The cause is not known.
 
-**How to open it.** A bare `pyserial` open of that connector's COM port — however precisely timed
-against a separate, deliberately triggered reset (esptool's own `--after hard-reset`, watched and
-reopened within about a second of it dropping) — caught nothing, across roughly eight attempts,
-including a build that printed once a second for twenty seconds after boot. `idf.py monitor`
-caught a complete boot log and the full probe output on its first attempt, no special handling
-needed beyond running it. The reset it produces on attach is a different one from esptool's:
-`rst:0x17 (CHIP_USB_UART_RESET)` against esptool's `rst:0xc (SW_CPU_RESET)` — a reset asserted
-over the USB/UART line itself rather than requested of a running stub, which on this board's
-console peripheral evidently leaves the connection in a state a host can actually read from,
-where the other kind does not. Why is not established further than that; what to do about it is:
-use `idf.py monitor` (or another tool that toggles DTR/RTS on attach) to read this board, not a
-plain serial open.
+This board has no circuit for an automatic reset. To put it into download mode before you flash:
 
-Flashing itself needs the ROM's manual download mode on every attempt — this board has no
-auto-reset circuit: hold BOOT (the `35/BOOT` button), tap RST, hold BOOT roughly a second longer,
-release. The chip presents nothing on either USB connector until this is done; the ghost of a
-CH34x-style bridge chip that appears in Windows' device history if one was ever tried on this
-machine before is unrelated hardware, not this board (see the two-connector note above).
+1. Hold the BOOT button (`35/BOOT`).
+2. Press the RST button and release it.
+3. Release BOOT after about one second.
+
+The chip does not show on the USB connectors until you do this.
 
 ## Restarting the board
 
-A restart of this board is a reset of the whole system, not of the CPU alone, and the second it
-takes is why. ESP-IDF's `esp_restart()` on the P4 resets the CPU core (`rst:0xc (SW_CPU_RESET)` in
-the ROM's line) and a list of modules, and sometimes the board that came back had no Wi-Fi:
+A restart of this board resets the full system, and takes about one second longer than a CPU reset. The `esp_restart()` of ESP-IDF resets only the CPU core and some modules. After such a restart, the link to the C6 sometimes stopped, and the board had no Wi-Fi:
 
 ```text
 H_SDIO_DRV: Reset slave using GPIO[54]
@@ -154,101 +83,56 @@ E (14620) H_SDIO_DRV: failed to read registers
 I (14620) H_SDIO_DRV: Host is resetting itself, to avoid any sdio race condition
 ```
 
-The card answers (its registers read) and its data never arrives, and every boot after that does
-the same to the second, whatever restarts the board, until a USB flash. Measured on both boards on
-2026-10-12, with the ESP-IDF restart and esp_hosted 2.13.0: 2 of 10 updates over the network; 8 of 16
-of a USB flash, twenty seconds, then an update (P4a 5 of 8, P4b 3 of 8); none of 30
-`POST /restart`s of a board that had not just been updated, whether it was idle, playing or under a
-flood of traffic.
+The problem then stayed after each restart. In the tests of 2026-10-12 on two boards, it occurred in 8 of 16 updates immediately after a USB flash.
 
-**What clears it** is a reset of the whole system, and nothing less was found that does it from
-the firmware. `esptool --after watchdog-reset` with nothing written brought a dead board back in
-11 s; a USB flash did the same by the watchdog reset at its end, which is where "only a USB flash
-recovers it" came from. A CPU reset does not, nor does esp_hosted's own reset of the C6 at every
-boot: a pulse of 10 ms on GPIO 54 that 2.13.0 does not make configurable.
+**The correction.** `main/system_reset.cpp` changes each restart into a system reset by the RTC watchdog, on a board with `esp_hosted` (the P4 and the H2). This includes the restart after an update, and the restart that `esp_hosted` makes when its link does not start. In the tests, 24 of 24 updates were good, and 8 of 8 boards with the problem became good again. A panic is not included, because it does not use `esp_restart()`. The next boot then corrects the link in about fifteen seconds.
 
-**Whose state it is.** The C6's, at least in part. With the P4 halted over JTAG, GPIO 54 held low
-for two seconds and a CPU reset of the P4 and nothing else, a dead board came back in nine seconds,
-twice on each board, with the image that had failed. Holding the same pin from a shutdown handler
-of the firmware, so that it stays low through the CPU reset (it stays driven, and a board on which
-it is not driven pulls it low: the pad reads 0 after a system reset), gave no fault in 10 of 10
-cycles of the protocol that faulted 8 of 16, but did not bring back a board that was already dead,
-in 2 of 2 tries on two boards, where the system reset below brought back 8 of 8. Why the held pin
-cures from JTAG and not from the firmware is not established, nor what in the C6 needs the longer
-reset (its SDIO slave, its flash, a supply a short pulse does not discharge), nor why only some
-restarts leave it so.
+**Effects:**
 
-**The remedy.** `main/system_reset.cpp` makes every restart of a board whose Wi-Fi is behind
-esp_hosted (a build that links it: the P4 and the H2) end in the RTC watchdog's system reset: a
-shutdown handler, registered first so that it runs after `esp_wifi_stop` and last of all, arms the
-watchdog the way ESP-IDF's own `esp_restart_noos` does (one second, then a reset of the RTC, the
-flash boot protected) and lets it expire. That covers this application's restarts, the update's and
-the one esp_hosted makes when its link fails to come up, which is what heals a board that came back
-dead because the restart into it was done by an image without this (or by a panic, which is not an
-`esp_restart()`), about fifteen seconds into its boot. Measured on both boards the same day:
-24 of 24 updates over the network clean (8 of them on the protocol that faulted 8 of 16), and a
-board that came back dead was healed in 8 of 8.
+- The USB-Serial-JTAG port disconnects for one or two seconds at each restart. Connect the serial monitor again.
+- The image that runs does the restart after an update. If a board has an image from before this correction, the problem can occur one more time.
 
-Three requests for a system reset that look the same and are not, each tried on a board and each
-leaving it dead until a USB-JTAG reset:
+**To correct a board that has no Wi-Fi**, run `esptool --chip esp32p4 --port COMn --before default-reset --after watchdog-reset read-mac`. The serial error at the end is correct. If esptool shows `Write timeout`, first run `openocd -c "adapter serial <MAC>" -f board/esp32p4-builtin.cfg -c init -c halt -c "reset run" -c shutdown`. The serial number selects the board, and OpenOCD must stop before you start esptool.
 
-- `esp_rom_software_reset_system()` ("digital core include RTC") leaves both cores parked in the
-  ROM (pc `0x4fc00b18` and `0x4fc0283e`).
-- A watchdog stage armed for 20 ms resets the system, and resets it again, for ever: the stage's
-  timeout lives in the RTC domain, survives the reset and expires before the ROM reaches the
-  bootloader. ESP-IDF's own `esp_restart_noos` arms one second for that reason.
-- A core stalled with `esp_cpu_stall()` before the reset stays stalled through it and parks the
-  ROM the same way: the stall is a flag in the RTC domain. Do not stall the other core.
+**Do not use these methods in the firmware.** Each one stopped the board until a reset through USB-JTAG:
 
-What it costs: a restart takes about a second longer, and the USB-Serial-JTAG port re-enumerates
-(the COM port is gone for a second or two), where a CPU reset kept it, so a serial monitor has to
-reconnect after each restart. What it does not cover: the image that is running when an update
-arrives does the restart, so a board that still runs an image from before this needs one more
-update, or one USB flash, to get it.
-
-Recovering a board that is already dead, with the cable alone:
-`esptool --chip esp32p4 --port COMn --before default-reset --after watchdog-reset read-mac` (the
-serial exception at the end is the port re-enumerating). If esptool answers `Write timeout`, a
-`reset run` over JTAG frees it first (`openocd -c "adapter serial <MAC>" -f
-board/esp32p4-builtin.cfg -c init -c halt -c "reset run" -c shutdown`; the serial must name the
-board, since every Espressif board on the machine answers to the same VID and PID, and OpenOCD has
-to have exited before esptool runs).
+- `esp_rom_software_reset_system()` leaves the two cores stopped in the ROM.
+- A watchdog stage of 20 ms resets the system again and again, because its time limit stays after the reset. Use one second, as ESP-IDF does.
+- `esp_cpu_stall()` before the reset keeps the core stopped after the reset.
 
 ## What the part carries
 
-Fixed-point tier not measured — this part has an FPU, and every board figure here is the float
-tier. Fourteen fixtures, no network, 360 MHz:
+These are the results of the fourteen fixtures in the float tier, with no network, at 360 MHz:
 
-| Fixture | Decodes in real time | Peak heap |
+| Fixture | x real time | Peak heap in bytes |
 |---|---|---|
-| AC-3 mono, 2/0, 5.1 | Yes: 0.027x, 0.051x, 0.181x | 47,772 / 49,480 / 56,597 |
-| AC-3 5.1 folded to Lo/Ro | Yes: 0.144x | 58,645 |
-| E-AC-3 2/0, 5.1 with AHT, spectral extension, coupling | Yes: 0.071x, 0.176x | 76,090 / 102,342 |
-| E-AC-3 §E3.5 enhanced coupling | Yes: 0.371x | 129,657 |
-| E-AC-3 5.1 folded to Lo/Ro, line mode | Yes: 0.182x, 0.178x | 108,730 / 102,450 |
-| Atmos bed, objects skipped | Yes: 0.141x | 103,596 |
-| Atmos objects reconstructed | Yes: 0.354x | 194,655 |
-| Objects placed onto 7.1.4 | Yes: 0.417x (render alone: 1,638 us/frame) | 195,025 |
-| E-AC-3 7.1.4, a bed and two dependent substreams | Yes: 0.429x | 167,386 |
-| E-AC-3 7.1.4 folded to Lo/Ro | **Yes: 0.448x**, the widest fixture and still under half real time | 173,794 |
+| AC-3 mono, 2/0, 5.1 | 0.027, 0.051, 0.181 | 47,772 / 49,480 / 56,597 |
+| AC-3 5.1 folded to Lo/Ro | 0.144 | 58,645 |
+| E-AC-3 2/0, and 5.1 with AHT, spectral extension and coupling | 0.071, 0.176 | 76,090 / 102,342 |
+| E-AC-3 §E3.5 enhanced coupling | 0.371 | 129,657 |
+| E-AC-3 5.1 folded to Lo/Ro, and in line mode | 0.182, 0.178 | 108,730 / 102,450 |
+| Atmos bed without objects | 0.141 | 103,596 |
+| Atmos objects, reconstructed | 0.354 | 194,655 |
+| Objects on 7.1.4 | 0.417 | 195,025 |
+| E-AC-3 7.1.4: a bed and two dependent substreams | 0.429 | 167,386 |
+| E-AC-3 7.1.4 folded to Lo/Ro | 0.448 | 173,794 |
 
-Every row that misses real time on the ESP32-C6 (fixed tier, with WiFi) or sits at the line on
-the ESP32-S3's *as-found* figures (before that page's optimisation work) is comfortably inside
-budget here, unoptimised, at this chip revision's reduced 360 MHz clock. The part's headroom, not
-the code, is what this table is measuring.
+All rows are in real time. There is no recorded run of the fixed-point tier on this part.
 
 ## Measured, on a board
 
-A DFRobot FireBeetle 2 ESP32-P4, chip revision v1.3, 16 MB flash read in DIO mode at 80 MHz (the probe's configuration; `hearth_sink` reads it in QIO mode since D14e, see [Flash mode](#flash-mode)).
-ESP-IDF v6.1 and GCC esp-15.2.0_20251204, `-Os` with the decode-critical sources at `-O2`
-(`ICLFORGE_MINIMAL_HOT_O2`, the project's default), the task watchdog off, 360 MHz.
+| | |
+|---|---|
+| Board | DFRobot FireBeetle 2 ESP32-P4, chip revision v1.3, 360 MHz |
+| Flash | 16 MB in DIO mode at 80 MHz. `hearth_sink` uses QIO mode ([Flash mode](#flash-mode)) |
+| Tools | ESP-IDF v6.1, GCC esp-15.2.0_20251204 |
+| Options | `-Os`, with `-O2` for the important decoder files (`ICLFORGE_MINIMAL_HOT_O2`, the default). Task watchdog off |
 
-The probe decodes six frames of each fixture. Its timing is the decoder's own: the level and hash
-accumulation it runs inside the decoder's block callback is timed and subtracted.
+The probe decodes six frames of each fixture. The time does not include the level and hash checks.
 
 ### Decode time
 
-Microseconds per frame, and that as a fraction of the 32,000 microseconds a frame lasts.
+A frame has 32,000 microseconds of audio.
 
 | Fixture | us/frame | x real time |
 |---|---:|---:|
@@ -263,50 +147,29 @@ Microseconds per frame, and that as a fraction of the 32,000 microseconds a fram
 | `eac3_line` 5.1, line mode | 5,721 | 0.178 |
 | `eac3_ecpl` 5.1, enhanced coupling | 11,880 | 0.371 |
 | `eac3_atmos_objects` | 11,357 | 0.354 |
-| `eac3_atmos_render` onto 7.1.4 | 13,360 | 0.417 |
+| `eac3_atmos_render` onto 7.1.4 (1,638 of it to put the objects onto the speakers) | 13,360 | 0.417 |
 | `eac3_714` 7.1.4 | 13,741 | 0.429 |
 | `eac3_714_fold` 7.1.4 to Lo/Ro | 14,337 | 0.448 |
 
-`eac3_atmos_render`'s render stage (placing objects onto loudspeakers, separate from the decode
-above it) is 1,638 us/frame of the 13,360 total.
-
 ### Memory
 
-Bytes, `MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT` — the same pool the S3 and C6 pages report, byte-
-addressable internal SRAM.
+The figures are bytes of internal RAM (`MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT`):
 
 | | Bytes |
 |---|---:|
 | Free at boot | 514,820 |
 | Largest block at boot | 385,024 |
-| Free after the full run (all fourteen fixtures) | 514,564 |
+| Free after all fourteen fixtures | 514,564 |
 | Largest block after | 294,912 |
-| Peak heap, worst fixture (`eac3_atmos_render`) | 195,025 |
-| Retained after teardown | 12 |
+| Highest peak (`eac3_atmos_render`) | 195,025 |
+| Not released after the end | 12 |
 | Main task stack left of 40,960 | 20,272 |
 
-The peak is 38% of what was free at boot. Against the S3's own ceiling — 245,000 bytes gated in
-CI, against roughly 280,000 free — this part's 768 KB of L2MEM makes the memory question a
-non-question at this profile's scale; nothing here came close to pressuring it. The image itself
-is 357,368 bytes, inside a 1 MB partition with half free.
+The highest peak is 38 % of the free memory at boot. The image has 357,368 bytes.
 
 ### Stream set
 
-The fourteen fixtures above are six-frame clips built for this probe alone. The sink-tiers plan's
-exit criterion also asks for the actual stream-set files a real player streams -
-`firmware/hearth-sink/www/714-*.ec3`, eleven files, each isolating one Annex E
-coding-tool combination at 7.1.4. These
-were wrapped bit for bit into a scratch copy of the probe - not re-encoded, since the point is to
-decode what a player actually receives - the same shape the ESP32-C6 page's "2/0, 5.1 and 7.1
-from one generator" section used for its own three stream-set files. That copy was never
-committed, matching the C6 precedent (its own commit history has no trace of the probe copy
-either, only the prose). Unlike that precedent, these rows have real reference levels: the
-stream set's own manifest, `streams.json`, carries a `levels_714` array per file, computed the
-same way `fixture.hpp`'s are and in the same coded order - so this is a level-checked
-measurement, not a timing-only one.
-
-Every one of the eleven files decodes correct - every channel's level to the digit against
-`levels_714` - and in real time, no network, 360 MHz:
+The probe also decoded the eleven `714-*.ec3` files of `firmware/hearth-sink/www/`. Each file uses one combination of Annex E coding tools at 7.1.4. All levels agree with `levels_714` in `streams.json`, and all files are in real time:
 
 | Stream | Access units | us/frame | x real time | Peak heap |
 |---|---:|---:|---:|---:|
@@ -322,304 +185,124 @@ Every one of the eleven files decodes correct - every channel's level to the dig
 | `714-blocks2.ec3` | 47 (2-block syncframes) | 4,286 | 0.133 | 80,922 |
 | `714-blocks3.ec3` | 32 (3-block syncframes) | 5,898 | 0.184 | 102,722 |
 
-`714-ecpl` (enhanced coupling) is both the slowest and the largest - 196,803 bytes - consistent
-with the existing `eac3_ecpl` fixture's cost among the fourteen. `714-tpn` is not the slowest but
-is the largest at 256,584 bytes, matching `streams.json`'s own `psram: true` flag for that file
-(and for `714-ecpl`) - on this part, with 514,820 bytes free at boot and no PSRAM at all in this
-profile, neither needed it. `714-blocks2` and `714-blocks3` cost the least per access unit because
-each one covers fewer blocks (2 and 3, against the standard 6) - less audio, proportionally less
-work, not a cheaper decode path.
-
-This closes the sink-tiers plan's exit criterion 1 in full: fourteen fixtures and the stream-set
-`714-*` rows, both in real time, no network, on a board.
+Enhanced coupling (`714-ecpl`) is the slowest. Transient pre-noise (`714-tpn`) uses the most memory. In `streams.json`, these two files need PSRAM, but this part has sufficient internal RAM for them. The last two files have shorter syncframes, so each one takes less time.
 
 ## AC-4
 
-`CONFIG_ICLFORGE_AC4` (off by default, and offered only on a part with a floating-point unit)
-builds the AC-4 inspector, core and decoder of `libs/ac4` into the
-component, in single precision and in the minimum-footprint profile (`ICLFORGE_MINIMAL_AC4`), and
-lets the player read a stream that opens with an AC-4 sync word. It takes the ring, the renderer
-and the sinks an AC-3 or E-AC-3 stream takes, with `iclforge::ac4::SyncFrameSplitter` and `iclforge::ac4::Decoder` in
-place of their framer and decoders. With the switch off the component builds as it did.
-`hearth_sink` plays AC-4 from its HTTP source with `sdkconfig.ac4` in its defaults, and ends each
-play with the lines this section's figures come from ([Building](#building-with-ac-4)).
+`CONFIG_ICLFORGE_AC4` adds the AC-4 inspector, core and decoder of `libs/ac4` to the component. It uses single precision and the smallest profile (`ICLFORGE_MINIMAL_AC4`). The player then also reads a stream that starts with an AC-4 sync word. The ring, the renderer and the sinks are the same as for AC-3 and E-AC-3.
 
 ### How it was measured
 
-Every figure in this section is from the board above on 2026-09-29, 2026-09-30, 2026-10-01 and 2026-10-02, at 360 MHz, with
-the network up (Wi-Fi over the C6, mDNS, the Sendspin player idle, the HTTP source's fetch task and
-the decode task running), 32 MB of PSRAM in the heap and the low-power SRAM not in it (since D14a6, see
-[The low-power SRAM](#the-low-power-sram)), the flash read in QIO mode (since D14e, see
-[Flash mode](#flash-mode)), the decode task's stack at 64 KB, a null sink
-that takes a block and returns at once (it paces only a Sendspin stream's timed writes, so a play
-runs as fast as the decoder does), and ESP-IDF's default allocation policy
-(`CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL` at 16 KB) unless a column says otherwise. The main figures
-are for the decoder with D14e in it ([What D14e changed](#what-d14e-changed)); the same streams on D14a6's
-tree, measured the same way, and the figures from before D14a's third part (the QMF bank on split planes,
-the cached bit reader and table Huffman decoder, one transform scratch a substream) are beside them as the
-baselines those parts are measured against. The streams are DEE's
-music streams from the local gold set, ten seconds each (237 frames at 23.44 fps, and 240, 241, 251
-and 300 at the converter's four frame rates), served from a desktop over HTTP and played with
-`POST /play` after `PUT /layout`, to the coded layout or to 2.0 through the decoder's Lo/Ro fold.
-`GET /log` brings the console back.
+- **Board.** FireBeetle 2, v1.3, 360 MHz, with Wi-Fi, mDNS, the Sendspin player and the HTTP source on.
+- **Configuration.** `sdkconfig.p4` and `sdkconfig.ac4`, with a 64 KB decode stack. The heap includes the PSRAM, but not the [low-power SRAM](#the-low-power-sram). The allocation policy is the default of ESP-IDF.
+- **Streams.** Twenty plays of ten-second music streams from the Dolby encoder (DEE), at 23.44, 23.976, 24, 25 and 29.97 fps. A desktop sends them over HTTP, and `POST /play` plays them.
+- **Output.** A null sink, which returns immediately. A play thus runs as fast as the decoder.
+- **Time.** The time of the decode task, minus the time for the layout, the sink and the PCM hash. A frame has 2,048 samples at 48 kHz (42.7 ms), or 1,920, 2,002 or 1,602 at other frame rates. The first frame is not included, because it does the initial setup.
+- **Heap.** The peak of the memory that the play took, from internal RAM and PSRAM.
 
-The decoder's time is the decode task's time less what the play spent placing blocks on the layout,
-in the sink's write and in the PCM hash, and it is set against the audio a frame carries: 2,048
-samples at 48 kHz, 42.7 ms, or 1,920, 2,002 or 1,602 samples at the other frame rates. A play is
-one pass, since an HTTP source cannot rewind, and its first frame carries one-off set-up, so the
-time per frame is the play without its first frame and the first frame has a column of its own. The
-hash costs 0.6 ms a frame at 2.0: a play with it off agrees with the same play with it on to 0.1%.
-Heap is `heap_caps_monitor_local_minimum_free_size`:
-the peak of what the play took from internal RAM and PSRAM together, and the least
-internal RAM that was free while it ran. Stack left is the decode task's
-`stream.decode_stack_free`, of 64 KB. The stage timers are those of `ICLFORGE_STAGE_TIMERS`: a
-marker in the library at each part of the decode, whose self time, a stage's own less the stages
-inside it, the stage table gives.
-
-The converter's four plays, the hash comparison and the sixth probe fixture were measured again on
-2026-09-30 with D14a4 in the decoder, on the same board, streams and image configuration, and the
-converter's four again on 2026-10-01 with D14a5's tables, beside the same plays on D14a4's tree built
-the same way; the other plays measured again agree with D14b's rows to 3.5% and are not repeated here.
-The twenty plays, the six core-decoding plays, the 24-frame cut of each, the 512-byte policy's column and the AC-3
-and E-AC-3 plays were measured again on 2026-10-02 with D14e in the decoder and the flash in QIO mode, on a second
-FireBeetle 2 of the same kind (chip revision v1.3), with the same streams, server and image configuration: the tables
-below are those figures. Their D14a6 column is D14a6's image played on that board the same day, flashed with its own
-bootloader (DIO), and its times agree with the figures of [The low-power SRAM](#the-low-power-sram), which came from the
-first board, to 3.4% except `20-music-192` at 2.0, which took 22.1 ms a frame here and 19.2 there. A play's time moves a
-little with the boot: ten boots of D14e's image, each followed by a 5.1 SIMPLE play and a 5.1 A-SPX play, gave 28.4 to 29.9 ms
-and 36.7 to 37.5 ms a frame (the play's average with its first frame), so a difference of 1 ms between two images
-is within what a boot changes.
+Two boots of the same image can differ by about 1 ms for each frame.
 
 ### What it decodes in real time
 
-Since D14g (2026-10-11) the figures below are one core with the firmware in flash, which is how D14e measured them: the
-firmware in PSRAM and the decoder's second core take 5.1 in A-CPL mode 3 to 0.73 (0.63 with D14h's single precision interpolation) and 5.1.4 to 1.01 to 1.21 (0.94 to 1.15 with D14i)
-([The firmware in PSRAM and the second core](#the-firmware-in-psram-and-the-second-core)).
+These are the results with the current decoder (2026-10-11), with the firmware in PSRAM and the second core on:
 
-At 360 MHz with the network up, the AC-4 decoder keeps up with real time, to a 2.0 layout, for 2.0
-streams in SIMPLE mode, which take 0.28 of a frame, in A-SPX mode, which take 0.37, and, through the
-converter at 24, 25, 23.976 and 29.97 fps, DEE's immersive stereo, which takes 0.51, 0.53, 0.68 and 0.69.
-Since D14e it keeps up at 5.1, to 5.1, in three of the four codec modes: SIMPLE takes 0.64 of a frame's
-duration, A-SPX 0.83 and A-SPX with A-CPL mode 2 0.91, and folded to 2.0 they take 0.60, 0.76 and 0.83.
-A-CPL mode 3 takes 1.14 (1.06 folded to 2.0) and does not keep up. A 5.1 frame also spends 0.5 ms placing its
-blocks on the layout and 0.8 ms in the sink's write (a null sink), about 3% of a frame, which these figures leave
-out. 5.1.4 in full decoding takes 1.57 to 1.90 to its own layout and 1.34 to 1.66 folded to 2.0, and core
-decoding 1.24 to 1.58 to 5.1.4 and 1.05 to 1.39 to 2.0. The converter's 23.976 and 29.97 fps are the ratio
-1001/960, whose table the compiler builds and the converter keeps in PSRAM. Before D14e (D14a6's tree on the same
-board) the same plays took 0.52 and 0.66 at 2.0, 0.97, 0.79, 0.80 and 1.00 through the converter at 23.976, 24, 25 and
-29.97 fps, 1.17, 1.52, 1.94 and 3.86 at 5.1, 2.4 to 3.4 at 5.1.4 in full decoding and 1.7 to 2.7 in core decoding;
-[What D14e changed](#what-d14e-changed) has the parts. Before D14a6 took the low-power SRAM out of the heap the 29.97 fps
-stream took 3.51 ([The low-power SRAM](#the-low-power-sram)), and before D14a's third part the plays took 0.86 and 1.04 at
-2.0, 3.5 to 6.7 at 5.1, 5.4 to 6.1 at 5.1.4 and 5.9 to 6.5 through the converter: the part made a frame 1.1 to 2.5 times
-faster and the converter's streams not at all, D14a4's `float` converter took them from 5.6 to 6.6 to 0.82 to 1.25 (3.65),
-and D14a5's tables took the 23.976 fps stream to 1.11.
+| Layout | Codec mode | x real time |
+|---|---|---:|
+| 2.0 | SIMPLE | 0.15 |
+| 2.0 | A-SPX | 0.21 |
+| 2.0 | A-SPX, with the frame-rate converter (23.976, 24, 25 and 29.97 fps) | 0.31 to 0.38 |
+| 5.1 | SIMPLE | 0.39 |
+| 5.1 | A-SPX | 0.52 |
+| 5.1 | A-SPX, A-CPL mode 2 | 0.58 |
+| 5.1 | A-SPX, A-CPL mode 3 | 0.62 |
+| 5.1.4 | S-CPL | 0.94 |
+| 5.1.4 | A-SPX, with A-CPL mode 2 or S-CPL | **1.15**, too slow |
+| 5.1.4 folded to 2.0 | All three | 0.76 to 0.98 |
 
-Beside them, AC-3 and E-AC-3 through the same image, network and server, decoder time as above:
+AC-3 and E-AC-3 5.1 through the same image take 0.16, and E-AC-3 7.1.4 takes 0.35.
 
-| Stream | To | us/frame | x real time |
-|---|---|---:|---:|
-| `dee-ac3-51.ac3`, AC-3 | 5.1 | 5,727 | 0.18 |
-| `dee-eac3-51.ec3`, E-AC-3 | 5.1 | 5,656 | 0.18 |
-| `714-walk.ec3`, E-AC-3 | 7.1.4 | 11,739 | 0.37 |
-
-D14a6's image took 0.19, 0.19 and 0.38 on the same board: the flash in QIO mode takes 4 to 8% off these decoders' time too.
-The probe above, with no network and other streams, has 0.18 for 5.1 and 0.43 for 7.1.4. A 2.0
-AC-4 stream in SIMPLE mode takes 1.6 times as long per second of audio as E-AC-3 5.1, and a 5.1
-AC-4 stream played to 5.1 takes 3.6 to 6.4 times as long.
-
-The board's `float` output equals the host's and the Cortex-M3 leg's on the probe's six fixtures
-and the host's on all twenty plays and all six core-decoding plays. D14b measured it on 15 of the
-twenty: on the other five, the plays with companding, which is on in stereo A-SPX at these rates,
-some samples differed (over 24 frames of one such stream, 8,960 of 92,160, by a median of one unit
-in the last place and at most 12,307), until D14a4 took the calls that caused it out of libm
-([below](#float-output-on-the-host-the-cortex-m3-leg-and-the-board)).
+[The next frame's syntax on the second core](#the-next-frames-syntax-on-the-second-core) has the full table. The sections before it have measurements of older decoders on one core. They show where the time goes, and why the settings are as they are.
 
 ### Decode time and memory
 
-The first ratio is with ESP-IDF's default allocation policy, the second D14a6's tree measured the same way, the third the
-same decoder before D14a's third part (measured, as everything was before D14a6, with the low-power SRAM in the heap and on the
-first board), and the fourth with allocations over 512 bytes sent to PSRAM first ([Allocation policy](#allocation-policy)).
+This table is from 2026-10-02: one core, with the firmware in flash (QIO mode). The time of the current decoder is shorter. The memory columns show the memory of each stream. "512-byte policy" is the time when allocations above 512 bytes go to PSRAM first ([Allocation policy](#allocation-policy)).
 
-| Stream | Codec mode | To | us/frame | x real time | D14a6 | before D14a's third part | 512-byte policy | First frame s | Peak heap MB | Internal RAM least free KB | Stack left KB |
-|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `20-music-192` | SIMPLE | 2.0 | 12,039 | 0.28 | 0.52 | 0.86 | 0.35 | 0.30 | 0.58 | 4 | 46.1 |
-| `20-music-96` | A-SPX | 2.0 | 15,800 | 0.37 | 0.66 | 1.04 | 0.43 | 0.31 | 0.63 | 4 | 42.8 |
-| `51-music-384` | SIMPLE | 2.0 | 25,781 | 0.60 | 1.07 | 2.42 | 0.72 | 0.31 | 1.02 | 8 | 45.3 |
-| `51-music-384` | SIMPLE | 5.1 | 27,400 | 0.64 | 1.17 | 3.53 | 0.73 | 0.31 | 1.06 | 8 | 45.3 |
-| `51-music-192` | A-SPX | 2.0 | 32,553 | 0.76 | 1.46 | 2.11 | 0.89 | 0.31 | 1.08 | 2 | 42.8 |
-| `51-music-192` | A-SPX | 5.1 | 35,589 | 0.83 | 1.52 | 4.31 | 0.96 | 0.31 | 1.12 | 3 | 42.8 |
-| `51-music-128` | A-SPX, A-CPL 2 | 2.0 | 35,536 | 0.83 | 1.85 | 2.69 | 0.95 | 0.31 | 1.21 | 4 | 43.0 |
-| `51-music-128` | A-SPX, A-CPL 2 | 5.1 | 38,823 | 0.91 | 1.94 | 4.83 | 1.03 | 0.31 | 1.25 | 2 | 42.8 |
-| `51-music-96` | A-SPX, A-CPL 3 | 2.0 | 45,449 | 1.06 | 3.77 | 4.89 | 1.18 | 0.30 | 1.32 | 6 | 35.4 |
-| `51-music-96` | A-SPX, A-CPL 3 | 5.1 | 48,689 | 1.14 | 3.86 | 6.67 | 1.26 | 0.31 | 1.36 | 2 | 35.4 |
-| `514-music-256` | A-SPX, A-CPL 2 | 2.0 | 66,867 | 1.57 | 3.15 | 5.21 | 1.72 | 0.34 | 1.78 | 1 | 42.9 |
-| `514-music-256` | A-SPX, A-CPL 2 | 5.1.4 | 78,306 | 1.83 | 3.42 | 6.14 | 1.98 | 0.35 | 2.06 | 1 | 42.9 |
-| `514-music-512` | A-SPX, S-CPL | 2.0 | 70,968 | 1.66 | 2.87 | 5.14 | 1.82 | 0.34 | 1.84 | 1 | 42.9 |
-| `514-music-512` | A-SPX, S-CPL | 5.1.4 | 81,240 | 1.90 | 3.19 | 5.86 | 2.08 | 0.36 | 2.13 | 1 | 42.8 |
-| `514-music-768` | S-CPL | 2.0 | 57,022 | 1.34 | 2.09 | 4.31 | 1.50 | 0.35 | 1.89 | 1 | 45.0 |
-| `514-music-768` | S-CPL | 5.1.4 | 66,947 | 1.57 | 2.40 | 5.37 | 1.73 | 0.36 | 2.18 | 1 | 45.0 |
-| `ims-music-64-23976` | A-SPX, 23.976 fps | 2.0 | 28,502 | 0.68 | 0.97 | 6.50 | 0.77 | 0.30 | 0.82 | 5 | 43.0 |
-| `ims-music-64-24` | A-SPX, 24 fps | 2.0 | 21,329 | 0.51 | 0.79 | 5.89 | 0.58 | 0.28 | 0.63 | 5 | 43.0 |
-| `ims-music-64-25` | A-SPX, 25 fps | 2.0 | 21,257 | 0.53 | 0.80 | 6.21 | 0.61 | 0.30 | 0.64 | 3 | 42.9 |
-| `ims-music-64-2997` | A-SPX, 29.97 fps | 2.0 | 22,978 | 0.69 | 1.00 | 6.45 | 0.80 | 0.24 | 0.75 | 6 | 43.0 |
+| Stream | Codec mode | To | us/frame | x real time | 512-byte policy | First frame s | Peak heap MB | Lowest free internal RAM KB | Stack left KB |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|
+| `20-music-192` | SIMPLE | 2.0 | 12,039 | 0.28 | 0.35 | 0.30 | 0.58 | 4 | 46.1 |
+| `20-music-96` | A-SPX | 2.0 | 15,800 | 0.37 | 0.43 | 0.31 | 0.63 | 4 | 42.8 |
+| `51-music-384` | SIMPLE | 2.0 | 25,781 | 0.60 | 0.72 | 0.31 | 1.02 | 8 | 45.3 |
+| `51-music-384` | SIMPLE | 5.1 | 27,400 | 0.64 | 0.73 | 0.31 | 1.06 | 8 | 45.3 |
+| `51-music-192` | A-SPX | 2.0 | 32,553 | 0.76 | 0.89 | 0.31 | 1.08 | 2 | 42.8 |
+| `51-music-192` | A-SPX | 5.1 | 35,589 | 0.83 | 0.96 | 0.31 | 1.12 | 3 | 42.8 |
+| `51-music-128` | A-SPX, A-CPL 2 | 2.0 | 35,536 | 0.83 | 0.95 | 0.31 | 1.21 | 4 | 43.0 |
+| `51-music-128` | A-SPX, A-CPL 2 | 5.1 | 38,823 | 0.91 | 1.03 | 0.31 | 1.25 | 2 | 42.8 |
+| `51-music-96` | A-SPX, A-CPL 3 | 2.0 | 45,449 | 1.06 | 1.18 | 0.30 | 1.32 | 6 | 35.4 |
+| `51-music-96` | A-SPX, A-CPL 3 | 5.1 | 48,689 | 1.14 | 1.26 | 0.31 | 1.36 | 2 | 35.4 |
+| `514-music-256` | A-SPX, A-CPL 2 | 2.0 | 66,867 | 1.57 | 1.72 | 0.34 | 1.78 | 1 | 42.9 |
+| `514-music-256` | A-SPX, A-CPL 2 | 5.1.4 | 78,306 | 1.83 | 1.98 | 0.35 | 2.06 | 1 | 42.9 |
+| `514-music-512` | A-SPX, S-CPL | 2.0 | 70,968 | 1.66 | 1.82 | 0.34 | 1.84 | 1 | 42.9 |
+| `514-music-512` | A-SPX, S-CPL | 5.1.4 | 81,240 | 1.90 | 2.08 | 0.36 | 2.13 | 1 | 42.8 |
+| `514-music-768` | S-CPL | 2.0 | 57,022 | 1.34 | 1.50 | 0.35 | 1.89 | 1 | 45.0 |
+| `514-music-768` | S-CPL | 5.1.4 | 66,947 | 1.57 | 1.73 | 0.36 | 2.18 | 1 | 45.0 |
+| `ims-music-64-23976` | A-SPX, 23.976 fps | 2.0 | 28,502 | 0.68 | 0.77 | 0.30 | 0.82 | 5 | 43.0 |
+| `ims-music-64-24` | A-SPX, 24 fps | 2.0 | 21,329 | 0.51 | 0.58 | 0.28 | 0.63 | 5 | 43.0 |
+| `ims-music-64-25` | A-SPX, 25 fps | 2.0 | 21,257 | 0.53 | 0.61 | 0.30 | 0.64 | 3 | 42.9 |
+| `ims-music-64-2997` | A-SPX, 29.97 fps | 2.0 | 22,978 | 0.69 | 0.80 | 0.24 | 0.75 | 6 | 43.0 |
 
-`20-music-192` and `20-music-96` are 2.0; the `51-` streams are 5.1 at 384, 192, 128 and 96 kbps,
-and the `514-` streams 5.1.4 at 256, 512 and 768, each in the mode DEE writes at that rate; the
-`ims-` streams are DEE's immersive stereo at 64 kbps at 23.976, 24, 25 and 29.97 fps. Core
-decoding of the three 5.1.4 streams, which the standard lets a decoder do for the immersive element:
+The number at the end of a stream name is its bit rate in kbit/s, and then its frame rate. The `ims-` streams are immersive stereo.
 
-| Stream | To | us/frame | x real time | D14a6 | before D14a's third part | 512-byte policy | First frame s | Peak heap MB | Internal RAM least free KB | Stack left KB |
-|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `514-music-256` | 2.0 | 44,971 | 1.05 | 1.84 | 3.67 | 1.19 | 0.32 | 1.44 | 1 | 42.8 |
-| `514-music-256` | 5.1.4 | 52,703 | 1.24 | 2.06 | 3.93 | 1.38 | 0.34 | 1.63 | 1 | 42.8 |
-| `514-music-512` | 2.0 | 59,393 | 1.39 | 2.51 | 4.56 | 1.57 | 0.33 | 1.66 | 2 | 42.8 |
-| `514-music-512` | 5.1.4 | 67,376 | 1.58 | 2.74 | 4.70 | 1.75 | 0.35 | 1.86 | 1 | 42.8 |
-| `514-music-768` | 2.0 | 45,236 | 1.06 | 1.70 | 3.68 | 1.23 | 0.33 | 1.70 | 4 | 45.0 |
-| `514-music-768` | 5.1.4 | 52,902 | 1.24 | 1.93 | 3.83 | 1.41 | 0.35 | 1.88 | 1 | 45.0 |
+The standard also permits core decoding of the three 5.1.4 streams:
+
+| Stream | To | us/frame | x real time | 512-byte policy | First frame s | Peak heap MB | Lowest free internal RAM KB | Stack left KB |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| `514-music-256` | 2.0 | 44,971 | 1.05 | 1.19 | 0.32 | 1.44 | 1 | 42.8 |
+| `514-music-256` | 5.1.4 | 52,703 | 1.24 | 1.38 | 0.34 | 1.63 | 1 | 42.8 |
+| `514-music-512` | 2.0 | 59,393 | 1.39 | 1.57 | 0.33 | 1.66 | 2 | 42.8 |
+| `514-music-512` | 5.1.4 | 67,376 | 1.58 | 1.75 | 0.35 | 1.86 | 1 | 42.8 |
+| `514-music-768` | 2.0 | 45,236 | 1.06 | 1.23 | 0.33 | 1.70 | 4 | 45.0 |
+| `514-music-768` | 5.1.4 | 52,902 | 1.24 | 1.41 | 0.35 | 1.88 | 1 | 45.0 |
 
 ### What D14a's third part changed
 
-The decoder's time a frame, the decode task's stack and what the play took of PSRAM, before and
-after, under ESP-IDF's default policy and with the low-power SRAM in the heap, as it was on 2026-09-29 (the
-tables above are lower since D14a6):
+The name D14a to D14i is a step of the AC-4 work. This step (2026-09-29) made a frame 1.1 to 2.5 times faster:
 
-| To | Stream | ms/frame before | ms/frame after | Stack used, KB | PSRAM peak, MB |
-|---|---|---:|---:|---:|---:|
-| 2.0 | `20-music-192`, SIMPLE | 36.8 | 22.8 | 49.1 to 20.2 | 0.59 to 0.23 |
-| 2.0 | `20-music-96`, A-SPX | 44.4 | 31.4 | 49.2 to 20.9 | 0.62 to 0.27 |
-| 5.1 | `51-music-384`, SIMPLE | 150.8 | 60.7 | 50.0 to 21.2 | 1.28 to 0.79 |
-| 5.1 | `51-music-96`, A-CPL 3 | 284.5 | 176.3 | 49.9 to 23.5 | 1.61 to 1.21 |
-| 5.1.4 | `514-music-256`, A-CPL 2 | 262.1 | 158.5 | 50.3 to 21.3 | 2.34 to 1.76 |
-| 5.1.4 | `514-music-768`, S-CPL | 229.1 | 120.0 | 50.3 to 21.4 | 2.47 to 1.80 |
+- The QMF bank uses separate planes for the real and imaginary parts.
+- The bit reader has a cache, and the Huffman decoder uses tables.
+- Each substream has one transform buffer.
 
-A QMF bank takes 1.1 to 1.6 ms a channel-frame now, from 3.4 to 3.8. The decode task uses 20 to
-24 KB of its stack, from 49 to 50, so the example's default of 32 KB no longer overflows on the
-first play (`sdkconfig.ac4` gives it 40 KB). Internal RAM was still used up under the default
-policy: the play took 367 to 379 KB of it, the low-power SRAM counted, and ended with 2 to 14 KB free at its least,
-the decoder having moved its large blocks to PSRAM and kept its many small ones. With the low-power SRAM out of the
-heap it takes 339 to 349 KB and ends with 1 to 11 KB free.
+The decode task now uses 20 to 24 KB of its stack, not 49 to 50.
 
 ### What D14e changed
 
-D14e is three changes to the decoder and two settings of the build and the board: the transforms in fewer passes, A-CPL's
-interpolation once for each run of subbands, the reconstruction and the output without their copies, the compiler's
-`-O3` for the kernels and `-O2` for the decoder's hot files, and the flash read in QIO mode ([Flash mode](#flash-mode)). None
-moves a bit of the PCM ([below](#float-output-on-the-host-the-cortex-m3-leg-and-the-board)). The decoder's time a frame under
-ESP-IDF's default policy, D14a6's tree and D14e's, on the same board in the same session:
+This step (2026-10-02) made a frame 30 % to 72 % faster, and did not change the PCM. It had three changes to the code and two settings:
 
-| Stream | To | D14a6 us/frame | D14e us/frame | Change | D14a6 x real time | D14e x real time |
-|---|---|---:|---:|---:|---:|---:|
-| `20-music-192` | 2.0 | 22,136 | 12,039 | -46% | 0.52 | 0.28 |
-| `20-music-96` | 2.0 | 28,270 | 15,800 | -44% | 0.66 | 0.37 |
-| `51-music-384` | 2.0 | 45,818 | 25,781 | -44% | 1.07 | 0.60 |
-| `51-music-384` | 5.1 | 49,913 | 27,400 | -45% | 1.17 | 0.64 |
-| `51-music-192` | 2.0 | 62,286 | 32,553 | -48% | 1.46 | 0.76 |
-| `51-music-192` | 5.1 | 64,836 | 35,589 | -45% | 1.52 | 0.83 |
-| `51-music-128` | 2.0 | 78,849 | 35,536 | -55% | 1.85 | 0.83 |
-| `51-music-128` | 5.1 | 82,568 | 38,823 | -53% | 1.94 | 0.91 |
-| `51-music-96` | 2.0 | 160,758 | 45,449 | -72% | 3.77 | 1.06 |
-| `51-music-96` | 5.1 | 164,748 | 48,689 | -70% | 3.86 | 1.14 |
-| `514-music-256` | 2.0 | 134,334 | 66,867 | -50% | 3.15 | 1.57 |
-| `514-music-256` | 5.1.4 | 145,851 | 78,306 | -46% | 3.42 | 1.83 |
-| `514-music-512` | 2.0 | 122,550 | 70,968 | -42% | 2.87 | 1.66 |
-| `514-music-512` | 5.1.4 | 135,933 | 81,240 | -40% | 3.19 | 1.90 |
-| `514-music-768` | 2.0 | 89,302 | 57,022 | -36% | 2.09 | 1.34 |
-| `514-music-768` | 5.1.4 | 102,241 | 66,947 | -35% | 2.40 | 1.57 |
-| `ims-music-64-23976` | 2.0 | 40,681 | 28,502 | -30% | 0.97 | 0.68 |
-| `ims-music-64-24` | 2.0 | 32,967 | 21,329 | -35% | 0.79 | 0.51 |
-| `ims-music-64-25` | 2.0 | 31,801 | 21,257 | -33% | 0.80 | 0.53 |
-| `ims-music-64-2997` | 2.0 | 33,455 | 22,978 | -31% | 1.00 | 0.69 |
+| Change | Effect |
+|---|---|
+| **Transforms.** One FFT function for each radix and direction (`dsp/fft_kernels.hpp`), and `Imdct::inverse_overlap()` in one pass | The inverse transform of a 5.1 SIMPLE frame takes 5.4 ms, not 8.0. A-SPX takes 8.3 ms for a 5.1 frame, not 16.0, because it keeps the polynomials of its cubic fit |
+| **A-CPL.** The interpolation runs one time for each group of subbands that share a parameter | Mode 2 takes 7.7 ms, not 28.3. Mode 3 takes 21.6 ms, not 116.6 |
+| **Reconstruction and output.** Fewer copies, and a table for the scale factor gains | The reconstruction of a 5.1 SIMPLE frame takes 8.1 ms, not 15.7 |
+| **Compiler.** `-O3` for the kernels, and `-O2` for thirteen decoder files | 4 to 7 ms less for a 5.1 frame. The cost is 80 KB of flash |
+| **Flash in QIO mode** | 14 % to 25 % less ([Flash mode](#flash-mode)) |
 
-What each part bought at 5.1 and at two other plays, one image of the tree for each row with the parts above it, each
-flashed with its own bootloader and played in the same session (the decoder's microseconds a frame without the first frame,
-and times a frame's duration):
-
-| | 5.1 SIMPLE | 5.1 A-SPX | 5.1 A-CPL 2 | 5.1 A-CPL 3 | 2.0 SIMPLE | 25 fps |
-|---|---:|---:|---:|---:|---:|---:|
-| D14a6 | 52,937 (1.24) | 65,797 (1.54) | 82,756 (1.94) | 164,627 (3.86) | 19,244 (0.45) | 31,920 (0.80) |
-| and the three code commits | 41,390 (0.97) | 48,144 (1.13) | 50,994 (1.20) | 60,398 (1.42) | 16,000 (0.38) | 27,079 (0.68) |
-| and `-O3` for the kernels and `-O2` for the decoder's files | 35,026 (0.82) | 42,921 (1.00) | 46,329 (1.08) | 56,153 (1.32) | 14,905 (0.35) | 25,540 (0.64) |
-| and the flash in QIO mode (D14e) | 27,399 (0.64) | 35,621 (0.83) | 38,932 (0.91) | 48,255 (1.13) | 11,148 (0.26) | 21,206 (0.53) |
-| D14e with the decoder's files at `-Os` | 31,217 (0.73) | 37,496 (0.88) | 40,502 (0.95) | 50,175 (1.18) | 11,737 (0.28) | 21,768 (0.54) |
-
-The stage timers say where each part landed, for the two ends of the 5.1 range, in microseconds a frame (the play's average
-with its first frame, so a column's stages differ from [Where a frame goes](#where-a-frame-goes) by the first frame's share):
-
-| Stage | 5.1 SIMPLE: D14a6 | 5.1 SIMPLE: code | 5.1 SIMPLE: compiler | 5.1 SIMPLE: QIO | 5.1 A-CPL 3: D14a6 | 5.1 A-CPL 3: code | 5.1 A-CPL 3: compiler | 5.1 A-CPL 3: QIO |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| parse | 13,669 | 11,194 | 9,419 | 6,543 | 7,409 | 6,699 | 6,557 | 4,224 |
-| reconstruct | 15,663 | 8,141 | 7,439 | 5,654 | 12,605 | 9,904 | 9,645 | 7,813 |
-| inverse transform | 7,990 | 5,428 | 5,056 | 4,293 | 6,872 | 4,253 | 4,128 | 3,690 |
-| QMF analysis | 8,565 | 9,003 | 7,114 | 5,938 | 7,930 | 8,115 | 6,572 | 5,841 |
-| QMF synthesis | 7,962 | 8,526 | 6,940 | 5,959 | 7,082 | 7,394 | 6,122 | 5,473 |
-| A-SPX |  |  |  |  | 6,483 | 3,252 | 3,146 | 2,558 |
-| A-CPL |  |  |  |  | 116,577 | 21,550 | 20,814 | 19,566 |
-
-**The transforms.** The FFT's passes are one function for each radix and direction (`dsp/fft_kernels.hpp`), where the plan ran a
-generic butterfly with a runtime radix and a branch on the direction at every element. `Imdct::inverse_overlap()` takes a
-full-length block that follows a full-length block from the spectrum to the PCM in one pass: the pre-twiddle is the first
-pass's read, and the post-twiddle, the unfolding, the window and the overlap-add are one loop, with no 2N-sample block
-between them. With these the inverse transform takes 5.4 ms a 5.1 SIMPLE frame from 8.0, and 4.3 once
-the compiler's settings and the flash are in; the QMF banks are the compiler's and the flash's (8.6 and 8.0 ms to 5.9 and 6.0),
-and A-SPX's cubic fit, which made four orthonormal polynomials in `double` at every frame (4n calls of `std::pow` and a hundred
-multiplies and adds of the compiler's software routines for each channel), keeps them for the number of points a channel
-last had: A-SPX's stage takes 8.3 ms a 5.1 frame from 16.0 with that alone, the only change to A-SPX in the three commits.
-
-**A-CPL.** Pseudocode 109 gives the subbands that share a parameter band and `acpl_param_prev` the same value at every slot, to
-the bit, and the stage evaluated it for each of the 64 subbands in `double`, which on this part is a call into the compiler's
-software for every operation (mode 3 interpolates seventeen parameters: 35,000 evaluations a frame). `acpl::Interpolator`
-evaluates the pseudocode's expression operation for operation once for each run, with the ramp's `(ts + 1)` a table entry and
-the division by 16 or 32 slots a multiplication by its exact reciprocal; the stage forms each slot's coefficients once for a
-run and narrows them to `Real` once; and the decorrelator narrows Tables 199 to 201 once, in its constructor. The stage takes
-7.7 ms in mode 2 from 28.3 and 21.6 in mode 3 from 116.6 with these, and 6.7 and 19.9 with the rest.
-
-**The reconstruction and the output.** A frame that SIMPLE mode passes through whole is read from `ext` by the synthesis
-where nothing else takes its matrix (no dialogue enhancement, mixing, side chain, objects, DRC level gain or downmix), and is
-not copied to `out` first; a frame of one long block is ungrouped by swapping buffers; the 256 scale factor gains are a table
-and not a `std::pow` for each band of each frame (250 a frame at 5.1); the spectra that concealment repeats change places
-with the frame's in place of a copy of 48 KB; the delay queue moves each sample once; an element's tracks, 15 KB each, are
-reserved and not moved 63 times a frame; and the two or four lines of a Huffman codeword are stored by name, where GCC had
-made a call into ROM's `memcpy` for 8 or 16 bytes. The reconstruction takes 8.1 ms a 5.1 SIMPLE frame from 15.7 with these,
-and parse 11.2 from 13.7.
-
-**The compiler.** `libs/ac4/src/core`'s kernels (the FFT, the inverse transform, the QMF banks, the converter, the synthesis, A-SPX's
-generator and A-CPL) are built at `-O3` under `ICLFORGE_MINIMAL_HOT_O2` from `-O2`, which unrolls their loops and interleaves
-the independent multiplies that a rolled loop leaves waiting on the FPU of an in-order core: 2.7 to 2.9 ms a 5.1 frame for
-9 KB of flash. Thirteen of `libs/ac4/src/decoder`'s translation units (the Huffman and scale factor reading, the reconstruction, the
-stereo and downmix passes) are built at `-O2` where they stayed at `-Os`: 1.6 to 3.8 ms a 5.1 frame for 71 KB of flash, and
-1.8 KB more of the decode task's stack. `-O3` on those files gained nothing over `-O2` and cost 73 KB more.
-
-**A-CPL mode 3 does not keep up.** It takes 1.14 times a frame's duration, 6.0 ms over, and its stage takes 19.9 ms of the 48.7. Some
-7 to 11 ms of that is the compiler's soft-float `double` routines at 60 to 100 cycles a call, which the interpolation needs for its bits
-(a profile by caller of the stage's image counted 8,000 evaluations of three operations and 11,500 narrowings to `float` a frame,
-48,000 calls of those routines in all, 43,000 of them in the stage); the decorrelators, the ducker and the loops over the subbands are `float`, and the
-rest, which was not read separately, is the stage's passes over 16 KB buffers in PSRAM. A ramp scaled by the reciprocal of the slot count (the multiplication by a power of two is
-exact and commutes with the rounding) would save one multiplication in three of the evaluations, about 2 ms, which is not
-enough, and the narrowings and the sums would need `double` hardware or the stage's arithmetic changed, which changes the PCM.
-
-**Tried and not taken.**
+These settings were tried, but are not in use:
 
 | Setting | Effect at 5.1 | Cost |
 |---|---|---|
-| `-funroll-loops` on the kernels at `-O2` | 1.3 to 3.2 ms | 21 KB of flash over `-O2` |
-| `-O3 -funroll-loops` on the kernels | the same as `-O3` | 31 KB over `-O2` |
-| `-O2 -funroll-loops -fschedule-insns -fsched-pressure` on the kernels | 1.3 to 2.8 ms | 21 KB over `-O2` |
-| `-O3` on the decoder's files too | none over `-O2` there | 73 KB over `-O2` |
-| L2 cache of 256 KB | 2.6 to 3.7 ms | 128 KB of internal RAM, 1 KB free at the end of a play |
-| L2 line of 128 bytes | 1.3 to 2.2 ms on three plays and 0.6 ms more on a fourth, within a boot's variation | three plays of nine stopped on that image (not traced; its `esp_hosted` buffers are PSRAM that DMA reads) |
-| The cache's autoload prefetcher, from the ROM | not measured | enabling it from a scratch image panicked the board, and the setting survived the CPU reset into a boot loop in PSRAM initialisation until a watchdog reset cleared it |
-| Flash at 120 MHz | not measured | `IDF_EXPERIMENTAL_FEATURES` for this part, with the flash's high-performance mode |
+| `-funroll-loops` for the kernels at `-O2` | 1.3 to 3.2 ms less | 21 KB of flash more than `-O2` |
+| `-O3 -funroll-loops` for the kernels | The same as `-O3` | 31 KB more than `-O2` |
+| `-O2 -funroll-loops -fschedule-insns -fsched-pressure` for the kernels | 1.3 to 2.8 ms less | 21 KB more than `-O2` |
+| `-O3` also for the decoder files | None | 73 KB more than `-O2` |
+| L2 cache of 256 KB | 2.6 to 3.7 ms less | 128 KB of internal RAM. 1 KB was free at the end of a play |
+| L2 line of 128 bytes | 0.6 to 2.2 ms less, about the variation between two boots | Three of nine plays stopped |
+| The automatic prefetch of the cache, from the ROM | Not measured | The board had a panic, and then started again and again until a watchdog reset |
+| Flash at 120 MHz | Not measured | It needs `IDF_EXPERIMENTAL_FEATURES` |
 
-Not attempted: the second core, idle in a play (87% of its samples in a profile), which would take a job hook in the library and a
-second set of working buffers; and the P4's vector extension, which works on integers and so cannot form the `float` kernels' bits.
+The vector extension of the P4 works with integers, so it cannot give the same bits as the `float` kernels.
 
 ### Where a frame goes
 
-Microseconds a frame. The parse and reconstruction columns are the stages' own time less their
-first frames' set-up, taken from a 24-frame cut of each stream whose totals the full play's are
-differenced against; the other columns are the play's average, in which the first frame's share is
-0.1 ms at most. Parse is the frame's syntax and Huffman decoding; reconstruct is the spectral
-reconstruction, the stereo and channel processing, the downmix, DRC and the output stage.
+This table has the microseconds of each stage, on one core with the firmware in flash (2026-10-02). The parse column is the syntax and the Huffman decoding. The reconstruct column is the spectral reconstruction, the stereo and channel processing, the downmix, DRC and the output.
 
 | Stream | To | parse | reconstruct | imdct | QMF analysis | QMF synthesis | A-SPX | A-CPL | converter | frame |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -644,156 +327,44 @@ reconstruction, the stereo and channel processing, the downmix, DRC and the outp
 | `ims-music-64-25` | 2.0 | 3,409 | 2,990 | 1,195 | 2,048 | 1,794 | 2,467 |  | 7,181 | 21,257 |
 | `ims-music-64-2997` | 2.0 | 3,296 | 2,579 | 998 | 1,614 | 1,577 | 1,964 |  | 10,761 | 22,978 |
 
-A 2.0 SIMPLE frame is 12.0 ms: parse 4.4, reconstruction 2.1, the inverse transform 1.4 and the QMF
-banks 4.1, which are 34% of it and 43% of a 5.1 SIMPLE frame's 27.4. The inverse transform takes 3.7 to 4.2
-ms at 5.1 in the four modes and 8.7 to 9.4 at 5.1.4, and A-CPL mode 3 takes 19.9 ms, 41% of its play's frame
-(116.8 ms and 71% at D14a6). Parse grows with the bit rate: 3.3 to 4.4 ms in stereo, 4.4 to 6.8 at
-5.1 and 9.9 to 19.1 at 5.1.4. A-SPX takes 2.0 to 2.9 ms in stereo, 2.6 to 6.6 at 5.1 and 9.3 to 14.4
-at 5.1.4. A-CPL mode 2 takes 6.7 to 6.8 ms at 5.1 (12.9 to 13.2 at
-5.1.4), the same at 2.0 as at 5.1 because its decorrelators run before the fold. The QMF banks
-take 0.8 to 1.1 ms a channel-frame for analysis and 0.8 to 1.0 for synthesis in every play. Before D14a6
-some plays had stages that took 1.4 to 10 times as long: synthesis in `51-music-96` at 2.0 took 13.6 ms a channel
-and 2.3 in the 23.976 fps stream, the inverse transform 13.1 to 13.4 ms a frame at 5.1 in three of the four modes
-and 20.4 to 33.3 at 5.1.4 (2.3 ms a call in `514-music-768`) and, now that the converter was fast enough to
-show it, the converter of the 29.97 fps stream, 93.8 ms a frame.
-[The low-power SRAM](#the-low-power-sram) has the cause.
+- The parse time increases with the bit rate.
+- The QMF banks take 0.8 to 1.1 ms for each channel and frame.
+- A-CPL takes the same time at 2.0 and at 5.1, because its decorrelators run before the fold.
 
 ### Allocation policy
 
-ESP-IDF's `CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL` defaults to 16 KB: an allocation of up to that size
-goes to internal RAM while any is left. Before D14a's third part the decoder made so many blocks of
-that size that a play took 373 to 381 KB of internal RAM and ended with none free, and with the
-setting at 512 bytes (or at none, which measured the same to 1% on four plays) the decoder took 1.0
-to 1.9 times less time a frame, 2.0 in SIMPLE mode 36.8 ms to 31.6 and 5.1 150.8 ms to 82.2. The
-QMF banks took 3.3 to 3.8 ms a channel-frame in every play with the 512-byte policy, with their
-state in PSRAM, and 3.4 to 3.7 ms in most plays and 7.4 to 17.4 in others with the default, with it
-in internal RAM, so that residency alone did not account for the difference. Neither did the
-allocator's time, from a link-time count on that decoder (before the third part): 38 allocations and as many frees a frame
-at 2.0 in SIMPLE mode (69 at 5.1, 116 at 5.1.4), 0.3 ms a frame in the allocator under both
-policies. About 9,400 calls of the compiler's soft-float `double` routines a frame (2.6 ms at a
-guessed 100 cycles each) were as many under both.
+By default, ESP-IDF puts allocations below 16 KB in internal RAM while there is space (`CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL`). `sdkconfig.ac4` keeps this default, because it is the fastest on this part.
 
-After D14a's third part the 512-byte policy was 1.0 to 1.2 times faster over the twenty plays, and one play was
-an exception: the 29.97 fps play's converter took 93.8 ms a frame under the default policy and 12.2 under the
-512-byte one, from the same code and the same table. It repeated: the play's converter took 98.5 to 98.6 ms in each
-of four runs under the default policy on D14a4's tree, 98.5 on that tree measured again for D14a5 and
-93.8 with D14a5's tables, and 17.2 to 17.5 in each run under the 512-byte one on D14a4's tree and
-12.2 with D14a5's tables. D14a5's runs ruled out the table (the
-[converter section](#the-frame-rate-converter) has them), and the cause was left open. It is the heap's
-low-power SRAM, [below](#the-low-power-sram), which the 512-byte policy seldom reaches: it keeps 293 to 298 KB of
-internal RAM free at its least where the default keeps 1 to 11.
+With a limit of 512 bytes, 281 to 298 KB of internal RAM stay free, but the decode is slower:
 
-With that out of the heap the default policy is the faster of the two on all twenty-six plays: the 512-byte policy
-takes 1.04 to 1.16 times as long a frame over the twenty and 1.05 to 1.08 over the six core-decoding
-plays, and its converter 1 to 2% longer at each frame rate. The AC-3 and E-AC-3 decoders run
-1.1 to 1.7 times slower with it (0.21 for AC-3 5.1, 0.31 for E-AC-3 5.1 and
-0.65 for 7.1.4, against 0.19, 0.19 and 0.38 with the default), so `sdkconfig.ac4` keeps ESP-IDF's default. The
-tables above give the 512-byte policy's figures beside the default's. The advantage that policy had before D14a's
-third part, 1.0 to 1.9 times, may have been the same cause, since the default is now the faster on the current
-decoder; the tree before the third part was not measured again.
-
-With D14e's decoder the default policy is the faster of the two on all twenty-six plays again, by more: the 512-byte
-policy takes 1.08 to 1.24 times as long a frame over the twenty and 1.11 to 1.16 over the six core-decoding plays,
-its converter 1.4 to 12% longer at the four frame rates, and the AC-3 and E-AC-3 decoders 1.05 to 1.5 times as long
-(0.19, 0.25 and 0.54 against 0.18, 0.18 and 0.37 with the default). A play leaves 281 to 298 KB of internal RAM free
-at its least under the 512-byte policy and 1 to 8 KB under the default. At 5.1 the 512-byte policy takes
-0.73, 0.96, 1.03 and 1.26 times a frame's duration in SIMPLE mode, A-SPX, A-SPX with A-CPL mode 2 and A-CPL mode 3, against 0.64, 0.83, 0.91
-and 1.14: the third does not keep up under it. `sdkconfig.ac4` keeps ESP-IDF's default.
+- An AC-4 frame takes 1.08 to 1.24 times as long in the twenty plays, and 1.11 to 1.16 times in core decoding.
+- AC-3 and E-AC-3 take 1.05 to 1.5 times as long: 0.19 for AC-3 5.1, 0.25 for E-AC-3 5.1 and 0.54 for 7.1.4.
 
 ### The low-power SRAM
 
-ESP-IDF adds the ESP32-P4's low-power SRAM to the heap by default: 32 KB at 0x50108000, which it calls RTC fast
-memory (`CONFIG_ESP_SYSTEM_ALLOW_RTC_FAST_MEM_AS_HEAP`, whose help says it "does not have much performance impact").
-It joins as internal memory of the lowest priority (`components/heap/port/esp32p4/memory_layout.c`), so an
-allocation that is tried in internal RAM first (a block of up to 16 KB under the default policy, 512 bytes under the other)
-and that main RAM cannot satisfy comes from it before PSRAM is tried, and nothing in this component asks for it by name
-(`MALLOC_CAP_RTCRAM`). The HP cores reach it over the LP bus with no
-cache between. A loop that touches nothing else, in a scratch image that adds a `/bench` route to the example's
-control surface (not committed), took these cycles an access at 360 MHz:
+By default, ESP-IDF adds the low-power SRAM of the P4 to the heap: 32 KB at 0x50108000 (`CONFIG_ESP_SYSTEM_ALLOW_RTC_FAST_MEM_AS_HEAP`). When the main RAM is full, an allocation can come from this memory. It has no cache, and is very slow. These are the cycles for each access at 360 MHz:
 
-| Memory | Load, the next one dependent on it | Load in sequence | Store in sequence |
+| Memory | Load, each depends on the last | Load in sequence | Store in sequence |
 |---|---:|---:|---:|
 | Main RAM, 8 KB | 6.0 | 7.0 | 6.0 |
 | PSRAM, 8 KB, in the L1 data cache | 6.9 | 7.0 |  |
-| PSRAM, a 16 MB chase, every load a miss | 167.2 |  |  |
-| PSRAM, 4 MB read in sequence, none of it cached | | 18.2 |  |
+| PSRAM, 16 MB, each load a cache miss | 167.2 |  |  |
+| PSRAM, 4 MB in sequence, not in the cache | | 18.2 |  |
 | Low-power SRAM, 8 KB | 173.9 | 194.9 | 173.3 |
 
-An access to the low-power SRAM takes 28 to 29 times what one to main RAM does, whatever the pattern. PSRAM behind its
-caches takes the same as main RAM when the data is cached and 18 cycles a word when a sequence of reads is not.
-
-The AC-4 decoder takes nearly all of main RAM: 343 to 350 KB is free when a play starts and 1 to 11 KB at its least, so
-what it allocates after that comes from the low-power SRAM, then from PSRAM. In each of the four converter plays
-25.3 to 31.5 KB of the SRAM's 32.6 were in use at the most. Whether a hot buffer was among those allocations depended on how
-full main RAM was at that moment, which is why a play was slow after some plays and not after others, and why two
-images of the same code could differ. In the 29.97 fps play, in a scratch image that prints the converter's addresses,
-one channel's history was at 0x50108364 and the output vector the two channels share at 0x5010ad6c, both in the
-low-power SRAM, and the converter took 93.6 ms a frame. In the same image built without the region both were in PSRAM
-(0x480f1a98 and 0x480efa94) and it took 11.9 ms. The table was in PSRAM (0x480bb7c8 and 0x480bbd08) in both.
-
-The change is one line of the example's configuration, in `sdkconfig.p4`:
+The AC-4 decoder fills the main RAM, so some of its buffers went into this memory. One example is the 29.97 fps stream, where the converter took 93.8 ms for a frame. Without the low-power SRAM it takes 12.0 ms. For this reason, `sdkconfig.p4` has this line:
 
 ```
 CONFIG_ESP_SYSTEM_ALLOW_RTC_FAST_MEM_AS_HEAP=n
 ```
 
-The heap is 32,640 bytes smaller, what spilled into the SRAM goes to PSRAM behind the cache, and the allocation policy
-stays ESP-IDF's default. A project of one's own that decodes AC-4 on this part should set the same option. The `float`
-PCM did not move: the board's hash of 56 plays and cuts equals D14a5's, and the probe's six fixtures equal their pins.
-The decoder's time a frame in microseconds, before (the figures this page had) and after:
+The heap is then 32,640 bytes smaller. The frame times of the twenty plays became 3 % to 24 % shorter, and 71 % shorter for the 29.97 fps stream. The PCM did not change. **If your own project decodes AC-4 on this part, set the same option.**
 
-| Stream | To | Before | After | Change |
-|---|---|---:|---:|---:|
-| `20-music-192` | 2.0 | 22,818 | 19,151 | -16% |
-| `20-music-96` | 2.0 | 31,446 | 27,334 | -13% |
-| `51-music-384` | 2.0 | 58,982 | 44,759 | -24% |
-| `51-music-384` | 5.1 | 60,706 | 48,829 | -20% |
-| `51-music-192` | 2.0 | 72,006 | 60,488 | -16% |
-| `51-music-192` | 5.1 | 77,812 | 64,613 | -17% |
-| `51-music-128` | 2.0 | 89,058 | 78,777 | -12% |
-| `51-music-128` | 5.1 | 93,487 | 82,721 | -12% |
-| `51-music-96` | 2.0 | 192,052 | 159,948 | -17% |
-| `51-music-96` | 5.1 | 176,296 | 161,737 | -8% |
-| `514-music-256` | 2.0 | 144,199 | 133,285 | -8% |
-| `514-music-256` | 5.1.4 | 158,523 | 147,294 | -7% |
-| `514-music-512` | 2.0 | 140,619 | 122,733 | -13% |
-| `514-music-512` | 5.1.4 | 150,557 | 135,646 | -10% |
-| `514-music-768` | 2.0 | 106,677 | 88,953 | -17% |
-| `514-music-768` | 5.1.4 | 119,976 | 101,910 | -15% |
-| `ims-music-64-23976` | 2.0 | 46,351 | 41,105 | -11% |
-| `ims-music-64-24` | 2.0 | 38,057 | 32,781 | -14% |
-| `ims-music-64-25` | 2.0 | 32,748 | 31,860 | -3% |
-| `ims-music-64-2997` | 2.0 | 117,017 | 33,504 | -71% |
-
-The six core-decoding plays take 11 to 19% less. The stages that stood out before, in microseconds a frame (the
-table in [Where a frame goes](#where-a-frame-goes) has the rest):
-
-| Stage | Stream | To | Before | After |
-|---|---|---|---:|---:|
-| converter | `ims-music-64-2997` | 2.0 | 93,761 | 11,978 |
-| QMF synthesis | `51-music-96` | 2.0 | 27,256 | 2,576 |
-| QMF synthesis | `ims-music-64-23976` | 2.0 | 4,658 | 2,727 |
-| inverse transform | `514-music-768` | 2.0 | 33,322 | 15,060 |
-| inverse transform | `514-music-768` | 5.1.4 | 33,145 | 15,012 |
-| inverse transform | `51-music-384` | 5.1 | 13,396 | 7,317 |
-
-The addresses of the stages' buffers were read in one play, the 29.97 fps one, and for the converter only; that the
-others went away with the region is the evidence for them. Not measured: the 8 KB of tightly coupled memory at
-0x30100000, which is also in the heap at the same low priority and stays there; the same option on the ESP32-S3 and
-the ESP32-C6, whose heaps have their RTC fast memory by default too; and the tree before D14a's third part, whose QMF
-banks took 7.4 to 17.4 ms in some plays and may have had the same cause.
+There is no recorded measurement of the 8 KB of tightly coupled memory at 0x30100000, which is also in the heap. There is also none of this option on the S3 and the C6.
 
 ### Flash mode
 
-`sdkconfig.p4` reads the flash in QIO mode since D14e (`CONFIG_ESPTOOLPY_FLASHMODE_QIO`; ESP-IDF's default is DIO): four data lines to the
-flash where DIO has two, at the same 80 MHz. The board's flash is a Winbond part, and the second stage bootloader says so as it sets the
-part's quad-enable bit (`qio_mode: Enabling QIO for flash chip WinBond` and `SPI Mode: QIO` in its log). The decoder's code (1.4 MB of
-`.flash.text`) and the constants it reads (0.8 MB of `.flash.rodata`, among them the Huffman and QMF tables) are larger than the 16 KB
-instruction cache and the 128 KB L2 cache, which the 0.7 MB of data a frame also passes through, so a frame refills about 2,300 64-byte
-lines of code from flash (the L2's access counters, in a scratch image), 1,000 of them in parse. A line is 256 clocks of the flash's at
-80 MHz in DIO, 1,150 of the CPU's, plus the command and the address, and half that in QIO. The same application image (built for QIO)
-under D14a6's DIO bootloader and under the QIO one, six plays, the decoder's microseconds a frame without the first frame and times a
-frame's duration:
+`sdkconfig.p4` reads the flash in QIO mode, with four data lines (`CONFIG_ESPTOOLPY_FLASHMODE_QIO`). The default of ESP-IDF is DIO, with two. The clock is 80 MHz in the two modes. With the firmware in flash, QIO saves 14 % to 25 % of an AC-4 frame, and 4 % to 8 % of an AC-3 or E-AC-3 frame:
 
 | Stream | To | DIO us/frame | QIO us/frame | Less | DIO x real time | QIO x real time |
 |---|---|---:|---:|---:|---:|---:|
@@ -804,166 +375,83 @@ frame's duration:
 | `20-music-192` | 2.0 | 14,905 | 11,148 | 3,757 (25%) | 0.35 | 0.26 |
 | `ims-music-64-25` | 2.0 | 25,540 | 21,206 | 4,334 (17%) | 0.64 | 0.53 |
 
-QIO takes 3.8 ms off a 2.0 SIMPLE frame and 7.3 to 7.9 off a 5.1 one, 14 to 25% in every play measured, to the same PCM hash. The AC-3 and
-E-AC-3 decoders take 4 to 8% less time with it, and the converter's 25 fps stream 17% less.
+**The mode belongs to the bootloader, not to the application.** An update over the network keeps the bootloader. If a board has a DIO bootloader, flash it one time over USB with its bootloader (`idf.py flash`, or `esptool write-flash @flash_args` from a build directory). An application that you built for QIO also runs with a DIO bootloader, but at DIO speed.
 
-The mode is the bootloader's, and the application image carries none of it: the application above, built for QIO, ran at the DIO column's
-times under the DIO bootloader and started and played as it does under the QIO one, so an update of the application over the network is
-safe on a board flashed either way. An update replaces the application and keeps the bootloader that is on the board, so a board flashed
-before D14e decodes at the DIO figures until it is flashed again over USB with its bootloader (`idf.py flash`, or `esptool write-flash
-@flash_args` from a build directory). The QIO bootloader is 944 bytes larger, 24,368 bytes at the Info log level against a window of 24,576
-(`CONFIG_BOOTLOADER_LOG_LEVEL_WARN` gives 2.5 KB back). A bootloader that cannot set a flash chip's quad-enable bit stays in DIO (`sdkconfig.c6`, which reads its flash this way,
-says so), and a project whose flash has no quad mode sets `CONFIG_ESPTOOLPY_FLASHMODE_DIO=y` after `sdkconfig.p4`. Not measured: a flash
-clock of 120 MHz, which ESP-IDF offers this part only under `IDF_EXPERIMENTAL_FEATURES`, with the flash's high-performance mode.
+- The QIO bootloader has 24,368 bytes at the Info log level, and the maximum is 24,576. `CONFIG_BOOTLOADER_LOG_LEVEL_WARN` makes it 2.5 KB smaller.
+- If the bootloader cannot set the QIO mode of a flash chip, it stays in DIO.
+- If the flash of your board has no quad mode, set `CONFIG_ESPTOOLPY_FLASHMODE_DIO=y` after `sdkconfig.p4`.
 
 ### The firmware in PSRAM and the second core
 
-Two changes of D14g (2026-10-11, the board as above, 360 MHz, Wi-Fi up, a null sink, the same twenty plays), neither of which moves a
-bit of the PCM: the firmware's code and constants run from PSRAM (`CONFIG_SPIRAM_XIP_FROM_PSRAM`, in `sdkconfig.p4`), and the decoder hands
-the stages of a frame that are per channel to a worker task on the core the decode task is not on (`CONFIG_ICLFORGE_EXAMPLE_AC4_PARALLEL`,
-in `sdkconfig.ac4`; `?parallel=off` and `?parallel=on` in a play's location choose one or the other for that play).
+Two changes of 2026-10-11 made a frame faster, and did not change the PCM.
 
-**The firmware in PSRAM.** The decoder's code (1.4 MB of `.flash.text`) and its constants (0.8 MB of `.flash.rodata`) are far larger than the
-caches, and a line that is not in them comes from the flash, 4 bits a clock, where the PSRAM's hex bus at 200 MHz fills it faster. With the
-firmware copied into PSRAM as the part starts and executed there, one core took 14 to 36% less time a frame than from flash: 5.1 A-CPL
-mode 3 1.00 from 1.16, 5.1.4 in S-CPL 1.34 from 1.59, the 29.97 fps converter 0.58 from 0.72, 2.0 in SIMPLE mode 0.19 from 0.29; AC-3 and
-E-AC-3 5.1 7 to 8% (0.17 to 0.16) and 7.1.4 2% (0.36 to 0.35). It costs 14 KB of image and no internal RAM, the second stage bootloader is the size it was (24,368 bytes), an update over
-the network works as it did (checked on the board), and code that has to run while the flash is written no longer needs IRAM for it.
+**The firmware in PSRAM** (`CONFIG_SPIRAM_XIP_FROM_PSRAM`, in `sdkconfig.p4`). The code of the decoder (1.4 MB) and its constants (0.8 MB) are much larger than the caches. The PSRAM fills a cache line faster than the flash. On one core, an AC-4 frame takes 14 % to 36 % less time. AC-3 and E-AC-3 5.1 take 7 % to 8 % less, and 7.1.4 takes 2 % less.
 
-**The second core.** `iclforge::ac4::Executor` (`libs/ac4/include/iclforge/ac4/decoder/executor.hpp`) is how a caller gives the decoder
-a second thread: `run(count, task, context)` calls `task(context, index, lane)` once for each index. The decoder runs through it each
-channel's inverse transform and QMF analysis, A-SPX's elements, A-CPL's slots (the seventeen interpolations of mode 3 are double
-operations, which at `float` are calls into software, 46 thousand of them a frame) and its three decorrelators, the history's move and
-the copy of a channel's matrix, the downmix's outputs, and each output's QMF synthesis and converter. No task reads what another writes,
-so the PCM is the same bit for bit (the board's hash of every play, with the lane on and off, equals 2026-10-02's), and without an executor
-the decoder runs the same calls in order on the calling thread. The player's executor is a task pinned to the core the decode task is
-not on, at its priority, with a 12 KB stack in PSRAM (the stages used 5.7 KB at the most), woken by a task notification; the two take
-tasks from one counter until they are done, so a worker the network has preempted costs the frame only what it had begun. It exists for
-the length of one play.
+The cost is 14 KB of image, and no internal RAM. An update over the network works as before.
 
-The table: the decoder's microseconds a frame and times the frame's duration, D14e's figure re-measured on the tree of that day
-(`main` at `5a9a3ec74`, where the FFT and the QMF banks are the family's one), then this branch's decoder with the firmware in PSRAM
-on one core (the firmware's change above and D14g's changes to the converter and the tracks: 14 to 35% less), then on both (15 to 28% less
-again).
+**The second core** (`CONFIG_ICLFORGE_EXAMPLE_AC4_PARALLEL`, in `sdkconfig.ac4`). The decoder gives work to a second task through `iclforge::ac4::Executor` (`libs/ac4/include/iclforge/ac4/decoder/executor.hpp`). To select it for one play, add `?parallel=off` or `?parallel=on` to the location. These stages use the two cores:
 
-| Stream | Codec mode | To | Before, x real time | One core, x real time | us/frame | Both cores, x real time | us/frame | Worst frame ms |
-|---|---|---|---:|---:|---:|---:|---:|---:|
-| `20-music-192` | SIMPLE | 2.0 | 0.29 | 0.19 | 8,073 | 0.15 | 6,573 | 17 |
-| `20-music-96` | A-SPX | 2.0 | 0.36 | 0.24 | 10,434 | 0.21 | 8,771 | 17 |
-| `51-music-384` | SIMPLE | 2.0 | 0.61 | 0.48 | 20,398 | 0.40 | 17,192 | 30 |
-| `51-music-384` | SIMPLE | 5.1 | 0.67 | 0.53 | 22,671 | 0.42 | 17,931 | 31 |
-| `51-music-192` | A-SPX | 2.0 | 0.77 | 0.61 | 25,901 | 0.50 | 21,366 | 33 |
-| `51-music-192` | A-SPX | 5.1 | 0.83 | 0.68 | 28,802 | 0.53 | 22,567 | 36 |
-| `51-music-128` | A-SPX, A-CPL 2 | 2.0 | 0.85 | 0.68 | 29,178 | 0.55 | 23,566 | 30 |
-| `51-music-128` | A-SPX, A-CPL 2 | 5.1 | 0.93 | 0.76 | 32,468 | 0.59 | 25,371 | 34 |
-| `51-music-96` | A-SPX, A-CPL 3 | 2.0 | 1.09 | 0.93 | 39,566 | 0.69 | 29,309 | 36 |
-| `51-music-96` | A-SPX, A-CPL 3 | 5.1 | 1.16 | 1.00 | 42,466 | 0.73 | 30,949 | 39 |
-| `514-music-256` | A-SPX, A-CPL 2 | 2.0 | 1.58 | 1.31 | 55,958 | 1.05 | 44,616 | 56 |
-| `514-music-256` | A-SPX, A-CPL 2 | 5.1.4 | 1.83 | 1.55 | 66,302 | 1.21 | 51,631 | 66 |
-| `514-music-512` | A-SPX, S-CPL | 2.0 | 1.65 | 1.29 | 54,830 | 1.03 | 44,054 | 61 |
-| `514-music-512` | A-SPX, S-CPL | 5.1.4 | 1.92 | 1.53 | 65,290 | 1.21 | 51,688 | 74 |
-| `514-music-768` | S-CPL | 2.0 | 1.34 | 1.00 | 42,527 | 0.84 | 35,957 | 57 |
-| `514-music-768` | S-CPL | 5.1.4 | 1.59 | 1.25 | 53,179 | 1.01 | 43,302 | 69 |
-| `ims-music-64-23976` | A-SPX, 23.976 fps | 2.0 | 0.69 | 0.52 | 21,556 | 0.38 | 15,847 | 282 |
-| `ims-music-64-24` | A-SPX, 24 fps | 2.0 | 0.53 | 0.43 | 17,971 | 0.32 | 13,319 | 273 |
-| `ims-music-64-25` | A-SPX, 25 fps | 2.0 | 0.54 | 0.42 | 16,954 | 0.31 | 12,385 | 22 |
-| `ims-music-64-2997` | A-SPX, 29.97 fps | 2.0 | 0.72 | 0.54 | 17,889 | 0.38 | 12,833 | 229 |
+- the inverse transform and the QMF analysis of each channel
+- the A-SPX elements
+- the A-CPL slots and the three decorrelators
+- the downmix outputs
+- the QMF synthesis and the converter of each output.
 
-Every play's PCM hash is the one the board gave on 2026-10-02 (40 plays, with the second core off and on), until D14h, whose single precision A-CPL interpolation moves the three with A-CPL (below). AC-3 and E-AC-3 through the same
-image: 5.1 0.16 and 0.16 of a frame, 7.1.4 0.35. **What reads as real time now:** 2.0 and 5.1 in every codec mode (A-CPL mode 3
-at 0.73 at 5.1, from 1.16, and at 0.63 with D14h), the converter at all four frame rates (0.31 to 0.38, from 0.53 to 0.72) and the 2.0 fold of 5.1.4 in S-CPL
-(0.84). **Not yet:** 5.1.4, at 1.01 in S-CPL and 1.21 in A-SPX with A-CPL mode 2 or S-CPL (1.59 to 1.92 before), and the 2.0 fold of the
-A-SPX ones at 1.03 and 1.05. What took the 5.1.4 frame's time is in [Where a frame goes](#where-a-frame-goes) and the list below it.
-
-**What each stage does not yet hand over.** The syntax (4.6 to 9.2 ms a 5.1.4 frame) and the dequantisation are one thread's work: the
-Huffman decoder reads a stream's bits in order, and the noise fill's random generator runs through the tracks in syntax order. Since D14i
-the syntax of the next frame is read on the second core while the first renders the frame before (the section after the next one); what
-`Decoder::decode()` reports (`metadata()`, `presentations()`) stays the frame decoded.
-A-CPL's interpolation is single precision since D14h, which took 3.5 ms off a 5.1 A-CPL mode 3 frame on both cores
-(the section after this one).
+No task reads the data that a different task writes, so the PCM is the same. The second task exists only during a play. This made a frame 15 % to 28 % faster than one core.
 
 ### A-CPL's interpolation in single precision
 
-D14h (2026-10-11). Pseudocode 109 of Part 1, the interpolation of A-CPL's parameters, was evaluated in `double` at every tier: at `float`
-on this part, whose FPU is single precision, that is a call into software for every operation, 46 thousand a frame at A-CPL mode 3
-(seventeen interpolations at each slot of each run of subbands, and the sums of them a coefficient takes). It is now evaluated in
-single precision at the `float` tier, the same expression operation for operation from values narrowed once
-(`acpl::BasicInterpolator<float>`); the `double` and fixed-point tiers keep the `double`. Single precision is not the `double`
-narrowed, so the PCM of a stream with A-CPL moves, by the interpolation's rounding (a few parts in 10<sup>7</sup> of a coefficient;
-the float decode against the double one stays at its pinned floors on every committed stream), and the PCM of every stream without
-A-CPL is the same bit for bit. The same board, the same twenty plays, the decoder's time over the frame's duration on both cores:
+The interpolation of the A-CPL parameters (Pseudocode 109 of Part 1) uses single precision in the `float` tier (`acpl::BasicInterpolator<float>`). With `double`, each operation was a software routine, about 46,000 for each frame in A-CPL mode 3. A frame in mode 3 is 14 % faster now, and a frame in mode 2 is 2 % to 3 % faster.
 
-| Stream | Codec mode | To | D14g | D14h | us/frame | PCM hash (S3's equal) |
-|---|---|---|---:|---:|---:|---|
-| `51-music-128` | A-SPX, A-CPL 2 | 2.0 | 0.55 | 0.53 | 22,820 | `2bc144823ea72fde` |
-| `51-music-128` | A-SPX, A-CPL 2 | 5.1 | 0.59 | 0.58 | 24,614 | `7c91e8b9828e38c0` |
-| `51-music-96` | A-SPX, A-CPL 3 | 2.0 | 0.69 | 0.59 | 24,973 | `620448a59e186f2d` |
-| `51-music-96` | A-SPX, A-CPL 3 | 5.1 | 0.73 | 0.63 | 26,756 | `e8d63b1359038f8e` |
-| `514-music-256` | A-SPX, A-CPL 2 | 2.0 | 1.05 | 1.02 | 43,630 | `cbae570067f556d9` |
-| `514-music-256` | A-SPX, A-CPL 2 | 5.1.4 | 1.21 | 1.19 | 50,810 | `1087ea4936a6478f` |
+This change moved the PCM of streams with A-CPL by some parts in 10<sup>7</sup>. The PCM of all other streams stayed the same. The P4 and the S3 give the same hash for all twenty plays, with one core or two. These are the hashes of the streams with A-CPL:
 
-Mode 3 gains 14%, mode 2 2 to 3%, because mode 3 interpolates seventeen parameters at each slot and mode 2 two (alpha and beta). The 5.1.4 streams
-that are over 1.0 stay over: 1.01 (S-CPL), 1.19 (A-SPX, A-CPL mode 2) and 1.21 (A-SPX, S-CPL), 1.02, 1.04 and 0.85 folded to 2.0.
-The S3 gives the same hash as the P4 for every one of the twenty plays, with the second core on and off: single precision add,
-subtract, multiply and divide are the same on a RISC-V FPU and an Xtensa one (the compiler does not fuse them), and the six
-probe fixtures' hashes did not move, on the host and on the Cortex-M3.
+| Stream | Codec mode | To | PCM hash |
+|---|---|---|---|
+| `51-music-128` | A-SPX, A-CPL 2 | 2.0 | `2bc144823ea72fde` |
+| `51-music-128` | A-SPX, A-CPL 2 | 5.1 | `7c91e8b9828e38c0` |
+| `51-music-96` | A-SPX, A-CPL 3 | 2.0 | `620448a59e186f2d` |
+| `51-music-96` | A-SPX, A-CPL 3 | 5.1 | `e8d63b1359038f8e` |
+| `514-music-256` | A-SPX, A-CPL 2 | 2.0 | `cbae570067f556d9` |
+| `514-music-256` | A-SPX, A-CPL 2 | 5.1.4 | `1087ea4936a6478f` |
 
 ### The next frame's syntax on the second core
 
-D14i (2026-10-11). The syntax of a frame, which the Huffman decoder reads bit by bit and the noise fill takes in order, was the one stage the
-second core had no share of: 4.6 to 9.2 ms of a 5.1.4 frame, before it. `Decoder::decode(frame, next)` and `decode_by_block(frame, next, sink)`
-take the frame the following call will be given, and read it on the executor's other lane while this frame is reconstructed (`Executor::run_async()`
-and `wait_async()`): the player holds one frame back, so a frame is decoded when the one after it has arrived, and the lane task, which
-also reads that syntax, has a 32 KB stack (24 KB where the stack is in internal RAM, as it is on this part; the syntax used 11.4 KB of
-it at 5.1 and 13.2 KB at 5.1.4). Everything the reconstruction takes from what the stream carries is read before the next frame's syntax
-starts; the syntax goes into a capture, plans and scratch of its own, and what `presentations()` and `metadata()` report is made when the frame
-is taken, so that the PCM, the reports and the refusals are what a decode without `next` gives, bit for bit. The hash of every one of the
-forty plays (the second core off and on) is D14h's. The decoder's time over the frame's duration, on one core (which reads nothing ahead) and
-on both:
+The decoder reads the syntax of the next frame on the second core, while it reconstructs the current frame. The caller gives the two frames to `Decoder::decode(frame, next)` or `decode_by_block(frame, next, sink)`. The player thus keeps one frame, and decodes it when the next one arrives. The PCM, `metadata()` and `presentations()` are the same as without `next`. The second task has a stack of 24 KB in internal RAM on this part, and the syntax uses a maximum of 13.2 KB.
 
-| Stream | Codec mode | To | D14h, both cores | One core | Both cores | us/frame | Worst frame ms |
-|---|---|---|---:|---:|---:|---:|---:|
-| `20-music-192` | SIMPLE | 2.0 | 0.15 | 0.19 | 0.15 | 6,302 | 17 |
-| `20-music-96` | A-SPX | 2.0 | 0.21 | 0.24 | 0.21 | 8,828 | 19 |
-| `51-music-384` | SIMPLE | 2.0 | 0.40 | 0.48 | 0.37 | 15,813 | 31 |
-| `51-music-384` | SIMPLE | 5.1 | 0.42 | 0.53 | 0.39 | 16,720 | 34 |
-| `51-music-192` | A-SPX | 2.0 | 0.50 | 0.61 | 0.48 | 20,616 | 31 |
-| `51-music-192` | A-SPX | 5.1 | 0.54 | 0.68 | 0.52 | 22,359 | 34 |
-| `51-music-128` | A-SPX, A-CPL 2 | 2.0 | 0.53 | 0.64 | 0.53 | 22,657 | 29 |
-| `51-music-128` | A-SPX, A-CPL 2 | 5.1 | 0.58 | 0.72 | 0.58 | 24,586 | 36 |
-| `51-music-96` | A-SPX, A-CPL 3 | 2.0 | 0.59 | 0.72 | 0.58 | 24,820 | 32 |
-| `51-music-96` | A-SPX, A-CPL 3 | 5.1 | 0.63 | 0.79 | 0.62 | 26,353 | 37 |
-| `514-music-256` | A-SPX, A-CPL 2 | 2.0 | 1.02 | 1.27 | 0.98 | 41,931 | 52 |
-| `514-music-256` | A-SPX, A-CPL 2 | 5.1.4 | 1.19 | 1.51 | 1.15 | 48,958 | 63 |
-| `514-music-512` | A-SPX, S-CPL | 2.0 | 1.04 | 1.29 | 0.98 | 41,665 | 58 |
-| `514-music-512` | A-SPX, S-CPL | 5.1.4 | 1.21 | 1.53 | 1.15 | 48,954 | 74 |
-| `514-music-768` | S-CPL | 2.0 | 0.85 | 1.00 | 0.76 | 32,456 | 58 |
-| `514-music-768` | S-CPL | 5.1.4 | 1.01 | 1.25 | 0.94 | 40,024 | 74 |
-| `ims-music-64-23976` | A-SPX, 23.976 fps | 2.0 | 0.38 | 0.52 | 0.38 | 15,828 | 282 |
-| `ims-music-64-24` | A-SPX, 24 fps | 2.0 | 0.32 | 0.43 | 0.32 | 13,350 | 273 |
-| `ims-music-64-25` | A-SPX, 25 fps | 2.0 | 0.31 | 0.42 | 0.31 | 12,351 | 24 |
-| `ims-music-64-2997` | A-SPX, 29.97 fps | 2.0 | 0.38 | 0.53 | 0.38 | 12,601 | 230 |
+This is the current result of all twenty plays (2026-10-11):
 
-The gain is 0 to 10% of a frame: the most where the syntax is a large share of it (5.1.4 in S-CPL, 5.1 in SIMPLE mode), the least where it
-is a small share or the frame is short (A-CPL mode 2 or 3 at 5.1, the converter's streams, 2.0). **5.1.4 in S-CPL keeps up: 0.94 of its
-duration (0.76 folded to 2.0) from 1.01**; with A-SPX it is 1.15 and 1.15 (0.98 and 0.98 folded), from 1.19 and 1.21, still over.
-The second core is also what the reconstruction's per-channel stages use, so the syntax read ahead shares it with them; and the first frame of a
-play, which has no frame before it to be read during, takes as long as it did.
+| Stream | Codec mode | To | One core, x real time | Two cores, x real time | us/frame | Slowest frame ms |
+|---|---|---|---:|---:|---:|---:|
+| `20-music-192` | SIMPLE | 2.0 | 0.19 | 0.15 | 6,302 | 17 |
+| `20-music-96` | A-SPX | 2.0 | 0.24 | 0.21 | 8,828 | 19 |
+| `51-music-384` | SIMPLE | 2.0 | 0.48 | 0.37 | 15,813 | 31 |
+| `51-music-384` | SIMPLE | 5.1 | 0.53 | 0.39 | 16,720 | 34 |
+| `51-music-192` | A-SPX | 2.0 | 0.61 | 0.48 | 20,616 | 31 |
+| `51-music-192` | A-SPX | 5.1 | 0.68 | 0.52 | 22,359 | 34 |
+| `51-music-128` | A-SPX, A-CPL 2 | 2.0 | 0.64 | 0.53 | 22,657 | 29 |
+| `51-music-128` | A-SPX, A-CPL 2 | 5.1 | 0.72 | 0.58 | 24,586 | 36 |
+| `51-music-96` | A-SPX, A-CPL 3 | 2.0 | 0.72 | 0.58 | 24,820 | 32 |
+| `51-music-96` | A-SPX, A-CPL 3 | 5.1 | 0.79 | 0.62 | 26,353 | 37 |
+| `514-music-256` | A-SPX, A-CPL 2 | 2.0 | 1.27 | 0.98 | 41,931 | 52 |
+| `514-music-256` | A-SPX, A-CPL 2 | 5.1.4 | 1.51 | 1.15 | 48,958 | 63 |
+| `514-music-512` | A-SPX, S-CPL | 2.0 | 1.29 | 0.98 | 41,665 | 58 |
+| `514-music-512` | A-SPX, S-CPL | 5.1.4 | 1.53 | 1.15 | 48,954 | 74 |
+| `514-music-768` | S-CPL | 2.0 | 1.00 | 0.76 | 32,456 | 58 |
+| `514-music-768` | S-CPL | 5.1.4 | 1.25 | 0.94 | 40,024 | 74 |
+| `ims-music-64-23976` | A-SPX, 23.976 fps | 2.0 | 0.52 | 0.38 | 15,828 | 282 |
+| `ims-music-64-24` | A-SPX, 24 fps | 2.0 | 0.43 | 0.32 | 13,350 | 273 |
+| `ims-music-64-25` | A-SPX, 25 fps | 2.0 | 0.42 | 0.31 | 12,351 | 24 |
+| `ims-music-64-2997` | A-SPX, 29.97 fps | 2.0 | 0.53 | 0.38 | 12,601 | 230 |
+
+The gain of this step is 0 % to 10 % of a frame. It is largest for streams with a high bit rate, where the syntax is a large part of the time.
 
 ### Paced output
 
-The tables above use a null sink, which takes a block and returns at once. The example's I2S sink paces: its write returns when
-the frame is in the DMA queue, and the queue holds about 21 ms of audio by default (4 descriptors of 240 frames; the sink's own line reads
-`dma=30x32 frames (20 ms)`). The decode and the
-write are in one task, so a frame whose decode takes more than the queue holds leaves it dry for the difference, whatever the
-average does against the frame's duration. A 5.1 A-SPX stream folded to 2.0, which decodes in 0.76 of a frame, took 13.5 s for
-10.1 s of audio through the default queue, and the sink counted 236 underruns and 3.5 s of silence. With 12 descriptors of 256
-frames (64 ms, 24 KB of internal RAM at 2.0) it played in 10.0 s with one underrun of 11 ms, the first frame's, which takes
-0.31 s to decode. `sdkconfig.p4` carries the 64 ms queue since D14e. The plays, through the I2S sink at 2.0 on the image as
-`sdkconfig.p4` and `sdkconfig.ac4` build it (a 40 KB decode stack, the task watchdog on), with the hash on; the underruns and the
-dry time are the sink's own count (`sink.underruns` and `sink.dry_ms` in a play's last lines):
+The tables above use a null sink. An I2S sink waits until the frame is in the DMA queue, and the decode and the write are in the same task. If the decode of a frame takes longer than the queue holds, there is an underrun, also when the average is in real time.
 
-| Stream | To | Decoder x real time | Queue | Seconds for 10.1 s of audio | Underruns | Dry ms |
+For this reason, `sdkconfig.p4` has a queue of 64 ms: 12 descriptors of 256 frames, 24 KB of internal RAM at 2.0. The default queue of 20 ms is too short for 5.1 streams. These plays through the I2S sink at 2.0 used the decoder of 2026-10-02:
+
+| Stream | To | Decoder x real time | Queue | Seconds for 10.1 s of audio | Underruns | Silence ms |
 |---|---|---:|---|---:|---:|---:|
 | `20-music-192` | 2.0 | 0.28 | default, 20 ms | 10.0 | 0 | 0 |
 | `51-music-192` | 2.0 | 0.76 | default, 20 ms | 13.5 | 236 | 3,474 |
@@ -973,126 +461,43 @@ dry time are the sink's own count (`sink.underruns` and `sink.dry_ms` in a play'
 | `51-music-128` | 2.0 | 0.83 | 64 ms | 10.0 | 3 | 3 |
 | `51-music-96` | 2.0 | 1.06 | 64 ms | 11.4 | 236 | 1,351 |
 
-The three streams that keep up play in real time through the longer queue, with at most three underruns and 11 ms of silence in all,
-at the start; the one that does not, A-CPL mode 3, runs dry in every frame there as it does in the short one. The wide TDM sink, which
-a 5.1 layout needs, does not start on this chip revision (`could not start I2S in TDM mode`; `sink/i2s_wide/audio_sink.cpp` says why), so 5.1
-itself could not be played through a sink on this board, and the 2.0 plays above are the same decodes folded. A wide TDM frame is 64
-bytes, so a 64 ms queue for it would be 196 KB of internal RAM, which the decoder has no room for: that layout wants the decoded PCM
-held in PSRAM in front of the sink, a ring of a few frames filled by the decode task and emptied by a task of its own, which the
-player does not have.
+There is no recorded new run with the current decoder, which decodes all of these streams in real time.
+
+The wide TDM sink, for 5.1 and wider layouts, does not start on chip revision v1.x (`could not start I2S in TDM mode`). It starts on v3.x ([An ESP32-P4 sink](../../hearth/sink-esp32-p4.md#what-changes-for-the-audio)). A wide TDM frame has 64 bytes, so a 64 ms queue needs 196 KB of internal RAM.
 
 ### The frame-rate converter
 
-| Stream | Ratio | Samples a frame | us/frame | x real time | Converter us/frame | Before D14a5 | Before D14a4 | First frame s | Before D14a5 |
-|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| `ims-music-64-24` | 25/24 | 2,000 | 21,329 | 0.51 | 7,320 | 7,283 | 204,951 | 0.28 | 0.43 |
-| `ims-music-64-23976` | 1001/960 | 2,002 | 28,502 | 0.68 | 14,108 | 22,369 | 230,897 | 0.30 | 5.87 |
-| `ims-music-64-25` | 15/16 | 1,920 | 21,257 | 0.53 | 7,181 | 7,184 | 208,009 | 0.30 | 0.40 |
-| `ims-music-64-2997` | 1001/960 | 1,602 | 22,978 | 0.69 | 10,761 | 98,508 | 184,609 | 0.24 | 5.97 |
+AC-4 streams at 23.976, 24, 25 and 29.97 fps need a frame-rate converter (Part 1 clause 6.2.15). These times are from 2026-10-02, on one core with the firmware in flash:
 
-Part 1 clause 6.2.15's three ratios are 25/24 (24 fps), 1001/1000 x 25/24 = 1001/960 (23.976 fps,
-and 29.97 fps at its own frame length) and 15/16 (25 fps). The converter's polyphase filter is
-designed in `double` and, in the decoder's `float` build, kept in `float` (D14a4): each phase's
-coefficients, 94 taps at 25/24 and 1001/960 and 100 at 15/16, are computed and normalised in
-`double` and rounded to `float` once as the table is built (by the compiler since D14a5, below),
-and an output is the sum of that many `float` products of the `float` history, added over four
-lanes in an order that `dsp/resampler_vector.hpp` fixes, so that the host, the Cortex-M3 leg and
-the board give the same sample. Before D14a4 the sum ran in `double` on a part whose FPU is single
-precision, so that each
-multiply and add was a call to a software routine of the compiler's runtime: 185 to 231 ms a frame,
-4.9 to 5.5 times real time by itself and 84 to 88% of the frame. It then took 7.2 to 7.3 ms a frame
-at 25/24 and 15/16, 28 to 29 times less (3.7 us for each output sample of the pair, about 7 cycles a
-tap), and the frame was 0.91 and 0.82 of its duration: the P4 decodes DEE's immersive stereo at 24
-and 25 fps in real time (the table above has 7.2 to 7.3 ms and 0.51 and 0.53 since D14e, whose changes to the rest of the frame
-and the flash's mode left the converter's own time where it was; 7.3 to 7.4 ms and 0.79 and 0.80 at D14a6). In the images of D14a5
-the same code took 7.3 to 9.7 ms at 25/24 (7.2 to 7.6 at 15/16): the converter's time at 25/24 moved by a third with
-the layout of the heap from one image to the next, whichever memory the table was kept in. In D14a6's two images,
-three runs, it took 7.3 to 7.6 ms at 25/24 and 7.3 to 7.5 at 15/16; the variation between D14a5's images was not
-traced.
+| Stream | Ratio | Samples a frame | us/frame | x real time | Converter us/frame | First frame s |
+|---|---|---:|---:|---:|---:|---:|
+| `ims-music-64-24` | 25/24 | 2,000 | 21,329 | 0.51 | 7,320 | 0.28 |
+| `ims-music-64-23976` | 1001/960 | 2,002 | 28,502 | 0.68 | 14,108 | 0.30 |
+| `ims-music-64-25` | 15/16 | 1,920 | 21,257 | 0.53 | 7,181 | 0.30 |
+| `ims-music-64-2997` | 1001/960 | 1,602 | 22,978 | 0.69 | 10,761 | 0.24 |
 
-D14a5 builds the three tables when the library is compiled. The design is a `constexpr` function
-(`dsp/resampler_design.hpp`) over `sin`, `sqrt`, `ceil` and the Kaiser window's I0, which the build
-takes from `dsp/portable_math.hpp` in plain `double` arithmetic with no C library call, so that the
-compiler's evaluation and every target give the same bits; the tables are the C library's design
-rounded to `float` in every coefficient of 25/24, 15/16 and 1001/960, which the tests check, and the
-`double` filter that the encoder uses keeps the C library's. A table keeps phases 0 to up / 2: phase
-up - p is phase p read from its last coefficient to its first, since the window and the sinc are even,
-and a second dot-product kernel reads it that way, bit for bit the sum of the phase written out
-backwards. At 1001/960 that is 501 phases of 94 taps, 188 KB as `float` where the table was 376,376
-bytes; the three tables are 196,464 bytes of constants in the image, which grew by 199,696 bytes
-(1,977,504 to 2,177,200 for the measurement image). Nothing is designed on the board: the first frame at
-1001/960 takes 0.31 s and 0.42 s, from 5.9 and 6.0, within 0.12 s of the first frame at 24 and 25 fps.
-
-The constants are in flash, which on this board was read in DIO mode at 80 MHz when these were measured (QIO
-since D14e, [Flash mode](#flash-mode)) behind the 128 KB L2 cache, where the PSRAM is read in hex mode at 200 MHz,
-and a table of 188 KB does not fit the cache.
-Read in place, the half table took the converter 60.5 ms a frame at 23.976 fps (22.4 ms before, from
-PSRAM), the whole 376 KB table 110 ms, and the 29.97 fps play 124.7 and 153 ms; at 25/24 and 15/16,
-whose tables are 4.9 and 3.2 KB, reading in place made no difference that showed through the layout
-noise above. The filter therefore copies the table when it is made: the 188 KB go to PSRAM, and the
-two small tables, 4.9 and 3.2 KB where the ones designed at run time were 9.4 and 6 KB, are blocks
-below the policy's 16 KB. From the copy the converter took 16.5 ms a frame at 23.976 fps (1.11 times real time, from 1.25), and
-the peak PSRAM of the play fell from 632 to 435 KB, and from 572 to 383 at 29.97 fps. The 29.97 fps play's converter,
-93.8 ms a frame (12.2 with allocations over 512 bytes sent to PSRAM first), did not follow from the table: it had
-the same table and the same code, and its buffers were in the low-power SRAM ([The low-power SRAM](#the-low-power-sram)).
-With that out of the heap the converter took 12.0 ms a frame at 29.97 fps and 15.2 at 23.976 fps (0.98 times real
-time), and with D14e's decoder and the flash in QIO mode it takes 10.8 and 14.1 ms (0.69 and 0.68 times real time).
+- **Arithmetic.** The filter has 94 or 100 taps for each phase, in `float`. The sum has a fixed sequence (`dsp/resampler_vector.hpp`), so the host, the Cortex-M3 leg and the board give the same samples.
+- **Tables.** The compiler calculates the three tables (`dsp/resampler_design.hpp`), without calls to the C library. A table has only half of the phases, because the other half is the same in the opposite direction. The three tables have 196,464 bytes in the image.
+- **Memory.** The filter copies its table into RAM, because the flash is too slow for the 188 KB table of 1001/960. That table goes to PSRAM. The two small tables (4.9 and 3.2 KB) go to internal RAM.
 
 ### Float output on the host, the Cortex-M3 leg and the board
 
-Decision 26
-promises identical `float` output everywhere, and the probe's six AC-4 fixtures pin it
-(`testdata/ac4-probe-pcm-hashes.json`, held on the x86-64 host and on the Cortex-M3 under QEMU).
-The board's PCM hash (FNV-1a over the sample bit patterns in the order the player delivered them, the
-probe's own) equals all six, played from the same committed streams: `ac4_20_music`
-`f860e51f602ae753`, `ac4_20_acpl` `e8b8cfa716dd0e1c`, `ac4_51_music` `6d36d7d2e8a070e9`,
-`ac4_51_acpl` `dc9687f3f1be5f67`, `ac4_514_tones` `e3c8eeec6565b940` and `ac4_20_companding`
-`5b93c61c57566b0c`, the stream D14a4 added because none of the five before it had companding.
+The `float` decoder must give identical output on all machines. `testdata/ac4-probe-pcm-hashes.json` has the hashes of the six probe fixtures, for the x86-64 host and the Cortex-M3 under QEMU. The hashes of the board are the same (FNV-1a of the sample bits):
 
-On the twenty ten-second plays above the board's hash equals the host's
-`ICLFORGE_DECODE_SCALAR=float` output (GCC 16 and Clang 22 with glibc, and MSVC) on all twenty and on
-all six core-decoding plays, under either allocation policy, and equals the Cortex-M3 program's
-(arm-none-eabi GCC 14.2.1 and newlib-nano, under QEMU) on the 24-frame cut of each of those 26 plays.
-D14b measured it on 15 of the twenty: it differed on `20-music-96` and the four converter streams,
-the plays with companding, which is on in stereo A-SPX at these rates. Four 24-frame cuts of such
-streams, decoded before D14a's third part on the host with MSVC and with glibc, on a Cortex-M3 program
-and on the board, first differed at sample 2,180 of the 25 fps cut, the right channel of the second
-output frame: 6.383271739e-06 on the host and 6.383272193e-06 on the M3, one unit in the last place,
-and by the 24th frame 8,960 of 92,160 samples differed, the median gap one unit and the largest
-12,307. The cause was three calls of `float` `std::pow` and `std::exp2`, whose results the C libraries
-do not agree on to the last bit: `pow(level, (1 - alpha) / alpha)` and `exp2(1 / alpha)` in
-`pcm/companding.cpp`, and the `exp2` of A-SPX's gain in `pcm/aspx.cpp`. A gain that differs in its
-last bit scales a companded QMF sample by a different float, and the synthesis bank spreads the
-difference over the frame.
+| Fixture | Hash |
+|---|---|
+| `ac4_20_music` | `f860e51f602ae753` |
+| `ac4_20_acpl` | `e8b8cfa716dd0e1c` |
+| `ac4_51_music` | `6d36d7d2e8a070e9` |
+| `ac4_51_acpl` | `dc9687f3f1be5f67` |
+| `ac4_514_tones` | `e3c8eeec6565b940` |
+| `ac4_20_companding` | `5b93c61c57566b0c` |
 
-D14a4 took the three through `iclforge::internal::scalar_exp2` and `scalar_log2` at `float`, the pair
-`hf_generator.cpp`'s gains already use, and left `std::pow` at `double`. It replaced the `hypotf` of
-Pseudocode 87's prediction limit with a comparison of the squared magnitude, and gave the converter's
-sum the fixed order above. What remains of libm in the `float` decode, read from the symbols of the
-Cortex-M3 image, is `sqrtf` and `floorf`, which are exact, and calls at `double` whose results are
-rounded to `float` once: `pow`, `exp2`, `log`, `log10`, `log2`, `sin`, `cos`, `fmod` and `lround`, which
-build the transforms' tables, the DRC, downmix and dialogue enhancement gains, the
-noise substitution's amplitudes and A-SPX's frequency tables. A library whose `double` differs in its
-last bit changes the `float` only where a value lies within that bit of a rounding boundary of
-`float`, about one in 2^29, and none of the plays compared differs. The converter's table is no longer
-among those: D14a5's compiler builds it from functions that use no C library, and its FNV-1a image is
-pinned at the three ratios and equals the C library's design rounded to `float`, so no hash on this
-page moved when it was built, and the 84 plays and cuts compared across the host with MSVC, GCC 16 and
-Clang 22, the Cortex-M3 program and the board are equal again. D14a6 moved no hash either: the board's hash of each of
-the twenty plays, the six core-decoding plays, their 24-frame cuts, D14b's four cuts and the probe's six fixtures (56 in
-all) equals D14a5's, and the six fixtures equal the pins above.
+On 2026-10-02, the board also agreed with the host on the twenty plays and the six core-decoding plays. The host used GCC 16, Clang 22 and MSVC.
 
-D14e moved none either, and was built to move none: each speed-up has a test that holds it to a verbatim copy of the code it
-replaced, to the bit (`[exact]`). The host's hash of each of the 84 plays and cuts of D14a4's lists, built at `float` with MSVC,
-GCC 16 and Clang 22 from the tree that has D14e, equals D14a5's in every row, and the three compilers agree on all 84. The
-board's hash of the twenty plays, the six core-decoding plays and the 24-frame cut of each (46 plays) equals the host's under the
-default allocation policy, and that of the twenty and the six (26) under the 512-byte one; the probe's six fixtures equal
-their pins on the board, on the host and on the Cortex-M3 under QEMU
-(`run_baremetal_probe.sh --ac4 --icount`: 54.8 M to 206.3 M instructions a frame, every ceiling held, an image of 691,896 bytes,
-[the Cortex-M3 page](cortex-m3.md#the-ac-4-probe)). The Cortex-M3 program was not run on the 26 cuts again.
+To keep this result, the decoder does not use the `float` functions of the C library, other than `sqrtf` and `floorf`, which are exact. Different C libraries give a different last bit for functions such as `std::pow` and `std::exp2`. One such difference moved 8,960 of 92,160 samples in a stream with companding. The decoder uses `iclforge::internal::scalar_exp2` and `scalar_log2` in their place. Some calls with `double` stay, and their results are rounded to `float` one time.
 
-The four cuts of D14b's comparison, decoded on the tree with D14a4, have one hash each on the host
-with MSVC, GCC 16 and Clang 22, on the Cortex-M3 program and on the board:
+These are the hashes of four cuts of 24 frames, which are the same on the host, the Cortex-M3 program and the board:
 
 | Cut | Hash |
 |---|---|
@@ -1103,15 +508,15 @@ with MSVC, GCC 16 and Clang 22, on the Cortex-M3 program and on the board:
 
 ### What the decoder holds
 
-Under ESP-IDF's default policy the decoder's large blocks are in PSRAM (0.24 MB at 2.0 in SIMPLE
-mode, 0.7 to 1.0 MB at 5.1 and 1.7 to 1.8 MB at 5.1.4) and its many small ones fill internal RAM, which
-with the network's makes a peak heap of 0.58 MB, 1.1 to 1.4 MB and 2.1 to 2.2 MB. The decode task
-uses 19 to 30 KB of its stack (A-CPL mode 3 the most, 30 KB: D14e's A-CPL stage added 4.7 KB to it and
-`-O2` on the decoder's files 1.8 KB). The first frame takes 0.24 to 0.36 s. The frame-rate converter's table is 188 KB of PSRAM at 1001/960 (376 KB before
-D14a5) and 4.9 or 3.2 KB of internal RAM at 25/24 and 15/16 (9.4 and 6 KB), and the image holds the
-three tables in 196 KB of flash.
+- **PSRAM** has the large blocks: 0.24 MB for 2.0 in SIMPLE mode, 0.7 to 1.0 MB for 5.1, and 1.7 to 1.8 MB for 5.1.4.
+- **Internal RAM** has the many small blocks, until it is full.
+- **The peak heap**, with the memory of the network, is 0.58 MB, 1.1 to 1.4 MB and 2.1 to 2.2 MB.
+- **The stack** of the decode task uses 19 to 30 KB. A-CPL mode 3 uses the most.
+- **The first frame** takes 0.24 to 0.36 s.
 
 ### Building with AC-4
+
+Run this command in `firmware/hearth-sink/`:
 
 ```bash
 idf.py -DIDF_TARGET=esp32p4 \
@@ -1119,36 +524,33 @@ idf.py -DIDF_TARGET=esp32p4 \
   -DICLFORGE_STAGE_TIMERS=ON build
 ```
 
-from `firmware/hearth-sink/`. `sdkconfig.ac4` turns on `CONFIG_ICLFORGE_AC4` and a
-40 KB decode stack. The measurement image adds `ICLFORGE_EXAMPLE_SINK_NULL`,
-`ICLFORGE_EXAMPLE_AC4_PCM_HASH`, `ESP_TASK_WDT_INIT=n`, a 64 KB stack and the network's credentials,
-and goes to the board with `tools/hearth/ota.py push`, which replaces the application and keeps the bootloader on
-the board: the flash reads in QIO mode (`sdkconfig.p4`) only on a board whose bootloader was built for it, which
-`idf.py flash` over USB puts there once ([Flash mode](#flash-mode)). A play's location can carry `?decoding=core`
-for core decoding, `?hash=off` for a play without the hash and `?parallel=off` for a play on one core (the default is the image's
-`CONFIG_ICLFORGE_EXAMPLE_AC4_PARALLEL`, on in `sdkconfig.ac4`). A play ends with `ac4.lap` (frames,
-samples, the decoder's time, the worst frame's, the hash), `ac4.heap` and one `play.stage[...]`
-line for each stage. The packer leaves the AC-4 sources out of the archive unless it is given
-`--with-ac4`; with `--verify` it then builds a throwaway project against the archive for each of
-the manifest's parts, with the decoder switched on and constructed (in the fixed-point tier on the
-parts with no floating-point unit).
-CI narrows that to the ESP32-P4, the ESP32-C3 and the ESP32-C6 with `--verify-targets esp32p4,esp32c3,esp32c6`:
-the `float` tier and the fixed-point tier on the two parts with no floating-point unit. A `float` build evaluates the
-converter's tables while it compiles `libs/dsp/src/tiered/resampler.cpp`, which takes ESP-IDF's
-RISC-V GCC 15.2 8.4 s where it took 1.5, and `libs/ac4/CMakeLists.txt` raises the compiler's limit
-on constant evaluation for that file (`-fconstexpr-ops-limit`).
+`sdkconfig.ac4` sets `CONFIG_ICLFORGE_AC4` and a decode stack of 40 KB. The image for the measurements on this page also has these settings:
+
+- `ICLFORGE_EXAMPLE_SINK_NULL`
+- `ICLFORGE_EXAMPLE_AC4_PCM_HASH`
+- `ESP_TASK_WDT_INIT=n`
+- a stack of 64 KB
+- the credentials of the network.
+
+`tools/hearth/ota.py push` puts the image on the board, but keeps the bootloader ([Flash mode](#flash-mode)).
+
+These options go in the location of a play:
+
+| Option | Effect |
+|---|---|
+| `?decoding=core` | Core decoding |
+| `?hash=off` | A play without the PCM hash, which takes 0.6 ms for each frame at 2.0 |
+| `?parallel=off` | A play on one core |
+
+A play ends with these lines: `ac4.lap` (frames, samples, the decode time, the slowest frame and the hash), `ac4.heap`, and one `play.stage[...]` line for each stage.
+
+**The component archive** has the AC-4 sources only with `--with-ac4`. With `--verify`, the packer then builds a test project for each part in the manifest, with the decoder on. CI does this for `esp32p4`, `esp32c3` and `esp32c6`. The compiler calculates the converter tables in `libs/dsp/src/tiered/resampler.cpp`, which takes 8.4 s. `libs/ac4/CMakeLists.txt` increases the limit of the compiler for this file (`-fconstexpr-ops-limit`).
 
 ## AC-3 and E-AC-3 in the Hearth player
 
-The Hearth player's E-AC-3 decode on the board beside the AC-4 figures above, measured on
-2026-10-11 on board 1 with the decode stack in PSRAM and a null sink: a 32 ms frame's decode,
-render and sink against its duration. The second core (the `decode-lane` task, `CONFIG_ICLFORGE_EXAMPLE_DECODE_LANE`,
-on by default here) takes the E-AC-3 inverse transforms of a substream's channels, the bed's QMF
-analyses and each JOC object's reconstruction, and the next enhanced coupling block's spectrum;
-JOC runs in single precision (`dsp::QmfAnalysisF`, `QmfSynthesisF`). The per-channel RMS of every
-stream is identical with and without the lane.
+These times are for the Hearth player on 2026-10-11, with a null sink. They include the decode, the render and the sink. The second core does part of the E-AC-3 work in the `decode-lane` task (`CONFIG_ICLFORGE_EXAMPLE_DECODE_LANE`, on by default). This part is the inverse transforms, the QMF analysis of the bed, the JOC objects and the enhanced coupling. The levels are the same with and without it.
 
-| Stream | To | one core | second core |
+| Stream | To | One core | Two cores |
 |---|---|---:|---:|
 | `714-walk` | 7.1.4 | 0.39 | 0.31 |
 | `714-ecpl` | 7.1.4 | | 0.73 |
@@ -1158,64 +560,43 @@ stream is identical with and without the lane.
 | `height`, 6 objects | 7.1.4 | 0.94 | 0.49 |
 | `514-joc-dee`, 12 objects | 7.1.4 | 1.59 | 0.79 |
 
-Every AC-3 and E-AC-3 stream the player was given is in real time on the P4 with the second
-core, the 12-object one included. An object costs about 1 ms of a frame here over HTTP.
+With two cores, each of these streams is in real time over HTTP.
 
-Over Sendspin (`hearth-testserver`, native 7.1.4, null sink, the board's own per-burst decode and
-render time against 32 ms, `main` `ce0e099db`, board 1, 2026-10-12) it costs about 1.4 ms, and
-the objects are what `forge probe` reports, the LFE bed object included:
+**Over Sendspin**, an object takes about 1.4 ms of a frame (`hearth-testserver`, 7.1.4, null sink, 2026-10-12). The number of objects is the number that `forge probe` shows, with the LFE object:
 
 | JOC objects | 2 | 3 | 4 | 5 | 6 | 8 | 12 | 15 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | x real time | 0.41 | 0.43 | 0.49 | 0.53 | 0.59 | 0.68 | 0.85 | **0.97** |
-| worst burst | 0.62 | 0.68 | 0.83 | 0.79 | 0.86 | 0.89 | 1.24 | 2.44 |
+| Slowest burst | 0.62 | 0.68 | 0.83 | 0.79 | 0.86 | 0.89 | 1.24 | 2.44 |
 
-Fifteen objects is at the line and under-runs (24 underruns in a 20 s play); twelve is 0.85, and
-the 12-object `514-joc-dee` 0.85. The coding tools at 7.1.4 are 0.33 (none), 0.43 (all) and 0.62
-(enhanced coupling), 5.1 E-AC-3 0.18; the internal RAM left is never under 108 KB.
+Fifteen objects caused 24 underruns in a play of 20 s. Channel-based 7.1.4 takes 0.33 with no coding tools, 0.43 with all of them, and 0.62 with enhanced coupling. E-AC-3 5.1 takes 0.18. 108 KB or more of internal RAM stay free.
 
-**A stream past the objects the board states is played as its bed.** The P4 states
-`max_objects` 12 (`CONFIG_ICLFORGE_EXAMPLE_SENDSPIN_MAX_OBJECTS`), and a stream whose first unit
-declares more - the OBA complexity index less the LFE, which is one fewer than the `forge probe`
-count above - is decoded without the object reconstruction, from its first unit
-([how the player decides](esp32-s3.md#objects)). The console says so once: `burst player: a
-stream declaring 14 objects is past the 12 this board places in real time: playing its bed`.
-Measured on the release-shape image (`sdkconfig.p4` and `sdkconfig.ac4`, decode lane on, null
-sink, 7.1.4, over Sendspin, built from #1426's head `ebcb91fb1`, board 1, 2026-10-12), the burst's
-x real time and its worst burst:
+**If a stream has too many objects, the board plays its bed.** The P4 reports `max_objects` as 12 (`CONFIG_ICLFORGE_EXAMPLE_SENDSPIN_MAX_OBJECTS`). If the first unit of a stream declares more, the player does not reconstruct the objects ([how the player decides](esp32-s3.md#objects)). The declared number does not include the LFE, so it is one less than the number in `forge probe`. The console shows one line: `burst player: a stream declaring 14 objects is past the 12 this board places in real time: playing its bed`.
 
-| Stream | `forge probe` objects | Declared | Before | With the fallback |
-|---|---:|---:|---|---|
-| `joc15` | 15 | 14 (past 12) | 0.97, worst 2.44, 24 under | 0.22, worst 0.28 to 0.49, 0 to 5 late, 0 to 1 under |
-| `joc12` | 12 | 11 (within) | 0.85, worst 1.24 | 0.85, worst 0.99: reconstructed, as stated |
-| `514-joc-dee` | 12 | 11 (within) | 0.85, worst 1.18 | 0.85, worst 1.03: reconstructed, as stated |
-| `714-none` | channel-based | 0 | 0.33 | 0.33 |
+These are the results with this rule (2026-10-12):
 
-A 15-object stream at 7.1.4 now costs less than a channel-based one (a 5.1 core rendered to
-7.1.4), as on the S3. At 5.1 the objects are not rendered whatever the figure says, and the bed
-was always what played (`joc15` at 5.1: 0.19, 0 under, no fallback line). The one underrun in the
-first `joc15` play came in its first 125 chunks, with a resync, on the first play after the board
-had restarted into the image; the two plays after it had none. No stream of exactly 12 declared
-objects, the most the board still reconstructs, was to hand: at about 1.4 ms a frame an object it
-would be about 0.89, with a worst burst near `joc12`'s. A stream of 13 declared or more is played
-as its bed, as `joc15`'s 14 are.
+| Stream | Objects in `forge probe` | Declared | x real time | Slowest burst | Result |
+|---|---:|---:|---:|---|---|
+| `joc15` | 15 | 14 | 0.22 | 0.28 to 0.49 | The bed plays, with 0 or 1 underrun |
+| `joc12` | 12 | 11 | 0.85 | 0.99 | The objects play |
+| `514-joc-dee` | 12 | 11 | 0.85 | 1.03 | The objects play |
+| `714-none` | None | 0 | 0.33 | | Channel-based |
+
+At 5.1, the player does not render the objects, and always plays the bed. There is no recorded test with exactly 12 declared objects.
 
 ## AC-4 from a server
 
-An AC-4 stream a group sends the board as it is, one sync frame a chunk under the data type `ac4`,
-is decoded by the Sendspin player with the decoder the HTTP source uses (`ac4_stream.cpp`,
-`CONFIG_ICLFORGE_AC4`), rendered onto the board's layout and written by the same playout as AC-3
-and E-AC-3. An image lists `ac4` where `CONFIG_ICLFORGE_EXAMPLE_SENDSPIN_AC4` is 1, which is the
-default here with the decoder built in (an S3's is 0: only its 2.0 SIMPLE keeps up), and states 6
-channels (`..._AC4_MAX_CODED_CHANNELS`) and no objects, since `decode_by_block()` hands over a
-presentation's channels alone. A server sends a stream past either as PCM it decodes itself, and a
-presentation of objects alone is never sent as it is (`apps/hearth/engine/src/sink_form.cpp`).
+A Sendspin group can send an AC-4 stream to the board without a change, with one sync frame in each chunk. The board decodes it with the same decoder as the HTTP source (`ac4_stream.cpp`). These settings control what the board reports to the server:
 
-Measured 2026-10-12 on board 1 (release shape, decode lane on, null sink, 48 kHz, over Sendspin from
-`hearth-testserver`; DEE's streams, 20 s each; x real time of a 42.7 ms frame, the board's own
-decode and render per burst with the sink's time left out):
+| Setting | P4 | Meaning |
+|---|---|---|
+| `CONFIG_ICLFORGE_EXAMPLE_SENDSPIN_AC4` | 1 | The board accepts `ac4` |
+| `..._AC4_MAX_CODED_CHANNELS` | 6 | For a stream with more channels, such as 5.1.4, the server sends PCM |
+| Objects | 0 | The board places no AC-4 objects. A server does not send a presentation that has only objects (`apps/hearth/engine/src/sink_form.cpp`) |
 
-| Stream | To | x real time | Worst burst | Late | Under | Internal RAM free, least |
+These are the results of 2026-10-12, with streams of 20 s from DEE and a null sink. The time includes the decode and the render, and a frame has 42.7 ms:
+
+| Stream | To | x real time | Slowest burst | Late | Underruns | Lowest free internal RAM |
 |---|---|---:|---:|---:|---:|---:|
 | `ac4-stereo-64` | 2.0 | 0.22 | 0.38 | 1 | 0 | 14 KB |
 | `ac4-20-music-192` | 2.0 | 0.18 | 0.41 | 0 | 0 | 28 KB |
@@ -1224,77 +605,45 @@ decode and render per burst with the sink's time left out):
 | `ac4-51-music-192` | 5.1 | 0.63 | 0.82 | 0 | 0 | 19 KB |
 | `ac4-51-music-384` | 5.1 | 0.51 | 0.79 | 0 | 0 | 31 KB |
 | `ac4-51-film-96` | 5.1 | 0.73 | 0.84 | 0 | 0 | 3.9 KB |
-| `ac4-514-tones-256` | 7.1.4 | refused: more channels than 6 | | | | |
+| `ac4-514-tones-256` | 7.1.4 | Refused: more channels than 6 | | | | |
 
-Every output's RMS over a play is the host decoder's to 0.01 dB (0.23 dB under on `ac4-stereo-64`,
-whose first second was silent: the player had dropped its first chunk as late, and the decoder waits
-for an I-frame after one; a late AC-4 chunk is decoded and discarded now where that loses less,
-[below](#a-late-chunk)). The converter stream's worst burst, 229 ms, came within its first 125
-chunks and not again; the ring held it and nothing ran dry. E-AC-3 plays on the same image are unchanged (`dee-eac3-51` 5.1 0.18,
-internal RAM free 211 to 218 KB), and a player switched from E-AC-3 to AC-4 and back plays each as it
-did alone: the decoders go in turn, and the AC-4 one's 286 KB with them.
+The output levels agree with the host decoder to 0.01 dB. The player can change from E-AC-3 to AC-4 and back, and releases the memory of the first decoder.
+
+**Risk.** The AC-4 decoder uses almost all of the internal RAM. There is no recorded run of a network update or a lyric document during an AC-4 stream.
 
 ### A late chunk
 
-An AC-4 frame depends on the ones before it back to the last I-frame, so a chunk dropped for being
-late costs the stream everything up to the next one. A P4's first chunks were late in 2 and 4 of the
-14 plays of each image, where an S3's were in most. Measured 2026-10-13 on board 1 over Sendspin (null sink, lane on), two plays of each stream with the image that drops a
-late chunk and the one that keeps it where that loses less audio (`kExpectedIFrameWaitUs`, the S3
-section's rule), by `lost_frames`, the stream's frames never handed to the sink:
+An AC-4 frame depends on the frames before it, back to the last I-frame. If the player drops a late chunk, it loses all audio until the next I-frame. For this reason, the player can decode a late AC-4 chunk and discard its audio. It does so if that loses less (`kExpectedIFrameWaitUs`, [AC-4 from a server on the S3](esp32-s3.md#ac-4-from-a-server)).
 
-| Stream | Chunks late, dropped (2 plays) | Lost, dropped | Chunks late, kept | Lost, kept |
-|---|---|---|---|---|
-| `ac4-stereo-64` | 0, 0 | 0, 0 s | 3, 0 | 0.13, 0 s |
-| `ac4-20-music-192` | 0, 0 | 0, 0 s | 0, 0 | 0, 0 s |
-| `ac4-ims-film-96-24` (24 fps) | 0, 0 | 0, 0 s | 0, 0 | 0, 0 s |
-| `ac4-ims-music-128-25` (25 fps) | 0, 0 | 0, 0 s | 0, 0 | 0, 0 s |
-| `ac4-ims-music-64-2997` (29.97 fps) | 0, 3 | 0, 0.97 s | 0, 4 | 0, 0.13 s |
-| `ac4-51-music-128` | 0, 3 | 0, 0.98 s | 0, 18 | 0, 0.77 s |
-| `ac4-51-film-96` | 0, 0 | 0, 0 s | 2, 0 | 0.09, 0 s |
+These are the results of 2026-10-13, for the streams that had late chunks in one of two plays:
 
-Where a P4 had late chunks at a play's start, keeping them lost 0.09 to 0.13 s in place of 0.97 s,
-except for the 5.1 stream with 18 late, which lost 0.77 s: its decode takes 0.67 of a frame, so
-each chunk decoded recovers a third of one. A stall made with `hearth-testserver --stall-after 5
---stall-ms N` on `ac4-20-music-192` lost 1.62 s at 2.2 s and 1.62 s at 3.2 s dropped, and 0.77 s and
-1.92 s kept: a P4 decodes 0.18 of a frame's time, so every late chunk is kept, which at the longer
-stall loses a little more than waiting for an I-frame that was close. One play of each, so the
-difference between 1.62 and 1.92 s is inside what the position of the I-frame makes. A play's x real
-time is what the table above says, with the same internal RAM at its least (2 to 42 KB), and no
-play had an invalid chunk.
+| Stream | Late chunks when dropped | Audio lost | Late chunks when kept | Audio lost |
+|---|---:|---:|---:|---:|
+| `ac4-stereo-64` | 0 | 0 s | 3 | 0.13 s |
+| `ac4-ims-music-64-2997` (29.97 fps) | 3 | 0.97 s | 4 | 0.13 s |
+| `ac4-51-music-128` | 3 | 0.98 s | 18 | 0.77 s |
+| `ac4-51-film-96` | 0 | 0 s | 2 | 0.09 s |
 
-A presentation that has objects beside a 5.1 bed is played as the bed, and the decoder does not
-reconstruct the objects (`Ac4Stream::Config::skip_objects`, on by default: the board places none and
-says so). Without that it paid for them and threw them away. Measured 2026-10-12 on board 1 as above,
-with a 5.1 channel-coded bed beside A-JOC (five downmix signals, 16 and 4 objects) and beside
-direct-coded objects, 15 s each; the same board, the same streams, an image with and without the
-option:
+Three other streams had no late chunks. In a test with a stall of 3.2 s, the new rule lost 1.92 s, and the old rule lost 1.62 s. With a stall of 2.2 s, the figures were 0.77 s and 1.62 s.
 
-| Stream | Objects | x real time, objects decoded | x real time, skipped | Worst burst, skipped | Internal RAM free, least, before and after |
+**Objects beside a bed.** If a presentation has objects and a 5.1 bed, the player plays the bed and skips the objects (`Ac4Stream::Config::skip_objects`, on by default). This saves much time:
+
+| Stream | Objects | x real time with the objects | x real time without | Slowest burst without | Lowest free internal RAM, with and without |
 |---|---:|---:|---:|---:|---:|
-| bed + A-JOC | 16 | 2.51 | 0.59 | 0.89 | 1.0 KB, 9.6 KB |
-| bed + A-JOC | 4 | 1.26 | 0.58 | 0.90 | 2.7 KB, 18 KB |
-| bed + direct-coded | dynamic | 1.00 | 0.56 | 0.90 | 2.5 KB, 28 KB |
-| A-JOC alone | 16 | decoded, then dropped: 1.62, 186 chunks late | refused, every chunk | 0.15 | 2.1 KB, 253 KB |
+| Bed and A-JOC | 16 | 2.51 | 0.59 | 0.89 | 1.0 KB, 9.6 KB |
+| Bed and A-JOC | 4 | 1.26 | 0.58 | 0.90 | 2.7 KB, 18 KB |
+| Bed and direct-coded | Dynamic | 1.00 | 0.56 | 0.90 | 2.5 KB, 28 KB |
+| A-JOC only | 16 | 1.62, with 186 late chunks | Refused | 0.15 | 2.1 KB, 253 KB |
 
-The bed's RMS on each output is the host decoder's to 0.01 dB with and without the option, since an
-object's audio is never mixed into the channels `decode_by_block()` hands over. A stream of objects
-alone is refused by the decoder with its reason, every chunk counted invalid; a server does not
-send one as it is, because the board's `max_objects` of 0 makes it send PCM decoded there.
-
-What is not measured, and is the thing to watch: the decoder takes nearly all the internal RAM while
-it plays, the 1 to 11 KB at its lowest that the HTTP source's plays leave (sdkconfig.p4), now beside
-Wi-Fi, mDNS and a Sendspin session. Seven plays of 20 s dropped nothing. A board that is also being updated
-over the air, or sent a lyric document, while an AC-4 stream plays has not been run.
+The levels of the bed agree with the host decoder to 0.01 dB. The decoder refuses a stream that has only objects.
 
 ## QEMU
 
-ESP-IDF v6.1's `qemu-system-riscv32` emulates one machine, `esp32c3`, and no other RISC-V part —
-the same gap [ESP32-C6](esp32-c6.md#qemu) has. `idf.py qemu` refuses this target; CI builds it and
-runs nothing, and every figure on this page comes from the board.
+The `qemu-system-riscv32` of ESP-IDF v6.1 emulates only the `esp32c3` of the RISC-V parts. `idf.py qemu` refuses this part, as it refuses the [ESP32-C6](esp32-c6.md#qemu). CI builds for it, and all figures on this page come from a board.
 
 ## Building
 
-`firmware/baremetal/platform/esp32p4/` is the probe target:
+`firmware/baremetal/platform/esp32p4/` is the probe:
 
 ```bash
 . $IDF_PATH/export.sh
@@ -1303,12 +652,9 @@ idf.py set-target esp32p4
 idf.py build                                  # -DICLFORGE_ESP_PROFILE=decoder by default
 ```
 
-The decode arithmetic needs no override: the component
-(`firmware/esp-idf/iclforge/CMakeLists.txt`) picks `float` from `SOC_CPU_HAS_FPU`, which this part has, the
-same as the S3 — see [ESP32-S3 → The ESP-IDF component](esp32-s3.md#the-esp-idf-component).
+The component (`firmware/esp-idf/iclforge/CMakeLists.txt`) selects the `float` tier automatically, because the part has an FPU.
 
-On a board reached over its OTG connector held in the ROM's manual download mode (see
-[Reading the console](#reading-the-console) for both):
+To flash a board in the download mode of the ROM, use the OTG connector ([Reading the console](#reading-the-console)):
 
 ```bash
 python -m esptool --chip esp32p4 -p <OTG-PORT> -b 460800 \
@@ -1320,18 +666,13 @@ python -m esptool --chip esp32p4 -p <OTG-PORT> -b 460800 \
 idf.py -B build -p <CONSOLE-PORT> monitor
 ```
 
-`idf.py flash` works once the chip revision is set correctly (see
-[The chip revision](#the-chip-revision-and-what-it-blocks)) — the direct `esptool` form above is
-what this page's own figures were flashed with, to keep `--skip-flashed` out of the loop while
-that finding was still being pinned down; either works on a corrected build.
+`idf.py flash` also works, if the build has the correct chip revision ([The chip revision](#the-chip-revision-and-what-it-blocks)).
 
-There is no `run_esp32p4_probe.sh`: no board is reachable from CI, so nothing there needs one —
-`.github/workflows/_build.yml` builds this target beside the ESP32-C6 step, in the same job, for
-the same reason (see that step's own comment).
+There is no `run_esp32p4_probe.sh`, because CI has no board. `.github/workflows/_build.yml` only builds this probe.
 
 ## Where to go next
 
-- [ESP32-S3](esp32-s3.md) — the "better" tier, hardware-verified, the primary Wi-Fi Sendspin sink.
-- [ESP32-C6](esp32-c6.md) — the "OK" tier (a C61 is proposed as "good" between it and the S3), and
-  the sibling page with the same "no QEMU for this part" gap.
-- [Bare metal overview](index.md) — how the pages in this section relate.
+- [ESP32-S3](esp32-s3.md) is the primary target for a Wi-Fi Sendspin sink.
+- [ESP32-C6](esp32-c6.md) is the smallest module of the family.
+- [An ESP32-P4 sink](../../hearth/sink-esp32-p4.md) shows how to build and use the sink, with the v3.x kit and its screen.
+- [Bare metal overview](index.md) shows how the pages in this section relate.

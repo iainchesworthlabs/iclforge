@@ -1,829 +1,301 @@
 # Fuzzing
 
-libFuzzer harnesses over every place ICL Forge parses externally-supplied
-binary data. This is the codec's natural attack surface: its whole job is
-decoding bitstreams whose structure it cannot control, and the project has
-already had one bug in this class - commit `8386c8f` fixed a decoder
-that shifted by an unvalidated exponent, walked outside the range the
-reconstruction code assumed by a malformed differential chain, and hit
-undefined behaviour on hostile input. It was found by a one-off manual
-adversarial audit; this directory makes that kind of input-shape exploration
-continuous and automatic instead.
+These libFuzzer harnesses test each part of ICL Forge that reads data from outside: streams, files, network messages and keys. A fuzzer changes the input again and again, and finds inputs that cause a crash, a hang or incorrect memory access. The encoders have a different type of test ([below](#the-other-direction-the-encoders-input-space)).
+
+Each harness, with its seeds, regressions and dictionary, is in the `fuzz/` directory of its library, for example `libs/ac4/fuzz/`. This page writes `fuzz/seeds/` for `libs/<library>/fuzz/seeds/`, and so on.
 
 ## Why Clang only
 
-libFuzzer (`-fsanitize=fuzzer`) is an LLVM built-in. GCC and MSVC do not ship
-it, so everything here requires upstream Clang - specifically the
-`linux-llvm` / `macos-llvm` toolchain this project already has presets for
-(`windows-llvm` is clang-cl, whose libFuzzer support on Windows this project
-has never exercised, so it is deliberately out of scope; see
-`cmake/IclforgeFuzz.cmake`'s `CMAKE_CXX_COMPILER_FRONTEND_VARIANT` guard).
+libFuzzer is a part of LLVM, and GCC and MSVC do not have it. Use Clang on Linux or macOS. clang-cl on Windows is not in use here (`cmake/IclforgeFuzz.cmake`).
 
-The shared `setup-llvm` action installs `libclang-rt-<ver>-dev` (the
-ASan/UBSan/libFuzzer runtime archives) and `llvm-<ver>` (`llvm-symbolizer`, which
-turns a sanitizer report's addresses into file and line) with the Clang compiler
-itself, for every Linux LLVM leg: the sanitizer legs need them too, so the action
-does not fork the install. `fuzz.yml` needs no separate step for it; a local
-Debian/Ubuntu run needs `apt-get install libclang-rt-22-dev` (or your distro's
-equivalent) before `tools/fuzz/run.sh` will link.
+On Debian and Ubuntu, install `libclang-rt-22-dev`. It has the runtime of the sanitizers and libFuzzer. CI installs it with the shared `setup-llvm` action.
 
 ## `-Werror` is on for this build too
 
-This build once opted out of `iclforge::warnings`: `ICLFORGE_BUILD_FUZZERS` skipped
-linking it into `iclforge`, on the stated assumption that the codebase carried
-roughly sixteen sign-conversion and double-promotion sites that only the
-Windows MSVC leg had ever been held to, and that clearing them belonged to the
-cross-platform porting task rather than to fuzzing.
-
-That number was never measured, and it was wrong. Building the harnesses with
-`iclforge::warnings` linked in, under Clang 21 with the full set
-(`-Werror -Wconversion -Wsign-conversion -Wdouble-promotion -Wold-style-cast`
-and the rest) alongside ASan/UBSan/libFuzzer, produces **zero** warnings - the
-other legs had gone green in the meantime and taken the debt with them. The
-exemption was removed rather than re-justified, so `iclforge` now compiles
-under one warning set in every configuration, this one included.
-
-All harness executables link `iclforge::warnings` too, and had no warnings of
-their own either. They need to name it explicitly: `iclforge` links it
-`PRIVATE`, so the flags govern the library's own sources and do not propagate
-to anything downstream of it.
-
-That the set is live, and not merely listed on the command line, was
-checked twice - once by injecting a deliberate sign-conversion and double-
-promotion into a library source, once into a harness source - confirming the
-fuzz build fails on both in each case.
+The fuzz build has the same warnings as all the other builds. Each harness must link `iclforge::warnings` itself, because the library links it `PRIVATE`.
 
 ## Status at the commit that added this
 
-Like `ci.yml`'s own leg-status table, this is a point-in-time result, not a
-standing guarantee - re-run it yourself rather than trusting an old number.
+The tables in these sections are results of one date, and not a guarantee. The build is `RelWithDebInfo` with ASan and UBSan. A Debug build is too slow (2 to 3 executions each second for a decoder).
 
-The section below is the original four harnesses' measurement; the signing-verify fuzz walk harnesses have their own, further down under "Status: the signing-verify fuzz walk harnesses",
-along with what they found.
+The first four harnesses, with 180 s each, on Ubuntu 26.04 and LLVM 21:
 
-Two full bounded passes ran locally before this landed (Docker: `ubuntu:26.04`
-+ LLVM 21, matching CI's `linux-llvm` leg, since this was developed on a
-Windows host with no native libFuzzer). The first pass used a Debug build and
-was clean but showed pathologically low throughput on the decode harnesses
-(2-3 exec/s); switching to `RelWithDebInfo` - libFuzzer's own advice, build
-with optimizations on even under sanitizers - fixed that. Numbers below are
-the second pass, 180s/harness:
-
-| Harness             | Executions | Corpus grown to  | Result |
-|----------------------|-----------:|------------------|--------|
-| `fuzz_scan`          |      ~25.9M | 116 files / 1.0MB | clean  |
-| `fuzz_ac3_decode`    |       3,011 | 184 files / 5.8MB | clean  |
-| `fuzz_eac3_decode`   |       2,796 | 166 files / 7.6MB | clean  |
-| `fuzz_wav_read`      |      13,370 | 56 files / 14MB   | clean  |
-
-No crash, hang, or sanitizer report across ~45M total executions between the
-two passes; `fuzz/regressions/` was empty at that commit (it is not any
-more - see "Status: the signing-verify fuzz walk harnesses"). `fuzz_scan`'s exec
-count dwarfs the decode harnesses' because a format-sniff is orders of
-magnitude cheaper than a real IMDCT-and-bit-allocation decode - expected, not
-a sign anything is under-tested relative to its own cost.
+| Harness | Executions | Corpus | Result |
+|---|---:|---|---|
+| `fuzz_scan` | ~25.9M | 116 files, 1.0 MB | No error |
+| `fuzz_ac3_decode` | 3,011 | 184 files, 5.8 MB | No error |
+| `fuzz_eac3_decode` | 2,796 | 166 files, 7.6 MB | No error |
+| `fuzz_wav_read` | 13,370 | 56 files, 14 MB | No error |
 
 ## Status: the signing-verify fuzz walk harnesses
 
-Same caveat as the section above - a point-in-time result, not a standing
-guarantee. Measured on WSL2 Ubuntu 26.04, Clang 21, `RelWithDebInfo` +
-ASan/UBSan, 300 s per harness from the committed seed corpus:
+These harnesses ran with Clang 21 on Ubuntu 26.04 (WSL2). The last four rows are the results after the corrections below:
 
-| Harness              | Executions | exec/s  | cov  | Result |
-|-----------------------|-----------:|--------:|-----:|--------|
-| `fuzz_emdf_parse`     |  4,982,134 |  16,551 |  120 | clean  |
-| `fuzz_oamd_parse`     | 49,730,651 | 165,218 |  173 | clean  |
-| `fuzz_joc_parse`      | 12,319,988 |  40,930 |   99 | clean  |
-| `fuzz_signing_verify` |    ~70,000 |     n/a | 870+ | **three memory errors, one after the other** |
-| `fuzz_adm_parse`      |     ~1,000 |     n/a |  n/a | **out-of-memory in the first minute, three times over** |
-
-The two harnesses that found something stopped at the first report each time,
-so their numbers are where they stopped, not a budget they survived. Both are
-clean over a full budget once the findings below are fixed:
-
-| Harness               | Executions | exec/s | cov  | Result |
-|------------------------|-----------:|-------:|-----:|--------|
-| `fuzz_signing_verify` |     91,865 |    218 | 1358 | clean, 420 s, fresh corpus |
-| `fuzz_adm_parse`      |     47,732 |    158 |  116 | clean, 300 s |
-| `fuzz_ac3_decode`     |     14,724 |     43 |  827 | clean, mutator on |
-| `fuzz_eac3_decode`    |      3,583 |     12 | 1231 | clean, mutator on |
-
-The two decode harnesses are in that table because the mutator gives them
-reach they did not have before, and because the guards added for the findings
-below sit in code they run: worth confirming they are still clean rather than
-assuming it. Their exec rates are low here only because the machine was
-heavily loaded at the time - compare the A/B section's figures below, measured
-on the same harnesses under lighter load.
-
-`fuzz_signing_verify`'s coverage went from 870 at the first report to 1358
-once all three were fixed, which is the point: each defect was a wall the
-mutation engine could not get past.
-
-`fuzz_adm_parse` is the slowest harness here by a distance because
-`parse_bw64` has no in-memory overload - libbw64's reader opens a file by
-path - so every execution spools the input to a temporary file and reopens
-it. `fuzz_oamd_parse`'s rate is three orders of magnitude above it, and two
-above `fuzz_signing_verify`'s, for the equally plain reason that an OAMD
-payload is tens of bytes and its parse is a bit walk, while a signing
-verification reconstructs a whole frame's message A bit by bit and runs
-HMAC-SHA-256 over it.
+| Harness | Executions | Executions each second | Coverage | Result |
+|---|---:|---:|---:|---|
+| `fuzz_emdf_parse` | 4,982,134 | 16,551 | 120 | No error, 300 s |
+| `fuzz_oamd_parse` | 49,730,651 | 165,218 | 173 | No error, 300 s |
+| `fuzz_joc_parse` | 12,319,988 | 40,930 | 99 | No error, 300 s |
+| `fuzz_signing_verify` | 91,865 | 218 | 1358 | No error, 420 s |
+| `fuzz_adm_parse` | 47,732 | 158 | 116 | No error, 300 s |
+| `fuzz_ac3_decode` | 14,724 | 43 | 827 | No error, with the mutator |
+| `fuzz_eac3_decode` | 3,583 | 12 | 1231 | No error, with the mutator |
 
 ### What they found
 
-Seven reports, at three sites, all fixed in the same change, each with a
-committed reproducer under `fuzz/regressions/`.
+There were seven reports. All are corrected, and each has an input in `fuzz/regressions/`:
 
-**`compute_bit_allocation` walked off its own arrays** on regions whose
-shape only a debug `assert` had ever constrained - so the shipped NDEBUG
-build had nothing between a hostile frame and the memory error. Three
-reports, each surfacing once the one before it was fixed:
-
-- an EMPTY region indexed `kMaskTab` at `SIZE_MAX`. §7.2.2.4's band walk ends
-  at `kMaskTab[end - 1]`, and `end - 1` on `end == 0` is `-1`. (UBSan.)
-- a region LONGER than the 253-mantissa ceiling §7.2.2.2's `psd` array is
-  sized to wrote one element past the end of it. (ASan
-  `stack-buffer-overflow`: a 4-byte write at offset 1076 of a 1012-byte frame
-  object.)
-- `iclforge::ac3::signing`'s own per-channel tally took `subspan(0, endmant)` of the
-  exponent array the walk had actually recovered, without checking that
-  `endmant` fits in it. That is a precondition, not a clamp: on an empty
-  span it manufactures one with a null data pointer and a non-zero size,
-  which `compute_bit_allocation` then dereferenced. (UBSan, "reference
-  binding to null pointer".)
-
-The first two are guarded in the library, so the decoder is covered as well
-as the signer, and `region.start` was folded into the same guard rather than
-left for a fourth report. The third is guarded at the caller, because a
-frame whose `endmant` disagrees with its own exponents has already lost bit
-sync - `parse()`'s existing `desynced` flag is the right answer, and it
-means such a frame is never signed or verified against a bit range that was
-never right. The same shape as `8386c8f`, the bug this directory was created
-for.
-
-**`iclforge::adm::parse_bw64` allocated from declared chunk sizes.** Three reports,
-two distinct causes:
-
-- `read_pcm` sized its PCM buffer from the DECLARED `<data>` chunk size, so a
-  104-byte file claiming ~4 GB of audio allocated ~4 GB
-  (`malloc(8321498636)`). Bounded by the real file size now, which for a
-  well-formed file never binds.
-- any OTHER over-claiming chunk did the same thing one layer down: libbw64
-  materialises every chunk it reads except `<data>` into a `std::vector`
-  sized straight from the chunk header, inside `readFile()`, before any
-  ICL Forge code runs. Reported twice, at two different chunk ids, one of them
-  using RF64's `0xFFFFFFFF` escape value. `adm.cpp`'s `chunk_sizes_fit()`
-  refuses it. The allocation itself is in third-party code, and the residual
-  gap is stated in that function's own comment rather than papered over.
-
-**`verify_atmos_frame` inherited the SIGNER's debug subset assertion**, so a
-Debug build aborted on `forge decode <plain stereo>.ec3 out.wav
-verify-objects` - an ordinary input for an operation whose whole job is
-checking streams its caller did not produce. Found while writing the harness
-rather than by it: these builds are NDEBUG, so the harness could not have
-caught this one itself.
+| Code | Error |
+|---|---|
+| `compute_bit_allocation` | For an empty region, it read before the start of a table. For a region with more than 253 mantissas, it wrote after the end of an array. Only an `assert` examined the limits, and a release build has no `assert`. |
+| `iclforge::ac3::signing` | It used more exponents than the frame had. Such a frame now sets `desynced`, and the library does not sign or verify it. |
+| `iclforge::adm::parse_bw64` | It allocated the size that the file gave. A file of 104 bytes caused an allocation of 4 GB. libbw64 did the same for other chunks. `chunk_sizes_fit()` now refuses such files. |
+| `verify_atmos_frame` | A Debug build stopped with an assertion for a stereo stream without objects. |
 
 ### What the mutator bought
 
-`fuzz_ac3_decode` and `fuzz_eac3_decode`, 300 s each from an identical fresh
-corpus and the same `-seed`, once with the custom mutator and once with it
-compiled out. Both grown corpora were then replayed through the SAME binary
-with `-runs=0`, so the coverage figures are comparable rather than each
-being read off its own build:
+The [mutator](#the-crc-repairing-mutator-signing-verify-fuzz-walk) gives more coverage in the same time. Each run had 300 s and the same start:
 
-| Harness            | Mutator | Executions | Corpus | `cov` | `ft` |
-|---------------------|---------|-----------:|-------:|------:|-----:|
-| `fuzz_eac3_decode` | off     |      3,366 |    271 |  1151 | 3851 |
-| `fuzz_eac3_decode` | on      |      4,546 |    233 |  **1284** | **4147** |
-| `fuzz_ac3_decode`  | off     |     12,739 |    283 |   713 | 2384 |
-| `fuzz_ac3_decode`  | on      |     12,860 |    295 |  **787** | **2723** |
+| Harness | Mutator | Executions | Corpus | `cov` | `ft` |
+|---|---|---:|---:|---:|---:|
+| `fuzz_eac3_decode` | Off | 3,366 | 271 | 1151 | 3851 |
+| `fuzz_eac3_decode` | On | 4,546 | 233 | **1284** | **4147** |
+| `fuzz_ac3_decode` | Off | 12,739 | 283 | 713 | 2384 |
+| `fuzz_ac3_decode` | On | 12,860 | 295 | **787** | **2723** |
 
-+11.6% and +10.4% edge coverage, +7.7% and +14.2% features, for the same
-wall-clock budget. The E-AC-3 execution count went up as well (4,546 against
-3,366), which is not the direction repairing the checksum would obviously
-push it - a frame that clears the CRC costs a full decode where a rejected
-one costs almost nothing. The two runs also grew differently-shaped corpora
-(233 files / 14.5 MB against 271 / 17 MB), and average input size is what
-sets per-exec cost here, so that is the likely reason rather than anything
-about the repair itself. Recorded as observed; the coverage columns are the
-result this change is claiming.
-The mutator's re-stamping half also has its own portable unit test
-(`libs/ac3/tests/core/test_crc_mutator.cpp`), so a crc1 solved wrongly would fail the
-ordinary test suite on every platform rather than only showing up as a
-coverage number that quietly stopped improving.
+`libs/ac3/tests/core/test_crc_mutator.cpp` tests the mutator on each platform.
 
 ## Status: the IAB and AC-4 harnesses, instrumented
 
-`fuzz_iab_parse` and `fuzz_ac4_parse` were added without their libraries in
-`cmake/IclforgeFuzz.cmake`'s instrumented set: `iclforge_iab_objects` and `iclforge_ac4_objects`
-compiled with no ASan, UBSan or coverage flags. The harness executable still
-carried the sanitizer runtime, so a segfault, a timeout or an oversized
-allocation stopped a run, but nothing the parser did within its own memory was
-checked, and libFuzzer's counters saw only the harness file itself - 102 of
-them in `fuzz_ac4_parse`, 183 in `fuzz_iab_parse`.
+A library must be in the list of `cmake/IclforgeFuzz.cmake`. Without that, the sanitizers do not examine it, and libFuzzer does not see its branches. This table shows the difference, with 300 s for each run (Clang 22.1.2, WSL2):
 
-The opt-in `fuzz_adm_parse` had the same gap; it is covered in its own section
-below, since closing it needed a change to a dependency first.
-
-Measured on WSL2 Ubuntu 26.04, Clang 22.1.2, through `tools/fuzz/run.sh`, 300 s per
-harness from an empty grown corpus, both builds running at once. "Before" is
-`main` without the instrumentation; "after" is instrumented, with the fixes
-below. The replay column feeds each grown corpus, plus the committed seeds and
-regressions, through the same instrumented binary with `-runs=0`, so the two
-rows of each pair are comparable:
-
-| Harness          | Build  | Executions | exec/s | `cov` / `ft` (own build) | Replay `cov` / `ft` |
-|------------------|--------|-----------:|-------:|--------------------------|---------------------|
-| `fuzz_ac4_parse` | before |  6,980,996 | 23,192 | 62 / 315                 | 1,064 / 4,399       |
-| `fuzz_ac4_parse` | after  |    377,064 |  1,252 | 1,270 / 6,424            | **1,270 / 6,423**   |
-| `fuzz_iab_parse` | before |  7,279,906 | 24,185 | 101 / 488                | 564 / 2,665         |
-| `fuzz_iab_parse` | after  |  4,130,921 | 13,723 | 711 / 3,425              | **711 / 3,424**     |
-
-The instrumented AC-4 run made about an eighteenth of the executions and still
-reached more of the parser. libFuzzer keeps an input only when it reaches
-something new, and without counters in the parser, new paths inside it did not
-count.
+| Harness | Library in the list | Executions | Executions each second | `cov` / `ft` on the same program |
+|---|---|---:|---:|---|
+| `fuzz_ac4_parse` | No | 6,980,996 | 23,192 | 1,064 / 4,399 |
+| `fuzz_ac4_parse` | Yes | 377,064 | 1,252 | **1,270 / 6,423** |
+| `fuzz_iab_parse` | No | 7,279,906 | 24,185 | 564 / 2,665 |
+| `fuzz_iab_parse` | Yes | 4,130,921 | 13,723 | **711 / 3,424** |
 
 ### What instrumenting them found
 
-Each is fixed, with a test in `tests/ac4/` or `libs/iab/tests/` that fails on the
-old code under ASan+UBSan:
+Each error is corrected, and has a test:
 
-- **Before any mutation**, replaying the committed AC-4 corpus: a
-  stack-buffer-overflow. `n_objects_code` and both `isf_config` fields are 3
-  bits wide and indexed six-entry count tables, so codes 6 and 7 read past
-  them. The input was `libs/ac4/fuzz/regressions/fuzz_ac4_parse/ac4-substream-size-not-transmitted`,
-  committed for an earlier fix; the uninstrumented runs read whatever followed
-  the table and carried on.
-- **After 8,606 executions**, a UBSan signed overflow:
-  `presentation_config_ext_info()` computed its skip as `8 * n_skip_bytes` in
-  `int`, with `n_skip_bytes` escaping through `variable_bits()` to 2^32
-  (`libs/ac4/fuzz/regressions/fuzz_ac4_parse/ac4-presentation-config-ext-skip-overflow`).
-- **After 1.67 million executions**, a timeout in `fuzz_iab_parse`:
-  `parse_mxf_iab`'s KLV walk bounded a Value with `value_offset + length`, and a
-  Length of `0xFFFFFFFFFFFFFFE7` at offset 25 wrapped that sum to 0, so the
-  walk returned to the start of the file forever
-  (`libs/iab/fuzz/regressions/fuzz_iab_parse/mxf-klv-length-wraps-to-start`). This one
-  hangs the uninstrumented build too; its runs never reached it.
+| Harness | Error | Regression |
+|---|---|---|
+| `fuzz_ac4_parse` | `n_objects_code` and `isf_config` have 3 bits, but their tables had six entries. | `ac4-substream-size-not-transmitted` |
+| `fuzz_ac4_parse` | An `int` overflow in `presentation_config_ext_info()`, because `variable_bits()` can return large numbers | `ac4-presentation-config-ext-skip-overflow` |
+| `fuzz_iab_parse` | A hang: a length in the MXF file moved the position back to the start. | `mxf-klv-length-wraps-to-start` |
 
-Reading the AC-4 code around those fixes turned up the same shapes elsewhere,
-fixed in the same change: `parse_raw_frame()`'s substream bound could wrap into
-a read past the end of the frame, and six more `int` additions on counts that
-escape through `variable_bits()` could overflow.
+A review of the AC-4 code then found seven more places with such an overflow, which are also corrected.
 
 ## Status: the AC-4 decoder and encoder harnesses
 
-`fuzz_ac4_decode` and `fuzz_ac4_encode` are in `tools/fuzz/run.sh`'s default list, so
-`fuzz-regress`, `fuzz-short` and `fuzz-nightly` run them with the others.
-`cmake/IclforgeFuzz.cmake` instruments `iclforge_ac4_objects` for them, as it does for
-`fuzz_ac4_parse`.
-`fuzz_ac4_decode` starts from `fuzz_ac4_parse`'s seeds and keeps regressions of
-its own, four so far:
+`fuzz_ac4_decode` and `fuzz_ac4_encode` are in the default list. `fuzz_ac4_decode` uses the seeds of `fuzz_ac4_parse`, and has these regressions:
 
-- `asf-ext-code-past-21-bits`: the first run stopped 2,690 executions in. The
-  escape of `ext_code` counts leading ones that Part 1's Pseudocode 20 does not
-  bound, and a long run of them shifted a 32-bit value by 32. Table 40 limits the
-  escape to 21 bits, which the decoder now enforces (`libs/ac4/ERRATA.md`,
-  "ext_code is at most 21 bits").
-- `ajoc-upmix-signals-runaway-count`: `n_fullband_upmix_signals` escapes through
-  `variable_bits(3)`, and a 391-byte frame sent 1,227,133,139. The decoder listed
-  that many objects before it checked how many a substream may describe, and the
-  harness stopped on `malloc(3221225472)`. The list now ends one past the 64
-  objects an OAMD portion holds.
-- `toc-repeated-group-refs` and `toc-index-overflow`, both found by a review and
-  committed with their fixes: a presentation that names one substream group
-  thousands of times, which the decoder walked once for each reference (a
-  25 KB frame reached about 1.2e9 iterations), and a `substream_index` whose
-  `variable_bits()` escape reached `INT_MAX`, so that the next instance of a
-  frame-rate-multiplied series overflowed an `int`.
+| Regression | Error |
+|---|---|
+| `asf-ext-code-past-21-bits` | A long escape code caused a shift of 32 bits. Table 40 gives a limit of 21 bits, which the decoder now uses (`libs/ac4/ERRATA.md`). |
+| `ajoc-upmix-signals-runaway-count` | A frame of 391 bytes asked for 1,227,133,139 objects. The limit is now 64. |
+| `toc-repeated-group-refs` | A presentation with the same group thousands of times caused about 1.2e9 loops. |
+| `toc-index-overflow` | A `substream_index` near `INT_MAX` caused an overflow. |
 
-`fuzz_ac4_encode` has no regression inputs: a violation aborts, and libFuzzer
-keeps the input.
-
-`fuzz_ac4_content_signature` and `fuzz_content_signature` (an AC-4 stream's content signature, which
-arrives with the file it signs) were added without a libFuzzer run: the machine they were written
-on had Clang without the libFuzzer and sanitizer runtimes. They were then run under AddressSanitizer
-and UndefinedBehaviorSanitizer with a coverage-blind replay driver, and had their first libFuzzer
-runs on 2026-10-29 ("Status: the TrueHD harnesses ..." below). Their `regressions/` hold hand-built
-boundary inputs (the walk that finds the trailer, Thrift counts and lengths past the blob, DER
-lengths past the end), not crashes.
-
-The corpus `tools/fuzz/run.sh` grows for `fuzz_ac4_decode` also feeds
-`tools/checks/ac4_syntax_differential.py` (`--inputs <directory>`), which reads
-every frame of each file through both syntax transcriptions, the decoder's and
-`tools/references/ac4_syntax.py`, and compares their traces. Without `--inputs`
-the script compares them on mutated DEE frames and on synthetic tables of
-contents; the nightly SonarCloud workflow runs it so, and it does not gate a
-merge.
+`tools/checks/ac4_syntax_differential.py --inputs <directory>` can use the corpus of `fuzz_ac4_decode`. It compares two readers of the AC-4 syntax: our decoder and `tools/references/ac4_syntax.py`. The nightly SonarCloud workflow runs it on its own inputs, and it does not stop a merge.
 
 ## Status: the TrueHD harnesses, MAT, the demuxers and the signing harnesses
 
-On 2026-10-29 these harnesses were built under Clang 18 with AddressSanitizer and UndefinedBehaviorSanitizer
-(`RelWithDebInfo`, `tools/fuzz/run.sh`'s configuration; libFuzzer from `libclang-rt-18-dev`, with
-`__cpp_concepts` raised to 202002 on the command line because libstdc++ 13 gates `<expected>` on it and
-Clang 18 reports 201907) and each run for 600 seconds from the committed seeds and dictionary, with the
-flags `run.sh` uses (`-rss_limit_mb=2048 -timeout=10`), `nice -n 15`, two processes at a time. CI uses
-LLVM 22 on Ubuntu 26.04, which has not run them. Executions are the 600-second totals; coverage is
-libFuzzer's edges and features, when the seeds had been loaded and at the end; new entries are the files
-the run added to its corpus beyond the seeds.
+These runs were on 2026-10-29, with Clang 18 and 600 s for each harness. The two numbers for the edges and the features are from the start and the end of the run:
 
-| Harness | Executions | per second | Edges | Features | New entries | Found |
+| Harness | Executions | Each second | Edges | Features | New files | Errors |
 |---|---:|---:|---:|---:|---:|---|
-| `fuzz_truehd_parse` | 3,190,685 | 5,308 | 259 to 527 | 569 to 2,985 | 803 | nothing |
-| `fuzz_truehd_decode` | 114,754 | 190 | 570 to 817 | 1,314 to 4,439 | 1,011 | nothing |
-| `fuzz_truehd_encode` | 27,014 | 44 | 1,531 to 1,601 | 5,469 to 9,193 | 642 | nothing |
-| `fuzz_mat_unwrap` | 1,638,742 | 2,726 | 113 to 159 | 147 to 399 | 52 | nothing |
-| `fuzz_matroska_demux` | 6,123,051 | 10,188 | 233 to 498 | 269 to 2,181 | 649 | nothing |
-| `fuzz_mpegts_demux` | 1,138,506 | 1,894 | 185 to 281 | 254 to 1,251 | 344 | nothing |
-| `fuzz_mp4_demux` | 1,163,860 | 1,936 | 713 to 1,023 | 953 to 3,060 | 741 | nothing |
-| `fuzz_content_signature` | 605,132 | 1,006 | 1,395 to 2,095 | 3,686 to 7,674 | 1,253 | nothing |
-| `fuzz_ac4_content_signature` | 120,110 | 199 | 1,165 to 1,703 | 1,847 to 4,076 | 505 | nothing |
-| `fuzz_differential_truehd_decode` | 973,729 | 1,620 | 897 to 1,147 | 2,175 to 4,524 | 707 | nothing, after the three below |
+| `fuzz_truehd_parse` | 3,190,685 | 5,308 | 259 to 527 | 569 to 2,985 | 803 | 0 |
+| `fuzz_truehd_decode` | 114,754 | 190 | 570 to 817 | 1,314 to 4,439 | 1,011 | 0 |
+| `fuzz_truehd_encode` | 27,014 | 44 | 1,531 to 1,601 | 5,469 to 9,193 | 642 | 0 |
+| `fuzz_mat_unwrap` | 1,638,742 | 2,726 | 113 to 159 | 147 to 399 | 52 | 0 |
+| `fuzz_matroska_demux` | 6,123,051 | 10,188 | 233 to 498 | 269 to 2,181 | 649 | 0 |
+| `fuzz_mpegts_demux` | 1,138,506 | 1,894 | 185 to 281 | 254 to 1,251 | 344 | 0 |
+| `fuzz_mp4_demux` | 1,163,860 | 1,936 | 713 to 1,023 | 953 to 3,060 | 741 | 0 |
+| `fuzz_content_signature` | 605,132 | 1,006 | 1,395 to 2,095 | 3,686 to 7,674 | 1,253 | 0 |
+| `fuzz_ac4_content_signature` | 120,110 | 199 | 1,165 to 1,703 | 1,847 to 4,076 | 505 | 0 |
+| `fuzz_differential_truehd_decode` | 973,729 | 1,620 | 897 to 1,147 | 2,175 to 4,524 | 707 | 0, after the three below |
 
-The decode and encode harnesses are slow because each input is decoded ten times (five presentations,
-strict and lenient) and the encoder verifies every unit it writes. The decode and differential rows are
-the runs on the final library and oracle; the first run of `fuzz_truehd_decode`, before the `ch_assign`
-fix below, was clean too (89,988 executions, 149 a second, 925 new entries). Most differential inputs
-never reach FFmpeg: the library refuses them, and an FFmpeg process is spent only on a stream it reads
-whole.
+The differential harness found three differences between our decoder and FFmpeg:
 
-The differential harness found three things, each within its first ten minutes (the table's row is its run
-on the code with all three dealt with):
+| Difference | Result | Regression |
+|---|---|---|
+| An MLP stream with 16-bit words can have bits below the word. FFmpeg discards them, and our library returns them. | The harness now compares only the 16 bits. Question 40 in `libs/truehd/ERRATA.md` is open. | `mlp-16-bit-words-bit-7-set-in-a-channel` |
+| Our decoder read `ch_assign` in the incorrect direction. | Corrected (entry 42). The decoder also refuses a value that occurs two times (question 41). | `ch-assign-repeats-an-output-channel` |
+| After a change of the major sync, our library starts its filters from zero, and FFmpeg does not. | The harness ignores such a stream. Questions 18 and 42 are open. | `major-sync-format-info-changes-mid-stream` |
 
-- **An MLP stream of 16-bit words has bits below the word.** `mlp_st44_s16.mlp` with two bytes of audio
-  changed gave a right channel of 80256 in the library and 80128 in FFmpeg. FFmpeg writes a 16-bit
-  MLP stream as 16-bit samples; the library returns the 24-bit value. The oracle now compares at
-  FFmpeg's width, and `libs/truehd/ERRATA.md` question 40 asks whether the library should do it.
-  Regression: `mlp-16-bit-words-bit-7-set-in-a-channel`.
-- **`ch_assign` read the wrong way round.** `truehd_c40_s16.thd` with one `ch_assign` value changed
-  decoded to other channels in the library than in FFmpeg. The specification's sentence reads the field as a
-  map from matrix channels to output channels, FFmpeg does, and the library read its inverse; the two are
-  the same for the identity and for a swap, which is all the fixtures hold. The decoder now reads it as
-  the specification does (`ERRATA.md` entry 42), refuses a value that repeats (question 41), and
-  `libs/truehd/tests/decoder/test_channel_assignment.cpp` holds it with streams of a cyclic assignment.
-  Regression: `ch-assign-repeats-an-output-channel`.
-- **A changed major sync resets the library's filter histories and not FFmpeg's.** `hb_marker_last.thd`
-  with the channel assignment word of its second major sync changed: same rate, same channel count,
-  other samples from that unit on, FFmpeg's and the Python transcription's agreeing with each other. The
-  library treats a major sync that changes the stream's kind, format word or substream count as a new
-  stream and starts its substreams from zero histories; FFmpeg does not tell the two apart. This is
-  `ERRATA.md` question 18 in a corner, and question 42 asks it. The oracle skips such a stream.
-  Regression: `major-sync-format-info-changes-mid-stream`.
-
-What the mutator bought, for `fuzz_truehd_decode`: from the same seeds, dictionary and engine seed, 20,000
-executions reach 768 edges and 3,678 features (671 new files) with it and 751 and 3,491 (585) without it. That
-is a small gain, 2% of the edges and 5% of the features, and not the order of magnitude a checksum repair
-gives where every mutation otherwise dies at it. The harness decodes in lenient mode as well as strict, and a
-lenient decode counts a failed check and reads on; `ElementaryReader` finds a unit by its major sync and its
-length word, so a mutation in a unit it keeps (one that passes the nibble and the major sync CRC) is read
-either way. What the repair adds there is the strict path to the restart header and the blocks.
+For `fuzz_truehd_decode`, the mutator gives 2% more edges and 5% more features in 20,000 executions.
 
 ## Status: the ADM harness, instrumented
 
-`fuzz_adm_parse` was the last harness whose library sat outside the instrumented
-set, and the only one that needed a change to a dependency before it could join.
-libbw64 is header-only, so instrumenting `iclforge_adm_objects` instruments the libbw64
-code it compiles, and UBSan stopped the harness a few hundred executions in,
-inside `UnknownChunk`'s constructor.
+`fuzz_adm_parse` tests `iclforge::adm` and also libbw64, which has only headers.
 
 ### First pass: instrumented against the pinned `0.10.0`
 
-Same caveat as the sections above — a point-in-time result, not a standing
-guarantee. Measured on WSL2 Ubuntu 26.04, Clang 22.1.2, `RelWithDebInfo` +
-ASan/UBSan, 300 s per build from an empty grown corpus. "Before" is
-`iclforge_adm_objects` uninstrumented, as it shipped; "after" is instrumented, with a
-patch for the constructor above and the fixes below applied. The replay column
-feeds each grown corpus, plus the committed seeds and regressions, through the
-same instrumented binary with `-runs=0`:
+These are the errors of the first run. All are corrected, and their inputs are in `libs/adm/fuzz/regressions/fuzz_adm_parse/`:
 
-| Build    | Executions | exec/s | `cov` / `ft` (own build) | Replay `cov` / `ft` |
-|----------|-----------:|-------:|--------------------------|---------------------|
-| before   |     76,299 |    253 | 114 / 166                | 1,425 / 1,655       |
-| after    |    147,230 |    489 | 1,656 / 3,143            | **1,654 / 3,124**   |
-
-The committed seeds and regressions replay at 1,379 / 1,573 on their own, so that
-is the floor each grown corpus is adding to.
-
-The uninstrumented build's `cov` counts the harness translation unit alone: with
-no counters inside `iclforge::adm` or libbw64, an input reaching a new path in the reader
-did not register as new, and was not kept. Its execution rate was the higher one
-until the findings below were fixed — several of them cost whole seconds per
-execution, and the instrumented run reached 489 exec/s once they were gone.
-
-**What it found.** Two in libbw64, patched at the time; the rest in `iclforge::adm`'s
-own code. Each has a reproducer under `libs/adm/fuzz/regressions/fuzz_adm_parse/`:
-
-- **`&buffer[0]` of an empty `std::vector<char>`**, in libbw64's `UnknownChunk`
-  constructor (any zero-length chunk of an id it has no class for) and in
-  `Bw64Reader::read()` (a zero-length `<data>`). Undefined behaviour, which UBSan
-  reports and a standard library with its bounds checks enabled aborts over.
-  (`zero-length-unknown-chunk`, `zero-length-data-chunk`, and `libs/adm/tests/`.)
-- **A heap overread the length of a whole frame**, from a `<fmt >` whose channel
-  count and sample width overflow libbw64's `uint16_t` block alignment: the read
-  buffer is sized from the wrapped value and decoded against the real one. WAVE's
-  own `nBlockAlign` field is 16 bits too, so the file's declared value matches the
-  wrapped one and libbw64's sanity check passes. The 32,768-channel form divides
-  by the wrapped 0 instead. An uninstrumented `iclforge::adm` runs the overread as a
-  clean execution and returns it as audio. (`block-align-wraps-to-zero`.)
-- **A 1.7 GB allocation**, from an RF64 `<data>` declaring more bytes than the
-  file holds: `chunk_sizes_fit()` allows that, since a truncated recording is an
-  ordinary file, but stopped checking there — while libbw64 resolves `<data>`'s
-  real size through `<ds64>` and carries on into the chunks behind it.
-  (`oversized-chunk-after-escaped-data`.)
-- **A loop of 4.26 billion reads**, from a 28-byte `<ds64>` declaring that many
-  12-byte table entries. (`ds64-table-length-past-chunk-end`.)
-- **`malloc(4278190080)` out of a 19-byte file**, whose chunk table ends in a
-  fragment too short to hold a header: libbw64 reads one anyway, and its size
-  field keeps whatever was on the stack. (`truncated-chunk-header-fragment`.)
-- **A hang in this project's own code**, 265 s into the first full-budget run,
-  and at the time the only finding not in libbw64: this module used to detect a
-  float master by walking the chunk table itself, ahead of libbw64
-  (`float_pcm_bw64.cpp`, since retired - see below), and that walk's own
-  `find_chunk()` stepped over each chunk in 32-bit arithmetic. A size of
-  `0xFFFFFFF7` carries `8 + declared + pad` to exactly 2^32, which wraps to
-  zero, and every file went through that walk. (`chunk-size-wraps-the-walk`.)
-
-One gap was left open at this point: `<ds64>`'s table can give any chunk id a
-64-bit size, which libbw64 prefers over the 32-bit header and which
-`chunk_sizes_fit()`'s pre-check reads only the length of, not the entries.
-Crafted inputs reached a hang and a 1 TiB allocation through it; mutation had
-not. See the next section for how that was closed.
+| Error | Regression |
+|---|---|
+| libbw64 used `&buffer[0]` of an empty vector. | `zero-length-unknown-chunk`, `zero-length-data-chunk` |
+| The size of a frame did not fit into 16 bits, so libbw64 read after the end of the buffer. | `block-align-wraps-to-zero` |
+| An RF64 file with a too large `<data>` caused an allocation of 1.7 GB. | `oversized-chunk-after-escaped-data` |
+| A `<ds64>` table with 4.26 billion entries | `ds64-table-length-past-chunk-end` |
+| A part of a chunk header at the end of the file caused an allocation of 4 GB. | `truncated-chunk-header-fragment` |
+| A hang in our own reader, which we removed later | `chunk-size-wraps-the-walk` |
 
 ### Re-pinned to a maintained fork
 
-`libs/adm/CMakeLists.txt` now fetches libbw64 from a maintained fork,
-`github.com/pwnified/libbw64`, rather than the EBU's own repository - see that
-file's own header comment for why, and `docs/library/adm.md`/`docs/threat-model.md`
-for what changed. Two consequences for this harness:
+`libs/adm/CMakeLists.txt` now uses the fork `github.com/pwnified/libbw64`. It examines the size of each chunk in the `<ds64>` table, and can read float samples. `libs/adm/patch_libbw64.cmake` changes two things in it:
 
-- The fork carries the EBU's own upstream hardening forward (77 commits past the
-  `0.10.0` tag this module used to pin, none of them ever tagged in a release),
-  which **closes the gap left open above**: its chunk-header scan resolves every
-  chunk's size through the `<ds64>` table, not only `<data>`'s, and refuses
-  anything that then runs past the real end of the file - confirmed empirically
-  by replaying both crafted inputs from that gap (now clean) and by
-  `libs/adm/tests/test_adm.cpp`'s own dedicated case for it.
-- The fork also added native `WAVE_FORMAT_IEEE_FLOAT` support, which this module
-  did not have a use for before: `float_pcm_bw64.cpp`/`.hpp`, the hand-rolled
-  container walk that used to exist purely to read float samples libbw64
-  refused to open, is retired. Both integer PCM and float now go through the
-  same libbw64 read - see `docs/library/adm.md`'s "PCM formats" section.
+- It accepts a recording whose `<data>` chunk has no correct end.
+- It accepts 64-bit float samples.
 
-Two things the fork does not do differently from the EBU's own upstream, both
-caught by this project's own tests rather than by fuzzing - neither is a
-memory-safety finding, just a capability gap against what this module's own
-docs claimed:
-
-- Its chunk-header scan has no exception for `<data>` running past the file,
-  so a recording truncated mid-capture - which `libs/adm/tests/test_adm.cpp`
-  requires to still parse, and which every prior version of libbw64 allowed -
-  is refused outright.
-- `FormatInfoChunk`'s constructor (`chunks.hpp`) accepts `bitsPerSample` 16, 24
-  or 32 only, regardless of format - so a 64-bit `WAVE_FORMAT_IEEE_FLOAT`
-  `<fmt >` is refused at open time even though the fork's own
-  `decodeFloatSamples`/`encodeFloatSamples` (`utils.hpp`) both handle 64-bit
-  float correctly; they are simply never reached. `model.hpp`'s own `PcmAudio`
-  comment had claimed 32/64-bit float both read since before this module was
-  first vendored, and no test had ever exercised the 64-bit half of that claim
-  until this pass added one - which is what surfaced this.
-
-`libs/adm/patch_libbw64.cmake` carves out both; see its own comment for the
-reasoning and for the upstream PRs proposing the same fixes, which would let
-each half of this patch be deleted once it lands.
-
-Re-measured the same way as the first pass, with this instrumented build now
-the sole build (there is no meaningful "before" any more - `iclforge_adm_objects` has
-been instrumented since the first pass, and the library underneath it changed,
-not the instrumentation):
-
-| Executions | exec/s | `cov` / `ft` (own build) | Replay `cov` / `ft` |
-|-----------:|-------:|--------------------------|----------------------|
-|    575,498 |  1,911 | 1,754 / 3,529            | **1,752 / 3,528**    |
-
-Clean over the full budget: no crash, hang or sanitizer report. Every input
-from the first pass - the six findings above, the residual-gap probes, and the
-committed seed/regression corpus - replays clean through this build too. Both
-exec/s and coverage moved up again from the first pass's already-improved
-"after" row (489 exec/s, cov 1,656) - the fork's own `<cue >`/`labl` marker
-chunks (added on top of the EBU's upstream, not part of this module's own
-model) are new code the seed corpus never reached before and mutation now
-does, and nothing left in the reader costs whole seconds per execution the
-way the fixed findings used to.
+A run of 300 s with this version found no error: 575,498 executions (1,911 each second), with 1,752 edges and 3,528 features.
 
 ## Entry points covered
 
-| Harness              | Calls                                                              |
-|-----------------------|--------------------------------------------------------------------|
-| `fuzz_scan`            | `iclforge::ac3::io::scan` - format-sniffing before any decoder commits to a layout |
-| `fuzz_matroska_demux`  | `iclforge::containers::matroska::demux` + `iclforge::containers::matroska::Reader` - the EBML walk over a container from a disc rip, a broadcast capture or a download, every length in it self-declared. Both entry points run on the same bytes, the reader in chunks whose size the input's first byte sets |
-| `fuzz_mp4_demux`       | `iclforge::containers::mp4::demux` + `iclforge::containers::mp4::Reader` - the box walk, and the sample table it resolves against the file: an index of self-declared offsets and sizes. Both entry points run on the same bytes, the reader in chunks whose size the input's first byte sets |
-| `fuzz_mpegts_demux`    | `iclforge::containers::mpegts::demux` + `iclforge::containers::mpegts::Reader` - sync search, PSI section reassembly and PES reassembly, every loop driven by a self-declared length, over a format that is expected to arrive damaged. Both entry points run on the same bytes, the reader in chunks whose size the input's first byte sets |
-| `fuzz_ac3_decode`      | `iclforge::ac3::split_frames` + `iclforge::ac3::FrameDecoder::decode_frame`, one decoder across all frames, the way `forge decode` drives it |
-| `fuzz_eac3_decode`     | `iclforge::ac3::split_access_units` + `iclforge::ac3::Eac3Decoder::decode_access_unit` (which calls `decode_substream` internally), the way `forge decode` drives it for E-AC-3 |
-| `fuzz_differential_ac3_decode`, `fuzz_differential_eac3_decode` | The same paths as the two rows above; the same bytes are then decoded by FFmpeg and the PCM compared. Not in the default list; see "Differential mode" below |
-| `fuzz_wav_read`        | `iclforge::ac3::io::read_wav` - a realistic input too (a truncated or hand-edited WAV), not only an adversarial one |
-| `fuzz_iec61937_unwrap` | `iclforge::containers::iec61937::BurstReader` + `unwrap_stream` - IEC 61937 burst de-framing, driven the way `forge unspdif` drives it. The input is by definition off a wire (an S/PDIF or HDMI capture), and `Pd` states a length the parser must not believe past its data type's repetition period. Pushed as two chunks split at a mutation-chosen point, so the state machine's carry-across-a-chunk-boundary paths are reachable. The input also goes to `Ac4BurstPacker` as an AC-4 sync frame (IEC 61937-14), whose burst must be its period long and read back as the frame |
-| `fuzz_iab_parse`       | `iclforge::iab::parse_iabitstream`, `parse_mxf_iab` and `parse_iaframe` on one input - the IAB bitstream's Preamble+IAFrame run (§7), the KLV wrapper of an IAB track file in MXF, and one extracted frame (§9.1). Built with `ICLFORGE_BUILD_IAB` |
-| `fuzz_iamf_parse`      | `iclforge::containers::iamf::read_sequence` and `read_isobmff` on one input - IAMF's standalone OBU stream and its ISO-BMFF encapsulation (files and movie fragments) - then `write_sequence`, `write_isobmff` and `decode_pcm` on whatever they return. Built with `ICLFORGE_BUILD_IAMF` |
-| `fuzz_ac4_parse`       | `iclforge::ac4::scan`, `iclforge::ac4::SyncFrameSplitter` and `iclforge::ac4::parse_raw_frame` - sync search and the table of contents, on each sync frame `scan` finds and on the whole input as one raw frame, so a mutated table of contents is reached without a well-formed sync frame having to be guessed first; then `iclforge::ac4::build_dac4` and its refusals, the CMAF rules, the codec string and the manifest functions (`signalled_presentation` and the rest, Part 2 Annex G, and Annex H.1.2.4's `configuration_difference`) on every table of contents that reads. Built with `ICLFORGE_BUILD_AC4` |
-| `fuzz_ac4_decode`      | `iclforge::ac4::Decoder::parse` and `decode` - every substream below the table of contents (section lengths, Huffman codewords, A-SPX envelope counts, DRC gain sets, EMDF payloads) and the reconstruction to PCM, A-SPX, A-CPL, the immersive element, A-JOC, the object audio metadata and the intermediate spatial format among it. The input's last three bytes choose the output processing, the concealment policy, the presentation, core decoding and the renderer's layout, and half way through a stream the settings change as a player's do. Its seeds are `fuzz_ac4_parse`'s |
-| `fuzz_ac4_encode`      | `iclforge::ac4::Encoder` over the configuration the input's first bytes choose (layouts from mono to 7.1 and the immersive ones, rates, codec modes, I-frames, frame rates, metadata, DRC, downmix, dialogue enhancement, substreams and presentations) and the samples after them as 32-bit floats, NaN and values far past full scale included. Every frame must read back through the decoder's syntax layer with the encoder's own trace, decode to finite PCM, and come out the same from a second encoder. It draws no objects; `tools/ci/fuzz_ac4_encoder_space.py` does |
-| `fuzz_emdf_parse`      | `iclforge::objects::emdf::parse_container` - ETSI TS 102 366 Annex H's container, located by a bit-by-bit sync scan and sized by its own 16-bit length field |
-| `fuzz_oamd_parse`      | `iclforge::objects::oba::parse_payload` - TS 103 420 §5's `object_audio_metadata_payload`, as recovered from an EMDF payload with id 11 |
-| `fuzz_joc_parse`       | `iclforge::ac3::oba::joc::parse_payload` - TS 103 420 §6's `joc()` payload: Huffman-coded coefficients into a matrix sized from the stream's own numbers |
-| `fuzz_signing_verify`  | `iclforge::ac3::signing::verify_atmos_stream` + `verify_atmos_frame` - operator-supplied stream, operator-supplied key, no CRC check in front of either |
-| `fuzz_ac4_content_signature` | `iclforge::ac4::locate_signature_trailer`, `signed_content_digest`, `summarise_signature`, `strip_signature` and `verify_stream` on a raw AC-4 stream - the walk that finds where the sync frames stop and the digest boundary, then the verifier under each way of judging time, with and without the blob's own certificates as trust anchors |
-| `fuzz_content_signature` | The Thrift binary reader, DER and X.509 (`parse_certificate`), PEM and base64, the key and certificate loaders, `parse_content_signature`, `validate_chain` and `verify_content_signature`; the first input byte picks the entry point. The certificates are inside the signature, so they are as untrusted as the stream |
-| `fuzz_truehd_parse`    | `iclforge::truehd::probe_stream`, `parse_major_sync`, `parse_access_unit`, `ElementaryReader`, `read_restart_header` and `read_block_header` on one input - the stream's units, the major syncs and directories, the restart headers and the extra data, then the block header reader over the raw bytes in a context the first two bytes choose. Built with `ICLFORGE_BUILD_TRUEHD` |
-| `fuzz_truehd_decode`   | `iclforge::truehd::Decoder::decode` over the units `ElementaryReader` finds, in every presentation, strict and lenient, and over the bytes as one unit - the block headers, filters, matrices and residuals are all sized from the stream. Its seeds and dictionary are `fuzz_truehd_parse`'s |
-| `fuzz_truehd_encode`   | `iclforge::truehd::Encoder` over the configuration the input's first eight bytes choose (rate, channels, width, restart interval, FIR order, matrix search, downmix, chunk size) and the 16-bit PCM after them, with the encoder's own verification on: what it writes must decode back to the PCM, and an encode that does not is a trap |
-| `fuzz_mat_unwrap`      | `iclforge::containers::iec61937::unwrap_mat_stream` and `MatPacker` - TrueHD in MAT bursts, whose 24 slots each open with a self-declared length. The units unwrapped are wrapped again and must unwrap to the same units |
-| `fuzz_differential_truehd_decode` | The path of `fuzz_truehd_decode` in strict mode, then FFmpeg's strict decode of the same bytes; the codec is lossless, so when both decode the input cleanly the samples must be equal. Not in the default list; see "TrueHD and MLP" under "Differential mode" below |
-| `fuzz_osc_parse`       | `iclforge::objects::oba::parse_osc_packet` - the OSC 1.0 wire form of a live object-position update (live OSC object positions), reached straight from a UDP datagram by `iclforge::audio::LivePositionSource` whenever `positions=osc:<port>` is in play. No CRC, no container, no bitstream ahead of it at all - this project's first NETWORK-facing input rather than a file or capture-device one; see `docs/threat-model.md` |
-| `fuzz_adm_parse`       | `iclforge::adm::parse_bw64(std::istream&)` - BW64/RF64 chunks plus an arbitrary ADM XML document. Opt-in, see below |
-| `fuzz_sendspin_json`   | `iclforge::sendspin::json::Document::parse` - the JSON of every Sendspin message, the first code a network peer's bytes reach on hearth's server and on a sink. Every accessor runs on every value parsed, and the document is written back out and parsed again, which must give the same text; `TokenStorage` and `count_tokens` must agree with a parse into fixed storage |
-| `fuzz_sendspin_handshake` | `iclforge::sendspin::handshake`'s parsers - `client/init` (read by a server from a client nothing has authenticated), `server/init`, `server/error`, `noise/handshake`, and the payloads of the two Noise messages. Whatever parses is written back out and must parse to the same value |
-| `fuzz_sendspin_messages` | `iclforge::sendspin::messages`' and `iclforge::sendspin::pairing_messages`' readers - the core messages after the handshake, from `client/hello` to `group/update`, with the `_iclforge_player@v1` objects four of them carry, and the pairing messages, each read in the specification's dialect and aiosendspin 9.1.1's. Whatever reads is written back out, and that text must read and write back to itself |
-| `fuzz_sendspin_frames` | `iclforge::sendspin::Reassembler`, `parse_player_chunk` and `parse_burst_chunk` - transport-mode fragment reassembly in the specification's form and aiosendspin 9.1.1's, and the `player@v1` chunk parser, in both forms of its header, and the `_iclforge_player@v1` one. The input is a control byte and length-prefixed frames; for one input in eight, chosen by three control bits, the input is also repeated past two frames, split in both fragment forms, and checked to reassemble |
+There are 32 harnesses. 28 are in the default list of `tools/fuzz/run.sh`. The other four are the three differential harnesses and `fuzz_adm_parse`.
+
+**AC-3 and E-AC-3:**
+
+| Harness | What it calls |
+|---|---|
+| `fuzz_scan` | `iclforge::ac3::io::scan`, which identifies the format |
+| `fuzz_ac3_decode` | `split_frames` and `FrameDecoder::decode_frame`, as `forge decode` does |
+| `fuzz_eac3_decode` | `split_access_units` and `Eac3Decoder::decode_access_unit` |
+| `fuzz_signing_verify` | `verify_atmos_stream` and `verify_atmos_frame`, with a key from the input |
+| `fuzz_differential_ac3_decode`, `fuzz_differential_eac3_decode` | The same as the two decoders above, and then a comparison with FFmpeg ([below](#differential-mode-differential-decoder-fuzzing)) |
+
+**AC-4:**
+
+| Harness | What it calls |
+|---|---|
+| `fuzz_ac4_parse` | `scan`, `SyncFrameSplitter`, `parse_raw_frame`, `build_dac4`, the CMAF rules and the manifest functions. It also reads the input as one raw frame. |
+| `fuzz_ac4_decode` | `Decoder::parse` and `decode`. The last three bytes of the input select the output, the concealment, the presentation and the layout. The settings change in the middle of a stream. |
+| `fuzz_ac4_encode` | `Encoder`. The first bytes select the configuration, and the others are samples, also NaN and very large values. The decoder must read each frame, and a second encoder must give the same result. It has no objects: see `tools/ci/fuzz_ac4_encoder_space.py`. |
+| `fuzz_ac4_content_signature` | `locate_signature_trailer`, `signed_content_digest`, `summarise_signature`, `strip_signature` and `verify_stream` |
+| `fuzz_content_signature` | The readers for Thrift, DER, X.509, PEM and base64, the keys, `validate_chain` and `verify_content_signature`. The first byte selects one. |
+
+**TrueHD and MLP:**
+
+| Harness | What it calls |
+|---|---|
+| `fuzz_truehd_parse` | `probe_stream`, `parse_major_sync`, `parse_access_unit`, `ElementaryReader`, `read_restart_header` and `read_block_header` |
+| `fuzz_truehd_decode` | `Decoder::decode`, for each presentation, strict and lenient |
+| `fuzz_truehd_encode` | `Encoder`, with its verification on. The first eight bytes select the configuration. |
+| `fuzz_mat_unwrap` | `unwrap_mat_stream` and `MatPacker`: TrueHD in MAT bursts. Each access unit starts with its own length, and can go across a code word or the end of a burst. A second pack and unpack must give the same units. |
+| `fuzz_differential_truehd_decode` | The strict decoder, and then a comparison with FFmpeg ([below](#truehd-and-mlp)) |
+
+**Containers and files:**
+
+| Harness | What it calls |
+|---|---|
+| `fuzz_matroska_demux`, `fuzz_mp4_demux`, `fuzz_mpegts_demux` | `demux` and `Reader` of each container, on the same input. The first byte gives the size of the parts for the `Reader`. |
+| `fuzz_wav_read` | `iclforge::ac3::io::read_wav`, with a temporary file, because the function needs a path |
+| `fuzz_iec61937_unwrap` | `BurstReader` and `unwrap_stream`, as `forge unspdif` does, and `Ac4BurstPacker` |
+| `fuzz_iab_parse` | `parse_iabitstream`, `parse_mxf_iab` and `parse_iaframe` |
+| `fuzz_iamf_parse` | `read_sequence` and `read_isobmff`, and then `write_sequence`, `write_isobmff` and `decode_pcm` |
+| `fuzz_adm_parse` | `iclforge::adm::parse_bw64(std::istream&)`: BW64, RF64 and ADM XML ([optional](#the-adm-harness-is-opt-in)) |
+
+**Object metadata:**
+
+| Harness | What it calls |
+|---|---|
+| `fuzz_emdf_parse` | `iclforge::objects::emdf::parse_container` (ETSI TS 102 366, Annex H) |
+| `fuzz_oamd_parse` | `iclforge::objects::oba::parse_payload` (TS 103 420, §5) |
+| `fuzz_joc_parse` | `iclforge::ac3::oba::joc::parse_payload` (TS 103 420, §6) |
+| `fuzz_osc_parse` | `iclforge::objects::oba::parse_osc_packet`: object positions from the network, with `positions=osc:<port>` ([threat model](../../docs/threat-model.md)) |
+
+**Sendspin (Hearth):**
+
+| Harness | What it calls |
+|---|---|
+| `fuzz_sendspin_json` | `iclforge::sendspin::json::Document::parse`, the first code that reads data from the network |
+| `fuzz_sendspin_handshake` | The readers of `client/init`, `server/init`, `server/error`, `noise/handshake` and the Noise payloads |
+| `fuzz_sendspin_messages` | The readers of the messages after the handshake, and of the pairing |
+| `fuzz_sendspin_frames` | `Reassembler`, `parse_player_chunk` and `parse_burst_chunk` |
+
+Each Sendspin harness for messages writes the result back to text and reads it again. The two results must be the same.
 
 ### The object and metadata layer (signing-verify fuzz walk)
 
-`fuzz_emdf_parse`, `fuzz_oamd_parse` and `fuzz_joc_parse` are the parsers behind a
-skip field in every Atmos frame, where the object metadata lives, and they are
-the deepest attacker-controlled bytes in the tree. Before them the layer was
-reached only indirectly, through `fuzz_eac3_decode`, which meant it was reached
-only by mutations that still had a valid CRC. That is the same blindspot the CRC mutator below exists for,
-and the two changes landed together: direct harnesses so a mutation lands
-inside the payload, and a mutator so the indirect path stops throwing its
-inputs away at the checksum.
+The object metadata is deep in each Atmos frame. A fuzzer that starts with a full frame does not often get there. Thus the EMDF, OAMD and JOC readers each have a harness, and `tools/fuzz/metadata-seeds.py extract` takes real payloads from Atmos streams as seeds.
 
-They are separate harnesses rather than one chained one because seeding
-matters more here than reach. `tools/fuzz/metadata-seeds.py extract` pulls the real
-containers and the real OAMD/JOC payloads out of the Atmos streams
-`generate-seeds.sh` has just encoded, so each harness starts from bytes its
-own parser accepts; reaching the same states through a container would spend
-most of the budget on container syntax instead. Nothing in `forge` dumps a
-raw payload, and the container is not byte-aligned inside the frame carrying
-it (`put_skip_field` writes it 8 bits at a time from wherever the audio
-happened to end), so the extractor locates it with the same bit-by-bit sync
-scan `parse_container` itself does and repacks from that offset.
-
-`fuzz_signing_verify`'s input is not a bare stream: it is a length byte, that
-many key bytes, then the stream. The key is fuzzed because it is untrusted
-too - a key file is operator-supplied and may be any length, including empty,
-and `verify_atmos_stream` (unlike `sign_atmos_stream`) has no `key.empty()`
-early-out - and because keying the HMAC differently is what makes `kValid`
-and `kMismatch` both reachable. Nothing here derives, forges or reconstructs
-a key; an arbitrary key produces an arbitrary tag, which is all verification
-needs to be exercised. Signing is deliberately not fuzzed: it writes into the
-caller's own buffer, and a caller signs a stream it just encoded.
+The input of `fuzz_signing_verify` is a length byte, the key and the stream. The key is also untrusted: it can have any length, or be empty. There is no harness for the signer, because a user signs only their own stream.
 
 ### The ADM harness is opt-in
 
-`fuzz_adm_parse` is the one harness here not built by default, and not in
-`tools/fuzz/run.sh`'s default target list. `iclforge::adm` is the one library in this
-build with a third-party dependency footprint beyond {fmt}: `ICLFORGE_BUILD_ADM`
-is OFF by default, and turning it on additionally needs vcpkg's `adm` feature
-for libadm's Boost headers plus network access for the `FetchContent` pulls of
-libbw64 and libadm themselves - none of which anything else in this build
-touches. `ICLFORGE_FUZZ_ADM=1 VCPKG_ROOT=... tools/fuzz/run.sh` turns all of that
-on and appends the harness to the default list.
-
-It is also the one harness whose reports may not land in ICL Forge's own code:
-BW64 chunk-walking is libbw64's and ADM XML is libadm's. That is worth
-knowing either way - the bytes reach them through an `iclforge::adm::` API this
-project ships - but it changes what "fix it" means for a finding here.
-
-`iclforge::ac3::io::read_wav` takes a path rather than a byte span, so
-`fuzz_wav_read` round-trips libFuzzer's buffer through a scratch file
-(`/dev/shm` when available) before calling it - the one unavoidable step
-beyond calling the function directly, since there is no in-memory
-overload to call instead.
+`fuzz_adm_parse` needs `ICLFORGE_BUILD_ADM`, the vcpkg feature `adm` (Boost), and a network connection for libbw64 and libadm. To add it to the default list, use `ICLFORGE_FUZZ_ADM=1 VCPKG_ROOT=... tools/fuzz/run.sh`. A report can be in the code of these two libraries, and not in ours.
 
 ## The CRC-repairing mutator (signing-verify fuzz walk)
 
-"Differential mode" below records the problem in passing: "the overwhelming
-majority of mutations get rejected immediately by this project's own decoder
-(bad sync word, bad CRC, a reserved field)". Of those three, bad CRC is the
-one that is pure loss. A bad sync word or a reserved value at least exercises
-the rejection path it names. A bad CRC rejects an input whose ONLY defect is
-the checksum, throwing away whatever the mutation did to the fields behind
-it - and `decode_frame` checks crc1 and crc2 before reading one bit of bsi,
-`decode_substream` checks crc2 before reading one bit of the audio blocks. So
-every mutation that lands in a skip field, which is where the EMDF container
-and therefore all of the object metadata lives, died two orders of magnitude
-before the parser it was aimed at.
+A changed frame usually has an incorrect CRC, and the decoder then refuses it before it reads the content. For this reason, `fuzz_ac3_decode` and `fuzz_eac3_decode` have a mutator (`libs/ac3/fuzz/crc_mutator.hpp`). After each change, it corrects the CRC words of all the frames.
 
-`fuzz_ac3_decode` and `fuzz_eac3_decode` now define an
-`LLVMFuzzerCustomMutator` (`libs/ac3/fuzz/crc_mutator.hpp`): run libFuzzer's own
-mutation first, then walk the result as a concatenation of syncframes -
-same bsid-at-bit-40 test and same two size derivations `iclforge::ac3::split_frames`
-uses - and rewrite each frame's CRC words in place.
+crc1 comes before its data, so the mutator calculates it with `iclforge::ac3::solve_leading_crc`, as the encoder does (A/52 §7.10.1). It also makes sure that crc2 is not equal to the sync word.
 
-Re-stamping is not a naive recompute. crc2 is an ordinary trailing CRC, but
-crc1 **precedes** the region it protects: A/52 §7.10.1 requires the register
-to read zero after the first 5/8 of the syncframe has been shifted through,
-and says outright that crc1 is not the CRC of that region. It has to be
-solved for, through the GF(2) polynomial inverse `iclforge::ac3::solve_leading_crc`
-implements - the same call `libs/ac3/src/encoder/encoder.cpp` makes, down to
-its crc2 == `kSyncWord` avoidance step (a crc2 that happens to equal 0x0B77
-would make the frame's own tail look like the start of the next syncframe, so
-the encoder flips crcrsv and recomputes; a mutator skipping that would hand
-the splitter a frame boundary that is not there).
+- **It corrects only the CRC.** All the other fields stay as the fuzzer changed them.
+- **It does not correct one input in four**, so the fuzzer also tests an incorrect CRC.
 
-Two deliberate limits:
-
-- **Nothing else is repaired.** Frame lengths, reserved fields and the
-  bsi/audblk syntax are left exactly as the mutation left them. The goal is
-  to stop losing inputs at the checksum, not to constrain the engine to valid
-  streams.
-- **One mutation in four is left unrepaired**, keyed off libFuzzer's own
-  `Seed` argument. Always repairing would make a bad CRC unreachable by
-  mutation, and the decoders' behaviour on a frame whose checksum is the only
-  thing wrong with it is exactly what a re-stamping mutator would stop anyone
-  from ever checking again.
-
-The differential harnesses do not define one. They share their crash-only
-siblings' seed corpora, so they inherit the deeper inputs this finds, but
-adding the mutator there would multiply the number of inputs both decoders
-accept - and every one of those spawns a real FFmpeg process.
+The AC-3 differential harnesses do not have the mutator, because each valid input starts an FFmpeg process.
 
 ## The TrueHD mutator
 
-A TrueHD or MLP stream puts five checks between a mutated byte and the parser it was aimed at: the
-access unit's check nibble (TH spec section 3.2), the major sync's CRC-16 (4.1), the restart
-header's CRC-8 (7.1), a segment's parity byte and CRC-8 (6.2), and the extra data's check nibble
-and parity byte (16). A unit that does not pass the first two is not read at all, one that does
-not pass the third is refused before its channel layout and filters are read, and one that does
-not pass the fourth is refused before its first block. So a mutation that changes any byte of a
-unit but its checks is thrown away at one of them, and nothing it did to the fields behind them is
-read, which is the loss the AC-3 mutator above exists for, in a format with more doors.
+A TrueHD stream has five checks:
 
-`fuzz_truehd_parse`, `fuzz_truehd_decode` and `fuzz_differential_truehd_decode` define a custom
-mutator (`libs/truehd/fuzz/truehd_mutator.hpp`): libFuzzer's own mutation first, then a walk over
-the result as access units, from the first major sync, each unit's length being the 12-bit word
-count that opens it, and a rewrite of the five checks with the library's own routines
-(`major_sync_crc`, `restart_header_crc`, `substream_parity`, `substream_crc`,
-`extra_data_check_nibble`), which `libs/truehd/tests` hold to FFmpeg's streams. They are written in
-the order they nest: the restart header's CRC, then the segment's parity and CRC that cover it,
-then the nibble that covers the directory. After a unit that does not fit the walk resumes at the
-next major sync, as `ElementaryReader` does, so a damaged unit costs only itself.
+- The check nibble of the access unit
+- The CRC-16 of the major sync
+- The CRC-8 of the restart header
+- The parity and CRC-8 of a segment
+- The checks of the extra data
 
-Deliberate limits, as with the AC-3 mutator:
+`libs/truehd/fuzz/truehd_mutator.hpp` corrects them after each change. `fuzz_truehd_parse`, `fuzz_truehd_decode` and `fuzz_differential_truehd_decode` use it.
 
-- **Nothing but the checks is repaired.** Lengths, end pointers, counts and every field the syntax
-  gives meaning to stay as the mutation left them.
-- **The lossless check is not repaired.** It is the check of the decoded samples of the interval
-  before a restart header, so putting it right takes a decode. A mutation in the audio of an
-  interval that a restart header follows is refused by strict decode at that header; lenient decode
-  counts it and goes on, and the last interval of a stream, which no restart header follows, is
-  never checked. `fuzz_truehd_decode` runs both.
-- **A restart header that is not at the head of a segment's first block is not found**, because
-  where a later block begins is known only by decoding the one before.
-- **Some mutations are left unrepaired.** One in four is not repaired at all, and in the rest each
-  of the five checks is left alone one time in sixteen, so that the paths that refuse a bad check
-  stay reachable. Both draws come from libFuzzer's seed argument, so a mutation reproduces.
+- **It corrects only these checks.** The lengths and all the other fields stay as the fuzzer changed them.
+- **It does not correct the lossless check**, because this needs a decode. The lenient mode of `fuzz_truehd_decode` continues after such an error.
+- **It finds a restart header only in the first block of a segment.**
+- **It does not correct one input in four.** In the others, it ignores each check one time in sixteen.
 
-`libs/truehd/tests/fuzz/test_truehd_mutator.cpp` holds the repair to the streams (an unmodified
-committed stream comes back byte for byte), to each door (the decoder stops at a corrupted field
-for the check that covers it, the repair opens it, and the same repair with that check left out of
-the mask does not), and to the draw (a quarter of seeds repair nothing, each check is left out in
-about one in sixteen of the rest).
+`libs/truehd/tests/fuzz/test_truehd_mutator.cpp` tests the mutator.
 
 ## Differential mode (differential decoder fuzzing)
 
-`fuzz_differential_ac3_decode` and `fuzz_differential_eac3_decode` drive the
-exact same decode paths as `fuzz_ac3_decode`/`fuzz_eac3_decode` above, but
-instead of (in addition to - a crash is still a crash) only checking for a
-crash or sanitizer trip, they decode the SAME mutated bytes a second time
-with FFmpeg and diff the resulting PCM against this project's own decode.
-`libs/ac3/fuzz/differential_oracle.hpp` has the full mechanism and reasoning; the
-short version:
+`fuzz_differential_ac3_decode` and `fuzz_differential_eac3_decode` decode the input with our decoder and with FFmpeg, and compare the PCM (`libs/ac3/fuzz/differential_oracle.hpp`):
 
-- Both decoders have to accept the ENTIRE input - every frame/access unit,
-  one unchanging acmod/sample rate throughout - before FFmpeg is even
-  invoked. The overwhelming majority of mutations get rejected immediately
-  by this project's own decoder (bad sync word, bad CRC, a reserved field),
-  and none of those are worth a real FFmpeg process.
-- A **PCM mismatch is only reported as a divergence when both decoders
-  accepted the input and produced comparably-shaped audio.** FFmpeg's own
-  error-concealment on a mutated (i.e. potentially malformed) frame can
-  legitimately differ from this project's spec-strict decode - that proves
-  nothing about which one is right, so it is treated as "no oracle for this
-  one," the same stance `tools/ci/run_codec_matrix.sh` already takes for the
-  Annex E tool combinations FFmpeg has no reading of at all (enhanced
-  coupling, transient pre-noise processing, a second dependent substream/
-  7.1.4 - see `docs/verification.md`'s "Where the oracles don't reach").
-- Where a comparison IS eligible, the floor - `kMinAgreementDb = 6.0` in
-  `libs/ac3/fuzz/differential_oracle.hpp` - is deliberately loose relative to what a
-  clean, non-fuzzed stream actually measures at (`docs/verification.md`:
-  float32-precision parity for the plain path, 98+ dB for coupling/spectral
-  extension, 62-89 dB for AHT). It started from
-  `tools/checks/verify_gold_reference.sh`'s own `CPLBNDSTRCE0_MIN_SNR_DB=15`
-  precedent - this project's one existing floor for "two decodes of a
-  bitstream neither side controls" - and was then calibrated down to 6 dB
-  after `tools/fuzz/measure-agreement.sh` found committed seeds that legitimately
-  measure below 15 dB (real, unmutated content whose bap-0 reconstruction
-  FFmpeg dithers and this decoder zeros).
-- `tools/fuzz/measure-agreement.sh` is the calibration method behind that floor:
-  it runs every committed seed through the differential harnesses in
-  measure-only mode and reports the worst-channel SNR each one lands on.
-  Re-run it after adding seed content, and after any change to
-  `compare_pcm`'s own alignment/silence-skip logic - a new corner of
-  legitimate decoder disagreement needs the floor reconsidered, not
-  assumed.
+- The harness starts FFmpeg only if our decoder accepts the full input, with one layout and one sample rate.
+- It compares the PCM only if FFmpeg also accepts the input. FFmpeg can hide an error in a different way, which is not a difference of the codec.
+- The limit is `kMinAgreementDb = 6.0`. It is low, because FFmpeg adds dither to some coefficients that our decoder sets to zero.
 
-Because every comparable input spawns an FFmpeg process, these two
-harnesses are much slower per-exec than every other harness here and are
-NOT in `tools/fuzz/run.sh`'s default target list, so the `fuzz-regress` and
-`fuzz-short` CI jobs do not run them. `fuzz-differential` runs them on every
-push, and `fuzz-nightly` runs them again in steps of its own at its deeper
-budget (see the CI section below). They need `ffmpeg` on PATH to
-compare anything at all (silently a no-op otherwise, same as running without
-`ffmpeg` installed locally). They share their crash-only siblings' seed
-corpora rather than duplicating those files (`tools/fuzz/run.sh`'s
-`seed_source_for`) - same bytes, same decode path, just with an extra
-comparison bolted on.
+`tools/fuzz/measure-agreement.sh` measures the SNR of each seed. Run it after you add seeds or change `compare_pcm`, and examine the limit again.
+
+These harnesses are slow, so they are not in the default list. `fuzz-differential` runs them after each push, and `fuzz-nightly` each night. Without `ffmpeg` on `PATH`, they compare nothing. They use the seeds of the usual decoder harnesses.
 
 ### TrueHD and MLP
 
-`fuzz_differential_truehd_decode` does the same for TrueHD and MLP with one difference that
-matters: the codec is lossless, so there is no agreement floor to calibrate. The rule is written
-in `libs/truehd/fuzz/differential_oracle.hpp`, and is this:
+TrueHD is lossless, so the samples must be equal. The rules are in `libs/truehd/fuzz/differential_oracle.hpp`:
 
-- The library must have decoded the whole input cleanly: its elementary reader reads every byte as
-  access units with none skipped, the strict decoder returns samples for every unit (no error, no
-  wait for a restart header), no check and no lossless check failed, and every unit has the
-  format of the first.
-- FFmpeg must have decoded it cleanly: its strict decode (`-xerror -err_detect
-  crccheck+bitstream+buffer+explode`, as `tools/checks/verify_truehd_interop.py` runs it) exits 0
-  **and writes nothing to its standard error at `-v warning`**. FFmpeg does not stop at a failed
-  lossless check: it logs "Lossless check failed - expected 00, calculated 8d" as a warning, exits
-  0 and writes the samples (`libs/truehd/ERRATA.md`, entry 20), so a clean exit status says
-  nothing about the samples. Any warning takes the case out of the comparison, not only that one,
-  because the text of FFmpeg's other warnings has not been read here.
-- When both hold the samples must be equal: the same rate, the same channel count, the same number
-  of samples, every sample, at the word length FFmpeg writes. FFmpeg returns a 7 or 8 channel
-  stream's channels in its own order, so a mismatch is retried with both decoders' channels sorted,
-  and only what still differs is a divergence. It writes an MLP stream that declares 16-bit words as
-  16-bit samples and everything else as 24, and the library returns the 24-bit value a stream
-  decodes to, so for the first the library's samples are compared with the low eight bits cleared.
-  The two differ only on a stream that codes a bit below its declared width, which is what the
-  first finding was (`regressions/fuzz_differential_truehd_decode/`, and `libs/truehd/ERRATA.md`
-  question 40 asks whether the library should do the clearing).
+- **Our decoder** must read the full input without an error, with one format.
+- **FFmpeg** must stop with exit code 0 and print **no warning**. FFmpeg prints only a warning for a failed lossless check, and then writes incorrect samples.
+- **The comparison** examines the rate, the number of channels and all the samples. For 7 and 8 channels, the order can be different. For an MLP stream with 16-bit words, it compares only 16 bits.
 
-Everything else is skipped without comment: a stream either decoder refuses, a stream FFmpeg warns
-about or declines (it refuses restart sync 0x31EC, and warns that it does not implement a block
-data check), or a disagreement on the rate or channel count. `ICLFORGE_DIFF_MEASURE_ONLY=1` prints
-which of these each input was and never aborts; replaying the committed seeds that way gives 33
-equal (one in another channel order), one refused by FFmpeg and two it warns about, and the
-library refusing the joined stream (strict decode stops at the join, `ERRATA.md` question 20).
-That the harness can fail was shown by changing one sample of the library's decode: it aborted on
-the first seed.
+The harness ignores all the other inputs. With `ICLFORGE_DIFF_MEASURE_ONLY=1`, it prints the result for each input and does not stop. For the seeds, 33 are equal, FFmpeg refuses one and prints a warning for two, and our decoder refuses one.
 
-It has the repairing mutator, unlike the AC-3 pair, and for the opposite reason to the one given
-for them. A TrueHD stream the strict library decode accepts needs five checks and the lossless
-check of every restart interval to hold, so without the repair a mutation almost never leaves one,
-and the harness would spend its budget on inputs the first rule skips. Whatever the repair leaves
-for FFmpeg is a mutation in the fields that decode to the same samples or in the last interval,
-which nothing checks. Measured over 4,000 executions from the seeds with one engine seed: with the
-mutator 139 inputs reached FFmpeg and 124 were compared and equal (the library refused the other
-3,860); without it 40 reached FFmpeg and 37 were compared (3,959 refused). The repair makes three and
-a half times as many comparisons, and about 97% of the inputs are still refused by the library.
+This harness uses the mutator. In 4,000 executions, it gave 124 comparisons, and only 37 without the mutator.
 
 ## The other direction: the encoder's input space
 
-Everything above mutates an already-encoded bitstream. That answers "does the
-DECODER survive corrupt input", and it is the whole of what this directory
-covered for a long time. The mirror-image question - "does the ENCODER, driven
-across its own legal configuration space by adversarial but perfectly valid
-audio, ever emit a stream a decoder refuses" - is
-**`tools/ci/fuzz_encoder_space.py`**, and nothing here asks it.
+The harnesses above test the decoders with damaged streams. Three Python scripts test the **encoders**: does an encoder write a correct stream for each legal configuration and each audio input? They use the usual `forge`, and not libFuzzer.
 
-It is not a libFuzzer target and not part of `tools/fuzz/run.sh`: it drives the real
-`forge`, so it needs the ordinary CLI build rather than this directory's
-sanitizer/libFuzzer toolchain, and its failure signal is a decoder refusing a
-stream rather than a sanitizer report. Per case it draws a random legal
-encoder configuration (layout, bitrate, coupling, DRC, heavy compression,
-dialnorm, downmix levels, forward-MDCT path), draws adversarial PCM built per
-256-sample BLOCK so a frame's character can change part-way through it,
-encodes, and then decodes the result with BOTH `forge decode` and FFmpeg's
-strict decode - the same invocation `tools/ci/run_codec_matrix.sh` uses. A
-refusal from either fails the case, with one arbitrated exception: when only
-FFmpeg's default invocation refuses and the same bytes decode cleanly under
-`-f ac3` with every error check kept, libavformat's container *guess* failed
-rather than the stream, and the case counts as "misprobed" instead - measured
-and explained in the script's note above `MIN_STREAM_BYTES` (large syncframes
-can lose FFmpeg's probe-window race to the MPEG-PS prober no matter how long
-the stream is).
+`tools/ci/fuzz_encoder_space.py` tests `encode` (AC-3). For each case, it does these steps:
 
-Why it exists: PR #186 fixed an encoder defect (`deltbaie == 0` means "retain
-the previous block's delta bit allocation", not "no delta") that produced
-streams both decoders reject, and it escaped ctest, the codec matrix, the
-gold-reference gate and every job in this file. Reaching it needs dense
-harmonic content followed by digital silence inside one frame - an input
-SHAPE, not an option combination, which is why enumerating options more
-thoroughly would never have found it. The harness finds it in seconds; that
-was verified by reverting the fix and running it (see the file's own header).
+1. It selects a random configuration: the layout, the bit rate, coupling, DRC, dialnorm, the downmix levels and the transform.
+2. It makes difficult audio that changes in each block of 256 samples.
+3. It encodes the audio, and decodes the stream with `forge decode` and with the strict decode of FFmpeg. If one of them refuses it, the case fails.
+
+If FFmpeg accepts the stream only with `-f ac3`, FFmpeg did not identify the container correctly. The script counts this as "misprobed", and not as an error.
+
+The script finds errors that need a special signal. For example, pull request #186 corrected an error of `deltbaie` that occurred only when loud harmonics changed to silence in one frame. No other test found it.
 
 ```bash
 ICLFORGE_CLI=build/config-linux-llvm/bin/forge python3 tools/ci/fuzz_encoder_space.py --seconds 120
@@ -832,96 +304,28 @@ python3 tools/ci/fuzz_encoder_space.py --replay <case-seed>  # rerun one exact f
 python3 tools/ci/fuzz_encoder_space.py --regressions         # replay every recorded past failure
 ```
 
-Every case is a pure function of one 64-bit case seed, printed beside any
-failure, so a random run stays fully reproducible after the fact. Failing
-inputs are kept under `fuzz-encoder-artifacts/` (gitignored, and regenerable
-from the seed).
-
-Scope of this script: AC-3 `encode` only. The E-AC-3 and AC-4 encoders have the two scripts
-described next.
+The number of a case gives the full case again. The script prints it for each failure, and keeps the input in `fuzz-encoder-artifacts/`, which git ignores.
 
 ### The E-AC-3 half
 
-E-AC-3's own configuration space is **`tools/ci/fuzz_eac3_encoder_space.py`**
-(E-AC-3 encoder fuzzing), which the file above used to name as its own remaining gap. It
-asks the same question of `eac3-encode` and `atmos-encode`, over the part of
-the space that is E-AC-3's alone: Annex E tool tokens with their band-edge
-pins (`cpl`, `ecpl`, `spx`, `aht`, `tpn`, `auto`), the `fscod2` half sample
-rates, CBR and VBR, every layout including the ones that need dependent
-substreams, and Atmos object counts. It imports the AC-3 harness's PCM
-generator rather than copying it, so `cliff` and the rest of the adversarial
-material are one implementation serving both.
+`tools/ci/fuzz_eac3_encoder_space.py` tests `eac3-encode` and `atmos-encode` in the same way. Its cases have the Annex E tools, the half sample rates, CBR and VBR, all the layouts, and objects.
 
-Two things about it are different, and both come from E-AC-3 rather
-than from a preference:
+FFmpeg cannot read all of E-AC-3. It refuses a second dependent substream (7.1.4) and the half sample rates, and does not know enhanced coupling and transient pre-noise processing. Thus each case has a class:
 
-**The oracle is not one oracle.** FFmpeg reads AC-3 whole; it does not read
-E-AC-3 whole, and what it cannot read is exactly what this covers. It refuses
-a second dependent substream (`substreamid != 0`, which 7.1.4 needs), has no
-model at all of enhanced coupling or transient pre-noise processing, and
-refuses `fscod2` audio outright - as does Dolby's own Reference Player. So
-every case is classified before it runs, and each class is checked as hard as
-something external still can:
-
-| class | what runs |
+| Class | Checks |
 |---|---|
-| `full` | FFmpeg strict decode, `run_codec_matrix.sh`'s exact invocation, plus both framing checks below |
-| `header` | no FFmpeg decode, but the framing is still checked - twice |
-| `none` | nothing at all - empty, kept so a future cell that escapes even the independent walk is reported rather than silently passed |
+| `full` | The strict decode of FFmpeg, and the two framing checks |
+| `header` | Only the framing checks |
+| `none` | No check. The class is empty, and the script reports a case that gets it. |
 
-The `header` class is the "no oracle" cell class, and it is deliberately not
-an empty gesture, because framing can be checked without decoding anything.
-Two things do it:
+These are the framing checks:
 
-- **`syncframe_walk()`**, the harness's own walk over the four fields that
-  decide E-AC-3's framing - syncword, `strmtyp`, `substreamid`, `frmsiz`, all
-  at fixed bit offsets right after the syncword. No tables, no coding tools,
-  nothing shared with the encoder, and it works at **every** layout. If a
-  `frmsiz` does not describe its own syncframe, the next read lands somewhere
-  that is not a syncword and it says so - which is exactly what a bit-offset
-  defect produces, and the shape of the `deltbaie` bug that motivated the AC-3
-  harness.
-- **`ffprobe`**, where FFmpeg can be trusted to walk one: access-unit count,
-  exact byte tiling, sample rate. It is *not* asked about a layout needing two
-  dependent substreams, and that is measurement rather than caution - see
-  below.
+- `syncframe_walk()` reads the sync word, `strmtyp`, `substreamid` and `frmsiz` of each frame. It shares no code with the encoder, and operates for each layout.
+- `ffprobe` gives the number of access units, their size and the sample rate. The script does not use it for a layout with two dependent substreams, because FFmpeg then counts incorrectly (case `4765573204069690189`).
 
-What the class does *not* prove is stated in the script too: a misreading of
-the spec shared by this project's encoder and its decoder would survive it,
-and so would one shared by the encoder and the field layout the walk reads.
-That is the same limitation `docs/verification.md` records for the CI gate
-covering `ecpl`/`tpn` today. `--check-oracles` re-measures the whole table
-against the installed FFmpeg, so a cell wrongly listed as a gap cannot quietly
-stop being tested.
+An error that the encoder and our decoder have in common is not visible in the class `header`. `--check-oracles` examines what the installed FFmpeg can read.
 
-The 7.1.4 exclusion was itself a harness finding. On case seed
-`4765573204069690189` - a 7.1.4 VBR stream at 32 kHz - `ffprobe` reported 19
-access units where the encoder wrote 18, splitting one 1329/207 at an offset
-that is not a syncframe boundary at all. The independent walk found all 54
-syncframes forming 18 access units of exactly 1536 bytes, tiling the file with
-no slack: the stream was correct, and FFmpeg's demuxer had lost sync inside
-the second dependent substream `ff_ac3_parse_header` refuses to parse, then
-resynced on an ordinary byte pattern. Asserting its packet count there was
-asserting FFmpeg's limitation, not the stream - the same trap already avoided
-for `sample_rate`, which it reports as 0 on those streams for the same reason.
-The seed is kept in `REGRESSION_SEEDS`.
-
-**The acceptance envelope has a ceiling as well as a floor.** AC-3's
-`frmsizcod` indexes Table 5.18, so its frame size follows from the rate pair.
-E-AC-3 signals the size directly in `frmsiz`, which is 11 bits - a hard
-2048-word cap on any syncframe. At 48 kHz that binds nowhere near the top of
-the rate list; at the Annex E half rates it binds *inside* it, at 320 kbit/s
-for 16 kHz, 448 for 22.05 kHz and 512 for 24 kHz. `--check-envelope` measures
-the per-layout rate floors and that ceiling together.
-
-What it found on its first sweep: `eac3-encode` **aborted on an assertion**
-for any rate above that ceiling, at every layout. Both halves of such a pair
-are legal on their own and nothing in the CLI's grammar marks the combination,
-so it took two ordinary numbers to reach. Nothing else could have seen it -
-`run_codec_matrix.sh`'s only WAV source is 48 kHz, and `eac3-sine`/
-`eac3-silence` have no sample-rate argument at all. It now reports the actual
-limit, `--check-envelope` gates the refusal staying a clean exit 1, and
-`apps/forge/cli/tests/test_cli.cpp`'s `[frmsiz]` case pins the message.
+**The rates also have a maximum.** `frmsiz` has 11 bits, so a frame has at most 2048 words. The maximum is 320 kbit/s at 16 kHz, 448 at 22.05 kHz and 512 at 24 kHz. `--check-envelope` measures the limits, and `eac3-encode` refuses a higher rate with a clear message.
 
 ```bash
 ICLFORGE_CLI=build/config-linux-llvm/bin/forge python3 tools/ci/fuzz_eac3_encoder_space.py --seconds 120
@@ -931,34 +335,26 @@ python3 tools/ci/fuzz_eac3_encoder_space.py --replay <case-seed>
 python3 tools/ci/fuzz_eac3_encoder_space.py --regressions
 ```
 
-Failing inputs are kept under `fuzz-eac3-encoder-artifacts/` (gitignored, and
-regenerable from the seed).
+The inputs of failed cases are in `fuzz-eac3-encoder-artifacts/`, which git ignores.
 
 ### The AC-4 half
 
-**`tools/ci/fuzz_ac4_encoder_space.py`** asks the same question of `ac4-encode`.
-It imports the AC-3 harness's PCM generator and draws the configuration from
-this encoder's space: layouts from mono to 7.1 and, in a case in eight, the
-immersive ones; the codec modes; 48 kHz at every frame rate of Part 1 Table 83,
-or 44.1 kHz at the native one; rates from 8 kbps; constant, average and variable
-rate modes; I-frames at an interval, at named frames and at fragment starts;
-the metadata options; raw or MP4 output; in a case in five, several substreams
-and the presentations that play them; and in a case in ten, objects
-(`experimental=objects`: A-JOC over a computed downmix or a static 5.X bed, or
-direct-coded). Each case is held to three checks:
+`tools/ci/fuzz_ac4_encoder_space.py` tests `ac4-encode`. Its cases have these variations:
 
-| check | what it holds |
+- Layouts from mono to 7.1, and the immersive layouts in one case of eight
+- The codec modes, each frame rate of Part 1 Table 83 at 48 kHz, and the native rate at 44.1 kHz
+- Rates from 8 kbps, in the constant, average and variable modes
+- The positions of the I-frames, the metadata, and raw or MP4 output
+- More than one substream and presentation, in one case of five
+- Objects (`experimental=objects`), in one case of ten
+
+| Check | Rule |
 |---|---|
-| traces | the encoder's own trace, the decoder's and `tools/references/ac4_syntax.py`'s are the same record for record, and the Python parser reads every substream to its end |
-| framing | the sync frames, walked from the sync word and `frame_size` alone, tile the file, each with its CRC; FFmpeg's raw AC-4 demuxer finds as many packets as the encoder wrote frames, and its mov demuxer reads the MP4 output as one AC-4 track of that many samples |
-| decode | `forge decode` reads every frame at the input's channel count and sample rate, the frames' lengths add up to what the frame rate gives, and the output covers the input delayed by the lag `ac4-encode` reports |
+| Traces | The encoder, the decoder and `tools/references/ac4_syntax.py` must read the same values. |
+| Framing | The sync frames must fill the file, each with a correct CRC. FFmpeg must find the same number of packets, also in the MP4 file. |
+| Decode | `forge decode` must read each frame. The length must agree with the frame rate and the delay that `ac4-encode` reports. |
 
-FFmpeg has no AC-4 decoder, so the audio is read by the three traces and by
-`forge decode`. A configuration outside the encoder's range (a rate below 8 or
-above 3000 kbps, or at 44.1 kHz a frame rate other than the native one) must be
-refused with the encoder's own message, and `--check-envelope` re-measures that
-range. There is no `--check-oracles`, and no failing input is kept on disk: a
-failure prints its case seed for `--replay`.
+FFmpeg has no AC-4 decoder. The encoder must refuse a configuration outside its limits with its own message, for example a rate below 8 or above 3000 kbps. `--check-envelope` measures these limits. The script does not keep the input of a failed case: use `--replay` with the number of the case.
 
 ```bash
 ICLFORGE_CLI=build/config-linux-llvm/bin/forge python3 tools/ci/fuzz_ac4_encoder_space.py --seconds 120
@@ -967,13 +363,7 @@ python3 tools/ci/fuzz_ac4_encoder_space.py --replay <case-seed>
 python3 tools/ci/fuzz_ac4_encoder_space.py --regressions
 ```
 
-All three harnesses run bounded in the `ffmpeg-validate` job of `_ci-core.yml`
-(the envelope check, `--regressions` and 120 seconds of search for each). `ci.yml`
-runs that job in its nightly run and in a dispatched full run, which a `ci:deep`
-label on a pull request also starts; it does not run after every merge or on
-each pull request. They run deeper in `fuzz.yml`'s `encoder-space-nightly` job,
-which has a separate dispatch budget for each (`encoder_space_seconds`,
-`eac3_encoder_space_seconds` and `ac4_encoder_space_seconds`).
+The three scripts run for 120 seconds each in the `ffmpeg-validate` job of `_ci-core.yml`, which is a part of the nightly run. The label `ci:deep` on a pull request also starts it. `encoder-space-nightly` in `fuzz.yml` runs them for longer.
 
 ## Running locally
 
@@ -992,235 +382,65 @@ tools/fuzz/run.sh minimize fuzz_scan fuzz/artifacts/fuzz_scan-crash-<hash>
 tools/fuzz/run.sh run fuzz_differential_ac3_decode fuzz_differential_eac3_decode
 ```
 
-On Windows, run this from WSL or inside a Linux container - there is no
-libFuzzer under MSVC or clang-cl here. The commands used to develop this
-directory ran inside `docker run ubuntu:26.04` with the repo bind-mounted,
-which is exactly what `.github/workflows/fuzz.yml`'s containers do.
-
-See `tools/fuzz/run.sh --help`-equivalent (its own header comment) for the full
-environment-variable list.
+On Windows, use WSL or a Linux container. The comment at the start of `tools/fuzz/run.sh` lists the environment variables.
 
 ## Seed corpus
 
-`fuzz/seeds/<harness>/` is a curated, committed bootstrap corpus, most of it
-generated from ICL Forge's own valid output - `tools/fuzz/generate-seeds.sh` drives
-`forge` across the layout/codec/Annex-E-tool matrix this project already
-supports (every layout token, every tool combination, both codecs, silence and
-audio, coupled and uncoupled, Atmos objects and the bed51 fallback) and
-collects the resulting streams. What it does not write is committed as it is:
-the AC-4 seeds (below), `fuzz_iab_parse`'s one file (`encode_iab
---write-fixture`), and the seeds of `fuzz_osc_parse` and the four
-`fuzz_sendspin_*` harnesses. The three container demuxers
-(`fuzz_matroska_demux`, `fuzz_mp4_demux` and `fuzz_mpegts_demux`) start from
-the committed files (protected ones among them) and from TrueHD and MLP wrapped by `forge`
-(below).
+The seeds in `fuzz/seeds/<harness>/` are small valid inputs, so the fuzzer does not start with random bytes. `tools/fuzz/generate-seeds.sh` makes most of them with `forge`:
 
-The corpora of `fuzz_emdf_parse`, `fuzz_oamd_parse`, `fuzz_joc_parse` and
-`fuzz_adm_parse`, and one file of `fuzz_iec61937_unwrap`'s, are not raw `forge`
-output and are built by `tools/fuzz/metadata-seeds.py`, which `generate-seeds.sh` calls:
+| Harness | Source of the seeds |
+|---|---|
+| The AC-3 and E-AC-3 harnesses | `forge`, with each layout, codec and Annex E tool |
+| `fuzz_emdf_parse`, `fuzz_oamd_parse`, `fuzz_joc_parse` | `tools/fuzz/metadata-seeds.py extract`, from Atmos streams, with a maximum of six for each stream |
+| `fuzz_adm_parse` | `metadata-seeds.py adm`, which writes BW64 and RF64 files with ADM XML |
+| `fuzz_iec61937_unwrap` | `forge spdif`, and `metadata-seeds.py ac4-carrier` for AC-4 |
+| `fuzz_ac4_parse`, `fuzz_ac4_decode` | 17 files: parts of DEE streams, 7.0, object streams and presentations |
+| `fuzz_ac4_encode` | 15 files. Their names tell you the configuration. |
+| `fuzz_signing_verify` | Atmos streams with and without a signature, and a random key |
+| `fuzz_content_signature` (31 files), `fuzz_ac4_content_signature` (11 files) | `tools/fuzz/signature-seeds.py`, with temporary keys from openssl. No seed has a private key. |
+| `fuzz_mp4_demux` | `tools/generators/gen_cenc_reader_fixtures.py` and `tools/fuzz/protected-seeds.py` for the protected files, and `forge mp4` |
+| `fuzz_matroska_demux`, `fuzz_mpegts_demux` | Files in the repository, and `forge mkv` and `ts` |
+| The TrueHD harnesses | `tools/fuzz/truehd-seeds.py`, from `testdata/truehd`: the start of each stream, for each rate, number of channels and function |
+| `fuzz_truehd_encode` | 18 files, each with a configuration and a difficult signal |
+| `fuzz_mat_unwrap` | MAT bursts from `forge spdif`, in the two byte orders |
+| `fuzz_iamf_parse` | 17 files from `iclforge-iamf-seed-tool`, as `.obu` and `.mp4` |
+| `fuzz_iab_parse` | One file from `encode_iab --write-fixture` |
+| `fuzz_osc_parse` and the `fuzz_sendspin_*` harnesses | Files in the repository |
 
-- `fuzz_emdf_parse`, `fuzz_oamd_parse`, `fuzz_joc_parse` - `metadata-seeds.py
-  extract` reads the Atmos streams just encoded, locates each frame's EMDF
-  container by the same bit-by-bit sync scan `emdf::parse_container` does,
-  repacks it from that bit offset, and writes out both the container and the
-  OAMD/JOC payloads inside it. Capped at six per stream per kind:
-  consecutive frames differ (an object moves, so its position
-  fields and JOC coefficients change), but the fiftieth position update
-  teaches the engine nothing the sixth did not.
-- `fuzz_adm_parse` - `metadata-seeds.py adm` synthesises BW64/RF64 fixtures,
-  because nothing `forge` produces is an ADM file. They mirror the ones
-  `libs/adm/tests/test_adm.cpp` builds in memory: BS.2088-1 chunk layout,
-  BS.2076-2 ADM XML, one Objects document and one DirectSpeakers document,
-  plus an RF64 whose `<data>` size resolves through `<ds64>` and a file with
-  no `<axml>` at all.
-- `fuzz_iec61937_unwrap` - `metadata-seeds.py ac4-carrier` packs the first four
-  frames of DEE's stereo stream (`testdata/external-baseline/ac4-stereo-64/dee.ac4`)
-  into IEC 61937-14 bursts, `spdif-ac4-20.wav`, beside the AC-3 and E-AC-3
-  files `forge spdif` writes.
+No seed comes from a disc or from the signed file of a different person.
 
-The AC-4 corpora are committed streams and files. `fuzz_ac4_parse`, whose seeds
-`fuzz_ac4_decode` shares, holds 17: cuts of two or three frames of eight DEE
-streams (2.0, 5.1 and 5.1.4 legs), DEE's stereo baseline whole
-(`generate-seeds.sh` writes that one), a constructed 7.0 stream, four constructed
-object streams (A-JOC in A-SPX with the LFE and decorrelators, A-JOC over a
-static 5.1, direct-coded dynamic objects, and an intermediate spatial format)
-and three of the test multiplexer's presentation streams (5.1, hybrid dialogue
-enhancement, version 0). `fuzz_ac4_encode` holds 15 files that the harness reads
-as a configuration followed by samples, one for each corner of its space; their
-names say which (`mono-48-dc-44k`, `stereo-12-transient`, `stereo-nan`,
-`514-192-ajcc`, and so on).
+**Keep the seeds small.** `tools/fuzz/run.sh merge <harness> <directory>` keeps only one file for each set of branches.
 
-`fuzz_signing_verify`'s corpus is built inline in `generate-seeds.sh`, since
-its input is a key-prefixed stream rather than a file `forge` writes: a
-throwaway 16-byte key, the same Atmos streams both signed with that key and
-left unsigned, and the bed51 fallback, so all three of
-`verify_atmos_frame`'s outcomes (`kValid`, `kMismatch`, `kNoContainer`) are
-represented. The key is generated fresh from `/dev/urandom` at seed-generation
-time and has no significance beyond making the signed copy verifiable. Starting mutation from real, self-consistent
-streams is what lets a fuzzer's mutations explore "almost valid" input
-instead of spending its budget on bytes that get rejected before line one of
-the parser.
+**Dictionaries.** `dictionaries/<harness>.dict` contains the fixed byte patterns of a format, such as sync words and box names. `run.sh` gives it to libFuzzer. Take the patterns from the headers of the library, and not from a stream.
 
-The content-signature corpora are grown by `tools/fuzz/signature-seeds.py` from files `forge` signs
-with keys made on the spot by openssl and thrown away: the chains a signature can carry (leaf, root
-and an intermediate in order; leaf and root; the leaf alone; the root first), a mono and a 5.1
-stream beside the stereo one, a leaf with another title and a signing date days later, the
-certificates as DER and as PEM (a root, an intermediate with a path length, leaves with and without
-a key usage, with names, on an ECDSA P-384 key and on an RSA key, which the verifier refuses by
-algorithm), the Thrift blob alone and as base64, and streams cut inside the certificate list or
-with the trailer twice. They are reduced by `run.sh merge` to the files that reach different
-branches: `fuzz_content_signature` has 31 seeds and `fuzz_ac4_content_signature` 11. No private key
-is written to a seed, so that a secret scanner has nothing to find; the key loader's PEM path is
-reached by mutation and by the dictionary (`dictionaries/fuzz_content_signature.dict`: the PEM
-markers and labels, the DER encodings of the object identifiers the X.509 reader compares against,
-the default leaf title and a date's shape). Nothing is made from, or derived from, anyone's signed
-file.
+`tools/checks/check_fuzz_harnesses.py` fails if a harness is not in its CMake file or in a list, has no seeds, or has an incorrect dictionary.
 
-`fuzz_mp4_demux` starts from protected files as well as clear ones: the three layouts
-`tools/generators/gen_cenc_reader_fixtures.py` makes for the reader's tests and Dolby's four, and the
-files `tools/fuzz/protected-seeds.py` adds with `tools/generators/cenc_make_protected.py` (TrueHD
-`mlpa`, E-AC-3 and AC-4 in `cenc`, `cens`, `cbc1` and `cbcs`, with a clear lead-in entry in either
-order, a clear first fragment marked by a `seig` group, and a second key rotated in by one). Their
-`sinf`, `frma`, `schm`, `schi` and `tenc` are what the reader parses; `senc`, `saiz`, `saio`,
-`pssh` and `seig` it walks over, so the seeds carry them for the day a reader decrypts and add
-nothing to coverage today, and `dictionaries/fuzz_mp4_demux.dict` lists every box type the reader
-matches and the protection boxes and scheme names.
-
-The TrueHD and MLP corpora are made by `tools/fuzz/truehd-seeds.py` from the streams of
-`testdata/truehd` and nothing else. `fuzz_truehd_parse`, whose seeds and dictionary
-`fuzz_truehd_decode` and `fuzz_differential_truehd_decode` share, holds a cut of every fixture and hand-built stream: the
-head of each, up to its second major sync (a few kilobytes), so that there are streams of every
-rate from 44.1 to 192 kHz, of one to eight channels, of one to four substreams, with restart
-gaps of 8 and 128 units, in TrueHD and MLP, and one hand-built stream for each syntax path
-(filters, matrices, LSB bypass, both noise forms, the data check, the end marker, extra data, the
-DRC word, sixteen channels). `fuzz_truehd_encode` holds 18 files, each an encoder configuration
-and a signal chosen to stress one part of the coder (a sine, a chord, noise, a square wave, DC,
-harmonics followed by digital silence, silence). `fuzz_mat_unwrap` has MAT bursts that `forge
-spdif` made, in both word orders, and the three demuxers have TrueHD and MLP wrapped by `forge mp4`,
-`mkv` and `ts`. None of it comes from a disc.
-
-The IAMF corpus (`fuzz_iamf_parse`) is made by `iclforge-iamf-seed-tool`
-(`libs/containers/tests/iamf/`), which `generate-seeds.sh` runs when it is beside forge, with the
-module's own writers and nothing else. Each programme is a few frames of a few dozen samples,
-written twice, as a raw OBU stream (`.obu`) and as an ISO-BMFF file (`.mp4`), because the harness
-reads one input both ways and a seed of one framing is a rejection to the other reader: a 7.1.4 PCM
-programme at 16 bits, and at 24 bits with trimming and Temporal Delimiters; object programmes with
-a still object, a moving one and a coupled pair, in the polar, 8-bit Cartesian and 16-bit
-Cartesian codings; the polar one again as an initialization segment and two movie fragments; and
-Opus, AAC-LC and FLAC programmes whose packets are filler of the shape 3.13 allows. 17 files, 0.3
-to 10 KB. `libs/containers/tests/iamf/test_iamf_seeds.cpp` holds each to being read by its own
-framing's reader.
-
-Every seed is there for a reason: a directory is reduced with the engine's merge mode, which keeps
-one file for each set of branches the target reaches (`tools/fuzz/run.sh merge fuzz_truehd_decode
-<directory>` writes the kept files to the corpus directory). `generate-seeds.sh` writes the
-unreduced set; the committed seeds are the reduced one.
-
-A harness can have a libFuzzer dictionary, `dictionaries/<harness>.dict` beside it, which `run.sh`
-passes as `-dict=`: the format's fixed byte patterns, which a mutation would have to guess. The
-TrueHD one lists the two major sync words (with the rate nibble that follows each), the signature,
-the three restart syncs as they sit after a block's flag bits, the end-of-stream markers and the
-directory entries with a CRC; the MAT one the preamble, the three code words and their swapped
-forms. A dictionary shared by the harnesses that share seeds is the seed source's. Its patterns are
-read from the library's headers, never from a stream.
-
-`tools/checks/check_fuzz_harnesses.py` (the `_static.yml` job and the pre-push check) fails on a
-harness that its CMake file does not register, that is in no run list, that has no seeds, or whose
-dictionary is not libFuzzer's syntax, and on an exception that no longer applies.
-
-Regenerate it with:
+To make the seeds again, use any built `forge`:
 
 ```bash
 ICLFORGE_CLI_BIN=build/config-windows-msvc-debug/bin/forge.exe tools/fuzz/generate-seeds.sh
 ```
 
-(Any *working* `forge` build does - this only needs it to produce valid
-streams, not to run instrumented. The MSVC leg is the practical choice on a
-Windows host simply because it is the one already built there.)
-
-`fuzz/seeds/` is intentionally small (a few MB) and committed to the repo.
-`fuzz/corpus/` - what a real mutation run *grows* into over its time budget -
-is not: it is regenerable from the seeds plus a mutation budget, and libFuzzer
-corpora can reach hundreds of MB, which does not belong in git history. It is
-gitignored; `tools/fuzz/run.sh` creates it on demand.
+git ignores `fuzz/corpus/`, the larger set of inputs that a run makes.
 
 ## When a fuzzer finds something
 
-1. libFuzzer minimizes automatically (or run `tools/fuzz/run.sh minimize <target>
-   <path>` on a saved artifact).
-2. The minimized input is added to `fuzz/regressions/<harness>/` and
-   committed - `tools/fuzz/run.sh regress` (and `fuzz-regress` in CI) replays every
-   file there on every run, so a fixed bug can never silently regress.
-3. The underlying bug gets a spec-grounded fix in the library - never
-   just enough to make the fuzzer stop finding it.
-4. Before considering it fixed: check out the pre-fix commit and confirm the
-   *original* minimized input actually reproduces the crash there. A
-   regression test that was never shown to fail is not proof of anything.
+1. Make the input smaller: `tools/fuzz/run.sh minimize <target> <path>`.
+2. Add it to `fuzz/regressions/<harness>/` and commit it. `run.sh regress` and `fuzz-regress` in CI then test it each time.
+3. Correct the cause in the library, and use the standard as the reference. Do not only hide the error from the fuzzer.
+4. Go back to the commit before the correction. Make sure that the input shows the error there.
 
 ## CI
 
-`.github/workflows/fuzz.yml` runs on `ubuntu:26.04` with LLVM 23
-(the shared `setup-llvm` action) and has six jobs:
+`.github/workflows/fuzz.yml` uses Ubuntu 26.04 and LLVM 23. It has these jobs:
 
-- `fuzz-regress` - replays `fuzz/seeds/` + `fuzz/regressions/` with no
-  mutation, on every push to `main`, in the nightly run and on pull requests (a
-  pull request skips it while the repository variable `PAUSE_NONESSENTIAL_CI`
-  is `true`). Seconds, not minutes, and not marked experimental: a failure here
-  means a previously-fixed bug came back, which should always be loud.
-- `fuzz-short` - a 60-second-per-harness mutation budget over the crash-only
-  harnesses (every harness in `tools/fuzz/run.sh`'s default list), push only (not
-  pull_request, to keep PR turnaround unaffected).
-- `fuzz-differential` - the same 60-second-per-harness mutation budget, push
-  only, but over ONLY the three differential harnesses (see "Differential
-  mode" above) - a separate job rather than folded into `fuzz-short` because
-  it needs `ffmpeg` installed and is much slower per-exec (an FFmpeg process
-  per comparable input), so sharing a budget with the crash-only harnesses
-  would have starved them of iterations. Also replays
-  `fuzz/regressions/fuzz_differential_*` first, same shape as `fuzz-regress`.
-  The TrueHD harness runs in steps of its own with `continue-on-error`, so that it cannot
-  fail the job: it has run against FFmpeg 6.1.1 only and the runners install the Ubuntu
-  package, whose warnings and rounding it has not met. Promote it the way `fuzz-short` was,
-  by deleting those two lines once it has a clean record.
-- `fuzz-nightly` - a 10-minute-per-harness mutation budget (the
-  `seconds_per_target` input, default 600) on a daily schedule (03:17 UTC), plus
-  `workflow_dispatch` with a configurable budget for an on-demand deeper run.
-  It runs the default list, then the three differential harnesses in steps of
-  their own, each with its regression replay first. It restores `fuzz/corpus/`
-  from the Actions cache and saves it again, so a night starts from the last
-  one's grown corpus.
-- `fuzz-adm-nightly` - `fuzz_adm_parse` on its own, same daily schedule and
-  `workflow_dispatch`. Its own job because it is the only harness here not
-  built by default: it needs vcpkg's `adm` feature plus the `FetchContent`
-  pulls of libbw64 and libadm, which nothing else in this file touches. See
-  "The ADM harness is opt-in" above.
-- `encoder-space-nightly` - the encoder input-space searches above, all three
-  of them (AC-3, E-AC-3 and AC-4), on the same daily schedule and
-  `workflow_dispatch`, with a 15-minute default budget each
-  (`encoder_space_seconds`, `eac3_encoder_space_seconds` and
-  `ac4_encoder_space_seconds`). Shares none of the machinery of the other
-  five (no libFuzzer, no sanitizer runtime, not in `tools/fuzz/run.sh`): it builds
-  the plain `linux-llvm` CLI with vcpkg and a pinned `ffmpeg`, the way the
-  `ffmpeg-validate` job of `_ci-core.yml` does. Each half runs its
-  `--check-envelope` gate first, and the E-AC-3 half its `--check-oracles`
-  too, for the same reason: a search whose acceptance table or oracle table
-  has gone stale comes back green having checked less than it claims.
+| Job | When | What it does |
+|---|---|---|
+| `fuzz-regress` | Each push to `main`, each night, and pull requests (not if `PAUSE_NONESSENTIAL_CI` is `true`) | It tests the seeds and the regressions, without changes to them. |
+| `fuzz-short` | Each push to `main` | 60 seconds for each harness in the default list |
+| `fuzz-differential` | Each push to `main` | 60 seconds for each differential harness. The TrueHD harness cannot fail the job, because we tested it only with FFmpeg 6.1.1. |
+| `fuzz-nightly` | 03:17 UTC, or when you start it | 10 minutes for each harness (`seconds_per_target`). It keeps its corpus for the next night. |
+| `fuzz-adm-nightly` | The same | `fuzz_adm_parse` |
+| `encoder-space-nightly` | The same | 15 minutes for each of the three encoder scripts (`encoder_space_seconds`, `eac3_encoder_space_seconds`, `ac4_encoder_space_seconds`), with `--check-envelope` first |
 
-The bounded counterpart to `encoder-space-nightly` is a group of steps in the
-`ffmpeg-validate` job of `_ci-core.yml` (see "The AC-4 half" above), not a job
-in this file: everything it needs is already built and pinned there. `ci.yml`
-runs that job in its nightly run and in a dispatched full run, not after every
-merge and not on pull requests (`docs/ci-agentic.md`).
-
-`fuzz-nightly` and `fuzz-adm-nightly` run with `continue-on-error: true`, the
-convention `ci.yml` uses for its unproven legs: neither has multiple clean
-fuzzing runs behind it yet. That is a question of track record, and it is not
-settled by the build being warnings-clean - a bounded mutation run can still
-surface something on any given night. `fuzz-short` and `fuzz-differential` were
-promoted out of that state on 2026-08-25 (the header of `fuzz.yml` gives the
-reasons). `fuzz-regress` is cheap enough to make a required branch-protection
-check once it has proven itself - that is a repository setting this file cannot
-declare on its own; the required checks are `Branch Name`, `CI Status` and
-`Scan dependency diff` (`.github/branch-protection.md`).
-
-This is a bounded, time-boxed run, not continuous (OSS-Fuzz-style) fuzzing
-infrastructure. The bound is a deliberate scope decision.
+`fuzz-nightly` and `fuzz-adm-nightly` have `continue-on-error: true`, so they do not fail the workflow. To change this, delete that line. No fuzz job is a mandatory check ([branch protection](../../.github/branch-protection.md)). See [CI for many agents](../../docs/ci-agentic.md) for the other workflows.

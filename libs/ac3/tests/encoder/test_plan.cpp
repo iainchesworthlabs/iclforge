@@ -1132,6 +1132,43 @@ TEST_CASE("normalising the fold does not disturb a source that needs no fold") {
     }
 }
 
+TEST_CASE("a decoder that plays every substream hears a matching source at unity") {
+    // A 7.1 decoder plays the bed's L, C, R and LFE beside the dependent's
+    // surrounds, so an attenuation of the bed for its own fold must not reach
+    // the channels the wide rendering takes from it.
+    for (const auto& info : iclforge::ac3::plan::kLayouts) {
+        const auto routing = iclforge::ac3::plan::route(
+            info.id, static_cast<std::size_t>(info.rendered),
+            iclforge::ac3::meta::CentreMixLevel::kMinus4_5dB,
+            iclforge::ac3::meta::SurroundMixLevel::kMinus6dB);
+        REQUIRE(routing.has_value());
+        const auto coded = iclforge::ac3::plan::coded_channels(info.id);
+        REQUIRE(std::ssize(coded) == routing->coded_channels);
+        int heard = 0;
+        for (std::size_t c = 0; c < coded.size(); ++c) {
+            const bool replaced =
+                coded[c].bed && std::ranges::any_of(coded, [&](const auto& other) {
+                    return !other.bed && other.location == coded[c].location;
+                });
+            if (replaced) {
+                continue;
+            }
+            ++heard;
+            INFO("layout " << info.name << ", coded " << c);
+            double sum = 0.0;
+            double loudest = 0.0;
+            for (int s = 0; s < routing->source_channels; ++s) {
+                const double gain = std::abs(routing->at(static_cast<int>(c), s));
+                sum += gain;
+                loudest = std::max(loudest, gain);
+            }
+            CHECK(loudest == Approx(1.0));
+            CHECK(sum == Approx(1.0));
+        }
+        CHECK(heard == info.rendered);
+    }
+}
+
 TEST_CASE("a source width no speaker layout has is refused") {
     for (const std::size_t channels : {std::size_t{0}, std::size_t{7}, std::size_t{13}}) {
         INFO(channels << " channels");

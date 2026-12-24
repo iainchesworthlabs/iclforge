@@ -1,39 +1,36 @@
 # Coding tools
 
-Expert tier. The tab is in Expert's tab bar whenever the codec is AC-3 or E-AC-3 (with AC-4 chosen,
-the [AC-4 tab](format-and-channels.md#ac-4) takes its place, and this one is not shown), but the
-tools themselves exist in the E-AC-3 syntax only: with AC-3 selected, the controls give way to an
-explainer card — *"AC-3 has no
-Annex E tools — coupling bands, spectral extension and AHT exist in the E-AC-3 syntax only.
-Switch the codec to Dolby Digital Plus on the Format tab and they appear here."* — and object
-mode shows its own equivalent (the JOC bed is coded with the encoder's own fixed tool choices;
-turning object mode off on the Objects tab brings the controls back).
+This tab is in the Expert tier. You see it if the codec is AC-3 or E-AC-3. If the codec is AC-4, the
+[AC-4 tab](format-and-channels.md#ac-4) replaces it.
 
-Under E-AC-3, three checkboxes, all off by default:
+The tools are part of the E-AC-3 syntax only. In these conditions, a card replaces the controls and tells you what to do:
+
+- **The codec is AC-3.** Change the codec to Dolby Digital Plus on the Format tab.
+- **Object mode is on.** The encoder uses its own fixed tools for the JOC bed. To use the controls, set object mode to off
+  on the Objects tab.
+
+With E-AC-3, there are three checkboxes. The default of each one is off:
 
 ![Coding tools tab, nothing enabled](screenshots/coding-tools-off.png)
 
-> Each of these buys bits somewhere and spends quality somewhere else, so none is on by default.
-> Encoding the same material with and without one is the only way to say whether it earned its
-> place.
+Each tool saves bits in one place and decreases the quality in a different place. To find out if a tool helps, encode the same
+material with it and without it.
 
-Checking a tool reveals a spin box next to it that reads **auto** at its lowest value — leave it
-there to let the encoder pick a band edge, or pin one explicitly:
+When you set a checkbox to on, a number box appears. Its lowest value is **auto**, and the encoder then selects the band edge.
+You can also set a band edge:
 
 ![Channel coupling and spectral extension both on, band edges on auto, seam attenuation checkbox revealed](screenshots/coding-tools-enabled.png)
 
-| Tool | What its spin box means |
+| Tool | What its number box sets |
 |---|---|
-| **Channel coupling** | begin band — auto or pinned (§7.4 / §E3.3) |
-| **Spectral extension** | begin band — auto or pinned (§E3.6). Turning it on reveals a further **Attenuate the spectral-extension seam** checkbox. |
-| **Adaptive hybrid transform** | GAQ mode, 0–3 — mode 0 is AHT with gain-adaptive quantization switched off, which is how GAQ's own contribution gets measured (§E3.4) |
+| **Channel coupling** | the first band, automatic or fixed (§7.4 / §E3.3) |
+| **Spectral extension** | the first band, automatic or fixed (§E3.6). A second checkbox also appears: **Attenuate the spectral-extension seam** |
+| **Adaptive hybrid transform** | the GAQ mode, 0 to 3. Mode 0 is AHT without gain-adaptive quantization, so you can measure the effect of GAQ (§E3.4) |
 
-At the foot of the card, a monospace `forge tools token` readout (`cpl+spx`, `cpl+spx+aht`, …)
-shows the exact string that reproduces this configuration on the command line — see
-[CLI → Options & grammars](../cli/metadata-options.md) for the full `tools:` grammar, including the
-`cpl:N`/`spx:N`/`aht:N` pinning syntax this token expands to.
+The `forge tools token` line at the bottom of the card (`cpl+spx`, `cpl+spx+aht`, …) gives the same configuration for the command
+line. For the full `tools:` grammar, with the fixed values `cpl:N`, `spx:N` and `aht:N`, see
+[CLI, options and grammars](../cli/metadata-options.md).
 
 ## Next
 
-[Metadata](metadata.md) — loudness, downmix, and heavy compression, the rest of what Expert
-adds.
+[Metadata](metadata.md): loudness, downmix and heavy compression.

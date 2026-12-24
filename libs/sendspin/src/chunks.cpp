@@ -68,38 +68,23 @@ std::string_view describe(ChunkError error) {
     return "unknown error";
 }
 
-std::expected<AudioChunk, ChunkError> parse_player_chunk(std::span<const std::uint8_t> message,
-                                                        Dialect dialect) {
-    const std::size_t header = audio_chunk_header_bytes(dialect);
-    if (message.size() < header) {
+std::expected<AudioChunk, ChunkError> parse_player_chunk(std::span<const std::uint8_t> message) {
+    if (message.size() < kAudioChunkHeaderBytes) {
         return std::unexpected(ChunkError::kTooShort);
     }
     if (message.front() != message_id::kPlayerAudio) {
         return std::unexpected(ChunkError::kWrongId);
     }
-    if (dialect == Dialect::kSpecification) {
-        AudioChunk chunk = read_header(message);
-        chunk.data = message.subspan(header);
-        return chunk;
-    }
-    return AudioChunk{
-        .timestamp_us = static_cast<std::int64_t>(read_be(message.subspan(1, 8))),
-        .send_ahead_us = 0,
-        .data = message.subspan(header),
-    };
+    AudioChunk chunk = read_header(message);
+    chunk.data = message.subspan(kAudioChunkHeaderBytes);
+    return chunk;
 }
 
-bool write_player_chunk_header(std::span<std::uint8_t> out, std::int64_t timestamp_us,
-                               std::uint32_t send_ahead_us, Dialect dialect) {
-    if (out.size() < audio_chunk_header_bytes(dialect)) {
+bool write_player_chunk_header(std::span<std::uint8_t> out, std::int64_t timestamp_us, std::uint32_t send_ahead_us) {
+    if (out.size() < kAudioChunkHeaderBytes) {
         return false;
     }
-    if (dialect == Dialect::kSpecification) {
-        write_header(out, message_id::kPlayerAudio, timestamp_us, send_ahead_us);
-    } else {
-        out[0] = message_id::kPlayerAudio;
-        write_be(out.subspan(1, 8), static_cast<std::uint64_t>(timestamp_us));
-    }
+    write_header(out, message_id::kPlayerAudio, timestamp_us, send_ahead_us);
     return true;
 }
 

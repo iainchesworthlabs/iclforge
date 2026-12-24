@@ -106,7 +106,7 @@ enum class PassthroughBackend : std::uint8_t { kNone, kAlsa, kPipeWire, kWasapi,
 // (iclforge::containers::iec61937::Ac4BurstPacker).
 //
 // kMat is TrueHD in its MAT 1.0 frame (iclforge::containers::iec61937::MatPacker): a burst of
-// 61,440 bytes whatever the stream holds, one per 24 access units. MLP has no carriage here.
+// 61,440 bytes whatever the stream holds, which lasts 24 access units. MLP has no carriage here.
 enum class BitstreamFormat : std::uint8_t { kAc3, kEac3, kAc4, kAc4Hbr4, kAc4Hbr16, kMat };
 
 [[nodiscard]] constexpr bool is_ac4(BitstreamFormat format) {

@@ -6,18 +6,15 @@
 #include <utility>
 #include <vector>
 
-#include "iclforge/sendspin/dialect.hpp"
 #include "iclforge/sendspin/json.hpp"
 #include "iclforge/sendspin/messages.hpp"
 #include "iclforge/sendspin/pairing_messages.hpp"
 
-// The pairing messages in both dialects: each written as pairing.md and aiosendspin 9.1.1's
-// noise/models.py define it, read back, and refused when a value has the wrong length or a
-// required one is missing.
+// The pairing messages: each written as pairing.md defines it, read back, and refused when a value
+// has the wrong length or a required one is missing.
 
 namespace {
 
-using iclforge::sendspin::Dialect;
 namespace pm = iclforge::sendspin::pairing_messages;
 namespace m = iclforge::sendspin::messages;
 namespace json = iclforge::sendspin::json;
@@ -57,11 +54,8 @@ T filled(std::uint8_t first) {
 }  // namespace
 
 TEST_CASE("pairing messages: pair-pending and pair-init", "[sendspin][pairing_messages]") {
-    const std::string pending = pm::write_pair_pending({.pairing_index = 2, .message = "Press the button"},
-                                                       Dialect::kSpecification);
+    const std::string pending = pm::write_pair_pending({.pairing_index = 2, .message = "Press the button"});
     CHECK(pending == R"({"type":"client/pair-pending","payload":{"pairing_index":2,"message":"Press the button"}})");
-    CHECK(pm::write_pair_pending({.pairing_index = 2, .message = "Press the button"}, Dialect::kAiosendspin911) ==
-          R"({"type":"client/pair-pending","payload":{"pairing_index":2}})");
     const auto read_pending = pm::read_pair_pending(Parsed(pending).payload());
     REQUIRE(read_pending.has_value());
     CHECK(read_pending->pairing_index == 2);
@@ -79,14 +73,12 @@ TEST_CASE("pairing messages: pair-pending and pair-init", "[sendspin][pairing_me
                     .has_value());
     CHECK_FALSE(pm::read_client_pair_init(Parsed(R"({"type":"client/pair-init","payload":{}})").payload()).has_value());
 
-    // server/pair-init: nonce_A in the first round only, and always in 9.1.1.
+    // server/pair-init: nonce_A in the first round only.
     const std::string later = pm::write_server_pair_init({.nonce_a = std::nullopt});
     CHECK(later == R"({"type":"server/pair-init","payload":{}})");
-    CHECK(pm::read_server_pair_init(Parsed(later).payload(), Dialect::kSpecification).has_value());
-    CHECK_FALSE(pm::read_server_pair_init(Parsed(later).payload(), Dialect::kAiosendspin911).has_value());
+    CHECK(pm::read_server_pair_init(Parsed(later).payload()).has_value());
     const pm::Key32 nonce = filled<pm::Key32>(100);
-    const auto first = pm::read_server_pair_init(Parsed(pm::write_server_pair_init({.nonce_a = nonce})).payload(),
-                                                 Dialect::kAiosendspin911);
+    const auto first = pm::read_server_pair_init(Parsed(pm::write_server_pair_init({.nonce_a = nonce})).payload());
     REQUIRE(first.has_value());
     CHECK(first->nonce_a == nonce);
 }
@@ -105,23 +97,13 @@ TEST_CASE("pairing messages: shares, tags, confirm and finalize", "[sendspin][pa
     CHECK(pm::read_server_pair_confirm(Parsed(confirm).payload()) == tag);
 
     const pm::Wrapped wrapped = filled<pm::Wrapped>(9);
-    const pm::Key32 nonce_b = filled<pm::Key32>(40);
-    const pm::ClientPairConfirm both{.client_kc = tag, .wrapped_nonce_b = wrapped, .nonce_b = nonce_b};
-    const std::string spec = pm::write_client_pair_confirm(both, Dialect::kSpecification);
-    CHECK(spec.find("wrapped_nonce_B") != std::string::npos);
-    CHECK(spec.find("\"nonce_B\"") == std::string::npos);
-    const auto spec_read = pm::read_client_pair_confirm(Parsed(spec).payload(), Dialect::kSpecification);
-    REQUIRE(spec_read.has_value());
-    CHECK(spec_read->client_kc == tag);
-    CHECK(spec_read->wrapped_nonce_b == wrapped);
-    CHECK_FALSE(spec_read->nonce_b.has_value());
-
-    const std::string legacy = pm::write_client_pair_confirm(both, Dialect::kAiosendspin911);
-    CHECK(legacy.find("wrapped_nonce_B") == std::string::npos);
-    const auto legacy_read = pm::read_client_pair_confirm(Parsed(legacy).payload(), Dialect::kAiosendspin911);
-    REQUIRE(legacy_read.has_value());
-    CHECK(legacy_read->nonce_b == nonce_b);
-    CHECK_FALSE(legacy_read->wrapped_nonce_b.has_value());
+    const pm::ClientPairConfirm both{.client_kc = tag, .wrapped_nonce_b = wrapped};
+    const std::string text = pm::write_client_pair_confirm(both);
+    CHECK(text.find("wrapped_nonce_B") != std::string::npos);
+    const auto read_back = pm::read_client_pair_confirm(Parsed(text).payload());
+    REQUIRE(read_back.has_value());
+    CHECK(read_back->client_kc == tag);
+    CHECK(read_back->wrapped_nonce_b == wrapped);
 
     CHECK(pm::write_client_pair_retry() == R"({"type":"client/pair-retry","payload":{}})");
     CHECK(pm::write_server_pair_finalize() == R"({"type":"server/pair-finalize","payload":{}})");
@@ -138,23 +120,32 @@ TEST_CASE("pairing messages: shares, tags, confirm and finalize", "[sendspin][pa
                     .has_value());
 }
 
-TEST_CASE("pairing messages: abort reasons in both dialects", "[sendspin][pairing_messages]") {
-    CHECK(pm::write_pair_abort(pm::AbortReason::kCodeMismatch, Dialect::kSpecification) ==
-          R"({"type":"pair/abort","payload":{"reason":"pairing_code_mismatch"}})");
-    CHECK(pm::write_pair_abort(pm::AbortReason::kCodeMismatch, Dialect::kAiosendspin911) ==
-          R"({"type":"pair/abort","payload":{"reason":"pin_mismatch"}})");
-    CHECK(pm::write_pair_abort(pm::AbortReason::kPinLengthUnacceptable, Dialect::kSpecification) ==
+TEST_CASE("pairing messages: abort", "[sendspin][pairing_messages]") {
+    // A client names the pairing it means, a server does not.
+    CHECK(pm::write_client_pair_abort(pm::AbortReason::kCodeMismatch, 3) ==
+          R"({"type":"pair/abort","payload":{"pairing_index":3,"reason":"pairing_code_mismatch"}})");
+    CHECK(pm::write_server_pair_abort(pm::AbortReason::kUserCancelled) ==
           R"({"type":"pair/abort","payload":{"reason":"user_cancelled"}})");
 
     for (const pm::AbortReason reason :
          {pm::AbortReason::kAttemptTimeout, pm::AbortReason::kConcurrentAttempt, pm::AbortReason::kMethodNotSupported,
           pm::AbortReason::kCodeMismatch, pm::AbortReason::kUserCancelled}) {
-        for (const Dialect dialect : {Dialect::kSpecification, Dialect::kAiosendspin911}) {
-            CHECK(pm::read_pair_abort(Parsed(pm::write_pair_abort(reason, dialect)).payload(), dialect) == reason);
-        }
+        const auto from_client = pm::read_pair_abort(Parsed(pm::write_client_pair_abort(reason, 7)).payload());
+        REQUIRE(from_client.has_value());
+        CHECK(from_client->reason == reason);
+        CHECK(from_client->pairing_index == 7U);
+        const auto from_server = pm::read_pair_abort(Parsed(pm::write_server_pair_abort(reason)).payload());
+        REQUIRE(from_server.has_value());
+        CHECK(from_server->reason == reason);
+        CHECK_FALSE(from_server->pairing_index.has_value());
     }
-    // Each dialect's mismatch name is unknown to the other.
-    CHECK_FALSE(pm::read_pair_abort(Parsed(pm::write_pair_abort(pm::AbortReason::kCodeMismatch, Dialect::kAiosendspin911)).payload(),
-                                    Dialect::kSpecification)
+    // A reason this reader does not know is no error; one that is missing, or an index that is not a
+    // number, is.
+    const auto unknown = pm::read_pair_abort(Parsed(R"({"type":"pair/abort","payload":{"reason":"bored"}})").payload());
+    REQUIRE(unknown.has_value());
+    CHECK_FALSE(unknown->reason.has_value());
+    CHECK_FALSE(pm::read_pair_abort(Parsed(R"({"type":"pair/abort","payload":{}})").payload()).has_value());
+    CHECK_FALSE(pm::read_pair_abort(
+                    Parsed(R"({"type":"pair/abort","payload":{"pairing_index":"1","reason":"user_cancelled"}})").payload())
                     .has_value());
 }

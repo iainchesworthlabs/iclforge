@@ -343,7 +343,6 @@ void append_sendspin(std::string& out, const ControlSendspin& s) {
     out += '{';
     append_string(out, "server", s.server);
     append_string(out, "server_id", s.server_id);
-    append_string(out, "dialect", s.dialect);
     append_string(out, "psk", s.psk);
     append_string(out, "activity", s.activity);
     append_string(out, "role", s.role);

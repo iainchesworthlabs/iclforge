@@ -176,7 +176,7 @@ TEST_CASE("test sink: paired by its token over loopback, it writes what it plays
         keys.choice = {.psk = token->pairing_psk, .category = hs::PskCategory::kPairing};
         Server events;
         iclforge::sendspin::ServerSession server(
-            {.identity = server_identity, .name = "Test server", .languages = {}, .max_message_bytes = 1 << 22}, keys, events,
+            {.identity = server_identity, .name = "Test server", .languages = {}, .source_codecs = {}, .max_message_bytes = 1 << 22}, keys, events,
             clock);
         auto dialled = websocket::connect("ws://127.0.0.1:" + std::to_string((*sink)->port()) + "/sendspin");
         REQUIRE(dialled.has_value());
@@ -194,9 +194,7 @@ TEST_CASE("test sink: paired by its token over loopback, it writes what it plays
                           return server.activate({.activities = {m::Activity::kPairing},
                                                   .active_roles = std::vector<std::string>{},
                                                   .pairing = m::PairingActivation{.method = m::PairMethod::kPairingPsk,
-                                                                                  .format = std::nullopt,
-                                                                                  .pin_length = 0,
-                                                                                  .languages = {}}});
+                                                                                  .format = std::nullopt}});
                       }).has_value());
         REQUIRE(events.wait([&] { return events.hellos == 2; }, 10s));
         long_term_psk = events.long_term_psk;
@@ -267,7 +265,7 @@ TEST_CASE("test sink: paired by its token over loopback, it writes what it plays
     Keys keys;
     keys.choice = {.psk = *long_term_psk, .category = hs::PskCategory::kLongTerm};
     Server events;
-    iclforge::sendspin::ServerSession server({.identity = server_identity, .name = "Test server", .languages = {}, .max_message_bytes = 1 << 22},
+    iclforge::sendspin::ServerSession server({.identity = server_identity, .name = "Test server", .languages = {}, .source_codecs = {}, .max_message_bytes = 1 << 22},
                                         keys, events, clock);
     auto dialled = websocket::connect("ws://127.0.0.1:" + std::to_string((*again)->port()) + "/sendspin");
     REQUIRE(dialled.has_value());

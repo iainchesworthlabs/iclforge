@@ -128,18 +128,18 @@ inline constexpr int kSpxAttenCodes = 32;
 // there is nothing to transcribe and nothing to get wrong transcribing.
 [[nodiscard]] ICLFORGE_AC3_EXPORT double spx_attenuation(int spxattencod, int index);
 
-// Apply the notch to a synthesized region, in place. `synth` covers the
-// extension region from `startmant` upwards; `bands` and `wrapflag` say where
-// the copy wrapped, and so where the seams are besides the first one.
+// Apply the notch around every seam of an extension region, in place. `synth`
+// holds the spectrum from bin `first_bin` upwards, and a tap outside it is
+// skipped. The first seam is where `bands` begin; `wrapflag` says at which of
+// them the copy wrapped, which is where the others are.
 //
 // Two of the five taps at each seam fall BELOW the band they are centred on.
-// At the first seam that puts them on coded coefficients, which the decoder
-// attenuates and this does not - they are already quantized and belong to no
-// extension band, so nothing downstream of here needs to know. At a wrap the
-// same two taps land on the end of the previous band, which very much is
-// ours, and dropping them would leave the encoder's idea of that band's
-// energy too high.
-ICLFORGE_AC3_EXPORT void spx_apply_notch(std::span<double> synth, int startmant,
+// At the first seam that puts them on coded coefficients: a decoder has them in
+// `synth`, and an encoder, which has already quantized them and measures only
+// the extension bands, does not. At a wrap the same two taps land on the end
+// of the previous band, which both have to attenuate: dropping them would
+// leave the encoder's idea of that band's energy too high.
+ICLFORGE_AC3_EXPORT void spx_apply_notch(std::span<double> synth, int first_bin,
                                      const BandLayout& bands, std::span<const bool> wrapflag,
                                      int spxattencod);
 
@@ -149,7 +149,7 @@ ICLFORGE_AC3_EXPORT void spx_apply_notch(std::span<double> synth, int startmant,
 // filled once, since std::exp2 per tap was a software routine on the FPU
 // that profile targets); here it is narrowed to float before the multiply,
 // which is one rounding of the attenuation rather than of the product.
-ICLFORGE_AC3_EXPORT void spx_apply_notch(std::span<float> synth, int startmant,
+ICLFORGE_AC3_EXPORT void spx_apply_notch(std::span<float> synth, int first_bin,
                                      const BandLayout& bands, std::span<const bool> wrapflag,
                                      int spxattencod);
 

@@ -10,7 +10,6 @@
 
 #include "freertos/FreeRTOS.h"
 
-#include "iclforge/sendspin/dialect.hpp"
 #include "iclforge/sendspin/iclforge_player.hpp"
 #include "iclforge/sendspin/chunks.hpp"
 #include "iclforge/sendspin/messages.hpp"
@@ -57,6 +56,9 @@ class SendspinEvents {
     // the output delay already taken off.
     virtual void on_stream_start(const iclforge::sendspin::messages::PlayerStream& stream) = 0;
     virtual void on_stream_clear() = 0;
+    // stream/clear with a time: what plays from there on is dropped, and what plays before it is kept.
+    // Both times are as on_audio()'s.
+    virtual void on_stream_clear_from(std::int64_t server_time, std::int64_t local_time) = 0;
     virtual void on_stream_end() = 0;
     virtual void on_audio(std::span<const std::uint8_t> frame, std::int64_t server_time,
                           std::int64_t local_time) = 0;
@@ -75,14 +77,11 @@ class SendspinEvents {
     virtual void on_settings_refused(const iclforge::sendspin::player::SettingsError& error) = 0;
 
     // metadata@v1, for a board whose hello lists the role: what the admitted server says is playing, as
-    // its server/state object carries it. `dialect` says how to read what the object leaves out:
-    // the specification's object is the whole state, and
-    // aiosendspin 9.1.1's only what changed. Only the role's own object is delivered, and on the server's
-    // task, so an implementation copies what it needs and returns.
-    virtual void on_metadata(const iclforge::sendspin::messages::ServerState& /*state*/,
-                             iclforge::sendspin::Dialect /*dialect*/) {}
-    // The connection that was saying it has ended, or another server has taken the board: what it said
-    // is no longer said, and another server's first object is the whole state.
+    // its server/state object carries it, and each object is the whole state. On the server's task, so an
+    // implementation copies what it needs and returns.
+    virtual void on_metadata(const iclforge::sendspin::metadata::State& /*state*/) {}
+    // The connection that was saying it has ended, the role has been taken from it, or another server has
+    // taken the board: what it said is no longer said.
     virtual void on_metadata_gone() {}
 
     // A pairing attempt showed a dynamic code (digits), was held back for the
@@ -134,8 +133,6 @@ struct SendspinStatus {
     std::array<char, 48> server_name{};
     // The first eight characters of its server_id.
     std::array<char, 12> server_id{};
-    // "specification" or "aiosendspin 9.1.1": which forms the host speaks to it.
-    const char* dialect = "";
     // The PSK its handshake matched: "long-term", "pairing" or "sentinel".
     const char* psk = "";
     // "playback", "pairing" or "none".

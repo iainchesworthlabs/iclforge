@@ -156,65 +156,61 @@ TestCase {
         EncoderController.liveWavSafetyCopy = false;
     }
 
-    function test_oscToggleIsGatedOnAtmosAndRoundTripsItsProperties() {
+    function test_positionSourceIsOfferedForObjectsOnlyAndShowsItsOwnControls() {
         const win = createTemporaryObject(mainWindowComponent, testCase);
         verify(win !== null);
         openLiveSessionTab(win);
-        // Same real-geometry reasoning as
-        // test_safetyCopyCheckboxIsGatedOnWriteToDiskAndRoundTripsTheProperty.
         wait(300);
 
         EncoderController.atmosEnabled = false;
-        EncoderController.liveOscEnabled = false;
+        EncoderController.livePositionScheme = "";
 
-        let oscCheck = null;
-        let portField = null;
-        let anyCheck = null;
+        const names = ["livePositionBox", "livePositionDeviceBox", "livePositionRefresh",
+                       "liveOscPortField", "liveOscAnyCheck"];
+        let items = {};
         tryVerify(() => {
-            oscCheck = findChild(win.contentItem, "liveOscCheck");
-            portField = findChild(win.contentItem, "liveOscPortField");
-            anyCheck = findChild(win.contentItem, "liveOscAnyCheck");
-            return oscCheck !== null && portField !== null && anyCheck !== null;
+            for (const name of names)
+                items[name] = findChild(win.contentItem, name);
+            return names.every(name => items[name] !== null);
         });
 
-        // Object mode only - a channel session has no objects for positions=
-        // to drive.
-        compare(oscCheck.visible, false);
+        // Object mode only - a channel session has no objects to drive.
+        compare(items.livePositionBox.visible, false);
         EncoderController.atmosEnabled = true;
-        compare(oscCheck.visible, true);
-        // The port/any-interface controls only make sense once OSC itself is
-        // on - same "enabled/visible gated on the checkbox above it" idiom
-        // liveWavSafetyCheck uses for write-to-disk.
-        compare(portField.visible, false);
-        compare(anyCheck.visible, false);
+        compare(items.livePositionBox.visible, true);
 
-        // Controller -> checkbox: a plain binding, reacts to a programmatic
-        // change same as test_safetyCopyCheckboxIsGatedOnWriteToDiskAndRoundTripsTheProperty.
-        EncoderController.liveOscEnabled = true;
-        compare(oscCheck.checked, true);
-        compare(portField.visible, true);
-        compare(anyCheck.visible, true);
-        EncoderController.liveOscEnabled = false;
-        compare(oscCheck.checked, false);
+        // Each choice shows the controls it needs and no others.
+        const shown = {
+            "": [],
+            "osc": ["liveOscPortField", "liveOscAnyCheck"],
+            "midi": ["livePositionDeviceBox", "livePositionRefresh"],
+            "gamepad": ["livePositionDeviceBox", "livePositionRefresh"]
+        };
+        ["", "osc", "midi", "gamepad"].forEach((scheme, index) => {
+            items.livePositionBox.activated(index);
+            compare(EncoderController.livePositionScheme, scheme);
+            compare(items.livePositionBox.currentIndex, index);
+            for (const name of names.slice(1))
+                compare(items[name].visible, shown[scheme].includes(name), scheme + " " + name);
+        });
 
-        // Checkbox -> controller needs a real click (onToggled fires on
-        // interaction, not on assigning .checked directly). A short wait
-        // between the two clicks, unlike liveWavSafetyCheck's own back-to-
-        // back pair: this row's own layout reflows when liveOscEnabled
-        // flips (the port/any-interface controls appear), so the second
-        // click needs a moment for that reflow to settle before it lands.
-        mouseClick(oscCheck);
-        compare(EncoderController.liveOscEnabled, true);
-        wait(50);
-        mouseClick(oscCheck);
-        compare(EncoderController.liveOscEnabled, false);
+        // This machine's own devices, whatever they are.
+        const devices = EncoderController.livePositionDevices.length;
+        compare(items.livePositionDeviceBox.count, devices);
+        compare(items.livePositionDeviceBox.enabled, devices > 0);
+        compare(EncoderController.livePositionDeviceIndex, devices > 0 ? 0 : -1);
+        if (devices === 0)
+            compare(items.livePositionDeviceBox.displayText, "none found");
 
-        // The port field is a plain controller -> SpinBox binding too.
+        // Not a scheme: refused, and the choice stands.
+        EncoderController.livePositionScheme = "telepathy";
+        compare(EncoderController.livePositionScheme, "gamepad");
+
         EncoderController.liveOscPort = 12345;
-        compare(portField.value, 12345);
+        compare(items.liveOscPortField.value, 12345);
 
         // Leave state clean for whichever test runs next.
-        EncoderController.liveOscEnabled = false;
+        EncoderController.livePositionScheme = "";
         EncoderController.liveOscPort = 9000;
         EncoderController.liveOscAnyInterface = false;
         EncoderController.atmosEnabled = false;

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <expected>
 #include <optional>
 #include <span>
@@ -74,6 +75,11 @@ struct ProgrammeError {
 // it reaches. 'forge decode' makes the same test; see
 // iclforge::ac3::has_eac3_extension_substreams.
 [[nodiscard]] bool reads_as_access_units(std::span<const std::byte> stream);
+
+// The sample rate in Hz of the syncframe or access unit `unit` starts with, or
+// 0 when its header does not read. fscod alone does not give it: its code 3 is
+// E-AC-3's half-rate path, whose own rate fscod2 names (§E2.3.1.3).
+[[nodiscard]] std::uint32_t unit_sample_rate_hz(std::span<const std::byte> unit);
 
 // Eac3Decoder::flush()'s substreams as one access unit, laid out the way
 // decode_access_unit lays one out, or std::nullopt when nothing was held

@@ -1,69 +1,73 @@
 # Forge — the CLI and the GUI
 
-Forge contains two applications built on the [ICL Forge library](../library/index.md):
+Forge has two applications that use the [ICL Forge library](../library/index.md):
 
-- `forge` covers synthesis, encoding and decoding of AC-3, E-AC-3 (with its Atmos object layer)
-  and AC-4, container wrapping, inspection, QC, and live capture and playback. It also decodes,
-  inspects, measures and wraps TrueHD and MLP and encodes TrueHD, signs and verifies an AC-4 stream's content
-  signature with the operator's own key, and refuses an MP4 whose audio is protected, by name. It encodes and
-  decodes karaoke streams, writes a song's lyrics beside the stream it encodes, and runs a
-  project file the GUI saved. See the [CLI reference](cli/index.md).
-- `forge-gui` is a two-pane workbench over the same work: loading a source, choosing the codec
-  (AC-3, E-AC-3 or AC-4), format and channels, placing and moving objects in a plan view, live
-  capture (AC-3 and E-AC-3), metadata, QC, and channel-level metering, and it plays back and
-  inspects a finished stream. It does not open, play, check or encode TrueHD or MLP, and has no
-  signing or verifying of an AC-4 stream. A [Karaoke flow](gui/karaoke.md) builds a karaoke stream from a
-  backing, a melody guide and vocals, and a [project file](gui/projects.md) keeps a session to
-  open again. It shows the equivalent `forge` command at the bottom of the window. It does not
-  open, play, check or encode TrueHD or MLP; `forge` does. See the [GUI guide](gui/index.md).
+- **`forge`** is a command-line tool. See the [CLI reference](cli/index.md). It can:
+    - make test signals
+    - encode and decode AC-3, E-AC-3 (with Atmos objects), AC-4 and TrueHD, and decode MLP
+    - put streams in containers and take them out
+    - inspect, measure and check streams
+    - capture and play live audio
+    - encode and decode karaoke streams, and write the lyrics of a song with the stream
+    - sign an AC-4 stream with your key, and check the signature
+    - run a project file from the GUI.
+- **`forge-gui`** is a window with two panes. See the [GUI guide](gui/index.md). It can:
+    - load a source, and set the codec, the format, the channels and the metadata
+    - put objects on a plan of the room and move them
+    - capture live audio (AC-3, E-AC-3 and AC-4)
+    - check, play and inspect a stream, and show the level of each channel
+    - [encode TrueHD](gui/truehd-encode.md) from WAV files
+    - make a [karaoke stream](gui/karaoke.md) from a backing, a melody guide and vocals
+    - sign an AC-4 stream with your key when it encodes it
+    - save the session as a [project file](gui/projects.md).
 
-The CLI and GUI ship together where both are available.
+`forge-gui` shows the equivalent `forge` command at the bottom of the window. It cannot check the signature of
+an AC-4 stream. The two applications refuse an MP4 file with protected audio, and give the
+reason.
+
+Where the two applications are available, one package contains them.
 
 ## Installing
 
-Choose an installation method:
+Use one of these methods:
 
-- **A prebuilt archive** — every
-  [release](https://github.com/iainchesworthlabs/iclforge/releases) publishes a
-  `.zip`/`.tar.gz`/`.dmg` per platform with the programs inside: `forge` (and `forge-gui` where
-  the leg builds it) from the first release made after the rename, `ac3cli` (and `ac3gui`) in the
-  releases up to `0.10.0-beta.1`. The files are named `iclforge-<version>-<platform>` from that
-  release on and `ac3forge-<version>-<platform>` before it
-  ([Renamed](../renamed.md#what-a-release-carries)). Windows also carries an NSIS installer
-  (`.exe`) from `0.10.0-beta.1` on; `0.9.0-beta.1` and earlier ship the `.zip` only.
-- **Homebrew** (macOS/Linux) — the formula and cask are in the personal tap
-  [`iainchesworthlabs/homebrew-iclforge`](https://github.com/iainchesworthlabs/homebrew-iclforge).
-  `brew install iainchesworthlabs/iclforge/iclforge` builds and installs `forge`;
-  `brew install --cask iainchesworthlabs/iclforge/iclforge` installs the prebuilt `forge-gui.app`
-  from the release `.dmg`. Those are the names from the first release made after the rename. Until
-  that release has reached the tap, the tap holds the formula `ac3forge` and the cask `ac3gui` at
-  `0.10.0-beta.1`, which install `ac3cli` and `ac3gui.app`. Both paths are validated manually. The
-  cask has not been installed end to end on a Mac. See
-  [Homebrew formula and cask](../releasing.md#homebrew-formula-and-cask).
-- **winget** (Windows) — the manifest is staged in-tree at
-  [`packaging/winget/`](https://github.com/iainchesworthlabs/iclforge/tree/main/packaging/winget).
-  It has not been submitted to `microsoft/winget-pkgs` (the one submission, under the identifier
-  `iainchesworthlabs.ac3forge`, was closed unmerged), so
-  `winget install iainchesworthlabs.iclforge` does not resolve. From a clone,
-  `winget install --manifest packaging/winget/manifests/i/iainchesworthlabs/ac3forge/<version>`
-  installs `ac3cli` and `ac3gui` from a release up to `0.10.0-beta.1`; the directory of a later
-  release is `iclforge`, and installs `forge` and `forge-gui`. See
-  [winget manifest](../releasing.md#winget-manifest).
+- **A prebuilt archive.** Each [release](https://github.com/iainchesworthlabs/iclforge/releases) has a
+  `.zip`, `.tar.gz` or `.dmg` file for each platform. The name is `iclforge-<version>-<platform>`. The file
+  contains `forge`, and `forge-gui` where the build includes it. For Windows there is also an installer
+  (`.exe`). Releases up to `0.10.0-beta.1` have the older names `ac3forge-*`, `ac3cli` and `ac3gui`
+  ([Renamed](../renamed.md#what-a-release-carries)).
+- **Homebrew** (macOS and Linux). The formula and the cask are in the tap
+  [`iainchesworthlabs/homebrew-iclforge`](https://github.com/iainchesworthlabs/homebrew-iclforge). At this
+  time the tap has only the older release `0.10.0-beta.1`, with the older names:
+    - `brew install iainchesworthlabs/iclforge/ac3forge` builds and installs `ac3cli`.
+    - `brew install --cask iainchesworthlabs/iclforge/ac3gui` installs `ac3gui.app`. There is no full test
+      of the cask on a Mac.
 
-Building from source is covered by [Quick start](../quickstart.md). Publication status for each
-package is recorded under [Releasing](../releasing.md#what-gets-published).
+    When the tap has a newer release, the formula and the cask will have the name `iclforge`. See
+    [Homebrew formula and cask](../releasing.md#homebrew-formula-and-cask).
 
-The library ships separately, as the `iclforge-dev-*` archives and, on Linux, the
-`libiclforge0` runtime package with `libiclforge-dev` (DEB) or `iclforge-devel` (RPM)
-beside it, from the first release made after the rename (`ac3forge-dev-*`, `libac3forge0`,
-`libac3forge-dev` and `ac3forge-devel` before it); [What it is](../library/index.md) covers
-consuming it.
+- **winget** (Windows). The package is not in the winget registry, so
+  `winget install iainchesworthlabs.iclforge` does not find it. You can install it from the manifest in a
+  clone of this repository:
+
+    ```powershell
+    winget install --manifest packaging/winget/manifests/i/iainchesworthlabs/iclforge/0.11.0-beta.1
+    ```
+
+    See [winget manifest](../releasing.md#winget-manifest).
+
+To build from source, see [Quick start](../quickstart.md). [Releasing](../releasing.md#what-gets-published)
+gives the publication status of each package.
+
+The library has its own packages: the `iclforge-dev-*` archives, and on Linux the `libiclforge0` runtime
+package. The development package on Linux is `libiclforge-dev` (DEB) or `iclforge-devel` (RPM).
+[What it is](../library/index.md) tells you how to use the library.
 
 ## Where to go next
 
-- [CLI reference](cli/index.md) — `forge`'s commands, option grammars and JSON contracts.
-- [GUI guide](gui/index.md) — `forge-gui` screen by screen, with screenshots.
-- [Karaoke](../karaoke/index.md) — playing, timing, singing and making karaoke streams.
-- [Capabilities](../library/capabilities.md) — what the codec underneath both of them does.
-- [Crucible](../crucible/index.md) — capture and position applications in an Atmos scene.
-- [Hearth](../hearth/index.md) — play streams on a desktop, an ESP32 sink or an Android TV box.
+- [CLI reference](cli/index.md): the commands of `forge`, the syntax of the options, and the JSON output.
+- [GUI guide](gui/index.md): each screen of `forge-gui`, with pictures.
+- [Karaoke](../karaoke/index.md): how to play, time, sing and make karaoke streams.
+- [Capabilities](../library/capabilities.md): the functions of the codec in the two applications.
+- [Crucible](../crucible/index.md): how to capture applications and put them in an Atmos scene.
+- [Hearth](../hearth/index.md): how to play streams on a desktop, an ESP32 sink or an Android TV box.

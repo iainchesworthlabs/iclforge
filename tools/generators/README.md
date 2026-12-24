@@ -1,79 +1,37 @@
 # Generators
 
-Nearly everything in this directory produces a **committed artefact**: a fixture, a
-table, or a baseline. Each script is run by hand, its output is reviewed as a
-normal PR diff, and the output is what the rest of the project actually depends
-on — so a change here is a change to the ground truth every measurement sits
-on, not an implementation detail.
+The scripts in this directory make the files that the tests and the measurements use: audio, tables and reference streams. You run each script yourself, and the result goes into the repository through a pull request. **A change to such a file changes the reference for all the measurements**, so review it carefully.
 
-Three scripts are the exception. `gen_dee_gold.py` and `gen_ac4_baseline.py --gold-set`
-write sets that stay on a local disk (a few TrueHD legs of the first are committed, under
-`testdata/truehd-dee/`: see below). `gen_conformance_vectors.py` builds the
-conformance vector bundle that a release publishes, and it is the only script CI
-runs: the `linux-gcc` leg builds the bundle, and a release run builds it twice
-with `--check-determinism`.
+These scripts do not write into the repository:
 
-Some of the scripts extract tables from specification text (the specifications
-themselves are not committed; [The standards documents](../../docs/building.md#the-standards-documents)
-says where they go), some produce golden vectors or designed tables, some
-capture other encoders' streams, and some make the fixtures the bare-metal
-probes and the ESP32 player check against. The rest produce the **fixture corpus**
-described below. The table under [Running them](#running-them) lists all of
-them.
+| Script | Result |
+|---|---|
+| `gen_dee_gold.py` and `gen_ac4_baseline.py --gold-set` | Large sets of streams on a local disk. Only some TrueHD streams are in the repository (`testdata/truehd-dee/`). |
+| `gen_conformance_vectors.py` | The conformance vectors of a release. CI runs this script in the `linux-gcc` build, and a release runs it two times with `--check-determinism`. |
+
+Some scripts read the text of the standards, which are not in the repository. See [The standards documents](../../docs/building.md#the-standards-documents).
 
 ## The fixture corpus
 
-`testdata/audio/` is versioned as a single corpus, described by
-`testdata/audio/corpus.json` and enforced by `tools/checks/check_corpus.py`.
-The manifest carries, per fixture: channels, sample rate, bit depth, duration,
-SHA-256, and — for the programme fixtures — the upstream source, its own
-SHA-256, its licence, and the exact excerpt window taken from it.
+`testdata/audio/corpus.json` describes all the files in `testdata/audio/`: the channels, the sample rate, the bit depth, the length and the SHA-256. For the recordings, it also has the source, its SHA-256, its licence and the position of the excerpt. `tools/checks/check_corpus.py` compares the files with it, and fails if a file is not in the list.
 
-`corpus_version` (in `gen_programme_fixtures.py`, copied into the manifest) is
-bumped by hand whenever a fixture's bytes change. That matters because a
-regenerated fixture is close to invisible: it still decodes, still has the
-right duration and channel count, still produces a plausible SNR — and every
-series in [Landscape](../../docs/landscape.md),
-[Quality trend](../../docs/quality-trend.md) and
-[Tool comparison trend](../../docs/tool-comparison-trend.md) simply acquires a
-step in it that reads as an encoder change. `check_corpus.py` turns that into
-a failing check instead.
+If the content of a file changes, increase `CORPUS_VERSION` in `gen_programme_fixtures.py`. A changed file causes a step in the graphs of [Landscape](../../docs/landscape.md), [Quality trend](../../docs/quality-trend.md) and [Tool comparison trend](../../docs/tool-comparison-trend.md). Without a new version, that step looks like a change of the encoder.
 
-| Fixture | Kind | Layout | Length | Produced by |
+| File | Type | Content | Length | Made by |
 | --- | --- | --- | --- | --- |
-| `reference_51.wav` | synthetic | 5.1, 16-bit | 2.50 s | `gen_gold_reference_wav.py` |
-| `reference_stereo.wav` | synthetic | stereo, 16-bit | 3.00 s | `gen_stereo_reference_wav.py` |
-| `reference_objects.wav` | synthetic | five mono objects, 16-bit | 2.00 s | `gen_object_scene_wav.py` |
-| `reference_objects.paths` | placements | — | — | `gen_object_scene_wav.py` |
-| `programme_speech_stereo.flac` | speech | stereo, 16-bit | 30.00 s | `gen_programme_fixtures.py` |
-| `programme_music_stereo.flac` | music | stereo, 16-bit | 30.00 s | `gen_programme_fixtures.py` |
-| `reference_objects.wav` | synthetic | five mono objects, one per channel, 16-bit | 2.00 s | `gen_object_scene_wav.py` |
-| `reference_objects.paths` | object placements | text, in `atmos-path`'s keyframe format | - | `gen_object_scene_wav.py` |
-| `reference_51_eac3_448k_cplbndstrce0.ec3` | bitstream | — | — | FFmpeg (captured, see below) |
+| `reference_51.wav` | Synthetic | 5.1, 16-bit | 2.50 s | `gen_gold_reference_wav.py` |
+| `reference_stereo.wav` | Synthetic | Stereo, 16-bit | 3.00 s | `gen_stereo_reference_wav.py` |
+| `reference_objects.wav` | Synthetic | Five mono objects, one in each channel, 16-bit | 2.00 s | `gen_object_scene_wav.py` |
+| `reference_objects.paths` | Positions | Text, in the keyframe format of `atmos-path`, with a gain of 1 | - | `gen_object_scene_wav.py` |
+| `programme_speech_stereo.flac` | Speech | Stereo, 16-bit | 30.00 s | `gen_programme_fixtures.py` |
+| `programme_music_stereo.flac` | Music | Stereo, 16-bit | 30.00 s | `gen_programme_fixtures.py` |
+| `reference_51_eac3_448k_cplbndstrce0.ec3` | Stream | E-AC-3 5.1 | - | FFmpeg |
 
-`reference_objects.paths` is a plain-text file, `atmos-path`'s keyframe format, that
-places the five objects in the room at unit gain. The last row is not audio material and
-no generator here produces it: it is a real FFmpeg-encoded E-AC-3 stream, committed so
-`tools/checks/verify_gold_reference.sh` can check this project's decoder
-against a third-party bitstream that sets `cplbndstrce == 0` — Annex E's
-default coupling band structure, which nothing this project's own encoder
-emits ever does, and which a real decoder bug hid behind until FFmpeg's output
-was first tried against it. Its bytes matter for the same reason the audio
-fixtures' do, so it is hashed in the manifest too, with no audio parameters to
-check. `check_corpus.py` also fails on any file in `testdata/audio/` that
-the manifest does not list, so a new fixture cannot arrive unregistered.
+The last file is a stream from FFmpeg with `cplbndstrce == 0`, the default coupling bands of Annex E. Our encoder never writes this. `tools/checks/verify_gold_reference.sh` uses it to test our decoder.
 
 ### Synthetic and programme material are both kept, on purpose
 
-The synthetic pair is built from `sin()`, pseudo-random noise and boxcar-FIR
-smoothing. That has a specific, measurable consequence: a boxcar FIR rolls off
-far too slowly to stop white noise, so both fixtures carry a **flat noise
-plateau from 12 kHz all the way to Nyquist**, at roughly the level of the
-content below it. Real programme material has nothing of the kind — it rolls
-off monotonically.
-
-Mean power per band, in dB relative to each fixture's own 200 Hz – 2 kHz mean,
-measured on the four files as they ship:
+The synthetic files contain sines and filtered noise. Their noise has a **constant level from 12 kHz to the Nyquist frequency**, which real recordings do not have. This table shows the mean power in each band, in dB, compared with the band from 200 Hz to 2 kHz:
 
 | Fixture | 4–8k | 8–12k | 12–14.7k | 14.7–16k | 16–18k | 18–20k | 20–24k |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -82,128 +40,93 @@ measured on the four files as they ship:
 | `programme_music` | −27.9 | −43.3 | −75.9 | −85.6 | −90.2 | −91.3 | −91.3 |
 | `programme_speech` | −19.6 | −35.4 | −44.6 | −60.1 | −87.8 | −89.0 | −89.1 |
 
-This project has already paid for that difference once. `EncoderConfig`'s
-bandwidth default was swept against the synthetic fixtures and narrowing
-looked like a **2.1 dB SNR win** at 448 kbit/s — because discarding the top
-9 kHz of a flat noise plateau costs almost nothing, while doing the same to
-real material throws away real energy. The comment recording that trap is in
-[`libs/ac3/src/encoder/encoder.cpp`](../../libs/ac3/src/encoder/encoder.cpp)
-above `chbwcod`.
+This difference is important when you adjust the encoder. With the synthetic files, a smaller bandwidth gave **2.1 dB more SNR** at 448 kbit/s, because it removed only noise. With real recordings, it removes a part of the sound. See the comment above `chbwcod` in [`libs/ac3/src/encoder/encoder.cpp`](../../libs/ac3/src/encoder/encoder.cpp).
 
-The synthetic fixtures are **not** retired, for a different reason: the
-published trend series are only comparable to each other because the material
-under them never moved, and those series go back to the first baseline.
-Swapping the material would throw away the history the pages exist to show.
-So the programme fixtures were added as their own legs alongside them.
+We keep the synthetic files, because all the graphs start with them. A change of the material would make the old results useless. The recordings are additional.
 
-Two caveats worth knowing before tuning anything against these files:
-
-- The programme fixtures' own flat tail above ~17 kHz is **16-bit
-  quantisation noise**, not the synthetic plateau returning. It sits at −90 dB
-  where the synthetic plateau sits at −47 dB. In the 24-bit sources those
-  bands measure −96/−110/−118 dB (music) and −91/−93/−94 dB (speech).
-- `programme_speech_stereo.flac`'s source has a filter cliff at about 16 kHz.
-  It is full-band in the sense that matters — a natural, monotonic rolloff
-  rather than a plateau — but it is not evidence about anything above 16 kHz.
-  Use the music fixture for that; it rolls off cleanly to 24 kHz.
-
-Both programme fixtures are stereo. There is no redistributable native 5.1
-programme source, and a matrix upmix of a stereo recording would put derived,
-correlated content in the surrounds and say more about the upmix than about
-the encoder — so the 5.1 legs stay synthetic.
+- Above 17 kHz, the recordings contain only **16-bit quantisation noise**, at about −90 dB. The noise of the synthetic files is at −47 dB. In the 24-bit sources, these bands have −96, −110 and −118 dB (music), and −91, −93 and −94 dB (speech).
+- The source of `programme_speech_stereo.flac` has a filter at about 16 kHz. For the frequencies above it, use the music file.
+- The two recordings are stereo. There is no native 5.1 recording with a free licence, so the 5.1 tests use the synthetic file.
 
 ### Licences and provenance
 
-Both programme fixtures are **CC0 1.0 Universal** (public-domain dedication).
-No attribution is required; it is recorded here anyway because provenance is
-the point.
+The two recordings have the licence **CC0 1.0 Universal** (public domain), so an attribution is not necessary.
 
-| Fixture | Source | Licence |
+| File | Source | Licence |
 | --- | --- | --- |
-| `programme_speech_stereo.flac` | ["Sally Mann at VMFA 2024-12-05"](https://commons.wikimedia.org/wiki/File:Sally_Mann_at_VMFA_2024-12-05.flac), Wikimedia Commons. 48 kHz, 24-bit stereo FLAC, 31.25 s of unscripted connected speech recorded in a room. | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `programme_music_stereo.flac` | Mendelssohn, Symphony No. 4 "Italian", IV. Saltarello (Presto), from [Musopen's Kickstarter recordings](https://archive.org/details/MusopenKickstarterRecordingsLossless). 48 kHz, 24-bit stereo ALAC, 367.5 s. | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `programme_speech_stereo.flac` | ["Sally Mann at VMFA 2024-12-05"](https://commons.wikimedia.org/wiki/File:Sally_Mann_at_VMFA_2024-12-05.flac), Wikimedia Commons. FLAC, 48 kHz, 24-bit, stereo, 31.25 s of speech in a room. | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `programme_music_stereo.flac` | Mendelssohn, Symphony No. 4 "Italian", IV. Saltarello (Presto), from the [Kickstarter recordings of Musopen](https://archive.org/details/MusopenKickstarterRecordingsLossless). ALAC, 48 kHz, 24-bit, stereo, 367.5 s. | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 
-The source files themselves are **not committed** — they are 60 MB and 2.2 MB,
-against 3.1 MB for both trimmed 30 s excerpts together. `corpus.json` records
-each source's URL and SHA-256 so the excerpt can be reproduced exactly, and
-`gen_programme_fixtures.py` refuses to build from a source whose hash does not
-match.
+The sources are not in the repository because of their size (60 MB and 2.2 MB). `corpus.json` has their URL and SHA-256, and `gen_programme_fixtures.py` refuses a source with a different hash.
 
-The fixtures are committed as FLAC rather than WAV for the same size reason
-(5.8 MB of WAV each). Consumers go through `quality_race.py`'s
-`materialise_fixture()`, which decodes to a cached WAV under `build/` on
-demand, so nothing else in the tree has to learn about FLAC.
+The excerpts are FLAC files, because they are smaller than WAV files. `materialise_fixture()` in `quality_race.py` converts them to WAV files in `build/`.
 
 ## Running them
 
-All of these are run from the repo root.
+Run all the scripts from the root of the repository. "Python only" means that the script needs no other package. `--forge` and `--cli` give the path of a built `forge`.
 
-| Script | Produces | Notes |
+**Audio and streams:**
+
+| Script | Result | What it needs |
 | --- | --- | --- |
-| `gen_gold_reference_wav.py` | `testdata/audio/reference_51.wav` | stdlib only |
-| `gen_stereo_reference_wav.py` | `testdata/audio/reference_stereo.wav` | stdlib only |
-| `gen_object_scene_wav.py` | `testdata/audio/reference_objects.wav` and `reference_objects.paths`, the five-object scene the object-quality leg encodes | stdlib only |
-| `gen_gui_resample_test_wav.py` | `libs/base/fuzz/seeds/fuzz_wav_read/resample-44100.wav`, which the GUI's resample-on-load QML test also loads | stdlib only |
-| `gen_programme_fixtures.py` | both programme fixtures + `corpus.json` | needs `--source-dir` and `ffmpeg` |
-| `gen_external_baseline.py` | `testdata/external-baseline/` | needs **Dolby DEE**, `ffmpeg`, a built `forge` |
-| `gen_dee_gold.py` | a local set of DEE's AC-3, E-AC-3, E-AC-3 JOC and TrueHD streams, not committed except a subset of the TrueHD legs (`testdata/truehd-dee/`, `--fixtures-out`) | needs **Dolby DEE**, `ffmpeg`; `--cli` records a built `forge`'s reading |
-| `gen_dee_tpn_fixture.py` | `testdata/external-baseline/eac3-transient-stereo-128/` | needs the local DEE golden-master set (`--gold`) |
-| `gen_object_fixture.py` | `testdata/object-fixture/dee_joc_514.ec3`, a DD+ JOC stream that DEE makes from the synthetic 5.1.4 tone bed this script also writes, and `dee_joc_714.ec3` / `dee_joc_916.ec3` from 7.1.4 and 9.1.6 beds that play one channel at a time | needs **Dolby DEE** and numpy |
-| `gen_ac4_baseline.py` | the committed AC-4 set: `testdata/external-baseline/ac4-*/dee.ac4`, `ac4-manifest.json` and the syntax digests under `testdata/ac4/`. With `--gold-set DIR`, a local set that is never committed | needs **Dolby DEE** (its licence ends 2026-11-06), numpy, `ffmpeg` and a built `forge` (`--cli`) |
-| `gen_ac4_presentation_sources.py` | the six encoder-made substreams under `testdata/ac4/presentations/sources/` that the presentation tests multiplex | needs a built `forge` (`--cli`) |
-| `gen_aht_tables.py`, `gen_bitalloc_tables.py`, `gen_joc_tables.py` | `aht_tables.hpp` and `bitalloc_tables.hpp` in `libs/ac3/include/iclforge/ac3/core/`, `joc_tables.hpp` in `libs/ac3/include/iclforge/ac3/oba/` | read spec text (and JOC's tables attachment), not committed |
-| `gen_ac4_tables.py` | the AC-4 tables under `libs/ac4/src/core/tables/`: Huffman codebooks, scale factor bands, noise and QMF tables, the ISF rendering matrices | reads the TS 103 190-1 and -2 text and companion archives from `--spec-dir` (default `spec/`) |
-| `gen_ac4_reference_tables.py` | `tools/references/ac4_tables.py`, the tables of the Python AC-4 syntax transcription | written separately from `gen_ac4_tables.py` so that a table misread in one shows as a trace difference against the other; takes the same `--spec-dir` |
-| `gen_mdct_goldens.py` | `testdata/mdct_goldens.hpp`, the analysis filterbank's golden vectors | needs numpy |
-| `gen_qmf_prototype.py` | `libs/dsp/src/qmf_prototype.hpp`, the prototype filter of JOC's 64-band QMF (this project's own design) | needs numpy |
-| `gen_ac4_qmf_twiddles.py` | `libs/dsp/src/tiered/tables/qmf_twiddles.hpp`, the cosines the AC-4 QMF banks' twiddle factors are built from | stdlib only; `--check` compares the committed header |
-| `gen_ac4_fixed_tables.py` | `libs/dsp/src/tiered/tables/qmf_tables_fixed.hpp`, QWIN in Q1.30 and A-SPX's noise table in Fixed32's Q7.24, rounded from the committed float tables | stdlib only; `--check` compares the committed header |
-| `gen_ac4_transform_tables.py` | `libs/dsp/src/tiered/tables/transform_tables.hpp`, the inverse transform's roots, pre-twiddles and KBD windows in `double` for a 2048-sample frame, which the float and fixed-point tiers keep in flash | stdlib only; `--check` compares the committed header; uses the host C library's `cos` and `sin`, as the decoder does, so run it on the platform the header was written on |
-| `gen_baremetal_fixture.py` | `testdata/baremetal/fixture.hpp`, the AC-3 and E-AC-3 streams the minimum-footprint probe decodes and their per-channel levels | needs a built `forge` (`--forge`); `atmos_height_scene.txt`, beside it, is the object placement it gives `atmos-encode` for the render row |
-| `gen_baremetal_ac4_fixture.py` | `firmware/baremetal/ac4_fixture.hpp`, the committed AC-4 streams the bare-metal AC-4 probe decodes and their per-channel levels | needs a built `forge` (`--forge`) |
-| `gen_device_streams.py` | `firmware/hearth-sink/www/`: the ESP32 player's stream set and its `streams.json` | needs a built `forge` (`--forge`) and numpy; `tools/checks/check_stream_set.py` checks the committed set |
-| `gen_conformance_vectors.py` | the conformance vector bundle under `--out`, and with `--archive` its `.tar.gz` | needs a built `forge` (`--cli`); the one script CI runs, see above |
-| `gen_karaoke_example.py` | `examples/karaoke/auld-lang-syne/`: the karaoke example's four parts, its two lyrics files and its Forge GUI project, and with `--forge` its stream | stdlib only; `--check` compares the committed files; `tools/checks/test_gen_karaoke_example.py` runs it in CI; the sample path uses no C library function, so the files are the same on every platform |
-| `gen_karaoke_duet_example.py` | `examples/karaoke/leave-her-johnny/`: the duet example's four parts (the two vocals sing different lines), its two lyrics files and its Forge GUI project, which names the parts and nothing of their layout, and with `--forge` its stream | stdlib only; shares its voices and WAV writer with `gen_karaoke_example.py` through `karaoke_synth.py`; `--check` compares the committed files; `tools/checks/test_gen_karaoke_duet_example.py` runs it in CI |
-| `cenc_make_protected.py` | a protected (Common Encryption) fragmented MP4 from a clear AC-3, E-AC-3 or AC-4 MP4: all four schemes, the clear-lead and key-rotation layouts, and with `--profile dolby-ott` the protection layout of Dolby's public OTT reference audio (subsample map, 1:9 pattern, PIFF copy, PlayReady and Widevine `pssh`); not committed | needs the `cryptography` package; the Common Encryption audit's fixture writer, checked against GPAC and FFmpeg; not a reference for the standard |
-| `gen_cenc_reader_fixtures.py` | the seven small protected MP4s in `libs/containers/fuzz/seeds/fuzz_mp4_demux/` that the MP4 reader's tests and fuzz harness read: three from packager layouts (`--set refusal`) and four with Dolby's OTT audio layout (`--set dolby-ott`) | needs a built `forge` (`--forge`) and the `cryptography` package; `--check` compares the committed files |
-| `gen_pseudo_locale.py` | `apps/forge/gui/assets/translations/forge_gui_xx.ts`, the GUI's pseudo-locale, made from `forge_gui_fr.ts` | stdlib only |
+| `gen_gold_reference_wav.py` | `testdata/audio/reference_51.wav` | Python only |
+| `gen_stereo_reference_wav.py` | `testdata/audio/reference_stereo.wav` | Python only |
+| `gen_object_scene_wav.py` | `reference_objects.wav` and `reference_objects.paths`, for the object quality test | Python only |
+| `gen_gui_speaker_mask_wavs.py` | `apps/forge/gui/tests/fixtures/speakers-*.wav`, for the GUI tests of the channel mask | Python only |
+| `gen_truehd_ffmpeg.py` | The TrueHD and MLP streams in `testdata/truehd/`, and their `manifest.json` | `ffmpeg` |
+| `gen_gui_resample_test_wav.py` | `libs/base/fuzz/seeds/fuzz_wav_read/resample-44100.wav`, which a GUI test also uses | Python only |
+| `gen_programme_fixtures.py` | The two recordings and `corpus.json` | `--source-dir`, `ffmpeg` |
+| `gen_external_baseline.py` | `testdata/external-baseline/` | **Dolby DEE**, `ffmpeg`, `forge` |
+| `gen_dee_gold.py` | A local set of AC-3, E-AC-3, E-AC-3 JOC and TrueHD streams from DEE | **Dolby DEE**, `ffmpeg` |
+| `gen_dee_tpn_fixture.py` | `testdata/external-baseline/eac3-transient-stereo-128/` | The local DEE set (`--gold`) |
+| `gen_object_fixture.py` | `testdata/object-fixture/`: `dee_joc_514.ec3`, `dee_joc_714.ec3` and `dee_joc_916.ec3` | **Dolby DEE**, numpy |
+| `gen_ac4_baseline.py` | `testdata/external-baseline/ac4-*/dee.ac4`, `ac4-manifest.json` and the digests in `testdata/ac4/` | **Dolby DEE**, numpy, `ffmpeg`, `--cli` |
+| `gen_ac4_presentation_sources.py` | Six substreams in `testdata/ac4/presentations/sources/` | `--cli` |
+| `gen_baremetal_fixture.py` | `testdata/baremetal/fixture.hpp`, for the small decoder. `atmos_height_scene.txt` has the object positions. | `--forge` |
+| `gen_baremetal_ac4_fixture.py` | `firmware/baremetal/ac4_fixture.hpp` | `--forge` |
+| `gen_device_streams.py` | `firmware/hearth-sink/www/` and its `streams.json`. `tools/checks/check_stream_set.py` examines them. | `--forge`, numpy |
+| `gen_conformance_vectors.py` | The conformance vectors in `--out`, and a `.tar.gz` with `--archive` | `--cli` |
+| `gen_karaoke_example.py` | `examples/karaoke/auld-lang-syne/`. `--check` compares the files. | Python only. The stream needs `--forge`. |
+| `gen_karaoke_duet_example.py` | `examples/karaoke/leave-her-johnny/`. `--check` compares the files. | Python only. The stream needs `--forge`. |
+| `gen_atmos_demo_track.py` | A free Atmos piece of 72 s (E-AC-3 JOC, 768 kb/s, nine objects), as `.ec3` and `.m4a`. It is not in the repository. | numpy, scipy, `ffmpeg`, `--forge` |
 
-Regenerating a programme fixture:
+**Protected MP4 files:**
+
+| Script | Result | What it needs |
+| --- | --- | --- |
+| `cenc_make_protected.py` | A protected MP4 (Common Encryption) from a clear one, with all four schemes. `--profile dolby-ott` uses the layout of the public OTT audio of Dolby. The result is not in the repository, and is not a reference for the standard. | `cryptography` |
+| `gen_cenc_reader_fixtures.py` | Seven small MP4 files in `libs/containers/fuzz/seeds/fuzz_mp4_demux/`: three with `--set refusal`, and four with `--set dolby-ott`. `--check` compares the files. | `--forge`, `cryptography` |
+
+**Tables and text:**
+
+| Script | Result | What it needs |
+| --- | --- | --- |
+| `gen_aht_tables.py`, `gen_bitalloc_tables.py` | `aht_tables.hpp` and `bitalloc_tables.hpp` in `libs/ac3/include/iclforge/ac3/core/` | The text of the standard |
+| `gen_joc_tables.py` | `joc_tables.hpp` in `libs/ac3/include/iclforge/ac3/oba/` | The text and the archive of the standard |
+| `gen_ac4_tables.py` | `libs/ac4/src/core/tables/` | The text and the archives of TS 103 190 (`--spec-dir`) |
+| `gen_ac4_reference_tables.py` | `tools/references/ac4_tables.py`. We wrote it separately from `gen_ac4_tables.py`, so an error in one of them causes a difference. | The same |
+| `gen_mdct_goldens.py` | `testdata/mdct_goldens.hpp` | numpy |
+| `gen_qmf_prototype.py` | `libs/dsp/src/qmf_prototype.hpp`, a filter of our own design | numpy |
+| `gen_ac4_qmf_twiddles.py` | `libs/dsp/src/tiered/tables/qmf_twiddles.hpp`. `--check` compares it. | Python only |
+| `gen_ac4_fixed_tables.py` | `libs/dsp/src/tiered/tables/qmf_tables_fixed.hpp`, from the `float` tables. `--check` compares it. | Python only |
+| `gen_ac4_transform_tables.py` | `libs/dsp/src/tiered/tables/transform_tables.hpp`. `--check` compares it. | Python only. Run it on the platform that wrote the file, because it uses `cos` and `sin` of the C library. |
+| `gen_esp_idf_notices.py` | `notices/licences/ESP-IDF-components.txt`, the licences of the parts in the ESP32 images | The ESP-IDF components |
+| `gen_pseudo_locale.py` | `apps/forge/gui/assets/translations/forge_gui_xx.ts` | Python only |
+
+To make the recordings again:
 
 ```bash
 python tools/generators/gen_programme_fixtures.py --source-dir /path/to/sources
 ```
 
-It prints the exact URL for any source it cannot find, and verifies each
-source's SHA-256 before touching anything. Bump `CORPUS_VERSION` in the same
-change if the output bytes move, then re-run `python
-tools/checks/check_corpus.py`.
+If a source is not there, the script prints its URL. If the result is different, increase `CORPUS_VERSION` and run `python tools/checks/check_corpus.py`.
 
-The generators that run Dolby DEE - `gen_external_baseline.py`, `gen_dee_gold.py`,
-`gen_ac4_baseline.py` and `gen_object_fixture.py` - must **never** run in CI: DEE
-is licensed commercial software, and each refuses to start if `GITHUB_ACTIONS` is
-set. `gen_external_baseline.py` also invokes FFmpeg's encoder. See its module
-docstring for the leg list, the DEE input-path constraint, and how the manifest
-it writes is consumed.
+**Do not run the DEE scripts in CI.** DEE is commercial software, and its licence for this project ended on 2026-11-06. `gen_external_baseline.py`, `gen_dee_gold.py`, `gen_ac4_baseline.py` and `gen_object_fixture.py` stop if `GITHUB_ACTIONS` is set.
 
-`gen_dee_gold.py` writes a set that is not committed: it makes DEE's golden
-masters for AC-3, E-AC-3, E-AC-3 JOC and TrueHD while DEE's licence runs (it ends
-on 2026-11-06), a set of about 1,100 streams kept on a local disk with a
-manifest, each rebuildable from the committed programme fixtures. The set is not
-committed, except that the `truehd-fixtures` legs (0.25 s streams of 7.1, three
-substreams, 96 kHz and 16 and 20 bits) and four short length legs are, with their
-sources and DEE's logs, under `testdata/truehd-dee/`; `--fixtures-out DIR` writes that
-copy from a set, laid out so that `tools/checks/score_truehd_decode.py --set` reads it.
-The `truehd-long` group (300 s programmes) is made in a second set directory. The `truehd-last` group is the legs
-asked for in the last days of the licence: impulses and band-limited tones at 96 kHz, a
-stepped tone with and without `--optimize-data-rate`, dialnorm and DRC profiles on a stream of three presentations.
-`gen_ac4_baseline.py --gold-set` does the same for AC-4; without `--gold-set` it
-writes the short streams under `testdata/external-baseline/` that CI reads.
+`gen_dee_gold.py` made about 1,100 streams on a local disk, with a manifest. These groups are special:
 
-`gen_atmos_demo_track.py` writes a 72 s Dolby Atmos demo piece (E-AC-3 JOC, 768 kb/s,
-48 kHz, nine objects) as a raw `.ec3` and a tagged `.m4a` with a generated cover, for
-trying object audio end to end through a media server. The music is synthesised from
-numpy with a fixed seed, so the files are free to share and the output is reproducible.
-`python tools/generators/gen_atmos_demo_track.py --forge <a host build's forge> --out <dir>`;
-it needs numpy, scipy, `ffmpeg` on PATH and a built `forge`. Nothing it writes is committed.
+| Group | Content |
+|---|---|
+| `truehd-fixtures`, and four short streams | They are in the repository, in `testdata/truehd-dee/`, with their sources and the logs of DEE. `--fixtures-out DIR` writes this copy for `tools/checks/score_truehd_decode.py --set`. |
+| `truehd-long` | Programmes of 300 s, in a second directory |
+| `truehd-last` | Impulses and tones at 96 kHz, tones with and without `--optimize-data-rate`, and the dialnorm and DRC profiles |

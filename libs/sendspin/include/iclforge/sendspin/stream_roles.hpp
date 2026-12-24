@@ -18,10 +18,6 @@
 // value of a key the caller has written, and a reader; their binary messages have writers and
 // parsers that check what one message can say about itself. The messages that carry the objects
 // are messages.hpp's.
-//
-// Hearth's server does not activate these roles for an aiosendspin 9.1.1 client, whose forms of
-// them differ, so only the specification's are
-// here.
 
 namespace iclforge::sendspin {
 
@@ -67,9 +63,10 @@ struct Channels {
 };
 
 void write_channels(json::Writer& w, const Channels& channels);
-// Nothing when `channels` is missing, holds more than four entries, or an entry that is not kNone
-// lacks its format or a positive size.
-[[nodiscard]] std::optional<Channels> read_channels(json::Value value);
+// Nothing when `channels` is missing, holds fewer than `at_least` entries or more than four, or an
+// entry that is not kNone lacks its format or a positive size. A client/state object has one entry or
+// more; a stream/start object may have none.
+[[nodiscard]] std::optional<Channels> read_channels(json::Value value, std::size_t at_least);
 
 enum class Kind : std::uint8_t {
     kAnnounce,
@@ -122,6 +119,9 @@ enum class Type : std::uint8_t {
     kPeak,
 };
 
+// [ID][int64 timestamp], before each frame's data.
+inline constexpr std::size_t kFrameHeaderBytes = 9;
+
 // The message ID each type's frames carry: 16 to 20.
 [[nodiscard]] std::uint8_t message_id(Type type);
 
@@ -160,7 +160,7 @@ struct State {
 
 void write_state(json::Writer& w, const State& state);
 // Nothing when a field is missing or out of range, or `types` has spectrum without a spectrum
-// object, which the role calls a protocol error. A type this reader does not know is left out.
+// object. A type this reader does not know is left out.
 [[nodiscard]] std::optional<State> read_state(json::Value value);
 
 // The stream/start object.
@@ -216,17 +216,10 @@ struct Frame {
 namespace source {
 
 inline constexpr std::string_view kRole = "source@v1";
+// In server/hello: the codecs the server takes (messages.hpp, ServerHello).
 inline constexpr std::string_view kSupportKey = "source@v1_support";
 // [12][int64 timestamp][frame].
 inline constexpr std::size_t kChunkHeaderBytes = 9;
-
-struct Support {
-    // The source reports `signal` in its state.
-    bool line_sense = false;
-};
-
-void write_support(json::Writer& w, const Support& support);
-[[nodiscard]] std::optional<Support> read_support(json::Value value);
 
 enum class Signal : std::uint8_t {
     kPresent,
@@ -234,7 +227,10 @@ enum class Signal : std::uint8_t {
 };
 
 struct State {
-    std::optional<Signal> signal;
+    // Whether the source has input audio to offer.
+    Signal signal = Signal::kPresent;
+
+    friend bool operator==(const State&, const State&) = default;
 };
 
 void write_state(json::Writer& w, const State& state);
@@ -245,8 +241,18 @@ enum class Command : std::uint8_t {
     kStop,
 };
 
-void write_command(json::Writer& w, Command command);
-[[nodiscard]] std::optional<Command> read_command(json::Value value);
+struct CommandMessage {
+    Command command = Command::kStart;
+    // kStop: the server does not take the format the source announced.
+    bool unsupported_format = false;
+
+    friend bool operator==(const CommandMessage&, const CommandMessage&) = default;
+};
+
+void write_command(json::Writer& w, const CommandMessage& command);
+// False when the object is malformed. A command this reader does not know is ignored: true, with
+// nothing in `out`.
+[[nodiscard]] bool read_command(json::Value value, std::optional<CommandMessage>& out);
 
 struct Chunk {
     // When the first sample was captured, on the server clock.
