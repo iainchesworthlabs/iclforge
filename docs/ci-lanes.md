@@ -1,590 +1,299 @@
 # CI lane partitions
 
-*Maintainer notes - CI structure; not a build or contribution guide.*
+*These are notes for the maintainer about the structure of CI. They are not a guide to build or contribute.*
 
-For triaging GitHub Advanced Security code-scanning alerts on pull requests, see
-[`tools/ci/code_scanning_triage.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/tools/ci/code_scanning_triage.md).
+For the code-scanning alerts of GitHub on pull requests, see [`tools/ci/code_scanning_triage.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/tools/ci/code_scanning_triage.md).
 
-Pull requests and merge-queue entries run
-[`pr-gate.yml`](https://github.com/iainchesworthlabs/iclforge/blob/main/.github/workflows/pr-gate.yml),
-described in [CI for many agents](ci-agentic.md), and `ci.yml` has no `pull_request` or
-`merge_group` trigger. `ci.yml` runs on every push to main (one run at a time), on the nightly
-schedule, and on a dispatch, and it uses the lanes on this page to decide what to run: a lane is a
-set of source paths and the jobs that build or test them. The `changes` job classifies the files a
-run has to answer for, and a change confined to `apps/demos/android/` runs the Android build and none
-of the other platforms. This page describes the classification, what it gates, and what it does not
-gate.
+A lane is a set of source paths, with the jobs that build or test them. `ci.yml` uses the lanes to decide what to run. For example, a change to only `apps/demos/android/` runs the Android build and no other platform.
 
-The gate has its own, narrower planner (`tools/ci/plan_gate.py`, [The pull-request
-gate](ci-agentic.md#the-pull-request-gate)), because a gate that only builds Linux has no use for
-most of these lanes.
+`ci.yml` runs on each push to `main`, each night, and when you start it. Pull requests and queue entries run [`pr-gate.yml`](https://github.com/iainchesworthlabs/iclforge/blob/main/.github/workflows/pr-gate.yml), which has its own simple planner (`tools/ci/plan_gate.py`). See [The pull-request gate](ci-agentic.md#the-pull-request-gate).
 
-Which files a run answers for:
+These are the files that each run examines:
 
-| Event | Files classified | Lanes |
+| Event | Files | Lanes |
 |---|---|---|
-| Push to main | everything merged since the `verified` ref | from the files; a satellite lane only for a change in its own tree ([The fan-out rule](#the-fan-out-rule)) |
-| Nightly (`schedule`) | none | every lane on |
-| Dispatch | none | every lane on, or only the platforms of the legs and jobs named with `legs` (`windows-driver` is a job) |
+| Push to `main` | All the files since `verified` | From the files. A satellite lane runs only for a change in its own files ([The fan-out rule](#the-fan-out-rule)). |
+| Each night | None | All the lanes |
+| Manual run | None | All the lanes, or only the platforms of the names in `legs` |
 
 ## Current status
 
-`tools/ci/classify_changes.py` exists, and the `changes` job in `ci.yml` calls it, exposing one
-boolean output per lane (`core`, `windows`, `linux`, `macos`, `android`, `wasm`, `esp`, `rust`,
-`python`, `npm`, `ci_self`, `docs`) beside the `code` output (false for a change of documentation
-only) and the `tier` output ([The tiers](ci-agentic.md#the-tiers)). `ci.yml` forwards eight of the
-lanes (`core`, `windows`, `linux`, `macos`, `android`, `wasm`, `esp`, `rust`) to `_build.yml` as
-`run_<lane>` inputs, though no job in `_build.yml` reads `run_core`, and gates its own `core`,
-`wheels`, `npm` and `esp-component` job-calls on their lanes directly. `ci_self` and `docs` gate
-nothing themselves: they only fan out to the lanes that do.
+The `changes` job in `ci.yml` calls `tools/ci/classify_changes.py`. The job has one output for each lane (`core`, `windows`, `linux`, `macos`, `android`, `wasm`, `esp`, `rust`, `python`, `npm`, `ci_self`, `docs`). It also has these outputs:
+
+- `code`, which is false for a change to only the documentation.
+- `tier` ([The tiers](ci-agentic.md#the-tiers)).
+
+`ci.yml` gives eight lanes to `_build.yml` as `run_<lane>` inputs. No job in `_build.yml` reads `run_core`. `ci.yml` itself uses the lanes for its `core`, `wheels`, `npm` and `esp-component` jobs. `ci_self` and `docs` have no job of their own. `ci_self` starts the other lanes.
 
 ## What's gated today
 
-`_build.yml` orchestrates three reusable-workflow calls, one per platform: `build-windows`
-(`_ci-windows.yml`), `build-linux` (`_ci-linux.yml`) and `build-macos` (`_ci-macos.yml`). Each is
-an ordinary job at the `_build.yml` level, so `if: inputs.run_<lane>` gates it cleanly, and the
-matrix lives one level down in each platform's own file. The legs of the matrices are listed in
-`.github/ci/legs.jsonc` (three Windows, six Linux and two macOS), the `plan-legs` job picks the ones
-a run needs, and each file receives its list as `inputs.matrix` ([The
-legs](ci-agentic.md#the-legs)).
+`_build.yml` calls one workflow for each desktop platform: `_ci-windows.yml`, `_ci-linux.yml` and `_ci-macos.yml`. Each call has the condition `if: inputs.run_<lane>`. The legs of the matrices are in `.github/ci/legs.jsonc`: three for Windows, six for Linux and two for macOS. The `plan-legs` job selects them ([The legs](ci-agentic.md#the-legs)).
 
-| Lane | Job(s) gated by `<lane>` |
+| Lane | Jobs |
 |---|---|
-| `android` | `build-android`, `build-android-native` (libs/lyrics and libs/sendspin for arm64 under the NDK; compiles and links) and `build-android-hearth` (Hearth for Android's debug APK, through Gradle with vcpkg in front of the NDK, and its instrumented tests on an x86_64 emulator); both of the last two `continue-on-error` until they have proved themselves |
+| `android` | `build-android`, `build-android-native` (libs/lyrics and libs/sendspin for arm64) and `build-android-hearth` (the debug APK of Hearth, and its tests on an x86_64 emulator). A failure of the last two does not stop the run (`continue-on-error`). |
 | `wasm` | `build-wasm`, `device-ui` |
-| `esp` | `build-esp32s3` (also builds the S3 sink image), `hearth-esp32s3` (Hearth Sendspin sink under QEMU), `build-esp32c3` (also builds the ESP32-C6 probe, and the C6 and P4 sink images), `package-esp32-firmware` (the four published sink images and their manifest), `build-footprint`, `ci.yml`'s `esp-component` job-call (`.github/workflows/esp-component.yml`: `pack`, `esphome`) |
+| `esp` | `build-esp32s3` (with the S3 sink image), `hearth-esp32s3` (the sink in QEMU), `build-esp32c3` (with the C6 probe and the C6 and P4 sink images), `package-esp32-firmware`, `build-footprint`, and the `esp-component` call of `ci.yml` (`pack`, `esphome`) |
 | `rust` | `build-rust` |
 | `windows` | `build-windows` (windows-msvc, windows-llvm, windows-msvc-arm64), `windows-driver` |
 | `linux` | `build-linux` (linux-gcc, linux-llvm, linux-gcc-arm64, linux-llvm-arm64, linux-llvm-asan-ubsan, linux-llvm-tsan), `linux-appimage` |
-| `macos` | `build-macos` (macos-llvm, macos-llvm-x64), `package-macos-universal` (alongside `do_package`, which it already required) |
-| `core` | the whole `core` job-call (`_ci-core.yml`: coverage, ADM module, Hearth's Sendspin library, the ABI gate, FFmpeg validate, and the external-comparison and object-quality persisters) - see "The core lane" below |
-| `python` | `ci.yml`'s `wheels` job-call (`.github/workflows/wheels.yml`: `build`, `python-coverage`) - see "The fold-satellites phase" below |
-| `npm` | `ci.yml`'s `npm` job-call (`.github/workflows/npm.yml`: `build`) - see "The fold-satellites phase" below |
+| `macos` | `build-macos` (macos-llvm, macos-llvm-x64), `package-macos-universal` (only for a release) |
+| `core` | The `core` call (`_ci-core.yml`). See [The core lane](#the-core-lane). |
+| `python` | The `wheels` call of `ci.yml` (`wheels.yml`: `build`, `python-coverage`) |
+| `npm` | The `npm` call of `ci.yml` (`npm.yml`: `build`) |
 
-Within a lane, the tier picks the legs and the extra passes (the leg table in [The
-tiers](ci-agentic.md#the-tiers)), and some jobs are nightly only: `linux-appimage` and the
-`core` jobs `coverage`, `coverage-qt`, `truehd-off`, `abi-gate` and `ffmpeg-validate` do not run in the run after a merge
-(`inputs.tier != 't2'`).
+In a lane, the tier selects the legs and the extra passes. `linux-appimage` and the `core` jobs `coverage`, `coverage-qt`, `truehd-off`, `abi-gate` and `ffmpeg-validate` run only each night (`inputs.tier != 't2'`).
 
-A change confined to `apps/demos/android/` runs `build-android` after a merge and skips `build-wasm`,
-`build-esp32s3`/`hearth-esp32s3`/`c3`, `build-footprint`, `build-rust`, `build-windows`,
-`windows-driver`, `build-linux`, `linux-appimage`, `build-macos` and `package-macos-universal`.
-
-`package-macos-universal` needs `build-macos` and runs only for a release (`do_package`).
-`quality-trend` needs `[build-windows, build-linux, build-macos]` and runs only when
-`persist_quality_trend` is true, which is true for a run that records the trend (after a merge,
-nightly, or a dispatch on `main`: docs/ci-agentic.md, "Which runs record the trend"). The
-nightly run forces every `run_<lane>` true, but the run after a merge takes its lanes from the
-files merged since the last verified commit, so one of the three `needs:` can be skipped for a
-lane reason. The job runs when at least one of the three ran, passed or failed, and records the
-legs whose own gates passed: a leg uploads its results only after them. See that job's own
-comment in `_build.yml`.
+`quality-trend` needs the three platform calls. It runs if one or more of them ran and the run records the trend (`persist_quality_trend`). It records each leg with a gate that passed. See [Which runs record the trend](ci-agentic.md#which-runs-record-the-trend).
 
 ## The core lane
 
-`_ci-core.yml` contains coverage (and, for the three Qt applications, `coverage-qt`), ADM and Hearth
-validation, the ABI gate, FFmpeg-oracle validation, and the external-comparison and object-quality
-persisters - nine jobs, called as one `core` job and gated on `needs.changes.outputs.core == 'true'`.
-Only a change that touches the library or trips a conservative fallback runs those nine jobs; a platform-only change does not. None tests anything
-platform-specific, so this is the intended behaviour, not an accident of the lane boundaries - see
-each job's own header comment in `_ci-core.yml` for why.
+`_ci-core.yml` has nine jobs. `ci.yml` calls it as one `core` job, if `needs.changes.outputs.core == 'true'`. A change to only one platform does not run it, because no job in it tests a platform.
 
-Five of them run only above tier `t2` (`inputs.tier != 't2'`), that is in the nightly run and in
-a run at tier `all`, which the `ci:deep` label dispatches: `coverage`, `coverage-qt`, `truehd-off`,
-`abi-gate` and `ffmpeg-validate`. `truehd-off` builds the library with `ICLFORGE_BUILD_TRUEHD=OFF` and the
-tests on, the one configuration that builds the C API's TrueHD stand-ins. `coverage-qt` installs the Qt kit the Windows legs pin, builds forge-gui, Crucible
-and Hearth's window instrumented and gates their C++ (`tools/checks/coverage_report.sh -q`). The two persisters read `ffmpeg-validate`'s artifacts. The performance and
-memory comparisons and their two gates have left `_ci-core.yml`: they ran on pull requests until the
-gate replaced `ci.yml` there, and now `_compare.yml`, called by `pr-gate.yml`, runs them for a
-merge-queue entry that changes `src/` ([The merge queue](ci-agentic.md#the-merge-queue)). `ci.yml`'s
-`Verify Status` no longer reads them; the absolute guards that still run after a merge are named
-under [The tiers](ci-agentic.md#the-tiers).
+| Job | What it does | Only each night |
+|---|---|---|
+| `coverage` | It measures the coverage of the library. | Yes |
+| `coverage-qt` | It builds the three Qt applications with the Qt version of the Windows legs, and examines the coverage of their C++ code (`tools/checks/coverage_report.sh -q`). | Yes |
+| `truehd-off` | It builds and tests the library with `ICLFORGE_BUILD_TRUEHD=OFF`. Only this job builds the replacements for TrueHD in the C API. | Yes |
+| `adm-validate` | It builds and tests the ADM module. | No |
+| `hearth-validate` | It builds and tests the Sendspin library. | No |
+| `abi-gate` | It compares the ABI with the last release. | Yes |
+| `ffmpeg-validate` | It compares the output with FFmpeg. | Yes |
+| `persist-external-comparison-trend`, `persist-object-quality-trend` | They record the scores of `ffmpeg-validate`. | They need its results. |
 
-The main gold-reference quality persister did not move. `quality-trend` remains in `_build.yml`
-because it needs the Windows, Linux and macOS build calls and their gold-reference artifacts. Its
-hard trailing-regression failure therefore surfaces as `_build.yml`'s `Publish quality trend` job,
-inside `build-and-test`, not as an `_ci-core.yml` result.
+Some related jobs are in other files:
 
-**Not moved: `persist-performance-trend` and `performance-trend-arm64`.** They stayed in
-`ci.yml` because both needed `build-and-test` - `_build.yml`'s own call, a *different* reusable
-workflow - and `needs:` cannot cross a `workflow_call` boundary the way it crosses between two
-jobs in the same file. They no longer need it: each builds the benchmarks and measures them
-itself, and waiting for the whole matrix to pass meant that a red job anywhere in it left the
-speed and memory series without a record (docs/ci-agentic.md, "Which runs record the trend").
-They stay in `ci.yml` (`needs: [changes, toolchain-versions, ...]`), where `ci-status` names the
-performance publisher among its own `needs`.
+- `_compare.yml` compares the speed and the memory for a queue entry ([The merge queue](ci-agentic.md#the-merge-queue)).
+- `quality-trend` is in `_build.yml`, because it needs the results of the three platforms. If the quality decreases too much, the job `Publish quality trend` fails.
+- `persist-performance-trend` and `performance-trend-arm64` are in `ci.yml`. They build and measure the benchmarks themselves, and do not wait for the build matrix.
 
 ### Keeping the per-job breakdown in `Verify Status`
 
-`ci.yml`'s `ci-status` job, `Verify Status`, is the one verdict for a run of `ci.yml`. It is not a
-required check: branch protection points at `pr-gate.yml`'s `CI Status`, and this job has a
-different name so the two cannot be mistaken for each other on a commit both ran on.
+`ci-status` (`Verify Status`) gives the result of a run of `ci.yml`. It is not a mandatory check. The mandatory check is `CI Status` of `pr-gate.yml`, and the names are different so that you cannot confuse them.
 
-`_ci-core.yml` threads each of the eight jobs `ci-status` needs (`coverage`, `coverage-qt`, `truehd-off`, `adm-validate`,
-`hearth-validate`, `ffmpeg-validate`, `persist-external-comparison-trend`,
-`persist-object-quality-trend`) out through its own
-`workflow_call.outputs`, rather than folding them into one aggregate result the way
-`build-and-test` folds together its build jobs. `ci-status`'s script still prints `coverage:
-success`, `adm-validate: failure`, etc. individually, by reading `needs.core.outputs.<x>` instead
-of `needs.<job>.result`.
-
-`${{ jobs.<job_id>.result }}` is **not** valid inside `workflow_call.outputs.<name>.value` -
-`actionlint` rejects it ("property 'result' is not defined in object type {outputs: {}}"), because
-that context only exposes a job's own declared `outputs`, not its pass/fail status. Each of the
-six jobs instead ends with a "Record result" step - `if: always()`, so it still runs after an
-earlier step failed - that captures `job.status` (a documented context: "the current status of
-the job... success, failure, or cancelled") into its own `outputs: result: ...`, and
-`_ci-core.yml`'s own `workflow_call.outputs` reads `jobs.<job_id>.outputs.result` from there.
-`abi-gate` does not carry the extra step: its result was never surfaced to `ci-status`.
+`Verify Status` shows the result of each core job except `abi-gate`. GitHub does not permit `${{ jobs.<job_id>.result }}` in the outputs of a workflow call. Thus each of these jobs ends with a step "Record result" (`if: always()`), which writes `job.status` to an output. `_ci-core.yml` gives these outputs to `ci.yml`, which reads `needs.core.outputs.<x>`.
 
 ### What `_ci-core.yml` needs from `ci.yml`
 
-Same shape as `_build.yml`'s per-platform inputs: `check-runner` and `toolchain-versions` stay in
-`ci.yml` (four of the seven jobs share `runs-on: ${{ fromJSON(inputs.runner) }}` - one live-runner
-decision reused by all of them, unlike `_build.yml`'s per-leg `check-runners` fan-out), and
-`ci.yml`'s `core` job-call forwards `check-runner.outputs.runner`,
-`toolchain-versions.outputs.vcpkg_commit`, `toolchain-versions.outputs.llvm_version` (`llvm_version`
-only in two step *names*, for display) and the `tier` as plain `workflow_call` inputs.
+A workflow call cannot read the jobs of its caller. Thus `ci.yml` gives these inputs to `_ci-core.yml`:
+
+- The runner (`check-runner.outputs.runner`), which four of the jobs share.
+- The vcpkg commit and the LLVM version. Only two step names use the LLVM version.
+- The `tier`.
 
 ## Why a job, not a workflow-level path filter
 
-The same reason `changes`/`code` is a job in `ci.yml` and `plan` is a job in `pr-gate.yml`: a
-workflow-level path filter means the workflow never runs at all on a filtered-out change, so a
-required check it produces - `CI Status` - would sit pending forever and block the PR. Path
-skipping has to live *inside* an always-on workflow, with a skipped job counted as a pass where the
-plan did not ask for it. See `.github/branch-protection.md` for the CodeQL incident this constraint
-comes from.
+If a workflow has a path filter, it does not run for other files. A mandatory check of this workflow then waits forever and stops the pull request. Thus the filter is a job in a workflow that always runs, and a job that the plan did not include counts as a pass. `.github/branch-protection.md` gives more information.
 
 ## Lane table
 
-| Lane | Paths that light it directly | Also lit by |
+| Lane | Paths that start it | Also started by |
 |---|---|---|
-| `core` | `libs/`, `external/`, `tests/`, `tools/fuzz/`, `cmake/`, `tools/checks/`, `tools/ci/`, `requirements/`, the programs' Catch2 tests (below), root `CMakeLists.txt`/`CMakePresets.json`/`vcpkg.json` | - |
-| `windows` | `apps/crucible/windows/`, `notices/forge/platform/windows/`, `packaging/winget/`, `packaging/conan/`, `packaging/vcpkg-port/` | `core`; shared desktop apps below |
-| `linux` | `apps/crucible/linux/`, `notices/forge/platform/linux/`, `packaging/conan/`, `packaging/vcpkg-port/` | `core`; shared desktop apps below |
-| `macos` | `notices/forge/platform/macos/`, `packaging/homebrew/`, `packaging/conan/`, `packaging/vcpkg-port/` | `core`; shared desktop apps below |
+| `core` | `libs/`, `external/`, `tests/`, `tools/fuzz/`, `cmake/`, `tools/checks/`, `tools/ci/`, `requirements/`, the Catch2 tests of the programs (see below), and `CMakeLists.txt`, `CMakePresets.json` and `vcpkg.json` at the root | - |
+| `windows` | `apps/crucible/windows/`, `notices/forge/platform/windows/`, `packaging/winget/`, `packaging/conan/`, `packaging/vcpkg-port/` | `core`, and the desktop programs below |
+| `linux` | `apps/crucible/linux/`, `notices/forge/platform/linux/`, `packaging/conan/`, `packaging/vcpkg-port/` | `core`, and the desktop programs below |
+| `macos` | `notices/forge/platform/macos/`, `packaging/homebrew/`, `packaging/conan/`, `packaging/vcpkg-port/` | `core`, and the desktop programs below |
 | `android` | `apps/demos/android/` | `core` (not after a merge) |
-| `wasm` | `apps/demos/wasm/`, `bindings/js/` (its E2E demo) | `core` (not after a merge) |
-| `esp` | `firmware/esp-idf/`, `firmware/esphome/`, `firmware/baremetal/`, `firmware/hearth-sink/`, `tools/packaging/`, and the trees its component ships: `libs/ac3/`, `libs/base/`, `cmake/`, root `CMakeLists.txt` | `core` (not after a merge) |
+| `wasm` | `apps/demos/wasm/`, `bindings/js/` | `core` (not after a merge) |
+| `esp` | `firmware/esp-idf/`, `firmware/esphome/`, `firmware/baremetal/`, `firmware/hearth-sink/`, `tools/packaging/`, and the files that its component contains: `libs/ac3/`, `libs/base/`, `cmake/` and the root `CMakeLists.txt` | `core` (not after a merge) |
 | `rust` | `bindings/rust/` | `core` (not after a merge) |
 | `python` | `bindings/python/`, `examples/python/` | `core` (not after a merge) |
-| `npm` | `bindings/js/` (the package's own unit tests) | nothing - see below |
+| `npm` | `bindings/js/` | Nothing |
 | `ci_self` | `.github/workflows/`, `.github/actions/`, `.github/toolchain/` | - |
-| `docs` | `docs/`, `product-pages/`, any `*.md`, `LICENSE`, `mkdocs.yml` | - |
+| `docs` | `docs/`, `product-pages/`, each `*.md`, `LICENSE`, `mkdocs.yml` | - |
 
-`apps/forge/cli/`, `apps/forge/gui/`, `apps/shared/`, `apps/crucible/`, `apps/hearth/` and the
-notices of the products (`notices/crucible/`, `notices/hearth/`, `notices/fragments/`,
-`notices/licences/`) light `windows`, `linux` and `macos` directly - they are one desktop program
-built and tested on all three, not three separate programs, so they are not written as "core,
-therefore fanned out" but as a direct hit on each of the three lanes. Crucible's Windows driver and
-its Linux tray VM, which sit under `apps/crucible/`, light their own platform's lane only; five
-of Forge's notice fragments (`forge-*` and `qt-linux`, `qt-macos`, `qt-windows`) light every lane,
-as they did when no lane named their tree.
+**The desktop programs start the three desktop lanes.** Their paths are `apps/forge/cli/`, `apps/forge/gui/`, `apps/shared/`, `apps/crucible/`, `apps/hearth/`, `notices/crucible/`, `notices/hearth/`, `notices/fragments/` and `notices/licences/`. There are two exceptions:
 
-A program's tests are beside it (`apps/<product>/<program>/tests/`), and the Catch2 binaries among
-them are `core`'s, as the `tests/` they were in is: `apps/forge/cli/tests/`,
-`apps/shared/{media,preferences,project}/tests/`, `apps/hearth/engine/tests/`,
-`apps/crucible/engine/tests/`, and the files named `test_*` in a window's `tests/` directory
-(`apps/forge/gui/tests/`, `apps/hearth/ui/tests/`, `apps/crucible/ui/tests/`). The Qt Quick suites
-beside them stay with the program. The PR gate's planner (`tools/ci/plan_gate.py`) draws the same
-lines for the Qt build.
+- The Windows driver and the Linux virtual machine of Crucible start only the lane of their platform.
+- Five notice fragments of Forge (`forge-*`, `qt-linux`, `qt-macos`, `qt-windows`) start all the lanes.
 
-`tools/packaging/` holds only `pack_esp_component.py`, which `esp-component.yml`'s own path filter
-names, and `examples/python/` is named by `wheels.yml`'s; neither belongs to a lane through its
-parent directory, so each is listed on its own.
+**The Catch2 tests of the programs are in `core`.** Their paths are these:
+
+- `apps/forge/cli/tests/`
+- `apps/shared/{media,preferences,project}/tests/`
+- `apps/hearth/engine/tests/`
+- `apps/crucible/engine/tests/`
+- The `test_*` files in the `tests/` directories of `apps/forge/gui`, `apps/hearth/ui` and `apps/crucible/ui`
+
+The Qt Quick tests in the same directories go with the program. The planner of the gate uses the same division.
 
 ## The fan-out rule
 
-A change under `core`'s paths lights every platform lane (`windows`, `linux`, `macos`) in addition
-to `core` itself: a library change has to be validated everywhere it is built, and a Windows-only
-leg has no way to discover on its own that it also depends on `src/`. The satellite lanes
-(`android`, `wasm`, `esp`, `rust`, `python`) are lit by `core` too in the nightly run and on a
-dispatch, but not in the run after a merge, which classifies with `--satellites-direct`: there a
-satellite lane lights only for a change in its own tree, and a change to the core library reaches
-the satellites in the nightly run. `npm` is deliberately excluded from the fan-out in every mode -
-`bindings/js/`'s package unit tests only need to run when `bindings/js/` itself changes; the platform that embeds
-core via WASM is the `wasm` lane.
+A change in `core` also starts `windows`, `linux` and `macos`, because each platform must test a change to a library.
 
-`ci_self` fans out to every lane, including itself and `docs`: a workflow, action or
-toolchain-version edit can change how any lane is built or tested, so it is treated the same as an
-unrecognised path (below) rather than modelled precisely.
+| Run | Satellite lanes (`android`, `wasm`, `esp`, `rust`, `python`) |
+|---|---|
+| Each night, or a manual run | `core` starts them. |
+| After a merge (`--satellites-direct`) | Only a change in their own files starts them. |
+
+`core` never starts `npm`. The unit tests of this package need to run only for a change in `bindings/js/`, and the `wasm` lane tests the library in the browser.
+
+`ci_self` starts all the lanes, because a workflow can change how a lane builds.
 
 ## Conservative defaults
 
-Three situations mark every lane true rather than trying to be precise, because a false skip is
-silent and wrong while a false build only costs a few minutes:
+A lane that does not run can hide a defect. Thus three conditions start all the lanes:
 
-- **An empty file list** - a `gh api` hiccup, a range GitHub will not list in full (3,000 files or
-  more), or no `verified` ref yet. Same rule `code` already applies for the same reason.
-- **A path the classifier does not recognise** - a new top-level directory, or an existing one
-  like `assets/`, `examples/` or `overrides/` that has never been given a lane. One
-  unmapped path anywhere in the change is enough; the fallback does not degrade to "build only
-  what matched".
-- **The nightly `schedule` run or a manual `workflow_dispatch`** - passed as `--force-all` from
-  `ci.yml`, bypassing path classification entirely. The nightly run exists to run everything the
-  run after a merge did not. A dispatch is how a branch asks for the legs a pull request does not
-  run (next section). It does not arrive with a file list: `github.event.before` is unset, so it
-  would otherwise classify only its head commit's own diff. `classify_changes.py` also takes
-  `--force-all` for a merge-queue entry, but the queue runs `pr-gate.yml`, not `ci.yml`.
+- **An empty list of files.** The causes are an error of `gh api`, 3,000 or more files, or no `verified` branch.
+- **A path that the script does not know**, such as a new directory at the root, or `assets/`, `examples/` or `overrides/`. One such path is sufficient.
+- **The nightly run or a manual run** (`--force-all`).
 
-A `push` to `main` is classified with `--satellites-direct`, from the files merged since the
-`verified` ref.
-
-The ESP-IDF lane has one more way to light: the trees its component ships. They are the ones
-`tools/packaging/pack_esp_component.py` stages (`STAGED_TREES` and `STAGED_FILES`): `libs/ac3/`,
-`libs/base/`, `cmake/` and the root `CMakeLists.txt`. A change there is what breaks the package
-and the QEMU images, so it does not wait for the nightly run. The AC-4 trees, staged only for
-`--with-ac4`, do wait. `test_classify_changes.py` reads the packer's list, so a tree added to it
-without the lane learning about it fails a test.
+The ESP-IDF lane also runs for the files that its component contains. `tools/packaging/pack_esp_component.py` has the list (`STAGED_TREES` and `STAGED_FILES`). `test_classify_changes.py` reads the same list, so a new directory without a lane fails a test. The AC-4 directories are only for `--with-ac4`, and wait for the nightly run.
 
 ## Scarce hosted legs
 
-GitHub Free runs 20 GitHub-hosted jobs at a time, org-wide, and 5 for macOS. A pull-request push
-used to ask for about 25 with every lane set, and on 2026-09-25 about 400 were queued, some for
-over five hours, holding back every PR's `CI Status`. A pull request now runs the gate: the static
-checks and one hosted Linux GCC job, and Windows MSVC joins in the merge queue and on main.
+GitHub Free runs 20 hosted jobs at the same time for the organisation, and 5 for macOS. On 2026-09-25, about 400 jobs waited, some for more than five hours. Since then, a pull request runs only the gate. These hosted jobs of `ci.yml` run after the merge:
 
-The hosted legs of `ci.yml` run after the merge instead: `macos` (`build-macos`), `rust`
-(`build-rust`, three runners, one of them macOS), `python` (the `wheels` call, five runners, two of
-them macOS), `android`, `wasm` (`build-wasm` and `device-ui`, the device web page), the `linux`
-lane's `linux-appimage`, `npm` and `esp` (the `esp-component` call only; the ESP32 QEMU legs run on
-the self-hosted fleet). The satellite lanes among them run only when a path in their own tree
-changed (for `esp`, or in a tree its component ships), and the nightly run runs them all. `ci.yml` still carries `github.event_name !=
-'pull_request'` conditions on several of them from the time it ran on pull requests; they change
-nothing now.
+| Lane | Jobs |
+|---|---|
+| `macos` | `build-macos` |
+| `rust` | `build-rust`: three runners, and one is macOS |
+| `python` | `wheels`: five runners, and two are macOS |
+| `android`, `wasm`, `npm` | All their jobs |
+| `linux` | `linux-appimage` |
+| `esp` | Only the `esp-component` call. The QEMU jobs use the self-hosted runners. |
 
-**What still guards merges:** the queue runs the gate on the exact merge commit: the static checks,
-Linux GCC with Qt, and Windows MSVC. What the gate cannot see is proven by the run after the
-merge, and `main-health.yml` names the merges in a batch that failed.
+The gate in the queue tests the exact merge commit with Linux GCC, Qt and Windows MSVC. The run after the merge tests the others, and `main-health.yml` names the merges if it fails.
 
-**Running them on a branch before queueing:** `gh workflow run ci.yml --ref <branch>` runs the
-full set, since a dispatch forces every lane on, and `-f legs=` narrows it to named legs. The
-`ci:deep` label on a pull request does the same with tier `all`.
+To run them before the merge, use `gh workflow run ci.yml --ref <branch>`, with `-f legs=` for some legs only. The label `ci:deep` does the same with tier `all`.
 
-Windows on Arm (`windows-msvc-arm64`) used to run on pull requests, because it was one entry in
-`_ci-windows.yml`'s static matrix beside the two x64 legs and a job-level `if` cannot see matrix
-values. Both halves of that are gone: the matrices are in `.github/ci/legs.jsonc`, where this leg
-is nightly-only, and pull requests run the gate, not this matrix.
+Some jobs in `ci.yml` have the condition `github.event_name != 'pull_request'`. It has no effect now.
 
 ## Only the newest main commit runs the hosted jobs
 
-The run after a merge is single-flight: `ci.yml`'s `concurrency` group for a push is `ci-main`,
-with `cancel-in-progress: false`, so one run executes and at most one waits, and the waiting place
-goes to the newest push ([After the merge](ci-agentic.md#after-the-merge)). A burst of merges
-costs one running and one waiting run, and the newest commit's run covers every merge before it.
+One run of `ci.yml` is active on `main`, and one can wait (the concurrency group `ci-main`, with `cancel-in-progress: false`). The newest push takes the place that waits. Thus many merges cost only two runs. See [After the merge](ci-agentic.md#after-the-merge).
 
-**Why:** a push to `main` asked for about 24 GitHub-hosted jobs, and GitHub Free runs 20 at a
-time, org-wide. On 2026-09-25 twenty merges landed within ten minutes, and minutes later 219
-hosted jobs from `main` pushes sat in the queue, nearly all for commits a newer merge had already
-superseded.
+**The disadvantage.** A commit that loses its place has no results from `ci.yml`. The quality series of the hosted legs has no record for it, and it has no coverage and no wheels. The next run includes its changes.
 
-Before `ci.yml` was single-flight, each job on a GitHub-hosted runner shared its own concurrency
-group with the same job in every other `main` run (`appimage-main`, `android-main`, `wasm-main`,
-`device-ui-main`, `rust-main-<os>`, `windows-driver-main`, `coverage-main`, `linux-main-<leg>`,
-`windows-main-<leg>`, `macos-main-<leg>`, and the whole-workflow groups of `wheels.yml`, `npm.yml`
-and `esp-component.yml`), so that a newer merge's job took the single waiting place. Those groups
-are still in `_build.yml`, `_ci-linux.yml`, `_ci-windows.yml`, `_ci-macos.yml`, `_ci-core.yml` and
-the three satellite workflows; with one `ci.yml` run at a time, a hosted job of one run on `main`
-never waits behind the same job of another, so they no longer change what runs. `docs.yml` and
-`osv-scanner.yml` are separate workflows that do not run inside `ci.yml`, and their `main` pushes
-still share one group without `cancel-in-progress`, so only the newest main commit's run waits for
-a runner. Fuzz, Zizmor and Scorecard keep only the newest `main` push's run through their own
-workflow-level groups.
+**`Verify Status`.** `main-health.yml` ignores a run that GitHub stopped before its jobs started. `ci-status` accepts `cancelled` from `build-and-test`, `wheels`, `npm` and `esp-component` if `main` has a newer commit. A real failure still fails it. A core job that did not start gives an empty result, which is a pass.
 
-**The cost:** a commit whose run was the waiting one and was replaced gets no results from `ci.yml`
-at all, so the hosted legs' quality series (macOS, arm64, any hosted fallback) have gaps for it,
-and it has no coverage or wheel results. The newest commit's run includes every merge before it.
+**Other concurrency groups.**
 
-**`Verify Status`:** a run replaced while it waited is cancelled before any job starts, and
-`main-health.yml` ignores it. `ci-status` also accepts `cancelled` from `build-and-test`, `wheels`,
-`npm` and `esp-component` on a push to `main` whose commit `main` has already moved past, found
-with one request for `main`'s tip SHA; that tolerance dates from the per-job groups above, which
-the single-flight `ci-main` group made unnecessary. A real failure still fails it: a job-call with
-a failed leg reads `failure` even when another of its legs was cancelled. Coverage and the core
-validate jobs report through step outputs, which come back empty for a job that never started,
-and `ci-status` reads empty as a pass.
+- The groups of the hosted jobs (`appimage-main`, `android-main` and similar) are still in the workflows, but have no effect now.
+- `docs.yml` and `osv-scanner.yml` are not in `ci.yml`. For each, one run can wait on `main`.
+- Fuzz, Zizmor and Scorecard keep only the run of the newest push.
 
-**Per-commit, though GitHub-hosted:** `Publish quality trend`, the two `persist-*-trend` jobs in
-`_ci-core.yml`, `Publish performance trend` and its arm64 measurements. Each records the commit's
-own trend point, including the self-hosted legs' numbers, and takes one to three minutes. The two
-performance jobs also start only once `Build & Test` finishes.
+**Jobs that record data for each commit.** These are `Publish quality trend`, the two `persist-*-trend` jobs in `_ci-core.yml`, and `Publish performance trend` with its arm64 job. Most of them take one to three minutes.
 
 ## Known simplifications
 
-- `requirements/` is entirely `core`, including `requirements-docs.*` - unlike the `docs_re` in the
-  `changes` job, which excludes that one file from `code`. A docs-tooling lockfile bump fans out
-  further than it needs to; this is the conservative-default trade-off above, applied to a
-  directory rather than left unrecognised.
-- `packaging/conan/` and `packaging/vcpkg-port/` are treated as touching all three desktop
-  platforms, since both package managers support Windows, Linux and macOS. Neither is split further
-  by which platform's recipe actually changed.
-- Editing `.github/workflows/docs.yml` counts as `ci_self` (fans out to everything) even though
-  the `docs_re` in the `changes` job's `code` computation treats that one file as docs-only. The
-  two classifiers answer different questions - `code` is "does this change need the build matrix
-  at all", `ci_self`/lanes is "could this workflow file affect how a lane is built" - and for the
-  latter, any workflow edit is in scope until proven otherwise.
-- `_build.yml`'s `build-footprint` job is gated by `run_esp`, not `run_linux`, even though it runs
-  on a Linux-fleet runner and its own comments describe it as "Leg 5 of check-runners' Linux
-  fan-out". A lane is which *source paths* a job builds, not which runner OS it happens to execute
-  on: `build-footprint` cross-compiles `firmware/baremetal/`'s probe for `arm-none-eabi` under QEMU,
-  the same source tree `build-esp32s3`/`build-esp32c3` build for their own Xtensa/RISC-V targets
-  (all three share "the same probe, same fixtures" per their own comments), and `firmware/baremetal/`
-  is `esp` in the lane table above. Gating it by `run_linux` instead would make an
-  `firmware/baremetal/`-only change skip it - a false skip, exactly what the conservative-default rule
-  above exists to prevent.
+- **`requirements/` is fully in `core`**, also `requirements-docs.*`, which is only for the documentation.
+- **`packaging/conan/` and `packaging/vcpkg-port/` start the three desktop lanes**, because the two package managers support all of them.
+- **`.github/workflows/docs.yml` is in `ci_self`**, but the `code` output counts it as documentation. The two outputs answer different questions. `code` says if the change needs the build matrix. The lanes say if a file can change how a lane builds.
+- **`build-footprint` is in the `esp` lane**, but it runs on a Linux runner. A lane is about the source files, and not the runner. The job compiles `firmware/baremetal/`, like `build-esp32s3` and `build-esp32c3`.
 
 ## The lanes of a project
 
-A project is a row of
-[`tools/checks/projects.json`](https://github.com/iainchesworthlabs/iclforge/blob/main/tools/checks/projects.json),
-and the row says which lanes its own tree lights (`lanes`), so that the lane table above is not
-written twice: the trees of the projects are the table's, and what is left in
-`classify_changes.py` is what is no project's (the notices and packaging of the products, the
-build files, the tools, the golden data) and the refinements inside a project (the Catch2 tests
-among a program's files, Crucible's Windows driver and Linux tray VM, the Python examples). A
-firmware project's `ships` are the libraries its package stages as source: they light its lanes in
-the run after a merge too, and `test_classify_changes.py` reads the packer's list against them. An
-exception's `to_paths` are the files an excused edge reaches: a change to one lights the lanes of
-the project that includes it (a header of the ESP-IDF component that `libs/ac3/tests` includes
-builds core and the three desktop platforms as well as the component's own lane), and
-`check_layering.py` fails an entry that no excused include names any more.
+The row of a project in [`tools/checks/projects.json`](https://github.com/iainchesworthlabs/iclforge/blob/main/tools/checks/projects.json) gives its lanes (`lanes`). `classify_changes.py` has only the paths that are not in a project, and the special cases inside a project. Two other fields also change the lanes:
 
-`check_layering.py` fails a project that names no lane, or a lane the table's own `lanes` list does
-not have. A path that no project holds, and that no table here recognises, is an unknown path: it
-lights every lane.
+| Field | Effect |
+|---|---|
+| `ships` of a firmware project | A change to one of these libraries starts the lanes of the firmware, also after a merge. |
+| `to_paths` of an exception | A change to one of these files also starts the lanes of the project that includes it. |
+
+`check_layering.py` fails if a project has no lane, if a lane does not exist, or if an exception is not necessary.
 
 ## Changing a planner
 
-`python3 tools/ci/compare_planners.py --old <a worktree of the version to compare with>` asks both
-versions everything the workflows ask (the gate's plan with and without the queue's mode, the lanes
-with and without `--satellites-direct`) for every tracked file as a one-file change and for the
-last 150 pull requests merged to the base branch, each as its file list followed to where its
-paths are now. A difference is a superset when the new version runs everything the old one ran and
-more, and narrower when it skips something the old one ran. `--allow-narrower <prefix>` excuses
-the narrower answers for paths the new version knows and the old one did not (the old answer was
-the unknown-path fallback); anything else narrower fails the run, so a change meant to be a pure
-refactoring is shown to be one.
+To compare your version with the old one, run `python3 tools/ci/compare_planners.py --old <a worktree of the old version>`. The script gives the two versions each tracked file, and the last 150 pull requests that merged. It then reports each difference:
+
+| Result | Meaning |
+|---|---|
+| Superset | The new version runs all the old jobs and more. |
+| Narrower | The new version does not run a job that the old one ran. The script fails. |
+
+`--allow-narrower <prefix>` accepts the narrower results for paths that the old version did not know.
 
 ## Where the logic lives
 
-`tools/ci/classify_changes.py` is the single source of truth for the table above - see its own
-header and `tools/ci/test_classify_changes.py` for the worked examples of the fan-out rule and the
-conservative defaults. It is run from `ci.yml`'s `changes` job over the same file list the `code`
-classification reads. After a merge that list is the files changed between the `verified` ref and
-the pushed commit:
+`tools/ci/classify_changes.py` is the source of the table above. `tools/ci/test_classify_changes.py` has examples of the rules, and runs in the static checks of the gate. After a merge, the `changes` job runs this command:
 
 ```bash
 gh api --paginate "repos/$REPO/compare/$verified...$SHA" --jq '.files[].filename' \
   | python3 tools/ci/classify_changes.py --satellites-direct >> "$GITHUB_OUTPUT"
 ```
 
-Its own unit tests run in `_static.yml`'s "Oracle unit tests" step, in the gate, alongside every
-other script under `tools/ci`.
-
 ## build-leg-composite: shared steps, factored out once
 
-Two composite actions were pulled out of the old cross-OS `build` job's step list, so the
-three-way split below (each platform its own file) does not duplicate them:
+Two composite actions have the steps that all the platforms use:
 
-- `.github/actions/build-leg` - the toolchain assert, icl-common-infra's `setup-vcpkg`, Configure,
-  Build and Test steps every matrix leg runs. Called once per leg, unconditionally, from all three
-  of `_ci-windows.yml`/`_ci-linux.yml`/`_ci-macos.yml`, and from the two jobs of `pr-gate.yml`.
-- `.github/actions/gold-reference-gate` - the single canonical
-  `tools/checks/verify_gold_reference.sh` invocation. Still called under the leg's own `if:
-  matrix.gold_reference` at each of the three call sites - the action itself has no notion of the
-  matrix, so whether to call it at all stays the caller's decision, same as `setup-msvc-env`'s
-  `if: matrix.msvc`. `pr-gate.yml` calls it after its own build.
+| Action | Steps | Used by |
+|---|---|---|
+| `.github/actions/build-leg` | The check of the toolchain, `setup-vcpkg`, configure, build and test | All the legs, and the two build jobs of `pr-gate.yml` |
+| `.github/actions/gold-reference-gate` | `tools/checks/verify_gold_reference.sh` | The legs with `matrix.gold_reference`, and `pr-gate.yml` |
 
-Composite action steps run in the calling job's own runner and workspace, not a sandboxed one, so
-this was a pure move: `build/config-<preset>` lands on disk exactly as it did when these were
-inline steps, and every step that still runs after these two - the Crucible checks, the
-linux-gcc-only scalar-tier gold-reference variants, the GUI smoke test - reads it the same way.
+A composite action uses the runner and the workspace of its job. Thus the later steps find `build/config-<preset>` in its usual place.
 
-**Not extracted**, deliberately: the linux-gcc-only mode=reference/float32/fixed-point-decoder/
-float32-encoder gold-reference variants, the Crucible build/coverage checks, the GUI smoke test,
-and every toolchain-install step (Qt, MSVC environment, LLVM, ffmpeg, NSIS). Each of those already
-ran on only one OS (or one single leg), so each platform's own file only ever needed one copy
-regardless of whether it was a composite - extracting them would have been refactoring for its own
-sake, not preventing duplication.
+The steps for only one platform stay in the file of that platform. Examples are the scalar variants of Linux GCC, the Crucible checks, the smoke test of the GUI, and the installation of the tools.
 
 ## The reusable-workflow split
 
-`_build.yml`'s single `build` job (an 11-entry `strategy.matrix` spanning three OSes) became three
-files, each an ordinary `workflow_call` reusable workflow with its own matrix. The matrices are no
-longer written in those files: the legs are listed in `.github/ci/legs.jsonc`, `_build.yml`'s
-`plan-legs` job picks the ones a run needs, and each file takes its list as `inputs.matrix` (see
-[CI for many agents](ci-agentic.md#the-legs)):
-
-| File | Legs | Windows/Linux/macOS-only steps it carries |
+| File | Legs | Its own steps |
 |---|---|---|
-| `.github/workflows/_ci-windows.yml` | windows-msvc, windows-llvm, windows-msvc-arm64 | Install LLVM/ffmpeg/NSIS (Windows), Setup MSVC environment, Install Qt (prebuilt), Crucible translation check + built assert + coverage floor, Assert NSIS installer, Assert Crucible packaged |
-| `.github/workflows/_ci-linux.yml` | linux-gcc, linux-llvm, linux-gcc-arm64, linux-llvm-arm64, linux-llvm-asan-ubsan, linux-llvm-tsan | Bootstrap container, Install Qt6 (Linux GUI)/GCC/LLVM/ffmpeg, the linux-gcc-only scalar-tier gold-reference variants, Codec matrix (sanitizer), conformance vectors, ALSA fallback, the Linux Crucible/PipeWire pass, BUILD_SHARED_LIBS=ON pass, the installed-SDK C consumer |
-| `.github/workflows/_ci-macos.yml` | macos-llvm, macos-llvm-x64 | Install Qt6/LLVM/ffmpeg (macOS), Assert Crucible built (shared with Windows), the universal-merge install-tree uploads |
+| `.github/workflows/_ci-windows.yml` | windows-msvc, windows-llvm, windows-msvc-arm64 | LLVM, ffmpeg, NSIS, the MSVC environment and Qt; the translation, build and coverage checks of Crucible; the checks of the installer and the package |
+| `.github/workflows/_ci-linux.yml` | linux-gcc, linux-llvm, linux-gcc-arm64, linux-llvm-arm64, linux-llvm-asan-ubsan, linux-llvm-tsan | The container, Qt, GCC, LLVM and ffmpeg; the scalar variants, the codec matrix and the conformance vectors; ALSA, Crucible with PipeWire, the shared libraries, and a C program with the installed SDK |
+| `.github/workflows/_ci-macos.yml` | macos-llvm, macos-llvm-x64 | Qt, LLVM and ffmpeg; the check of Crucible; the files for the universal package |
 
-Steps that applied to more than one OS in the original job (`Package`, `Upload package
-artifacts`, `Assert the Crucible was built`, `Assert the CLI man page and completions
-were packaged (Linux/macOS)`, `Install Ninja`) are reproduced verbatim in every file whose OS
-their own `if:` condition already covers, rather than pulled into a third composite - each one is
-already self-contained (branches on `runner.os`/`matrix.preset` internally), so copying it costs a
-few repeated lines, not a second place a future edit could drift out of step with the first.
+`_build.yml` has the jobs that they share: `check-runners`, `toolchain-versions` and `plan-legs`. It gives their outputs to the three calls as inputs.
 
-`_build.yml` itself only orchestrates: `check-runners`, `toolchain-versions` and `plan-legs` stay
-there (a live-runner-availability check, a toolchain-version resolver and the leg planner, all
-used by satellite jobs that the platform files do not have their own copies of), and three
-job-calls - `build-windows`/`build-linux`/`build-macos` - forward those jobs' outputs as plain
-`workflow_call` inputs, since `needs:` cannot reach into another file's job the way it reaches
-between two jobs in the same one.
+Some steps are in more than one file, such as `Package`, `Upload package artifacts` and `Install Ninja`. If you change such a step, change all its copies.
 
-Two conditions that referenced a matrix field no single-OS file's own matrix entries define any
-more had to change, both confirmed by `actionlint` ("property ... is not defined in object type
-..."), neither a behaviour change:
-
-- `Install Ninja`'s `if: ${{ !matrix.container }}` is unconditionally true on Windows and macOS (no
-  entry in either file ever sets `container`) and unconditionally false on Linux inside a container
-  (where `ninja-build` is apt-installed in "Bootstrap container" instead) - so the Windows/macOS
-  copies dropped the `if:` entirely rather than reference a field that no longer exists in scope,
-  and the Linux file never carried this step at all.
-- `matrix.gui`/`matrix.release_package`/`matrix.experimental` referenced in shared steps but never
-  set by any Windows or macOS entry (`gui`, no Windows entry needs the flag - GUI is on by default
-  there; `release_package`, no macOS entry has carried one since the universal `.dmg` job took over macOS packaging; `experimental`, no Linux or
-  macOS entry is experimental today) - the `build-leg` call passes literal `"false"`/`""` for these
-  on the files where they are always unset, and the first macOS leg in `legs.jsonc` declares
-  `release_package: false` explicitly, the same "declare it once so the type exists" pattern
-  `windows-msvc`'s own `experimental: false` uses for the same reason.
+A step cannot use a matrix field that no leg of its file defines, because `actionlint` refuses it. In that case, the call gives a fixed value (`"false"` or `""`), or the first leg defines the field.
 
 ## The fold-satellites phase
 
-`wheels.yml`, `npm.yml` and `esp-component.yml` each used to trigger independently of `ci.yml` -
-their own `pull_request`/`push` events with a `paths:` filter. That made every check they produce
-(`Build wheels`, `Python coverage`, `Build and test`, `Pack and verify`, `ESPHome external
-component`) a **satellite**: it could go red on a genuine Python/npm/ESP regression and block
-nothing, because nothing outside that workflow ever looked at its result. `ci.yml` now calls all
-three directly - `wheels` (gated on the `python` lane), `npm` (the `npm` lane), `esp-component`
-(the `esp` lane) - and all three are in `Verify Status`'s `needs` list, so a red one fails the run
-after a merge and `main-health.yml` reports it.
+`ci.yml` calls `wheels.yml`, `npm.yml` and `esp-component.yml`, and `Verify Status` includes their results. Thus a failure in one of them fails the run after a merge. Each is one entry in `Verify Status`.
 
-**Each workflow's own `push: tags: v*` trigger is untouched** - that is still what fires the
-release-publish path (largely disarmed: `npm.yml`'s and `esp-component.yml`'s `publish` jobs need a
-manual dispatch, see [docs/releasing.md](releasing.md)), and it is independent of `ci.yml`'s call:
-
-- `ci.yml` itself never triggers on a tag push (`on.push.branches: [main]` only), so its
-  lane-gated calls and each workflow's own tag trigger can never both fire for the same event -
-  there is nothing to race or double-run.
-- Removing `pull_request` and `push.branches: [main]` from each workflow's own `on:` (the parts that
-  existed purely for continuous PR/main-push validation, now `ci.yml`'s job) leaves `push: { paths,
-  tags }` with no `branches:` key at all - which restricts the trigger to *only* tag pushes
-  matching `v*`, not "any push, filtered by path," the way it read with `branches: [main]` still
-  present. The `paths`/`tags` combination itself - the part that matters for a real release - is
-  unchanged.
-- None of the three has a `merge_group` trigger: they are `workflow_call`-only for the validation
-  path, running as nested jobs of `ci.yml`, which runs after a merge and not in the queue.
-
-`tools/packaging/` and `examples/python/` were once in no lane's prefixes, so a change confined to
-either hit the conservative "unknown path" fallback - safe, but wider than needed. Both are lane
-prefixes now (`esp` and `python`, see the lane table).
-
-**`wheels`/`npm`/`esp-component` are each ONE entry in `Verify Status`**, not threaded per-sub-job
-the way `_ci-core.yml`'s six are. Unlike coverage/ADM/ABI/FFmpeg-validate -
-independent concerns a reviewer benefits from telling apart at a glance - each of these three
-workflows is one coherent "does this package still build and pass its own tests" concern, the same
-shape `build-and-test` folds `_build.yml`'s dozen-plus jobs into. `needs.wheels.result` answering
-"success" or "failure" is as informative as `needs.build-and-test.result` is for the C++ matrix.
+Each of these workflows also starts on a tag `v*`, to publish a release. `ci.yml` does not start on a tag, so the two never run for the same event. The `publish` jobs of `npm.yml` and `esp-component.yml` need a manual start. See [Releasing](releasing.md).
 
 ## Shared actions from icl-common-infra
 
-The actions that are not specific to this repository (`setup-vcpkg`, `save-vcpkg-cache`,
-`setup-msvc-env`, `setup-emscripten`, `decide-runner`, `report-nightly-failure`,
-`prune-actions-cache`), the Dependabot auto-merge workflow and the CMake modules in `cmake/icl/`
-come from [icl-common-infra](https://github.com/iainchesworthlabs/icl-common-infra). Every `uses:`
-line names one commit, with its tag in the comment, and `cmake/icl/SOURCE` records the same
-commit. The static job fails when they differ. Dependabot leaves these pins alone; to move to a
-new tag, check it out and run:
+[icl-common-infra](https://github.com/iainchesworthlabs/icl-common-infra) has the parts that are not only for this repository:
+
+- The actions `setup-vcpkg`, `save-vcpkg-cache`, `setup-msvc-env`, `setup-emscripten`, `decide-runner`, `report-nightly-failure` and `prune-actions-cache`.
+- The workflow that merges Dependabot pull requests.
+- The CMake modules in `cmake/icl/`.
+
+Each `uses:` line has one commit, with its tag in a comment. `cmake/icl/SOURCE` has the same commit, and the static job fails if they are different. Dependabot does not change these lines. To use a new tag, run these commands:
 
 ```sh
 git clone --branch v0.1.48 https://github.com/iainchesworthlabs/icl-common-infra ../icl-common-infra
 python3 tools/ci/repin.py --infra ../icl-common-infra --version v0.1.48
 ```
 
-Do not edit `cmake/icl/` here. Change icl-common-infra and move the pin.
+Do not edit `cmake/icl/` here. Change icl-common-infra, and then move to its new tag.
 
 ## The vcpkg caches
 
-`setup-vcpkg` restores two caches (the built archives, `~/.cache/vcpkg/archives`,
-and the downloaded sources and tools, `~/.cache/vcpkg/downloads`) and
-`save-vcpkg-cache` is the last step of every job that calls it, with
-`if: always()` and `continue-on-error: true`. `actions/cache`'s own post-job
-save runs only when the job succeeds, so a job that built twenty packages and
-then failed (a flaky `codeload` download, a test, a timeout) used to throw all
-of them away and the next attempt started from nothing.
+`setup-vcpkg` restores two caches: the built packages (`~/.cache/vcpkg/archives`), and the downloads (`~/.cache/vcpkg/downloads`). `save-vcpkg-cache` is the last step of each job (`if: always()`, `continue-on-error: true`). Thus a job that fails still saves the packages that it built.
 
-- **The key ends in a hash of the directory's contents**, not of the manifest:
-  `vcpkg-<os>-<arch>-<vcpkg pin>-<hash(vcpkg.json)>-<lineage>-<hash of the file
-  listing>`. A save under the same key as an existing entry is impossible, so
-  the earlier scheme (one exact key per manifest, saved by whichever job got
-  there first) let a job that had built a smaller set lock it in for everyone;
-  a content-addressed key cannot lock anything in, and a job that adds a package
-  saves a new, larger entry.
-- **A restore takes the newest entry of its own lineage**, then of any lineage
-  of the same manifest, vcpkg pin, and OS and arch. The lineage is the
-  `cache-key-suffix` (`adm`, `hearth`, ...) or `core`: jobs whose install sets
-  differ keep their own, because two concurrent jobs sharing one would each
-  restore the other's newest entry and rebuild their own extras every run.
-- **Only `main` saves.** A push, scheduled or manual run on `main` writes the caches; a pull
-  request, a merge-queue entry and a tag only restore. An entry is readable from its own ref and
-  from `main`'s, so one saved anywhere else spends quota that almost nothing can use.
-- **Nothing is saved** when no archive was added since the restore, or when an
-  identical key is already readable from the ref (an exact-key lookup that
-  downloads nothing).
-- Archives are never garbage-collected (vcpkg has no notion of "no longer
-  used"), so a lineage only grows until the pin or the manifest changes and
-  starts a new one; `cache-hygiene.yml` removes the superseded generations and
-  can purge a family.
+- **The key ends with a hash of the files in the directory**: `vcpkg-<os>-<arch>-<vcpkg pin>-<hash(vcpkg.json)>-<lineage>-<hash of the file listing>`. A job that adds a package saves a new entry.
+- **A restore uses the newest entry of its lineage**, and then of a different lineage with the same manifest. The lineage is the `cache-key-suffix` (such as `adm` or `hearth`), or `core`. Jobs with different packages have different lineages.
+- **Only `main` saves.** A different branch can only restore, because other branches cannot read its entries.
+- **Nothing is saved** if there is no new package, or if the same key exists.
+- A lineage only grows, until the vcpkg version or the manifest changes. `cache-hygiene.yml` removes the old entries.
 
 ## Analysis and scanner workflows
 
-CodeQL (`codeql.yml`), MSVC Code Analysis (PREfast, `msvc-analysis.yml`), clang-tidy
-(`static-analysis.yml`) and SonarCloud (`sonarcloud.yml`) run on a schedule against `main` only,
-never on a pull request or in the merge queue. The deeper fuzz sweep is `fuzz.yml`'s nightly job
-(the same workflow also runs `Fuzz Regress` on pull requests and pushes, and `Fuzz Short` and
-`Fuzz Differential` on pushes). `interop.yml` runs nightly and on a pull request that touches the
-decoder or its comparison scripts. `osv-scanner.yml` and `zizmor.yml` run on pull requests and
-pushes to `main` and weekly, and `scorecard.yml` on pushes to `main` and weekly; the repository
-variable `PAUSE_NONESSENTIAL_CI` pauses the pull-request runs of OSV-Scanner, Zizmor and Fuzz
-Regress ([Settings](ci-agentic.md#settings)). See
-[Self-hosted CI runners](ci-self-hosted-runners.md#nightly-analysis-window) for the cron table, the
-fleet-sharing arrangement with `aqualink-automate`, and why each engine is nightly rather than
-per-PR (`.github/branch-protection.md`'s "Nightly analysis and other visible-only scanners" section
-has the required-check history behind that choice). None of them reads a `classify_changes.py` lane
-and none is gated by one: a nightly run's whole point is evaluating `main` as it stands, not a
-diff, so "skip this scanner because the pushed commit didn't touch a relevant lane" is not a
-question that applies to them the way it does to a change's own checks.
+These workflows do not use the lanes, because they examine all of `main`:
 
-There is no umbrella workflow that dispatches every scheduled workflow at once. Each has its own
-`workflow_dispatch:` trigger (`gh workflow run codeql.yml`, `... msvc-analysis.yml`, and so on, or
-the "Run workflow" button on its Actions page); `ci.yml`'s nightly run is dispatched the same
-way. An umbrella would only save running nine dispatches instead of one, and would mean
-maintaining a list of security-sensitive workflows in a further file.
+| Workflow | When |
+|---|---|
+| `codeql.yml`, `msvc-analysis.yml`, `static-analysis.yml`, `sonarcloud.yml` | Each night on `main` |
+| `fuzz.yml` | `Fuzz Regress` on pull requests and pushes, `Fuzz Short` and `Fuzz Differential` on pushes, and a long run each night |
+| `interop.yml` | Each night, and on a pull request that changes the decoder or its comparison scripts |
+| `osv-scanner.yml`, `zizmor.yml` | On pull requests and pushes to `main`, and each week |
+| `scorecard.yml` | On pushes to `main`, and each week |
+
+The variable `PAUSE_NONESSENTIAL_CI` stops the pull-request runs of OSV-Scanner, Zizmor and Fuzz Regress ([Settings](ci-agentic.md#settings)). [Self-hosted CI runners](ci-self-hosted-runners.md#nightly-analysis-window) has the times. `.github/branch-protection.md` says why these checks are not mandatory.
+
+There is no workflow that starts all of them. Start each one with `gh workflow run codeql.yml` (and similar), or with "Run workflow" on its Actions page.
 
 ## Cache hygiene
 
-The repository's Actions cache quota is 10 GB, and GitHub evicts the least
-recently used entries once it is exceeded, with no regard for which of them took
-an hour to build. A cache entry is readable only from its own ref, a pull
-request's base and the default branch, so an entry whose ref is gone can never
-be restored. `cache-hygiene.yml` runs icl-common-infra's `prune-actions-cache` action when a
-pull request closes and after each post-merge `CI` or `PR Gate` run on `main`,
-and removes:
+The repository has 10 GB for its Actions caches. If they use more, GitHub removes the entries with the oldest use, also if they took an hour to build. `cache-hygiene.yml` runs `prune-actions-cache` of icl-common-infra when a pull request closes, and after each `CI` or `PR Gate` run on `main`. It removes these entries:
 
-- entries of a closed pull request, a deleted branch, or a merge-queue entry
-  that has landed (a queue ref saves its own Qt install, 450-530 MB, that
-  nothing but that entry can read);
-- superseded generations: per ref and cache version, the newest of each
-  family (`ccache-<job>-<os>-<arch>-<sha>`, `vcpkg[-downloads]-<os>-<arch>-<pin>-<manifest>[-<suffix>]`,
-  the Qt installs) is kept and older ones go, unless something read them in the
-  last 20 minutes.
+- The entries of a closed pull request, a deleted branch or a completed queue entry. No other run can read them.
+- The old generations. For each branch and version, it keeps the newest entry of each family, and an entry that a job read in the last 20 minutes.
 
-On 2026-10-13 that was 10 of 31 entries and 5.1 of 11.2 GB, mostly the previous
-commit's two ccache entries (1.1 and 1.9 GB). A manual dispatch is a dry run
-unless `dry_run` is unticked, and `purge` takes a key prefix to reset one cache
-(for example `vcpkg-Windows-`); the next run on it builds from cold. The rules
-are in `scripts/prune_actions_cache.sh` of icl-common-infra.
+On 2026-10-13, this removed 10 of 31 entries, and 5.1 of 11.2 GB. A manual run only reports, unless you clear `dry_run`. `purge` removes all the entries with a prefix, such as `vcpkg-Windows-`, and the next run then builds everything again. The rules are in `scripts/prune_actions_cache.sh` of icl-common-infra.
