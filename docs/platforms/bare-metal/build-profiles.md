@@ -111,9 +111,9 @@ The guard compares the sequence also. A build with the correct files in a differ
 | `sdkconfig.s3-fast` | S3 | QIO flash, 64-byte lines in the data cache, and code and constants in PSRAM |
 | `sdkconfig.s3-dcache` | S3 | A 64 KB data cache |
 | `sdkconfig.ac4` | S3 and P4 | The AC-4 decoder, the two decode stacks at 40,960 bytes, and the channel stages of a frame on the two cores |
-| `sdkconfig.truehd` | S3 and P4 | The TrueHD decoder, and a Sendspin decode stack of 73,728 bytes |
+| `sdkconfig.truehd` | S3 and P4 | The TrueHD decoder, a Sendspin decode stack of 73,728 bytes, and a Sendspin ring of 1,048,576 bytes |
 | `sdkconfig.c6` | C6 | The target, 160 MHz, QIO flash, 4 MB of flash with `partitions_c6.csv`, and no fixed core |
-| `sdkconfig.sendspin-c6` | C6 | A player for a part with no PSRAM: a 49,152-byte Sendspin ring, 4,864-byte chunks and a 24,576-byte Sendspin decode stack. It has a maximum of two coded channels, and 16-bit I2S slots. It has no lyrics and no delay lines. It also sets the floor for an HTTP play, Opus, and the Wi-Fi code out of IRAM. It has no object reconstruction, so an Atmos stream plays as its bed |
+| `sdkconfig.sendspin-c6` | C6 | A player for a part with no PSRAM: a 65,536-byte Sendspin ring, 4,864-byte chunks and a 24,576-byte Sendspin decode stack. It has a maximum of two coded channels, and 16-bit I2S slots. It has no lyrics and no delay lines. It also sets the floor for an HTTP play, Opus, and the Wi-Fi code out of IRAM. It has no object reconstruction, so an Atmos stream plays as its bed |
 | `sdkconfig.flash16mb` | `c6-16mb` | 16 MB of flash with `partitions.csv` |
 | `sdkconfig.p4` | P4 | The target, chip revisions v1.x, 360 MHz, QIO flash, the wide I2S sink and its pins. It also puts code and the Wi-Fi buffers in PSRAM, and keeps the low-power SRAM out of the heap |
 | `sdkconfig.p4-rev3` | `p4-rev3` | Chip revisions v3.01 to v3.99, 400 MHz, and the Warn log level of the bootloader, so that the bootloader fits |
@@ -152,9 +152,9 @@ These are the most important memory keys (names after `ICLFORGE_EXAMPLE_`):
 |---|---|---|---|---|
 | `DECODE_STACK_BYTES` | 40960 | 32768 | 40960 | 40960 |
 | `DECODE_STACK_IN_PSRAM` | 1 | 0 | 0 | 1 |
-| `SENDSPIN_DECODE_STACK_BYTES` | 40960 | 24576 | 40960 | 40960 |
+| `SENDSPIN_DECODE_STACK_BYTES` | 73728 | 24576 | 73728 | 73728 |
 | `SENDSPIN_DECODE_STACK_IN_PSRAM` | 1 | 0 | 0 | 0 |
-| `SENDSPIN_RING_BYTES` | 262144 | 49152 | 262144 | 262144 |
+| `SENDSPIN_RING_BYTES` | 1048576 | 65536 | 1048576 | 1048576 |
 | `PLAY_MIN_FREE_BYTES` | 0 | 160796 | 0 | 0 |
 
 Two values have a special meaning:
