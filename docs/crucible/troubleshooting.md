@@ -1,224 +1,218 @@
 # Troubleshooting
 
-Ordered by what people actually hit, which is mostly the two devices in
+The most frequent problems are first. Most of them are about the two devices in
 [the signal path](signal-path.md).
 
 ## I hear everything twice
 
-Applications are still playing to a device you can hear, so you get the direct mix *and*
-Crucible's.
+The applications play to a device that you can hear. Thus you hear their direct sound *and* the mix from
+Crucible.
 
-Station 1 of the path needs to be a silent device. The header pill says
-`⚠ APPS HEARD DIRECT → …` while it is not, and the Room rail offers the one button that fixes it.
+Station 1 of the path must be a silent device. If it is not, the header shows `⚠ APPS HEARD DIRECT → …`. To
+correct this, use the button in the right rail of the Room page.
 
-If there is no silent device to send them to:
+If there is no silent device:
 
-- **Windows** — the driver is not installed, or will not load. See
-  [Install](install.md#the-silent-device); the Settings page reports whether this machine can
-  load a test-signed driver at all.
-- **Linux** — Crucible creates its own node, so this usually means the node was refused. Check a
-  session is running (`wpctl status`) and look for "Crucible (silent)" in the sink list.
+- **Windows:** the driver is not installed, or Windows does not load it. See
+  [Install](install.md#the-silent-device). The Settings page shows if this computer can load a test-signed
+  driver.
+- **Linux:** Crucible makes its own node, so PipeWire possibly refused it. Run `wpctl status` to make sure
+  that a session runs. Then look for "Crucible (silent)" in the list of sinks.
 
 ## I hear nothing at all
 
-Work down the three stations.
+Examine the three stations in this order:
 
-1. **Is the engine running?** There is a Start/Stop beside its state.
-2. **Is station 3 an endpoint you can actually hear?** With several endpoints, Crucible picks one
-   automatically. Use "Hear it here" on the row you want, or "Automatic" to hand the choice back.
-3. **Did it refuse to take the endpoint?** Taking an output exclusively fails while other
-   applications are still rendering to it. Make sure applications have moved to the silent device
-   first — that ordering is [the one rule](signal-path.md#the-one-rule-that-is-not-obvious) worth
-   remembering.
-   If the output device was unplugged or lost and came back, **Re-probe** on the Signal path page
-   makes Crucible find the dead output and restart it; a device change does the same by itself.
-4. **Is the receiver on the right input?** Crucible cannot tell a receiver on the wrong input from
-   one that is not listening.
+1. **Look at the condition of the engine.** The Start/Stop button is adjacent to it.
+2. **Make sure that station 3 is an endpoint that you can hear.** If there is more than one endpoint, Crucible
+   selects one. To select a different one, click "Hear it here" on its row. To let Crucible select again, click
+   "Automatic".
+3. **Find out if Crucible could not open the endpoint.** Crucible cannot open an output exclusively while other
+   applications play to it. Send the applications to the silent device first. See
+   [the one rule](signal-path.md#the-one-rule-that-is-not-obvious).
+4. **Click Re-probe on the Signal path page** if you disconnected the output device and connected it again.
+   Crucible then finds the output and starts it again. It also does this automatically when a device changes.
+5. **Make sure that the receiver is on the correct input.** Crucible cannot find this problem.
 
 ## Placements pan, but height does nothing
 
-You have no signing key, so objects are off and Crucible is streaming plain 5.1. Your placements
-pan within the bed; there is nothing to carry height.
+There is no signing key, so there are no objects, and Crucible sends 5.1. Your positions pan in the bed, but the
+bed cannot carry height.
 
-This is deliberate. A decoder that validates the object container's tag can refuse an unsigned
-container outright instead of falling back to the bed, so Crucible sends no object metadata rather
-than something such a decoder could reject. The one Atmos receiver tried played the bed
-([Raspberry Pi passthrough](../platforms/raspberry-pi.md#live-hdmi-passthrough-to-a-real-receiver)).
-The Room page says so where the placing happens, and the elevation view is dimmed and captioned.
+Some decoders refuse an unsigned object container and do not play the bed. Thus Crucible sends no object
+metadata when there is no key. We tried one Atmos receiver, and it played the bed
+([Raspberry Pi passthrough](../platforms/raspberry-pi.md#live-hdmi-passthrough-to-a-real-receiver)). The Room
+page tells you about this condition and dims the elevation view.
 
-Load a key ([Install](install.md#a-signing-key-on-any-platform)) and the mode line changes from
-DD+ 5.1 to Atmos.
+[Load a key](install.md#a-signing-key-on-any-platform). The mode line then changes from DD+ 5.1 to Atmos.
 
 ## An application is not in the list
 
-- **On Linux, it is not playing.** This is the usual answer there, not a fault: PipeWire has no
-  session, only a stream, so an application making no sound has nothing in the graph for Crucible
-  to find. Windows differs — it keeps a session open for as long as the output device is held, so
-  a paused player stays in the list, greyed out. Press play and the Linux entry appears within
-  half a second; once placed, it stays in the room while the process lives, silence and all —
-  that's the point of placing it. The Room page says which rule your build follows.
-- **On Windows, it is not playing.** Crucible lists every running application with a window, but
-  only ones with an audio session are tapped. A silent one shows greyed and reads "no audio".
-- **It is a background process.** Anything without a visible window is hidden unless the Behaviour
-  setting shows it. It is still in the bed either way. Windows only: there is no way to ask which
-  processes own a window under Wayland, so the Linux build has nothing to hide.
-- **On Linux, it plays through something Crucible cannot attribute.** The process behind a stream
-  comes from PipeWire's Client object; a stream the daemon cannot attribute to a process is
-  skipped, because there is nothing to tap.
+- **On Linux, it does not play.** This is usually the reason, and it is not a fault. PipeWire has only streams,
+  so Crucible cannot find an application that makes no sound. Start the playback, and the application appears in
+  half a second. After you place it, it stays in the room while its process runs.
+- **On Windows, it does not play.** Crucible lists each application that has a window, but it can tap only those
+  with an audio session. An application without a session is grey and shows "no audio". A player that you pause
+  keeps its session, so it stays in the list.
+- **It is a background process.** Crucible hides a process that has no window, unless you change the setting in
+  Behaviour. The process is in the bed in the two conditions. This applies only to Windows. With Wayland, there is
+  no way to find out which processes have a window, so the Linux build hides nothing.
+- **On Linux, Crucible cannot identify its process.** The process of a stream comes from the Client object of
+  PipeWire. If PipeWire does not know the process, Crucible ignores the stream.
+
+The Room page shows the rule for your build.
 
 ## A placed application snapped back to the bed
 
-It went full-screen. The full-screen application in front is always the bed — a full-screen game
-rendering 7.1 *is* the bed — and the icon shows a lock to say why.
+It is in full-screen mode. The full-screen application in front is always the bed, because the 7.1 output of a
+full-screen game *is* the bed. The icon shows a lock.
 
-On Linux the rule is on under X11, where Crucible reads the active window's `_NET_WM_STATE` and
-`_NET_WM_PID`, and off under Wayland, because no Wayland client can ask which window is
-full-screen. The Room page's note says which applies; a build configured without libxcb says so
-there too.
+On Linux with X11, the rule is on: Crucible reads `_NET_WM_STATE` and `_NET_WM_PID` of the active window. With
+Wayland, the rule is off, because no application can find out which window is full-screen. It is also off in a
+build without libxcb. The note on the Room page shows which condition applies.
 
 ## The two dots for one application will not move apart
 
-That application is **split** — a stereo application as two objects, one per channel. Each dot is
-its own marker and drags where you put it; the pair's centre moves both. "Standard stereo" puts
-them back.
+That application is **split**: a stereo application as two objects, one for each channel. You can drag each dot
+separately. The centre of the pair moves the two dots. "Standard stereo" puts them back.
 
-Split costs a second object slot. With ten slots for placed applications, Crucible refuses a split
-that would exceed the budget and says so rather than silently dropping one.
+A split uses a second object slot. There are ten slots for the applications that you place. If there are not
+sufficient slots, Crucible refuses the split and tells you.
 
 ## Sound is behind the picture
 
-The normal chain is estimated at roughly 150–200 ms behind the picture once a receiver has
-decoded it, which is a visible lip-sync error on video. That is an estimate: no end-to-end
-measurement has been made.
+We estimate that the sound is 150 to 200 ms behind the picture after a receiver decodes it. You
+can see this error on video. This is an estimate, because there is no measurement of the full chain.
 
-**Low-latency mode** trades bitrate and headroom for a one-block frame. It needs roughly
-1.5 Mb/s or more — below that the object metadata no longer fits in a single block and the encoder
-refuses.
+**Low-latency mode** uses a frame of one block, with a higher bitrate and less headroom. It needs 1.5 Mb/s
+or more. At a lower bitrate, the object metadata does not fit in one block, and the encoder refuses it.
 
-The pinned **TrueHD 5.1** mode has no low-latency form. Its encoder waits for 128 access units
-(about 107 ms) before it sends the first burst, then sends 20 ms bursts, so it adds at least that
-much to the E-AC-3 figures above. That is arithmetic from the encoder's interval, not a
-measurement.
+The pinned **TrueHD 5.1** mode has no low-latency form. Its encoder waits for 128 access units (107 ms). Crucible then collects a minimum of 150 ms of audio before it sends the first burst. See
+[What the TrueHD mode costs](signal-path.md#what-the-truehd-mode-costs).
 
 ## Linux: it configured against ALSA and refused to build
 
-Working as intended. Crucible cannot use the ALSA backend at all — no per-application tap — and
-ALSA wins whenever both sets of headers are present. Reconfigure:
+This is correct. Crucible cannot use ALSA, because ALSA has no tap for each application. If the headers of ALSA
+and PipeWire are both present, the build selects ALSA. Configure again with this command:
 
 ```bash
 cmake --preset config-linux-gcc -B build/crucible -DICLFORGE_BUILD_CRUCIBLE=ON -DICLFORGE_WITH_ALSA=OFF -DICLFORGE_WITH_PIPEWIRE=ON
 ```
 
-Note what that trades: ALSA's `iec958` passthrough was the first path confirmed against a real
-receiver, and PipeWire's has since been read off a receiver on one machine
-([Install](install.md#what-you-get-and-what-you-do-not)). See
-[the plan](design/promotion.md#alsa-or-pipewire).
+The `iec958` passthrough of ALSA was the first path that we tested with a real receiver. The PipeWire
+passthrough also has a test with a receiver, on one computer
+([Install](install.md#what-you-get-and-what-you-do-not)). See [the plan](design/promotion.md#alsa-or-pipewire).
 
 ## Linux: the receiver is plugged in and on, but there is no HDMI sink
 
-The kernel sees it and PipeWire does not. `wpctl status` lists only the headphone jack; the
-HDMI card shows profiles `off` and `pro-audio` and switching to either creates nothing; and
-`journalctl --user -u wireplumber` has a line like *"Failed to create alsa_output…hdmi…:
-Object activation aborted: PipeWire proxy destroyed"*.
+The kernel finds the receiver, but PipeWire does not. You see these signs:
 
-That is WirePlumber's hot-plug handling failing after a long uptime, and it was the first
-thing the Raspberry Pi did when its receiver came on after three weeks. Restart the user
-services:
+- `wpctl status` lists only the headphone output.
+- The HDMI card has the profiles `off` and `pro-audio`, and neither of them makes a sink.
+- `journalctl --user -u wireplumber` has a line such as *"Failed to create alsa_output…hdmi…: Object activation
+  aborted: PipeWire proxy destroyed"*.
+
+This is a failure of WirePlumber when you connect a device after a long time. It occurred on our Raspberry Pi
+after three weeks. Restart the user services:
 
 ```bash
 systemctl --user restart pipewire pipewire-pulse wireplumber
 ```
 
-The proper `hdmi-stereo` profile then appears, with `iec958.codecs` on the sink read from
-the receiver's own EDID — for an Atmos receiver, `[PCM, DTS, AC3, EAC3, TrueHD, DTS-HD]`.
-Nothing needs configuring by hand on a receiver that advertises its codecs; the earlier
-belief that a `iec958Codecs` rule had to be written for WirePlumber turned out not to apply
-to one that does.
+The `hdmi-stereo` profile then appears. The sink has the `iec958.codecs` property, which WirePlumber reads from
+the EDID of the receiver. For an Atmos receiver, it is `[PCM, DTS, AC3, EAC3, TrueHD, DTS-HD]`. If the receiver
+gives its codecs, you do not have to write an `iec958Codecs` rule.
 
-That list naming TrueHD is what lets Crucible offer the pinned TrueHD 5.1 mode on that sink; on
-Windows the endpoint has to accept the MAT format in exclusive mode, which is the driver's answer
-and not a list. On macOS an endpoint never reads as taking TrueHD, and a pin on that mode falls
-back with the reason line saying so. No path has been played into a receiver yet.
+If this list contains TrueHD, you can pin the TrueHD 5.1 mode on that sink. On Windows, the driver must accept the
+MAT format in exclusive mode. On macOS, the endpoint must have an eight-channel, 16-bit PCM format at the
+necessary rate. If you pin the mode and no endpoint accepts it, Crucible selects a different mode and shows the
+reason. There is no recorded playback of this mode on a receiver.
 
 ## Linux: an endpoint that cannot carry a bitstream is offered one
 
-It should not be. Crucible offers AC-3 or E-AC-3 on a sink only when that sink's
-`iec958.codecs` lists the codec — WirePlumber's judgement from the display's EDID — and never
-on the strength of a connect alone, because PipeWire's adapter will accept an IEC 958 stream
-on an analogue jack and render the bursts as noise. If you see a bitstream mode on a
-headphone jack, that gate has been bypassed; report it.
+This is a fault. Crucible must show AC-3 or E-AC-3 only for a sink that has the codec in its `iec958.codecs`
+property. A successful connection is not sufficient, because PipeWire accepts an IEC 958 stream on an analogue
+output and plays it as noise. If you see a bitstream mode on a headphone output, report it.
 
 ## There is no tray icon
 
-Crucible publishes one wherever the desktop has somewhere to put it, on both platforms. If none
-appears, your session has no StatusNotifier host — no panel that shows tray icons — and Crucible
-says so: the "Keep running in the tray when the window is closed" setting is greyed out with that
-sentence beside it, and closing the window quits rather than hiding it somewhere you could not
-get it back from.
+Crucible shows a tray icon if the desktop has a StatusNotifier host, which is a panel for tray icons. If there
+is no host, the setting "Keep running in the tray when the window is closed" is grey. A note tells you why.
+Crucible then quits when you close the window.
 
-Most Linux panels are hosts; some minimal window managers are not. `busctl --user list | grep
-StatusNotifier` says whether anything on your session owns the name.
+Most Linux panels are hosts, but some small window managers are not. To find out, run `busctl --user list | grep
+StatusNotifier`.
 
-The tray menu is flat because a menu nested inside a tray icon's menu crashed the window on
-Linux: that is a Qt bug, in which the nested menu is handed the wrong kind of handle.
-[The promotion record](design/promotion.md) has the whole finding.
+The tray menu has no submenus. On Linux, a Qt bug stops the window if there is a menu in the tray menu.
+[The promotion record](design/promotion.md) gives the details.
 
 ## Saving a diagnostics file
 
-Settings, block 07 (DIAGNOSTICS), "Save diagnostics…" writes a plain-text file for a bug
-report. The dialog suggests `crucible-diagnostics-<date>-<time>.txt` in your Documents folder,
-and once the file is written the page says where it went.
+In Settings, block 07 (DIAGNOSTICS), click **Save diagnostics…** to write a text file for a bug report. The
+dialog suggests `crucible-diagnostics-<date>-<time>.txt` in your Documents folder. The page then shows where the
+file is.
 
-The file holds, in this order: the version and build; the platform (OS, kernel, CPU, Qt, the
-audio backend's capabilities, and whether the full-screen rule can work here); how the signing
-key was obtained, without saying where it is; the engine's counters, including the catch-ups,
-tap backlog and sink queue that the window does not show; the endpoints the last probe found
-and what each accepts; the applications the engine lists, by name and description; the two
-devices of [the signal path](signal-path.md) and the last silent-device action; this
-application's settings; and the last 512 messages the application and its engine left, oldest
-first, stamped in seconds since the log began.
+The file contains, in this order:
 
-It withholds the signing key, the path to the key file (whether chosen in Settings or given
-through `ICLFORGE_SIGNING_KEY_FILE`), the value of `ICLFORGE_SIGNING_KEY`, the value of every
-other environment variable, and the executable paths of the applications listed. The report is
-composed from named fields, and none of them is the key or its path; the settings section is a
-fixed list of keys, with anything under `signing/` written as `<withheld>`; and the finished text
-is scrubbed of every spelling of the key path and of the inline key value, in case one arrived
-through a message. Two tests hold that rule, one over the renderer and one over the window.
+- the version and the build
+- the platform: the operating system, kernel, CPU, Qt, the functions of the audio backend, and if the full-screen
+  rule can operate
+- how Crucible got the signing key, but not where it is
+- the counters of the engine, and some that the window does not show: the catch-ups, the tap backlog and the sink
+  queue
+- the endpoints that the last probe found, and what each one accepts
+- the name and the description of each application in the list
+- the two devices of [the signal path](signal-path.md), and the last action on the silent device
+- the settings of Crucible
+- the last 512 messages of the application and the engine, with the oldest first. The times are in seconds from
+  the start of the log.
 
-It does name your audio devices and their ids, the applications that are running, the OS
-version, and on Windows the folder the driver package lives in. Read it before attaching it to
-an issue.
+The file does not contain:
 
-Two limits. Only the last 512 messages are kept, so save the file soon after the fault. The
-scrub matches the key path wherever it occurs, so a key file at a very short path withholds
-that prefix everywhere it appears, which costs some of the report's usefulness and none of its
-safety. The audio daemon's own output (PipeWire's log on Linux) is a separate thing and is not
-captured here.
+- the signing key
+- the path of the key file, from Settings or from `ICLFORGE_SIGNING_KEY_FILE`
+- the value of `ICLFORGE_SIGNING_KEY` or of any other environment variable
+- the paths of the programs in the list.
+
+Crucible makes the report from a fixed list of fields, and the key and its path are not in that list. It writes
+the settings below `signing/` as `<withheld>`. Then it removes each form of the key path and of the key from the
+full text, because a message could contain one. Two tests examine this rule.
+
+The file does contain the names and IDs of your audio devices, the applications that run, and the version of the
+operating system. On Windows it also contains the folder of the driver package. Read the file before you attach
+it to an issue.
+
+The file has these limits:
+
+- It has only the last 512 messages. Save the file immediately after the fault.
+- If the key path is very short, Crucible removes that text in all the places where it occurs. The report is then
+  less useful, but it is safe.
+- It does not contain the output of the audio service, for example the PipeWire log on Linux.
 
 ## Linux: an application shows a monogram
 
-Crucible found no icon for it. It looks in three places, in order: the icon name the
-application set on its own PipeWire client, the `.desktop` entry that matches it, and the icon
-theme under the binary's own name.
+Crucible found no icon for the application. It looks in this order:
 
-- `pw-dump | grep -E '"application\.(name|icon-name|process\.binary)"'` shows what the
-  application told PipeWire. `application.icon-name` is a theme icon name; most applications set
-  only `application.name` and `application.process.binary`.
-- The `.desktop` match is by application id (a Flatpak's), then `TryExec`, `Exec`,
-  `StartupWMClass` against the name or the binary, then `Name`. An application started through
-  a wrapper script has a binary its entry does not name, and matches only through
-  `StartupWMClass` or `Name`.
-- An icon that exists only as SVG needs Qt SVG (`libqt6svg6`); without it the monogram stays.
-- A script, an interpreter or a command-line player (`python3`, `sh`, `aplay`) has no icon of
-  its own, and the monogram is the right picture for it.
+1. the icon name that the application gave to PipeWire
+2. the `.desktop` file that agrees with the application
+3. the icon theme, with the name of the program.
 
-`QT_LOGGING_RULES="crucible.icons.debug=true" crucible` prints the theme Crucible found
-and which of the three answered for each application.
+These facts can help you to find the cause:
+
+- `pw-dump | grep -E '"application\.(name|icon-name|process\.binary)"'` shows what the application gave to
+  PipeWire. `application.icon-name` is the name of a theme icon. Most applications give only `application.name`
+  and `application.process.binary`.
+- Crucible compares the `.desktop` file by application ID (Flatpak), then `TryExec`, `Exec`, `StartupWMClass` and
+  `Name`. If a script starts the application, only `StartupWMClass` or `Name` can agree.
+- An icon that is only SVG needs Qt SVG (`libqt6svg6`).
+- A script, an interpreter or a command-line player (`python3`, `sh`, `aplay`) has no icon. The letter is correct
+  for it.
+
+To show the theme, and which of the three steps gave each icon, run
+`QT_LOGGING_RULES="crucible.icons.debug=true" crucible`.
 
 ## Getting more out of it
 
-The console runner's `status` line reports the frame's own time beside the loop's cadence,
-underruns, tap backlog and sink depth. The window shows the same. A build with
-`ICLFORGE_ENABLE_TRACY=ON` carries Tracy zones on every stage of the frame loop if you need to
-know where the time actually goes.
+The `status` line of the console runner gives the time of the frame and the interval of the loop. It also gives
+the underruns, the tap backlog and the sink depth. The window shows the same data. To see the time of each stage of the frame loop,
+use a build with `ICLFORGE_ENABLE_TRACY=ON`.

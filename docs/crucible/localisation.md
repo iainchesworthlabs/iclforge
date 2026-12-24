@@ -1,23 +1,21 @@
 # Languages
 
-Crucible's window ships in seven languages: English, plus French, German, Spanish, Arabic, Hebrew
-and Yiddish. This page is what the chooser offers, how a language is picked at launch, what
-changes in the window when the language reads right to left, the glossary the translations are
-held to, and how the catalogues are regenerated and gated.
+The window of Crucible has seven languages: English, French, German, Spanish, Arabic, Hebrew and Yiddish. This page
+is for translators and developers. It explains how Crucible selects the language, the right-to-left layout, the
+glossary, and how to update and test the translation catalogues.
 
-The pipeline itself — `LanguageManager`, the `.ts` and `.qm` files, the shared canonical language
-set — belongs to [forge-gui's localisation page](../forge/gui/localisation.md); Crucible reuses it rather
-than carrying a second copy. What is below is Crucible's own half.
+Forge and Crucible share the software for the translations: `LanguageManager`, the `.ts` and `.qm` files, and the list
+of languages. [The localisation page of Forge](../forge/gui/localisation.md) explains it. This page has only the parts
+that are special to Crucible.
 
 ## What the chooser offers
 
-**Settings → Appearance → Language** lists System first, then the seven languages by their own
-names. Choosing one applies it immediately: nothing restarts, and every string in the window is
-re-read from the catalogue.
+**Settings > Appearance > Language** lists System, and then the seven languages with their own names. A change
+applies immediately, without a restart.
 
 | Code | Language | Catalogue |
 | --- | --- | --- |
-| `en` | English | none — the `qsTr()` source text |
+| `en` | English | none. The `qsTr()` text is the source |
 | `fr` | Français | `apps/crucible/ui/assets/translations/crucible_fr.ts` |
 | `de` | Deutsch | `crucible_de.ts` |
 | `es` | Español | `crucible_es.ts` |
@@ -27,14 +25,12 @@ re-read from the catalogue.
 
 ## How the language is chosen at launch
 
-Three sources, in this order; the first that names a language the app ships wins.
+Crucible looks at three sources, in this order. It uses the first one that gives a language of the window.
 
-1. `ICLFORGE_GUI_LOCALE` in the environment. Nothing is written to the settings store when it is used,
-   so a run under it leaves the person's own choice alone. `crucible --language <code>` sets
-   it for that run: it is how a screenshot in one language is captured.
-2. The `language/code` setting, which the chooser writes. **System** removes it.
-3. The system locale, mapped to one of the seven. A locale the app does not ship falls back to
-   English rather than to an empty window.
+1. The environment variable `ICLFORGE_GUI_LOCALE`. Crucible does not write this value to the settings, so your own
+   selection does not change. `crucible --language <code>` sets it for that run.
+2. The `language/code` setting, which the chooser writes. If you select **System**, Crucible removes the setting.
+3. The locale of the system. If the window does not have that language, Crucible uses English.
 
 ## Right to left
 
@@ -42,85 +38,77 @@ Three sources, in this order; the first that names a language the app ships wins
 
 *The Room page with `--language ar`.*
 
-Arabic, Hebrew and Yiddish set the application's layout direction, and the window root
-(`apps/crucible/ui/assets/qml/Main.qml`) mirrors on it: rows run right to left, anchors swap sides, the
-header title sits at the right edge, and the combo-box chevrons move to the left of their
-controls. Padding is outside that: neither a `Text`'s padding nor a `Control`'s `leftPadding` and
-`rightPadding` swaps on its own, so a control padded differently on its two sides reads its own
-`mirrored` property and swaps them itself.
+Arabic, Hebrew and Yiddish set the layout direction of the application. The root of the window
+(`apps/crucible/ui/assets/qml/Main.qml`) mirrors the layout:
 
-Two things stay where they are:
+- The rows go from right to left, and the anchors change sides.
+- The title of the header is at the right edge.
+- The arrow of a combo box is on the left of the control.
 
-- **The markers and the speakers in the room views.** The plan and the elevation are pictures of
-  a room. L is the left speaker in every language, so anything placed at an explicit x keeps it.
-  The rest of those views — their captions, their rows, their labels — mirrors like any other
-  page; only the placements hold still.
-- **Figures.** A coordinate, a bitrate or a channel count is written left to right inside a
-  right-to-left line, which is what the bidirectional algorithm does with them.
+Qt does not mirror the padding of a `Text` or a `Control`. If the padding of a control is different on its two sides,
+the control must read its `mirrored` property and exchange the values.
 
-Arabic and Hebrew script have no coverage in Archivo, the window's own face, so the two bundled
-Noto Sans faces are swapped in for those three languages (`font_family_for()` in
-`apps/shared/preferences/src/language_manager.cpp`, and `Theme.rtlFonts`, which carry the same pairing).
+Two things do not change:
 
-Two cases in `apps/crucible/ui/tests/qml/tst_shell.qml` hold this: the header title moves to the
-right half of the window under Arabic and back under English, and the plan's L speaker stays in
-the left third of the view under Hebrew.
+- **The markers and the speakers in the room views.** The views are pictures of a room, and L is the left speaker in
+  each language. The captions, the rows and the labels of the views do mirror.
+- **Figures.** A coordinate, a bitrate or a channel count goes from left to right in a right-to-left line. The
+  bidirectional algorithm does this.
+
+Archivo, the font of the window, has no Arabic or Hebrew letters. For these three languages, Crucible uses the two
+Noto Sans fonts in its resources. `font_family_for()` in `apps/shared/preferences/src/language_manager.cpp` and
+`Theme.rtlFonts` have the same list.
+
+Two test cases in `apps/crucible/ui/tests/qml/tst_shell.qml` examine this. The title of the header must be in the right
+half of the window in Arabic, and return in English. The L speaker of the plan must be in the left third of the view in
+Hebrew.
 
 ## Writing a string that can be translated
 
-Every string a person reads goes through `qsTr()`, and each one is a whole phrase rather than a
-piece of one. A line assembled at run time from pieces — `qsTr("Restore ") + name` — cannot be
-translated: the word order, the article and the agreement all depend on what is put in the gap.
-So a value goes in as a placeholder:
+Put each text that a person reads in `qsTr()`, as a full phrase. Do not make a line from pieces, for example
+`qsTr("Restore ") + name`. The word order and the grammar change with the language. Use a placeholder for a value:
 
 ```qml
 text: qsTr("Restore %1").arg(CrucibleController.previousDefaultName)
 ```
 
-and a line that reads differently in two states is two whole strings rather than one string with
-a fragment glued on:
+If a line is different in two conditions, write two full strings:
 
 ```qml
 text: CrucibleController.objectsEnabled ? qsTr("apps → %1 · objects signed")
                                         : qsTr("apps → %1 · 5.1 bed only")
 ```
 
-Four more rules the window follows:
+Also obey these four rules:
 
-- **No platform names in QML prose.** Windows, PipeWire, WirePlumber, a driver, a package — the
-  words that are true on one platform and wrong on another come from `CrucibleController`
-  properties that the platform seams fill (`nullSinkName`, `silentDeviceAdvice`,
-  `silentDeviceFromPackage`, `movesDefault`). A sentence in QML says "the system default output",
-  and the platform's own words arrive through a `%1`.
-- **A short string carries a comment.** `lupdate` copies a `//:` line above a `qsTr()` into the
-  catalogue as an `<extracomment>`, which is what the translator reads. "Centre", "Put", "point"
-  and "PIN" are verbs in this window and nouns in most dictionaries, and the comment is what says
-  which.
-- **A column sizes to its own heading.** The endpoint table's fixed columns take the width of
-  their translated head (`page.pcmColumn` and its neighbours in `OutputPage.qml`), because
-  "PCM CH" is "PCM-KAN." in German and "قنوات PCM" in Arabic.
-- **Anchor an overlay rather than placing it at an x.** Mirroring moves an anchor and leaves an
-  `x` and a padding where they are, so an element written as `x: box.width - 22` sits on the
-  right under Arabic too. Where a control's two paddings differ, choose them from
-  `control.mirrored`. The combo-box chevrons in `OutputPage.qml` and `SettingsPage.qml` are the
-  worked example: `anchors.right` with a margin, and a `contentItem` whose left and right padding
-  are picked by `mirrored`.
+- **Do not write platform names in QML text.** The words that are correct on only one platform (Windows, PipeWire, a
+  driver, a package) come from properties of `CrucibleController`: `nullSinkName`, `silentDeviceAdvice`,
+  `silentDeviceFromPackage` and `movesDefault`. Use a general phrase in QML, and put the words of the platform in a
+  `%1`.
+- **Give a short string a comment.** `lupdate` copies a `//:` line above a `qsTr()` into the catalogue as an
+  `<extracomment>` for the translator. For example, "Centre", "Put", "point" and "PIN" are verbs in this window.
+- **Let the heading set the width of a column.** The fixed columns of the endpoint table use the width of the
+  translated heading (`page.pcmColumn` and others in `OutputPage.qml`). "PCM CH" is "PCM-KAN." in German and
+  "قنوات PCM" in Arabic.
+- **Use an anchor, not an x position.** Mirroring moves an anchor, but not an `x` or a padding. If the two paddings of a
+  control are different, select them from `control.mirrored`. For an example, see the arrows of the combo boxes in
+  `OutputPage.qml` and `SettingsPage.qml`.
 
 ## The glossary
 
-The rule per term, applied consistently within a language. **The renderings below are
-recommendations awaiting a reader fluent in the language**: they came out of an audit of the
-mechanical translations, not from a native speaker, and the review pass is where each is
-confirmed or replaced. What is not open to preference is consistency — one rendering per term
-per language, whichever it turns out to be.
+Use one translation for each term in a language. **The translations below are recommendations.** They come from an
+audit of the machine translations, and not from a native speaker. A person who knows the language must confirm or
+replace each one.
 
-Never translated, in any of the six: ICL Forge, Crucible, Dolby Atmos, Atmos, Dolby Digital
-(Plus), E-AC-3, AC-3, JOC, PCM, HDMI, PipeWire, WirePlumber, Windows, `iclforge` (lower case: the
-library), the speaker abbreviations L/R/C/Ls/Rs, the bitrate labels, and 5.1 / 7.1 / 7.1.4.
-German may join a brand into a compound with hyphens — Dolby-Atmos-Szene — which is that
-language's own orthography and correct. The three palette names (Signal, Ink, Console) are
-product names and stay as they are. A dash in the table is a term the audit made no
-recommendation for; the reviewer chooses it and it goes in here.
+Do not translate these names in any language:
+
+- ICL Forge, Crucible, `iclforge`, and the palettes Signal, Ink and Console
+- Dolby Atmos, Atmos, Dolby Digital (Plus), E-AC-3, AC-3, JOC and PCM
+- HDMI, PipeWire, WirePlumber and Windows
+- the speaker names L/R/C/Ls/Rs, the labels of the bitrates, and 5.1 / 7.1 / 7.1.4.
+
+German can join a brand to a different word with hyphens, for example Dolby-Atmos-Szene. A dash in the table means that
+the audit made no recommendation. The reviewer selects a term and puts it in the table.
 
 | Term | de | fr | es | ar | he | yi |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -145,134 +133,96 @@ recommendation for; the reviewer chooses it and it goes in here.
 | stream | Stream | flux | flujo | البث | זרם | — |
 | address form | Sie | vous | tú | masculine singular imperative | plural imperative | איר |
 
-What the audit found and the review has to settle, per language. The counts are read off the
-filled catalogues in this tree, so they are what a reviewer will find in the files:
+The reviewer must correct these problems, which the audit found. The numbers are from the catalogues.
 
-- **fr** — "endpoint" is rendered `point de sortie` in nine entries and `point de terminaison` in
-  two, and "receiver" `récepteur` in five and `ampli` in two. "underrun" became
-  `sous-alimentation`, which is undernourishment.
-- **es** — "endpoint" is rendered `punto de salida` in nine entries, `punto final` in one, and
-  bare `salida` elsewhere. "underrun" became `subdesbordamiento`.
-- **de** — "silent device" is `stilles Gerät`, declined to its case, in eighteen entries and
-  `stummes Gerät` in two: the Advanced row's label on the Settings page (`Stummes Gerät`), which is
-  also that field's accessible name, and the launch-move setting under Behaviour. "pin" is two
-  stems for one term — `anheften` / `Anheftung` in six
-  entries, against `FESTLEGEN` on the kicker and `Festlegung` in a sentence.
-- **ar** — "bed" is `القاعدة` in thirteen entries, `الطبقة الأساسية` in seven and `سرير` (a
-  sleeping bed) in two. "mode" and "place" both became `وضع`, so "best mode" and "place an
-  application" read alike. "underrun" became a feeding deficiency.
-- **he** — "bed" is `מיטה`, a sleeping bed, in fifteen entries against `שכבת הבסיס` in seven.
-  The address form is singular in some entries and plural in others. "Centre", the button, is
-  `מרכז`, the noun, where the extracomment says it is a verb.
-- **yi** — "device" is `מכשיר` in twenty-eight entries and `מיטל` (means, medium) in five.
-  "endpoint" is `ענדפּונקט` in twelve and `ענדפּוינט` in five. Compounds join with an ASCII hyphen
-  in some entries and a maqaf (U+05BE) in others; the maqaf is the one to keep. The address form
-  is mostly `איר`, with `דו` in one entry.
+- **fr**: "endpoint" is `point de sortie` in nine entries and `point de terminaison` in two. The word "receiver" is `récepteur`
+  in five and `ampli` in two. The word "underrun" is `sous-alimentation`, which means that a person does not eat sufficient food.
+- **es**: "endpoint" is `punto de salida` in nine entries, `punto final` in one, and `salida` in others. "underrun" is
+  `subdesbordamiento`.
+- **de**: "silent device" is `stilles Gerät` in eighteen entries and `stummes Gerät` in two. The two are the label in the
+  Advanced section and the launch setting in Behaviour. The word "pin" is `anheften` or `Anheftung` in six entries, but also
+  `FESTLEGEN` and `Festlegung`.
+- **ar**: "bed" is `القاعدة` in thirteen entries, `الطبقة الأساسية` in seven, and `سرير` (a bed to sleep in) in two. The words
+  "mode" and "place" are both `وضع`, so you cannot see the difference between them. "underrun" has a translation about food.
+- **he**: "bed" is `מיטה` (a bed to sleep in) in fifteen entries and `שכבת הבסיס` in seven. The address form is singular in
+  some entries and plural in others. The button "Centre" is `מרכז`, a noun, but it must be a verb.
+- **yi**: "device" is `מכשיר` in twenty-eight entries and `מיטל` (means, medium) in five. "endpoint" is `ענדפּונקט` in twelve
+  and `ענדפּוינט` in five. Some compounds have an ASCII hyphen and others have a maqaf (U+05BE). Use the maqaf. The address
+  form is usually `איר`, but it is `דו` in one entry.
 
 ## Regenerating the catalogues
 
-`lupdate` reads every QML file the app lists and the `tr()` calls in `crucible_controller.cpp`,
-and writes what it finds into the six `.ts` files:
+`lupdate` reads the QML files of the application and the `tr()` calls in `crucible_controller.cpp`. It writes the
+strings into the six `.ts` files:
 
 ```sh
 cmake --build --preset <preset> --target crucible_lupdate
 ```
 
-A new or reworded string arrives as `<translation type="unfinished">`, holding the previous text
-where there was one. `LUPDATE_OPTIONS -no-obsolete` on the `qt_add_translations()` call in
-`apps/crucible/CMakeLists.txt` drops a string the source no longer has rather than keeping it as
-translation memory: git history is the memory, and the dead-entry rule below wants the files
-clean after every regeneration.
+1. Run this command on Windows. The section [What the gate checks](#what-the-gate-checks) tells you why.
+2. Find each entry with `<translation type="unfinished">`. These are the new and the changed strings. A changed string
+   keeps its previous translation.
+3. Write the translation in **Qt Linguist** or in the file. In the file, also remove the `type="unfinished"` attribute.
+4. Build again. The build compiles the `.qm` files and puts them in the resources below `:/i18n`.
 
-Each of the six files carries 437 messages, none marked `unfinished`, `vanished` or `obsolete`,
-and the six hold the same set of (context, source) pairs. That is the state the gate below
-enforces, so a regeneration that adds a string leaves the tree red until the new entry is
-filled.
+If a string is not in the source, `lupdate` removes it from the catalogue. The option `LUPDATE_OPTIONS -no-obsolete` in
+`apps/crucible/CMakeLists.txt` causes this.
 
-Filled is not reviewed. The renderings are machine-made and no speaker of any of the six languages
-has read them; the window says so in its own language note under the chooser. The glossary above
-is what a review holds them to.
+Each of the six files has 437 messages. None of them is `unfinished`, `vanished` or `obsolete`, and the six files have the
+same set of (context, source) pairs. The tests fail if this is not correct. Thus a new string makes the tests fail until it
+has a translation in each file.
 
-Fill a newly extracted entry in **Qt Linguist**, or by editing the `<translation>` elements
-directly; when editing by hand, remove the `type="unfinished"` attribute once the entry has a
-rendering. Rebuild to recompile the `.qm` files, which are embedded as resources under `:/i18n`.
+A full catalogue is not a correct one. A machine made the translations, and there is no recorded review by a speaker of
+the languages. The window also tells the user this.
 
-`lupdate` groups the messages by the component they came from, which is how to find a string in a
-large file. The sixteen contexts in the files today are `AboutDialog`, `AppRow`, `BedChip`,
-`CrucibleController` (the `tr()` calls in `crucible_controller.cpp`), `FirstRunDialog`,
-`LicencesDialog`, `Main`, `OutputPage`, `QObject`, `Room3DView`, `RoomKeys`, `RoomPage`,
-`RoomView`, `RoomWords`, `SettingsPage` and `SignalPath`. The position phrases live under
-`RoomWords` since they moved out of `RoomPage.qml`; the renderings they had before that move are
-in `apps/crucible/translations/crucible_<code>.ts` at commit `c5c9df76`, under `RoomPage`.
+`lupdate` groups the messages by component. There are sixteen contexts:
+
+- `AboutDialog`, `AppRow`, `BedChip`, `FirstRunDialog`, `LicencesDialog`, `Main`, `OutputPage`, `QObject`
+- `Room3DView`, `RoomKeys`, `RoomPage`, `RoomView`, `RoomWords`, `SettingsPage`, `SignalPath`
+- `CrucibleController`, for the `tr()` calls in `crucible_controller.cpp`.
+
+The position phrases are in `RoomWords`. Their previous translations are in
+`apps/crucible/translations/crucible_<code>.ts` at commit `c5c9df76`, in the context `RoomPage`.
 
 ## What the gate checks
 
-`apps/crucible/ui/tests/test_translations.cpp` reads the six files and runs on every platform, in the
-plain `iclforge-crucible-tests` binary, so a developer's own `ctest` sees it:
+`apps/crucible/ui/tests/test_translations.cpp` reads the six files. It is part of `iclforge-crucible-tests` and runs on each
+platform. It has these rules:
 
-| Rule | State |
-| --- | --- |
-| Every finished translation is non-empty | live |
-| The `%1`..`%9` and `%n` placeholders of a source all appear in its translation | live |
-| A brand term in a source appears in the translation | live |
-| All six files hold the same set of (context, source) pairs | live |
-| No entry is left `type="unfinished"` | live |
-| No dead entry (`type="vanished"` or `type="obsolete"`) is left in a file | live |
+- Each finished translation has text.
+- Each placeholder of a source (`%1` to `%9`, and `%n`) is in its translation.
+- Each brand name of a source is in its translation.
+- The six files have the same set of (context, source) pairs.
+- No entry is `type="unfinished"`.
+- No entry is `type="vanished"` or `type="obsolete"`.
 
-The last two were written idle and armed on 2026-09-06, when the catalogues were filled. The
-constant `kCatalogueRefilled` at the top of the file is the switch, and it is now `true`; the two
-case names no longer carry the "(idle until refilled)" caveat they were given while they tolerated
-what they found. What they assert is that every entry has a translation, which is a smaller claim
-than that every translation is right — the review the glossary describes is what settles that, and
-arming these rules does not stand in for it.
+The constant `kCatalogueRefilled` at the start of the file sets the last two rules to on. The rules show that each entry has
+a translation, and not that the translation is correct.
 
-**Hearth's six catalogues** (`apps/hearth/ui/assets/translations/hearth_<code>.ts`, 1102 messages
-each) are held to the same six rules by the same file, in cases tagged `[hearth][translations]`,
-with Hearth's own list of names that are not translated (Hearth, Sendspin, Opus, IEC 61937,
-Matroska, mDNS, WiFi and the formats; `kHearthBrandTerms`). They were the one set of the three no
-case read, because the window shipped its language machinery before its translations and a case
-asking for complete files would have failed from its first commit; they were filled on 2026-10-13
-and that exemption is gone. The Linux Crucible pass runs `[crucible],[seams]` only, so these cases
-run where all of `ctest` runs, and under `ctest -L hearth` on a developer's machine. Three things
-are Hearth's own:
+**Hearth has six catalogues** (`apps/hearth/ui/assets/translations/hearth_<code>.ts`), with the same rules in the same file.
+The test cases have the tags `[hearth][translations]`. Hearth has its own list of names that you do not translate
+(`kHearthBrandTerms`). The Linux job for Crucible runs only `[crucible],[seams]`, so these cases run with the full `ctest`,
+or with `ctest -L hearth`. Hearth also has these rules:
 
-- **Plural forms.** `%n` and `%Ln` count as placeholders (as `%L1` counts as `%1`), and a plural
-  entry needs every form non-empty, the other placeholders in each form, and the count in at
-  least one, since a form may spell out "one" in words. Ten messages of Hearth's window are
-  plural, each with the forms its language needs (Arabic six, the other five two, from Qt's own
-  table); a case on a made-up catalogue shows each way a plural entry can be wrong being caught.
-  A string carries no suffix placeholder: `%1 entr%2` is a mistake in the source, and its cure is
-  a `%n` message, not an exception in the gate.
-- **English's plural file.** `apps/hearth/ui/assets/translations/hearth_en.ts` holds the plural
-  messages and nothing else, two forms each, because Qt takes the form a count asks for from a
-  catalogue and the source holds only one. The lupdate target keeps it (`PLURALS_TS_FILE` in
-  `apps/hearth/ui/CMakeLists.txt`, which filters the file with `lconvert -pluralonly`), and one
-  case holds it to the same plural messages as the six, finished, in two non-empty forms.
-- **A floor on the count.** A file that parsed to a fragment would pass every rule above, so a
-  case asks for more than 900 messages in each file.
+- **Plural forms.** `%n` and `%Ln` are placeholders. A plural entry must have text in each form, with the other
+  placeholders in each form. The number must be in a minimum of one form, because a form can say "one" in words. Ten
+  messages of the window are plural. Arabic has six forms, and the other languages have two.
+- **No placeholder for the end of a word**, such as `%1 entr%2`. Use a `%n` message.
+- **The plural file for English.** `apps/hearth/ui/assets/translations/hearth_en.ts` has only the plural messages, with two
+  forms each, because Qt gets a plural form from a catalogue. `PLURALS_TS_FILE` in `apps/hearth/ui/CMakeLists.txt` makes the
+  file with `lconvert -pluralonly`. One test case compares it with the other six.
+- **A minimum number of messages.** Each file must have more than 900 messages, so that the test finds a damaged file.
 
-`.github/workflows/_ci-windows.yml` also runs `crucible_lupdate` and then
-`git diff --exit-code -- apps/crucible/ui/assets/translations`, the way it already does for `forge-gui`. It
-runs on the `windows-msvc` leg alone, because the `crucible_lupdate` target exists only where
-Crucible is configured and the matrix build tree carries Crucible on Windows; one leg is enough,
-since extraction does not depend on the compiler. It turns a forgotten regeneration into a red
-check rather than a quietly stale catalogue.
+`.github/workflows/_ci-windows.yml` runs `crucible_lupdate` and then
+`git diff --exit-code -- apps/crucible/ui/assets/translations`, as it does for `forge-gui`. This runs only in the
+`windows-msvc` job. It fails if you changed a string and did not regenerate the catalogues.
 
-**`lupdate` sees only the platform it runs on, and deletes what it cannot see.** The seams under
-`ui/src/platform/<os>/` are one file per platform with one compiled, so `tray_support.cpp`'s `tr()`
-reaches `lupdate` on exactly one of them. Running it on Linux drops the Windows sentence —
-translated, in every catalogue — and replaces it with the Linux one, unfinished; running it on
-macOS does the same with its own. Nothing warns. That the gate above runs on `windows-msvc`
-alone is what settles it: the catalogues hold Windows' sentence, a regeneration there produces
-no diff, and the other two platforms' tray sentences are simply not in them. So regenerate on
-Windows, and if you regenerate anywhere else, read the diff before committing it — a `-` on a
-translated `<source>` you did not touch is this, and the fix is to put the other platform's
-message back rather than to accept it.
-
-The rules that read a translation skip an entry marked unfinished. No entry is marked that way
-today, so the exemption applies to nothing in the tree; it is there for the window between a
-regeneration that extracts a string and the edit that fills it, where failing the placeholder rule
-on an empty entry would say nothing about the pass.
+!!! warning "Regenerate the catalogues on Windows"
+    `lupdate` reads only the files of the platform on which it runs, and deletes the strings that it does not find. The
+    files below `ui/src/platform/<os>/` are different on each platform, for example `tray_support.cpp`. The catalogues have
+    the Windows string. On Linux or macOS, `lupdate` replaces it with a different string that has no translation, and shows
+    no warning. If you must use a different platform, read the diff first. If it removes a `<source>` that you did not
+    change, put that message back.
 
 ## Screenshots in one language
 
@@ -280,24 +230,28 @@ on an empty entry would say nothing about the pass.
 QT_QPA_PLATFORM=offscreen crucible --language ar --page settings --shot crucible-settings-ar.png
 ```
 
-`--language` sets `ICLFORGE_GUI_LOCALE` for that run only, so a capture never moves the language the
-person chose. A capture runs on a settings store of its own, in a scratch folder, so it reads and
-writes none of the person's settings; `--app Name` (once for each) puts it over a scripted machine,
-which is the applications named, one pair of speakers and no silent device, with nothing opened on
-the computer, so that the picture is the same on any machine and is heard on none. The documentation's
-pictures are taken that way, from the command lines in `tools/pictures/pictures.json`:
+`--language` sets `ICLFORGE_GUI_LOCALE` for that run only. A capture uses a temporary settings store, so it does not read or
+change your settings. `--app Name` adds a simulated application. You can use it more than one time. The capture then uses
+one pair of simulated speakers and no silent device, and opens no device on the computer. Thus the picture is the same on
+each computer.
+
+The command lines for the pictures in this documentation are in `tools/pictures/pictures.json`. For example:
 
 ```sh
 crucible --shot crucible-room-ar.png --page room --language ar --app Hearth --app "Microsoft Edge" \
          --place "Hearth=0.2,0.15,0.6" --place "Microsoft Edge=0.85,0.7,0.0"
 ```
 
-Take it on a platform with a font that has the drop-down arrow, which the offscreen platform does
-not. What to look at in the result: the header title at the right edge, the page switch and the
-status pill on the left, the combo-box chevrons on the left of their controls, the room plan's L
-speaker still on the left, the endpoint table's heads unclipped, and no missing-glyph boxes in the
-Arabic or Hebrew text.
+Use a platform that has a font with the arrow of the combo box. The offscreen platform does not have one. Then examine the
+picture:
 
-The other options of a capture are `--page`, `--place`, `--lyrics`, `--size` and `--setting`.
-[The pictures' README](https://github.com/iainchesworthlabs/iclforge/blob/main/tools/pictures/README.md#crucible)
-says what each does and how the program's own pictures are taken.
+- The title of the header is at the right edge.
+- The page switch and the signal-path line are on the left.
+- The arrows of the combo boxes are on the left of their controls.
+- The L speaker of the plan is on the left.
+- You can read the full headings of the endpoint table.
+- There are no empty boxes in the Arabic or Hebrew text.
+
+The other options are `--page`, `--place`, `--lyrics`, `--size` and `--setting`.
+[The README of the pictures](https://github.com/iainchesworthlabs/iclforge/blob/main/tools/pictures/README.md#crucible)
+explains them.
