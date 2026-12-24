@@ -1141,7 +1141,7 @@ decode of a TrueHD Atmos stream, with truehd-presentation=all (provisional):
                     feeds as the output WAV instead of the channels
 ```
 
-With a TrueHD or MLP stream, a command refuses all other options (exit status 1) and gives their names. `decode`, `levels` and `loudness` have the first two options of this list. `mkv`, `mp4`, `ts`, `spdif` and `remux` have none. `truehd-encode` has its own options and `verify`:
+With a TrueHD or MLP stream, a command refuses each option that it does not apply (exit status 1), and gives its name. For the options that each command accepts, see [Commands](commands.md#options-that-a-truehd-or-mlp-run-refuses). `truehd-encode` has its own options and `verify`:
 
 ```text
 truehd-encode (after the positional arguments):
