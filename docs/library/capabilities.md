@@ -188,7 +188,7 @@ In Python, use `ac3.verify.trace_to_csv` or `trace_to_json_lines`. For Parquet, 
 
 | Component | Function |
 |---|---|
-| `iclforge::containers::matroska` | Writes and reads Matroska with one track. There is no codec ID for AC-4, or for an AC-3 core with E-AC-3 dependents, and the module refuses these. The reader refuses an encrypted track (`kEncryptedTrack`), and a track with compressed frames (`kCompressedTrack`). |
+| `iclforge::containers::matroska` | Writes and reads Matroska with one track. There is no codec ID for AC-4, or for an AC-3 core with E-AC-3 dependents, and the module refuses these. The reader refuses an encrypted track (`kEncryptedTrack`), and decompresses a track that uses zlib or header stripping. |
 | `iclforge::containers::mp4` | Writes and reads MP4. Refer to the list below. |
 | `iclforge::containers::mp4::fragment`, `hls.hpp`, `dash.hpp` | Fragmented MP4 (CMAF) with the manifests for HLS and DASH, with the correct codec strings and the Atmos data. A playlist can have an Atmos and a 5.1 version. AC-4 follows TS 103 190-2 Annex H. `forge fmp4` uses this. |
 | `iclforge::containers::mpegts` | Writes and reads an MPEG-2 transport stream with one programme, in the DVB, the ATSC or the Blu-ray profile. The Blu-ray profile can write an `.m2ts` file, and an AC-3 core with TrueHD. AC-4 is only in DVB. The reader gives the service data of the PMT, and refuses a scrambled stream (`kScrambled`). A multiplex with more services is [out of scope](https://github.com/iainchesworthlabs/iclforge/blob/main/ROADMAP.md#out-of-scope). |

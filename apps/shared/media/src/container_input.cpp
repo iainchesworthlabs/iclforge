@@ -40,9 +40,12 @@ constexpr std::array<std::byte, 4> kEbmlMagic{std::byte{0x1A}, std::byte{0x45}, 
 // "should be placed as early as possible"). 'styp' is a bare CMAF media
 // segment, and a plain 'moov'/'mdat'/'moof' opener occurs in files written by
 // tools that skipped ftyp - all of them are what a reader is handed in
-// practice.
-constexpr std::array<std::string_view, 5> kIsobmffLeadingTypes{"ftyp", "styp", "moov", "moof",
-                                                               "mdat"};
+// practice. So are the boxes that can come before any of them: space kept free
+// ('free', 'skip', QuickTime's 'wide') and what leads a segment of a stream
+// ('sidx', 'ssix', 'emsg', 'prft'). libs/containers/src/mp4/reader.cpp has the same list.
+constexpr std::array<std::string_view, 13> kIsobmffLeadingTypes{
+    "ftyp", "styp", "moov", "moof", "mdat", "free", "skip",
+    "wide", "sidx", "ssix", "emsg", "prft", "pdin"};
 
 [[nodiscard]] bool has_isobmff_box_at_start(std::span<const std::byte> head) {
     if (head.size() < 8) {
@@ -215,9 +218,12 @@ constexpr std::size_t kContainerSniffBytes = 64 * 1024;
 // MP4's sample entry type and MPEG-TS's stream type (reported as the flags ReadStream has).
 [[nodiscard]] std::optional<TrackCodec> codec_of_matroska(std::string_view codec_id) {
     namespace mkv = iclforge::containers::matroska;
-    if (codec_id == mkv::kCodecAc3) return TrackCodec::kAc3;
+    if (codec_id == mkv::kCodecAc3 || codec_id == mkv::kCodecAc3Bsid9 ||
+        codec_id == mkv::kCodecAc3Bsid10) {
+        return TrackCodec::kAc3;
+    }
     if (codec_id == mkv::kCodecEac3) return TrackCodec::kEac3;
-    if (codec_id == mkv::kCodecTruehd) return TrackCodec::kTruehd;
+    if (codec_id == mkv::kCodecTruehd || codec_id == mkv::kCodecMlp) return TrackCodec::kTruehd;
     return std::nullopt;
 }
 
@@ -874,6 +880,10 @@ namespace {
     return out;
 }
 
+// The most of a compressed track that is held: its frames are not in the file as they are, so
+// there is no place in it to read them from later.
+constexpr std::size_t kUnpackedLimit = std::size_t{1} << 30;
+
 [[nodiscard]] StreamedTrack index_matroska(ByteSource& file, const CodecSet& codecs,
                                            const StreamOptions& options) {
     namespace mkv = iclforge::containers::matroska;
@@ -901,6 +911,8 @@ namespace {
 
     StreamedTrack out;
     std::size_t frames = 0;
+    std::vector<std::byte> unpacked;
+    bool too_long = false;
     mkv::Reader reader(mkv::ReadOptions{.track_number = options.track.value_or(0),
                                         .auto_select = {.ac3 = codecs.ac3,
                                                         .eac3 = codecs.eac3,
@@ -908,10 +920,22 @@ namespace {
     const auto verdict = feed(
         reader,
         [&](std::span<const std::byte> frame, std::uint64_t at) {
-            out.extents.add(at, frame.size());
             ++frames;
+            if (reader.track().compression == mkv::Compression::kNone) {
+                out.extents.add(at, frame.size());
+            } else if (frame.size() > kUnpackedLimit - unpacked.size()) {
+                too_long = true;
+            } else {
+                unpacked.insert(unpacked.end(), frame.begin(), frame.end());
+            }
         },
-        [] { return false; });
+        [&too_long] { return too_long; });
+    if (too_long) {
+        return failed(
+            cannot_demux("Matroska/WebM",
+                         "its audio track is compressed, and is over 1 GiB unpacked: this "
+                         "program holds one in memory"));
+    }
     if (!verdict.has_value()) {
         if (options.track && verdict.error() == mkv::DemuxError::kNoAudioTrack) {
             return failed(no_such_track("Matroska/WebM file", *options.track));
@@ -938,6 +962,9 @@ namespace {
     if (options.track && !out.codec) {
         // The reader gives a named track whatever its codec.
         return failed(no_such_track("Matroska/WebM file", *options.track));
+    }
+    if (reader.track().compression != mkv::Compression::kNone) {
+        out.unpacked = std::make_shared<MemoryByteSource>(std::move(unpacked));
     }
     return out;
 }
@@ -1039,8 +1066,20 @@ StreamedTrack index_container_track(ByteSource& file, const CodecSet& codecs,
     return failed("unrecognised container");
 }
 
+std::shared_ptr<ByteSource> track_source(std::shared_ptr<ByteSource> file, StreamedTrack track) {
+    if (track.unpacked != nullptr) {
+        return std::move(track.unpacked);
+    }
+    return std::make_shared<ExtentSource>(std::move(file), std::move(track.extents));
+}
+
 std::vector<std::byte> read_track_bytes(ByteSource& file, const StreamedTrack& track) {
     std::vector<std::byte> out;
+    if (track.unpacked != nullptr) {
+        out.resize(static_cast<std::size_t>(track.unpacked->size()));
+        out.resize(track.unpacked->read(0, out));
+        return out;
+    }
     if (track.codec != TrackCodec::kAc4 || track.container.kind != ContainerKind::kMp4) {
         out.resize(static_cast<std::size_t>(track.extents.size()));
         out.resize(track.extents.read(file, 0, out));

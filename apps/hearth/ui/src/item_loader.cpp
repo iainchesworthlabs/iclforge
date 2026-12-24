@@ -121,7 +121,7 @@ constexpr std::uint64_t kTransportStreamLimit = std::uint64_t{1} << 30;
                     file, iclforge::apps::index_container_track(*file, kCompressedCodecs), false);
             };
         }
-        item.source = std::make_shared<iclforge::apps::ExtentSource>(file, std::move(track.extents));
+        item.source = iclforge::apps::track_source(file, std::move(track));
     } else {
         item.bytes = iclforge::apps::read_track_bytes(*file, track);
     }

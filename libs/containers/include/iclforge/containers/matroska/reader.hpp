@@ -45,10 +45,12 @@
 // else in the entry changes; it never selects such a track, and reports kEncryptedTrack when it
 // was the only candidate. Nothing here decrypts or reads a key.
 //
-// SO ARE COMPRESSED ONES. A ContentEncoding with a ContentCompression over the frames means that a
-// stored frame is not the codec's: zlib packs it, and header stripping leaves out the bytes that
-// every frame starts with, which for AC-3 are the syncword. The reader undoes neither, so it
-// reports kCompressedTrack the same way.
+// COMPRESSED TRACKS ARE UNPACKED. A ContentEncoding with a ContentCompression over the frames means
+// that a stored frame is not the codec's: zlib packs it, and header stripping leaves out the bytes
+// that every frame starts with, which for AC-3 are the syncword. The reader undoes both, so the
+// frames it gives are the codec's (ReadTrack::compression says which it was). A track packed with
+// one of the other methods (bzip2, LZO, Zstandard), or more than once, is refused in the same way
+// as an encrypted one, with kCompressedTrack.
 //
 // UNTRUSTED INPUT. A container arrives from a disc rip, a broadcast capture
 // or an HTTP download - not from this project's own writer. Every length in
@@ -76,10 +78,14 @@ enum class DemuxError : std::uint8_t {
     kNoAudioTrack,     // Tracks held no track this reader could use
     kLimitExceeded,    // an element size or nesting depth beyond ReadOptions
     kEncryptedTrack,   // the audio track declares ContentEncryption: its frames are ciphertext
-    kCompressedTrack,  // the audio track declares ContentCompression over its frames
+    kCompressedTrack,  // the audio track's frames are compressed in a way this does not undo
 };
 
 [[nodiscard]] ICLFORGE_CONTAINERS_EXPORT std::string_view describe(DemuxError error);
+
+// How a track's frames are stored (ContentCompAlgo). The frames the reader gives are the codec's
+// own in each case.
+enum class Compression : std::uint8_t { kNone, kZlib, kHeaderStripping };
 
 // What the container itself declares about the track - the read-side twin of
 // AudioTrack, minus the fields Matroska has nowhere to put
@@ -94,6 +100,7 @@ struct ReadTrack {
     std::uint32_t sample_rate = 8000;
     int channels = 1;
     std::string language{"und"};
+    Compression compression = Compression::kNone;
 };
 
 // What a track the reader did not select is, by its TrackType: 1 is video, 2 is audio, 17 is a
@@ -132,9 +139,9 @@ struct SkippedTrack {
 // that is wanted is taken. Every codec this reader selects is on by default, which is what the
 // reader did before a caller could say.
 struct AutoSelect {
-    bool ac3 = true;     // kCodecAc3
+    bool ac3 = true;     // kCodecAc3, kCodecAc3Bsid9 and kCodecAc3Bsid10
     bool eac3 = true;    // kCodecEac3
-    bool truehd = true;  // kCodecTruehd
+    bool truehd = true;  // kCodecTruehd and kCodecMlp
 };
 
 // Bounds on what the reader will do for one file - defences against a
@@ -144,7 +151,7 @@ struct AutoSelect {
 // would exhaust a machine.
 struct ReadOptions {
     // The track to extract. 0 auto-selects: the first audio TrackEntry whose
-    // CodecID is kCodecEac3, kCodecAc3 or kCodecTruehd and which auto_select
+    // CodecID is one of those AutoSelect names and which auto_select
     // allows. Any other value names a TrackNumber explicitly and accepts
     // whatever CodecID it carries, which is how a caller reads a track this
     // module has no opinion about; auto_select does not apply to it.
@@ -154,6 +161,7 @@ struct ReadOptions {
     // The largest single element the reader will hold. Elements bigger than
     // this that it does not need (an attachment, a cue index) are skipped
     // without ever being buffered; one it does need is kLimitExceeded.
+    // One frame of a compressed track may not unpack to more either.
     std::uint64_t max_element_bytes = 16U << 20;  // 16 MiB
     // Frames one laced block may carry. Lacing packs several frames into one
     // block and the count field's own ceiling is 256; a file claiming that
@@ -166,18 +174,25 @@ struct ReadOptions {
     // still a memory claim an input should not get to make. Matroska's own
     // deepest path here is Segment > Cluster > BlockGroup.
     std::uint32_t max_depth = 16;
+    // The most that the frames of a compressed track may add up to in Demuxed::storage. zlib can
+    // pack a thousand bytes into one, so the size of the file does not bound them. Reader keeps no
+    // frame, and does not apply this.
+    std::uint64_t max_unpacked_bytes = std::uint64_t{1} << 30;  // 1 GiB
 };
 
 struct Demuxed {
     ReadTrack track;
-    // Views into the buffer passed to demux(), which must outlive this.
+    // Views into the buffer passed to demux(), which must outlive this. Those of a compressed track
+    // (track.compression) are views into `storage` instead, so move this and do not copy it.
     std::vector<std::span<const std::byte>> frames;
+    // The unpacked frames of a compressed track; empty for any other.
+    std::vector<std::vector<std::byte>> storage;
     // The other tracks the file declares, in file order, up to 64: none of their frames are read.
     std::vector<SkippedTrack> skipped;
 };
 
 // Reads a complete Matroska file held in one buffer. Frames come back as
-// views into `file` - no audio is copied.
+// views into `file` - no audio is copied, unless the track is compressed.
 //
 // A file whose Segment uses EBML's "unknown size" (what iclforge::containers::matroska::Writer
 // emits for a live recording) reads back exactly like a sized one, and so
@@ -225,7 +240,8 @@ class ICLFORGE_CONTAINERS_EXPORT Reader {
     // push(), and each frame comes with the offset in the input (the chunks pushed so far,
     // end to end) of its first byte. A frame is always one run of bytes in the input, laced or
     // not, so a caller that keeps the offsets and lengths can read the frames again later
-    // without parsing the file.
+    // without parsing the file. The exception is a compressed track (track().compression): the
+    // offset is then that of the stored bytes, and the frame is not in the input.
     [[nodiscard]] std::expected<void, DemuxError> push_at(std::span<const std::byte> chunk,
                                                           const FrameAtFn& on_frame);
 

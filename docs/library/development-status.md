@@ -300,7 +300,7 @@ We wrote this library from the TrueHD (MLP) Reference Specification, which is no
 | | MP4 `moov`-after-`mdat` demux from a pipe | 🔴🔵 | Low | Optional | Refused with the reason. Accepted: a pipe cannot go back. Use a file, or `demux()` with all the data |
 | | MP4 protected tracks (Common Encryption, `enca`) | 🔴🔵 | Low | Optional | Refused with the method, the original format and the default KID (`DemuxError::kProtectedTrack`). Accepted: nothing decrypts |
 | | Fragmented MP4 / CMAF | 🟢 | High | Essential | With AC-4 of TS 103 190-2 Annex H |
-| | Matroska | 🟢 | Medium | Important | Write and read: AC-3, E-AC-3 and TrueHD (`A_TRUEHD`) |
+| | Matroska | 🟢 | Medium | Important | Write and read: AC-3, E-AC-3 and TrueHD (`A_TRUEHD`). Read only: MLP (`A_MLP`), the older names of AC-3 (`A_AC3/BSID9` and `A_AC3/BSID10`), and tracks compressed with zlib or header stripping |
 | | Matroska AC-4 | 🔴🔵 | Low | Out-of-scope | Refused. Accepted: Matroska has no codec ID for AC-4 (examined 2026-10-10) |
 | | Matroska AC-3 core + E-AC-3 extension | 🔴🔵 | Low | Optional | Refused. Accepted: no codec ID names a stream that is both. `forge decode` reads it, and MP4 and MPEG-TS can contain it |
 | | MPEG-TS (DVB and ATSC for AC-3/E-AC-3; Blu-ray and M2TS for these and TrueHD) | 🟢 | High | Essential | Write and read. The descriptors come from `scan`. TrueHD is `stream_type` 0x83 |

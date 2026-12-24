@@ -46,7 +46,7 @@ The Segment has an unknown size, and there is no Duration. This is the usual for
 
 `iclforge/containers/matroska/reader.hpp` finds a track and gives each frame as bytes. By default, it selects the first audio track with the `CodecID` `A_EAC3`, `A_AC3` or `A_TRUEHD`. `ReadOptions::track_number` selects a different track, with any `CodecID`.
 
-`iclforge/containers/matroska/text.hpp` reads the text tracks (`S_TEXT/…` and `D_WEBVTT/…`) in the same way as the MP4 function: `read_text_tracks` goes over the audio and the video, and reads the text only. It does not read a track with compressed or encrypted blocks.
+`iclforge/containers/matroska/text.hpp` reads the text tracks (`S_TEXT/…` and `D_WEBVTT/…`) in the same way as the MP4 function: `read_text_tracks` goes over the audio and the video, and reads the text only. It decompresses blocks that use zlib or header stripping. It does not read a track with a different compression, or an encrypted track.
 
 `demux` reads a full file from memory. The frames that it returns point into your buffer:
 
@@ -85,7 +85,12 @@ If a file stops in a cluster, the reader returns all the complete frames. This i
 
 **Encrypted tracks.** If a track has a `ContentEncryption`, the reader does not select it and does not decrypt it. If there is no other track, it returns `kEncryptedTrack`. 
 
-**Compressed tracks.** The reader refuses a track with compressed frames (zlib, or header stripping) in the same way, with `kCompressedTrack`. To read the file, write it again without compression (`mkvmerge --compression -1:none`).
+**Compressed tracks.** Some programs compress the frames of a track with zlib, or remove the bytes that all the frames start with (header stripping). The reader gives you the original frames in the two cases, and `ReadTrack::compression` tells you which one it was. There are these differences for such a track:
+
+- `demux` copies the frames into `Demuxed::storage`, with a limit of `ReadOptions::max_unpacked_bytes` (1 GiB by default).
+- `Reader::push_at` gives the position of the compressed bytes. The frame is not in the file.
+
+The reader does not decompress bzip2, LZO or Zstandard, or a track with two compressions. If there is no other track, it returns `kCompressedTrack`.
 
 **Input that you do not trust.** `ReadOptions` sets the maximum for the size of an element, which is 16 MiB by default. It also limits the frames in a block, the number of tracks, and the depth of the structure. The reader ignores a larger element that it does not need. It does not use recursion, and thus a file cannot fill the stack. `libs/containers/fuzz/fuzz_matroska_demux.cpp` tests the two functions with random bytes under ASan and UBSan.
 
@@ -482,7 +487,7 @@ Each module also has its own `DemuxError`:
 | Type | Values |
 |---|---|
 | `iclforge::containers::mp4::DemuxError` | `kNotIsobmff`, `kTruncated`, `kMalformed`, `kNoAudioTrack`, `kLimitExceeded`. `kMoovAfterMdat` (only `Reader`). `kProtectedTrack` (Common Encryption). |
-| `iclforge::containers::matroska::DemuxError` | `kNotMatroska` (no EBML header). `kTruncated` (the input stops before the first track). `kMalformed`. `kNoAudioTrack` (no track, or not the one that you selected). `kLimitExceeded`. `kEncryptedTrack`, or `kCompressedTrack` for compressed frames. |
+| `iclforge::containers::matroska::DemuxError` | `kNotMatroska` (no EBML header). `kTruncated` (the input stops before the first track). `kMalformed`. `kNoAudioTrack` (no track, or not the one that you selected). `kLimitExceeded`. `kEncryptedTrack`, or `kCompressedTrack` for a compression that the reader does not support. |
 | `iclforge::containers::mpegts::DemuxError` | `kNotTransportStream` (no packets found in `ReadOptions::max_sync_search_bytes`). `kNoProgramme` (no correct PAT or PMT). `kNoAudioStream` (no known audio stream). `kMalformed`. `kLimitExceeded`. `kScrambled`. |
 
 ## Bitstream sinks (`iclforge::audio`)

@@ -514,21 +514,25 @@ TEST_CASE("HLS and DASH state the peak segment bit rate, not the average", "[hls
                            .base_media_decode_time = 0,
                            .byte_size = bytes};
     };
-    const auto check = [&](const std::vector<SegmentInfo>& segments, const std::string& bps) {
+    const auto check = [&](const std::vector<SegmentInfo>& segments, const std::string& bps,
+                           const std::string& average) {
         const auto master =
             iclforge::containers::mp4::build_hls_master_playlist(track, segments, "a.m3u8");
-        CHECK(master.find("BANDWIDTH=" + bps + ",") != std::string::npos);
+        CHECK(master.find(":BANDWIDTH=" + bps + ",AVERAGE-BANDWIDTH=" + average + ",") !=
+              std::string::npos);
         const auto dash = iclforge::containers::mp4::build_dash_adaptation_set(track, segments);
         CHECK(dash.find(" bandwidth=\"" + bps + "\"") != std::string::npos);
     };
 
     // 2 s segments of a variable-rate stream: the second needs 256 kbit/s and the average is 128.
-    check({segment(1, 2.0, 16000), segment(2, 2.0, 64000), segment(3, 2.0, 16000)}, "256000");
+    check({segment(1, 2.0, 16000), segment(2, 2.0, 64000), segment(3, 2.0, 16000)}, "256000",
+          "128000");
     // A short last segment does not count alone, whatever its headers weigh in it, but it does
     // with the one before: (32000 + 10000) * 8 / 2.25.
-    check({segment(1, 2.0, 32000), segment(2, 2.0, 32000), segment(3, 0.25, 10000)}, "149334");
+    check({segment(1, 2.0, 32000), segment(2, 2.0, 32000), segment(3, 0.25, 10000)}, "149334",
+          "139295");
     // An asset that is itself shorter than half the target duration has its own rate.
-    check({segment(1, 0.25, 4000)}, "128000");
+    check({segment(1, 0.25, 4000)}, "128000", "128000");
 }
 
 TEST_CASE("HLS master playlist lists several renditions in one group", "[hls]") {
