@@ -2606,10 +2606,16 @@ void HearthController::watch_outputs() {
     }
     const QString receiver =
         passthrough_device_id_.isEmpty() ? awaited_receiver_id_ : passthrough_device_id_;
+    std::string absent;
     if (!receiver.isEmpty() && std::ranges::find(ids, receiver.toStdString()) == ids.end()) {
         ids.push_back(receiver.toStdString());
+        // awaited_receiver_id_ is set because the receiver was not listed. passthrough_device_id_
+        // can be there with no outputs listed yet.
+        if (passthrough_device_id_.isEmpty()) {
+            absent = receiver.toStdString();
+        }
     }
-    output_watch_->watch(std::move(ids));
+    output_watch_->watch(std::move(ids), std::move(absent));
 }
 
 void HearthController::outputs_changed() {

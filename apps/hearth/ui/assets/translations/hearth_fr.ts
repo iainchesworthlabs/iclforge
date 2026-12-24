@@ -6288,12 +6288,12 @@ Déposez ici des fichiers AC-3, E-AC-3, AC-4, TrueHD ou MLP (bruts, MP4, Matrosk
         <translation>Cette version ne porte pas de fichier de notices intégré (:/notices/NOTICES.txt n&apos;a pas été compilé dedans)&#xa0;; le NOTICES.txt à côté de l&apos;application et le LICENSE du dépôt disent ce qu&apos;elle livre.</translation>
     </message>
     <message>
-        <location filename="../../src/hearth_controller.cpp" line="3049"/>
+        <location filename="../../src/hearth_controller.cpp" line="3055"/>
         <source>saved to %1</source>
         <translation>enregistré dans&#xa0;%1</translation>
     </message>
     <message>
-        <location filename="../../src/hearth_controller.cpp" line="3052"/>
+        <location filename="../../src/hearth_controller.cpp" line="3058"/>
         <source>could not write %1: %2</source>
         <translation>impossible d&apos;écrire&#xa0;%1&#xa0;:&#xa0;%2</translation>
     </message>

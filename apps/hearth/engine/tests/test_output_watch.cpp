@@ -95,6 +95,35 @@ TEST_CASE("output watch: a receiver switched on behind an output is one change",
     CHECK(changes == 2);
 }
 
+TEST_CASE("output watch: a receiver that arrives before its first reading is a change",
+          "[hearth][output-watch][concurrency]") {
+    Outputs outputs;
+    outputs.set("hdmi", SinkAudioCapabilities{.pcm = true, .ac3 = true, .pcm_sample_rates_hz = {}});
+    std::atomic<int> changes = 0;
+    OutputWatch watch{kQuick, outputs.sources(), [&changes] { ++changes; }};
+    // The caller did not find it when it listed the outputs, and it is there now.
+    watch.watch({"hdmi"}, "hdmi");
+    REQUIRE(within(10s, [&] { return changes > 0; }));
+    // Said once, also to a caller that names it again.
+    watch.watch({"hdmi"}, "hdmi");
+    let_it_read(outputs, 10);
+    CHECK(changes == 1);
+}
+
+TEST_CASE("output watch: a receiver that is still not there is not a change until it arrives",
+          "[hearth][output-watch][concurrency]") {
+    Outputs outputs;
+    std::atomic<int> changes = 0;
+    OutputWatch watch{kQuick, outputs.sources(), [&changes] { ++changes; }};
+    watch.watch({"hdmi"}, "hdmi");
+    let_it_read(outputs, 10);
+    CHECK(changes == 0);
+    outputs.set("hdmi", SinkAudioCapabilities{.pcm = true, .ac3 = true, .pcm_sample_rates_hz = {}});
+    REQUIRE(within(10s, [&] { return changes > 0; }));
+    let_it_read(outputs, 10);
+    CHECK(changes == 1);
+}
+
 TEST_CASE("output watch: a burst of events is one change, once they stop",
           "[hearth][output-watch][concurrency]") {
     Outputs outputs;
