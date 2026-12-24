@@ -494,7 +494,7 @@ sendspin.rms[0]=7891
 sendspin.rms[1]=7414
 ```
 
-`heap_free` is the least free internal heap during the stream. `ring_high` is the largest quantity in the ring. `burst_us` is the average time to decode and render a chunk, and `sink_us` is the time in the sink.
+`heap_free` is the least free internal heap during the stream. `ring_high` is the largest quantity in the ring. `read_ahead`, at the end of the line, is the number of AC-4 chunks that the second core read before their turn. `burst_us` is the average time to decode and render a chunk, and `sink_us` is the time in the sink.
 
 During a stream, a `sendspin.progress` line comes after each `CONFIG_ICLFORGE_EXAMPLE_REPORT_EVERY_FRAMES` chunks (125, about four seconds):
 

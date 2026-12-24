@@ -15,6 +15,9 @@ inline constexpr BaseType_t pdTRUE = 1;
 inline constexpr BaseType_t pdFALSE = 0;
 inline constexpr TickType_t portMAX_DELAY = 0xFFFFFFFFU;
 
+// The part has a second core, so a player that is asked for a decode lane has one.
+#define SOC_CPU_CORES_NUM 2
+
 // One tick is one millisecond here.
 #define pdMS_TO_TICKS(ms) (static_cast<TickType_t>(ms))
 #define BIT0 (1U << 0)

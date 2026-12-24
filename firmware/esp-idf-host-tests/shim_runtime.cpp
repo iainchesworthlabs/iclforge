@@ -82,7 +82,14 @@ struct TaskExit {};
 
 struct Task {
     std::thread thread;
+    // The task's notification count.
+    std::mutex mutex;
+    std::condition_variable notified;
+    std::uint32_t notifications = 0;
 };
+
+// The task the calling thread is; null for a test's own thread.
+thread_local Task* t_current = nullptr;
 
 struct EventGroup {
     std::mutex mutex;
@@ -207,7 +214,8 @@ std::size_t xMessageBufferReceive(MessageBufferHandle_t buffer, void* data, std:
                                   TickType_t ticks) {
     auto* queue = static_cast<Queue*>(buffer);
     std::unique_lock lock(queue->mutex);
-    if (queue->messages.empty()) {
+    // A look that does not wait is not the player gone idle: it has a chunk in hand.
+    if (queue->messages.empty() && ticks != 0) {
         queue->waiting = true;
         queue->changed.notify_all();
         queue->changed.wait_for(lock, std::chrono::milliseconds(ticks), [queue] { return !queue->messages.empty(); });
@@ -275,7 +283,8 @@ BaseType_t xTaskCreatePinnedToCore(TaskFunction_t entry, const char* /*name*/, s
                                    void* argument, UBaseType_t /*priority*/, TaskHandle_t* handle,
                                    BaseType_t /*core*/) {
     auto* task = new Task;
-    task->thread = std::thread([entry, argument] {
+    task->thread = std::thread([entry, argument, task] {
+        t_current = task;
         try {
             entry(argument);
         } catch (const TaskExit&) {
@@ -307,6 +316,10 @@ void vTaskSuspend(TaskHandle_t /*task*/) {
 }
 
 void vTaskDelay(TickType_t ticks) {
+    if (ticks == portMAX_DELAY) {
+        // A lane that has ended parks itself until the player deletes it.
+        throw TaskExit{};
+    }
     std::this_thread::sleep_for(std::chrono::milliseconds(ticks));
 }
 
@@ -314,12 +327,30 @@ UBaseType_t uxTaskGetStackHighWaterMark(TaskHandle_t /*task*/) {
     return 0;
 }
 
-BaseType_t xTaskNotifyGive(TaskHandle_t /*task*/) {
+BaseType_t xTaskNotifyGive(TaskHandle_t handle) {
+    auto* task = static_cast<Task*>(handle);
+    {
+        const std::lock_guard lock(task->mutex);
+        ++task->notifications;
+    }
+    task->notified.notify_all();
     return pdPASS;
 }
 
-std::uint32_t ulTaskNotifyTake(BaseType_t /*clear_on_exit*/, TickType_t /*ticks*/) {
-    return 0;
+std::uint32_t ulTaskNotifyTake(BaseType_t clear_on_exit, TickType_t ticks) {
+    Task* task = t_current;
+    std::unique_lock lock(task->mutex);
+    const auto pending = [task] { return task->notifications != 0; };
+    if (ticks == portMAX_DELAY) {
+        task->notified.wait(lock, pending);
+    } else {
+        task->notified.wait_for(lock, std::chrono::milliseconds(ticks), pending);
+    }
+    const std::uint32_t count = task->notifications;
+    if (count != 0) {
+        task->notifications = clear_on_exit != pdFALSE ? 0 : count - 1;
+    }
+    return count;
 }
 
 void taskYIELD() {

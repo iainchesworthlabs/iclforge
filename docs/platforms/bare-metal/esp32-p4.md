@@ -416,7 +416,7 @@ This change moved the PCM of streams with A-CPL by some parts in 10<sup>7</sup>.
 
 ### The next frame's syntax on the second core
 
-The decoder reads the syntax of the next frame on the second core, while it reconstructs the current frame. The caller gives the two frames to `Decoder::decode(frame, next)` or `decode_by_block(frame, next, sink)`. The player thus keeps one frame, and decodes it when the next one arrives. The PCM, `metadata()` and `presentations()` are the same as without `next`. The second task has a stack of 24 KB in internal RAM on this part, and the syntax uses a maximum of 13.2 KB.
+The decoder reads the syntax of the next frame on the second core, while it reconstructs the current frame. The caller gives the two frames to `Decoder::decode(frame, next)` or `decode_by_block(frame, next, sink)`. The HTTP player thus keeps one frame, and decodes it when the next one arrives. The Sendspin player does not wait: it gives the next frame only if its ring already holds it. The `read_ahead` field of the `sendspin.stream` line counts these frames. The PCM, `metadata()` and `presentations()` are the same as without `next`. The second task has a stack of 24 KB in internal RAM on this part, and the syntax uses a maximum of 13.2 KB.
 
 This is the current result of all twenty plays (2026-10-11):
 
