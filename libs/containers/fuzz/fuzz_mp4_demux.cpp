@@ -4,6 +4,7 @@
 #include <span>
 
 #include "iclforge/containers/mp4/reader.hpp"
+#include "iclforge/containers/mp4/text.hpp"
 
 // iclforge::containers::mp4::demux, iclforge::containers::mp4::Reader and
 // iclforge::containers::mp4::demux_seekable over bytes nobody has vetted. An MP4 is a harder target than the Matroska sibling for one reason: its sample table is
@@ -69,6 +70,12 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
             return take;
         };
         (void)iclforge::containers::mp4::demux_seekable(read_at, size, {}, sink);
+        // The text tracks go through the sample tables the same way, by a parser of their own.
+        for (const auto& track : iclforge::containers::mp4::read_text_tracks(read_at, size)) {
+            for (const auto& cue : track.cues) {
+                sink(cue.data);
+            }
+        }
     }
 
     const std::size_t chunk = size == 0 ? 1 : (static_cast<std::size_t>(data[0]) % 64) + 1;
