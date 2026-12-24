@@ -1,0 +1,1 @@
+**A take that you start immediately after the song changes is of the new song.** Before, the description of such a take could have no song, or the previous song. Hearth could then not save the take as a karaoke stream.
