@@ -2,235 +2,175 @@
 
 ## Build and test
 
-Setup is in [docs/building.md](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/building.md). The short form, from any shell (a Developer PowerShell is not required — see that page):
+[docs/building.md](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/building.md) describes the preparation. The short form operates in each shell. You do not need a Developer PowerShell.
 
 ```bash
 cmake --preset config-windows-msvc-debug && cmake --build --preset build-windows-msvc-debug && ctest --preset test-windows-msvc-debug
 ```
 
-There is no bare `debug` preset — swap `windows-msvc` for whichever platform/compiler fragment matches your machine (`windows-msvc-arm64`, `windows-llvm`, `linux-gcc`, `linux-llvm`, `linux-gcc-arm64`, `linux-llvm-arm64`, `macos-llvm`, `macos-llvm-x64`).
+There is no plain `debug` preset. Replace `windows-msvc` with the name for your computer: `windows-msvc-arm64`, `windows-llvm`, `linux-gcc`, `linux-llvm`, `linux-gcc-arm64`, `linux-llvm-arm64`, `macos-llvm` or `macos-llvm-x64`.
 
-Before you push, `python tools/ci/precheck.py` runs the static checks the pull-request gate runs
-(ruff, the documentation path check, the platform and support matrices, the fixture corpus, the
-preprocessor-conditional rule, patch attribution and the branch name) in seconds and prints what
-the gate will build; a check whose tool is missing says SKIP. `--unit` adds the unit tests of the
-scripts under `tools/`.
+Before you push, run `python tools/ci/precheck.py`. In some seconds, it runs the static checks of the pull-request gate and prints what the gate will build. If a tool is not on your computer, the check says SKIP. `--unit` also runs the unit tests of the scripts in `tools/`.
 
-Everything must pass before you push. No test is expected to fail, and the few cases that skip
-themselves do so only when the machine cannot run them (an unset environment variable naming
-local streams, a CPU with no AVX2, a file system that refuses a symlink). If something fails,
-that is your change or a regression, not noise.
+All the tests must pass before you push. No test is expected to fail. Some tests skip themselves when the computer cannot run them, for example on a CPU without AVX2. If a test fails, your change or an earlier change caused it.
 
 ## Branches and pull requests
 
-The branch model is trunk-based (GitHub Flow): `main` is the only long-lived branch, and every
-topic branch merges straight into it — there is no separate integration branch to land on
-first. Topic branches are named `<type>/<short-name>`, with `<type>` one of `feature`,
-`bugfix`, `hotfix`, `docs`, or `chore`. The short name is lowercase letters and digits
-separated by single hyphens — no underscores, dots, spaces, other special characters, or
-trailing hyphens (for example `feature/eac3-decoder` or `chore/bump-packaging-manifests`).
-CI's `Branch Name` check enforces
-`^(feature|bugfix|hotfix|docs|chore)/[a-z0-9]+(-[a-z0-9]+)*$` on every PR (Dependabot's
-`dependabot/**` branches are exempt), and its error message points back to this file.
+The project uses trunk-based development (GitHub Flow). `main` is the only permanent branch, and each topic branch merges directly into it.
 
-PRs target `main`. To merge, a PR must pass the required checks: `Branch Name`, the `CI Status`
-aggregate and the `Scan dependency diff` dependency review. `CI Status` is the pull-request gate
-(`pr-gate.yml`): the static checks, then a Linux GCC build with every test and the gold-reference
-gate. A merge queue serializes landing when several PRs are ready at once, and runs the gate on
-the merged tree with the Qt GUI built, plus Windows MSVC and, for a change to a library's code (`libs/`, outside its `tests/` and `fuzz/`), a speed
-and a heap-churn comparison against the commit the entry is queued on: a workload that takes
-twice as long, or whose heap churn at least doubles, fails the entry unless the PR carries
-`perf-regression-approved` or `memory-regression-approved`. The rest runs after the merge: the
-other compilers and platforms one run at a time, and nightly the sanitizers, coverage, the FFmpeg
-validation and every other leg. When a merge breaks `main`, `main-health` opens a `main-red`
-issue naming the merges since the last verified commit. A change that needs more than the gate
-before it merges (an ESP-IDF, Android or WASM change, a sanitizer question) can label its PR
-`ci:deep` or dispatch `ci.yml` on its branch. [CI for many agents](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/ci-agentic.md)
-describes the stages, and
-[.github/branch-protection.md](https://github.com/iainchesworthlabs/iclforge/blob/main/.github/branch-protection.md)
-has the required-check list and the merge-queue rationale. clang-tidy, CodeQL, MSVC
-PREfast and SonarCloud do not gate a PR: they run nightly against `main` and open a
-`nightly-analysis` issue when a run finds something new (same file, "Nightly analysis and
-other visible-only scanners"). Releases are tags cut directly
-from `main` — see [docs/releasing.md](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/releasing.md).
+The name of a topic branch is `<type>/<short-name>`:
+
+- `<type>` is `feature`, `bugfix`, `hotfix`, `docs` or `chore`.
+- `<short-name>` has only lowercase letters and digits, with single hyphens between them. Examples are `feature/eac3-decoder` and `chore/bump-packaging-manifests`.
+
+The `Branch Name` check uses `^(feature|bugfix|hotfix|docs|chore)/[a-z0-9]+(-[a-z0-9]+)*$`. It does not apply to `dependabot/**`.
+
+A pull request goes to `main`, and must pass three checks: `Branch Name`, `CI Status` and `Scan dependency diff`. CI has these stages:
+
+| Stage | What runs |
+|---|---|
+| Pull request (`pr-gate.yml`) | The static checks, and a Linux GCC build with all the tests and the gold-reference gate |
+| Merge queue | The same on the merged tree, with the Qt GUI and with Windows MSVC. For a change to the code of a library, also a comparison of the speed and the heap traffic. |
+| After the merge | The other compilers and platforms, one run at a time |
+| Each night | The sanitizers, the coverage, the FFmpeg validation and all the other builds |
+
+The comparison fails if a workload takes two times as long, or if its heap traffic is two times as large. The labels `perf-regression-approved` and `memory-regression-approved` accept such a change.
+
+If a merge breaks `main`, `main-health` opens a `main-red` issue with the merges since the last correct commit. If your change needs more tests before the merge, add the label `ci:deep` or start `ci.yml` on your branch. Do this for a change to ESP-IDF, Android or WASM code.
+
+clang-tidy, CodeQL, MSVC PREfast and SonarCloud run each night on `main`. They open a `nightly-analysis` issue when they find something new.
+
+For more information, see these pages:
+
+- [CI for many agents](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/ci-agentic.md) describes the stages.
+- [.github/branch-protection.md](https://github.com/iainchesworthlabs/iclforge/blob/main/.github/branch-protection.md) describes the checks and the merge queue.
+- [docs/releasing.md](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/releasing.md) describes the releases, which are tags on `main`.
 
 ## The clean-room rule
 
-This is the constraint the whole project rests on. Breaking it makes the code unusable.
+This is the most important rule of the project. If you break it, nobody can use the code.
 
-- Every table and algorithm is transcribed from the published standard — ATSC A/52:2018, or
-  for the object layer ETSI TS 103 420 and TS 102 366, or for AC-4 ETSI TS 103 190-1 and -2
-  (and IEC 61937-14 for its carriage in IEC 61937 bursts) — with its section or table number
-  cited in a comment.
-- Open-source encoders (FFmpeg, Aften, anything else) may be consulted for **architecture
-  lessons only**. Never transcribe code. The spec contains every table, so there is never a
-  need to. For AC-4 the rule is stricter: another decoder, librempeg's for one, runs as a
-  separate program whose output is compared, and its source is not read.
-- Two exceptions, normative by construction: TS 103 420 ships its JOC Huffman tables *as* a C
-  file in its companion archive, and TS 103 190 ships AC-4's Huffman codebooks, the QMF window
-  and the A-JOC and A-JCC codebooks the same way. Those files are the standard, not an
-  implementation of it.
-- Where a standard is ambiguous or contradicts itself, the reading taken and its evidence go in
-  an `ERRATA.md` beside the code (`libs/ac4/ERRATA.md`, `libs/ac4/ERRATA.md`).
+- Write each table and algorithm from the published standard, and give its section or table number in a comment.
+- Look at open-source encoders (FFmpeg, Aften and others) **only to learn about architecture**. Never copy their code. The standard contains all the tables.
+- For AC-4, do not read the source code of a different decoder, such as librempeg. You can run it as a program and compare its output.
+- If a standard is not clear, or contradicts itself, write your decision and its evidence in the `ERRATA.md` of the library, such as `libs/ac4/ERRATA.md`.
 
-If you cannot cite where something came from, it does not go in.
+If you cannot give the source of something, do not add it.
+
+These are the standards:
+
+| Subject | Standard |
+|---|---|
+| AC-3 and E-AC-3 | ATSC A/52:2018 |
+| The object layer | ETSI TS 103 420 and TS 102 366 |
+| AC-4 | ETSI TS 103 190-1 and -2, and IEC 61937-14 for its bursts |
+
+Some code files are a part of a standard, and you can use them. TS 103 420 has its JOC Huffman tables as a C file. TS 103 190 has the same for the Huffman codebooks of AC-4, the QMF window, and the A-JOC and A-JCC codebooks.
 
 ## Repository layout
 
-**`libs/` is the installable library; `apps/` consumes it, never the reverse.** `libs/` holds 17
-libraries. Each is a directory with its own CMake target (`iclforge::<name>`), its own public
-headers (`iclforge/<name>/`, under `include/`), its sources (`src/`), its tests (`tests/`, a binary
-of their own: `ctest -L <name>`), its libFuzzer harnesses (`fuzz/`, with their seeds and the inputs
-that once broke them) and its own row in `tools/checks/projects.json`, which lists the libraries it
-may use; `check_layering.py` fails an include or a link line its row does not list (its `tests/` and
-`fuzz/` consume libraries, and may use any, but no program). A
-library's public headers declare into the namespace named for it under the family's root, and
-`check_namespaces.py` (its table is `tools/checks/namespaces.json`) fails a header that declares
-into another library's namespace, or into `iclforge` itself.
-`libs/ac3` is the AC-3, E-AC-3 and Atmos codec, in namespace `iclforge::ac3`. `libs/ac4` is the
-AC-4 codec, in namespace `iclforge::ac4`, laid out by the same areas (`core`, `io`, `decoder`,
-`encoder`), and links nothing from `libs/ac3`. `libs/truehd` is the TrueHD and MLP codec, in namespace
-`iclforge::truehd`, laid out by the same areas, and links only `libs/base`.
-The codecs stand on libraries that know no codec: `libs/base` (bit I/O, the speaker vocabulary,
-the CPU probe, the signing key, SHA-256 and HMAC-SHA-256, and, header-only and not installed,
-`Fixed32`, the project's own float functions and the SIMD seam), `libs/dsp` (the transforms more
-than one library uses), `libs/objects` (the object-audio model and the Object Audio Metadata
-payload), `libs/render` (layouts, routing and the renderer) and `libs/containers` (IEC 61937 burst
-packing, and the Matroska, MP4, MPEG-TS and IAMF writers and readers, each in a part of its own).
-`apps/{forge,crucible,hearth,demos}` and `firmware/baremetal` consume them (Crucible and the Shield app
-use the AC-3, E-AC-3 and Atmos codec only), and `apps/shared/{media,theme,preferences}` is application
-code that more than one program compiles in directly, with no library target of its own. A product is
-a directory of programs (`apps/forge/{cli,gui}`, `apps/hearth/{engine,ui,render,testsink,testserver}`,
-`apps/crucible/{engine,ui,runner}`), each with its `src/`, its `assets/` where it has Qt resources
-and its `tests/`. `apps/crucible/windows` holds Crucible's separately licensed null-sink driver and
-its guest VM, `apps/crucible/linux` a scripted guest for Crucible's Linux tray, and `notices` the
-licence notices each product's packages install. Nothing under `libs/` may depend on anything under
-`apps/` but the one test that compiles shared application code into its library's binary
-(`libs/ac4/tests`, `decoder/test_object_render.cpp`).
+**`libs/` is the library that you can install, and `apps/` uses it. The library never uses `apps/`.** `libs/` has 17 libraries. Each library is a directory with these items:
 
-**The tree holds four products, and the directories say which is which.** `libs/`
-other than `libs/audio` and `libs/sendspin`, the bindings under `bindings/python/`, `bindings/js/` and `bindings/rust/`, and
-`examples/` and `firmware/baremetal` are **the library**; `iclforge` names it, and names its
-packages too. `apps/forge` is **Forge**, the tooling pair (`forge` and `forge-gui`), built and
-packaged as one thing. `apps/crucible`, with the driver in `apps/crucible/windows`, is **Crucible**.
-`apps/hearth`, `libs/sendspin` and the `hearth_sink` example are **Hearth**. `apps/demos/android` and
-`apps/demos/wasm` are library demonstrations. `libs/audio`, `apps/shared`, `notices/`, `tests/`,
-`tools/`, `cmake/`, `packaging/` and the version line are shared and owned by no one product.
-[Renamed](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/renamed.md) maps the family's
-earlier names to the present ones.
+- A CMake target (`iclforge::<name>`).
+- Public headers in `include/iclforge/<name>/`, and source files in `src/`.
+- Tests in `tests/`, with their own program (`ctest -L <name>`).
+- Fuzzer harnesses in `fuzz/`, with their seeds and the inputs that caused errors before.
+- A row in `tools/checks/projects.json`, which lists the libraries that it can use.
 
-**These naming rules govern prose and code.** In prose, "ICL Forge" is the family, and **Forge**,
-capitalised and standing alone, is the `forge` + `forge-gui` pair; Hearth and Crucible are named
-as themselves, and "ICL Forge Forge" is never written. In code, `iclforge` names the library and
-the family's identifiers: the CMake package, the packages of each language, the namespace root,
-the header root and the C symbol prefix (`iclforge_`), with `ICLFORGE_` for macros, options and
-environment variables. Every identifier stays lowercase but those. `forge --version` prints
-`iclforge <version>` (`libs/base/src/version.cpp`), because that is the library's version line and
-the Homebrew formula's test asserts it.
+Two checks keep this structure. `check_layering.py` fails if an include or a link is not in the row. The `tests/` and `fuzz/` directories can use all the libraries, but no program. `check_namespaces.py` fails if a header declares a name in the namespace of a different library, or in `iclforge` itself. Its table is `tools/checks/namespaces.json`.
 
-**A library's headers are `include/iclforge/<name>/`, and the name is the library.** The second
-component of an include path says which library a header belongs to: `iclforge/ac3/decoder/decoder.hpp`
-is in `libs/ac3/include/iclforge/ac3/decoder/`, `iclforge/render/layout.hpp` in
-`libs/render/include/iclforge/render/`. A library includes headers only of the libraries its row of
-`projects.json` lists. `base`, `dsp`, `objects`, `render` and `containers` list no codec, nor do the
-readers (`adm`, `iab`): none of them knows
-AC-3, E-AC-3 or Atmos exist, and they should stay that way. The AC-4 library lists none of
-`ac3`'s: a separate codec that shares no bitstream syntax with it. Its core (`libs/ac4/src/core`) is
-what the decoder and the encoder share, and has no public headers.
+These are the codecs and the libraries below them:
 
-**Every project of the tree is a row of that table, whatever its kind:** the libraries of `libs/`, the
-code programs share under `apps/shared/` (internal, never installed), the programs of `apps/`, the
-bindings, the firmware and the examples. A library uses only libraries; a program, a binding, a
-firmware project and an example use libraries (a program also the shared code) and never another
-program; an internal project is never installed and no installed header includes one.
-`check_layering.py` reads the includes and the link lines of the whole tree. The few uses it allows
-by name are the table's `exceptions`, each with its reason, and one that excuses nothing fails.
-A header another project includes is under the library's `include/` or under a directory its row
-`exposes` (what it shares on purpose and does not install: `libs/base/internal/`, an app-library's
-`src/`); any other header of a project is its implementation, and an include of it fails, or is a
-debt in `tools/checks/layering_debt/` until the cut that removes it lands.
-The CI planners read the same rows: a project names the lanes its tree lights (`lanes`), so a new
-project is a row with its lanes (`check_layering.py` fails one without), and the files an
-exception's excused include reaches are its `to_paths`.
+| Library | Content |
+|---|---|
+| `libs/ac3` | AC-3, E-AC-3 and Atmos, in `iclforge::ac3` |
+| `libs/ac4` | AC-4, in `iclforge::ac4`. It uses nothing from `libs/ac3`. |
+| `libs/truehd` | TrueHD and MLP, in `iclforge::truehd`. It uses only `libs/base`. |
+| `libs/base` | Bit input and output, the names of the loudspeakers, the CPU detection, SHA-256 and the signing key. It also has the headers for `Fixed32`, the `float` functions and SIMD, which are not installed. |
+| `libs/dsp` | The transforms that more than one library uses |
+| `libs/objects` | The object model and the Object Audio Metadata payload |
+| `libs/render` | The layouts, the routing and the renderer |
+| `libs/containers` | IEC 61937 bursts, and the readers and writers for Matroska, MP4, MPEG-TS and IAMF |
 
-The one deliberate exception to the header root is `capi`: it installs under
-`include/iclforge_c/`, not `iclforge/`, even though it depends on the codecs directly (it wraps
-`iclforge::ac3_static` and the AC-4 library). The `iclforge/` tree is C++; `capi` is a C-callable
-surface, and a C or non-C++ consumer has no reason to see, or accidentally `#include`, a C++
-header.
+A product is a directory of programs: `apps/forge/{cli,gui}`, `apps/hearth/{engine,ui,render,testsink,testserver}` and `apps/crucible/{engine,ui,runner}`. Each program has `src/`, `tests/`, and `assets/` if it has Qt resources. These directories are also important:
 
-**One subdirectory per platform audio backend, selected by CMake, never `#ifdef`.**
-`libs/audio/src/backend/{alsa,pipewire,android,macos,posix,windows}` — adding a backend means a
-new directory and a new CMake guard, not a new preprocessor branch. There are no
-preprocessor conditionals in `libs/`, `apps/`, `tests/`, `external/`, `firmware/baremetal/` or
-`bindings/python/` (the C API header's
-`#ifdef __cplusplus` pair is the one exemption, and `firmware/esp-idf/` and `firmware/hearth-sink/` use Kconfig's `#if CONFIG_*`);
-CI's platform check fails on a new one. Keep it that way.
+| Directory | Content |
+|---|---|
+| `apps/shared/{media,theme,preferences}` | Application code that more than one program compiles. It is not a library. |
+| `apps/crucible/windows` | The null-sink driver, with its own licence, and its virtual machine |
+| `apps/crucible/linux` | A virtual machine for the tray on Linux |
+| `notices` | The licence notices for the packages |
 
-**A leading underscore on a workflow file means "reusable, not directly triggered."**
-`.github/workflows/_build.yml`, `_ci-core.yml`, `_ci-linux.yml`, `_ci-windows.yml`,
-`_ci-macos.yml`, `_static.yml` and `_toolchain-versions.yml` are `workflow_call` targets, called by
-`pr-gate.yml`, `ci.yml`, `release.yml` and (for `_toolchain-versions.yml`) the scheduled analysis
-workflows; every other workflow file responds to a real GitHub event (`pull_request`, `push`, a
-schedule) on its own, though `wheels.yml`, `npm.yml`, `esp-component.yml` and `manifest-bump.yml`
-can also be called.
+Only one test in `libs/` uses code in `apps/`: `decoder/test_object_render.cpp` in `libs/ac4/tests`.
+
+**The repository has four products:**
+
+| Product | Directories |
+|---|---|
+| The library (`iclforge`) | `libs/` without `libs/audio` and `libs/sendspin`, `bindings/python/`, `bindings/js/`, `bindings/rust/`, `examples/` and `firmware/baremetal`. `apps/demos/android` and `apps/demos/wasm` are demonstrations of it. |
+| Forge (`forge` and `forge-gui`) | `apps/forge` |
+| Crucible | `apps/crucible` |
+| Hearth | `apps/hearth`, `libs/sendspin` and `firmware/hearth-sink` |
+
+All the products use `libs/audio`, `apps/shared`, `notices/`, `tests/`, `tools/`, `cmake/`, `packaging/` and the version number. [Renamed](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/renamed.md) gives the earlier names.
+
+**The names in text and in code are different.** In text, "ICL Forge" is the family, and **Forge** is only the `forge` and `forge-gui` programs. Never write "ICL Forge Forge". In code, `iclforge` is the name of the library, its packages, its namespaces, its headers and its C symbols (`iclforge_`). Use `ICLFORGE_` for macros, options and environment variables. `forge --version` prints `iclforge <version>`, because that is the version of the library.
+
+**The path of a header gives its library.** For example, `iclforge/ac3/decoder/decoder.hpp` is in `libs/ac3/include/iclforge/ac3/decoder/`. A library includes only the headers of the libraries in its row.
+
+`base`, `dsp`, `objects`, `render`, `containers`, `adm` and `iab` do not use a codec, and this must not change. `libs/ac4/src/core` is for the AC-4 decoder and the encoder, and has no public headers.
+
+**Each project has a row in `projects.json`.** This applies to the libraries, the shared code, the programs, the bindings, the firmware and the examples. These are the rules:
+
+- A library uses only libraries. No project uses a program.
+- A program can also use the shared code in `apps/shared/`, which is never installed.
+- The `exceptions` in the table give the permitted differences, each with a reason. An exception that is not necessary fails.
+- A project can include a header from the `include/` of a library, or from a directory that its row `exposes`, such as `libs/base/internal/`. Other includes fail, or are in `tools/checks/layering_debt/` until they are removed.
+- The row also gives the CI lanes of the project (`lanes`). A new project must have them.
+
+The headers of `capi` are in `include/iclforge_c/`, and not in `iclforge/`. The `iclforge/` tree is C++, and a C program must not include it by mistake.
+
+**Each audio backend has its own directory, and CMake selects it.** The backends are in `libs/audio/src/backend/{alsa,pipewire,android,macos,posix,windows}`. For a new backend, add a directory and a CMake condition. Do not use `#ifdef`.
+
+There are no preprocessor conditions in `libs/`, `apps/`, `tests/`, `external/`, `firmware/baremetal/` and `bindings/python/`. The only exception is `#ifdef __cplusplus` in the header of the C API. `firmware/esp-idf/` and `firmware/hearth-sink/` can use `#if CONFIG_*` of Kconfig. CI fails if you add a condition.
+
+**A workflow with an underscore at the start of its name is reusable.** Examples are `_build.yml`, `_ci-core.yml` and `_static.yml`. Other workflows call it, and an event does not start it. All the other workflows start from an event of GitHub. `wheels.yml`, `npm.yml`, `esp-component.yml` and `manifest-bump.yml` can do the two.
 
 ## Code conventions
 
-**C++23, and use it.** `std::expected` for recoverable failure, `std::span` for borrowed
-sequences, `fmt::print`/`fmt::format` for output — not the `std::print`/`std::format`
-equivalents, since NDK r26's bundled libc++ had no `<format>` at all (the Android pin is r28c
-now, whose libc++ has it; see `docs/platforms/android.md`) and {fmt} is one formatting library on
-every toolchain, which sidesteps a per-toolchain gap outright rather than routing around it
-file by file — designated initializers for configuration structs, `constexpr` and `consteval` for
-anything computable at build time. (A handful of older call sites already used C-style
-`%`-specifier output before this convention existed; those keep their existing format strings but
-go through `fmt::printf`/`<fmt/printf.h>`, not `std::printf`, for the same NDK reason.) The
-window tables and several spec-table self-checks are
-`consteval` — a table that is wrong fails the build rather than a test. A desktop standard library
-does ship `<format>`, so a stray `std::format` compiles on every desktop leg and breaks only where
-an NDK build reaches it; `tools/checks/check_no_std_format.py` (the static job; see
-`cmake/Fmt.cmake`) fails `#include <format>`, `#include <print>` and each `std::format`/
-`std::print` name in first-party C++ instead, comments and string literals aside.
+**Use C++23.** These are the usual tools:
 
-**Reading a number is `iclforge::base::parse_double`.** {fmt} only formats *out*, and
-`<charconv>`'s own **floating-point** `from_chars` is unavailable both on the NDK's bundled libc++
-(r28c included) and at the macOS wheel's deployment target (`'from_chars' is unavailable:
-introduced in macOS 26.0`) — the **integer** overloads are fine everywhere and are used directly.
-Text that has to become a `double` goes through `parse_double`
-(`iclforge/base/number_parse.hpp`), which is [fast_float](https://github.com/fastfloat/fast_float),
-the library `std::from_chars` for floating point was specified from, behind one function: exact,
-the same answer on every toolchain, locale-independent, and the whole token or nothing. Its syntax is
-`std::from_chars`'; a caller reading what a person typed (a command line, a field in a window, a
-hand-written file) passes `kUserNumber`, which also takes the leading `+` and leading space that
-`strtod` took. Not `strtod`, `atof` or `std::stod`: they read the process locale's decimal point
-(a German `LC_NUMERIC` reads `"1.5"` as 1) and each C library's own idea of `ERANGE`, and they take
-hex floats. The two places left on `strtod` say why: `libs/render/include/iclforge/render/layout.hpp`,
-which the ESP-IDF firmware shares and which allocates nothing, and
-`libs/base/src/number_parse_libc.cpp`, which the minimum-footprint profiles take because they link
-no third-party library.
+- `std::expected` for a failure that the program can handle.
+- `std::span` for data that a function does not own.
+- Designated initializers for configuration structures.
+- `constexpr` and `consteval` for values that the compiler can calculate. The window tables and some tables of the standards are `consteval`, so an incorrect table stops the build.
 
-**Warnings are errors.** `iclforge::warnings` is linked privately into every first-party target,
-including `examples/`. That includes `-Wsign-conversion` and its MSVC equivalents, which in
-this codebase means a lot of explicit `static_cast<std::size_t>` on indices. Add the cast; do
-not suppress the warning.
+**Use `fmt::print` and `fmt::format` for output.** Do not use `std::print` or `std::format`, because their support is different in each toolchain. `tools/checks/check_no_std_format.py` finds them. Some old code uses `%` format strings, with `fmt::printf`.
 
-**No exceptions for stream-level failure.** A malformed bitstream, an out-of-range
-configuration or a missing file are all expected conditions and return `std::expected`. A
-programming error — the wrong number of samples in a frame — may assert.
+**Use `iclforge::base::parse_double` to read a floating-point number** (`iclforge/base/number_parse.hpp`). It uses [fast_float](https://github.com/fastfloat/fast_float), and gives the same result on each platform. For text from a person, use the option `kUserNumber`, which also accepts a `+` or a space at the start.
 
-**No allocation on the render path.** `spatial::BedRenderer::render_block` and the capture
-ring are called at block rate; allocation there is a bug even when it works.
+Do not use these functions for a floating-point number:
 
-**`.clang-format` is checked in.** Run it.
+| Function | Reason |
+|---|---|
+| `std::from_chars` for `double` | The NDK and older macOS versions do not have it. The functions for integers are correct. |
+| `strtod`, `atof`, `std::stod` | They use the decimal point of the locale. A German locale reads `"1.5"` as 1. |
+
+Two files use `strtod` for a reason that they give: `libs/render/include/iclforge/render/layout.hpp` and `libs/base/src/number_parse_libc.cpp`.
+
+**Warnings are errors.** Each target of the project, and also `examples/`, links `iclforge::warnings`. This includes `-Wsign-conversion`. Add a `static_cast<std::size_t>` where it is necessary, and do not turn off the warning.
+
+**Do not use exceptions for an error in a stream.** An incorrect bitstream, an incorrect configuration and a missing file are normal conditions, so return `std::expected`. For an error of the programmer, such as the wrong number of samples, you can use an assertion.
+
+**Do not allocate memory in the render path.** This applies to `spatial::BedRenderer::render_block` and to the capture ring.
+
+**Run `.clang-format`.** The file is in the repository.
 
 ## Comments explain why, with a citation
 
-The single most useful thing in this codebase is a comment saying which part of the standard a
-line implements and what would go wrong otherwise. Comments that restate the code are noise;
-comments that record a decision are the reason the code can be maintained at all.
+A good comment gives the part of the standard that the code implements, and the effect of an error. Do not repeat the code in a comment. Write down the decision.
 
-Good:
+This is a good comment:
 
 ```cpp
 // A/52 §5.4.4.1 puts aux user data at the END of the auxbits field, immediately
@@ -240,270 +180,161 @@ Good:
 // padding; the padding is what gets pushed in front of it.
 ```
 
-That says what the spec requires, quotes the clause, and explains the non-obvious consequence.
-A reader who wonders why padding comes first has their answer without opening the PDF.
+It gives the text of the standard, and explains a result that is not clear from the code.
 
-Not useful:
+This is not a useful comment:
 
 ```cpp
 // Write the aux data.
 ```
 
-Where behaviour is deliberately narrower than the standard, say so and say why — see the
-opening comment of `libs/ac4/include/iclforge/ac4/decoder/decoder.hpp` for the pattern: what the decoder
-does, then what it refuses, by name and with a reason. A clean refusal is a design statement;
-a silent gap is a bug waiting to be found by someone else.
+If the code does less than the standard, say this and give the reason. See the first comment of `libs/ac4/include/iclforge/ac4/decoder/decoder.hpp`: it says what the decoder does, and then what it refuses. A clear refusal is a decision. A gap that nobody knows about is a defect.
 
 ## Validation discipline
 
-Two rules, both learned the hard way. Ignore either and your tests will pass while the code is
-broken.
+If you do not follow these two rules, your tests can pass while the code is incorrect.
 
 ### Test with real audio, from frame 1 onward
 
-**Silence is not a test signal.** With all SNR offsets at zero, §7.2.2.1.1 defines an all-zero
-bit allocation: no mantissa data exists and the frame is pure syntax. A silent frame therefore
-exercises almost none of the encoder, and passes whatever you have done to the parts it skips.
+**Silence is not a test signal.** With all SNR offsets at zero, §7.2.2.1.1 gives a bit allocation of zero, and the frame has no mantissas. Thus a silent frame does not use most of the encoder.
 
-**Frame 0 is not a test either.** The MDCT overlap buffer starts at zero, so the first frame's
-transform is a special case. Frame-layout errors, overlap-state errors and rate-accumulator
-errors all show up from frame 2 onward and not before.
+**Frame 0 alone is not a test.** The overlap buffer of the MDCT starts at zero, so the first frame is a special case. Many errors in the layout, the overlap or the bit rate start only at frame 2.
 
-So: at least three frames, of material with actual content. Different content per channel when
-the test is about channel order or separation — identical tones in two channels cannot
-distinguish "the surrounds were overwritten correctly" from "the dependent substream was
-ignored".
+Use a minimum of three frames, with real audio content. If the test is about the order or the separation of channels, use a different signal in each channel.
 
 ### Prove the test can fail
 
-A regression test that has never failed is a test you have no evidence about. After writing
-one, **reintroduce the bug it is meant to catch and confirm the test fails.** Then revert.
+After you write a regression test, do these steps:
 
-This is not optional ceremony. Several tests in this repo would have passed against the bug
-they were written for, and were only fixed because someone checked.
+1. Put the defect back into the code.
+2. Make sure that the test fails.
+3. Remove the defect again.
+
+Always do this. Some tests in this repository passed with the defect that they had to find.
 
 ## Oracles
 
-Ranked by how much they prove. Prefer the strongest one available for what you are changing.
+An oracle is an independent source for the correct result. This list starts with the strongest. Use the strongest one that applies to your change.
 
-1. **The in-repo decoder.** Fully normative and sharing the encoder's core. Strongest for
-   anything both sides implement, and the *only* oracle for 7.1.4.
-2. **FFmpeg.** External and independent. Always strict-decode:
-   `ffmpeg -v error -xerror -err_detect crccheck+bitstream+buffer+explode -i out.ac3 -f null -`.
-   Without `-err_detect`, FFmpeg conceals errors and a broken stream looks fine. `-xerror` is not
-   optional either, and is easy to miss: `-err_detect` alone only controls what the decoder
-   treats as an error *internally* (concealing a bad frame and moving on) - it does not, by
-   itself, change ffmpeg's own exit code, which stays 0 even after a logged CRC mismatch.
-   `-xerror` ("exit on error") is the flag that turns a detected error into a failing process,
-   which is what every script here checking only the exit code (all of them) actually needs.
+1. **The decoder in this repository.** It implements the full standard, and it is the only oracle for 7.1.4.
+2. **FFmpeg.** It is independent. Always use its strict mode: `ffmpeg -v error -xerror -err_detect crccheck+bitstream+buffer+explode -i out.ac3 -f null -`. Without `-err_detect`, FFmpeg hides errors. Without `-xerror`, its exit code is 0 after an error.
+3. **Bitstreams from other encoders.** They test the syntax that our encoder does not write. This method found five errors in the Annex E parser. Use it if you change the syntax of the decoder.
+4. **The Python references in `tools/`.** They are a second version of the text of the standard. Two versions can have the same incorrect interpretation, so this oracle is weaker than a decoder.
+5. **Dolby's Reference Player and Media Encoder**, for the syntax of the object layer.
+6. **The tools of Dolby's Online Delivery Kit** (`streamdemuxer`, `mp4drop`), for the output of the MP4, DASH, HLS and TS writers. The `tools/checks/check_dolby_*.py` scripts use them on your computer. Do not commit the tools. See [docs/verification.md](https://iainchesworthlabs.github.io/iclforge/verification/#dolbys-online-delivery-kit-tools).
 
-   The in-repo decoder also reads Annex E coupling, spectral extension and AHT now, so FFmpeg is
-   a second, independent check on them rather than the only one — except at 7.1.4, where point 1
-   above is still the only decoder either way. Two separate CI mechanisms use FFmpeg, answering
-   different questions:
+CI uses FFmpeg and the other streams in these jobs:
 
-   - **`ffmpeg-validate`** (Linux-only, in the nightly run; `ci:deep` on a pull request, or a
-     dispatch of `ci.yml`, runs it on a branch): *correctness* across the full option space.
-     `tools/ci/run_codec_matrix.sh`'s FFmpeg strict-decode checks for conformance,
-     `tools/checks/check_drc.py` and `tools/checks/check_coupling.py`/`check_coupling_level.py` for metadata
-     that only a discriminating decode can confirm, and `tools/ci/quality_race.py ci` for a numeric
-     SNR/LSD floor per E-AC-3 tool variant. Running any of these locally needs `ffmpeg` on `PATH`
-     and, for the Python ones, `ICLFORGE_CLI` (or `--cli`) pointed at your build's `forge`.
-   - **The gold-reference gate** (`tools/checks/verify_gold_reference.sh`, in the pull-request
-     gate and on every platform leg):
-     *quality* and cross-platform reproducibility on one fixed sample - does forge's own decoder
-     agree with FFmpeg's, by SNR, on every compiler this project builds with. See
-     [docs/building.md](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/building.md#gold-reference-correctness-gate).
+| Job | When | What it examines |
+|---|---|---|
+| Gold-reference gate (`tools/checks/verify_gold_reference.sh`) | In the pull-request gate and on each platform | It compares our decoder with FFmpeg, by SNR, on fixed streams. These include the six streams of other encoders in `testdata/external-baseline/`. See [docs/building.md](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/building.md#gold-reference-correctness-gate). |
+| `ffmpeg-validate` | Each night, or with `ci:deep` | It tests all the options of the encoder (`tools/ci/run_codec_matrix.sh`), the metadata (`tools/checks/check_drc.py`, `check_coupling.py`, `check_coupling_level.py`) and the quality (`tools/ci/quality_race.py ci`). |
+| `Interop` | Each night | `tools/checks/verify_fate_interop.py` decodes eight streams of commercial encoders from the FATE archive of FFmpeg. |
+| `fuzz.yml` | Each night | It tests random configurations of the encoder with difficult signals (see below). |
 
-   The same job also runs `tools/checks/check_matrix_coverage.py`, which asks a different question: not
-   "is the output correct" but "does anything exercise this at all". It reads the CLI's own
-   canonical option lists (its usage text, and the "unknown layout"/"unknown tool set" messages a
-   bad argument hits) and fails if a layout, Annex E tool token or command the CLI accepts is
-   never exercised by `run_codec_matrix.sh`. Most of those are presence checks — the token has to
-   appear somewhere in the script — but Annex E tool tokens are read only from the tool sets the
-   matrix actually encodes with, after a token that appeared only as an unrelated option's *value*
-   produced a false pass. So a new layout, tool token or command needs a matching matrix entry in
-   the same change, or CI says so — see that script's own header for what it does and does not
-   catch. It also requires a leg for each command whose usage names a TrueHD file, for each
-   `truehd-…=` option and for each option of the AC-4 content signature block.
+To run the Python checks on your computer, you need `ffmpeg` on the `PATH`. Set `ICLFORGE_CLI` or `--cli` to your `forge` program.
 
-   Both of those walk a *hand-enumerated* list of command lines against one bootstrap tone, so
-   neither has any notion of option *combinations* or of the input material. The same job's
-   `tools/ci/fuzz_encoder_space.py` step covers what that leaves: random legal encoder
-   configurations crossed with adversarial PCM whose character changes part-way through a frame,
-   every resulting stream held against both decoders. It exists because the `deltbaie` defect
-   (`deltbaie = 0` means "retain", not "no delta") produced streams both decoders reject and
-   escaped every gate above — reaching it needed an input *shape*, not an option combination.
-   `tools/ci/fuzz_eac3_encoder_space.py` and `tools/ci/fuzz_ac4_encoder_space.py` do the same for
-   E-AC-3 and AC-4 (for AC-4 the streams are read back through the decoder and the syntax trace;
-   FFmpeg only frames them). Each is bounded to two minutes in that job, and `fuzz.yml`'s
-   `encoder-space-nightly` runs each for fifteen. Every failure prints a case seed that
-   regenerates the exact input (`--replay <seed>`).
-3. **Somebody else's bitstreams.** Points 1 and 2 both decode something this project encoded.
-   Reading a stream *nobody here produced* is a different question, and the one that found five
-   Annex E parsing defects in a single sitting once anything actually asked it. Two tiers, both
-   automated: `tools/checks/verify_gold_reference.sh` decodes the six committed Dolby Encoding
-   Engine and FFmpeg streams in `testdata/external-baseline/` on every gold-reference leg,
-   and the nightly `Interop` workflow runs `tools/checks/verify_fate_interop.py` over eight
-   SHA-256-pinned commercial-encoder excerpts fetched from FFmpeg's FATE archive. Reach for this
-   one whenever you touch decoder syntax the encoder here never emits — and read
-   [docs/verification.md](https://iainchesworthlabs.github.io/iclforge/verification/#third-party-bitstreams)
-   first, because there are no free AC-3 or E-AC-3 conformance vectors and this is the
-   substitute, not the real thing.
-4. **The Python references in `tools/`.** Independent transcriptions of the same spec text.
-   Weaker than a decoder — two transcriptions can share a misreading — but they catch slips a
-   self-consistent round trip cannot.
-5. **Dolby's Reference Player and Media Encoder**, for object-layer syntax.
-6. **Dolby's Online Delivery Kit tools** (`streamdemuxer`, `mp4drop`), for what the MP4, DASH, HLS and TS writers produce: free to download, run locally by the `tools/checks/check_dolby_*.py` scripts (which skip without them), never committed and never fetched by CI; see [docs/verification.md](https://iainchesworthlabs.github.io/iclforge/verification/#dolbys-online-delivery-kit-tools).
+**If you add a layout, an Annex E tool or a command, also add it to `run_codec_matrix.sh`.** `tools/checks/check_matrix_coverage.py` reads the options of the CLI and fails if the matrix does not use one of them. The header of the script gives its limits.
 
-**AC-4 has a ladder of its own**, set out in [docs/verification.md](https://iainchesworthlabs.github.io/iclforge/verification/#ac-4).
-FFmpeg reads AC-4's framing and its MP4 track and has no AC-4 decoder, so
-it does not check audio. The decoder is scored against the streams Dolby Encoding Engine (DEE)
-makes from known sources, the committed ones in `testdata/external-baseline/ac4-*` and a larger
-gold set kept locally (DEE's licence ends on 2026-11-06 and is not renewed), by
-`tools/checks/score_ac4_decode.py`; its gains and mixing are held to the standard's formulas by
-`gain_ac4_decode.py` and `mix_ac4_decode.py`; librempeg's decoder is a second opinion wherever it
-reads the stream; and the syntax is transcribed a second time in `tools/references/ac4_syntax.py`,
-whose trace must agree with the C++ record for record. The encoder is held to the same trace
-comparison, to MediaInfo's frame-by-frame reading and DEE's MP4 muxer
-(`check_ac4_encode_readers.py`), and raced against DEE's streams of the same sources by
-`score_ac4_encode.py`. Nothing outside the project decodes the immersive element or objects
-(librempeg does not decode the one and refuses the other) or reads IEC 61937 bursts: for those,
-say so in the commit message and hold the change to the standard's own tables and formulas, as
-the tests there do.
+**The matrix does not test combinations of options.** Three scripts do this, with signals that change in the middle of a frame: `tools/ci/fuzz_encoder_space.py`, `tools/ci/fuzz_eac3_encoder_space.py` and `tools/ci/fuzz_ac4_encoder_space.py`. Each failure prints a seed, and `--replay <seed>` makes the same input again.
 
-**TrueHD has a ladder of its own**, set out in [docs/verification.md](https://iainchesworthlabs.github.io/iclforge/verification/#truehd-and-mlp).
-The codec is lossless, so FFmpeg's strict decode (flags as above) is held to the
-source sample for sample in both directions: its `truehd` and `mlp` encoders' streams through this decoder, and this
-encoder's streams through its decoder (`tools/checks/verify_truehd_interop.py`, `verify_truehd_encode_interop.py` and
-`verify_truehd_containers.py`). The syntax is transcribed a second time in `tools/references/truehd_syntax.py`, and
-`tools/references/truehd_writer.py` builds the streams no encoder writes. DEE's TrueHD streams of known sources are
-scored on the owner's machine only (`score_truehd_decode.py`). The specification the code follows is the owner's and is
-not in the tree: where it and a stream disagree, the reading taken goes in `libs/truehd/ERRATA.md`.
+There are no free conformance streams for AC-3 and E-AC-3. Read [docs/verification.md](https://iainchesworthlabs.github.io/iclforge/verification/#third-party-bitstreams) before you change the syntax of the decoder.
 
-**Object reconstruction has none of the four.** Dolby's tooling above verifies the object
-layer's *syntax*, not its audio: that decoder gates object decoding on a keyed authenticity tag
-this project ships no key for, so it renders these streams as their 5.1 bed, and FFmpeg
-implements no JOC reconstruction at all. Nothing outside this repository can produce an
-independent object decode of an ICL Forge stream. What exists instead is a self-consistency
-series with real resolution — `tools/ci/quality_race.py`'s `objects` mode scores a committed
-five-object scene per object per rate in the nightly run, trended at [Object quality
-trend](https://iainchesworthlabs.github.io/iclforge/object-quality-trend/). If you are changing
-`iclforge::objects::oba::joc` or `iclforge::oba`, run it before and after and put both numbers in the commit message;
-it takes seconds and it is the only quality signal that layer has.
+**AC-4 has its own oracles.** [docs/verification.md](https://iainchesworthlabs.github.io/iclforge/verification/#ac-4) describes them. FFmpeg reads the frames of AC-4 and its MP4 track, but it has no AC-4 decoder.
 
-Neither decoder covers everything, and the gaps do not overlap: see the [verification-gap
-table](https://iainchesworthlabs.github.io/iclforge/verification/#where-the-oracles-dont-reach). If your change lands in a cell with no oracle, say so in
-the commit message and cover it bit-by-bit instead.
+| Part | Oracle |
+|---|---|
+| Decoder | The streams of Dolby Encoding Engine (DEE) from known sources, with `tools/checks/score_ac4_decode.py`. Some are in `testdata/external-baseline/ac4-*`, and a larger set is on the computer of the owner. |
+| Gains and mix | The formulas of the standard (`gain_ac4_decode.py`, `mix_ac4_decode.py`) |
+| Syntax | A second version in `tools/references/ac4_syntax.py`. Its trace must agree with the C++ code. |
+| Encoder | The same trace, MediaInfo and the MP4 muxer of DEE (`check_ac4_encode_readers.py`), and a comparison with the streams of DEE (`score_ac4_encode.py`) |
+| A second opinion | The decoder of librempeg, for the streams that it can read |
+
+No external program decodes the immersive element and the objects, or reads the IEC 61937 bursts. For these, say so in the commit message. Compare the change with the tables and the formulas of the standard.
+
+**TrueHD has its own oracles.** [docs/verification.md](https://iainchesworthlabs.github.io/iclforge/verification/#truehd-and-mlp) describes them. The codec is lossless, so each sample must agree with the source.
+
+- FFmpeg decodes our streams, and we decode the streams of its `truehd` and `mlp` encoders (`tools/checks/verify_truehd_interop.py`, `verify_truehd_encode_interop.py`, `verify_truehd_containers.py`).
+- `tools/references/truehd_syntax.py` is a second version of the syntax. `tools/references/truehd_writer.py` makes streams that no encoder writes.
+- The DEE streams are only on the computer of the owner (`score_truehd_decode.py`).
+
+The owner has the specification of TrueHD, and it is not in the repository. If it does not agree with a stream, write the decision in `libs/truehd/ERRATA.md`.
+
+**The reconstruction of objects has no external oracle.** Dolby's decoder needs a key to decode objects, so it plays only the 5.1 bed of our streams. FFmpeg does not decode JOC. The `objects` mode of `tools/ci/quality_race.py` measures a scene with five objects each night ([Object quality trend](https://iainchesworthlabs.github.io/iclforge/object-quality-trend/)). If you change `iclforge::objects::oba::joc` or `iclforge::oba`, run it before and after your change. Put the two results in the commit message.
+
+The [verification-gap table](https://iainchesworthlabs.github.io/iclforge/verification/#where-the-oracles-dont-reach) gives the parts without an oracle. If your change is in such a part, say so in the commit message and test it bit by bit.
 
 ## Documentation
 
-The examples in [docs/library/](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/library/index.md) are excerpts from programs in
-[`examples/`](https://github.com/iainchesworthlabs/iclforge/tree/main/examples), which are build targets and `ctest` entries. If you change a public
-API, update the example — the build will tell you if you forget. Do not add a snippet to the
-docs that is not backed by a compiled file.
+The examples in [docs/library/](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/library/index.md) come from the programs in [`examples/`](https://github.com/iainchesworthlabs/iclforge/tree/main/examples), which CI builds and tests. If you change the public API, change the example. Do not add code to the documentation that is not in a compiled file.
 
-If you add a capability or find a new limitation, the tables in
-[docs/library/capabilities.md](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/library/capabilities.md)
-("What it does" / "What it does not do") and, for oracle coverage specifically,
-[docs/verification.md](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/verification.md)
-are the authority and must be updated with it. README.md's own summary of the same material
-should stay a summary, not grow back into a second copy. [docs/history.md](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/history.md) is a
-record of past work and is not maintained against the current state.
+If you add a function or find a new limit, change these pages:
 
-The platform tables under `docs-snippets/generated/` are generated from
-`docs/assets/data/support-catalogue.json` by `python tools/checks/generate_support_matrices.py`:
-edit the JSON and regenerate, since the static checks fail on a stale copy. `python
-tools/checks/check_doc_paths.py` checks every path the prose names, `python tools/ci/precheck.py`
-runs both, and `python -m mkdocs build --strict` (after `pip install -r
-requirements/requirements-docs.txt`) builds the site.
+- [docs/library/capabilities.md](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/library/capabilities.md), which says what the library does and does not do.
+- [docs/verification.md](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/verification.md), for the oracles.
 
-**Language.** Write the documentation in ASD-STE100 Simplified Technical English (Issue 9). These are the
-rules that change a page the most:
+README.md must stay a summary. [docs/history.md](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/history.md) is a record of past work, and we do not update it.
+
+A script makes the platform tables in `docs-snippets/generated/`. Edit `docs/assets/data/support-catalogue.json`, and then run `python tools/checks/generate_support_matrices.py`.
+
+These commands test the documentation:
+
+| Command | Function |
+|---|---|
+| `python tools/checks/check_doc_paths.py` | It examines each path in the text. |
+| `python tools/ci/precheck.py` | It runs the two scripts above. |
+| `python -m mkdocs build --strict` | It builds the site. First run `pip install -r requirements/requirements-docs.txt`. |
+
+**Language.** Write the documentation in ASD-STE100 Simplified Technical English (Issue 9). These are the rules that change a page the most:
 
 - A sentence has a maximum of 25 words. An instruction has a maximum of 20 words.
 - A paragraph has a maximum of 6 sentences and one topic.
 - Give one instruction in each sentence. Start it with the verb: "Set the bitrate."
-- Use the active voice. Use the simple present, the simple past or the future. Do not write
-  `has changed` or `is running`.
+- Use the active voice. Use the simple present, the simple past or the future. Do not write `has changed` or `is running`.
 - Use a word with one meaning only, and always use the same word for the same thing.
 - Do not use contractions, or a dash that joins two sentences.
 - Use a list when a sentence has more than two items or conditions.
 - State the fact. Do not use marketing language. If two sentences say the same thing, keep one.
 
-The names in the code, the standards and the user interface are technical nouns, so use them as they are:
-`frmsiz`, dependent substream, downmix. The operations of this subject are technical verbs: encode,
-decode, mux, demux, render, pan, quantize, stream, sign, build, link. Write the codecs as AC-3, E-AC-3 and
-AC-4, with the hyphen.
+The names in the code, the standards and the user interface are technical nouns, so use them as they are: `frmsiz`, dependent substream, downmix. The operations of this subject are technical verbs: encode, decode, mux, demux, render, pan, quantize, stream, sign, build, link. Write the codecs as AC-3, E-AC-3 and AC-4, with the hyphen.
 
-`python tools/checks/check_ste.py <page>` finds the errors that a program can measure. It does not
-contain the ASD-STE100 dictionary, which is ASD's copyright. You can get a copy of the standard from
-[asd-ste100.org](https://www.asd-ste100.org/). The rules do not apply to `CHANGELOG.md`, to
-`docs/history.md`, to licence texts, or to quotations. The change to ASD-STE100 is not complete, so some
-pages still have the old style.
+`python tools/checks/check_ste.py <page>` finds the errors that a program can measure. It does not contain the ASD-STE100 dictionary, which is ASD's copyright. You can get a copy of the standard from [asd-ste100.org](https://www.asd-ste100.org/).
 
-Product and usage pages — Forge, Crucible, Hearth (except `design/`), install and first-run
-guides — are for a technical lay reader. Be clear, professional, and direct. Explain a domain
-term on the page that uses it, not in a summary that points there. Examples and screenshots
-belong where they show the thing being described, and they must match that context.
+The rules do not apply to `CHANGELOG.md`, to `docs/history.md`, to licence texts, or to quotations. The change to ASD-STE100 is not complete, so some pages still have the old style.
 
-Developer pages — the library, building, platforms, CI, `design/` records — assume
-a mid-level developer who does not already know this audio domain.
+**Write for the reader.**
+
+- The pages about Forge, Crucible and Hearth are for a person with technical knowledge who is not a developer. Explain each term of the subject on the page that uses it. Put a picture or an example near its description.
+- The pages about the library, the build, the platforms and CI are for a developer who does not know this subject. This also applies to the `design/` records.
 
 **Put information in one place.**
 
-- README is the GitHub summary; `docs/index.md` routes readers into the site.
-- A product index states current status and links to tasks. A usage page explains one task.
-- A platform page records support and evidence for an operating system or device. Product
-  walkthroughs stay with the product and link to platform measurements.
-- `docs/concepts/` defines audio-domain terms. Developer pages link there when a term is not
-  explained locally.
-- `docs/performance-quality.md` and its trend pages own performance and quality reporting. Their
-  client-side code reads append-only data from the `quality-history` branch. Preserve those page
-  paths, element IDs, data names and branch-fed assets unless the data pipeline changes with them.
-- `CHANGELOG.md` records user-visible changes by release. A pull request never edits it: it adds
-  one `changelog.d/<slug>.<type>.md` per change (format in [`changelog.d/README.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/changelog.d/README.md)),
-  and the release assembles them, so two pull requests landing together cannot collide on it.
-- `ROADMAP.md` is the **status board** for in-flight, partial, proposed, blocked, and out-of-scope
-  work. It uses plain-English names; do not allocate new numeric roadmap IDs (`EQ1`, `UX12`, …).
-  Legacy IDs at the bottom of `ROADMAP.md` resolve old PR references only.
-- Product index pages (`docs/*/index.md`) and [`docs/library/capabilities.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/library/capabilities.md)
-  state **what ships today**.
-- Detailed implementation decisions belong in a product's `design/` record. When work lands, add its
-  changelog fragment, update the product index and trim the roadmap row.
+- README is the summary on GitHub. `docs/index.md` leads to the other pages.
+- The index page of a product (`docs/*/index.md`) and `docs/library/capabilities.md` say **what a release contains today**. A usage page explains one task.
+- A platform page gives the support and the evidence for an operating system or a device.
+- `docs/concepts/` defines the terms of the subject.
+- `docs/performance-quality.md` and its trend pages give the performance and the quality. Their scripts read data from the `quality-history` branch. Do not change the page paths, the element IDs or the data names, unless you also change the source of the data.
+- `CHANGELOG.md` gives the changes for the user. **Do not edit it in a pull request.** Add one `changelog.d/<slug>.<type>.md` for each change ([`changelog.d/README.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/changelog.d/README.md)). The release puts them together.
+- `ROADMAP.md` is the **status board** for work that is in progress, proposed, blocked or out of scope. Use names in plain English, and not new numbers (`EQ1`, `UX12`).
+- The `design/` directory of a product has the detailed decisions. When the work is complete, add a changelog fragment, update the index page of the product, and shorten the row in the roadmap.
 
-**Each product page set follows one shape.** An `index.md` opens with a status callout (what's
-built, what isn't, what's verified on real hardware versus under emulation or in CI only),
-sub-pages carry plain topic titles rather than repeating the product's binary name, and a
-`design/` subfolder holds phase records and promotion plans — evidence a reference page cites,
-not a guide a user reads first. [docs/crucible/design/promotion.md](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/crucible/design/promotion.md)
-and [docs/hearth/design/player-appliance.md](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/hearth/design/player-appliance.md)
-are the pattern to follow for a new one.
+**Each product has the same structure.** `index.md` starts with the status: what is complete, what is not, and what ran on real hardware. The other pages have plain titles. For a new product, use [docs/crucible/design/promotion.md](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/crucible/design/promotion.md) and [docs/hearth/design/player-appliance.md](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/hearth/design/player-appliance.md) as examples.
 
-**Non-trivial design work is argued out in an issue or pull request, not in `docs/`.** A phase
-plan, a naming decision, or a proposal that touches more than a page or two is discussed there
-first. `docs/` describes what exists; a page is written (or a `design/` record gets written) once
-the work has actually landed. Proposals link to the roadmap for status; they do not duplicate the
-roadmap's tables or allocate numeric roadmap IDs.
+**Discuss a large design in an issue or a pull request, and not in `docs/`.** `docs/` describes what exists. Write the page after the work is merged.
 
 ## Commits
 
-**Never use a `Co-Authored-By` trailer.** This is absolute, and applies whatever tooling you
-are using.
+**Never use a `Co-Authored-By` trailer.** This rule has no exceptions, and it applies to all tools.
 
-Write the subject as what the change does and, where it fits, why — the existing log is the
-style guide:
+Write in the subject line what the change does, and why if there is space. Use the existing log as an example:
 
 ```
 cli: one command table, so an argv index cannot be quietly wrong
 integration: drop the duplicate AC-3 channel map
 ```
 
-Reference the spec section in the body when the change is a spec question. If a commit fixes
-something an oracle found, say which oracle.
+If the change is about the standard, give the section in the body. If an oracle found the defect, give its name.
 
 ## Reporting a problem
 
-Include the exact command, the stream if you can attach one, and what the oracle said. For a
-decode problem, say which decoder — "it does not play" is not actionable when the in-repo
-decoder and FFmpeg refuse different, documented things.
+Give the exact command, the result of the oracle, and the stream if you can. For a decode problem, give the name of the decoder. The decoder in this repository and FFmpeg refuse different things.

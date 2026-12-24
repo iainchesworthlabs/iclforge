@@ -2,41 +2,32 @@
 
 ## Supported versions
 
-ICL Forge is pre-1.0 and under active development. Security fixes are made against the
-`main` branch and included in the next release; there are no long-term-support branches
-to backport to yet.
+ICL Forge is before version 1.0 and is in active development. Security corrections go into the `main` branch and into the next release. There are no branches with long-term support.
 
 ## Threat model
 
-Before linking this decoder against input you do not control, read the
-[threat model](https://iainchesworthlabs.github.io/iclforge/threat-model/). It states what is treated as untrusted (AC-3,
-E-AC-3, AC-4 and TrueHD/MLP elementary streams, MP4, Matroska and MPEG-TS containers, EMDF/OAMD/JOC payloads,
-AC-4 content signatures, WAV headers, ADM documents, OSC live-position control packets, Sendspin network messages)
-and what is not, the memory-safety
-posture and where the raw-pointer boundaries are (the C API, the WASM bindings, the JNI bridge),
-the per-access-unit resource limits and what a hostile `frmsiz` does, and the gaps — including
-the ones that are the embedder's to close rather than this project's.
+Before you use this decoder with input that you do not control, read the [threat model](https://iainchesworthlabs.github.io/iclforge/threat-model/). It describes these subjects:
+
+- The input that the project does not trust. This includes the AC-3, E-AC-3, AC-4 and TrueHD/MLP streams, and the MP4, Matroska and MPEG-TS containers. It also includes the object metadata, the AC-4 content signatures, WAV and ADM files, OSC packets and Sendspin messages.
+- The memory safety, and the interfaces with raw pointers: the C API, the WASM bindings and the JNI bridge.
+- The resource limits for each access unit, and the effect of a hostile `frmsiz`.
+- The gaps, and those that you must close in your own program.
 
 ## Reporting a vulnerability
 
-Please report security vulnerabilities privately, not through a public GitHub issue.
+Report a security vulnerability privately. Do not open a public GitHub issue.
 
-Use [GitHub Security Advisories](https://github.com/iainchesworthlabs/iclforge/security/advisories/new)
-to open a private report. This reaches the maintainer directly and lets us coordinate a
-fix before any details are made public.
+Open a private report in [GitHub Security Advisories](https://github.com/iainchesworthlabs/iclforge/security/advisories/new). Only the maintainer sees it. Include this information if you can:
 
-Include, where relevant:
+- The component: the encoder, the decoder, the CLI, the GUI or an input format.
+- The steps to cause the problem, or a stream that causes it.
+- The effect, such as a crash, memory corruption or incorrect output.
 
-- The affected component (encoder, decoder, CLI, GUI, or a specific input format).
-- Steps to reproduce, or a sample stream that triggers the issue.
-- The potential impact (crash, memory corruption, incorrect output, etc.).
+If you use the library in your own program, two more items help:
 
-If you found it while embedding the library, two things speed a fix up most: the input itself
-(a fuzzer corpus file is ideal — it becomes a permanent regression case under
-`fuzz/regressions/`), and which entry point you called, since the allocating and `_into` decode
-forms have different contracts. `forge --version` prints the version, commit and toolchain, which
-says whether what you hit is already fixed. See
-[Reporting an issue](https://iainchesworthlabs.github.io/iclforge/threat-model/#reporting-an-issue).
+- The input itself. A file from a fuzzer is best, and it becomes a permanent test (`fuzz/regressions/`).
+- The function that you called. The decode functions that allocate and the `_into` functions have different contracts.
 
-We aim to acknowledge new reports within 7 days and to agree a disclosure timeline once
-the issue is confirmed.
+`forge --version` prints the version, the commit and the toolchain. See also [Reporting an issue](https://iainchesworthlabs.github.io/iclforge/threat-model/#reporting-an-issue).
+
+We try to answer a new report in 7 days. After we confirm the problem, we agree with you on a date to make it public.
