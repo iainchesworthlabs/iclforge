@@ -609,6 +609,7 @@ jobs:
           lipo -create "$arm/bin/hearth-player" "$x64/bin/hearth-player" -output merged-player/bin/hearth-player
           chmod +x merged-player/bin/hearth-player
           lipo merged-player/bin/hearth-player -verify_arch arm64 x86_64
+          merged-player/bin/hearth-player --help > /dev/null
           version_tag="${VERSION_TAG_INPUT:-v0.0.0-dev}"
           zip_name="iclforge-hearth-player-${version_tag#v}-Darwin.zip"
           ( cd merged-player && zip -qry "../${zip_name}" . )
