@@ -12,7 +12,7 @@ See [README.md](README.md) for the project overview and
 
 Changes pending release are one file each in [`changelog.d/`](changelog.d/README.md); a release moves them into the section below.
 
-## [0.12.0-beta.1] - 2026-12-24
+## [0.12.0-beta.1] - 2026-12-25
 
 Twelfth tagged release. The encoders and decoders for AC-3, E-AC-3, AC-4 and Atmos objects and the TrueHD decoder take less time, and a review of the codecs and transports corrected many streams that decoded with a wrong level, order or time. `forge` writes Blu-ray `.m2ts` files, makes AC-4 from TrueHD, plays TrueHD and writes QC reports. The AC-4 tab of the Forge window covers immersive layouts, presentations, signing and live sessions. Hearth plays any audio track of a file, reads lyrics from text tracks, mixes associated services and shows AC-4 objects. The C, Python, Rust and JavaScript packages have all of the AC-4 encoder's configuration. On Linux, ALSA reports sound cards that arrive and leave, and a PipeWire capture of one application follows all its streams. Hearth and Crucible have macOS packages.
 
