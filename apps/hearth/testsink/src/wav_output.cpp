@@ -1,5 +1,6 @@
 #include "wav_output.hpp"
 
+#include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -17,6 +18,12 @@
 #include "iclforge/sendspin/messages.hpp"
 
 namespace iclforge::hearth::testsink {
+
+namespace {
+// A write that takes this long is recorded: the session waits for it, and so does every reader of
+// the sink's totals.
+constexpr std::chrono::milliseconds kSlowWrite{1000};
+}  // namespace
 
 WavOutput::WavOutput(std::filesystem::path directory, std::string prefix)
     : directory_(std::move(directory)), prefix_(std::move(prefix)) {}
@@ -96,7 +103,14 @@ void WavOutput::write(std::span<const std::uint8_t> frame, std::int64_t local_ti
     for (std::size_t i = 0; i < samples_.size(); ++i) {
         samples_[i] = static_cast<float>(static_cast<double>((*decoded)[i]) / scale);
     }
+    const auto begun = std::chrono::steady_clock::now();
     (void)writer_.write(samples_);
+    const auto taken =
+        std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - begun);
+    if (taken >= kSlowWrite) {
+        std::ofstream slow(std::filesystem::path(file_).replace_extension(".slow.csv"), std::ios::app);
+        slow << stream_frames_ - frame_count << "," << taken.count() << "\n";
+    }
 }
 
 }  // namespace iclforge::hearth::testsink
