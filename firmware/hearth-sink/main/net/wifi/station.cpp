@@ -142,9 +142,9 @@ std::atomic<bool> g_joined{false};
 // link. Set and cleared by the event loop's task.
 std::atomic<bool> g_associated{false};
 
-// What the station has heard since the last link check: a frame addressed to
-// this board, and an ARP answer from the gateway. Set by on_frame, on the
-// driver's task.
+// What the station has heard since the last link check (LinkWatch::Heard). Set
+// by on_frame, on the driver's task.
+std::atomic<bool> g_heard_any{false};
 std::atomic<bool> g_heard{false};
 std::atomic<bool> g_gateway_answered{false};
 // The gateway, in network order. Zero when the network has none, and then the
@@ -175,12 +175,12 @@ pbuf* smaller(pbuf* frame) {
     return copy;
 }
 
-// Notes what arrives on the way into lwIP. Broadcasts do not count: an access
-// point sends those to everyone, also when it has forgotten this board.
+// Notes what arrives on the way into lwIP.
 err_t on_frame(pbuf* frame, netif* interface) {
     constexpr std::size_t kEthernetHeader = 14;
     constexpr std::size_t kArpFrame = kEthernetHeader + 28;
     const auto* const bytes = static_cast<const std::uint8_t*>(frame->payload);
+    g_heard_any = true;
     if (frame->len >= kEthernetHeader && std::memcmp(bytes, interface->hwaddr, 6) == 0) {
         g_heard = true;
         // EtherType ARP, operation "reply", and the sender's address.
@@ -258,9 +258,10 @@ void restart_station() {
 
 void check_link() {
     using Action = iclforge::LinkWatch::Action;
-    const bool heard = g_heard.exchange(false);
-    const bool answered = g_gateway_answered.exchange(false);
-    switch (g_watch.tick(heard, answered)) {
+    const iclforge::LinkWatch::Heard heard{.any = g_heard_any.exchange(false),
+                                           .board = g_heard.exchange(false),
+                                           .gateway = g_gateway_answered.exchange(false)};
+    switch (g_watch.tick(heard)) {
         case Action::kNone:
             break;
         case Action::kProbe:
@@ -269,8 +270,7 @@ void check_link() {
         case Action::kReconnect:
             std::printf("network: nothing came from '%s' for %u s and the gateway does not answer; "
                         "connecting again\n",
-                        g_ssid.data(),
-                        iclforge::LinkWatch::kQuietTicks * iclforge::LinkWatch::kTickSeconds);
+                        g_ssid.data(), g_watch.quiet_seconds());
             // The disconnect this brings is handled as any other, and rejoins.
             (void)esp_wifi_disconnect();
             break;

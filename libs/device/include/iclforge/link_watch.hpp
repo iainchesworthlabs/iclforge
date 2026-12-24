@@ -11,15 +11,16 @@
 // station also watches what it hears.
 //
 // The caller calls tick() at a fixed interval (kTickSeconds) and says what came
-// since the last one: a frame addressed to this board, and an ARP answer from
-// the gateway. While the board hears nothing, each tick asks for a probe, which
+// since the last one (Heard). While the board hears nothing, each tick asks for a probe, which
 // is an ARP request to the gateway. After kQuietTicks without a frame, the link
 // is dead: first the station connects again, then it restarts, and at last the
 // board does. A buffer that a connection holds comes back only when its owner
 // lets go of it, which the first two cannot make it do.
 //
 // A gateway that never answered on this connection proves nothing by its
-// silence, so the link is not judged until the gateway has answered once.
+// silence. Until it answers once, any frame at all counts, a broadcast too, and
+// the quiet time is longer (kUnprovenTicks): a network that carries nothing for
+// that long costs an idle board one reconnect.
 //
 // Free of ESP-IDF, so libs/device/tests/test_link_watch.cpp checks it on the host.
 
@@ -38,8 +39,17 @@ class LinkWatch {
     static constexpr unsigned kTickSeconds = 10;
     // How many ticks in a row without a frame make a dead link.
     static constexpr unsigned kQuietTicks = 12;
+    // The same while the gateway has not answered yet.
+    static constexpr unsigned kUnprovenTicks = 30;
     // How many ticks a step has to bring an address before the next one.
     static constexpr unsigned kAwayTicks = 12;
+
+    // What came since the last tick.
+    struct Heard {
+        bool any = false;      // A frame, a broadcast or multicast too.
+        bool board = false;    // A frame addressed to this board.
+        bool gateway = false;  // An ARP answer from the gateway.
+    };
 
     // The board has an address.
     void joined() {
@@ -57,7 +67,7 @@ class LinkWatch {
     // The station stopped.
     void stopped() { *this = LinkWatch{}; }
 
-    [[nodiscard]] Action tick(bool heard, bool gateway_answered) {
+    [[nodiscard]] Action tick(Heard heard) {
         if (!joined_) {
             // A loss the driver reported is the station's own retries' to mend.
             if (last_ == Action::kNone || ++away_ < kAwayTicks) {
@@ -66,17 +76,24 @@ class LinkWatch {
             away_ = 0;
             return next_step();
         }
-        proven_ = proven_ || gateway_answered;
-        if (heard || gateway_answered) {
+        proven_ = proven_ || heard.gateway;
+        // A broadcast is no proof where the gateway answers: an access point sends
+        // those to everyone, also when it has forgotten this board.
+        if (heard.board || heard.gateway || (!proven_ && heard.any)) {
             quiet_ = 0;
             last_ = Action::kNone;
             return proven_ ? Action::kNone : Action::kProbe;
         }
-        if (!proven_ || ++quiet_ < kQuietTicks) {
+        if (++quiet_ < (proven_ ? kQuietTicks : kUnprovenTicks)) {
             return Action::kProbe;
         }
         quiet_ = 0;
         return next_step();
+    }
+
+    // How long the quiet time is now, for the console.
+    [[nodiscard]] unsigned quiet_seconds() const {
+        return (proven_ ? kQuietTicks : kUnprovenTicks) * kTickSeconds;
     }
 
    private:
