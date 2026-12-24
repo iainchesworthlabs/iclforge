@@ -23,6 +23,8 @@ import {
   Ac4HeightDownmix,
   Ac4LoudnessPractice,
   Ac4PreferredDownmix,
+  scanSyncFrames,
+  syncFrame,
 } from "../dist/ac4.js";
 
 const glue = process.env.ICLFORGE_AC4_WASM;
@@ -360,4 +362,25 @@ test("the constructor names the rule or the option it refuses", { skip }, async 
   assert.match(refusal({ downmix: { height: 3 } }), /height/);
   assert.match(refusal({ dialogue: { method: 3 } }), /method/);
   assert.match(refusal({ substreams: [{ content: 8 }] }), /content/);
+});
+
+test("scanSyncFrames gives back the frames syncFrame wrapped, and says where the data stops being frames", { skip }, async () => {
+  const m = await load();
+  const raw = encode(m, {}, tones([331, 457])).map(({ data }) => data);
+  for (const crc of [false, true]) {
+    const file = new Uint8Array(Buffer.concat(raw.map((frame) => syncFrame(m, frame, crc))));
+    const whole = scanSyncFrames(m, file);
+    assert.equal(whole.stoppedAt, null);
+    assert.deepEqual(
+      whole.frames.map(({ rawFrame }) => Uint8Array.from(rawFrame)),
+      raw,
+    );
+    assert.ok(whole.frames.every(({ crcOk }) => crcOk === (crc ? true : null)));
+
+    const last = whole.frames.at(-1).rawFrame.byteOffset;
+    const cut = scanSyncFrames(m, file.subarray(0, file.length - 5));
+    assert.equal(cut.frames.length, raw.length - 1);
+    assert.ok(cut.stoppedAt < last && cut.stoppedAt > cut.frames.at(-1).rawFrame.byteOffset);
+  }
+  assert.deepEqual(scanSyncFrames(m, new Uint8Array(64)), { frames: [], stoppedAt: 0 });
 });

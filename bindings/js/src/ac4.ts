@@ -693,6 +693,10 @@ export interface Ac4EmbindModule {
   ) => NativeAc4Decoder;
   Ac4Encoder: new (options: Ac4EncoderOptions) => NativeAc4Encoder;
   syncFrame(rawFrame: Uint8Array, crc: boolean): Uint8Array;
+  scanSyncFrames(data: Uint8Array): {
+    frames: { offset: number; size: number; crcOk: boolean | null }[];
+    stoppedAt: number | null;
+  };
 }
 
 /** The MODULARIZE factory Emscripten attaches as `createIclForgeAc4Module` - see apps/demos/wasm/CMakeLists.txt's link options. */
@@ -903,4 +907,28 @@ export class Ac4Encoder {
 /** iclforge::ac4::sync_frame(): wraps `rawFrame` with the sync word, optional CRC and frame_size, for a raw .ac4 file or MPEG-2 TS. */
 export function syncFrame(module: Ac4EmbindModule, rawFrame: Uint8Array, crc: boolean): Uint8Array {
   return module.syncFrame(rawFrame, crc);
+}
+
+/** One sync frame of a raw .ac4 stream. */
+export interface Ac4SyncFrame {
+  /** What {@link Ac4Decoder.decodeFrame} takes: a view into the bytes that were scanned. */
+  rawFrame: Uint8Array;
+  /** Whether the frame's CRC matches; null for a frame that carries none. */
+  crcOk: boolean | null;
+}
+
+/**
+ * iclforge::ac4::scan(): the frames of a raw .ac4 stream held in memory, front to back. `stoppedAt` is
+ * the offset the walk stopped at where the data is not a whole number of sync
+ * frames to its end, and null where it is.
+ */
+export function scanSyncFrames(
+  module: Ac4EmbindModule,
+  data: Uint8Array,
+): { frames: Ac4SyncFrame[]; stoppedAt: number | null } {
+  const { frames, stoppedAt } = module.scanSyncFrames(data);
+  return {
+    frames: frames.map(({ offset, size, crcOk }) => ({ rawFrame: data.subarray(offset, offset + size), crcOk })),
+    stoppedAt,
+  };
 }

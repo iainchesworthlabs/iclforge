@@ -7,10 +7,11 @@
 // (iclforge::ac4) regardless, so there is less to gain from a second executable
 // here than there was splitting AC-3's decode-only and encode-only builds.
 //
-// Three JS-visible things:
+// Four JS-visible things:
 //   - Ac4Decoder: wraps iclforge::ac4::Decoder (libs/ac4/include/iclforge/ac4/decoder/decoder.hpp).
 //   - Ac4Encoder: wraps iclforge::ac4::Encoder (libs/ac4/include/iclforge/ac4/encoder/encoder.hpp).
 //   - syncFrame: wraps iclforge::ac4::sync_frame() (libs/ac4/src/encoder, declared beside Encoder).
+//   - scanSyncFrames: wraps iclforge::ac4::scan() (libs/ac4/include/iclforge/ac4/io/elementary.hpp).
 //
 // The encoder takes the whole of EncoderConfig: the core fields, the I-frame
 // lists, the loudness, DRC, downmix and dialogue-enhancement metadata, the
@@ -64,6 +65,7 @@
 #include <emscripten/val.h>
 
 #include "iclforge/ac4/io/carriage.hpp"
+#include "iclforge/ac4/io/elementary.hpp"
 #include "iclforge/ac4/core/toc.hpp"
 #include "iclforge/ac4/decoder/decoder.hpp"
 #include "iclforge/ac4/encoder/encoder.hpp"
@@ -938,8 +940,33 @@ emscripten::val syncFrame(const emscripten::val& js_bytes, bool crc) {
     return make_uint8_array(iclforge::ac4::sync_frame(bytes, crc));
 }
 
+// iclforge::ac4::scan(): where each raw_ac4_frame of a .ac4 file lies in the bytes given, as
+// {offset, size, crcOk} with crcOk null for a sync frame without a CRC, and where the walk stopped
+// short of the end, if it did. The wrapper makes the subarrays, so no frame's bytes are copied.
+emscripten::val scanSyncFrames(const emscripten::val& js_bytes) {
+    const std::vector<std::uint8_t> raw = emscripten::vecFromJSArray<std::uint8_t>(js_bytes);
+    const std::span<const std::byte> bytes(reinterpret_cast<const std::byte*>(raw.data()), raw.size());
+    const iclforge::ac4::ScanResult result = iclforge::ac4::scan(bytes);
+    auto frames = emscripten::val::array();
+    for (std::size_t i = 0; i < result.frames.size(); ++i) {
+        const iclforge::ac4::SyncFrame& frame = result.frames[i];
+        auto entry = emscripten::val::object();
+        entry.set("offset", static_cast<double>(frame.raw_ac4_frame.data() - bytes.data()));
+        entry.set("size", static_cast<double>(frame.raw_ac4_frame.size()));
+        entry.set("crcOk", frame.crc_ok ? emscripten::val(*frame.crc_ok) : emscripten::val::null());
+        frames.set(static_cast<unsigned>(i), entry);
+    }
+    auto out = emscripten::val::object();
+    out.set("frames", frames);
+    out.set("stoppedAt", result.stopped_at
+                             ? emscripten::val(static_cast<double>(result.stopped_at_offset))
+                             : emscripten::val::null());
+    return out;
+}
+
 EMSCRIPTEN_BINDINGS(iclforge_wasm_ac4) {
     emscripten::function("syncFrame", &syncFrame);
+    emscripten::function("scanSyncFrames", &scanSyncFrames);
 
     emscripten::class_<Ac4Decoder>("Ac4Decoder")
         .constructor<double, int, int, int, int, int, int, std::string, int>()

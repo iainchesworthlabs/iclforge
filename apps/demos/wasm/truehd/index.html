@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ICL Forge - TrueHD demo</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="icon" type="image/png" href="favicon-32.png">
+<link rel="stylesheet" href="page.css">
+</head>
+<body>
+<div class="wrap">
+  <h1>ICL Forge - TrueHD demo</h1>
+  <p class="lede">
+    A TrueHD encoder and a TrueHD and MLP decoder, compiled to WebAssembly and running in this tab.
+    Open a <code>.thd</code> or <code>.mlp</code> file to play it, or a <code>.wav</code> file to
+    encode it. The page decodes what it encodes and compares every sample with the source, because the
+    codec is lossless. Nothing is uploaded.
+  </p>
+
+  <div class="panel">
+    <div id="dropZone">Drop a .thd, .mlp or .wav file here, or use the picker below</div>
+    <div class="controls">
+      <input type="file" id="fileInput" accept=".thd,.mlp,.wav,audio/wav"
+             aria-label="Choose a TrueHD, MLP or WAV file">
+      <button id="exampleBtn">Encode the example</button>
+      <label class="check"><input type="checkbox" id="fold" checked>
+        Make the smaller presentations downmixes of the whole mix</label>
+    </div>
+    <div id="status" role="status"></div>
+  </div>
+
+  <div id="encodePanel" class="panel" hidden>
+    <h2>Encode</h2>
+    <div class="scroll"><table id="encodeTable"></table></div>
+  </div>
+
+  <div id="streamPanel" class="panel" hidden>
+    <h2>Stream</h2>
+    <div class="scroll"><table id="streamTable"></table></div>
+  </div>
+
+  <div id="playPanel" class="panel" hidden>
+    <h2>Play</h2>
+    <div class="controls">
+      <label>Presentation <select id="presentation"></select></label>
+      <button id="playBtn">Decode and play</button>
+      <button id="stopBtn">Stop</button>
+      <button id="streamBtn">Download the stream</button>
+      <button id="wavBtn">Download as 24-bit WAV</button>
+    </div>
+    <div class="scroll"><table id="decodeTable"></table></div>
+    <p class="hint">
+      A browser plays up to 5.1. For a 7.1 presentation, the page plays the stream's own 5.1
+      presentation, and the WAV file has all eight channels.
+    </p>
+  </div>
+
+  <footer>
+    Part of <a href="https://github.com/iainchesworthlabs/iclforge">ICL Forge</a>. Source:
+    <code>apps/demos/wasm/truehd/</code>. See also the
+    <a href="https://iainchesworthlabs.github.io/iclforge/wasm-ac4-demo/">AC-4 demo</a>. Licensed under
+    <a href="https://github.com/iainchesworthlabs/iclforge/blob/main/LICENSE">GPLv3</a>.
+  </footer>
+</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

@@ -30,6 +30,7 @@ test("./ac4 is exported, loads through the package's own name, and its declarati
     "Ac4Encoder",
     "loadAc4Module",
     "syncFrame",
+    "scanSyncFrames",
     "Ac4BedChannel",
     "Ac4ObjectCoding",
     "Ac4AjocDownmix",
