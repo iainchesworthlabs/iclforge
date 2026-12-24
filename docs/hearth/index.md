@@ -1,403 +1,360 @@
 # Hearth
 
-Hearth plays AC-3, E-AC-3, E-AC-3 with Atmos objects, and AC-4 through this computer's outputs, an
-HDMI or S/PDIF receiver, or synchronised network sinks. The desktop player, `hearth`, decodes a
-stream for its local outputs, passes AC-3 and E-AC-3 to a receiver chosen in its output picker,
-and plays a stream to a group of network sinks over Sendspin, a protocol for synchronised network
-audio. `hearth_sink` is the firmware for the ESP32 boards that join such a group, and
-[Hearth for Android](android.md) is a sink for Android TV that hands the stream to an AV receiver.
+Hearth plays AC-3, E-AC-3, E-AC-3 with Atmos objects, AC-4, TrueHD and MLP. It can play to the outputs of this computer, to an HDMI or S/PDIF receiver, or to network sinks that play together.
 
-[Using the desktop player](desktop-player.md) walks through the window with a picture of each
-page. This page is the reference.
+Hearth has three parts:
 
-!!! note "TrueHD and MLP are decoded here; TrueHD can also be sent to a receiver as MAT"
-    The desktop player decodes TrueHD and MLP (`.thd`, `.mlp`, and the TrueHD track of an MP4, Matroska or MPEG-TS file) and plays
-    the result as PCM, to this computer's outputs and to a network group. It can send TrueHD (not MLP) to a receiver as it is, packed
-    into MAT bursts of 24 access units on an eight-channel link: automatically through ALSA and PipeWire, which a receiver has been run through,
-    and through any other platform's output when Bitstream is chosen in the Output picker. The receiver takes a few seconds to lock on the
-    first burst, so the first seconds of an item are silent on it. A network sink that lists `truehd` is sent the stream's access
-    units, 24 to a chunk, and decodes them itself (tested against the Hearth test sink only); every other sink is sent PCM or Opus,
-    converted to a rate it lists. Hearth for Android sends TrueHD to the receiver if the output can take it. An ESP32-P4 or ESP32-S3
-    decodes TrueHD only in a build with `CONFIG_ICLFORGE_TRUEHD`, which the published images do not set. The decode is lossless and 24 bits wide, and what reaches the output is float32
-    through the operating system's mixer, so it is not a bit-exact path. What the library has is in [TrueHD and MLP](../library/truehd.md); the roadmap row is
-    [TrueHD and E-AC-3 as equals](https://github.com/iainchesworthlabs/iclforge/blob/main/ROADMAP.md#truehd-and-e-ac-3-as-equals-proposed).
+- **The desktop player, `hearth`.** It decodes a stream for the outputs of the computer. It can also send AC-3, E-AC-3 and TrueHD to a receiver with no change. It plays to a group of network sinks with Sendspin, a protocol for synchronised network audio.
+- **The sink firmware, `hearth_sink`.** It is for ESP32 boards that join a group.
+- **[Hearth for Android](android.md).** It is a sink for Android TV that sends the stream to an AV receiver.
 
-    The audio library can now open the eight-channel MAT link for TrueHD (ALSA, PipeWire and WASAPI; Android has a bridge that has not
-    been built; Core Audio refuses it), and the output decision knows it. **ALSA and PipeWire are marked "run", and every other
-    platform "not run"**: on 2026-11-01 an Onkyo TX-RZ740 reported TrueHD for a stream from a Raspberry Pi through each of them. The Output picker lists an output that opens the link as
-    "TrueHD (MAT) ✓" on a platform that has been run and "TrueHD (MAT) opens, not run" on any other, and the reason line says which.
-    The decision also works out, for a TrueHD item that is decoded, which of the stream's own presentations the output's width calls for (8 or 6
-    channels, else stereo) as the owner's fallback chain says; the player does not apply it yet, and there is no transcode.
+[Using the desktop player](desktop-player.md) shows each page of the window with a picture. This page is the reference.
+
+!!! note "TrueHD and MLP"
+    The desktop player decodes TrueHD and MLP to PCM, for the outputs of this computer and for a network group. The decode is lossless and 24 bits wide. The output is float32 through the mixer of the operating system, and thus the path is not bit-exact.
+
+    It can also send TrueHD (not MLP) to a receiver as MAT bursts of 24 access units, on a link with eight channels:
+
+    | Platform | TrueHD to a receiver |
+    |---|---|
+    | Linux (ALSA, PipeWire) | Automatic. Tested on 2026-11-01 with a Raspberry Pi and an Onkyo TX-RZ740, which showed TrueHD. |
+    | Windows (WASAPI) | Only when you select Bitstream in the output picker. There is no recorded test. |
+    | macOS (Core Audio) | The same as Windows |
+
+    The output picker shows "TrueHD (MAT) ✓" for a platform with a recorded test, and "TrueHD (MAT) opens, not run" for one without. The receiver needs some seconds to find the first burst, and thus the start of an item is silent.
+
+    If an output cannot take TrueHD, the player decodes it. There is no transcode of TrueHD. The player calculates which presentation is the best for the width of the output, but does not use the result at this time.
+
+    For a network sink that lists `truehd`, Hearth sends the access units, 24 in each chunk, and the sink decodes them. There is a test of this with the Hearth test sink only. Other sinks get PCM or Opus. [Hearth for Android](android.md) sends TrueHD to the receiver if the output accepts it. An ESP32-P4 or ESP32-S3 decodes TrueHD only in a build with `CONFIG_ICLFORGE_TRUEHD`, which the released images do not have.
+
+    For the library, see [TrueHD and MLP](../library/truehd.md). For the plan, see the [roadmap](https://github.com/iainchesworthlabs/iclforge/blob/main/ROADMAP.md#truehd-and-e-ac-3-as-equals-proposed).
 
 ## The desktop player
 
-`hearth` runs on Windows, Linux, and macOS with a Qt 6.8 or later kit, and builds as the
-`iclforge-hearth` package on each. It reads raw `.ac3`, `.ec3`, `.ac4`, `.thd` and `.mlp` elementary streams, and
-the first AC-3, E-AC-3, AC-4 or TrueHD track of an MP4, Matroska or MPEG-TS file (`.mp4`, `.mkv`, `.ts`).
-A container is told by its first bytes, not its name, and an MP4's edit list trims the priming and
-padding the encoder added. **Add folder…** lists those eight kinds of file, and any file can be
-added or dropped. The queue marks a file it cannot read as not playable, with the reason, when it
-reaches it, and skips it or stops there as Settings > Playback > **An item fails** says.
+`hearth` operates on Windows, Linux and macOS. It needs Qt 6.8 or later to build, and the package is `iclforge-hearth`. It reads:
 
-A file with a TrueHD track first and an AC-3 or E-AC-3 track after it, as a Blu-ray remux has, plays the
-TrueHD track where the output decodes here, because it is the first track Hearth can play. Hearth cannot send TrueHD on
-as it is yet, so where the output decision for the AC-3 or E-AC-3 track is a bitstream to a receiver, that track plays
-instead and the receiver is sent it as it is. The decoder setting `track` (in the engine's `DecoderSettings`) says which:
-automatic as described, best (always the TrueHD) or compressed (always the AC-3, E-AC-3 or AC-4 track). The window has no
-control for it yet. The other track is listed in the Media page as another track of the file.
+- elementary streams: `.ac3`, `.ec3`, `.ac4`, `.thd` and `.mlp`
+- the first AC-3, E-AC-3, AC-4 or TrueHD track of an MP4, Matroska or MPEG-TS file (`.mp4`, `.mkv`, `.ts`).
 
-TrueHD and MLP are decoded to the stream's own channels and rate (44.1 to 192 kHz, up to 8 channels of the
-2, 6 and 8 channel presentations) and placed on the output layout like any other bed: a layout that has a
-channel's speaker plays it exactly, and a channel the layout has no speaker for is panned between the speakers it has.
-A bare `.thd` or `.mlp` file is not read into memory; it is indexed once when it is opened, which reads the
-whole file, and then read as it plays. So is a TrueHD track in a Matroska or MP4 file: the container is read once, a
-window at a time, to find where the track's frames lie, and the track is then read from there as it plays, so a
-film's remux of tens of gigabytes does not need the memory of the file or of the track. A Transport Stream is still
-read whole, and one over 1 GiB is refused by name. Opening a film reads the file once from front to back, which takes as long as
-the disk takes to read it. A damaged unit plays as
-silence until the stream's next restart header; the This frame card shows the counts, and the diagnostics file adds them to the line of each item played.
+Hearth finds the type of a container from its first bytes, and not from its name. For an MP4 file, it uses the edit list to remove the priming and the padding of the encoder.
 
-A TrueHD decoder can only join a stream at a unit that carries a major sync, and the encoder decides how
-often there is one (every 16 units, 13 ms, in FFmpeg's streams; every 128, 107 ms, by default in this project's
-encoder; at most every 4,096, 3.4 s). A seek goes back to the last of those before the place asked for, decodes forward
-and drops what comes before the place, so the audio starts in the unit that holds it, within a unit (0.83 ms) and not at the restart.
-What it costs is the decode of the part between, which is some 45 ms of work at the longest interval. Two TrueHD items of
-one rate join without a gap, and the sample count at the join is the exact length of the first item: whole units,
-less the padding its last unit counts.
+**Add folder…** adds the files with these eight extensions. You can add or drop any file. If Hearth cannot read a file, it marks it as not playable, with the reason, when it comes to it. It then goes to the next file or stops, as you set in Settings > Playback > **An item fails**.
 
-The window has seven pages, chosen in the header or with `Ctrl+1` to `Ctrl+7`.
+### Files with more than one track
 
-| Page | What it holds |
+A Blu-ray remux has a TrueHD track first and an AC-3 or E-AC-3 track after it. The **Track** card on the TrueHD and MLP tab of the Decoder page selects one of them:
+
+| Value | Which track plays |
 |---|---|
-| **Play** | The queue (add files or a folder, or drop them on the page), the transport bar (play and pause, stop, previous and next, a position scrubber, the Gapless toggle, volume), per-channel levels, BS.1770-4 loudness, the metadata of the frame being decoded (for TrueHD, the substream, the dialogue normalisation word as sent, and the restarts, units that waited for one and lossless checks that failed so far), the Objects card for E-AC-3 with Atmos objects, and the signal path from decoder to output |
-| **Media** | What the decoder reads from a queued item: its stream, bitstream or presentation information and metadata, with **Copy** and **Export JSON…**. For a TrueHD or MLP item a Stream card gives the rate, the substreams and their channels, the access units, the bit rate and how often a decoder can join the stream |
-| **Speakers** | The speaker layout, the routing of each speaker to an output of the device, size, trim and delay per speaker, the bass-management crossover, and an identify tone |
-| **Decoder** | The decoder's controls on an AC-3 and E-AC-3 tab, an AC-4 tab and a TrueHD and MLP tab. The page turns to the tab of the item that is playing, and a change reaches that item at its next access unit or frame (a TrueHD change, at its next restart). The TrueHD tab chooses the presentation (best, or the 2, 6 or 8 channel one) and whether a failed check drops the unit (strict) or is counted and decoded on (lenient); it has no control for dialogue normalisation or dynamic range, which the stream carries and nothing applies |
-| **Network** | The Sendspin players found on the network, pairing, groups and their volumes, and each paired Hearth sink's own settings and firmware |
-| **Settings** | Playback, the network name and discovery, pairing records, appearance, language and diagnostics |
-| **Karaoke** | What a karaoke AC-3 or E-AC-3 stream is (its coding mode and which of the melody and the vocals it carries), the reproduction chosen for it, which part each speaker carries, and the lyrics. See [Karaoke](#karaoke) |
+| **Automatic** (the default) | The AC-3, E-AC-3 or AC-4 track, if the output accepts it as a bitstream. If not, the first track that Hearth can play, which is the TrueHD track. |
+| **TrueHD** | Always the TrueHD track |
+| **Compressed** | Always the AC-3, E-AC-3 or AC-4 track |
 
-The header says where playback goes. Clicking it, or **Choose…** in the signal path, opens the
-output picker: this computer's outputs for decoded audio, the outputs that take AC-3 and E-AC-3 as
-a bitstream, and the network groups. Its **Play here** button moves playback to the row chosen.
-Until a row is chosen the window decodes to the computer's default output, and the choice is kept
-for the next start. A row in the passthrough section plays to that output as a receiver
-([Passthrough to a receiver](#passthrough-to-a-receiver)); a receiver that is not listed at a start
-is not played to, and the window decodes to the default output until it is.
-A network sink that another server holds, such as one Music Assistant holds, shows as in use by
-another server, with a **Take it back** button. From a paired ESP32 sink's settings page the app
-updates that sink's firmware. The engine and the Sendspin protocol are tested in CI, including
-against `hearth-testsink` and the aiosendspin 9.1.1 server library that Music Assistant uses;
-Music Assistant itself has not been tested.
+A change applies from the next item. The Media page shows the other track of the file.
+
+### TrueHD and MLP playback
+
+Hearth decodes TrueHD and MLP to the channels and the rate of the stream: 44.1 to 192 kHz, and a maximum of 8 channels. It then puts them on the speaker layout. If the layout has the speaker of a channel, that speaker plays it with no change. If not, Hearth pans the channel between the speakers that are there.
+
+Hearth does not read a full `.thd`, `.mlp`, Matroska or MP4 file into memory. When it opens the file, it reads it one time to make an index, and then reads the data as it plays. Thus a film of tens of gigabytes does not need that memory, but the first read takes as long as the disk needs. Hearth reads a Transport Stream fully into memory, and refuses one of more than 1 GiB.
+
+A damaged unit is silent until the next restart header. The **This frame** card shows the counts, and the diagnostics file also has them.
+
+**Seeks.** A TrueHD decoder can start only at a unit with a major sync. The encoder sets how frequently they occur:
+
+| Encoder | Units between major syncs | Time |
+|---|---|---|
+| FFmpeg | 16 | 13 ms |
+| This project (default) | 128 | 107 ms |
+| Maximum | 4,096 | 3.4 s |
+
+A seek goes back to the last major sync before the position. It decodes from there and discards the audio before the position. Thus the audio starts less than one unit (0.83 ms) from the position. At the longest interval, this decode takes 45 ms.
+
+**Gapless playback.** Two TrueHD items with the same rate play with no gap. The join is at the exact length of the first item, without the padding of its last unit.
+
+### The pages
+
+The window has seven pages. Select one in the header or with `Ctrl+1` to `Ctrl+7`.
+
+| Page | What it contains |
+|---|---|
+| **Play** | The queue, the transport bar and the signal path from the decoder to the output. For the current item, also the levels, the BS.1770-4 loudness, the frame metadata, and the Objects card (E-AC-3 with Atmos objects). |
+| **Media** | What the decoder reads from an item in the queue: the stream, the bitstream or presentation information, and the metadata, with **Copy** and **Export JSON…** |
+| **Speakers** | The speaker layout and the crossover of the bass management. For each speaker, the output of the device, the size, the trim, the delay and an identify tone. |
+| **Decoder** | The controls of the decoder, on an AC-3 and E-AC-3 tab, an AC-4 tab and a TrueHD and MLP tab |
+| **Network** | The Sendspin players on the network, the pairing, the groups and their volumes, and the settings and the firmware of each paired Hearth sink |
+| **Settings** | Playback, the network name and discovery, pairing records, appearance, language and diagnostics |
+| **Karaoke** | What a karaoke stream contains, how to reproduce it, which part each speaker plays, and the lyrics (see [Karaoke](#karaoke)) |
+
+For a TrueHD item, some pages show different data:
+
+- **Play:** the substream, the dialogue normalisation word as sent, the number of restarts, the units that waited for one, and the failed lossless checks.
+- **Media:** a Stream card with the rate, the substreams and their channels, the access units, the bit rate and how frequently a decoder can join.
+- **Decoder:** the presentation (best, or the 2, 6 or 8 channel one), what to do when a check fails, and the track. **Strict** discards the unit, and **Lenient** counts the failure and decodes the unit. There is no control for dialogue normalisation or dynamic range, because no decoder in this project applies them for TrueHD.
+
+The Decoder page opens the tab of the current item. A change applies at the next access unit or frame, and for TrueHD at the next restart.
+
+### Where it plays
+
+The header shows where the sound goes. Click it, or click **Choose…** in the signal path, to open the output picker. The picker lists the outputs of this computer for decoded audio, the outputs that accept a bitstream, and the network groups. Select a row and click **Play here**.
+
+Hearth keeps your selection for the next start. Before you select a row, it decodes to the default output of the computer. If you select an output in the passthrough section, Hearth uses it as a receiver (see [Passthrough to a receiver](#passthrough-to-a-receiver)). If that receiver is not there at a start, Hearth decodes to the default output.
+
+If a different server has a network sink, such as Music Assistant, the sink shows as in use by another server. Click **Take it back** to get it. You can update the firmware of a paired ESP32 sink from its settings page.
+
+CI tests the engine and the Sendspin protocol with `hearth-testsink` and with the server library aiosendspin 9.1.1, which Music Assistant uses. There is no recorded test with Music Assistant itself.
 
 ### Passthrough to a receiver
 
-With a passthrough row chosen, an AC-3 or E-AC-3 item that the output takes is sent to it as
-IEC 61937 bursts: the access units of the file, unchanged, for the receiver to decode. An E-AC-3
-stream with Atmos objects goes with its object layer. The output is held in exclusive mode while a
-bitstream goes out, so nothing else on the computer plays through it. The header says what each
-item is doing and why.
+If you select a passthrough output, Hearth sends an AC-3 or E-AC-3 item to it as IEC 61937 bursts, if the output accepts the format. The bursts contain the access units of the file with no change, and the receiver decodes them. For E-AC-3 with Atmos objects, the object layer is included. The header shows what Hearth does with each item, and why.
 
-Everything else is decoded and played to the same output as PCM:
+Hearth has exclusive control of the output while it sends a bitstream. Thus no other program on the computer can play through it.
 
-- an AC-4 item, which no receiver found takes;
-- a programme other than the first of an E-AC-3 stream that carries several, since a receiver
-  plays the first;
-- a karaoke stream with **Aware** or **Capable** chosen on the Karaoke page, since the reproduction
-  is the decoder's to make ([Karaoke](#karaoke));
-- any item while the output says it takes neither format. On Linux that includes a receiver that
-  is off or on another input, which reports no descriptor.
+Hearth decodes these items and plays them to the same output as PCM:
 
-A receiver that takes AC-3 and not E-AC-3 is sent an E-AC-3 item transcoded to AC-3: its 5.1, with
-the stream's metadata carried across for the receiver to apply. An object layer does not survive
-that, and the receiver gets the bed the objects were mixed into.
+- an AC-4 item, because we did not find a receiver that accepts it
+- a programme that is not the first one of an E-AC-3 stream, because a receiver plays the first
+- a karaoke stream with **Aware** or **Capable** on the Karaoke page, because the decoder makes that reproduction (see [Karaoke](#karaoke))
+- all items, if the output shows that it accepts neither format. On Linux, this is also so for a receiver that is off or on a different input, because it then gives no descriptor.
 
-Items sent in the same format at the same sample rate follow one another on the open link with no
-gap, as decoded items do, when Gapless is on. Between an item that is sent and one that is decoded
-the output closes and opens again, and the receiver takes a moment to lock.
+If a receiver accepts AC-3 but not E-AC-3, Hearth transcodes an E-AC-3 item to 5.1 AC-3. It keeps the metadata of the stream for the receiver. The object layer is not in the result, and the receiver gets the bed, which contains the mix of the objects.
 
-While a bitstream goes out the receiver decodes and renders it, so the Decoder page's controls,
-the Speakers page's setup and the volume in the transport bar are not applied; the Decoder page
-says so and the volume control is closed. The levels, the loudness and the frame metadata on the
-Play page are of a decode made here beside the stream. For a transcode they are of what is sent.
+With **Gapless** on, items with the same format and sample rate play with no gap. Between a bitstream and a decoded item, the output closes and opens again, and the receiver needs a short time to lock.
 
-This is the path `forge play` uses. On Windows that path locks AC-3, E-AC-3 and signed Atmos on an
-Onkyo TX-RZ740 ([Windows](../platforms/windows.md#audio-backend-wasapi)), and from a Raspberry Pi
-it has played the same stream shapes to a receiver ([Where it runs](#where-it-runs)). From the
-window it is tested in CI against a stand-in link that reads the bursts back as a receiver would;
-the window itself has not yet been run into a receiver.
+While Hearth sends a bitstream, the receiver decodes and renders it. Thus these controls have no effect:
+
+- the controls on the Decoder page, which tells you so
+- the setup on the Speakers page
+- the volume in the transport bar, which is disabled.
+
+The levels, the loudness and the frame metadata on the Play page come from a second decode in Hearth. For a transcode, they are of the AC-3 stream.
+
+`forge play` uses the same code. These are the tests of the passthrough:
+
+| Test | Result |
+|---|---|
+| `forge play` on Windows to an Onkyo TX-RZ740 | The receiver locks AC-3, E-AC-3 and signed Atmos ([Windows](../platforms/windows.md#audio-backend-wasapi)) |
+| `forge play` on a Raspberry Pi to a receiver | The same types of stream play ([Where it runs](#where-it-runs)) |
+| The Hearth window in CI | A test link reads the bursts back as a receiver does |
+| The Hearth window to a real receiver | There is no recorded test |
 
 ### Karaoke
 
-The [Karaoke guide](../karaoke/index.md) covers the page, the lyrics and the singer view; this
-section is the short form.
+The [Karaoke guide](../karaoke/index.md) tells you about the page, the lyrics and the singer view. This section is a summary.
 
-A karaoke AC-3 stream (`bsmod` 7 with a layout wider than mono; ETSI TS 102 366 Annex C), or an
-E-AC-3 one flagged the same way, codes L and R, a guide melody M where a centre would be, and one
-or two vocals V1 and V2 where the surrounds would be. Played as coded, the vocals come from the
-surround speakers. The Karaoke page chooses how the decoder reproduces it:
+A karaoke stream is an AC-3 stream with `bsmod` 7 and a layout wider than mono (ETSI TS 102 366 Annex C). An E-AC-3 stream can have the same flag. L and R contain the music.
 
-- **As coded** plays the channels as the stream codes them.
-- **Aware** (the default) reproduces L, C and R, with the vocals at the level the programme set
-  (Table C.2.2). On two speakers it is the Lo/Ro fold, which Annex C says is the same thing.
-- **Capable** lets you choose the vocals: none, V1, V2 or both (Table C.2.3). A single vocal joins
-  the melody in the centre; a pair goes to the left and the right. It also takes a **level** for
-  the melody and for each vocal, from 24 dB below the table (off) to 12 dB above it.
+A guide melody M is in the position of the centre. One or two vocals, V1 and V2, are in the positions of the surrounds. If you play the stream as coded, the vocals come from the surround speakers. The Karaoke page sets how the decoder reproduces it:
 
-The page says in words when the choice cannot apply: a stream that is not karaoke (an ordinary
-programme, an AC-4 stream, which has no karaoke mode, or an E-AC-3 stream flagged karaoke whose
-programme has a dependent substream or an object layer, which plays as coded), a stream played
-**As coded** to a receiver chosen for passthrough, which goes out as a bitstream for the receiver
-to decode and reproduce as it will, and a stereo fold of Lt/Rt, for which Annex C defines no
-reproduction. With **Aware** or **Capable** chosen, a karaoke stream is decoded here and the
-receiver is sent PCM, so the choice is heard. The choice and the levels are kept across
-starts, the only decoder settings that are. The Decoder page shows the choice in one line with a
-button to the page. What is checked is Annex C's own tables and, for AC-3 and E-AC-3, Dolby's
-reference decoder, which reproduces both ([how it is checked](../karaoke/index.md#how-it-is-checked)).
+| Value | Reproduction |
+|---|---|
+| **As coded** | The channels as they are in the stream |
+| **Aware** (the default) | L, C and R, with the vocals at the level of the programme (Table C.2.2). On two speakers, it is the Lo/Ro fold, which Annex C says is the same. |
+| **Capable** | You select the vocals: none, V1, V2 or both (Table C.2.3). One vocal goes to the centre, with the melody. Two vocals go to the left and the right. You can also set a **level** for the melody and for each vocal, from 24 dB below the table (off) to 12 dB above it. |
 
-**To a network group**, the reproduction is the same on every member. A sink that lists the
-`karaoke` setting (and `karaoke_vocals`, for Capable) is sent the stream as it is, and is told the
-choice before the stream starts and again when you change it while the item plays; it decodes for
-its own speakers, laying them out from the reproduction (L, C, R and the LFE) and not from the
-coded layout. A sink that does not list them, such as a board on firmware from before them, is
-sent PCM that Hearth has decoded with the reproduction applied, so the members never play two
-things. Where such a sink takes no PCM either, the stream plays as coded on it and the Network
-page says so. The Karaoke page's choice reaches a sink as settings, which replace that sink's
-settings whole: what the sink's own page set is not kept.
+The page tells you when the selection cannot apply:
 
-A sink also says which codecs it reproduces karaoke for (`karaoke_codecs` in its support
-object), and one that says nothing reproduces AC-3's alone. An E-AC-3 karaoke stream is
-therefore decoded here and sent as PCM, with the reproduction applied, to a sink that does not
-list `eac3`, and goes as it is to one that does, unless the sink decodes fewer channels of the
-codec than the stream has: a stream of five channels and an LFE is decoded here for an
-ESP32-C6, which decodes two, and for any sink with a limit below six. The boards are in [An ESP32-S3 sink](sink-esp32-s3.md#karaoke),
-[An ESP32-C6 sink](sink-esp32-c6.md#karaoke-streams) and [An ESP32-P4 sink](sink-esp32-p4.md#karaoke-on-the-v1x-board).
+- The stream is not karaoke. AC-4 has no karaoke mode.
+- An E-AC-3 stream has the karaoke flag, but also a dependent substream or an object layer. It plays as coded.
+- The stream plays **As coded** to a passthrough receiver, which then does the decode.
+- The stereo fold is Lt/Rt, for which Annex C has no reproduction.
 
-The levels of the melody and the vocals (Capable only) travel the same way, as `karaoke_melody_db`,
-`karaoke_vocal1_db` and `karaoke_vocal2_db`, and only the ones that change what is heard: a level
-of 0 dB is left out, and so is the level of a vocal the Vocals choice leaves out. A sink that has
-the reproduction but does not list a level's key (a board on firmware from before them) is sent PCM
-as soon as that level is moved, so no member plays the table while another plays the level. A level
-changed while an item plays reaches the sinks that are decoding for themselves; a sink that was
-started on the item without its key keeps the table until the item is played again.
+With **Aware** or **Capable**, Hearth decodes a karaoke stream and sends PCM to the receiver. Hearth keeps the selection and the levels for the next start. The other decoder settings are not kept. The Decoder page shows the selection, with a button that opens the Karaoke page.
+
+The tests use the tables of Annex C. For AC-3 and E-AC-3, they also use the reference decoder of Dolby, which reproduces both ([how it is checked](../karaoke/index.md#how-it-is-checked)).
+
+**On a network group,** the reproduction is the same on each sink:
+
+- If a sink lists the `karaoke` setting (and `karaoke_vocals` for Capable), it gets the stream with no change. It gets the selection before the stream starts, and again if you change it. It decodes for its own speakers, with the layout of the reproduction (L, C, R and the LFE).
+- If a sink does not list them, such as a board with old firmware, it gets PCM from Hearth with the reproduction. Thus all the members play the same.
+- If such a sink also does not accept PCM, it plays the stream as coded, and the Network page tells you.
+
+The selection goes to a sink as settings, and replaces all the settings of that sink. Thus a value that you set on the page of the sink is not kept.
+
+A sink also lists the codecs for which it reproduces karaoke (`karaoke_codecs`). If it does not have this list, it reproduces AC-3 only. Hearth decodes an E-AC-3 karaoke stream and sends PCM in these conditions:
+
+- The sink does not list `eac3`.
+- The sink decodes fewer channels than the stream has. For example, an ESP32-C6 decodes two channels, and a stream can have five channels and an LFE.
+
+For the boards, see [An ESP32-S3 sink](sink-esp32-s3.md#karaoke), [An ESP32-C6 sink](sink-esp32-c6.md#karaoke-streams) and [An ESP32-P4 sink](sink-esp32-p4.md#karaoke-on-the-v1x-board).
+
+The levels of **Capable** go to a sink as `karaoke_melody_db`, `karaoke_vocal1_db` and `karaoke_vocal2_db`. Hearth sends only the levels that change the sound. It does not send a level of 0 dB, or the level of a vocal that you did not select. If a sink does not list the key of a level, it gets PCM when you change that level. A change during an item applies immediately to the sinks that decode. A sink without the key does not change until you play the item again.
 
 #### Lyrics
 
-Beside a stream, `name.lrc` (the extension in any case) is its lyrics, and where there is none
-`name.srt`, a SubRip file, whose cues are lines with no words in them, and then `name.ass`, an
-Advanced SubStation Alpha script, whose karaoke tags give each syllable its time, and then
-`name.kar`, a MIDI karaoke file, whose syllables are timed through its tempo map. The Karaoke page shows the
-line being sung, the lines before it and after it, and a word at a time where the file times its
-words:
+Hearth looks for a lyrics file with the same name as the stream, in this sequence:
 
-- a word that has been **sung** is in the accent colour, a word **not yet sung** is muted, and the
-  word **being sung** is underlined and fills in the accent from left to right as it is sung;
-- a file that times lines and not words has each whole line emphasised as it is sung, and no word
-  times are invented;
-- a file with no times is shown whole and is not followed;
-- with no file, the page says which name it looks for; a file that is not UTF-8 or UTF-16 is not shown,
-  and playback is not affected.
+1. `name.lrc` (an LRC file)
+2. `name.srt` (a SubRip file). It has times for lines, but not for words.
+3. `name.ass` (an Advanced SubStation Alpha script). Its karaoke tags give the time of each syllable.
+4. `name.kar` (a MIDI karaoke file). Its tempo map gives the time of each syllable.
 
-With no lyrics file, a `name.cdg` beside the stream, the picture of a karaoke disc ripped on its
-own, is shown instead: its words are part of the picture, so nothing in it is read as text, and
-it moves with the same position and the same lyric delay (see [A CD+G
-disc](../karaoke/index.md#a-cdg-disc)). With both beside the stream the words are shown, and a
-**Show** choice (Words or Picture) on the Lyrics card and on the singer view's bar shows the disc
-instead, until Hearth is closed.
+The extension can have capital or small letters. The Karaoke page shows the current line, and the lines before and after it:
 
-The format is LRC: `[mm:ss.xx]` for a line, the enhanced `<mm:ss.xx>` tag before a word, and
-`[offset:]`, `[ti:]`, `[ar:]`, `[al:]`, `[by:]` and `[length:]`. The text is UTF-8, with or
-without a byte-order mark, or UTF-16 with one, in either byte order (what an editor saves as
-"Unicode"), so Hebrew and Yiddish files read as they are. A file in an 8-bit code page such as
-Windows-1255 is not read: save it as UTF-8 or UTF-16.
+- **If the file has times for words:** a word that is complete has the accent colour, and a subsequent word is muted. The current word is underlined and fills with the accent colour from left to right.
+- **If the file has times for lines only:** the full current line is emphasised. Hearth does not invent times for words.
+- **If the file has no times:** the page shows all the text and does not follow the music.
+- **If there is no file:** the page shows the name that it looks for. Hearth does not show a file that is not UTF-8 or UTF-16. This has no effect on the playback.
 
-**Duets.** A line that starts `V1:`, `V2:` or `V1+V2:` (after its time) is sung by the first
-vocal of the stream, the second, or both together; the marker is not shown as text. The two singers'
-names are `[v1:Shantyman]` and `[v2:Crew]` in the file. Where the file marks its lines the Karaoke
-page shows two name fields (typed for this run of Hearth, never kept for a song; a typed name comes
-before the file's, which comes before "V1" and "V2"), and each line says who sings it: by name, by
-side (the second singer's lines are indented) and by colour, which is never the only cue. On a
-karaoke stream it also says **guide** where the vocal that is playing sings the line, and **you**
-where it does not, with a sentence under the names for what the Vocals choice leaves you to sing.
+If there is no lyrics file, Hearth shows `name.cdg`, the picture data of a karaoke disc (see [A CD+G disc](../karaoke/index.md#a-cdg-disc)). The words are a part of the picture, and thus Hearth does not read them as text. The picture uses the same position and the same lyric delay. If the two files are there, Hearth shows the words. The **Show** control (Words or Picture) on the Lyrics card and in the singer view changes this until you close Hearth.
 
-**Lyric delay** in Settings (Playback), from -1,000 to +1,000 ms in steps of 10, is added to the
-file's own timing; a positive value shows the words later. A bluetooth speaker or a receiver with
-a long path is where it is needed, because what Hearth follows is the output's own delay-corrected
-position, and a file's times are rarely right to the frame.
+The LRC format has `[mm:ss.xx]` for a line and `<mm:ss.xx>` before a word. It also has the tags `[offset:]`, `[ti:]`, `[ar:]`, `[al:]`, `[by:]` and `[length:]`. The text is UTF-8, or UTF-16 with a byte-order mark (an editor can call this "Unicode"). Hearth does not read a file in an 8-bit code page such as Windows-1255. Save it as UTF-8 or UTF-16.
 
-**Full screen** (`F11`, or the button on the page; `Esc` leaves) is the singer view: dark, with
-larger type and more lines, and a position bar, Previous, Play/Pause, Next, **Queue** and the
-vocals chooser kept at the bottom. `Space` pauses. Choosing a vocal there chooses the capable
-reproduction with it. Press the position bar, or drag along it, to move the item: while the bar is
-held the words and the clock show the place held, and the item moves when it is let go. `Left`
-and `Right` move it five seconds either way, and stop at the ends of the item. **Queue** (or `Q`)
-opens the queue beside the words, with the item that is playing marked and a press playing that
-item; the strip at the top names the item that comes next.
+**Duets.** A line that starts with `V1:`, `V2:` or `V1+V2:` after its time is for the first singer, the second, or both. Hearth does not show the marker. The names of the singers are in the file as `[v1:Shantyman]` and `[v2:Crew]`.
 
-**On the Play page**, an item that has lyrics, or a CD+G picture, gets a **Lyrics** card with the
-same view and a **Full screen** button. It has a column of its own beside the queue when the
-window is 1,580 pixels wide or more, and is the first card of the monitor column in a narrower
-one, so that starting a song with lyrics does not move the rest of the page. An item with none
-gets no card.
+If the file has these markers, the Karaoke page shows two name fields. Hearth uses a name that you type first, then the name in the file, and then "V1" or "V2". It does not keep a typed name after you close it. Each line shows who sings it with the name, the colour and the position (the lines of the second singer have an indent). On a karaoke stream, a line also shows **guide** if the vocal for that line plays, and **you** if it does not. A sentence below the names tells you what you must sing.
+
+**Lyric delay.** This setting (Settings > Playback) moves the words from −1,000 to +1,000 ms, in steps of 10. A positive value shows the words later. Use it for a Bluetooth speaker or a receiver with a long delay, because Hearth uses the position that the output gives.
+
+**Full screen.** Press `F11`, or click the button on the page. The singer view has a dark background, larger text and more lines. At the bottom, it has a position bar, Previous, Play/Pause, Next, **Queue** and the vocals control. If you select a vocal there, the reproduction changes to **Capable**. The top of the view shows the name of the next item.
+
+| Key or action | Function |
+|---|---|
+| `Space` | Pause or play |
+| `Left`, `Right` | Move five seconds back or forward |
+| Press or drag the position bar | Move the item. The words and the clock show the new position, and the item moves when you release the bar. |
+| `Q` or **Queue** | Show the queue. Press an item to play it. |
+| `Esc` | Close the view |
+
+**On the Play page,** an item with lyrics or a CD+G picture has a **Lyrics** card with the same view and a **Full screen** button. If the window is 1,580 pixels wide or more, the card has its own column adjacent to the queue. In a narrower window, it is the first card of the monitor column. Other items have no card.
 
 #### Timing the lyrics
 
-**Time the lyrics...** on the Lyrics card is for an item whose words have no times, or whose times
-are for lines and not words. It opens a window over the page, and the item plays as usual:
+Use **Time the lyrics…** on the Lyrics card if the words of an item have no times, or have times for the lines only. It opens a window above the page, and the item plays as usual:
 
 ![The timing window over the Karaoke page: the Lines and Words passes, Play and the position, four lines each with its time and its words, and under them Stamp again, the 10 ms nudges, the singer of a line and the reaction time](../karaoke/screenshots/hearth-timing-window.png)
 
-*The karaoke example's own file, which has its times already: `hearth --smoke-shot timing.png --page timing --setting "microphone/takesFolder=C:/Users/you/Documents/Hearth takes" --open examples/karaoke/auld-lang-syne/auld-lang-syne.ac3 --seek 5200`.*
+*The file of the karaoke example, which already has its times: `hearth --smoke-shot timing.png --page timing --setting "microphone/takesFolder=C:/Users/you/Documents/Hearth takes" --open examples/karaoke/auld-lang-syne/auld-lang-syne.ac3 --seek 5200`.*
 
-1. **Lines.** Press `Space`, or the button, as each line starts. A press is taken to be the
-   **reaction time** late (120 ms to start with, set in the window, kept across starts), and that is
-   taken off, so that what is stored is where the sound was and not where the finger came down.
-   Choose a line to play from it, to stamp it again, or to nudge it 10 ms at a time.
-2. **Words.** Each stamped line has its words spread over it by their letters, drawn slanted and
-   muted: a guess. Play, and press `Space` as each word starts; a word that was pressed turns solid
-   and keeps its time. A line's words are guessed again only where no press has set them.
+If the item has no words, the window asks for a text file with one line of the words on each line. The file is UTF-8 or UTF-16, and can be an `.lrc` file without times.
 
-   **To put one word right**, choose it with a click, in either pass. It is outlined, the item is
-   cued 1.5 s before it, and the window says which word it is and when it starts. The next `Space`
-   in the words pass presses that word in place of the next guess, once, with the reaction time
-   taken off as for any press; **Stamp again** presses it at the position now, and **-10 ms** and
-   **+10 ms** move it by that, the word and not its line. Choosing the word again cues it again and
-   lets `Space` press it again; choosing its line lets the word go, and the buttons are the line's
-   again. This is how a file that came with the times of its words, from a forced aligner for one,
-   is corrected: the words of such a file are taken as given, so the words pass has none to press
-   until one is chosen. A word stays between its neighbours (stamped long after the next word, it
-   stops at the next word's time), so move the neighbour first when a word has to go past it.
+**To time the lines:**
 
-3. **A duet.** Choose a line and set its **Singer** (not marked, V1, V2 or both); the row shows the
-   marker as it is written. The two **Name** fields are what the file calls the singers (`[v1:]`
-   and `[v2:]`), kept with the file, unlike the names typed on the Karaoke page for a run. A name
-   has no brackets or line breaks, since a tag ends at the first `]`.
+1. Select the **Lines** pass and play the item.
+2. Press `Space`, or click the button, when each line starts.
+3. To correct a line, select it. You can then play from it, stamp it again, or move it by 10 ms.
 
-**Save** writes the item's `.lrc`, or makes one beside the item, and keeps the first file that was
-there once, as `.lrc.bak`. Nothing is shown as sung from the window's guesses until it is saved, and
-`Esc` does not close the window while there are edits that were not saved (**Discard and close**
-does). Times are kept to a hundredth of a second, which is what the format has.
+Hearth subtracts the **reaction time** from each press, and thus stores the time of the sound. The initial value is 120 ms. You can change it in the window, and Hearth keeps it.
 
-An item with no words says so, and takes a text file with a line of the words to a line, saved as
-UTF-8 or UTF-16 (an `.lrc` with no times will do), and times that.
+**To time the words:**
 
-A file that already has word times opens with them as given, solid and not drawn as guesses, so the
-window is where they are checked against the sound and corrected. That is how the output of a forced
-aligner is used: [Timing a song with a forced aligner](../karaoke/forced-alignment.md) makes such a
-file with outside software and brings it here.
+1. Select the **Words** pass. Hearth puts the words of each line at estimated times, from the number of letters. An estimated word is slanted and muted.
+2. Play the item and press `Space` when each word starts. The word becomes solid and keeps its time.
+
+**To correct one word:**
+
+1. Click the word, in the two passes. The word gets an outline, and the item goes to 1.5 s before it. The window shows the word and its start time.
+2. Press `Space` in the Words pass when the word starts, or click **Stamp again**.
+3. To move the word by a small time, click **-10 ms** or **+10 ms**.
+4. Click the line to use the buttons for the line again.
+
+A word must stay between the words before and after it. If it must go past one of them, move that word first.
+
+If a file already has times for its words, for example from a forced aligner, Hearth shows the words as solid. Use the steps above to correct them. See [Timing a song with a forced aligner](../karaoke/forced-alignment.md).
+
+**For a duet,** select a line and set its **Singer**: not marked, V1, V2 or both. The two **Name** fields are the names in the file (`[v1:]` and `[v2:]`), and Hearth saves them with the file. A name cannot contain brackets or line breaks.
+
+**Save** writes the `.lrc` file of the item, or makes one. The first time, it also keeps the initial file as `.lrc.bak`. Hearth does not use the estimated times in the lyric view until you save. If there are changes that you did not save, `Esc` does not close the window. Click **Discard and close** to discard them. The format keeps times to one hundredth of a second.
 
 ### AC-4
 
-The desktop player plays channel-based, immersive and object AC-4 (A-JOC and direct-coded)
-through the library's AC-4 decoder, which decodes it for every local output. No local output takes
-AC-4 as a bitstream. A stream none of whose presentations the decoder decodes stays in the queue,
-marked as not playable with the decoder's reason, and is skipped.
+The desktop player decodes AC-4 with channels, immersive layouts and objects (A-JOC and direct-coded) for all the local outputs. No local output accepts AC-4 as a bitstream. If the decoder cannot decode a presentation of the stream, Hearth marks the item as not playable, with the reason. It then goes to the next item.
 
-The AC-4 tab of the Decoder page has six cards:
+The AC-4 tab of the Decoder page has six cards.
 
-- **Presentation.** **Automatic**, or one presentation from the stream's table of contents. The
-  picker records a choice by the presentation's `presentation_id` where the stream sends one, and
-  by its place in the table otherwise. With no choice made, the decoder selects the presentation
-  that best meets its preferences: the first in the language of the computer's locale, one that
-  carries audio description when **Mix in audio description** is on, and one made for headphones
-  when the Dynamic range device is Portable headphones. The table beside the picker shows each
-  presentation's language, channel count, content and substream groups, with the one playing in
-  bold.
-- **Dialogue.** **Enhancement**, 0 to 12 dB, raises dialogue against the rest of the mix where the
-  stream carries dialogue enhancement data, up to the stream's own limit. **Dialogue level**, -12
-  to +12 dB, sets the dialogue against the music and effects where a presentation carries them
-  apart, up to the most the stream allows. **Mix in audio description** plays first a presentation
-  that carries an associated programme and mixes it in, at **Its level**, -12 to 0 dB.
-- **Dynamic range** (marked AC-4 only). **Device** chooses which of the compression curves the
-  stream carries applies: Automatic (the one for the output level: home theatre up to -27 dBFS,
-  flat panel TV up to -17, portable above that), Home theatre, Flat panel TV, Portable speakers,
-  Portable headphones or No compression. **Output level**, -31 to 0 dBFS, is the level that
-  **Dialogue normalisation** brings the stream's dialogue to. With normalisation off, both are
-  disabled and the stream plays at its coded level with no compression.
-- **Stereo and mono** (shared with AC-3 and E-AC-3). **Downmix** is Lo/Ro or Lt/Rt and applies
-  when the speaker layout is 2.0; a 1.0 layout folds to mono, and a wider layout is rendered
-  instead of folded. **Follow the stream's preferred downmix** uses the method the stream names in
-  place of that choice for a stereo layout, and takes Lt/Rt's Pro Logic II form where the stream
-  prefers it; the page has no Pro Logic II control of its own. **Mix the LFE in** is on for AC-4
-  until it is set here or on the AC-3 and E-AC-3 tab.
-- **Errors** (shared with AC-3 and E-AC-3). **Bad frame** is Stop, Repeat and fade, or Mute; AC-4
-  is back to what the stream carries at its next I-frame.
-- **Immersive and objects** (marked AC-4 only). **Layout** folds an immersive element to 5.1.2,
-  5.1.4, 7.1, 7.1.2 or 7.1.4 when the speaker layout does not itself fold to stereo or mono; As
-  coded keeps the layout the stream was coded in. **Core decoding** reconstructs the immersive
-  element and its objects in a lighter form for low-complexity playback, and renders the core
-  layout alone; off decodes in full. Objects are rendered into the speaker layout beside the
-  channels.
+**Presentation.** Select **Automatic** or one presentation of the stream. Hearth keeps the selection by its `presentation_id`, or by its position if the stream has no id. With **Automatic**, the decoder selects the presentation that is nearest to your preferences:
 
-The Media page describes an AC-4 item with a Stream card (bitstream version, frame rate, sync
-frames and CRC failures, bit rate, I-frames, splices, substreams), the presentations, the
-substream groups, an Immersive card when the stream carries A-JOC, and the metadata of the
-presentation a decoder with no preferences selects: dialogue level, loudness, dynamic range,
-dialogue enhancement and downmix.
+- the first one in the language of the computer
+- one with audio description, if **Mix in audio description** is on
+- one for headphones, if the dynamic range device is Portable headphones.
 
-A seek in an AC-4 item starts the decoder at the last I-frame at least 6,144 samples before the
-point asked for and drops what comes before that point. Gapless playback keeps the output open
-from one item to the next when both have the same sample rate and speaker layout, and an AC-4
-item can follow an E-AC-3 one on the same output. A network group starts again, with a gap, when
-the next item goes to its members in another form: another burst type, or PCM alone. The
-decoder's own delay, 1,313 samples at frame rate index 13 (27 ms at 48 kHz), is not trimmed from
-the start of an item, so two AC-4 items in a queue play about that far apart.
+The table shows the language, the number of channels, the content and the substream groups of each presentation. The current one is bold.
 
-In a network group, a member on the Hearth extension role takes the stream itself as IEC 61937
-bursts, and a member that is a standard Sendspin player takes PCM decoded here. An AC-4 item goes
-to an extension-role member as IEC 61937-14 bursts only if the member lists `ac4` among its data
-types (an ESP32-P4 whose image has the AC-4 decoder does, up to 5.1, and an ESP32-S3 whose image
-has it and the 64 KB data cache does, at 2.0 and up to 25 frames a second; both state no objects,
-and the published images for the two boards have the decoder); otherwise that member gets PCM decoded here where it
-takes PCM, and else nothing for the item. It also gets nothing when the presentation chosen on
-the AC-4 tab is one a sink would not choose with no preferences: Hearth decodes that
-presentation here, and only the PCM members hear it.
+**Dialogue.**
 
-An extension-role member that cannot take a stream as it is (more channels than it decodes, say)
-is sent it decoded here as PCM, at the layout it takes, and the group editor shows what each
-member is sent and why. An ESP32-C6's buffer holds under a fifth of a second of PCM, so its
-reason carries a note that the stream can drop out on a busy WiFi network, and it is sent PCM in
-units of 10 ms. For a board on such a network, the Decoder tab of its page has an "Audio decoded
-here" choice, PCM or Opus: Opus is lossy and a twelfth of PCM's bytes, so it rides out gaps in the
-link, and it applies the next time the group plays. The choice is kept for that board, so a
-restart of Hearth does not undo it, and it goes with the board's pairing if that is forgotten. A
-board lists Opus only where its firmware decodes it, which the C6's does.
+| Control | Range | Function |
+|---|---|---|
+| **Enhancement** | 0 to 12 dB | Raises the dialogue, if the stream has dialogue enhancement data. The stream can set a lower limit. |
+| **Dialogue level** | −12 to +12 dB | The level of the dialogue against the music and effects, if the presentation has them separately. The stream sets the maximum. |
+| **Mix in audio description** | On or off | Selects a presentation with an associated programme and mixes it |
+| **Its level** | −12 to 0 dB | The level of the associated programme |
 
-A member that states how many objects it places (`max_objects`, per data type) is sent an item
-that has more as PCM decoded here, with the objects placed at the layout it takes. Hearth reads an
-AC-4 presentation's count from its first I-frame, the LFE not counted. An AC-4 presentation of
-objects alone has no channels for the member to fall back to, so its limit holds whatever the
-member's layout or objects setting say; one with channels besides is played by a member that places
-fewer as its bed, as an E-AC-3 stream is.
+**Dynamic range** (AC-4 only).
+
+- **Device** selects the compression curve of the stream: Automatic, Home theatre, Flat panel TV, Portable speakers, Portable headphones or No compression. Automatic uses the output level. It selects home theatre up to −27 dBFS, flat panel TV up to −17, and portable above that.
+- **Output level** is −31 to 0 dBFS. **Dialogue normalisation** moves the dialogue of the stream to this level. If you set it to off, the two controls are disabled, and the stream plays at its coded level with no compression.
+
+**Stereo and mono** (also for AC-3 and E-AC-3).
+
+- **Downmix** is Lo/Ro or Lt/Rt, for the speaker layout 2.0. The layout 1.0 folds to mono. For a wider layout, Hearth renders the stream and does not fold it.
+- **Follow the stream's preferred downmix** uses the method of the stream for a stereo layout. If the stream prefers the Pro Logic II form of Lt/Rt, Hearth uses it. The page has no separate control for Pro Logic II.
+- **Mix the LFE in** is on for AC-4 until you change it on this tab or on the AC-3 and E-AC-3 tab.
+
+**Errors** (also for AC-3 and E-AC-3). **Bad frame** is Stop, Repeat and fade, or Mute. AC-4 plays correctly again from its next I-frame.
+
+**Immersive and objects** (AC-4 only).
+
+- **Layout** folds an immersive element to 5.1.2, 5.1.4, 7.1, 7.1.2 or 7.1.4. As coded keeps the layout of the stream. It has no effect if the speaker layout folds to stereo or mono.
+- **Core decoding** decodes a simpler form of the immersive element and its objects, and renders only the core layout. Off decodes the full element.
+- Hearth renders the objects to the speaker layout together with the channels.
+
+**The Media page** shows these cards for an AC-4 item:
+
+- Stream: the bitstream version, the frame rate, the sync frames and CRC failures, the bit rate, the I-frames, the splices and the substreams
+- the presentations and the substream groups
+- Immersive, if the stream has A-JOC
+- the metadata of the default presentation: the dialogue level, the loudness, the dynamic range, the dialogue enhancement and the downmix.
+
+**Seeks and gapless playback.** For a seek, the decoder starts at an I-frame that is 6,144 samples or more before the position. It discards the audio before the position. If two items have the same sample rate and speaker layout, the output stays open between them. An AC-4 item can also follow an E-AC-3 item in this way.
+
+Hearth does not remove the delay of the AC-4 decoder at the start of an item. The delay is 1,313 samples at frame rate index 13 (27 ms at 48 kHz). Thus there is a gap of this length between two AC-4 items.
+
+**On a network group,** a Hearth sink gets the stream as IEC 61937 bursts, and an ordinary Sendspin player gets PCM. If the next item goes to the members in a different form, the group starts again with a gap.
+
+A Hearth sink gets an AC-4 item as IEC 61937-14 bursts only if it lists `ac4`:
+
+| Board | AC-4 limit |
+|---|---|
+| ESP32-P4 | 5.1, no objects |
+| ESP32-S3 with the 64 KB data cache | 2.0, 25 frames a second, no objects |
+
+The released images for these two boards have the AC-4 decoder. If a sink does not list `ac4`, Hearth sends PCM to it. If it also does not accept PCM, it gets nothing for the item.
+
+A sink also gets no bursts if you select a presentation that is not the default of the stream. Hearth then decodes the presentation, and only the members that accept PCM play it.
+
+### What a network sink gets
+
+A Hearth sink cannot always take a stream as it is, for example because it has too many channels. Hearth then sends PCM at the layout of the sink. The group editor shows what each member gets, and why.
+
+**ESP32-C6.** Its buffer contains less than a fifth of a second of PCM, and Hearth sends the PCM in units of 10 ms. On a busy WiFi network, the audio can stop for a short time, and the group editor tells you.
+
+For such a board, set **Audio decoded here** to Opus on the Decoder tab of its page. Opus is lossy, but uses a twelfth of the data. The change applies the next time that the group plays. Hearth keeps the setting with the pairing of the board. Only a board that decodes Opus has this control, and the C6 does.
+
+**Objects.** A sink can give the number of objects that it can place (`max_objects`). If an item has more, Hearth places the objects and sends PCM at the layout of the sink. For AC-4, Hearth reads the number of objects from the first I-frame, without the LFE. An AC-4 presentation with objects only has no channels for the sink to use, and thus the limit always applies. If the presentation also has channels, the sink plays them as the bed, the same as for E-AC-3.
 
 ### Languages
 
-The window ships in English and in German, Spanish, French, Arabic, Hebrew and Yiddish, chosen in
-Settings. A language switches the layout direction (Arabic, Hebrew and Yiddish read right to
-left), the typeface and the words of every page. The catalogues are
-`apps/hearth/ui/assets/translations/hearth_<code>.ts`; each holds all 1106 strings of the window,
-every one with a rendering. A string a catalogue lacks would show in English, which is what Qt does
-with a message it has no entry for. English has a file too, `hearth_en.ts`, holding only the
-messages that carry a count (below).
+The window has English, German, Spanish, French, Arabic, Hebrew and Yiddish. Select one in Settings. The language changes the words of each page, the typeface and the direction of the layout (Arabic, Hebrew and Yiddish go from right to left).
+
+The catalogues are `apps/hearth/ui/assets/translations/hearth_<code>.ts`. Each has all 1161 strings of the window, with a translation for each one. If a catalogue does not have a string, Qt shows it in English. The English file, `hearth_en.ts`, contains only the messages with a count (see below).
 
 ![Hearth's Karaoke page in German](screenshots/karaoke-de.png)
 
-*The Karaoke page in German, with the duet example 6.3 s in: `ICLFORGE_GUI_LOCALE=de hearth --smoke-shot de.png --page karaoke --open examples/karaoke/leave-her-johnny/leave-her-johnny.ac3 --seek 6300`. The words of the lyrics are the file's own, and so is the stream's file name. The picture was taken before the rest of the window had its translations, so the header's page names are still English in it.*
+*The Karaoke page in German, 6.3 s into the duet example: `ICLFORGE_GUI_LOCALE=de hearth --smoke-shot de.png --page karaoke --open examples/karaoke/leave-her-johnny/leave-her-johnny.ac3 --seek 6300`. The lyrics and the file name come from the file. The picture is older than the other translations, and thus the page names in its header are English.*
 
 ![Hearth's Karaoke page in Arabic, mirrored](screenshots/karaoke-ar.png)
 
-*The same page in Arabic (`ICLFORGE_GUI_LOCALE=ar`): the layout mirrors, and the bundled Noto Sans Arabic face is used. Both pictures are of 2026-10-12, before the page had its Microphone card.*
+*The same page in Arabic (`ICLFORGE_GUI_LOCALE=ar`), with a mirrored layout and the Noto Sans Arabic typeface, which is included. The two pictures are of 2026-10-12, before the page had its Microphone card.*
 
-**The translations are machine-made and no speaker of any of the six has read them.** Settings
-says so under the language chooser, as the Forge GUI and Crucible do under theirs. They reuse the
-renderings those apps already have for the words they share (Aware, Capable, Vocals, Melody
-guide, Lyrics and the rest of the Forge GUI's Karaoke flow, and the glossary on
-[Crucible's languages page](../crucible/localisation.md): receiver, passthrough, slot, bed,
-object, underrun and the rest), so one term reads one way in all three, and they take their
-address forms: *Sie* in German, *tú* in Spanish, *vous* in French, the masculine singular
-imperative in Arabic, the plural in Hebrew and *איר* in Yiddish. Names that are not translated:
-Hearth, Sendspin, ICL Forge, Dolby, Atmos, AC-3, E-AC-3, AC-4, JOC, PCM, Opus, IEC 61937, MP4,
-Matroska, MPEG-TS, mDNS and WiFi. The terms a review by a speaker has to settle:
+**A machine made the translations, and no speaker of the six languages read them.** Settings tells you this below the language control. The Forge GUI and Crucible do the same.
+
+The translations use the same words as those two apps for the terms that they share. The glossary is on the [languages page of Crucible](../crucible/localisation.md). The forms of address are also the same: *Sie* in German, *tú* in Spanish, *vous* in French, the masculine singular imperative in Arabic, the plural in Hebrew, and *איר* in Yiddish.
+
+These names are not translated: Hearth, Sendspin, ICL Forge, Dolby, Atmos, AC-3, E-AC-3, AC-4, JOC, PCM, Opus, IEC 61937, MP4, Matroska, MPEG-TS, mDNS and WiFi.
+
+A speaker of each language must examine these terms:
+
+<!-- ste-off -->
 
 | Term | de | es | fr | ar | he | yi |
 |---|---|---|---|---|---|---|
@@ -418,114 +375,124 @@ Matroska, MPEG-TS, mDNS and WiFi. The terms a review by a speaker has to settle:
 | take (a recording of your singing) | Aufnahme | toma | prise | تسجيل | הקלטה | אויפֿנאַמע |
 | pitch (how near the tune) | Tonhöhe | afinación | justesse | طبقة الصوت | גובה צליל | טאָן־הייך |
 
-The open points: the German *fähig* and *tauglich* are the Forge GUI's choice for aware and
-capable and may read the wrong way round to a German speaker; *aware* stays English in French there,
-as it does here; Yiddish has two words for a loudspeaker in the family's catalogues, and the one
-here (*הילכערס*) is Crucible's; "stamp" is a verb for giving a line its time, which no language
-has one word for. The Karaoke page's own entries call a sink a *player* (the word a Sendspin
-player is also called), and the pages added since follow that, so a Hearth sink and a Sendspin
-player read alike and differ only by the name before them. Where Crucible's and the Forge GUI's
-catalogues differ, these pages take the rendering the finished Karaoke entries already use:
-*Close* in Hebrew is *סגירה* here and in the Forge GUI, *סגור* in Crucible; *Speakers* in Yiddish
-is *הילכער*, as the Karaoke entries have it, where the Forge GUI's wizard has *רעדער*, which is
-also the plural of *ראָד* (a wheel).
+<!-- ste-on -->
 
-**A string with a count is a plural message.** English makes a plural by a suffix and other
-languages do not: Arabic has six forms (none, one, two, three to ten, eleven to ninety-nine, a
-hundred and over), French counts 0 and 1 as singular, and the other three here have one form for
-1 and one for everything else (Qt's table gives Hebrew and Yiddish no more, so the Hebrew
-renderings cannot say two or *many* apart). So a count goes through the plural machinery rather
-than through a suffix pasted on:
+These points are open:
+
+- In German, *fähig* and *tauglich* are the words of the Forge GUI for aware and capable. A German speaker can possibly read them the opposite way.
+- In French, *aware* stays in English.
+- Yiddish has two words for a loudspeaker in the three apps. *הילכערס* is the word that Crucible uses.
+- No language has one word for "stamp", which gives a line its time.
+- The Karaoke page calls a sink a *player*, and the newer pages do the same. Thus a Hearth sink and a Sendspin player have the same word, with a different name before it.
+- *Close* in Hebrew is *סגירה* here and in the Forge GUI, but *סגור* in Crucible.
+- *Speakers* in Yiddish is *הילכער* here. The wizard of the Forge GUI has *רעדער*, which is also the plural of *ראָד* (a wheel).
+
+**A string with a count is a plural message.** The languages have different plural forms. Arabic has six (none, one, two, 3 to 10, 11 to 99, and 100 or more). French uses the singular for 0 and 1. The other languages have one form for 1 and one for all other numbers.
+
+Qt gives Hebrew and Yiddish no other forms, and thus the Hebrew text cannot show the difference between two and *many*. For this reason, use the plural function of Qt for a count:
 
 ```qml
 text: qsTr("%n items", "", queue.length)
 ```
 
-(`QObject::tr("%n bursts", "", n)` in C++). The source carries the form most counts take;
-`hearth_lupdate` writes one `<numerusform>` per form each language needs, and a translator fills
-them all. A message with two counts holds one of them as the `%n` and the other as an ordinary
-`%1`. **English needs its forms too**, because the source holds only one of the two: they are in
-`hearth_en.ts`, which `hearth_lupdate` keeps (Qt's `PLURALS_TS_FILE`: the plural messages and
-nothing else) and which `main.cpp` installs beneath the language the person chose. Fill its two
-forms by hand like any other; they are English written by the people who wrote the source and not
-a machine draft.
+In C++, use `QObject::tr("%n bursts", "", n)`. These rules apply:
 
-**Adding a string.** `hearth_lupdate` (the CI step "Check the Hearth translations are up to date"
-runs the same target) adds it to the six catalogues as an empty `type="unfinished"` entry, and
-copies the rendering of an identical source string in another page into it, also as `unfinished`:
-a suggestion, which the window shows until a person confirms or replaces it. Fill it in Qt
-Linguist or by hand, and remove the `type` attribute once the entry has a rendering you are
-willing to ship. Run `hearth_lupdate` once more after filling by hand: it adds the suggestions
-the new renderings make, and the committed files are what a further run leaves unchanged.
+- `hearth_lupdate` writes one `<numerusform>` for each form of the language. A translator must fill all of them.
+- If a message has two counts, one is `%n` and the other is an ordinary `%1`.
+- **English also needs its forms,** because the source contains only one. They are in `hearth_en.ts`, which `hearth_lupdate` updates (the `PLURALS_TS_FILE` of Qt). `main.cpp` installs it below the selected language. Write the two English forms yourself.
 
-**What fails.** The `[hearth][translations]` cases of
-`apps/crucible/ui/tests/test_translations.cpp` read the six files and fail on an entry left
-unfinished, on a dead one (`vanished`, `obsolete`), on an empty rendering, on a placeholder
-(`%1` to `%9`, `%n`) a rendering drops or invents, on a plural form left empty, on a name from
-the list above that a rendering loses, and on one language holding a string the others do not;
-a further case fails on a plural message that `hearth_en.ts` lacks or holds unfinished.
-So a change that adds or rewords a `qsTr()` string in the window fills the six entries, and the
-English forms of a plural one, in the same pull request. The rules are the ones
-[Crucible's languages page](../crucible/localisation.md#what-the-gate-checks) lists.
+**To add a string:**
+
+1. Run `hearth_lupdate`. It adds the string to the six catalogues as an empty `type="unfinished"` entry. If a different page has the same source string, it copies that translation, also as `unfinished`.
+2. Write the translation in Qt Linguist or in a text editor.
+3. Remove the `type` attribute when the translation is ready to release.
+4. Run `hearth_lupdate` again and commit the files. CI runs the same target and fails if it changes a file.
+
+**What makes the tests fail.** The `[hearth][translations]` tests in `apps/crucible/ui/tests/test_translations.cpp` read the six files. They fail for each of these:
+
+- an entry that is unfinished, `vanished` or `obsolete`
+- an empty translation, or an empty plural form
+- a placeholder (`%1` to `%9`, `%n`) that is missing or added
+- a missing name from the list above
+- a string that is not in all the languages
+- a plural message that is missing or unfinished in `hearth_en.ts`.
+
+Thus, if you add or change a `qsTr()` string, write the six translations and the English plural forms in the same pull request. The [languages page of Crucible](../crucible/localisation.md#what-the-gate-checks) has the same rules.
 
 ### Diagnostics
 
-Settings > Diagnostics has three buttons that produce the same text report of what Hearth has
-done: outputs opened, items played, sinks found and paired, and every error. **Save
-diagnostics…** writes it to a file, **View live…** shows it in a window that refreshes twice a
-second, and **Copy diagnostics** puts it on the clipboard. Pairing keys, codes and file paths are
-left out of it, and nothing is sent anywhere.
+Settings > Diagnostics has three buttons. Each one gives the same text report. The report lists the outputs that Hearth opened, the items that it played, the sinks that it found and paired, and each error.
 
-Setting `ICLFORGE_HEARTH_DIAGNOSTICS_PORT` to a port number, before Hearth starts, also serves
-the report at `http://127.0.0.1:<port>/diagnostics`. The endpoint listens on the loopback address
-only, and stays off when the variable is unset, does not name a port, or names one that cannot be
-bound. On Windows every note Hearth records for the report is also sent to the debugger output
-(`OutputDebugString`), where DebugView or an attached debugger shows it.
+| Button | Function |
+|---|---|
+| **Save diagnostics…** | Writes the report to a file |
+| **View live…** | Shows the report in a window that updates two times a second |
+| **Copy diagnostics** | Puts the report on the clipboard |
+
+The report does not contain pairing keys, codes or file paths. Hearth does not send it to a server.
+
+You can also read the report at `http://127.0.0.1:<port>/diagnostics`. To do this, set `ICLFORGE_HEARTH_DIAGNOSTICS_PORT` to a port number before you start Hearth. Only this computer can connect to that address. The function is off if the variable is not set, or if the port is not available. On Windows, each line of the report also goes to the debugger output (`OutputDebugString`), and you can read it with DebugView.
 
 ### Command line
 
-`hearth` takes the files to open, and a few options. None is needed to use it: they open a file
-at start, and take screenshots of the window with nobody at the machine.
+`hearth` accepts files and options. You do not need them for usual operation. They open files at the start, and make screenshots without a person at the computer.
 
 | Option | What it does |
 |---|---|
-| `<file>` | Opens the file, as `hearth song.ac3`, as Windows runs `hearth.exe "%1"` for a double-clicked `.ac3` or `.ec3`, and as the Linux launcher runs `hearth %F`: it is added behind the queue the window brings back, and it starts. Several files are queued in the order given and the first starts. It waits, cued and not started, on a first run (the dialog that says where the sound goes comes first), and with `--seek`, `--shot` or `--smoke-shot` |
-| `--` | Ends the options: everything after it is a file, so `hearth -- --page` opens a file called `--page` |
-| `--open <file>` | A file named as an option, once for each `--open`, in the order given with any others: it cannot be read as anything else, so it is the form to write in a script. It queues and plays as a file on its own does; a capture or `--seek` cues the first file instead (loaded, not playing), so the Play, Media and Karaoke pages show it |
-| `--seek <ms>` | Starts the first file at that position in milliseconds and holds it paused there, so a lyric view shows a word part way through (a stopped item has no position to show). It plays a moment of sound at the output it goes to, and needs a file |
-| `--page <name>` | Opens on a page (`play`, `media`, `speakers`, `decoder`, `network`, `settings` or `karaoke`), on a dialog over the Play page (`firstrun`, `shortcuts`, `about` or `licences`), or on the Karaoke page with the singer view open (`singer`) or the window that times the lyrics (`timing`, which opens once a file is loaded). A capture draws the singer view in the window at its own size, not on the whole screen, so that the picture does not depend on the monitor |
-| `--sing <file.wav>` | A capture of a performance: the file is the singer, and the microphone is the file. The first file plays from its start to the `--seek` position with the Microphone card on, in real time, and the picture is taken as it gets there, with the pitch ribbon, the marks under the lines sung and the score as they are while somebody sings. The file is sung along to the song as the song is heard, so a recording that is in time with it reads as in time whatever the output adds. **No microphone is opened and nothing is played**: the song goes to an output that plays to nothing (the window calls it "Speakers"), so a capture is silent and runs on a computer with no sound device, and the rule that only a person's press opens a microphone is not bent, because no microphone is there to open. The headphones answer is taken as yes, since a file has no room for the backing to leak into. It needs `--smoke-shot` or `--shot`, a file, `--seek` and `--page karaoke` or `--page singer`, and without them it is not used, and the log says which |
-| `--finish-singing` | With `--sing`: holds the song at the `--seek` position and ends the performance before the picture, as a person's press on **Turn off** does, so that the Microphone card shows its **Last performance** |
-| `--decoder-format <eac3\|ac4>` | Which tab the Decoder page opens on |
-| `--open-output-picker` | Opens the output picker over the page |
-| `--size <width>x<height>` | Opens the window at that size in pixels, as `--size 1280x1400`, for a picture of a page whose cards run on below the size the window opens at. A window is not made taller than the screen it is on |
-| `--setting <key>=<value>` | Puts a value in a capture's settings before the window reads them, once for each `--setting`: `microphone/takesFolder=<folder>` for where the Microphone card looks for takes, `appearance/textScale=150` for the text size, `window/geometry=100,100,1100,700` for a window that was left there (a capture opens at its own size otherwise, because its store is empty). It needs `--smoke-shot` or `--shot`; without one it is not used, and the log says so, so it never changes a person's own settings |
-| `--smoke-shot <png>` | Saves the window to a PNG once it has settled, and quits, **with network discovery off**: nothing browses the network, so there is no firewall prompt and no sink from the network in the picture. This is the one to put in a script |
-| `--shot <png>` | The same capture with network discovery on, as the window runs. On Windows that asks for a Windows Firewall rule (a UAC prompt), so run it where somebody can answer it |
+| `<file>` | Opens the file: `hearth song.ac3`. It goes after the items of the queue and starts. If you give more than one file, the first one starts. |
+| `--` | Ends the options. All that follows is a file. Thus `hearth -- --page` opens a file with the name `--page`. |
+| `--open <file>` | Opens a file. Use this form in a script, because Hearth cannot read it as an option. Give it one time for each file. |
+| `--seek <ms>` | Starts the first file at that position and pauses it there. It plays a short sound at the output. It needs a file. |
+| `--page <name>` | Opens a page: `play`, `media`, `speakers`, `decoder`, `network`, `settings` or `karaoke`. It can also open a dialog or a view (see below). |
+| `--sing <file.wav>` | Captures a performance, with the file in place of the microphone (see below) |
+| `--finish-singing` | With `--sing`: ends the performance at the `--seek` position, the same as **Turn off**. The Microphone card then shows its **Last performance**. |
+| `--decoder-format <eac3\|ac4>` | The tab that the Decoder page opens |
+| `--open-output-picker` | Opens the output picker |
+| `--size <width>x<height>` | The size of the window in pixels, for example `--size 1280x1400`. The window cannot be taller than the screen. |
+| `--setting <key>=<value>` | Sets a setting for a capture only (see below) |
+| `--smoke-shot <png>` | Saves a picture of the window to a PNG file and stops, **with network discovery off**. Use this in a script, because there is no firewall prompt and no sink in the picture. |
+| `--shot <png>` | The same with network discovery on. Windows then asks for a firewall rule, and a person must answer it. |
 
-On Windows the installer registers `.ac3` and `.ec3` to open in Hearth, so a double-click is a
-launch with that file.
+A file that you give waits at its start, and does not play, in these conditions: the first run, `--seek`, `--shot` and `--smoke-shot`.
 
-**One Hearth plays.** A launch that would play files first offers them, and its `--page`, to a
-Hearth that is already running under the same account. That one queues them behind its queue,
-starts the first, comes to the front and switches to the page asked for, and the second process
-ends without a window. The hand-over is a local socket (a named pipe on Windows) that only the
-same account can open. It is only for a launch that plays: one with no file, with `--seek`, or
-with `--shot` or `--smoke-shot` runs on its own (a capture does not even listen, so a running
-Hearth is never handed to one). If a Hearth is running but does not answer, the launch runs on its
-own as it always did. Where another program's window is in front, Windows may only flash Hearth's
-taskbar button rather than bring its window forward.
+`--page` also accepts these names:
 
-A capture runs against a scratch settings store, so it neither reads nor changes a person's own
-queue, devices or pairings, and it does not show the first-run dialog unless `--page firstrun`
-asks for it. The Karaoke page's microphone card names its takes folder under a home that is
-nobody's (`C:/Users/you/Documents/Hearth takes` on Windows), so that a picture of the page does
-not carry the name of the account it was taken under. Its exit code is 0 for a picture saved, 2
-when the picture could not be saved, and 3 when an `--open` file did not load, or did not reach
-its `--seek` position, within fifteen seconds (with `--sing` the song takes as long again as its
-position is from the start), or when `--sing`'s file is not a WAV file or the song has no melody
-to score against (the picture is saved all the same, for what the window said about the file). A
-script that regenerates screenshots can stop on that.
+| Name | What opens |
+|---|---|
+| `firstrun`, `shortcuts`, `about`, `licences` | That dialog above the Play page |
+| `singer` | The Karaoke page with the singer view. A capture shows it at the size of the window. |
+| `timing` | The Karaoke page with the timing window, when a file is loaded |
+
+`--setting` accepts these keys, among others. Give it one time for each setting. It operates only with `--smoke-shot` or `--shot`, and thus it does not change your settings:
+
+| Key | Setting |
+|---|---|
+| `microphone/takesFolder=<folder>` | The folder for the takes |
+| `appearance/textScale=150` | The text size |
+| `window/geometry=100,100,1100,700` | The position and the size of the window |
+
+**`--sing`.** The first file plays from its start to the `--seek` position in real time, with the Microphone card on. The picture then shows the pitch ribbon, the marks below the lines and the score. The recording follows the song as the output plays it, and thus the delay of the output has no effect.
+
+**This option does not open a microphone and plays no sound.** The song goes to an output that is silent (the window calls it "Speakers"). Thus the capture operates on a computer without a sound device. The headphones question has the answer yes. The option needs `--smoke-shot` or `--shot`, a file, `--seek`, and `--page karaoke` or `--page singer`. Without them, Hearth does not use it, and the log tells you which one is missing.
+
+On Windows, the installer sets `.ac3` and `.ec3` files to open in Hearth. On Linux, the launcher runs `hearth %F`.
+
+**Only one Hearth plays.** If Hearth is already open for the same account, a new start gives it the files and the `--page`. The open window puts the files after its queue, starts the first one and comes to the front. The second process then stops. On Windows, the taskbar button possibly flashes and the window does not come to the front.
+
+This uses a local socket (a named pipe on Windows) that only the same account can open. A start operates on its own in these conditions:
+
+- It has no file.
+- It has `--seek`, `--shot` or `--smoke-shot`.
+- The open Hearth does not answer.
+
+**Captures.** A capture has its own temporary settings. It does not read or change your queue, devices or pairings. It shows the first-run dialog only with `--page firstrun`. The Microphone card shows a folder that belongs to no person (`C:/Users/you/Documents/Hearth takes` on Windows). Thus the picture does not contain the name of your account.
+
+| Exit code | Meaning |
+|---|---|
+| `0` | The picture is saved |
+| `2` | The picture could not be saved |
+| `3` | An `--open` file did not load or did not come to its `--seek` position in fifteen seconds. With `--sing`, the time to play the song is added. |
+| `3` with `--sing` | The file is not a WAV file, or the song has no melody for the score. The picture is saved. |
 
 ```sh
 QT_QPA_PLATFORM=offscreen QT_QPA_FONTDIR=C:\Windows\Fonts \
@@ -533,107 +500,69 @@ QT_QPA_PLATFORM=offscreen QT_QPA_FONTDIR=C:\Windows\Fonts \
          --open examples/karaoke/auld-lang-syne/auld-lang-syne.ac3 --seek 5000
 ```
 
-`QT_QPA_PLATFORM=offscreen` keeps a window from appearing, and `QT_QPA_FONTDIR` gives the
-offscreen platform a font directory, without which the text is drawn as boxes. The lyrics file
-beside the item is found as it is when the item is played. `ICLFORGE_GUI_LOCALE=de` (or `fr`,
-`es`, `ar`, `he`, `yi`) takes the picture in that language, for a run that leaves the person's own
-choice alone.
+With `QT_QPA_PLATFORM=offscreen`, no window appears. `QT_QPA_FONTDIR` gives the fonts for that platform. Without it, the text is boxes. The capture also finds the lyrics file adjacent to the item. `ICLFORGE_GUI_LOCALE=de` (or `fr`, `es`, `ar`, `he`, `yi`) sets the language of the picture only.
 
 ## ESP32 sinks
 
-`hearth_sink` uses Improv Wi-Fi for initial network setup and Sendspin to pair with a server and
-play in a group. It decodes AC-3, E-AC-3, and Atmos objects for its configured speaker layout; the
-ESP32-C6 build plays stereo only. ESP32-S3 boards and an ESP32-C6 with an ESP32-S3 have played
-AC-3 and E-AC-3 in Sendspin groups on hardware, for ten minutes each without an underrun (the
-[S3 sink guide](sink-esp32-s3.md) and the [C6 sink guide](sink-esp32-c6.md) have the runs); no DAC
-was wired to the boards. Every release from the next one on publishes sink firmware for the
-ESP32-S3, the ESP32-C6, and the ESP32-P4 (one image for each of its two silicon generations, the
-newer with a screen); [Sink firmware](sink-firmware.md) covers installing it and updating a board
-over its network.
+`hearth_sink` uses Improv Wi-Fi for the first network setup. It uses Sendspin to pair with a server and to play in a group. It decodes AC-3, E-AC-3 and Atmos objects for its speaker layout. The ESP32-C6 build plays stereo only.
 
-**AC-4 on the sinks.** A `hearth_sink` built with the AC-4 decoder (`sdkconfig.ac4`; CI builds
-it) lists `ac4` beside `ac3` and `eac3` and decodes an AC-4 stream a group sends it. An ESP32-P4
-at 360 MHz takes 2.0 and 5.1 in real time and states 6 channels
-([AC-4 from a server, on the P4](../platforms/bare-metal/esp32-p4.md#ac-4-from-a-server)); an
-ESP32-S3 with the 64 KB data cache takes 2.0 and states 2 channels and 25 frames a second
-([on the S3](../platforms/bare-metal/esp32-s3.md#ac-4-from-a-server)). Neither decodes a
-presentation's objects, and the desktop player decodes what is past a sink's limits and sends it
-PCM. The published ESP32-P4 (v1.x and v3.x) and ESP32-S3 images carry the decoder and list `ac4` (since 2026-10-29), and an ESP32-C6 has no room for the decoder beside Wi-Fi, so it takes AC-4
-programmes as PCM.
+Boards with an ESP32-S3, and an ESP32-C6 together with an ESP32-S3, played AC-3 and E-AC-3 in Sendspin groups. Each test was ten minutes without an underrun. No DAC was connected to the boards. For the tests, see the [S3 sink guide](sink-esp32-s3.md) and the [C6 sink guide](sink-esp32-c6.md).
+
+Each release from v0.11.0-beta.1 has sink firmware for the ESP32-S3, the ESP32-C6 and the ESP32-P4. The P4 has one image for each of its two silicon generations, and the newer one can have a screen. [Sink firmware](sink-firmware.md) tells you how to install an image and how to update a board through its network.
+
+**AC-4 on the sinks.** The released images for the ESP32-P4 and the ESP32-S3 have the AC-4 decoder and list `ac4`. In your own build, add `sdkconfig.ac4`.
+
+| Board | AC-4 in real time | What it tells the server |
+|---|---|---|
+| ESP32-P4 at 360 MHz | 2.0 and 5.1 | 6 channels ([AC-4 from a server, on the P4](../platforms/bare-metal/esp32-p4.md#ac-4-from-a-server)) |
+| ESP32-S3 with the 64 KB data cache | 2.0 | 2 channels and 25 frames a second ([on the S3](../platforms/bare-metal/esp32-s3.md#ac-4-from-a-server)) |
+| ESP32-C6 | No. There is not sufficient memory for the decoder and Wi-Fi together. | It gets PCM |
+
+The boards do not decode the objects of a presentation. If a stream is above the limits of a sink, the desktop player decodes it and sends PCM.
 
 ## Where it runs
 
-| Target | What runs there | Strongest evidence |
+| Target | What runs there | Tests |
 |---|---|---|
-| [ESP32-S3](../platforms/bare-metal/esp32-s3.md) | `hearth_sink`, a Sendspin sink ([setup guide](sink-esp32-s3.md)); `i2s_player`, which loops a fixed test stream | Two boards in a Wi-Fi group for ten minutes without an underrun; all decode fixtures run in real time on a board; the sink pairs and plays under QEMU in CI |
-| [ESP32-P4](../platforms/bare-metal/esp32-p4.md) | The AC-3 and E-AC-3 decoder, and `hearth_sink` built for boards of silicon revision v1.x, which reach Wi-Fi through the board's onboard ESP32-C6 ([firmware image](sink-firmware.md#which-image)); AC-4 decode in a build with `CONFIG_ICLFORGE_AC4` (on in the published images; [AC-4 on the P4](../platforms/bare-metal/esp32-p4.md#ac-4)) | All AC-3 and E-AC-3 decode fixtures run in real time on a board at 360 MHz; CI builds the sink firmware |
-| [ESP32-C3](../platforms/bare-metal/esp32-c3.md) | The same decoder, in the fixed-point tier | Correct under `qemu-riscv32` emulation. No board has run it |
-| [ESP32-C6](../platforms/bare-metal/esp32-c6.md) | Fixed-point decoder; `hearth_sink`'s Sendspin player, stereo only | All decode fixtures run on a board; a stereo Sendspin group with an ESP32-S3 played ten minutes with no underruns on either board ([setup guide](https://github.com/iainchesworthlabs/iclforge/blob/main/firmware/hearth-sink/README.md#on-the-esp32-c6)). CI builds the Sendspin player for this part, for the 4 MB and the 16 MB flash layouts, and does not run it: ESP-IDF's RISC-V QEMU emulates the ESP32-C3 and no other part |
-| [ESPHome](../platforms/bare-metal/esphome.md) | An external component wrapping the ESP32-S3 decoder | Config-checked in CI against the manifest; not yet a `media_player` or `speaker` source |
-| Windows, Linux and macOS | `hearth` (the desktop window, Qt 6.8+) with its engine and Network page; `hearth-testsink`, `hearth-testserver` and `hearth-render` development tools | Engine and Sendspin interoperability tests run in CI, and the window builds there on all three platforms; each committed AC-4 test stream that the decoder accepts plays through the engine sample for sample as the library decodes it |
-| Android TV | [Hearth for Android](android.md), a Sendspin sink that passes AC-3 and E-AC-3 to the receiver on its HDMI output | One recorded run on an NVIDIA Shield TV (2019) into an Onkyo TX-RZ740: AC-3 5.1 and E-AC-3 5.1 for two minutes each with no underrun, sent by the test server. CI builds a debug APK and runs its tests on an emulator |
+| [ESP32-S3](../platforms/bare-metal/esp32-s3.md) | `hearth_sink`, a Sendspin sink ([setup guide](sink-esp32-s3.md)), and `i2s_player`, which plays a fixed test stream again and again | Two boards played in a Wi-Fi group for ten minutes without an underrun. All the decode tests run in real time on a board. In CI, the sink pairs and plays in QEMU. |
+| [ESP32-P4](../platforms/bare-metal/esp32-p4.md) | The AC-3, E-AC-3 and [AC-4](../platforms/bare-metal/esp32-p4.md#ac-4) decoders, and `hearth_sink`. The board uses its ESP32-C6 for Wi-Fi ([firmware image](sink-firmware.md#which-image)). | All the AC-3 and E-AC-3 decode tests run in real time on a board at 360 MHz. CI builds the firmware. |
+| [ESP32-C3](../platforms/bare-metal/esp32-c3.md) | The fixed-point decoder | Correct in `qemu-riscv32`. There is no recorded test on a board. |
+| [ESP32-C6](../platforms/bare-metal/esp32-c6.md) | The fixed-point decoder and `hearth_sink`, stereo only | All the decode tests run on a board. A stereo group with an ESP32-S3 played for ten minutes without an underrun ([setup guide](https://github.com/iainchesworthlabs/iclforge/blob/main/firmware/hearth-sink/README.md#on-the-esp32-c6)). CI builds the 4 MB and 16 MB versions, but cannot run them, because QEMU does not have this part. |
+| [ESPHome](../platforms/bare-metal/esphome.md) | An external component with the ESP32-S3 decoder | CI does a check of its configuration. It is not a `media_player` or a `speaker` source at this time. |
+| Windows, Linux and macOS | `hearth` (Qt 6.8 or later), and the development tools `hearth-testsink`, `hearth-testserver` and `hearth-render` | CI builds the window on the three platforms, and runs the engine and Sendspin tests. Each AC-4 test stream that the decoder accepts gives the same samples in the engine as in the library. |
+| Android TV | [Hearth for Android](android.md), a Sendspin sink that sends the stream to the receiver on its HDMI output | From the test server, an NVIDIA Shield TV (2019) and an Onkyo TX-RZ740 played AC-3 5.1 and E-AC-3 5.1. Each test was two minutes without an underrun. CI builds a debug APK and runs its tests on an emulator. |
 
-The desktop player's passthrough uses the same path as `forge play`. That command has played the
-AC-3, E-AC-3 and signed Atmos stream shapes listed there to a receiver through a Raspberry Pi 4B
-without an underrun
-([Raspberry Pi passthrough](../platforms/raspberry-pi.md#live-hdmi-passthrough-to-a-real-receiver)).
-The window's own use of it is tested against a stand-in link
-([Passthrough to a receiver](#passthrough-to-a-receiver)).
+The passthrough of the desktop player uses the same code as `forge play`. With that command, a Raspberry Pi 4B played AC-3, E-AC-3 and signed Atmos to a receiver without an underrun ([Raspberry Pi passthrough](../platforms/raspberry-pi.md#live-hdmi-passthrough-to-a-real-receiver)). For the tests of the window, see [Passthrough to a receiver](#passthrough-to-a-receiver).
 
 ## Hearth for Android
 
-Hearth for Android is a Sendspin sink for Android TV. It pairs with the desktop player, passes the
-AC-3 or E-AC-3 stream it is sent to the AV receiver on the box's HDMI output, and shows a karaoke
-item's lyrics in time. It is built from source; no release carries it, and it does not decode on
-the device, so a stream that reaches it as PCM is not heard. [Hearth for Android](android.md) has
-the build, the pairing, the screens and what has been run.
+Hearth for Android is a Sendspin sink for Android TV. It pairs with the desktop player and sends the stream that it gets to the AV receiver on its HDMI output. It also shows the lyrics of a karaoke item in time. No release contains it, and thus you must build it from the source. It does not decode, and thus a stream that comes as PCM is silent. For the build, the pairing, the screens and the tests, see [Hearth for Android](android.md).
 
 ## What it does not do
 
-- **Send AC-4 as it is to an ESP32-C6 running a published firmware image.** That image has no AC-4
-  decoder, so such a sink gets PCM decoded here; the P4 and S3 images take the stream
-  themselves. [ESP32 sinks](#esp32-sinks) has the detail.
-- **Play every track of a container.** An MP4, Matroska or MPEG-TS file plays its first AC-3,
-  E-AC-3 or AC-4 track; the others are not offered, and a Matroska file's codec delay is not
-  trimmed.
-- **Fetch lyrics, or time them from the recording.** Hearth reads `.lrc` files beside a stream, and
-  times the words of one by hand ([Timing the lyrics](#timing-the-lyrics)); it does not find or
-  download them, or work the times out from the sound.
-- **List AC-4 objects on the Play page.** The Objects card shows the positions of E-AC-3 objects.
-  An AC-4 item's objects are rendered into the speaker layout, and the Media page says an A-JOC
-  stream carries object metadata without listing it.
-- **Remove an item from the queue.** The window has no control for it.
-- **Trim the AC-4 decoder's delay** at the start of an item (see above).
-- **Play to a group before the network is found.** The output chosen in the picker is kept across
-  starts, and a group is one of the choices; but the network starts after the window opens, so the
-  group is not ready for the first moments, and playback is refused with that reason until it is
-  rather than played on this computer.
-- **Send a receiver anything but AC-3 and E-AC-3 as a bitstream.** An AC-4 item is decoded for it
-  ([Passthrough to a receiver](#passthrough-to-a-receiver)).
-- **Notice by itself that a receiver was switched on.** What each output takes is read when
-  playback first starts and again each time the output picker opens, so a receiver switched on
-  while the window is open is taken up when the picker is next opened. The output Hearth is
-  playing to is not read while it is in use: a receiver switched on in the middle of a decode to
-  its own output is sent a bitstream once playback has been stopped and started.
+- **Send AC-4 to an ESP32-C6.** This board has no AC-4 decoder, and gets PCM. The P4 and the S3 get the stream (see [ESP32 sinks](#esp32-sinks)).
+- **Play all the tracks of a container.** Hearth plays the first track that it can read, or the track that the **Track** card selects. It does not remove the codec delay of a Matroska file.
+- **Download lyrics, or find their times from the audio.** Hearth reads lyrics files, and you can set the times yourself ([Timing the lyrics](#timing-the-lyrics)).
+- **Show AC-4 objects on the Play page.** The Objects card shows E-AC-3 objects only. Hearth renders AC-4 objects to the speaker layout. The Media page tells you that an A-JOC stream has object metadata, but does not list it.
+- **Remove an item from the queue.** The window has no control for this.
+- **Remove the delay of the AC-4 decoder** at the start of an item (see [AC-4](#ac-4)).
+- **Play to a group immediately after the start.** Hearth starts its network after the window opens. Until the group is ready, Hearth does not play, and gives the reason. It does not play on this computer in place of the group.
+- **Send AC-4 or MLP to a receiver as a bitstream.** Hearth decodes them (see [Passthrough to a receiver](#passthrough-to-a-receiver)).
+- **See automatically that you set a receiver to on.** Hearth reads the formats of each output when playback first starts, and each time that you open the output picker. It does not read the current output while it plays. Thus, stop and start the playback after you set the receiver to on.
 
 ## Where to go next
 
-- [Using the desktop player](desktop-player.md) — the window, page by page, with pictures.
-- [Hearth for Android](android.md) — the sink for Android TV.
-- [Karaoke](../karaoke/index.md) — playing, timing, singing and making karaoke streams.
-- [An ESP32-S3 sink](sink-esp32-s3.md) — build, flash, configure, and pair a board.
-- [An ESP32-C6 sink](sink-esp32-c6.md) — the stereo player on a part with no PSRAM.
-- [An ESP32-P4 sink](sink-esp32-p4.md) — the best tier, its two silicon generations and two images,
-  and the lyric screen for a board with a panel.
-- [Speaker levels, distances and the test tone](sink-speakers.md) — what a sink does to each speaker
-  between the decoder and the DAC, and how to hear which speaker an output reaches.
-- [Sink firmware](sink-firmware.md) — install a published image, update over the network, and go
-  back; or [install from the browser](sink-installer.md).
-- [Choosing the speaker layout of a sink](sink-layouts.md) — which layouts a board can take, and why
-  it cannot take the others.
-- [ESP32-S3](../platforms/bare-metal/esp32-s3.md) — decoder timing and memory measurements.
-- [AC-4](../concepts/ac4.md) and [AC-4 decoding and encoding](../library/ac4.md) — the format and
-  the library's decoder.
-- [The design record](design/player-appliance.md) — decisions and current implementation status.
-- [Hearth QML feature coverage](https://github.com/iainchesworthlabs/iclforge/blob/main/apps/hearth/ui/tests/FEATURE_COVERAGE.md) — what the headless QML suites exercise.
-- [Roadmap](../roadmap.md) — planned work.
+- [Using the desktop player](desktop-player.md): the window, page by page, with pictures
+- [Hearth for Android](android.md): the sink for Android TV
+- [Karaoke](../karaoke/index.md): how to play, time, sing and make karaoke streams
+- [An ESP32-S3 sink](sink-esp32-s3.md): build, flash, configure and pair a board
+- [An ESP32-C6 sink](sink-esp32-c6.md): the stereo player for a part with no PSRAM
+- [An ESP32-P4 sink](sink-esp32-p4.md): the most capable board, its two images, and the lyric screen
+- [Speaker levels, distances and the test tone](sink-speakers.md): what a sink does to each speaker, and how to find which speaker an output uses
+- [Sink firmware](sink-firmware.md): install an image, update a board and go back to an older image, or [install from the browser](sink-installer.md)
+- [Choosing the speaker layout of a sink](sink-layouts.md): which layouts a board accepts, and why
+- [ESP32-S3](../platforms/bare-metal/esp32-s3.md): the time and memory measurements of the decoder
+- [AC-4](../concepts/ac4.md) and [AC-4 decoding and encoding](../library/ac4.md): the format and the decoder of the library
+- [The design record](design/player-appliance.md): decisions and implementation status
+- [Hearth QML feature coverage](https://github.com/iainchesworthlabs/iclforge/blob/main/apps/hearth/ui/tests/FEATURE_COVERAGE.md): what the QML tests include
+- [Roadmap](../roadmap.md): planned work
