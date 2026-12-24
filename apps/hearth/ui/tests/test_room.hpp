@@ -149,6 +149,8 @@ class TestSinkHost;
 // Hands `host` to `sinks` as a found `_sendspin._tcp` service (instance
 // `host`'s name), which dials it.
 void announce(iclforge::hearth::NetworkSinks& sinks, const TestSinkHost& host);
+// What the person at the sink does: allows pairing on it for five minutes, or takes that back.
+void allow_pairing(TestSinkHost& host, bool allowed);
 // The last pairing code the sink printed, digits only; empty if none yet.
 [[nodiscard]] std::string pairing_code(const TestSinkHost& host);
 [[nodiscard]] std::vector<std::string> log_lines(const TestSinkHost& host);

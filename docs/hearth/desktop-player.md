@@ -234,8 +234,10 @@ coded stream itself; any other Sendspin player takes PCM that Hearth has decoded
 1. **Find.** Sinks appear by themselves; **Look again** asks the network once more. A sink can be
    an ESP32 board running `hearth_sink`, an Android TV box running
    [Hearth for Android](android.md), or any other Sendspin player.
-2. **Pair.** Select a sink and press **Pair with this computer**. The sink shows a six-digit code,
-   new for each attempt, on its own web page and on its serial console; type it in. Pairing makes a
+2. **Pair.** On the sink, choose **Allow pairing**: on its screen, on its own web page or on its
+   console. Then select the sink here and press **Pair with this computer**. The sink shows a
+   six-digit code, new for each attempt; type it in. Do not use a code that shows when you did not
+   allow pairing on the sink. Pairing makes a
    key that both keep, and after it the sink takes streams from Hearth without a code.
 3. **Group.** **New group…**, or **Create a group** straight after pairing. A group of one plays
    to a single sink. The group editor shows what each member will be sent (the coded stream, PCM
@@ -247,6 +249,10 @@ and trims; **Decoder**, for its decoder settings and for whether audio decoded h
 PCM or as Opus; and **Firmware**, which shows the image it is running and updates it over the
 network. The sink guides have the detail: [ESP32-S3](sink-esp32-s3.md),
 [ESP32-C6](sink-esp32-c6.md), [ESP32-P4](sink-esp32-p4.md) and [sink firmware](sink-firmware.md).
+
+The **Name** field on a paired sink's page renames the sink. The sink keeps the name, and each server
+shows it. The field is there when the sink lets this computer change its name, as every Hearth sink
+does.
 
 A sink another server holds, such as one Music Assistant holds, shows as in use by another server,
 with a **Take it back** button.

@@ -85,6 +85,8 @@ struct PcmFormat {
 struct SinkFacts {
     std::string id{};
     std::string name{};
+    // The sink is connected and lets this computer change its name.
+    bool can_rename = false;
     SinkKind kind = SinkKind::kStandardPlayer;
     PairState pair_state = PairState::kNotPaired;
     // "192.168.1.52" or "hearth-s3-kitchen.local" - whichever mDNS answered.
@@ -158,6 +160,10 @@ struct SinkFacts {
     bool pairing_requested = false;
     bool pairing_active = false;
     bool wants_code = false;
+    // The sink holds the attempt back until its operator allows pairing on the sink itself, and what
+    // it says of how, in its own words: it is not paired, so the page shows them as the sink's.
+    bool pairing_waits = false;
+    std::string pairing_message{};
     // Whether the sink offers pairing by a dynamic code, the one method the
     // page can take (six digits typed from the sink's own page or console);
     // unknown, and taken as offered, before it has said hello.
@@ -231,6 +237,8 @@ struct SinkDetail {
     bool opus_fallback = false;
     std::string id{};
     std::string name{};
+    // SinkFacts::can_rename.
+    bool can_rename = false;
     std::string badge{};
     std::string kind_text{};
     // "192.168.1.52:8928 · /sendspin".
@@ -249,11 +257,14 @@ struct SinkDetail {
     // "http://192.168.1.52/" - a Hearth sink's own page, where it shows its
     // pairing code; empty without an address.
     std::string page_url{};
-    // "none" | "requested" | "code" | "active" - where pairing stands, as the
-    // pairing view switches on it (QML's own key, never translated): not
-    // asked for, asked for and waiting for a connection, the sink waiting
+    // "none" | "requested" | "waiting" | "code" | "active" - where pairing
+    // stands, as the pairing view switches on it (QML's own key, never
+    // translated): not asked for, asked for and waiting for a connection, the
+    // sink waiting until its operator allows pairing on it, the sink waiting
     // for the digits, and running past them.
     std::string pairing{};
+    // While "waiting": the sink's own words (SinkFacts::pairing_message).
+    std::string pairing_message{};
     // What the page may offer: to pair (a sink that is not paired and offers
     // a code), and to take a paired sink back from another server or connect
     // to one that is not connected.

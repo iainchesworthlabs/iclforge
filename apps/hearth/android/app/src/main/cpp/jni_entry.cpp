@@ -166,6 +166,15 @@ JNIEXPORT void JNICALL Java_com_iclforge_hearth_NativeSink_requestVocals(JNIEnv*
     sink().request_vocals(static_cast<std::int32_t>(vocals));
 }
 
+// The person allowed pairing by a code for five minutes, or took that back.
+JNIEXPORT void JNICALL Java_com_iclforge_hearth_NativeSink_allowPairing(JNIEnv* /*env*/, jobject /*self*/) {
+    sink().allow_pairing();
+}
+
+JNIEXPORT void JNICALL Java_com_iclforge_hearth_NativeSink_cancelPairing(JNIEnv* /*env*/, jobject /*self*/) {
+    sink().cancel_pairing();
+}
+
 // The sink's status as UTF-8 bytes of one JSON object (a server's name may need four-byte sequences).
 JNIEXPORT jbyteArray JNICALL Java_com_iclforge_hearth_NativeSink_statusJson(JNIEnv* env, jobject /*self*/) {
     const std::string json = sink().status_json();

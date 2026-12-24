@@ -8,11 +8,14 @@
 #include <expected>
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "iclforge/sendspin/frames.hpp"
 #include "iclforge/sendspin/json.hpp"
+#include "iclforge/sendspin/plain_text.hpp"
 
 namespace iclforge::sendspin {
 
@@ -512,15 +515,29 @@ constexpr std::array<Named<Signal>, 2> kSignals{{
     {Signal::kAbsent, "absent"},
 }};
 
-constexpr std::array<Named<Command>, 2> kCommands{{
+constexpr std::array<Named<Command>, 3> kCommands{{
     {Command::kStart, "start"},
     {Command::kStop, "stop"},
+    {Command::kSetName, "set_name"},
 }};
+
+constexpr std::size_t kMaxNameBytes = 64;
 
 }  // namespace
 
 void write_state(json::Writer& w, const State& state) {
-    w.begin_object().member("signal", name_of(kSignals, state.signal)).end_object();
+    w.begin_object().member("signal", name_of(kSignals, state.signal));
+    if (!state.supported_commands.empty()) {
+        w.key("supported_commands").begin_array();
+        for (const Command command : state.supported_commands) {
+            w.string(name_of(kCommands, command));
+        }
+        w.end_array();
+    }
+    if (!state.name.empty()) {
+        w.member("name", clip_utf8(state.name, kMaxNameBytes));
+    }
+    w.end_object();
 }
 
 std::optional<State> read_state(json::Value value) {
@@ -528,13 +545,40 @@ std::optional<State> read_state(json::Value value) {
     if (!value.is_object() || !signal) {
         return std::nullopt;
     }
-    return State{.signal = *signal};
+    State state;
+    state.signal = *signal;
+    if (const json::Value commands = value["supported_commands"]; commands.exists()) {
+        if (!commands.is_array()) {
+            return std::nullopt;
+        }
+        for (const json::Value listed : commands.elements()) {
+            if (!listed.is_string()) {
+                return std::nullopt;
+            }
+            const std::optional<Command> command = value_of(kCommands, listed);
+            // Start and stop are always taken and are not listed.
+            if (command == Command::kSetName && state.supported_commands.empty()) {
+                state.supported_commands.push_back(*command);
+            }
+        }
+    }
+    if (const json::Value name = value["name"]; name.exists()) {
+        std::optional<std::string> text = name.as_string();
+        if (!text || text->size() > kMaxNameBytes) {
+            return std::nullopt;
+        }
+        state.name = std::move(*text);
+    }
+    return state;
 }
 
 void write_command(json::Writer& w, const CommandMessage& command) {
     w.begin_object().member("command", name_of(kCommands, command.command));
     if (command.command == Command::kStop && command.unsupported_format) {
         w.member("unsupported_format", true);
+    }
+    if (command.command == Command::kSetName) {
+        w.member("name", clip_utf8(command.name, kMaxNameBytes));
     }
     w.end_object();
 }
@@ -548,7 +592,15 @@ bool read_command(json::Value value, std::optional<CommandMessage>& out) {
     if (!which) {
         return true;
     }
-    CommandMessage command{.command = *which};
+    CommandMessage command;
+    command.command = *which;
+    if (*which == Command::kSetName) {
+        std::optional<std::string> name = value["name"].as_string();
+        if (!name || name->size() > kMaxNameBytes) {
+            return false;
+        }
+        command.name = std::move(*name);
+    }
     if (const json::Value unsupported = value["unsupported_format"]; unsupported.exists()) {
         const std::optional<bool> on = unsupported.as_bool();
         if (!on) {
@@ -556,7 +608,7 @@ bool read_command(json::Value value, std::optional<CommandMessage>& out) {
         }
         command.unsupported_format = *which == Command::kStop && *on;
     }
-    out = command;
+    out = std::move(command);
     return true;
 }
 

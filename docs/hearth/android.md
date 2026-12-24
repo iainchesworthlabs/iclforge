@@ -46,9 +46,11 @@ has the build's details and its tests.
 
 1. **Start the app on the box.** The screen shows the sink's name, `Hearth on <the box's name>`,
    with its address and port, and says it is not paired yet.
-2. **Pair it from Hearth.** On the desktop player's [Network page](desktop-player.md#network),
+2. **Pair it from Hearth.** Press OK on **Allow pairing** on the TV: for five minutes, a server can
+   pair, and the sink plays nothing. Then, on the desktop player's [Network page](desktop-player.md#network),
    select the sink and press **Pair with this computer**. The TV shows a six-digit code; type it
-   into Hearth. A server that asks for the code as a QR is shown one beside the name.
+   into Hearth. Do not trust a code that appears when you did not choose **Allow pairing**. A server that asks for the code as a QR is shown one beside the name.
+   A paired Hearth can also rename the sink, on the sink's page.
 3. **Put it in a group.** A paired sink is not played to until it is in a group, and the idle
    screen says so until its first stream: on the Network page, create a group with this sink in it.
    A group of one plays to a single sink.

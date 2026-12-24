@@ -57,6 +57,10 @@ class NativeSink {
     // What the idle, starting and attention screens say of the sink, as a line of JSON, UTF-8: who is
     // connected and for what, the code a server asked to pair by, and how many servers are paired.
     [[nodiscard]] std::string status_json() const;
+    // The person at the TV allows a server to pair by a code, for five minutes (sink::Sink::open_window()),
+    // and takes that back, which ends an attempt in progress.
+    void allow_pairing();
+    void cancel_pairing();
     // Asks the server to play the vocals the remote chose (D8): 0 none, 1 vocal 1, 2 vocal 2, anything
     // else both. It is sent as the capable reproduction with those vocals, since the choice of vocals
     // is read by that one alone. Advice: the server decides, and a sink that passes the bits through

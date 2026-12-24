@@ -210,6 +210,12 @@ class NetworkSinks final : private sendspin::discovery::BrowseListener, private 
     // that the next start has it, read back when the sink first says hello. False when the sink is
     // not known or lists no Opus.
     bool set_sink_opus_fallback(const std::string& id, bool opus);
+
+    // Gives sink `id` a new name, which the sink keeps and every server then shows. False for a sink
+    // that does not take one now (SinkFacts::can_rename), and for no name at all. The row follows once
+    // the sink reports it. A sink may then advertise itself under another mDNS instance: on_found()
+    // knows it by its address, and the row, its groups and its id stay.
+    bool rename_sink(const std::string& id, const std::string& name);
     // Starts the identify tone on `output`, moving it there if another
     // output was already sounding it, or stops it with std::nullopt - same
     // connectedness and return-value terms as push_sink_settings(). Tracked
@@ -441,9 +447,17 @@ class NetworkSinks final : private sendspin::discovery::BrowseListener, private 
     std::unique_ptr<sendspin::ServerHost> host_;
     std::unique_ptr<sendspin::discovery::Browser> browser_;
 
-    // Keyed by the mDNS instance name - the one identifier a row has before
-    // any connection exists, and the id this class hands to the page.
+    // The id of the row `service` belongs to: its instance name, or the row a connected sink has
+    // already where it has changed that name.
+    [[nodiscard]] std::string row_for_locked(const sendspin::discovery::Service& service);
+    [[nodiscard]] std::map<std::string, Entry>::iterator row_of_instance_locked(const std::string& instance);
+
+    // Keyed by the mDNS instance name the sink was found under - the one
+    // identifier a row has before any connection exists, and the id this
+    // class hands to the page.
     std::map<std::string, Entry> sinks_;
+    // The rows whose sinks are now listed under another instance name.
+    std::map<std::string, std::string> row_by_new_instance_;
     // The instance a dial's URL belongs to, so on_client() (which knows only
     // the URL it dialled and the client_id the handshake gave) and
     // on_dial_failed() can find their way back to the row on_found() made.

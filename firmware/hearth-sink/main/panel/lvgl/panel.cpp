@@ -169,6 +169,8 @@ BoardInfo read_board_info() {
         info.server = status->server;
         info.stream = status->stream;
         info.pairing_code = status->pairing_code;
+        info.pairing_window = status->pairing_window;
+        info.pairing_waiting = status->pairing_held;
         info.paired = status->paired;
         info.connections = status->connections;
     }

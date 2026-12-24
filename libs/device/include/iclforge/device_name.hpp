@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -18,14 +19,15 @@
 // keyboard all hold a name to check_name(), so that a name one of them stores is a name the others can
 // show.
 //
+// A Sendspin server that the board is paired with may rename it too (server/command set_name), under
+// the same check.
+//
 // WHAT A RENAME CHANGES (the firmware's side is hearth_sink.cpp, set_name, and discovery.cpp):
 //   - the NVS key `name` and settings().name: at once;
 //   - the mDNS host name (`<label>.local`, mdns_label() below), the instance name and the
 //     _sendspin._tcp record's instance and `name` text: at once, with no restart;
-//   - the hello a Sendspin server was given: the player's config is rebuilt, and a connection that
-//     said hello with the old name is told to go (client/goodbye restart) and dialled again, which
-//     the server does at once. While a stream is playing that is held back until it ends, so that a
-//     rename never cuts the music;
+//   - what a Sendspin server was told: it hears the new name on the connection it has, with whatever
+//     plays left to play. One that has taken no role on the board is told to go and dials again;
 //   - the web page's title and heading, the screen's footer, Improv's device_info: read from
 //     settings().name when they next draw;
 //   - the names the board answers to for the firmware PUTs (discovery_host_name(): the Host check),
@@ -40,9 +42,10 @@
 
 namespace iclforge::devname {
 
-// mDNS's own limit on a label is 63 octets (RFC 6763 section 4.1.1); this is the shorter thing a person
-// types, and what NVS and the Sendspin hello are sized for.
-inline constexpr std::size_t kMaxBytes = 32;
+// Sendspin's limit (messaging.md, client/hello), so that the board can keep any name a server gives it.
+inline constexpr std::size_t kMaxBytes = 64;
+// mDNS's limit on a label (RFC 6763 section 4.1.1), one byte less: instance_label() below.
+inline constexpr std::size_t kMaxLabelBytes = 63;
 
 // --- UTF-8 -----------------------------------------------------------------------------------------
 
@@ -170,7 +173,7 @@ struct Check {
         case Problem::empty:
             return "A name needs at least one character.";
         case Problem::too_long:
-            return "A name can be 32 bytes at most; a letter with an accent is two.";
+            return "A name can be 64 bytes at most; a letter with an accent is two.";
         case Problem::bad_utf8:
             return "A name has to be text (UTF-8).";
         case Problem::invisible:
@@ -179,6 +182,15 @@ struct Check {
             return "A name cannot start or end with a space.";
     }
     return "";
+}
+
+// The name as an mDNS instance: whole, but for the last letter of one that is a byte too long.
+[[nodiscard]] inline std::string_view instance_label(std::string_view name) {
+    std::size_t end = std::min(name.size(), kMaxLabelBytes);
+    while (end < name.size() && end > 0 && (static_cast<unsigned char>(name[end]) & 0xC0) == 0x80) {
+        --end;
+    }
+    return name.substr(0, end);
 }
 
 // --- the mDNS host name ----------------------------------------------------------------------------

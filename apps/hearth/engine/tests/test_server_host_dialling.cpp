@@ -167,6 +167,8 @@ std::unique_ptr<testsink::Sink> start_sink(const fs::path& directory, CodeLog& l
     options.code_method = testsink::CodeMethod::kDynamic;
     auto sink = testsink::Sink::start(options, log);
     REQUIRE(sink.has_value());
+    // The operator has opened a pairing window on it.
+    (*sink)->open_window();
     return std::move(*sink);
 }
 

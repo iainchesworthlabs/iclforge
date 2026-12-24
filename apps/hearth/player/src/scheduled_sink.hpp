@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "frame_device.hpp"
+#include "iclforge/sendspin/pairing_flow.hpp"
 #include "iclforge/sink/decoding_output.hpp"
 
 // The PcmSink that plays (docs/hearth/player.md): decoded frames, each burst with the time on the
@@ -65,6 +66,9 @@ class ScheduledPcmSink final : public sink::PcmSink {
         // Linear gain on every sample played (--gain-db).
         float gain = 1.0F;
         std::int64_t pump_interval_us = 4'000;
+        // The sink's Outputs::hold(): while it holds, silence is played in place of every frame.
+        // What the device already has queued (horizon_us) still plays.
+        const sendspin::pairing_flow::OutputHold* hold = nullptr;
     };
 
     using Clock = std::function<std::int64_t()>;

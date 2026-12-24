@@ -148,15 +148,16 @@ the routes have no password ([Security](#security)).
 ## Name, restart and reset
 
 **The name.** A board is called `hearth-` and the last six hex digits of its MAC address until you
-name it, with the page's *Name* field or `PUT /name`. A name is 1 to 32 bytes of text (a letter with
+name it, with the page's *Name* field or `PUT /name`. A name is 1 to 64 bytes of text (a letter with
 an accent is two) with no control character in it and no space at either end; the board answers
-`409` to anything else, and keeps the name it had. **A rename takes effect at once, with no
+`409` to anything else, and keeps the name it had. A Sendspin server the board is paired with can
+rename it too: in Hearth, on the sink's own page. **A rename takes effect at once, with no
 restart:**
 
 | What | What a rename does |
 |---|---|
 | mDNS | The host name (`<name>.local`: lower case, a hyphen between words, a Latin letter with an accent as the letter it is spelt with, so "Café" is `cafe`), the instance name and the `_sendspin._tcp` record all change. |
-| The servers | The name in the player's hello changes. An idle board tells its servers to dial again and they list it under the new name; a board that is playing waits until the stream has ended, so that a rename never cuts the music. |
+| The servers | They hear the new name at once, and what plays goes on. |
 | The page, the screen's footer, Improv | Their next draw or request reads it. |
 | The pairings | **Nothing.** A pairing is the server's key and the board's own key, not the name, so every server stays paired. |
 | The router's list of clients | The name the board gave DHCP changes at its next boot; an address already leased keeps the old name until then. |
@@ -213,10 +214,15 @@ sendspin: pairing token SP:0AO4BQKDC3YEKAULMZ4UMZFDRQGZSLVY9...
 A server given the token pairs straight away. Whoever has it can pair, so it is printed nowhere
 else.
 
-**By a code.** A server that pairs by code makes the board show six digits, on the console as
+**By a code.** Choose *Allow pairing* in the page's Sendspin section, or type `pair open`, and then
+start the pairing on the server. The board shows six digits, on the console as
 `sendspin: PAIRING CODE 482-913` and at the top of the page's Sendspin section, for as long as the
-pairing runs. Type them into the server. After twenty wrong codes the board refuses to pair until
-you type `pair reset` or choose *Allow pairing again* on the page.
+pairing runs. Type them into the server. Do not trust a code that appears when you did not choose
+*Allow pairing*.
+
+The board accepts a code for five minutes, for one pairing and for at most twenty attempts. It
+plays nothing during that time. A server that asks at another time waits until you choose *Allow
+pairing*.
 
 The board keeps eight pairings, each with the name the server gave, and lists them the most
 recently used first: on the page's Sendspin section, and for `pair list`. A ninth pairing
@@ -228,8 +234,8 @@ the console are commands:
 |---|---|
 | `pair list` | Prints the pairings: each server's ID (the first eight characters), its name, and whether it is connected |
 | `pair token` | Prints the pairing token again |
-| `pair reset` | Allows pairing again after twenty wrong codes |
-| `pair cancel` | Ends the pairing that is running |
+| `pair open` | Allows pairing by a code for five minutes |
+| `pair cancel` | Ends the pairing that is running, and stops allowing pairing |
 | `pair forget ID` | Removes one server's pairing, by the ID `pair list` prints, and closes its connection. The board keeps its other pairings and its identity; that server has to pair again. *Forget* beside a server on the page does the same |
 | `pair forget` | Removes every pairing and gives the board a new identity and token; *Forget every server* on the page does the same |
 | `sendspin` | Prints the player's state: the server, the role, the clock, and the stream's counters |
@@ -412,8 +418,8 @@ an earlier one-minute run a 108-byte allocation did, with no effect on the strea
   shows whether the board is up.
 - **Improv says the board could not connect.** Check the network's name and passphrase, and that
   it is a 2.4 GHz network, then send them again. The board keeps listening.
-- **Pairing fails.** Type `sendspin` on the console to see the player's state. After twenty
-  wrong codes, `pair reset`. A server that paired before `pair forget` has to pair again, and so
+- **Pairing fails.** Type `sendspin` on the console to see the player's state. If it says
+  that pairing waits, type `pair open`. A server that paired before `pair forget` has to pair again, and so
   does one forgotten by its ID.
 - **Underruns.** The page's Sendspin section counts them. The console's closing line for each
   stream gives them, with the average time a chunk took to decode and render (`burst_us`). A chunk

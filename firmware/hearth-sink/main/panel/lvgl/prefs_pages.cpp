@@ -529,7 +529,7 @@ void build_name() {
     const int content_w = m.width - 2 * m.margin;
     lv_obj_set_style_pad_row(body, m.gap / 2, 0);
 
-    // The name as typed, with how much of its 32 bytes is used, and the key that takes the last letter back.
+    // The name as typed, with how much of its 64 bytes is used, and the key that takes the last letter back.
     lv_obj_t* const field = prefs_box(body);
     lv_obj_set_size(field, content_w, m.row_target);
     lv_obj_set_style_bg_opa(field, LV_OPA_COVER, 0);
@@ -540,7 +540,7 @@ void build_name() {
                           pack(Op::kBackspace, 0), nullptr);  // a left arrow
     lv_obj_set_pos(s.back, content_w - m.row_target, 0);
     s.counter = prefs_label(field, "", ui.note, ui.c->muted);
-    const int counter_w = prefs_text_width(ui.note, "32/32");
+    const int counter_w = prefs_text_width(ui.note, "64/64");
     lv_obj_set_pos(s.counter, content_w - m.row_target - m.gap - counter_w, (m.row_target - lv_font_get_line_height(ui.note)) / 2);
     s.field_w = content_w - m.row_target - 3 * m.gap - counter_w - m.pad;
     s.field_view = prefs_box(field);

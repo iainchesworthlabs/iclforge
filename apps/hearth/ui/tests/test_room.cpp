@@ -896,7 +896,17 @@ std::shared_ptr<TestSinkHost> start_test_sink(const std::string& name, const std
         return nullptr;
     }
     host->sink = std::move(*started);
+    // The person at the sink has opened its pairing window, so a code shows as soon as Hearth asks.
+    host->sink->open_window();
     return host;
+}
+
+void allow_pairing(TestSinkHost& host, bool allowed) {
+    if (allowed) {
+        host.sink->open_window();
+    } else {
+        host.sink->cancel_pairing();
+    }
 }
 
 void announce(iclforge::hearth::NetworkSinks& sinks, const TestSinkHost& host) {

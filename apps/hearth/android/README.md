@@ -83,15 +83,15 @@ What they read: the core's `Sink::status()` (who is connected and for what, the 
 of paired servers; `NativeSink.statusJson()`), the active network's address and kind
 (`ConnectivityManager`), the route (`AudioTrack.isDirectPlaybackSupported`, quietly, twice a second) and
 `LinkHealth`, which the pass-through bridge writes when a link is refused or lost. The pairing code
-comes from the core and no longer from reading the log. **Quit** is the screen's one control, with the
-family's focus ring, and the D-pad's centre presses it; the foot also carries a small muted note
+comes from the core and no longer from reading the log. The idle
+screen's controls are **Allow pairing** and **Quit**, and the other two have Quit alone; the D-pad moves the
+family's focus ring between them and its centre presses one. The foot also carries a small muted note
 (the advertiser's trouble, when it has one). Not here: the layout line (a pass-through sink has none);
 the QR for a server that asks for it is described below.
 
 **The first run.** There is no welcome screen: the idle screen already is what a person who has just
-installed the app sees, so it says what to do next. A sink with no pairing says "Not paired yet. In
-Hearth, open the Network page and choose this sink: a code appears here." and shows the code when a
-server asks; a sink that is paired and **has never played a stream** says under "Paired with ..." that
+installed the app sees, so it says what to do next. A sink with no pairing says "Not paired yet. Choose
+Allow pairing here. Then, in Hearth, open the Network page and pair this sink: a code appears here."; a sink that is paired and **has never played a stream** says under "Paired with ..." that
 "To play, add this sink to a group on Hearth's Network page: a group of one plays to a single sink" (the
 desktop's first-run dialog says the same, because a paired sink alone is not something Hearth plays to).
 The first stream ends it for good, by one flag in the app's preferences (`has_played`), set the first time
@@ -105,8 +105,13 @@ the sink streams, so a long-time sink's idle screen is not nagging. It is held b
 
 `StatusScreenTest` holds the choice (a table of what outranks what), the news's twenty seconds and the
 open that undoes it, the native status as the JNI writes it (read by the parser), and each screen drawn at
-1080p and probed (the code is the accent, the sentence is a banner over a dimmed lyric, Quit has the ring
-and the centre presses it).
+1080p and probed (the code is the accent, the sentence is a banner over a dimmed lyric, and the control with
+the ring is the one the centre presses).
+
+**Allow pairing (S1).** A server can pair by a code only while the person allows it: for five minutes, for
+one pairing (`sink::Sink::open_window()`). The sink plays and draws nothing a server sends meanwhile, so the
+code on the screen is the sink's own. The control is **Cancel pairing** during that time. A server that asks at another
+time waits, and the screen says "A server asks to pair".
 
 **The pairing code as a QR (S1).** A server that asks to pair by a dynamic code may ask for its QR
 form, the `SP:1` token; the idle screen then draws a QR at the right, large, on a light card (a scanner
@@ -307,6 +312,7 @@ To repeat one run: a file that receives the app's logcat (`HearthSink` lines), a
 hearth-testserver --player ws://<the Shield>:8928/sendspin --label shield --code-log <that file> \
     --play testdata/external-baseline/ac3-51-448/dee.ac3 --seconds 120 --state <a new directory> \
     --report report.json
+adb shell input keyevent KEYCODE_DPAD_CENTER   # Allow pairing, when the server says that the sink waits
 ```
 
 The server measures the log file's size when it asks for the code and then reads the first `PAIRING CODE`

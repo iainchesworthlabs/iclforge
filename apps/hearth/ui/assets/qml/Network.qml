@@ -375,6 +375,7 @@ Item {
                         font.pixelSize: Theme.fontSmall
                         wrapMode: Text.WordWrap
                     }
+                    NetworkSinkName { Layout.fillWidth: true }
                     AppButton {
                         objectName: "networkSinkForget"
                         text: qsTr("Forget this pairing")

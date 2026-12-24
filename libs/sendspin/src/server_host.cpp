@@ -293,6 +293,8 @@ class HostConnection final : public ServerListener, public std::enable_shared_fr
             view.pairing = session.pairing();
             view.pairing_attempt = session.pairing_attempt_running();
             view.wants_code = session.pairing_wants_code();
+            view.pairing_held_back = session.pairing_held_back();
+            view.pairing_message = session.pairing_message();
             view.code_requests = code_requests_;
             view.bursts = contains(session.active_roles(), player::kRole);
             view.playing = view.bursts || contains(session.active_roles(), kPlayerRole);
@@ -300,6 +302,10 @@ class HostConnection final : public ServerListener, public std::enable_shared_fr
             if (session.state()) {
                 view.reported = true;
                 view.available = session.state()->available;
+                if (session.state()->client) {
+                    view.name = session.state()->client->name;
+                    view.takes_name = !session.state()->client->supported_commands.empty();
+                }
                 view.player_state = session.state()->player;
                 view.iclforge_state = session.state()->iclforge;
                 view.artwork_state = session.state()->artwork;
@@ -1046,6 +1052,23 @@ bool ServerHost::stop_source(const std::string& client_id, bool unsupported_form
                        {.command = source::Command::kStop, .unsupported_format = unsupported_format});
                })
                .has_value();
+}
+
+bool ServerHost::rename(const std::string& client_id, const std::string& name) {
+    const std::shared_ptr<HostConnection> connection = state_->find(client_id);
+    return connection &&
+           connection->driver().call([&] { return connection->session().set_client_name(name); }).has_value();
+}
+
+bool ServerHost::name_source(const std::string& client_id, const std::string& name) {
+    const std::shared_ptr<HostConnection> connection = state_->find(client_id);
+    if (!connection) {
+        return false;
+    }
+    source::CommandMessage command;
+    command.command = source::Command::kSetName;
+    command.name = name;
+    return connection->driver().call([&] { return connection->session().source_command(command); }).has_value();
 }
 
 // --- Group ------------------------------------------------------------------------------------

@@ -245,29 +245,42 @@ class Connection final : public sendspin::PlayerListener, public std::enable_sha
         }
     }
 
+    void on_set_name(const std::string& name) override {
+        Sink* sink = sink_;
+        sink_->post([sink, name] { sink->rename(name); });
+    }
+
     void on_unpaired(const Key32& server_key) override {
         sink_->store_->remove_record(server_key);
+        Sink* sink = sink_;
+        sink_->post([sink] { sink->report_name(); });
         log("unpaired by server " + short_key(server_key));
     }
 
     void on_pairing_code(const flow::Code& code) override {
+        pairing_waiting_ = false;
         pairing_code_ = code_text(code);
         log("PAIRING CODE " + *pairing_code_);
     }
 
     void on_pairing_held_back() override {
-        log("pairing waits for the operator: type 'window' to open the static code's window, or 'reset' at the "
-            "round limit");
+        pairing_waiting_ = true;
+        log("pairing waits for the operator to open a pairing window here");
     }
 
     void on_paired(const Key32& server_key, const Key32& long_term_psk) override {
         pairing_code_.reset();
+        pairing_waiting_ = false;
         const bool stored = sink_->store_->add_record(server_key, long_term_psk);
         log("paired with server " + short_key(server_key) + (stored ? "" : " (the record could not be saved)"));
+        // What an unpaired server may change has gone from it.
+        Sink* sink = sink_;
+        sink_->post([sink] { sink->report_name(); });
     }
 
     void on_pairing_ended(std::optional<pm::AbortReason> reason) override {
         pairing_code_.reset();
+        pairing_waiting_ = false;
         log("pairing " + std::string(abort_text(reason)));
     }
 
@@ -555,6 +568,9 @@ class Connection final : public sendspin::PlayerListener, public std::enable_sha
     [[nodiscard]] std::optional<std::string> pairing_code() {
         return driver().inspect([&] { return pairing_code_; });
     }
+    [[nodiscard]] bool pairing_waiting() {
+        return driver().inspect([&] { return pairing_waiting_; });
+    }
 
     // What this connection's server last said is playing (metadata@v1), none once it cleared it.
     [[nodiscard]] std::optional<sendspin::metadata::State> metadata() {
@@ -670,6 +686,8 @@ class Connection final : public sendspin::PlayerListener, public std::enable_sha
     // What this connection was admitted for, and the code its server asked to pair by.
     Sink::Status::Activity activity_ = Sink::Status::Activity::kNothing;
     std::optional<std::string> pairing_code_;
+    // The attempt waits for a pairing window.
+    bool pairing_waiting_ = false;
     std::unique_ptr<StreamOutput> output_;
     std::unique_ptr<BurstStreamOutput> bursts_;
     // The decoder report last sent.
@@ -718,7 +736,7 @@ std::expected<std::unique_ptr<Sink>, std::string> Sink::start(Options options, O
             .service = std::string(sendspin::discovery::kPlayerService),
             .instance = sink->options_.name,
             .port = sink->listener_->port(),
-            .txt = {{.key = "path", .value = std::string(websocket::kPath)}, {.key = "name", .value = sink->options_.name}}};
+            .txt = {{.key = "path", .value = std::string(websocket::kPath)}, {.key = "name", .value = sink->name()}}};
         sink->advertiser_ = sendspin::discovery::mdns::advertise(
             std::move(advertisement), {.interfaces = sink->options_.mdns_interfaces, .host = {}});
         if (!sink->advertiser_) {
@@ -734,7 +752,12 @@ Sink::Sink(Options options, Outputs& outputs, Log& log, std::unique_ptr<Store> s
       log_(&log),
       store_(std::move(store)),
       arbiter_(store_->last_playback()),
-      worker_([this] { run_posted(); }) {}
+      name_(store_->name(options_.name).value_or(options_.name)),
+      worker_([this] { run_posted(); }) {
+    if (options_.code_method == CodeMethod::kDynamic) {
+        pairing_state_.hold = &outputs_->hold_;
+    }
+}
 
 Sink::~Sink() {
     advertiser_.reset();
@@ -753,12 +776,15 @@ Sink::~Sink() {
         remaining.swap(connections_);
     }
     remaining.clear();
+    // The outputs outlive the sink, and nothing holds them once it has gone.
+    pairing_state_.close_window();
 }
 
 void Sink::accept(std::unique_ptr<sendspin::transport::Connection> transport) {
     sendspin::PlayerConfig config;
     config.identity = store_->identity();
-    config.name = options_.name;
+    config.name = name();
+    config.takes_name = true;
     config.device_info = {.product_name = options_.product_name,
                           .manufacturer = options_.manufacturer,
                           .software_version = {},
@@ -798,6 +824,7 @@ void Sink::accept(std::unique_ptr<sendspin::transport::Connection> transport) {
                                        .formats = {}});
         config.static_code = options_.static_code;
     }
+    config.pairing_gesture = options_.pairing_gesture;
     config.unpaired_access = options_.unpaired_access;
     config.player_state = {.volume = 100,
                            .muted = false,
@@ -925,6 +952,11 @@ void Sink::remove(Arbiter::Id id) {
         ended_totals_.burst_frames += counted.burst_frames;
     }
     log("[" + std::to_string(id) + "] closed");
+    // A window goes with the connection it was bound to: another server's attempt may take it now.
+    ended.reset();
+    for_each_connection([](Connection& connection) {
+        connection.driver().call([&] { return connection.session().resume_pairing(); });
+    });
 }
 
 void Sink::post(std::function<void()> work) {
@@ -989,20 +1021,39 @@ void Sink::open_window() {
     });
 }
 
-void Sink::reset_rounds() {
+void Sink::cancel_pairing() {
     {
         const std::lock_guard lock(*session_lock_);
-        pairing_state_.reset_rounds();
+        pairing_state_.close_window();
     }
-    log("round limit reset");
     for_each_connection([](Connection& connection) {
-        connection.driver().call([&] { return connection.session().resume_pairing(); });
+        connection.driver().call([&] { return connection.session().cancel_pairing(); });
     });
 }
 
-void Sink::cancel_pairing() {
-    for_each_connection([](Connection& connection) {
-        connection.driver().call([&] { return connection.session().cancel_pairing(); });
+std::string Sink::name() const {
+    const std::lock_guard lock(name_mutex_);
+    return name_;
+}
+
+void Sink::rename(const std::string& name) {
+    const std::string next = name.empty() ? options_.name : name;
+    if (!store_->set_name(options_.name, next)) {
+        log("a new name could not be kept");
+        return;
+    }
+    {
+        const std::lock_guard lock(name_mutex_);
+        name_ = next;
+    }
+    log("renamed " + next);
+    report_name();
+}
+
+void Sink::report_name() {
+    const std::string now = name();
+    for_each_connection([&](Connection& connection) {
+        connection.driver().call([&] { return connection.session().set_name(now); });
     });
 }
 
@@ -1074,21 +1125,32 @@ Sink::Status Sink::status() const {
         }
     }
     Status out;
+    out.name = name();
     for (const std::shared_ptr<Connection>& connection : all) {
         out.connections.push_back(connection->peer_status());
         if (!out.pairing_code) {
             out.pairing_code = connection->pairing_code();
         }
+        out.pairing_waiting = out.pairing_waiting || connection->pairing_waiting();
     }
     {
         // The records are added from a session's callback, under the sessions' shared lock.
         const std::lock_guard lock(*session_lock_);
         out.paired_servers = store_->records();
+        out.pairing_window = pairing_state_.window_open(clock_.now_us());
+    }
+    if (outputs_->hold().held(clock_.now_us())) {
+        for (Status::Peer& peer : out.connections) {
+            peer.server_name.clear();
+        }
     }
     return out;
 }
 
 LyricFrame Sink::lyric_frame(std::int64_t delay_ms, const iclforge::lyrics::StageOptions& options) const {
+    if (outputs_->hold().held(clock_.now_us())) {
+        return {};
+    }
     std::vector<std::shared_ptr<Connection>> all;
     {
         const std::lock_guard lock(connections_mutex_);

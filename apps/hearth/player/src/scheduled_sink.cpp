@@ -276,7 +276,10 @@ bool ScheduledPcmSink::pump_locked() {
         if (!anchors_.empty()) {
             frames = std::min<std::size_t>(frames, anchors_.front().first_frame - next_frame_);
         }
-        const std::span<const float> chunk(pending_.data() + pending_offset_, frames * channels);
+        const std::span<float> chunk(pending_.data() + pending_offset_, frames * channels);
+        if (options_.hold != nullptr && options_.hold->held(now)) {
+            std::fill(chunk.begin(), chunk.end(), 0.0F);
+        }
         if (!submit_locked(chunk)) {
             break;
         }

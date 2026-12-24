@@ -451,10 +451,14 @@ default on the test sink), and Hearth's server starts playback there only for a 
 operator has approved. What such a peer can still do:
 
 - **Guess a pairing code, a bounded number of times.** Code pairing runs CPace over the
-  handshake's hash, so a wrong guess gives nothing to test further codes against offline. A
-  dynamic code allows at most 20 rounds before the device's operator resets the limit. A static
-  code is accepted only in a five-minute window a gesture on the device opens, for at most five
-  failures, and only on the connection that carried the window's first attempt.
+  handshake's hash, so a wrong guess gives nothing to test further codes against offline. Either
+  kind of code is accepted only in a five-minute window that a gesture on the device opens, and
+  only on the connection that carried the window's first attempt. A window admits five attempts by
+  a static code, or twenty dynamic codes.
+- **Show the device's operator a false code.** A server that relays another device's pairing could
+  show or speak its code through the player. So a player that offers dynamic codes plays and shows
+  nothing a server sends while a window is open, and Hearth tells its operator to open the window on the
+  device before they read a code.
 - **Show the server's operator a sentence.** A player's `client/pair-pending` message reaches the
   operator as text from an unauthenticated device, at most 200 bytes of it.
 - **Use connections, memory and time.** The server's listener takes 32 connections and the test
@@ -489,8 +493,8 @@ key:
 - play any HTTP URL, stop a play, and set the volume;
 - change the board's name, layout, slot width and wiring, and the network it joins at its next
   restart (`PUT /network`, whose body carries the passphrase in clear over HTTP);
-- forget every pairing, which gives the board a new identity, or one server's pairing, and lift
-  the limit on wrong pairing codes;
+- forget every pairing, which gives the board a new identity, or one server's pairing, and open a
+  pairing window;
 - read which servers the board is paired with (`GET /pairing`): each one's name, as its own hello
   gave it, and its server_id, which is its public key;
 - read the network the board is on (its SSID, signal and address) and its firmware's version;
@@ -512,7 +516,7 @@ read them with `esptool`, and with them pass as the board to every server it pai
 join its network. Turning on both is the integrator's choice, and no build here has tried it.
 
 **The console is trusted.** Anyone with the board's USB port can read its pairing token, give it a
-network over Improv Wi-Fi, and type `pair forget` or `pair reset`.
+network over Improv Wi-Fi, and type `pair forget` or `pair open`.
 
 **A board's limits are its own.** The player holds three connections at once. It closes a
 connection that sends a message larger than its largest chunk

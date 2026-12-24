@@ -73,6 +73,8 @@ struct PlayerConfig {
     noise::KeyPair identity;
     noise::Suite suite = noise::Suite::kChaChaPolySha256;
     std::string name;
+    // A server may rename the client: PlayerListener::on_set_name().
+    bool takes_name = false;
     messages::DeviceInfo device_info;
     // Written to client/hello as they are, in order; player@v1 must be among them, and
     // _iclforge_player@v1 first when `iclforge_support` is set.
@@ -83,6 +85,9 @@ struct PlayerConfig {
     std::vector<messages::PairMethodDescriptor> pair_methods;
     // The static pairing code, eight ASCII digits, when pair_methods offers static_code.
     std::string static_code;
+    // What the operator does on this device to open a pairing window, told to a server whose attempt
+    // waits for one: a sentence of at most 200 bytes, or nothing.
+    std::string pairing_gesture;
     bool unpaired_access = false;
     // The player state reported while nothing has changed it: volume, mute, delay, timing
     // and commands.
@@ -142,6 +147,10 @@ class PlayerListener {
     // A volume, mute or output delay command the player listed. The listener applies it and
     // reports the new state through PlayerSession::set_state().
     virtual void on_command(const messages::PlayerCommandMessage& command) = 0;
+    // A paired server, or any while the player holds no pairing record, renamed the client
+    // (PlayerConfig::takes_name). The listener keeps the name for good and tells every session of
+    // it: PlayerSession::set_name().
+    virtual void on_set_name(const std::string& /*name*/) {}
     virtual void on_group(const messages::GroupUpdate& update) = 0;
     // The server unpaired this player: the listener removes the pairing record for
     // `server_key`.
@@ -149,8 +158,8 @@ class PlayerListener {
 
     // Pairing (pairing.md). Show or speak the dynamic code; called again on each round.
     virtual void on_pairing_code(const pairing_flow::Code& code) = 0;
-    // The attempt waits for the operator: a gesture opening the static code's window, or an
-    // action at the round limit. After changing the shared pairing state, the owner calls
+    // The attempt waits for the operator to open a pairing window. After opening it in the shared
+    // pairing state, the owner calls
     // PlayerSession::resume_pairing().
     virtual void on_pairing_held_back() = 0;
     // Persist the pairing record binding `long_term_psk` to `server_key`, replacing any record
@@ -202,8 +211,9 @@ class PlayerListener {
     virtual void on_visualizer_stream_clear_from(std::int64_t /*local_time*/) {}
     virtual void on_visualizer_stream_end() {}
     // source@v1: the server's start, which arrives only while the client is available and is answered
-    // with start_source_stream() or end_source_stream(); or its stop, after which the session has
-    // ended the stream. A stop may say that the format was not taken: a later start then announces
+    // with start_source_stream() or end_source_stream(); its new name for the input, when
+    // PlayerConfig::source_state lists kSetName, to keep and report with set_source_state(); or its
+    // stop, after which the session has ended the stream. A stop may say that the format was not taken: a later start then announces
     // FLAC or PCM in 16 or 24 bits, 1 or 2 channels, at 16, 44.1 or 48 kHz.
     virtual void on_source_command(const source::CommandMessage& /*command*/) {}
 };
@@ -238,6 +248,10 @@ class PlayerSession {
     [[nodiscard]] SessionOutput set_state(const messages::PlayerState& state);
     // The same for _iclforge_player@v1. A sink sends fresh levels at most ten times a second.
     [[nodiscard]] SessionOutput set_iclforge_state(const player::State& state);
+    // The client's name now, whoever changed it: reported when that, or whether this server may
+    // change it, is not what the server was last told. So the owner also calls it, on its other
+    // sessions, when the first pairing record is stored or the last one goes.
+    [[nodiscard]] SessionOutput set_name(std::string name);
     // The other roles' states, reported at once while the role is active.
     [[nodiscard]] SessionOutput set_artwork_state(const artwork::Channels& channels);
     [[nodiscard]] SessionOutput set_visualizer_state(const visualizer::State& state);
@@ -257,8 +271,8 @@ class PlayerSession {
     [[nodiscard]] SessionOutput set_external_source(bool external);
     [[nodiscard]] SessionOutput goodbye(messages::GoodbyeReason reason);
 
-    // The owner changed the shared pairing state for the operator (a gesture, or a reset of
-    // the round limit): an attempt this session holds back starts if it now may.
+    // The owner opened a pairing window for the operator, or another connection freed one: an
+    // attempt this session holds back starts if it now may.
     [[nodiscard]] SessionOutput resume_pairing();
     // The operator cancelled the attempt on the device.
     [[nodiscard]] SessionOutput cancel_pairing();
@@ -328,6 +342,11 @@ class PlayerSession {
     // `role`'s state changed: a report is owed if the role is active.
     [[nodiscard]] SessionOutput changed(std::string_view role);
     [[nodiscard]] messages::ClientState current_state() const;
+    // The `client` object, for a client that takes a name; nothing for another.
+    [[nodiscard]] std::optional<messages::ClientObject> client_object() const;
+    // The session is unpaired, and the client is paired with some server: what only a paired server
+    // may set is not this one's.
+    [[nodiscard]] bool guarded() const;
     void send_clock(SessionOutput& out);
     // Takes back what an activation removed, before the new roles are in place.
     void remove_roles(const std::vector<std::string>& roles, bool playback, SessionOutput& out);
@@ -382,6 +401,8 @@ class PlayerSession {
     player::State iclforge_state_;
     std::optional<player::StreamStart> burst_stream_;
 
+    // The `client` object as last reported.
+    std::optional<messages::ClientObject> client_reported_;
     source::State source_state_;
     artwork::Channels artwork_state_;
     visualizer::State visualizer_state_;

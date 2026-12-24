@@ -94,7 +94,7 @@ PlayerSession::PlayerSession(PlayerConfig config, const handshake::ClientKeyring
       visualizer_state_(config_.visualizer_state) {}
 
 PlayerSession::~PlayerSession() {
-    // The session goes with its connection: a pairing window bound to it closes.
+    // The session goes with its connection, which frees a pairing window bound to it.
     attempt_.reset();
     pairing_state_->dropped(connection_);
 }
@@ -522,6 +522,10 @@ SessionOutput PlayerSession::on_command(const m::ServerCommand& command) {
     const auto lists_command = [](const auto& listed, auto which) {
         return std::find(listed.begin(), listed.end(), which) != listed.end();
     };
+    if (command.client && reported.client &&
+        lists_command(reported.client->supported_commands, command.client->command)) {
+        listener_->on_set_name(command.client->name);
+    }
     if (command.player && reported.player &&
         lists_command(reported.player->supported_commands, command.player->command)) {
         listener_->on_command(*command.player);
@@ -536,6 +540,12 @@ SessionOutput PlayerSession::on_command(const m::ServerCommand& command) {
         }
     }
     if (!command.source) {
+        return {};
+    }
+    if (command.source->command == source::Command::kSetName) {
+        if (reported.source && lists_command(reported.source->supported_commands, source::Command::kSetName)) {
+            listener_->on_source_command(*command.source);
+        }
         return {};
     }
     if (command.source->command == source::Command::kStart) {
@@ -695,7 +705,8 @@ SessionOutput PlayerSession::on_activate(const m::Activate& activate) {
                                               .matched = psk,
                                               .offered = config_.pair_methods,
                                               .static_code = config_.static_code,
-                                              .connection = connection_},
+                                              .connection = connection_,
+                                              .gesture = config_.pairing_gesture},
             *pairing_state_, *pairing_events_);
         out.append(pairing_step(attempt_->start(*activate.pairing, pairing_index_, clock_source_->now_us())));
     }
@@ -830,12 +841,38 @@ bool PlayerSession::lists(const player::StreamStart& stream) const {
                support.sample_rates.end();
 }
 
+bool PlayerSession::guarded() const {
+    return category_ != PskCategory::kLongTerm && keyring_->holds_record();
+}
+
+std::optional<m::ClientObject> PlayerSession::client_object() const {
+    if (!config_.takes_name) {
+        return std::nullopt;
+    }
+    m::ClientObject object{.supported_commands = {}, .name = config_.name};
+    if (!guarded()) {
+        object.supported_commands.push_back(m::ClientLevelCommand::kSetName);
+    }
+    return object;
+}
+
+SessionOutput PlayerSession::set_name(std::string name) {
+    config_.name = std::move(name);
+    SessionOutput out;
+    if (client_reported_ && client_object() != client_reported_) {
+        state_due_ = true;
+        report(out);
+    }
+    return out;
+}
+
 m::ClientState PlayerSession::current_state() const {
     m::ClientState state;
     state.available = !external_source_;
+    state.client = client_object();
     if (role_active(kPlayerRole)) {
         state.player = state_;
-        if (category_ != PskCategory::kLongTerm && keyring_->holds_record()) {
+        if (guarded()) {
             // A paired player's output delay is not an unpaired server's to set.
             std::erase(state.player->supported_commands, m::PlayerCommand::kSetOutputDelay);
         }
@@ -845,6 +882,9 @@ m::ClientState PlayerSession::current_state() const {
     }
     if (role_active(source::kRole)) {
         state.source = source_state_;
+        if (guarded()) {
+            std::erase(state.source->supported_commands, source::Command::kSetName);
+        }
     }
     if (role_active(artwork::kRole)) {
         state.artwork = artwork_state_;
@@ -860,7 +900,9 @@ void PlayerSession::report(SessionOutput& out) {
         return;
     }
     state_due_ = false;
-    seal(m::write_client_state(current_state()), out);
+    const m::ClientState state = current_state();
+    client_reported_ = state.client;
+    seal(m::write_client_state(state), out);
 }
 
 SessionOutput PlayerSession::changed(std::string_view role) {

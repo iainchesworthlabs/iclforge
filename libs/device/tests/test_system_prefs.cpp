@@ -45,14 +45,14 @@ TEST_CASE("the System group has its entries, and they are in the groups the owne
     const auto group_of = [](std::string_view id) { return prefs::find(id)->group; };
     REQUIRE(group_of("network-preference") == prefs::Group::kNetwork);
     REQUIRE(group_of("name") == prefs::Group::kNetwork);
-    for (const char* id : {"about", "paired-servers", "restart", "reset-preferences", "factory-reset"}) {
+    for (const char* id : {"about", "allow-pairing", "paired-servers", "restart", "reset-preferences", "factory-reset"}) {
         INFO(id);
         REQUIRE(group_of(id) == prefs::Group::kSystem);
     }
     REQUIRE(prefs::find("about")->kind == prefs::Kind::kInfo);
     REQUIRE(prefs::find("paired-servers")->kind == prefs::Kind::kList);
     REQUIRE(prefs::find("name")->kind == prefs::Kind::kText);
-    for (const char* id : {"restart", "reset-preferences", "factory-reset"}) {
+    for (const char* id : {"allow-pairing", "restart", "reset-preferences", "factory-reset"}) {
         REQUIRE(prefs::find(id)->kind == prefs::Kind::kAction);
     }
     REQUIRE(std::string(prefs::kind_name(prefs::Kind::kInfo)) == "info");
@@ -79,7 +79,7 @@ TEST_CASE("every entry says whether Reset preferences touches it: values reset, 
         REQUIRE(reset.contains(id));
     }
     // What the board IS (where it is, how it is joined, what speakers it drives), and every entry that is not a value.
-    for (const char* id : {"time-zone", "speaker-layout", "network-preference", "name", "about", "paired-servers", "restart",
+    for (const char* id : {"time-zone", "speaker-layout", "network-preference", "name", "about", "allow-pairing", "paired-servers", "restart",
                            "reset-preferences", "factory-reset"}) {
         INFO(id);
         REQUIRE(kept.contains(id));
@@ -173,8 +173,8 @@ TEST_CASE("a name is held to the rule before the board is asked", "[prefs-system
     REQUIRE(prefs::set_value(kit, pref, "K\xC3\xBC" "che").ok);
 
     const int sets = kit.sets;
-    for (const std::string& bad : {std::string(), std::string(33, 'x'), std::string(" Attic"), std::string("At\ttic"),
-                                   std::string("At\xFF" "tic"), std::string("\xC3\xA9") + std::string(31, 'x')}) {
+    for (const std::string& bad : {std::string(), std::string(65, 'x'), std::string(" Attic"), std::string("At\ttic"),
+                                   std::string("At\xFF" "tic"), std::string("\xC3\xA9") + std::string(63, 'x')}) {
         INFO(bad.size());
         REQUIRE_FALSE(prefs::set_value(kit, pref, bad).ok);
     }
@@ -424,6 +424,17 @@ TEST_CASE("what Reset preferences changes is worded from the registry, for the b
     REQUIRE(prefs::reset_labels(bare).empty());
     const sa::Confirm none = sa::reset_preferences_confirm(prefs::reset_labels(bare));
     REQUIRE(contains(none.lines[0], "nothing on this board"));
+}
+
+TEST_CASE("Allow pairing opens a window on the board, on a press and nothing else", "[prefs-system]") {
+    FakeBackend kit(iclforge::variants::p4_rev3_kit());
+    const prefs::Pref& pref = *prefs::find("allow-pairing");
+    CHECK(std::string(pref.route) == "/pairing");
+    CHECK(pref.confirm_step == nullptr);
+    CHECK_FALSE(prefs::set_value(kit, pref, "open").ok);
+    CHECK(kit.pairings_allowed == 0);
+    CHECK(prefs::set_value(kit, pref, "run").ok);
+    CHECK(kit.pairings_allowed == 1);
 }
 
 TEST_CASE("the listing carries the new kinds and the routes of the System entries", "[prefs-system]") {

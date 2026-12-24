@@ -511,6 +511,50 @@ TEST_CASE("messages: the extension role's objects in the messages that carry the
             .payload()));
 }
 
+TEST_CASE("messages: the client object and the command that renames the client", "[sendspin][messages]") {
+    m::ClientState state;
+    state.available = true;
+    state.client = m::ClientObject{.supported_commands = {m::ClientLevelCommand::kSetName}, .name = "Kitchen"};
+    const std::string state_text = m::write_client_state(state);
+    CHECK(state_text == R"({"type":"client/state","payload":{"available":true,)"
+                        R"("client":{"supported_commands":["set_name"],"name":"Kitchen"}}})");
+    const auto read = m::read_client_state(Parsed(state_text).payload());
+    REQUIRE(read.has_value());
+    CHECK(read->client == state.client);
+    const auto client_state = [](const std::string& object) {
+        return m::read_client_state(
+            Parsed(R"({"type":"client/state","payload":{"available":true,"client":)" + object + "}}").payload());
+    };
+    // Commands it does not know are left out, and both fields are required.
+    const auto unknown = client_state(R"({"supported_commands":["reboot"],"name":"Kitchen"})");
+    REQUIRE(unknown.has_value());
+    CHECK(unknown->client->supported_commands.empty());
+    CHECK_FALSE(client_state(R"({"supported_commands":["set_name"]})").has_value());
+    CHECK_FALSE(client_state(R"({"name":"Kitchen"})").has_value());
+    CHECK_FALSE(client_state(R"("Kitchen")").has_value());
+
+    m::ServerCommand command;
+    command.client = m::ClientLevelCommandMessage{.command = m::ClientLevelCommand::kSetName,
+                                                  .name = std::string(63, 'x') + "\u00e9"};
+    // A name over 64 bytes is cut between characters.
+    const std::string command_text = m::write_server_command(command);
+    CHECK(command_text == R"({"type":"server/command","payload":{"client":{"command":"set_name","name":")" +
+                              std::string(63, 'x') + "\"}}}");
+    const auto command_read = m::read_server_command(Parsed(command_text).payload());
+    REQUIRE(command_read.has_value());
+    REQUIRE(command_read->client.has_value());
+    CHECK(command_read->client->name == std::string(63, 'x'));
+    const auto client_command = [](const std::string& object) {
+        return m::read_server_command(
+            Parsed(R"({"type":"server/command","payload":{"client":)" + object + "}}").payload());
+    };
+    REQUIRE(client_command(R"({"command":"reboot"})").has_value());
+    CHECK_FALSE(client_command(R"({"command":"reboot"})")->client.has_value());
+    CHECK_FALSE(client_command(R"({"command":"set_name"})").has_value());
+    CHECK_FALSE(client_command(R"({"name":"Attic"})").has_value());
+    CHECK_FALSE(client_command(R"({"command":"set_name","name":")" + std::string(65, 'n') + "\"}").has_value());
+}
+
 TEST_CASE("messages: server/state and client/command", "[sendspin][messages][roles]") {
     iclforge::sendspin::metadata::State metadata;
     metadata.timestamp = 12;

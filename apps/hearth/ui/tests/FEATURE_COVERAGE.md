@@ -149,14 +149,16 @@ Status:
 | 117 | Output picker | A receiver not listed at a start is not replaced by another output that takes a bitstream: the item is decoded to the default output, and the receiver is the choice again at a start it is listed for | none | UI | OutputPicker::test_aReceiverThatIsNotThereIsNotReplacedByAnotherThatTakesABitstream (the second window's room has "Other receiver", which takes one) |
 | 118 | Output picker | A group chosen last time is put back as chosen; until it is ready the item is refused with the reason, and is not played on this computer | none | UI | OutputPicker::test_theNextStartKeepsTheGroupAndRefusesItemsUntilItIsReady |
 | 119 | Settings | About card: "About Hearth…" opens About, whose Licences… opens the notices; the keyboard reference is not opened on the way | none | UI | SettingsPage::test_aboutCardAsksForTheAboutDialog; Dialogs::test_settingsAboutOpensAboutAndItsLicences |
+| 120 | Network | Pairing waits, with the sink's own words, until a person allows it on the sink | none | UI | NetworkPairing::test_aSinkWaitsUntilPairingIsAllowedOnIt |
+| 121 | Network | Paired sink's Name field: a new name reaches the sink and comes back; an empty field changes nothing | none | UI | NetworkPairing::test_pairedSinkIsRenamedFromItsPage |
 
 ### Totals
 
 | | Before (4 suites, 18 cases) | After (15 suites, 88 cases) |
 |---|---|---|
-| UI | 5 | 107 |
+| UI | 5 | 109 |
 | logic only | 15 | 2 (row 15: no UI control exists; row 93: nothing to select) |
-| none | 87 | 3 (rows 105 to 107) |
+| none | 89 | 3 (rows 105 to 107) |
 
 ### Cases without a feature row of their own
 

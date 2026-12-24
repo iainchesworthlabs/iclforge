@@ -46,7 +46,7 @@
 //   GET  /pairing     the servers a Sendspin player is paired with, as JSON:
 //                     each one's server_id and name, whether it is connected,
 //                     and which last played. 404 with no player.
-//   POST /pairing     body: reset, cancel or forget, for a board that is a
+//   POST /pairing     body: open, cancel or forget, for a board that is a
 //                     Sendspin player; or forget, a space and a server_id
 //                     from GET /pairing, for that one server alone. 200, 400
 //                     for another body, 404 for a server_id the board has no
@@ -93,10 +93,11 @@ struct ControlSendspin {
     // This board's client_id, and the servers it is paired with.
     std::string client_id;
     unsigned paired = 0;
-    // The dynamic pairing code while an attempt shows one; whether an
-    // attempt waits for the operator; rounds since the last code that
-    // matched; how the last attempt ended; and whether a server holds a
+    // Whether a pairing window is open; the dynamic pairing code while an
+    // attempt shows one; whether an attempt waits for a window; the codes the
+    // last window has shown; how the last attempt ended; and whether a server holds a
     // pairing this board has lost.
+    bool pairing_window = false;
     std::string pairing_code;
     bool pairing_held = false;
     unsigned pairing_rounds = 0;
@@ -421,9 +422,9 @@ struct ControlHandlers {
     // GET /status's "sendspin" object; null in the reply when this returns
     // nothing, and left out when the handler is empty.
     std::function<std::optional<ControlSendspin>()> sendspin;
-    // POST /pairing: body "reset" (the dynamic code's round limit, the
-    // operator's action pairing.md asks for), "cancel" (the attempt in
-    // progress) or "forget" (every pairing, and a new identity). False for
+    // POST /pairing: body "open" (a pairing window, the operator's gesture
+    // pairing.md asks for; "reset" too, from an older page), "cancel" (the
+    // window and the attempt in progress) or "forget" (every pairing, and a new identity). False for
     // anything else, or with no player.
     std::function<bool(std::string_view action)> pairing;
     // GET /pairing; nothing with no player running, and the route answers 404

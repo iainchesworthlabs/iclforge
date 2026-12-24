@@ -226,9 +226,19 @@ enum class Signal : std::uint8_t {
     kAbsent,
 };
 
+enum class Command : std::uint8_t {
+    kStart,
+    kStop,
+    kSetName,
+};
+
 struct State {
     // Whether the source has input audio to offer.
     Signal signal = Signal::kPresent;
+    // What the source takes besides start and stop.
+    std::vector<Command> supported_commands{};
+    // The input's own name, such as "Record player"; empty when it has none.
+    std::string name{};
 
     friend bool operator==(const State&, const State&) = default;
 };
@@ -236,15 +246,12 @@ struct State {
 void write_state(json::Writer& w, const State& state);
 [[nodiscard]] std::optional<State> read_state(json::Value value);
 
-enum class Command : std::uint8_t {
-    kStart,
-    kStop,
-};
-
 struct CommandMessage {
     Command command = Command::kStart;
     // kStop: the server does not take the format the source announced.
     bool unsupported_format = false;
+    // kSetName: the input's new name; empty to remove it.
+    std::string name{};
 
     friend bool operator==(const CommandMessage&, const CommandMessage&) = default;
 };

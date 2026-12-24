@@ -326,10 +326,8 @@ TEST_CASE("test sink edges: the operator's pairing actions are logged even with 
     auto sink = testsink::Sink::start(options_in(dir), log);
     REQUIRE(sink.has_value());
     (*sink)->open_window();
-    (*sink)->reset_rounds();
     (*sink)->cancel_pairing();
     CHECK(log.has("pairing window open for five minutes"));
-    CHECK(log.has("round limit reset"));
     CHECK((*sink)->totals().connections == 0);
 }
 
@@ -457,6 +455,7 @@ TEST_CASE("test sink edges: a dynamic code is shown as a QR token or grouped dig
 
     {
         Dialled server(**sink, identity);
+        (*sink)->open_window();
         REQUIRE(server.pair(m::PairMethod::kDynamicCode, m::CodeFormat::kQrCode));
         REQUIRE(log.wait("PAIRING CODE SP:"));
         const auto token = log.code();
@@ -469,6 +468,8 @@ TEST_CASE("test sink edges: a dynamic code is shown as a QR token or grouped dig
     }
     {
         Dialled server(**sink, identity);
+        // The cancel closed the window, so the operator opens another.
+        (*sink)->open_window();
         REQUIRE(server.pair(m::PairMethod::kDynamicCode, m::CodeFormat::kDigits));
         // The code is grouped in two halves, whatever length the sink settled on.
         REQUIRE(eventually([&] {
@@ -517,9 +518,6 @@ TEST_CASE("test sink edges: a static code waits for the operator's window and th
     REQUIRE(server.call([&] { return server.server.enter_code(iclforge::sendspin::pairing_flow::Code{std::string("13572468")}); }));
     REQUIRE(log.wait("paired with server "));
     CHECK(server.events.wait([&] { return server.events.long_term_psk.has_value(); }));
-    // Once the attempt is over, a reset of the round limit has nothing to resume.
-    (*sink)->reset_rounds();
-    CHECK(log.wait("round limit reset"));
 }
 
 TEST_CASE("test sink edges: a server that unpairs is forgotten, and the sink says so", "[hearth][testsink][websocket]") {

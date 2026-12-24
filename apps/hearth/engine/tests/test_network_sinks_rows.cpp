@@ -173,6 +173,51 @@ TEST_CASE("network sinks rows: an expired mDNS record drops a row only while not
     CHECK(rig.sinks->status().sinks.empty());
 }
 
+TEST_CASE("network sinks rows: a sink renamed while it is connected keeps its row and its groups",
+          "[hearth][network-sinks]") {
+    Rig rig;
+    const auto before = service_named("Kitchen");
+    rig.sinks->on_found(before);
+    ss::ClientView client = connected(before, "client-k");
+    client.name = "Kitchen";
+    rig.sinks->on_client(client);
+    CHECK_FALSE(rig.sinks->status().sinks.front().can_rename);
+    CHECK_FALSE(rig.sinks->rename_sink("Kitchen", "Larder"));
+    client.takes_name = true;
+    rig.sinks->on_client(client);
+    CHECK(rig.sinks->status().sinks.front().can_rename);
+    CHECK(iclforge::hearth::to_detail(rig.sinks->status().sinks.front()).can_rename);
+    CHECK_FALSE(rig.sinks->rename_sink("Kitchen", ""));
+    const std::string group = rig.sinks->create_group("Downstairs");
+    rig.sinks->add_group_member(group, "Kitchen");
+
+    // The board withdraws its service and advertises it again under the new name.
+    client.name = "Larder";
+    rig.sinks->on_client(client);
+    rig.sinks->on_lost("Kitchen");
+    rig.sinks->on_found(service_named("Larder"));
+    auto status = rig.sinks->status();
+    REQUIRE(status.sinks.size() == 1);
+    CHECK(status.sinks.front().id == "Kitchen");
+    CHECK(status.sinks.front().name == "Larder");
+    REQUIRE(status.groups.front().members.size() == 1);
+    CHECK(status.groups.front().members.front().sink_id == "Kitchen");
+
+    // It is listed under the new name now: what the old one does is nothing to it.
+    rig.sinks->on_lost("Kitchen");
+    rig.sinks->on_client_gone("client-k");
+    CHECK(rig.sinks->status().sinks.size() == 1);
+    // Another sink may take the name it gave up, and has a row of its own.
+    rig.sinks->on_found(service_named("Kitchen", 2));
+    CHECK(rig.sinks->status().sinks.size() == 2);
+    rig.sinks->on_lost("Kitchen");
+    status = rig.sinks->status();
+    REQUIRE(status.sinks.size() == 1);
+    CHECK(status.sinks.front().name == "Larder");
+    rig.sinks->on_lost("Larder");
+    CHECK(rig.sinks->status().sinks.empty());
+}
+
 TEST_CASE("network sinks rows: a client the host never dialled is not given a row", "[hearth][network-sinks]") {
     Rig rig;
     ss::ClientView client;
@@ -198,6 +243,14 @@ TEST_CASE("network sinks rows: a pairing asked for before hello waits for the at
     auto pairing = connected(service, "client-attic");
     pairing.pairing = true;
     pairing.pairing_attempt = true;
+    pairing.pairing_held_back = true;
+    pairing.pairing_message = "Choose Allow pairing.";
+    rig.sinks->on_client(pairing);
+    const auto waiting = iclforge::hearth::to_detail(rig.sinks->status().sinks.front());
+    CHECK(waiting.pairing == "waiting");
+    CHECK(waiting.pairing_message == "Choose Allow pairing.");
+    pairing.pairing_held_back = false;
+    pairing.pairing_message.reset();
     pairing.wants_code = true;
     rig.sinks->on_client(pairing);
     auto row = rig.sinks->status().sinks.front();

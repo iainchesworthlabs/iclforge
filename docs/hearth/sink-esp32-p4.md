@@ -274,6 +274,7 @@ greyed, and a default that is never a choice the board cannot make.
 | Wired or Wi-Fi: automatic, wired, Wi-Fi | `network-preference` | `/network-preference` | the board has both a wired network and Wi-Fi |
 | Name of this player | `name` | `/name` | always |
 | About | `about` | `/hardware` | always |
+| Allow pairing: for five minutes, a server can pair by the code the board shows | `allow-pairing` | `/pairing` | the board runs the Sendspin player |
 | Paired servers | `paired-servers` | `/pairing` | the board runs the Sendspin player |
 | Restart | `restart` | `/restart` | not while an update is under way, nor while the new image is on trial |
 | Reset preferences | `reset-preferences` | `/reset-preferences` | not while an update is under way |
@@ -909,13 +910,14 @@ a choice the board cannot make is shown greyed with the reason and not hidden: a
 drawn at the size of the display it is on: the preview holds each one to the fingertip size and to text that is
 not cut off at 1024 by 600, 800 by 480, 480 by 320 and 320 by 240.
 
-![The System group of the Preferences sheet: About, Paired servers, Restart, Reset preferences and Factory reset, each with the button that opens or runs it](screenshots/p4-panel-prefs-system.png)
+![The end of the System group of the Preferences sheet: Paired servers, Restart, Reset preferences and Factory reset, each with the button that opens or runs it, under Allow pairing](screenshots/p4-panel-prefs-system.png)
 
 | Entry | A tap |
 |---|---|
 | **Wired or Wi-Fi** | Automatic, Wired or Wi-Fi, on a board that has both. It asks first, in the developer view's words, and a switch the board is certain to refuse says so and cannot be made. |
 | **Name of this player** | Opens the keyboard. |
 | **About** | Opens the version, the slot it runs from, the name, the address and MAC of each interface, the page's address, the chip, the layout and the number of paired servers. |
+| **Allow pairing** | Lets a server pair by a code for five minutes ([Pair a server](sink-esp32-s3.md#pair-a-server)). The player plays nothing meanwhile. |
 | **Paired servers** | Opens the list, each server with a Forget. |
 | **Restart** | Asks, and restarts as `POST /restart` does. |
 | **Reset preferences** | Asks, naming what changes on this board, and puts those choices back. |
@@ -934,7 +936,7 @@ the screen's fonts can draw, counts bytes and not letters (an accented letter is
 of the 32 are used), takes the last letter back whole, and enables Save only for a name that passes, saying why
 when it does not. A saved name takes effect at once, with no restart.
 
-![The keyboard with "Study" typed: 5 of 32 bytes used, the lower-case page, a page tab for digits, accents and the Latin Extended-A letters, a shift, and Space](screenshots/p4-panel-prefs-name.png)
+![The keyboard with "Study" typed: 5 of 64 bytes used, the lower-case page, a page tab for digits, accents and the Latin Extended-A letters, a shift, and Space](screenshots/p4-panel-prefs-name.png)
 
 The same keyboard on a 480 by 320 panel, where the keys scroll under the name:
 

@@ -117,6 +117,12 @@ class MainActivity : Activity() {
         lyrics.onTextStepChanged = { prefs.edit().putInt(KEY_TEXT_STEP, it).apply() }
         // The remote choosing the vocals asks the server (D8); what it does is the server's.
         lyrics.onVocalsRequested = { if (NativeSink.available) NativeSink.requestVocals(it) }
+        statusView.onAllowPairing = {
+            if (NativeSink.available) {
+                if (statusView.content.status.pairingAllowed) NativeSink.cancelPairing() else NativeSink.allowPairing()
+                updateStatus()
+            }
+        }
         statusView.onQuit = {
             SinkService.quit(this)
             finish()
@@ -187,7 +193,7 @@ class MainActivity : Activity() {
         val port = if (running) NativeSink.port() else 0
         val where = network?.let { listOfNotNull(it.address, if (port != 0) "port $port" else null, it.kind) }
             ?.joinToString(" · ")
-        val name = SinkService.advertiserState?.registeredName ?: SinkService.displayName ?: getString(R.string.app_name)
+        val name = status.name.ifEmpty { null } ?: SinkService.advertiserState?.registeredName ?: SinkService.displayName ?: getString(R.string.app_name)
         val note = SinkService.advertiserState?.failure
         statusView.content = StatusView.Content(
             choice = choice, name = name, where = where, status = status, formats = formats,

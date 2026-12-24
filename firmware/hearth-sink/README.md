@@ -541,7 +541,7 @@ configurations set 80; the default is 0, none), the component's
 | `GET /layout-options` | the layouts to choose from (`1.0` to `9.1.6`), each `supported`, `limits` or `unavailable` on this board with the sentence that says why, as JSON. Read-only; `404` on a build with no sink. [Choosing the speaker layout](../../docs/hearth/sink-layouts.md) |
 | `PUT /layout` | body: a name (`5.1.4`) or a speaker list (`L,R,C,LFE,Ls,Rs`), the same grammar as `CONFIG_ICLFORGE_EXAMPLE_LAYOUT`. Takes effect at the next play - the `i2s` sink reconfigures its mode and slot count to match, so this never needs a rebuild. `400` for text that is not a layout, `409` for one with more slots than the sink's ceiling. |
 | `GET /name` | what the board calls itself, as text |
-| `PUT /name` | body: a name, up to 32 bytes. Stored on the board, so it survives a reflash; it is the mDNS instance name and what a server lists the sink under. `409` if it does not fit or NVS refused it. |
+| `PUT /name` | body: a name, up to 64 bytes. Stored on the board, so it survives a reflash; it is the mDNS instance name and what a server lists the sink under. `409` if it does not fit or NVS refused it. |
 | `GET /wiring` | `1` if a second I2S line is wired, `0` if not; `404` where there can be no second line - the ESP32-C6, the P4's `i2s_wide`, `capture` and `null` - and `/status` then has no `second_line` |
 | `PUT /wiring` | body: `1` or `0`. Moves the sink's ceiling with it - two lines carry twice one line's slots - and takes effect at the next play. `409` while a play is running, and where there can be no second line. |
 | `PUT /network` | body: an SSID, a newline, then the passphrase. Stored for the next boot; the station stays on the network it is already associated with. Improv over the serial port is the other way in, and the one a board with no network at all needs. |
@@ -565,7 +565,7 @@ configurations set 80; the default is 0, none), the component's
 | `GET /time-sync` | `on` or `off`: whether the board keeps its time with a time server. **On by default, on every board that has a network** ([the time](../../docs/hearth/sink-esp32-p4.md#the-time-of-day)) |
 | `PUT /time-sync` | body: `on` or `off`. Stored and followed at once; off, the board contacts no time server and shows no time. `400` for any other word |
 | `GET /pairing` | the servers a Sendspin player is paired with, as JSON: each one's `server_id` and name, whether it is connected, and which played last. `404` on a board with no Sendspin player |
-| `POST /pairing` | body: `reset`, `cancel` or `forget`, for a Sendspin player's pairing ([Pairing](#pairing)), or `forget` and a space and a `server_id` from `GET /pairing`, for that server alone. `400` for any other body, `404` for a `server_id` the board has no pairing with, `409` on a board with no Sendspin player. |
+| `POST /pairing` | body: `open`, `cancel` or `forget`, for a Sendspin player's pairing ([Pairing](#pairing)), or `forget` and a space and a `server_id` from `GET /pairing`, for that server alone. `400` for any other body, `404` for a `server_id` the board has no pairing with, `409` on a board with no Sendspin player. |
 | `GET /slot-width` | the slot width in bits, 16 or 32 |
 | `PUT /slot-width` | body: `16` or `32`. Takes effect at the next play, and moves the sink's ceiling with it: an I2S line carries 128 bits a frame, so two lines reach sixteen slots at 16 bits and eight at 32. `400` for a body that is not a number, `409` while a play is running, for a width the sink does not have, or on the `capture` and `null` sinks, which keep the width they were built for. A layout already set may be too wide after a change to 32; the next play says so. |
 
@@ -812,11 +812,17 @@ once they are paired, which happens one of two ways:
 
   A server given the token pairs at once, with no code. Anyone who has it can
   pair, so it is printed nowhere else: not on the page and not in `/status`.
-- **By a code.** A server that asks to pair by a code gets six digits, on the
+- **By a code.** This works only while a pairing window is open. *Allow
+  pairing* opens one for five minutes: a button in the page's Sendspin
+  section, a row of the System preferences on a board with a screen, or `pair
+  open` on the console. An attempt that starts with no window open waits for
+  one, and the server is told so. The board then shows six digits, on the
   console as `sendspin: PAIRING CODE 482-913` and at the top of the page's
   Sendspin section, for as long as the pairing runs. The code goes into the
-  server. After twenty codes that did not match, the board holds pairing back
-  until `pair reset` on the console or *Allow pairing again* on the page.
+  server. While a window is open the board plays silence and shows nothing the
+  server sends, so a server cannot show or speak a false code. The window
+  closes when a server has paired, on *Cancel pairing* or `pair cancel`, and
+  after twenty codes.
 
 The board keeps eight pairings in NVS, each with the name its server's hello
 gave, the most recently used first. A ninth pairing replaces the least
@@ -830,7 +836,7 @@ prints - forgets that server alone: its connection closes with
 pairings, and that server has to pair again. `pair forget` alone, or *Forget
 every server* on the page, removes them all and gives the board a new
 identity, so every server has to pair again. Lines typed on the console are
-commands: `pair list`, `pair token`, `pair reset`, `pair cancel`, `pair
+commands: `pair list`, `pair token`, `pair open`, `pair cancel`, `pair
 forget` with or without an ID, and `sendspin`, which prints the player's state.
 
 A server that has not paired gets nothing to play unless

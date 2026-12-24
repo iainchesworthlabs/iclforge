@@ -161,7 +161,7 @@ dialog::backdrop{background:#0009}
 <p class="help">The board keeps a pairing for each server it has paired with. One server plays to it at a time: one that starts playing takes over from the last.</p>
 <div class="actions">
 <button id="ss-cancel" type="button" hidden>Cancel pairing</button>
-<button id="ss-reset" type="button" hidden>Allow pairing again</button>
+<button id="ss-allow" type="button">Allow pairing</button>
 <button id="ss-forget" type="button" class="danger">Forget every server</button>
 </div>
 </div>
@@ -230,7 +230,7 @@ dialog::backdrop{background:#0009}
 <div class="row" hidden><span class="lbl">Connected to</span><p id="network" class="val"></p></div>
 <form id="name-form" class="row" hidden>
 <label class="lbl" for="name-input">Name</label><div>
-<div class="inline"><input id="name-input" type="text" maxlength="32" required autocomplete="off" spellcheck="false" aria-describedby="name-help"><button type="submit" class="primary">Save</button></div>
+<div class="inline"><input id="name-input" type="text" maxlength="64" required autocomplete="off" spellcheck="false" aria-describedby="name-help"><button type="submit" class="primary">Save</button></div>
 <p id="name-help" class="help">What this sink answers to on the network, and what a server lists it as.</p>
 </div>
 </form>

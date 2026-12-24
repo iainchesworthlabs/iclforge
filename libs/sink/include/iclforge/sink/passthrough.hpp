@@ -19,6 +19,7 @@
 
 #include "iclforge/sendspin/chunks.hpp"
 #include "iclforge/sendspin/iclforge_player.hpp"
+#include "iclforge/sendspin/pairing_flow.hpp"
 #include "iclforge/sink/sink.hpp"
 
 // A sink output that hands the coded stream to a receiver as it is: each Sendspin burst chunk is
@@ -120,6 +121,9 @@ struct PassthroughOptions {
     // How often a link that went away while a stream is open is opened again: a TV box loses its HDMI
     // route when the display sleeps, and has it again when it wakes.
     std::int64_t reopen_period_us = 1'000'000;
+    // The sink's Outputs::hold(): while it holds, each burst that comes due is replaced with a null
+    // burst, so the receiver keeps its lock and plays nothing. `now_us` must be the sink's clock.
+    const sendspin::pairing_flow::OutputHold* hold = nullptr;
     // Told what the output did that a person tuning it would want to know: how long the link took to
     // open, when the first burst was placed against when it was due, and each burst dropped for being
     // late and by how much. Called with the output's lock held, so it must not call back into it.

@@ -125,7 +125,7 @@ enum class Refusal : std::uint8_t {
                         // client/state has not arrived
     kNoStream,          // no stream of the role is running
     kFormatNotListed,   // a stream format, or a data type and sample rate, the client did not list
-    kCommandNotListed,  // a player command the client did not list
+    kCommandNotListed,  // a command the client did not list
     kBadBurst,          // a burst whose Pc and Pd do not fit its payload or the running stream
     kBadSettings,       // settings the client's support object does not admit
     kNoRole,            // the role is not active, or the client/state it needs has not arrived
@@ -218,7 +218,10 @@ class ServerSession {
 
     // source@v1: start only with the playback activity, once the role's client/state has arrived and
     // while the client is available. A stop may say that the format announced is not taken.
+    // A new name for the input, and one for the client itself, only when the client's latest state
+    // lists the command.
     [[nodiscard]] std::expected<SessionOutput, Refusal> source_command(const source::CommandMessage& command);
+    [[nodiscard]] std::expected<SessionOutput, Refusal> set_client_name(std::string name);
     [[nodiscard]] std::expected<SessionOutput, Refusal> unpair();
     // Runs a new handshake inside the channel, naming `choice`: to the pairing PSK before a
     // pairing_psk activation, or to rotate keys. Refused while a pairing attempt is running. A
@@ -266,6 +269,12 @@ class ServerSession {
     [[nodiscard]] bool pairing_attempt_running() const { return attempt_running(); }
     // A pairing attempt waits for the operator's code.
     [[nodiscard]] bool pairing_wants_code() const { return attempt_ && attempt_->wants_code(); }
+    // The client holds the attempt back until its operator opens a pairing window on it, and the
+    // sentence it sent with that, if any.
+    [[nodiscard]] bool pairing_held_back() const { return attempt_ && attempt_->held_back(); }
+    [[nodiscard]] std::optional<std::string> pairing_message() const {
+        return pairing_held_back() ? attempt_->pending() : std::nullopt;
+    }
 
    private:
     [[nodiscard]] SessionOutput close_silently();

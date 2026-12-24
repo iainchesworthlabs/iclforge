@@ -63,19 +63,27 @@ ClientPairing::ClientPairing(ClientPairingConfig config, ClientPairingState& sta
     : config_(std::move(config)), shared_(&state), events_(&events) {}
 
 ClientPairing::~ClientPairing() {
+    finish();
     crypto::wipe(nonce_b_);
     crypto::wipe(long_term_psk_);
 }
 
-Step ClientPairing::abort(pm::AbortReason reason) {
+void ClientPairing::finish() {
     state_ = State::kDone;
+    if (std::exchange(running_, false)) {
+        shared_->attempt_ended();
+    }
+}
+
+Step ClientPairing::abort(pm::AbortReason reason) {
+    finish();
     aborted_ = reason;
     return {.after = reason == pm::AbortReason::kConcurrentAttempt ? After::kClose : After::kEnded,
             .messages = {pm::write_client_pair_abort(reason, pairing_index_)}};
 }
 
 Step ClientPairing::protocol_error() {
-    state_ = State::kDone;
+    finish();
     return {.after = After::kClose, .messages = {}};
 }
 
@@ -128,10 +136,7 @@ Step ClientPairing::start(const m::PairingActivation& activation, std::uint32_t 
 }
 
 bool ClientPairing::may_start(std::int64_t now) const {
-    if (method_ == m::PairMethod::kStaticCode) {
-        return shared_->window_open(now, config_.connection);
-    }
-    return !shared_->holding_back();
+    return shared_->admits(now, config_.connection);
 }
 
 Step ClientPairing::hold_back() {
@@ -139,12 +144,18 @@ Step ClientPairing::hold_back() {
     events_->on_held_back();
     // One client/pair-pending an attempt.
     return {.after = After::kContinue,
-            .messages = {pm::write_pair_pending({.pairing_index = pairing_index_, .message = {}})}};
+            .messages = {pm::write_pair_pending({.pairing_index = pairing_index_, .message = config_.gesture})}};
 }
 
 Step ClientPairing::begin_attempt(std::int64_t now) {
     attempt_started_ = now;
     round_ = 1;
+    // The window's first attempt binds it to this connection.
+    if (!shared_->window_connection) {
+        shared_->window_connection = config_.connection;
+    }
+    running_ = true;
+    shared_->attempt_began();
     if (method_ == m::PairMethod::kDynamicCode) {
         const std::optional<Digest32> commitment =
             crypto::random_bytes(nonce_b_) ? pairing::commit(nonce_b_) : std::nullopt;
@@ -154,10 +165,6 @@ Step ClientPairing::begin_attempt(std::int64_t now) {
         state_ = State::kServerInit;
         return {.after = After::kContinue,
                 .messages = {pm::write_client_pair_init({.pairing_index = pairing_index_, .commit_b = *commitment})}};
-    }
-    // The window's first attempt binds it to this connection.
-    if (!shared_->window_connection) {
-        shared_->window_connection = config_.connection;
     }
     code_ = config_.static_code;
     state_ = State::kAuth;
@@ -176,13 +183,14 @@ Step ClientPairing::cancel() {
     if (state_ == State::kDone) {
         return {};
     }
+    shared_->close_window();
     return abort(pm::AbortReason::kUserCancelled);
 }
 
 void ClientPairing::abandon() {
     // A round already counted when its server/pair-init arrived, which is the spec's "only
     // when the code was already being emitted".
-    state_ = State::kDone;
+    finish();
 }
 
 Step ClientPairing::tick(std::int64_t now) {
@@ -205,7 +213,7 @@ Step ClientPairing::receive(std::string_view type, json::Value payload, std::int
         if (!received) {
             return protocol_error();
         }
-        state_ = State::kDone;
+        finish();
         aborted_ = received->reason;
         return {.after = received->reason == pm::AbortReason::kConcurrentAttempt ? After::kClose : After::kEnded,
                 .messages = {}};
@@ -241,7 +249,7 @@ Step ClientPairing::receive(std::string_view type, json::Value payload, std::int
             }
             // The round begins, and the code is emitted: it counts toward the round limit
             // however it ends.
-            ++shared_->rounds_since_verified;
+            ++shared_->window_rounds;
             events_->on_code(*code_);
             state_ = State::kAuth;
             return {};
@@ -254,6 +262,9 @@ Step ClientPairing::receive(std::string_view type, json::Value payload, std::int
             const auto ya = pm::read_server_pair_auth(payload);
             if (!ya) {
                 return protocol_error();
+            }
+            if (method_ == m::PairMethod::kStaticCode) {
+                ++shared_->window_attempts;
             }
             sid_ = pairing::pake_sid(config_.handshake_hash, pairing_index_, round_);
             const std::vector<std::uint8_t> code = prs();
@@ -277,11 +288,10 @@ Step ClientPairing::receive(std::string_view type, json::Value payload, std::int
             }
             if (!party_->verify(*ta)) {
                 if (method_ == m::PairMethod::kStaticCode) {
-                    ++shared_->window_failures;
                     return abort(pm::AbortReason::kCodeMismatch);
                 }
                 // At the round limit the attempt ends, and later ones wait for the operator.
-                if (shared_->holding_back()) {
+                if (shared_->exhausted()) {
                     return abort(pm::AbortReason::kCodeMismatch);
                 }
                 ++round_;
@@ -289,10 +299,6 @@ Step ClientPairing::receive(std::string_view type, json::Value payload, std::int
                 state_ = State::kServerInit;
                 return {.after = After::kContinue, .messages = {pm::write_client_pair_retry()}};
             }
-            if (method_ == m::PairMethod::kDynamicCode) {
-                shared_->rounds_since_verified = 0;
-            }
-
             const std::optional<crypto::Digest64> tb = party_->tag();
             const std::optional<Key32> psk_key =
                 pairing::wrap_key(pairing::Wrapped::kLongTermPsk, sid_, party_->isk());
@@ -325,10 +331,10 @@ Step ClientPairing::receive(std::string_view type, json::Value payload, std::int
                 return protocol_error();
             }
             events_->on_paired(long_term_psk_);
-            if (method_ == m::PairMethod::kStaticCode) {
+            if (method_ != m::PairMethod::kPairingPsk) {
                 shared_->close_window();
             }
-            state_ = State::kDone;
+            finish();
             return {.after = After::kPaired, .messages = {}};
         }
 

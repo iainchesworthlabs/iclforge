@@ -1104,6 +1104,12 @@ std::string idle_status() {
     if (!g.info.pairing_code.empty()) {
         return "Pairing code " + g.info.pairing_code;
     }
+    if (g.info.pairing_waiting) {
+        return "A server asks to pair. To let it, open Preferences, System, and choose Allow pairing.";
+    }
+    if (g.info.pairing_window) {
+        return "Pairing is allowed for five minutes. Start it on the server.";
+    }
     if (!g.info.server.empty() && g.info.connections > 0) {
         return "Connected to " + g.info.server + ". Waiting for something to play.";
     }
@@ -1726,7 +1732,8 @@ bool screen_update() {
     if (idle && !dev_is_open() && !prefs_is_open()) {
         idle_screen = iclforge::nowview::idle_state(
             g.now_set.idle_view,
-            iclforge::nowview::board_set_up(!g.info.pairing_code.empty(), g.info.paired, g.info.connections),
+            iclforge::nowview::board_set_up(
+                !g.info.pairing_code.empty() || g.info.pairing_window || g.info.pairing_waiting, g.info.paired, g.info.connections),
             g.wall.known, g.idle_carried, g.now_set.dim_after_minutes, inactive, now - g.idle_since_ms, g.now_set.night,
             g.now_set.minute_of_day);
     }
