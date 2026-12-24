@@ -178,7 +178,9 @@ These are the buffers of the Hearth sink for a 2.0 layout. All are in internal R
 
 The decoder uses the same memory for each frame. Thus the changes in the free heap during a play come from Wi-Fi and the network stack.
 
-**The block buffers have the size of the layout in use.** Before, they had the size of the largest layout (16 slots and 8 outputs), which is 34,816 bytes. With that size, the lowest free heap in 12 E-AC-3 plays was 5.8 KB, and the median was 23.7 KB. The new size gives 26,624 bytes back. There is no recorded measurement on a board with the new size. If there is no memory for a new layout, the board keeps the layout that it has.
+**The block buffers have the size of the layout in use.** Before, they had the size of the largest layout (16 slots and 8 outputs), which is 34,816 bytes. The new size gives 26,624 bytes back for 2.0, and 23,552 for 2.1. There is no recorded measurement on a board with the new size. If there is no memory for a new layout, the board keeps the layout that it has.
+
+**A layout with more than two channels needs a larger DMA queue.** The line then sends TDM with 8 slots. With 16-bit slots, the queue is 49,152 bytes, which is 36,864 more than for 2.0. With the old block buffers and a 2.1 layout, the lowest free heap in 12 E-AC-3 plays was 5.8 KB, and the median was 23.7 KB. If the board has two speakers, set its layout to 2.0.
 
 ### PCM from a server
 
