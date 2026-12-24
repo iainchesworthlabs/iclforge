@@ -222,7 +222,7 @@ with a fine-grained PAT (read-only, "Administration: read") added as a repo
 secret named `SCORECARD_READ_TOKEN`; without it, that one sub-check just
 degrades gracefully instead of failing.
 
-`strip-footers.yml` removes tool attribution from a pull request body after each save. It is not
+`strip-footers.yml` removes tool attribution from pull request bodies, issues, comments and reviews. It is not
 a required check. It calls the shared workflow of `icl-common-infra`, so a new footer form is
 added there.
 
