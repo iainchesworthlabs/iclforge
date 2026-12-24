@@ -74,9 +74,4 @@ jobs:
           cmake --preset config-$P -DICLFORGE_BUILD_HEARTH=OFF -DVCPKG_MANIFEST_FEATURES=
           cmake --build build/config-$P --target iclforge-capi-tests 2>&1 | tail -15
           T=build/config-$P/bin/iclforge-capi-tests.exe
-          $T "tmp emdf variants" || true
-          $T "the AC-4 encoder configuration's defaults are the C++ encoder's" || true
-          o=$(find build/config-$P -name "ac4_encoder.cpp.obj" | grep -i capi | head -1)
-          grep -o '"command": "[^"]*ac4_encoder.cpp[^"]*' build/config-$P/compile_commands.json | head -2 || true
-          MSYS_NO_PATHCONV=1 dumpbin /disasm "$o" > dis.txt
-          for f in iclforge_ac4_emdf_payload_init tmp_emdf_b tmp_emdf_c tmp_emdf_d; do grep -n "^$f:" -A40 dis.txt | head -42; done
+          $T | tail -30

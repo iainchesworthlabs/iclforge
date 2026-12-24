@@ -2,7 +2,6 @@
 // iclforge.h's AC-4 section, iclforge::ac4::Encoder
 // (libs/ac4/include/iclforge/ac4/encoder/encoder.hpp) and ac4/ac4.hpp's carriage section.
 
-#include <cstring>
 #include <algorithm>
 #include <cstdint>
 #include <expected>
@@ -565,13 +564,15 @@ void iclforge_ac4_emdf_payload_init(iclforge_ac4_emdf_payload_t* payload) {
     if (payload == nullptr) {
         return;
     }
-    // Constants, and not read from an object made here: the Visual C++ 14.52 compiler for Arm64
-    // makes code for that object in which discard_unknown is false.
-    constexpr int kId = iclforge::ac4::EmdfPayload{}.id;
-    constexpr bool kDiscardUnknown = iclforge::ac4::EmdfPayload{}.discard_unknown;
-    *payload = iclforge_ac4_emdf_payload_t{};
-    payload->id = kId;
-    payload->discard_unknown = kDiscardUnknown ? 1 : 0;
+    // A constant that is copied whole. When the members are set one by one after the zeros, the
+    // Visual C++ 14.52 compiler for Arm64 loses the store to discard_unknown.
+    static constexpr iclforge_ac4_emdf_payload_t kDefaults = [] {
+        iclforge_ac4_emdf_payload_t defaults{};
+        defaults.id = iclforge::ac4::EmdfPayload{}.id;
+        defaults.discard_unknown = iclforge::ac4::EmdfPayload{}.discard_unknown ? 1 : 0;
+        return defaults;
+    }();
+    *payload = kDefaults;
 }
 
 void iclforge_ac4_substream_config_init(iclforge_ac4_substream_config_t* substream) {
@@ -913,19 +914,3 @@ iclforge_status_t iclforge_ac4_sync_frame(const uint8_t* raw_frame, size_t raw_f
 }
 
 }  // extern "C"
-
-extern "C" {
-void tmp_emdf_b(iclforge_ac4_emdf_payload_t* payload) {
-    constexpr iclforge::ac4::EmdfPayload d{};
-    *payload = iclforge_ac4_emdf_payload_t{.id = d.id, .discard_unknown = d.discard_unknown ? 1 : 0};
-}
-void tmp_emdf_c(iclforge_ac4_emdf_payload_t* payload) {
-    static constexpr iclforge_ac4_emdf_payload_t kDefaults{.id = 1, .discard_unknown = 1};
-    *payload = kDefaults;
-}
-void tmp_emdf_d(iclforge_ac4_emdf_payload_t* payload) {
-    std::memset(payload, 0, sizeof *payload);
-    payload->id = 1;
-    payload->discard_unknown = 1;
-}
-}
