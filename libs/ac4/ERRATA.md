@@ -3098,10 +3098,45 @@ formulas of 6.3.9.8.4 and 5.9.2, and their intermediate spatial format to Annex 
     factor 0, the depth exponent 1 (Table 107's code 2), no distance and divergence 0. A reserved
     divergence code (Table 111's 0) and `object_div_mode` 0b11 keep the last divergence, as 0b01 does.
   - `add_per_object_md()` sets its block alone: a block without it has trim on and no headphone data.
-  - An alternative presentation's alternative properties (6.3.9.4) are read and not applied: its
-    objects carry their blocks' properties.
+  - An alternative presentation's alternative gains and positions replace the blocks' own after all of
+    these ("Alternative object properties").
 - **Evidence:** Text; the constructed streams send differences, reuses, extended precision and each of
   the other properties.
+
+#### Alternative object properties
+
+- **Where:** Part 2 6.3.3.1.6 to 6.3.3.1.15, pp. 167 and 168: a target has a `target_level` "similar to the
+  md_compat element", device categories (Table 67), and for each substream of the presentation `b_active`,
+  "whether the substream sus is active for target t", and `alt_data_set_index`, 0 for no set and otherwise
+  the set's index plus 1. 6.3.9.4, pp. 186 to 188: `alt_gain` is "to be used in place of object_gain"
+  (Table 97), a set's position "in place of the position data contained in each block", and `b_keep`
+  "indicates whether the values of the last object property update are still valid". 4.8.3.4.1, p. 43: "For
+  an alternative presentation, use the alternative metadata as indicated in the decoded presentation". The
+  text does not say how a decoder chooses among the targets, or what it does with a substream that is not
+  active.
+- **Reading:**
+  - The target is the first, in the order they were sent, whose `target_level` is within the decoder's
+    level and which names the device's category; where none names it, the first that names Table 17's first
+    fallback, then its second. The device is the system's (`OutputConfig::target_device`) or, unset, that
+    of the layout asked for: stereo 1D, 5.X and 7.X 2D, layouts with height channels 3D, objects alone as
+    coded 3D, and mono, 3.0 and 22.2 none. Where no target is found, every substream is active and no set
+    applies. The loudness correction of 4.8.5.4 is chosen apart ("Alternative and real-time loudness
+    correction"), since a target need not send one.
+  - The set's gain and position replace those of every block of the frame, and all else stays the block's.
+    What the next block reuses, codes as a difference or copies from the object before it is the stream's
+    own value, not the alternative one. An inactive object stays inactive.
+  - `ext_prec_alt_pos()` refines the position by fifths of a step, as 6.3.9.12 does a block's: the
+    formulas of 6.3.9.4.10 to 6.3.9.4.13 name the same elements. A bed or LFE object takes no position.
+  - With `b_common_data`, and for an intermediate spatial format, the one data point is every object's.
+  - `b_keep` keeps what the set of the same index last had, until a change of source; with nothing to
+    keep, or for an index the frame has no set for, the objects have their own properties.
+  - A substream that is not active is silent: its objects come out inactive at -infinity dB from the
+    frame's first update, and a channel-coded one is mixed at a gain of 0. A dialogue enhancement
+    substream is not looked at.
+  - In core decoding, an A-JOC substream's sets are those of its downmix's portion. The objects of a
+    static downmix have no metadata, and take `b_active` alone.
+- **Evidence:** Text. No encoder known here writes a set, and no second decoder applies one; the
+  constructed streams of `libs/ac4/tests/decoder/test_alternative.cpp` hold the reading.
 
 #### When an update takes effect
 

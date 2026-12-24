@@ -98,7 +98,7 @@ Full program: [`examples/decode_ac4.cpp`](https://github.com/iainchesworthlabs/i
 | `mix_lfe` | Adds the LFE to a stereo or mono downmix, at the `lfe_mixgain` of the stream | `true` |
 | `dialogue_gain_db` | g_dialog (clause 6.2.16.1): the level of the dialogue relative to the music and effects. The maximum is `g_dialog_max`. | 0 |
 | `associated_gain_db` | g_assoc (clause 6.2.16.2): the level of the associated audio, 0 or less | 0 |
-| `target_device` | The type of device (Part 2 Table 67: `k1D`, `k2D`, `k3D`, `kPortable`). It selects the loudness correction of an alternative presentation (clause 4.8.5.4). | Not set: from the layout (stereo 1D, 5.X and 7.X 2D, height channels 3D). It is never portable. |
+| `target_device` | The type of device (Part 2 Table 67: `k1D`, `k2D`, `k3D`, `kPortable`). It selects the target of an alternative presentation. The target sets the loudness correction (clause 4.8.5.4) and the substreams that play. It also sets the alternative gains and positions of the objects (clause 6.3.9.4). | Not set: from the layout (stereo 1D, 5.X and 7.X 2D, height channels 3D). Objects alone are 3D. It is never portable. |
 
 The values of `downmix` (clause 6.2.17) are:
 

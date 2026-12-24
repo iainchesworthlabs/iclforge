@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <functional>
 #include <numbers>
 #include <optional>
 #include <span>
@@ -646,7 +647,9 @@ void write_element(BitWriter& w, TrackWriter& t, int n, int first_tone,
 // channel_mode is negative, so basic_metadata() and extended_metadata() send
 // their flags, with the dialogue fields where `dialog`, and tools_metadata()
 // dialog_enhancement() alone.
-void write_metadata(BitWriter& w, bool dialog) {
+// `dyndata` writes the oamd_dyndata_single() of a direct-coded substream in an alternative
+// presentation.
+void write_metadata(BitWriter& w, bool dialog, const std::function<void(BitWriter&)>& dyndata) {
     w.write(1, 0, "b_more_basic_metadata");
     w.write(1, dialog ? 1U : 0U, "b_dialog");
     if (dialog) {
@@ -656,6 +659,9 @@ void write_metadata(BitWriter& w, bool dialog) {
     }
     w.write(1, 0, "b_channels_classifier");
     w.write(1, 0, "b_event_probability");
+    if (dyndata) {
+        dyndata(w);
+    }
     w.write(7, 1, "tools_metadata_size_value");
     w.write(1, 0, "b_more_bits");
     w.write(1, 0, "b_de_data_present");
@@ -664,8 +670,8 @@ void write_metadata(BitWriter& w, bool dialog) {
 
 // ac4_substream(): audio_size, `audio` byte-aligned, then metadata().
 [[nodiscard]] std::vector<std::byte> audio_substream(
-    const BitWriter& audio, int index, bool dialog,
-    std::vector<iclforge::ac4::SyntaxRecord>& trace) {
+    const BitWriter& audio, int index, bool dialog, std::vector<iclforge::ac4::SyntaxRecord>& trace,
+    const std::function<void(BitWriter&)>& dyndata = {}) {
     const auto keep = [&trace](const iclforge::ac4::SyntaxRecord& record) {
         trace.push_back(record);
     };
@@ -678,9 +684,32 @@ void write_metadata(BitWriter& w, bool dialog) {
     }
     w.append(audio);
     w.put(0, static_cast<int>(bytes * 8 - audio.bit_count()));  // fill_bits
-    write_metadata(w, dialog);
+    write_metadata(w, dialog, dyndata);
     w.align();
     return w.bytes();
+}
+
+// What an alternative presentation's substream starts with: no name, and its targets.
+void write_targets(BitWriter& w, const AlternativeCase& alternative) {
+    w.write(1, 0, "b_name_present");
+    w.write(2, alternative.targets.size() - 1, "n_targets_minus1");  // 1 to 3 of them
+    for (const AlternativeCase::Target& target : alternative.targets) {
+        w.write(3, static_cast<std::uint64_t>(target.level), "target_level");
+        w.write(4, static_cast<std::uint64_t>(target.devices), "target_device_category");
+        w.write(1, 0, "b_tdc_extension");
+        w.write(1, 0, "b_ducking_depth_present");
+        w.write(1, 0, "b_loud_corr_target");
+        for (const std::optional<int>& set : target.sets) {
+            w.write(1, set ? 1U : 0U, "b_active");
+            if (set) {
+                w.write(1, *set != 0 ? 1U : 0U, "alt_data_set_index");
+                if (*set != 0) {
+                    w.write_variable_bits(2, static_cast<std::uint64_t>(*set - 1),
+                                          "alt_data_set_index");
+                }
+            }
+        }
+    }
 }
 
 // ac4_presentation_substream() of an object presentation (Part 2 clause
@@ -690,11 +719,15 @@ void write_metadata(BitWriter& w, bool dialog) {
 // custom_dmx_data() then sends b_stereo_dmx_coeff and loud_corr() the core's
 // two b_loud_comp.
 [[nodiscard]] std::vector<std::byte> presentation_substream(
-    int index, bool static_core, std::vector<iclforge::ac4::SyntaxRecord>& trace) {
+    int index, const ObjectCase& c, std::vector<iclforge::ac4::SyntaxRecord>& trace) {
+    const bool static_core = c.kind == ObjectCase::Kind::kAjocStatic;
     const auto keep = [&trace](const iclforge::ac4::SyntaxRecord& record) {
         trace.push_back(record);
     };
     BitWriter w(index, keep);
+    if (c.alternative) {
+        write_targets(w, *c.alternative);
+    }
     w.write(1, 0, "b_additional_data");
     w.write(7, 124, "dialnorm_bits");
     w.write(1, 0, "b_further_loudness_info");
@@ -809,6 +842,11 @@ void build_ajoc_frame(const ObjectCase& c, int frame, int frames, bool iframe,
     const std::vector<OamdObject> umx_objects = portion(c.umx, c.lfe);
     BitWriter audio = BitWriter::buffered();
     TrackWriter tracks(audio, analysis, frame);
+    std::optional<iclforge::ac4::detail::AltFields> alternative;
+    if (c.alternative) {
+        alternative = c.alternative->fields(frame, 0);
+    }
+    const iclforge::ac4::detail::AltFields* const alt = alternative ? &*alternative : nullptr;
     std::optional<OamdTimingFields> dmx_timing;
     if (is_static) {
         // audio_data_chan(5.1 or 5.0): the 5.X element, L R C Ls Rs.
@@ -826,7 +864,7 @@ void build_ajoc_frame(const ObjectCase& c, int frame, int frames, bool iframe,
         const std::vector<ObjectInfoBlockFields> blocks =
             blocks_of(c, dmx_objects, frame, frames, iframe);
         iclforge::ac4::detail::write_oamd_dyndata(audio, dmx_objects, c.blocks, iframe, blocks,
-                                                  false, nullptr);
+                                                  false, alt);
         audio.write(1, c.bed_info ? 1U : 0U, "b_oamd_extension_present");
         if (c.bed_info) {
             // skip_bits: one byte, ajoc_bed_info() and the rest skip_data.
@@ -875,7 +913,7 @@ void build_ajoc_frame(const ObjectCase& c, int frame, int frames, bool iframe,
     const std::vector<ObjectInfoBlockFields> umx_blocks =
         blocks_of(c, umx_objects, frame, frames, iframe);
     iclforge::ac4::detail::write_oamd_dyndata(audio, umx_objects, c.blocks, iframe, umx_blocks,
-                                              false, nullptr);
+                                              false, alt);
 
     // Substream 0 the A-JOC substream, then the OAMD substream, then the
     // presentation substream.
@@ -1018,6 +1056,9 @@ struct DirectSubstream {
 void build_direct_frame(const ObjectCase& c, int frame, int frames, bool iframe,
                         iclforge::ac4::detail::Analysis& analysis, Frame& out) {
     int index = 0;
+    const std::vector<OamdObject> objects = direct_objects(c);
+    const std::vector<ObjectInfoBlockFields> blocks = blocks_of(c, objects, frame, frames, iframe);
+    std::size_t first = 0;  // of the substream's objects in the group's
     for (DirectSubstream& s : direct_substreams(c)) {
         BitWriter audio = BitWriter::buffered();
         TrackWriter tracks(audio, analysis, frame);
@@ -1030,7 +1071,22 @@ void build_direct_frame(const ObjectCase& c, int frame, int frames, bool iframe,
         s.info.iframe = iframe;
         s.info.substream_index = index;
         out.traces.emplace_back();
-        out.substreams.push_back(audio_substream(audio, index, c.dialogue, out.traces.back()));
+        const std::size_t count = at(s.n_objects) + (s.lfe ? 1U : 0U);
+        std::function<void(BitWriter&)> dyndata;
+        if (c.alternative) {
+            dyndata = [&, first, index](BitWriter& w) {
+                const auto n_blocks = at(c.blocks);
+                const iclforge::ac4::detail::AltFields alternative =
+                    c.alternative->fields(frame, index);
+                iclforge::ac4::detail::write_oamd_dyndata(
+                    w, std::span(objects).subspan(first, count), c.blocks, iframe,
+                    std::span(blocks).subspan(first * n_blocks, count * n_blocks), false,
+                    &alternative);
+            };
+        }
+        out.substreams.push_back(
+            audio_substream(audio, index, c.dialogue, out.traces.back(), dyndata));
+        first += count;
         out.group.objects.push_back(s.info);
         ++index;
     }
@@ -1039,7 +1095,6 @@ void build_direct_frame(const ObjectCase& c, int frame, int frames, bool iframe,
         out.traces.back().push_back(record);
     };
     BitWriter w(index, keep);
-    const std::vector<OamdObject> objects = direct_objects(c);
     std::optional<iclforge::ac4::detail::OamdCommonFields> common;
     if (c.common && iframe) {
         common = common_of(c);
@@ -1051,9 +1106,8 @@ void build_direct_frame(const ObjectCase& c, int frame, int frames, bool iframe,
         timing = timing_of(c, frame);
         out.full_timing = timing;
     }
-    const std::vector<ObjectInfoBlockFields> blocks = blocks_of(c, objects, frame, frames, iframe);
-    iclforge::ac4::detail::write_oamd_substream(w, common, timing, objects, c.blocks, iframe, false,
-                                                blocks);
+    iclforge::ac4::detail::write_oamd_substream(w, common, timing, objects, c.blocks, iframe,
+                                                c.alternative.has_value(), blocks);
     out.substreams.push_back(w.bytes());
     out.group.oamd_substream = index;
     out.group.oamd_iframe = iframe;
@@ -1166,9 +1220,8 @@ BuiltObjectStream build_objects(const ObjectCase& c, int frames) {
             build_direct_frame(c, f, frames, iframe, analysis, frame);
         }
         frame.traces.emplace_back();
-        frame.substreams.push_back(presentation_substream(frame.presentation_index,
-                                                          c.kind == ObjectCase::Kind::kAjocStatic,
-                                                          frame.traces.back()));
+        frame.substreams.push_back(
+            presentation_substream(frame.presentation_index, c, frame.traces.back()));
 
         iclforge::ac4::detail::TocLayout layout;
         layout.sequence_counter = f + 1;
@@ -1177,6 +1230,7 @@ BuiltObjectStream build_objects(const ObjectCase& c, int frames) {
         p.groups = {0};
         p.md_compat = 3;
         p.pres_ndot = iframe;
+        p.alternative = c.alternative.has_value();
         p.presentation_substream = frame.presentation_index;
         if (c.channels) {
             // The bed's substream after the presentation's, its group first, and the
@@ -1194,9 +1248,14 @@ BuiltObjectStream build_objects(const ObjectCase& c, int frames) {
             fields.iframe = iframe;
             fields.mix.n_substream_groups = 2;
             fields.channels.ch_mode = 4;
-            frame.substreams[at(frame.presentation_index)] =
-                iclforge::ac4::detail::write_presentation_substream(fields).bytes();
-            p.presentation_config = 0;
+            BitWriter substream = BitWriter::buffered();
+            if (c.alternative) {
+                write_targets(substream, *c.alternative);
+            }
+            substream.append(iclforge::ac4::detail::write_presentation_substream(fields));
+            substream.align();
+            frame.substreams[at(frame.presentation_index)] = substream.bytes();
+            p.presentation_config = c.both_main ? 5 : 0;
             p.groups = {0, 1};
             layout.presentations.push_back(p);
             layout.groups.push_back(bed_group);
