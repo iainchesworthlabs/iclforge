@@ -451,7 +451,8 @@ class ICLFORGE_AC3_EXPORT FrameDecoder {
     // one vector per channel (~37 KB a frame at 5.1) to nothing, which is
     // what a realtime consumer or the WASM demo wants. channels[ch] must
     // each hold kSamplesPerFrame floats and there must be a span for every
-    // channel the frame codes - six covers every AC-3 layout; the returned
+    // channel the frame codes, and for both channels of a stereo
+    // DecoderConfig::output - six covers every AC-3 layout; the returned
     // metadata's acmod/lfe say how many were written. The returned
     // DecodedFrame carries everything EXCEPT the PCM (its `channels` is
     // left empty). On an error return the spans' contents are unspecified
@@ -864,7 +865,8 @@ class ICLFORGE_AC3_EXPORT Eac3Decoder {
     // mono), and the returned DecodedAccessUnit carries everything EXCEPT
     // that PCM (its `channels` stays empty; object_audio, which only an
     // Atmos bed carries, stays by value). There must be a span for every
-    // slot the assembled layout renders - 16 covers §E3.8.2's cap - and
+    // slot the assembled layout renders, and for both channels of a stereo
+    // DecoderConfig::output - 16 covers §E3.8.2's cap - and
     // each must hold the unit's blocks*256 samples (kSamplesPerFrame covers
     // every numblkscod). std::nullopt - the §3.7 hold-back - leaves the
     // spans untouched; on an error return their contents are unspecified.
