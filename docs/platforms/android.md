@@ -60,7 +60,7 @@ The application id is `com.iainchesworthlabs.shield`. The package of the code is
 
 **Numbers from text.** The libc++ of the NDK has no floating-point `from_chars`. The library calls `iclforge::base::parse_double` (`libs/base/src/number_parse.cpp`), which uses fast_float and gives the same answer on each platform.
 
-**Missing library features in r28c.** These are floating-point `from_chars`, `std::views::enumerate`, `std::flat_map` and `std::atomic_ref`. `std::jthread` and `std::stop_token` need `-fexperimental-library`, which `cmake/AndroidExperimentalLibrary.cmake` sets.
+**Missing library features in r28c.** These are `from_chars` for floating-point numbers, `std::views::enumerate`, `std::flat_map` and `std::atomic_ref`. `std::jthread` and `std::stop_token` need `-fexperimental-library`, which `cmake/AndroidExperimentalLibrary.cmake` sets.
 
 ### `std::expected` and tail padding
 
@@ -118,7 +118,7 @@ There is no recorded run of this on a device, and no receiver is known to decode
 !!! success "Run once on a Shield: TrueHD named by the receiver, within limits"
     On 2026-11-04, Hearth for Android on an NVIDIA Shield Pro received stereo TrueHD at 48 kHz from `hearth-testserver` for 40 s. An Onkyo TX-RZ740 reported "Dolby TrueHD SUR, 48 kHz, 2.0 ch" after 1.4 s and until the end, with no underruns.
 
-    There is no recorded result for these items: the front panel of the receiver, 7.1 content, other sample rates, the space between two items, or a lost HDMI link.
+    There is no recorded result for 7.1 content, other sample rates, the space between two items, or a lost HDMI link. There is also no record of the front panel.
 
 Hearth for Android sends TrueHD in these steps:
 
@@ -289,7 +289,7 @@ The waiting screen also shows what the output accepts: the encodings, the channe
 ## Object signing
 
 !!! warning "Object motion is audible even without this, but not as reconstructable objects"
-    The encoder also puts each object into the 5.1 bed, so an unsigned build has audible movement on each decoder. The signature adds the *object* audio. A Dolby decoder reconstructs JOC objects only if the EMDF protection field has a correct HMAC, and the key for it is not in this repository.
+    The encoder also puts each object into the 5.1 bed, so an unsigned build has audible movement on each decoder. The signature adds the *object* audio. A Dolby decoder reconstructs JOC objects only if the EMDF protection field has a correct HMAC. The key for it is not in this repository.
 
 [Object signing](../concepts/object-signing.md) describes the signer, `iclforge::ac3::signing`. This section has only the facts for the application. `shield_signing_hook.{hpp,cpp}` signs each frame after `encode_frame()` and before the IEC 61937 step.
 
@@ -355,7 +355,7 @@ These are the results on a 2017 Shield (Android 11) on 2026-10-12:
 
 **The passthrough test.** `iclforge::sink::harness::play_through` (`libs/sink`) sends a Dolby stream from a Sendspin server to the sink, and compares the output with the input. On 2026-10-12, five files (AC-3 5.1 and stereo, E-AC-3 5.1, Atmos JOC 5.1.4 and 9.1.6) were equal on the host (`ctest -L end-to-end`). All 20 sink tests passed on the Shield, with the files in `ICLFORGE_FIXTURE_ROOT`.
 
-**An incorrect Gradle failure.** On this Shield, the instrumented tests report `3 tests, 0 failed`, but Gradle says "There were failing tests". Read the report, not the exit status. The emulator in CI gives a correct exit status.
+**An incorrect Gradle failure.** On this Shield, the instrumented tests report `3 tests, 0 failed`, but Gradle says <!-- ste-off -->"There were failing tests"<!-- ste-on -->. Read the report, not the exit status. The emulator in CI gives a correct exit status.
 
 ## Release / CI
 
