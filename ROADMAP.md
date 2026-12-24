@@ -170,7 +170,6 @@ The checks with Dolby reference content are optional, and run only on a computer
 
 | Item | Notes | Was |
 |---|---|---|
-| API reference from the source code, and a documentation version for each release | Doxygen in MkDocs, with `latest` and `dev` | AP8 |
 | A GStreamer element, or an external encoder for FFmpeg, for more than 5.1 and for JOC | It would use the C API, and be in a different repository. | AP10 |
 | More checks with the Dolby Reference Player in CI | More than `none/cpl/spx/aht/all`, on a self-hosted Windows computer | VX5 |
 | Calibration of the perceptual criterion of the encoder | `kPerceptual` | EQ14 |
