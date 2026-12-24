@@ -875,7 +875,7 @@ The tests are in `apps/hearth/engine/tests/test_ac4_engine.cpp`, if the text doe
 **1. The strict decode of FFmpeg.**
 
 - **The decoder:** 25 committed streams from the encoders of FFmpeg (`testdata/truehd/`), with 1 to 6 channels, at 44.1 to 192 kHz. The library, `forge decode` (`tools/checks/verify_truehd_interop.py --forge`) and a Python version (`tools/references/truehd_syntax.py`) must give the SHA-256 of FFmpeg.
-- **The encoder:** `tools/checks/verify_truehd_encode_interop.py` encodes 43 cases with music, speech and difficult signals, from stereo to 7.1. FFmpeg must return each sample. This added nine entries to `libs/truehd/ERRATA.md` (30 to 38).
+- **The encoder:** `tools/checks/verify_truehd_encode_interop.py` encodes 54 cases (11 of them MLP) with music, speech and difficult signals, from stereo to 7.1. FFmpeg must return each sample. This added nine entries to `libs/truehd/ERRATA.md` (30 to 38).
 - **The search:** `tools/ci/fuzz_truehd_encoder_space.py` does the same with random settings, about 800 cases in 100 seconds. It found one error, which is corrected.
 - **The containers:** `tools/ci/run_codec_matrix.sh` reads the streams from Matroska, MP4 and MPEG-TS.
 

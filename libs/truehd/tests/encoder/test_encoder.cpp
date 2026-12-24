@@ -268,7 +268,6 @@ TEST_CASE("configurations the encoder does not write are refused with a reason",
     refused([](EncoderConfig& c) { c.channels = 9; });
     refused([](EncoderConfig& c) { c.sample_rate = 32000; });
     refused([](EncoderConfig& c) { c.bits = 18; });
-    refused([](EncoderConfig& c) { c.kind = StreamKind::kMlp; });
     refused([](EncoderConfig& c) {
         c.channels = 7;
         c.sample_rate = 192000;

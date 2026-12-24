@@ -26,6 +26,7 @@ iclforge_add_test_binary(iclforge-truehd-tests PROJECT truehd SOURCES
     encoder/test_coding.cpp
     encoder/test_downmix.cpp
     encoder/test_encoder.cpp
+    encoder/test_encoder_mlp.cpp
     encoder/test_encoder_atmos.cpp
     encoder/test_encoder_object_bed.cpp
     encoder/test_encoder_object_downmix.cpp
