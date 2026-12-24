@@ -980,10 +980,15 @@ void keep_output(QSettings& store, const KeptOutput& chosen) {
     return decoder_map_from_request(pending.request);
 }
 
-// iclforge::truehd::Presentation as the Decoder page's TrueHD tab names it. "all" (the sixteen-channel
-// substream) is not a choice the page offers, and reads as "best".
-[[nodiscard]] QString truehd_presentation_name(iclforge::truehd::Presentation presentation) {
-    switch (presentation) {
+// TruehdSettings::presentation as the Decoder page's TrueHD tab names it, "automatic" where the
+// listener has chosen none. "all" (the sixteen-channel substream) is not a choice the page offers,
+// and reads as "best".
+[[nodiscard]] QString truehd_presentation_name(
+    std::optional<iclforge::truehd::Presentation> presentation) {
+    if (!presentation) {
+        return QStringLiteral("automatic");
+    }
+    switch (*presentation) {
         case iclforge::truehd::Presentation::k2ch:
             return QStringLiteral("2ch");
         case iclforge::truehd::Presentation::k6ch:
@@ -997,7 +1002,8 @@ void keep_output(QSettings& store, const KeptOutput& chosen) {
     }
 }
 
-[[nodiscard]] iclforge::truehd::Presentation truehd_presentation_from_name(const QString& name) {
+[[nodiscard]] std::optional<iclforge::truehd::Presentation> truehd_presentation_from_name(
+    const QString& name) {
     if (name == QLatin1String("2ch")) {
         return iclforge::truehd::Presentation::k2ch;
     }
@@ -1007,7 +1013,10 @@ void keep_output(QSettings& store, const KeptOutput& chosen) {
     if (name == QLatin1String("8ch")) {
         return iclforge::truehd::Presentation::k8ch;
     }
-    return iclforge::truehd::Presentation::kBest;
+    if (name == QLatin1String("best")) {
+        return iclforge::truehd::Presentation::kBest;
+    }
+    return std::nullopt;
 }
 
 // iclforge::hearth::TrackPreference as the Decoder page's TrueHD tab names it.
@@ -1233,6 +1242,7 @@ void keep_output(QSettings& store, const KeptOutput& chosen) {
     map[QStringLiteral("ac4OutputLevelDbfs")] = ac4.output_level_dbfs;
     map[QStringLiteral("ac4Drc")] = ac4_drc_name(ac4.drc);
     map[QStringLiteral("ac4PreferredDownmix")] = ac4.preferred_downmix;
+    map[QStringLiteral("ac4ProLogicII")] = ac4.pro_logic_ii;
     map[QStringLiteral("ac4ImmersiveLayout")] = ac4_immersive_layout_name(ac4.immersive_layout);
     map[QStringLiteral("ac4CoreDecoding")] = ac4.core_decoding;
     // TrueHD and MLP's own (DecoderTruehd.qml).
@@ -1342,6 +1352,9 @@ void keep_output(QSettings& store, const KeptOutput& chosen) {
     }
     if (map.contains(QStringLiteral("ac4PreferredDownmix"))) {
         ac4.preferred_downmix = map[QStringLiteral("ac4PreferredDownmix")].toBool();
+    }
+    if (map.contains(QStringLiteral("ac4ProLogicII"))) {
+        ac4.pro_logic_ii = map[QStringLiteral("ac4ProLogicII")].toBool();
     }
     if (map.contains(QStringLiteral("ac4ImmersiveLayout"))) {
         ac4.immersive_layout =
@@ -2311,10 +2324,13 @@ void HearthController::poll() {
         new_this_frame[QStringLiteral("karaoke")] = report->karaoke;
         new_this_frame[QStringLiteral("karaokeReproduced")] = report->karaoke_reproduced;
 
-        if (report->objects) {
+        // E-AC-3's objects from the program its metadata describes, and AC-4's as its report
+        // already lists them.
+        if (report->objects || (report->ac4 && !report->ac4->objects.empty())) {
             new_has_object_metadata = true;
             const std::vector<iclforge::objects::oba::DisplayObject> described =
-                iclforge::objects::oba::describe_objects(*report->objects);
+                report->objects ? iclforge::objects::oba::describe_objects(*report->objects)
+                                : report->ac4->objects;
             new_objects.reserve(static_cast<qsizetype>(described.size()));
             for (const auto& object : described) {
                 new_objects.push_back(display_object_to_map(object));

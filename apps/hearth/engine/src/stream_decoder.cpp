@@ -1,6 +1,7 @@
 #include "stream_decoder.hpp"
 
 #include <algorithm>
+#include <limits>
 #include <cstddef>
 #include <fmt/format.h>
 #include <optional>
@@ -23,6 +24,71 @@
 // end-of-stream path is the part only a player needs.
 
 namespace iclforge::hearth {
+
+namespace {
+
+// The bed label of a loudspeaker a bed object can be assigned (TS 103 190-2 Tables 62 to 66), whose
+// nominal place in the room oba::bed_label_position() gives; none for the other speakers.
+[[nodiscard]] std::optional<oba::BedLabel> bed_label_of(iclforge::ac4::Speaker speaker) {
+    // clang-format off
+    switch (speaker) {
+        case iclforge::ac4::Speaker::kLeft: return oba::BedLabel::kL;
+        case iclforge::ac4::Speaker::kRight: return oba::BedLabel::kR;
+        case iclforge::ac4::Speaker::kCentre: return oba::BedLabel::kC;
+        case iclforge::ac4::Speaker::kLfe: return oba::BedLabel::kLfe;
+        case iclforge::ac4::Speaker::kLeftSurround: return oba::BedLabel::kLs;
+        case iclforge::ac4::Speaker::kRightSurround: return oba::BedLabel::kRs;
+        case iclforge::ac4::Speaker::kLeftBack: return oba::BedLabel::kLb;
+        case iclforge::ac4::Speaker::kRightBack: return oba::BedLabel::kRb;
+        case iclforge::ac4::Speaker::kLeftWide: return oba::BedLabel::kLw;
+        case iclforge::ac4::Speaker::kRightWide: return oba::BedLabel::kRw;
+        case iclforge::ac4::Speaker::kTopFrontLeft: return oba::BedLabel::kTfl;
+        case iclforge::ac4::Speaker::kTopFrontRight: return oba::BedLabel::kTfr;
+        case iclforge::ac4::Speaker::kTopBackLeft: return oba::BedLabel::kTbl;
+        case iclforge::ac4::Speaker::kTopBackRight: return oba::BedLabel::kTbr;
+        case iclforge::ac4::Speaker::kTopSideLeft: return oba::BedLabel::kTsl;
+        case iclforge::ac4::Speaker::kTopSideRight: return oba::BedLabel::kTsr;
+        case iclforge::ac4::Speaker::kLfe2: return oba::BedLabel::kLfe2;
+        default: return std::nullopt;
+    }
+    // clang-format on
+}
+
+}  // namespace
+
+void ac4_display_objects(const iclforge::ac4::DecodedFrame& frame,
+                         std::vector<oba::DisplayObject>& out) {
+    out.clear();
+    for (const iclforge::ac4::DecodedObject& object : frame.objects) {
+        if (object.lfe) {
+            continue;
+        }
+        // A frame's own metadata takes effect the decoder's delay into its output, which is where
+        // the frame's sound starts: the last update is the frame's, and what is in force at the
+        // first sample is the frame before's.
+        const iclforge::ac4::ObjectProperties& properties =
+            object.updates.empty() ? object.properties : object.updates.back().properties;
+        oba::DisplayObject shown;
+        shown.gain_db = properties.gain_db;
+        shown.active = properties.active;
+        shown.snap = properties.snap;
+        shown.enable_elevation = properties.enable_elevation;
+        const std::optional<oba::BedLabel> bed =
+            object.speaker ? bed_label_of(*object.speaker) : std::nullopt;
+        if (bed) {
+            shown.position = oba::bed_label_position(*bed);
+            shown.label = oba::describe(*bed);
+        } else {
+            shown.position = {.x = properties.position[0],
+                              .y = properties.position[1],
+                              .z = properties.position[2]};
+            shown.size = {.width = properties.width[0],
+                          .depth = properties.width[1],
+                          .height = properties.width[2]};
+        }
+        out.push_back(shown);
+    }
+}
 
 ac3::eac3::chanmap::Layout ac4_bed(std::span<const iclforge::ac4::Speaker> speakers) {
     using ac3::eac3::chanmap::Location;
@@ -392,6 +458,8 @@ void StreamDecoder::reset() {
     if (ac4_decoder_) {
         ac4_decoder_->reset();
     }
+    ac4_lag_.reset();
+    ac4_drop_ = 0;
     ac4_speakers_.clear();
     ac4_objects_.reset();
     // The next stream's presentation may code the screen pair or not.
@@ -450,7 +518,15 @@ void StreamDecoder::set_variants(std::span<const render::OutputLayout> layouts, 
         variant.decoder =
             std::make_unique<StreamDecoder>(layout, sample_rate_, settings_, substreams_);
         variant.decoder->set_crossover_hz(crossover_hz_);
+        variant.decoder->keep_ac4_delay(keep_ac4_delay_);
         variants_.push_back(std::move(variant));
+    }
+}
+
+void StreamDecoder::keep_ac4_delay(bool keep) {
+    keep_ac4_delay_ = keep;
+    for (Variant& variant : variants_) {
+        variant.decoder->keep_ac4_delay(keep);
     }
 }
 
@@ -708,7 +784,7 @@ std::size_t StreamDecoder::finish_unit(const BlockFn& deliver, const UnitFn& rep
     }
     if (ac4_decoder_) {
         // The last frame was reported when it decoded; what comes out now is
-        // the rest of it, held back short of a whole block.
+        // the rest of it, which the decoder's delay held back.
         const std::size_t before = delivered_;
         flush_ac4(deliver);
         frames += delivered_ - before;
@@ -833,18 +909,41 @@ std::expected<std::size_t, std::string> StreamDecoder::decode_ac4(std::span<cons
             "An AC-4 frame's channels (22.2's, or the screen pair of a 9.X.4 mode) are not all "
             "ones the layout renderer places."});
     }
-    place_ac4_frame(pcm, deliver);
+    if (!ac4_lag_) {
+        ac4_lag_ = keep_ac4_delay_ ? 0U : static_cast<std::size_t>(ac4_decoder_->latency_samples());
+        ac4_drop_ = *ac4_lag_;
+    }
+    place_ac4_frame(pcm, std::numeric_limits<std::size_t>::max(), deliver);
     report_ac4(pcm, unit.size(), reported);
     return delivered_;
 }
 
-void StreamDecoder::flush_ac4(const BlockFn& /*deliver*/) {
-    // decode_ac4() now reads whole frames through iclforge::ac4::Decoder::decode() and
-    // place_ac4_frame() delivers every one of a frame's samples before returning, so there is never
-    // anything left for iclforge::ac4::Decoder::decode_by_block()'s own internal buffering to hold
-    // - that mechanism is simply not exercised any more. Kept as a named no-op rather than removed
-    // so decode_ac4()'s and finish()'s call sites, and their comments on what "everything before
-    // this frame" means, do not have to special-case AC-4 for a distinction that no longer exists.
+void StreamDecoder::flush_ac4(const BlockFn& deliver) {
+    if (!ac4_lag_) {
+        return;  // nothing has decoded, or what it held is already out
+    }
+    // Every sample decoded comes out, less those of the delay that have not been dropped yet: an
+    // item shorter than the delay.
+    std::size_t owed = *ac4_lag_ - ac4_drop_;
+    while (owed > 0) {
+        const std::optional<iclforge::ac4::DecodedFrame> tail = ac4_decoder_->drain();
+        if (!tail || (tail->objects.empty() && !ac4_placeable(tail->speakers))) {
+            // No frame to go on from, or the frame that failed left channels no slot takes.
+            deliver_silence(owed, deliver);
+            break;
+        }
+        const std::size_t before = delivered_;
+        place_ac4_frame(*tail, owed, deliver);
+        const std::size_t placed = delivered_ - before;
+        if (placed == 0 && ac4_drop_ == 0) {
+            deliver_silence(owed, deliver);
+            break;
+        }
+        owed -= placed;
+    }
+    // The next frame decoded, if there is one, comes out behind the delay again.
+    ac4_lag_.reset();
+    ac4_drop_ = 0;
 }
 
 void StreamDecoder::deliver_silence(std::size_t frames, const BlockFn& deliver) {
@@ -861,7 +960,7 @@ void StreamDecoder::deliver_silence(std::size_t frames, const BlockFn& deliver) 
     }
 }
 
-void StreamDecoder::place_ac4_frame(const iclforge::ac4::DecodedFrame& pcm,
+void StreamDecoder::place_ac4_frame(const iclforge::ac4::DecodedFrame& pcm, std::size_t most,
                                     const BlockFn& deliver) {
     // A presentation with objects renders both its objects and any channels beside them together,
     // through the same layout renderer forge's own 'decode' plays AC-4 objects with
@@ -899,9 +998,13 @@ void StreamDecoder::place_ac4_frame(const iclforge::ac4::DecodedFrame& pcm,
 
     const std::size_t slots = layout_.slots();
     ac4_channel_spans_.resize(channels.size());
-    const std::size_t total =
+    const std::size_t made =
         std::min<std::size_t>(pcm.samples, channels.empty() ? 0 : channels[0].size());
-    for (std::size_t offset = 0; offset < total; offset += iclforge::ac4::kBlockSamples) {
+    // The decoder's delay, which comes out before the stream's first sample, is dropped.
+    const std::size_t first = std::min(ac4_drop_, made);
+    ac4_drop_ -= first;
+    const std::size_t total = first + std::min(most, made - first);
+    for (std::size_t offset = first; offset < total; offset += iclforge::ac4::kBlockSamples) {
         const std::size_t n = std::min<std::size_t>(iclforge::ac4::kBlockSamples, total - offset);
         for (std::size_t ch = 0; ch < channels.size(); ++ch) {
             ac4_channel_spans_[ch] = std::span<const float>(channels[ch]).subspan(offset, n);
@@ -964,12 +1067,17 @@ void StreamDecoder::report_ac4(const iclforge::ac4::DecodedFrame& info, std::siz
     out.karaoke = false;
     out.karaoke_reproduced = false;
     const iclforge::ac4::PresentationMetadata& metadata = ac4_decoder_->metadata();
+    // The last report's own storage, so that a stream of objects takes none a frame.
+    std::vector<oba::DisplayObject> objects =
+        out.ac4 ? std::move(out.ac4->objects) : std::vector<oba::DisplayObject>{};
+    ac4_display_objects(info, objects);
     out.ac4 = Ac4UnitReport{.presentation = info.presentation,
                             .presentation_id = info.presentation_id,
                             .dialnorm_dbfs = metadata.loudness.dialnorm_dbfs,
                             .drc_mode = metadata.drc ? metadata.drc->applied_mode : std::nullopt,
                             .samples = info.samples,
-                            .latency_samples = ac4_decoder_->latency_samples()};
+                            .latency_samples = ac4_decoder_->latency_samples(),
+                            .objects = std::move(objects)};
     out.sequence = ++sequence_;
     const double seconds = info.sample_rate_hz > 0 ? static_cast<double>(info.samples) /
                                                          static_cast<double>(info.sample_rate_hz)

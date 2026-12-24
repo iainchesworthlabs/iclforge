@@ -595,20 +595,29 @@ TEST_CASE("output decision: the fallback presentation is the output's stated wid
           "[hearth][output-decision][truehd]") {
     using iclforge::hearth::truehd_fallback_presentation;
     EndpointFacts sink = analogue("Sink", 8);
-    CHECK(truehd_fallback_presentation(sink) == Presentation::k8ch);
+    CHECK(truehd_fallback_presentation(sink.channels) == Presentation::k8ch);
     sink.channels = 16;
-    CHECK(truehd_fallback_presentation(sink) == Presentation::k8ch);
+    CHECK(truehd_fallback_presentation(sink.channels) == Presentation::k8ch);
     sink.channels = 7;
-    CHECK(truehd_fallback_presentation(sink) == Presentation::k6ch);
+    CHECK(truehd_fallback_presentation(sink.channels) == Presentation::k6ch);
     sink.channels = 6;
-    CHECK(truehd_fallback_presentation(sink) == Presentation::k6ch);
+    CHECK(truehd_fallback_presentation(sink.channels) == Presentation::k6ch);
     sink.channels = 5;
-    CHECK(truehd_fallback_presentation(sink) == Presentation::k2ch);
+    CHECK(truehd_fallback_presentation(sink.channels) == Presentation::k2ch);
     sink.channels = 2;
-    CHECK(truehd_fallback_presentation(sink) == Presentation::k2ch);
+    CHECK(truehd_fallback_presentation(sink.channels) == Presentation::k2ch);
     // An output that does not say gets the stream's stereo mix, not a guess at its width.
     sink.channels = 0;
-    CHECK(truehd_fallback_presentation(sink) == Presentation::k2ch);
+    CHECK(truehd_fallback_presentation(sink.channels) == Presentation::k2ch);
+    // The speaker layout answers for one that does not say, and holds one that does to the
+    // speakers there are; it never widens one that says it is narrow.
+    CHECK(truehd_fallback_presentation(0, 8) == Presentation::k8ch);
+    CHECK(truehd_fallback_presentation(0, 6) == Presentation::k6ch);
+    CHECK(truehd_fallback_presentation(0, 2) == Presentation::k2ch);
+    CHECK(truehd_fallback_presentation(8, 2) == Presentation::k2ch);
+    CHECK(truehd_fallback_presentation(8, 6) == Presentation::k6ch);
+    CHECK(truehd_fallback_presentation(8, 12) == Presentation::k8ch);
+    CHECK(truehd_fallback_presentation(2, 8) == Presentation::k2ch);
 
     // And the decode says which it is.
     const std::vector<EndpointFacts> speakers = {analogue("Speakers", 6, true)};
@@ -617,7 +626,9 @@ TEST_CASE("output decision: the fallback presentation is the output's stated wid
     const auto choice = choose_output(request);
     CHECK(choice.mode == OutputMode::kLocalPcm);
     CHECK(choice.presentation == Presentation::k6ch);
-    // The reason does not claim a presentation is decoded: nothing applies the choice yet.
+    CHECK(choice.endpoint_channels == 6);
+    // The reason does not say which presentation is decoded: the listener's own choice, which the
+    // decision is not told, replaces this one.
     CHECK_FALSE(mentions(choice.reason, "mix is the one decoded"));
 
     // An item that is not lossless has no presentation to choose.

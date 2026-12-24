@@ -568,6 +568,7 @@ TEST_CASE("decoder settings: AC-4's own controls round-trip through the map",
     settings.ac4.output_level_dbfs = -17.0;
     settings.ac4.drc = iclforge::ac4::DrcMode::kPortableSpeakers;
     settings.ac4.preferred_downmix = true;
+    settings.ac4.pro_logic_ii = true;
 
     const QVariantMap map = iclforge::hearth::ui::decoder_settings_to_map(settings);
     CHECK(map.value(QStringLiteral("ac4PresentationId")).toInt() == 7);
@@ -581,6 +582,7 @@ TEST_CASE("decoder settings: AC-4's own controls round-trip through the map",
     CHECK(map.value(QStringLiteral("ac4OutputLevelDbfs")).toDouble() == Catch::Approx(-17.0));
     CHECK(map.value(QStringLiteral("ac4Drc")).toString().toStdString() == "portableSpeakers");
     CHECK(map.value(QStringLiteral("ac4PreferredDownmix")).toBool());
+    CHECK(map.value(QStringLiteral("ac4ProLogicII")).toBool());
 
     const DecoderSettings round_tripped =
         iclforge::hearth::ui::decoder_settings_from_map(map, DecoderSettings{});
@@ -1516,13 +1518,16 @@ TEST_CASE("decoder settings: the TrueHD presentation and strictness round-trip, 
           "[hearth][hearth-controller][truehd]") {
     DecoderSettings settings;
     CHECK(iclforge::hearth::ui::decoder_settings_to_map(settings)
-              .value(QStringLiteral("truehdPresentation")).toString().toStdString() == "best");
+              .value(QStringLiteral("truehdPresentation")).toString().toStdString() == "automatic");
     CHECK_FALSE(iclforge::hearth::ui::decoder_settings_to_map(settings)
                     .value(QStringLiteral("truehdLenient")).toBool());
 
-    for (const auto presentation :
-         {iclforge::truehd::Presentation::k2ch, iclforge::truehd::Presentation::k6ch,
-          iclforge::truehd::Presentation::k8ch}) {
+    for (const std::optional<iclforge::truehd::Presentation> presentation :
+         {std::optional{iclforge::truehd::Presentation::kBest},
+          std::optional{iclforge::truehd::Presentation::k2ch},
+          std::optional{iclforge::truehd::Presentation::k6ch},
+          std::optional{iclforge::truehd::Presentation::k8ch},
+          std::optional<iclforge::truehd::Presentation>{}}) {
         settings.truehd.presentation = presentation;
         settings.truehd.lenient = true;
         const QVariantMap map = iclforge::hearth::ui::decoder_settings_to_map(settings);

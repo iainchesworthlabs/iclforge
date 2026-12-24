@@ -110,6 +110,7 @@ constexpr int kVisuallyImpaired = 0b010;
             ? ac4_downmix(serving.fold, ac4.preferred_downmix)
             : ac4.immersive_layout.value_or(iclforge::ac4::DownmixTarget::kAsCoded);
     config.output.mix_lfe = settings.mix_lfe.value_or(true);
+    config.output.pro_logic_ii = ac4.pro_logic_ii;
     config.output.dialogue_gain_db = ac4.dialogue_db;
     // Below -120 dB the decoder silences it, which is what "not mixed in" is.
     config.output.associated_gain_db = ac4.audio_description
@@ -139,8 +140,12 @@ constexpr int kVisuallyImpaired = 0b010;
 // Ac4Settings on one line, for describe().
 [[nodiscard]] std::string describe_truehd(const TruehdSettings& truehd) {
     std::string_view presentation = "the best presentation";
-    switch (truehd.presentation) {
-        case iclforge::truehd::Presentation::kBest: break;
+    switch (truehd.presentation.value_or(iclforge::truehd::Presentation::kBest)) {
+        case iclforge::truehd::Presentation::kBest:
+            if (!truehd.presentation) {
+                presentation = "the presentation the output takes";
+            }
+            break;
         case iclforge::truehd::Presentation::k2ch: presentation = "the 2 channel presentation"; break;
         case iclforge::truehd::Presentation::k6ch: presentation = "the 6 channel presentation"; break;
         case iclforge::truehd::Presentation::k8ch: presentation = "the 8 channel presentation"; break;
@@ -170,6 +175,9 @@ constexpr int kVisuallyImpaired = 0b010;
                         : std::string{"no audio description"});
     parts.emplace_back(ac4.preferred_downmix ? "the stream's preferred downmix"
                                              : "the stereo fold's downmix");
+    if (ac4.pro_logic_ii) {
+        parts.emplace_back("Lt/Rt in its Pro Logic II form");
+    }
     parts.push_back(
         ac4.immersive_layout
             ? fmt::format("immersive layout {}", iclforge::ac4::describe(*ac4.immersive_layout))
@@ -235,7 +243,8 @@ DecoderSetup decoder_setup(const DecoderSettings& settings, const render::Output
     config.concealment = settings.concealment;
     ac3::render::configure_decoder(setup.serving, config);
     setup.ac4 = ac4_setup(settings, setup.serving);
-    setup.truehd.presentation = settings.truehd.presentation;
+    setup.truehd.presentation =
+        settings.truehd.presentation.value_or(iclforge::truehd::Presentation::kBest);
     setup.truehd.strictness = settings.truehd.lenient ? iclforge::truehd::Strictness::kLenient
                                                       : iclforge::truehd::Strictness::kStrict;
     return setup;

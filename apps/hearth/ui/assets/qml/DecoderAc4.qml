@@ -493,6 +493,20 @@ ScrollView {
                         Item { Layout.preferredWidth: root.labelWidth }
                         AppCheckBox {
                             Layout.fillWidth: true
+                            enabled: root.settings.stereoFold === "ltrt"
+                            text: qsTr("Pro Logic II")
+                            note: qsTr("Folds Lt/Rt for a Pro Logic II decoder, which can then part the left "
+                                      + "surround from the right. Needs Lt/Rt above. AC-4 only.")
+                            checked: root.settings.ac4ProLogicII ?? false
+                            onToggled: function(on) { root.set("ac4ProLogicII", on); }
+                        }
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme.gap
+                        Item { Layout.preferredWidth: root.labelWidth }
+                        AppCheckBox {
+                            Layout.fillWidth: true
                             text: qsTr("Follow the stream's preferred downmix")
                             note: qsTr("Where the stream names one, in place of the choice above. Lt/Rt takes its "
                                       + "Pro Logic II form where the stream prefers that. AC-4 only.")

@@ -1291,9 +1291,11 @@ struct Decoder::Impl {
     }
 
     // The objects of one object audio member of the presentation, decoded,
-    // their metadata applied, into `frame`.
+    // their metadata applied, into `frame`. With `drain`, a frame of silence
+    // in place of the member's own content, and no metadata of the frame's.
     [[nodiscard]] ICLFORGE_AC4_NO_EXPORT detail::ParseResult decode_objects(
-        const CapturedAudio& member, const detail::FrameInputs& base, DecodedFrame& frame);
+        const CapturedAudio& member, const detail::FrameInputs& base, DecodedFrame& frame,
+        bool drain = false);
 
     // A change of source (Part 1 clause 4.3.3.2.2): what was read from the
     // stream goes, the mixing values and what metadata() holds with it, and
@@ -1367,6 +1369,20 @@ struct Decoder::Impl {
     // have; the error where there is no concealment source.
     [[nodiscard]] ICLFORGE_AC4_NO_EXPORT std::expected<bool, DecodeError> conceal_or(
         DecodeError error, DecodedFrame& frame);
+
+    // What a frame that is not the stream's says of itself and is decoded with: the last frame's
+    // rate and presentation, and the phase the frame would have.
+    [[nodiscard]] ICLFORGE_AC4_NO_EXPORT detail::FrameInputs stand_in(DecodedFrame& frame);
+
+    // The channels of a frame made by `policy` from the last frame of `source` and of the
+    // substreams mixed into it; false where one cannot be made.
+    [[nodiscard]] ICLFORGE_AC4_NO_EXPORT bool make_channels(detail::SubstreamPcm& source,
+                                                            ConcealmentPolicy policy,
+                                                            detail::FrameInputs inputs,
+                                                            DecodedFrame& frame);
+
+    // Decoder::drain() into `frame`.
+    [[nodiscard]] ICLFORGE_AC4_NO_EXPORT bool drain_into(DecodedFrame& frame);
 
     // Reads every substream of the frame, keeping the content of the
     // presentation decode() selects in frame_capture, and updates what
@@ -1463,42 +1479,8 @@ std::expected<bool, DecodeError> Decoder::Impl::conceal_or(DecodeError error, De
     if (source == nullptr) {
         return std::unexpected(error);
     }
-    frame.concealed.reset();
-    frame.sample_rate_hz = last_rate;
-    frame.sequence_counter = previous_sequence_counter.value_or(0);
-    frame.presentation = last_presentation;
-    frame.presentation_id = last_presentation_id;
-    detail::FrameInputs inputs{.sequence_counter = frame.sequence_counter,
-                               .converter_phase = converter_phase.value_or(0),
-                               .new_source = false,
-                               .output = config.output,
-                               .drc = {},
-                               .de = {},
-                               .downmix = {},
-                               .decoding = config.decoding,
-                               .executor = config.executor};
-    // The presentation's other substreams are concealed the same way, as far
-    // as the QMF domain, and mixed in as the last good frame mixed them.
-    detail::FrameInputs member_inputs = inputs;
-    member_inputs.qmf_only = true;
-    sources.clear();
-    std::optional<detail::MixSource> dialogue;
-    for (const LastMember& member : last_members) {
-        const auto it = pcm.find(member.key);
-        if (it == pcm.end() || !it->second.can_conceal() ||
-            !it->second.conceal(config.concealment, member_inputs, scratch_channels, scratch_speakers)) {
-            continue;
-        }
-        const detail::MixSource out = it->second.qmf_output(member.key);
-        if (member.role == Role::kDialogueEnhancement) {
-            dialogue = dialogue.value_or(out);
-        } else {
-            sources.push_back(out);
-        }
-    }
-    inputs.sources = sources;
-    inputs.dialogue = dialogue;
-    if (!source->conceal(config.concealment, inputs, frame.channels, frame.speakers)) {
+    const detail::FrameInputs inputs = stand_in(frame);
+    if (!make_channels(*source, config.concealment, inputs, frame)) {
         return std::unexpected(error);
     }
     frame.samples = frame.channels.empty() ? 0 : frame.channels.front().size();
@@ -1510,6 +1492,94 @@ std::expected<bool, DecodeError> Decoder::Impl::conceal_or(DecodeError error, De
                                                 ? ConcealmentAction::kRepeatFade
                                                 : ConcealmentAction::kMute};
     return true;
+}
+
+detail::FrameInputs Decoder::Impl::stand_in(DecodedFrame& frame) {
+    frame.concealed.reset();
+    frame.sample_rate_hz = last_rate;
+    frame.sequence_counter = previous_sequence_counter.value_or(0);
+    frame.presentation = last_presentation;
+    frame.presentation_id = last_presentation_id;
+    return detail::FrameInputs{.sequence_counter = frame.sequence_counter,
+                               .converter_phase = converter_phase.value_or(0),
+                               .new_source = false,
+                               .output = config.output,
+                               .drc = {},
+                               .de = {},
+                               .downmix = {},
+                               .decoding = config.decoding,
+                               .executor = config.executor};
+}
+
+bool Decoder::Impl::make_channels(detail::SubstreamPcm& source, ConcealmentPolicy policy,
+                                  detail::FrameInputs inputs, DecodedFrame& frame) {
+    // The presentation's other substreams are concealed the same way, as far
+    // as the QMF domain, and mixed in as the last good frame mixed them.
+    detail::FrameInputs member_inputs = inputs;
+    member_inputs.qmf_only = true;
+    sources.clear();
+    std::optional<detail::MixSource> dialogue;
+    for (const LastMember& member : last_members) {
+        const auto it = pcm.find(member.key);
+        if (it == pcm.end() || !it->second.can_conceal() ||
+            !it->second.conceal(policy, member_inputs, scratch_channels, scratch_speakers)) {
+            continue;
+        }
+        const detail::MixSource out = it->second.qmf_output(member.key);
+        if (member.role == Role::kDialogueEnhancement) {
+            dialogue = dialogue.value_or(out);
+        } else {
+            sources.push_back(out);
+        }
+    }
+    inputs.sources = sources;
+    inputs.dialogue = dialogue;
+    return source.conceal(policy, inputs, frame.channels, frame.speakers).has_value();
+}
+
+bool Decoder::Impl::drain_into(DecodedFrame& frame) {
+    if (!last_key && last_objects.empty()) {
+        return false;
+    }
+    refusal = {};
+    // Part 2 clause 5.11: the phase of the frame after the last, so that the converter's grid
+    // goes on.
+    if (converter_phase) {
+        converter_phase = (*converter_phase + 1) % 5;
+    }
+    detail::FrameInputs inputs = stand_in(frame);
+    // The object substreams first, as decode_into() takes them: an intermediate spatial format's
+    // are rendered into the channels.
+    frame.object_common.reset();
+    isf_used = 0;
+    objects_used = 0;
+    object_samples = 0;
+    for (const CapturedAudio& member : frame_capture.audio) {
+        if (std::ranges::find(last_objects, member.state_key) == last_objects.end()) {
+            continue;
+        }
+        if (!decode_objects(member, inputs, frame, /*drain=*/true)) {
+            return false;
+        }
+    }
+    frame.objects.resize(objects_used);
+    if (last_key) {
+        const auto source = pcm.find(*last_key);
+        if (source == pcm.end() || !source->second.can_conceal() ||
+            !make_channels(source->second, ConcealmentPolicy::kMute, inputs, frame)) {
+            return false;
+        }
+    } else {
+        frame.channels.clear();
+        frame.speakers.clear();
+    }
+    if (!render_isf(frame)) {
+        return false;
+    }
+    frame.samples = last_key ? (frame.channels.empty() ? 0 : frame.channels.front().size())
+                             : object_samples;
+    output_samples += static_cast<std::int64_t>(frame.samples);
+    return frame.samples > 0;
 }
 
 std::size_t Decoder::Impl::queue(const DecodedFrame& frame, const BlockSink& sink) {
@@ -1601,7 +1671,7 @@ std::size_t Decoder::Impl::drain(const BlockSink& sink) {
 
 detail::ParseResult Decoder::Impl::decode_objects(const CapturedAudio& member,
                                                   const detail::FrameInputs& base,
-                                                  DecodedFrame& frame) {
+                                                  DecodedFrame& frame, bool drain) {
     // The objects' PCM: the substream's element, then A-JOC in full
     // decoding, with the output level gain alone (SubstreamPcm).
     detail::FrameInputs inputs = base;
@@ -1613,8 +1683,9 @@ detail::ParseResult Decoder::Impl::decode_objects(const CapturedAudio& member,
     inputs.qmf_only = false;
     inputs.objects = true;
     detail::SubstreamPcm& substream = pcm[member.state_key];
-    if (auto ok =
-            substream.decode(member.context, member.content, inputs, object_pcm, scratch_speakers);
+    if (auto ok = drain ? substream.conceal(ConcealmentPolicy::kMute, inputs, object_pcm, scratch_speakers)
+                        : substream.decode(member.context, member.content, inputs, object_pcm,
+                                           scratch_speakers);
         !ok) {
         return ok;
     }
@@ -1718,7 +1789,7 @@ detail::ParseResult Decoder::Impl::decode_objects(const CapturedAudio& member,
     const std::int64_t start = output_samples;
     const auto origin = start + static_cast<std::int64_t>(substream.output_delay_samples());
     const int n = static_cast<int>(essences.size());
-    if (dyn != nullptr && timing && dyn->n_blocks > 0 && offset + n <= dyn->n_objs) {
+    if (!drain && dyn != nullptr && timing && dyn->n_blocks > 0 && offset + n <= dyn->n_objs) {
         for (int b = 0; b < dyn->n_blocks; ++b) {
             const detail::BlockTiming when = detail::block_timing(*timing, b);
             std::optional<double> previous_gain;
@@ -1879,6 +1950,14 @@ void Decoder::set_presentation(const PresentationChoice& choice) {
 
 std::span<const PresentationInfo> Decoder::presentations() const {
     return impl_->infos;
+}
+
+std::optional<DecodedFrame> Decoder::drain() {
+    DecodedFrame frame;
+    if (!impl_->drain_into(frame)) {
+        return std::nullopt;
+    }
+    return frame;
 }
 
 const PresentationMetadata& Decoder::metadata() const {

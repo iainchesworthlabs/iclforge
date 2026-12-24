@@ -68,6 +68,9 @@ struct Ac4Settings {
     // A stereo fold by the stream's preferred_dmx_method (Table 150), Lo/Ro
     // where it names none, rather than by DecoderSettings::stereo_fold.
     bool preferred_downmix = false;
+    // An Lt/Rt fold in its Pro Logic II form (Table 218) whatever the stream prefers. Only read
+    // where the fold is Lt/Rt.
+    bool pro_logic_ii = false;
     // The immersive element's own output layout (ETSI TS 103 190-2 clause
     // 5.10.2), independent of the stereo fold above and only reached when the
     // output layout does not itself fold to stereo or mono (decoder_setup()'s
@@ -88,9 +91,11 @@ struct Ac4Settings {
 // entry 10), so there is no control for either, and the Decoder tab says so.
 struct TruehdSettings {
     // Which substreams a decode reads: the highest of the three that carry the 2, 6 and 8 channel
-    // beds (kBest), or one of them. The layout renderer places the channels that result on the
-    // output layout, panning a coded channel the layout has no speaker for.
-    iclforge::truehd::Presentation presentation = iclforge::truehd::Presentation::kBest;
+    // beds (kBest), or one of them. Unset is automatic: the presentation the output decision
+    // states for a decode to a local output (OutputChoice::presentation), and the highest where it
+    // states none, which is a network group's decode. The layout renderer places the channels that
+    // result on the output layout, panning a coded channel the layout has no speaker for.
+    std::optional<iclforge::truehd::Presentation> presentation = std::nullopt;
     // What a failed check does (iclforge::truehd::Strictness): strict drops the unit and the
     // substream plays silence until its next restart header; lenient counts the failure and
     // decodes what reads, which can be wrong for the rest of the restart interval.

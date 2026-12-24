@@ -67,9 +67,10 @@
 // before the unit wanted, and everything before that unit is decoded and
 // dropped; what comes out from there is an unbroken decode's, but for the
 // dynamic range control's gain smoothing, whose state takes longer than any
-// pre-roll to settle where the stream compresses hard. A stream played from
-// its start gets no pre-roll: its first frames play as the decoder puts them
-// out, its latency included, as `forge decode` writes them. A frame waiting
+// pre-roll to settle where the stream compresses hard. The latency is not
+// heard: StreamDecoder drops it at the start and brings out what it held back
+// at the end, so a unit's sound comes out at the unit's own place (`forge
+// decode`, which writes what the decoder puts out, leaves it in). A frame waiting
 // for an I-frame puts out nothing, and plays as silence of its length.
 //
 // TrueHD and MLP: 1,200 units a second, so

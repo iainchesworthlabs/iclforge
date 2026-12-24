@@ -83,10 +83,14 @@
 // what it has read. A frame waiting for an I-frame puts out nothing and is
 // delivered as silence of the unit's length, the samples the caller says it
 // codes; a frame that fails, under no concealment policy, first releases what
-// the decoder holds (always nothing now - decode()'s own frame is delivered
-// whole before decode_ac4() returns - kept as a call for the reason
-// flush_ac4()'s own comment gives), so the caller's count of what came out
-// stays true. The unit report says what the frame was: its presentation, its
+// the decoder holds, so the caller's count of what came out stays true.
+// The decoder's output runs latency_samples() behind the stream (1,313 samples
+// at frame_rate_index 13). That delay is dropped at the start and brought out
+// at the end, so a unit's sound is delivered at the unit's own place and an
+// item is as long as its units, and one item follows another with nothing
+// between them; until then the end of a unit is held back, as E-AC-3's §3.7
+// holds one. keep_ac4_delay() leaves the delay in, for a network group whose
+// sinks decode the bitstream themselves and leave it in. The unit report says what the frame was: its presentation, its
 // speakers as an acmod, its dialnorm and DRC mode and the decoder's latency.
 
 // TrueHD and MLP: a unit is one access unit, which
@@ -154,7 +158,18 @@ struct Ac4UnitReport {
     // The frame's samples at the output rate, and the decoder's delay.
     std::size_t samples = 0;
     int latency_samples = 0;
+    // The presentation's objects as a view draws them (ac4_display_objects()); empty for one of
+    // channels alone.
+    std::vector<oba::DisplayObject> objects{};
 };
+
+// The objects of a decoded AC-4 frame as E-AC-3's are drawn (oba::describe_objects()), into `out`:
+// a bed object under its loudspeaker's name and at that speaker's nominal place, a dynamic object
+// with no name where the frame's metadata puts it. TS 103 190-2
+// Annex F.2's room is TS 103 420's, so no position is converted. The LFE is left out, as it is
+// there: it has no place to draw.
+void ac4_display_objects(const iclforge::ac4::DecodedFrame& frame,
+                         std::vector<oba::DisplayObject>& out);
 
 // What a TrueHD or MLP decoder has counted (iclforge::truehd::DecoderCounters, the parts a
 // listener is told).
@@ -349,6 +364,13 @@ public:
     // across reset() (a seek), which would otherwise hand the corner back to
     // a fresh LayoutRenderer's own kDefaultCrossoverHz.
     bool set_crossover_hz(double hz);
+
+    // Whether an AC-4 decoder's delay stays in what is delivered, as its first 27 ms or so
+    // (latency_samples()), instead of being dropped there and brought out at the end. For the PCM
+    // a network group is sent beside a bitstream its other sinks decode themselves, which leave
+    // the delay in: it keeps the two in step. Takes effect at the next reset() or first unit, and
+    // is kept across reset().
+    void keep_ac4_delay(bool keep);
     [[nodiscard]] double crossover_hz() const { return renderer_.crossover_hz(); }
 
     // How many samples the renderer holds the bed's LFE back for while it
@@ -404,8 +426,10 @@ private:
     // object substream is frame_rate_index 13 only (2 048 samples, an exact multiple of 256), so
     // every frame this delivers ends on a whole block; a frame at another rate (no encoder here
     // writes one with objects) ends in a short final block instead of carrying the remainder into
-    // the next frame, unlike decode_by_block()'s own internal buffering - see the engine's PR notes.
-    void place_ac4_frame(const iclforge::ac4::DecodedFrame& pcm, const BlockFn& deliver);
+    // the next frame, unlike decode_by_block()'s own internal buffering. What is still to be
+    // dropped of the decoder's delay (ac4_drop_) is, and `most` samples are delivered after it.
+    void place_ac4_frame(const iclforge::ac4::DecodedFrame& pcm, std::size_t most,
+                         const BlockFn& deliver);
     // Hands `frames` of silence on every slot to `deliver`, a block at a time.
     void deliver_silence(std::size_t frames, const BlockFn& deliver);
     // ac4_config_'s output processing, with a 9.X.4 source that was asked for as coded folded to
@@ -415,8 +439,9 @@ private:
     // Reads `raw`'s table of contents for the presentation ac4_config_ selects and whether it codes
     // the screen pair. False, with the answer left unknown, where no presentation reads from it.
     [[nodiscard]] bool probe_ac4_source(std::span<const std::byte> raw);
-    // What decode_by_block() would still hold back - always nothing now that decode_ac4() reads
-    // whole frames through decode() instead, kept so finish()'s call site needs no special case.
+    // Delivers what the decoder's delay holds back of the units decoded so far
+    // (iclforge::ac4::Decoder::drain()), so that they have all come out, sample for sample. The
+    // next unit's output is taken to start behind the delay again.
     void flush_ac4(const BlockFn& deliver);
     void report_ac4(const iclforge::ac4::DecodedFrame& pcm, std::size_t unit_bytes,
                     const UnitFn& reported);
@@ -466,6 +491,11 @@ private:
     iclforge::ac4::DecoderConfig ac4_config_{};
     std::optional<iclforge::ac4::Decoder> ac4_decoder_;
     std::vector<iclforge::ac4::Speaker> ac4_speakers_;
+    // The delay dropped from the front of the decoder's output, set by the first frame after a
+    // reset or a flush, and what is left of it to drop.
+    std::optional<std::size_t> ac4_lag_;
+    std::size_t ac4_drop_ = 0;
+    bool keep_ac4_delay_ = false;
     // The presentation the decoder plays codes 9.X.4's screen pair, as the first unit that read
     // since a reset, a construction or a change of settings said; ac4_source_known_ is whether one
     // has said. With the output asked for as coded, ac4_output() then asks the decoder for 7.X.4.

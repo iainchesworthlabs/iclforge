@@ -39,7 +39,7 @@ Status:
 | 12 | Play | Queue list reflects the queue, with probed facts per row | logic | UI | Playback::test_addFilesDialog... |
 | 13 | Play | Click a queue row to play it | logic | UI | Playback::test_clickingAQueueRowPlaysThatItem |
 | 14 | Play | Unplayable item: "not playable" pill + reason, skipped | none | UI | Playback::test_droppedFilesAreQueuedAndAnUnplayableOneIsSkipped |
-| 15 | Play | Remove from queue (`removeAt`) | logic | logic | PlayQueue::test_removeAtShrinksTheQueue. **The page has no control for it**, so it cannot be driven from the UI |
+| 15 | Play | Remove an item from the queue, by the row's own control | logic | UI | PlayQueue::test_rowRemoveControlTakesTheItemOut |
 | 16 | Play | Now playing card (title, "next: ..." hint) | none | UI | Playback::test_playButtonPlaysIntoTheDeviceAndTheMonitorFollows |
 | 17 | Play | Levels meters at play time | none | UI | Playback::test_playButton... (one meter per slot, off the floor) |
 | 18 | Play | Loudness card | none | UI | Playback::test_playButton... (momentary LUFS present while playing) |

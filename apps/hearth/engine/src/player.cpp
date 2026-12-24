@@ -281,6 +281,11 @@ OutputChoice Player::decide(const Session& session) const {
         facts.stream = std::nullopt;
     }
     OutputChoice choice = choose_(facts, held_output());
+    if (choice.presentation) {
+        // Asked again with the speakers the decode is rendered to, which the chooser is not told.
+        choice.presentation =
+            truehd_fallback_presentation(choice.endpoint_channels, layout_.slots());
+    }
     if (other_programme && choice.mode == OutputMode::kLocalPcm) {
         choice.reason += session.ac4()
                              ? std::string{" A presentation is chosen that a sink would not choose "
@@ -823,7 +828,7 @@ void Player::set_decoder_settings(const DecoderSettings& settings) {
         // reach.
         return;
     }
-    if (!transcoder_ && decoder_->apply(settings_)) {
+    if (!transcoder_ && decoder_->apply(decoding_settings())) {
         // AC-4's decoder takes them from its next frame, keeping what it has
         // read. A group whose sinks decode the bitstream themselves starts
         // again where the listener now wants a presentation they would not
@@ -847,17 +852,26 @@ void Player::set_decoder_settings(const DecoderSettings& settings) {
     build_decoder(decoder_rate_, transcoder_.has_value());
 }
 
+DecoderSettings Player::decoding_settings() const {
+    DecoderSettings settings = settings_;
+    if (!settings.truehd.presentation) {
+        settings.truehd.presentation = choice_.presentation;
+    }
+    return settings;
+}
+
 void Player::build_decoder(std::uint32_t rate, bool transcode) {
     if (transcode) {
         decoder_.emplace(transcode_layout(), rate, transcode_settings(settings_),
                          Substreams::kIndependent);
     } else {
-        decoder_.emplace(layout_, rate, settings_);
+        decoder_.emplace(layout_, rate, decoding_settings());
         // Not for a transcode: its output goes to Ac3Transcoder, not to
         // speakers, so the crossover, the trim/delay and the identify tone a
         // room's setup asks for do not apply to it - see take_block()'s own
         // guard.
         decoder_->set_crossover_hz(crossover_hz_);
+        decoder_->keep_ac4_delay(keep_ac4_delay_);
         reconfigure_trim_delay(rate);
         reconfigure_identify(rate);
     }
@@ -1068,7 +1082,7 @@ bool Player::decoder_fits(std::uint32_t rate, bool transcode) const {
     return transcode ? decoder_->substreams() == Substreams::kIndependent &&
                            decoder_->settings() == transcode_settings(settings_)
                      : decoder_->substreams() == Substreams::kAll &&
-                           decoder_->settings() == settings_;
+                           decoder_->settings() == decoding_settings();
 }
 
 void Player::after_edit() {
@@ -1649,10 +1663,15 @@ Player::OpenFailure Player::open_chosen(std::size_t item, PumpReport* report) {
 
     const bool transcode = choice_.mode == OutputMode::kBitstreamAsAc3;
     const bool bitstream = choice_.mode == OutputMode::kBitstream || transcode;
+    // A group's sinks that decode an AC-4 bitstream themselves leave their decoder's delay in, so
+    // the PCM beside it keeps it too.
+    keep_ac4_delay_ = choice_.mode == OutputMode::kNetworkGroup && session_->ac4() &&
+                      sent_stream(*session_).has_value();
     if (!decoder_fits(rate, transcode)) {
         build_decoder(rate, transcode);
     } else {
         decoder_->reset();
+        decoder_->keep_ac4_delay(keep_ac4_delay_);
     }
     // What the link carries: the item's own stream, or the transcode's AC-3.
     const std::optional<audio::BitstreamFormat> link =
@@ -2313,11 +2332,13 @@ void Player::item_ended(PumpReport& report, bool heard) {
                 item_ended(report, heard);
                 return;
             }
-            if (!decoder_fits(rate, transcode)) {
-                build_decoder(rate, transcode);
-            }
+            // Before the decoder is asked whether it fits: the choice carries the TrueHD
+            // presentation it is built with (decoding_settings()).
             if (next_choice) {
                 choice_ = *next_choice;
+            }
+            if (!decoder_fits(rate, transcode)) {
+                build_decoder(rate, transcode);
             }
             if (mode_ == OutputMode::kBitstream) {
                 session_->play_whole_units();

@@ -581,6 +581,9 @@ private:
     // Takes the report of the unit whose last `frames` frames were just
     // taken.
     void take_report(const UnitReport& report, std::size_t frames);
+    // The settings a decode here is built with: the listener's, with the TrueHD presentation the
+    // output decision states where the listener has left it automatic.
+    [[nodiscard]] DecoderSettings decoding_settings() const;
     // Builds the decoder for `rate` from the current settings, or a
     // transcode's from its own.
     void build_decoder(std::uint32_t rate, bool transcode);
@@ -716,6 +719,8 @@ private:
     std::array<double, render::OutputLayout::kMaxSlots> trim_db_{};
     std::array<double, render::OutputLayout::kMaxSlots> delay_ms_{};
     double crossover_hz_ = render::LayoutRenderer::kDefaultCrossoverHz;
+    // StreamDecoder::keep_ac4_delay() for the output open: set as it opens.
+    bool keep_ac4_delay_ = false;
     render::TrimDelay trim_delay_;
     std::vector<float> trim_delay_storage_;
     // The rate trim_delay_ is configured for, kept apart from decoder_rate_:
