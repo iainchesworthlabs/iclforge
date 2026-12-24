@@ -16,6 +16,7 @@ iclforge_add_library(objects
         src/emdf.cpp
         src/motion.cpp
         src/oamd.cpp
+        src/reduce.cpp
         src/scene.cpp
         src/scene_json.cpp
         src/scene_osc.cpp

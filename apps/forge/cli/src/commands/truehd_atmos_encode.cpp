@@ -42,6 +42,7 @@
 #include "truehd_objects.hpp"
 #include "truehd_rate.hpp"
 #include "truehd_signing.hpp"
+#include "object_reduction.hpp"
 #include "truehd_render.hpp"
 
 namespace forge_cli::commands {
@@ -52,6 +53,8 @@ namespace th = iclforge::truehd;
 namespace oba = iclforge::objects::oba;
 
 constexpr std::size_t kBedChannels = 8;
+// The channels of the object presentation (substream 3), its LFE included.
+constexpr std::size_t kObjectChannels = 16;
 // The cadence of the object audio metadata: one frame of E-AC-3's length, as the owner's discs have
 // it (libs/truehd/ERRATA.md question 62), where TH spec §15.5.3 says one a 40 sample access unit.
 // Where a frame goes in the access units is libs/truehd/layout.hpp's.
@@ -247,6 +250,8 @@ int run_truehd_atmos(std::string_view objects_path, std::string_view out_path,
         iclforge::ac3::io::WavData wav;
         wav.sample_rate = source->sample_rate;
         std::vector<float> lfe_mix;
+        std::vector<std::span<const float>> object_pcm;
+        std::vector<bool> object_is_bed;
         for (std::size_t i = 0; i < source->channel_count(); ++i) {
             if (source->is_lfe[i]) {  // several LFE channels are summed into the one
                 lfe_mix.resize(std::max(lfe_mix.size(), source->pcm[i].size()), 0.0F);
@@ -261,9 +266,22 @@ int run_truehd_atmos(std::string_view objects_path, std::string_view out_path,
         }
         for (std::size_t i = 0; i < source->channel_count(); ++i) {
             if (!source->is_lfe[i]) {
-                wav.channels.emplace_back(source->pcm[i].begin(), source->pcm[i].end());
+                object_pcm.push_back(source->pcm[i]);
+                object_is_bed.push_back(source->is_bed[i]);
                 adm_paths.push_back(source->paths[i]);
             }
+        }
+        // Substream 3 has 16 channels, the LFE among them.
+        std::vector<std::vector<float>> mixed;
+        if (!reduce_to_fit(objects_path,
+                           {.max_objects = adm_lfe ? kObjectChannels - 1 : kObjectChannels,
+                            .sample_rate = source->sample_rate,
+                            .block_samples = static_cast<std::size_t>(kFrameSamples)},
+                           object_is_bed, adm_paths, object_pcm, mixed)) {
+            return kExitInput;
+        }
+        for (const auto channel : object_pcm) {
+            wav.channels.emplace_back(channel.begin(), channel.end());
         }
         objects_wav_data = std::move(wav);
     } else {
@@ -284,7 +302,7 @@ int run_truehd_atmos(std::string_view objects_path, std::string_view out_path,
     }
     const bool lfe = adm_paths.empty() ? meta.thd_objects_lfe : adm_lfe;
     const std::size_t dynamic = channels - (lfe ? 1U : 0U);
-    if (channels < 2 || channels > 16 || dynamic < 1) {
+    if (channels < 2 || channels > kObjectChannels || dynamic < 1) {
         fmt::println(stderr,
                      "error: {}: {} channels; the object channels of substream 3 are 2 to 16, the "
                      "first the LFE unless truehd-objects-lfe=off",

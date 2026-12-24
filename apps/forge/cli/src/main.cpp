@@ -279,7 +279,8 @@ constexpr std::array<Command, 50> kCommands{{
      "E-AC-3 (default) or, with codec=ac4, to an AC-4 A-JOC or direct-coded object substream "
      "(coding=ajoc, the default, or coding=direct); every bed/object channel the resolved "
      "audioProgramme names becomes a dynamic object, driven by the file's own authored automation "
-     "- no scene file needed. Only in builds with -DICLFORGE_BUILD_ADM=ON",
+     "- no scene file needed. A master with more of them than the stream carries has the nearest "
+     "ones mixed together. Only in builds with -DICLFORGE_BUILD_ADM=ON",
      topic::kAtmos | topic::kMeta | topic::kObjects,
      Needs::kAdm,
      [](const Args& x) {
@@ -291,6 +292,7 @@ constexpr std::array<Command, 50> kCommands{{
      "E-AC-3 (default) or, with codec=ac4, to an AC-4 A-JOC or direct-coded object substream "
      "(coding=ajoc, the default, or coding=direct); every Bed channel/Object the file names "
      "becomes a dynamic object, driven by the file's own authored panning - no scene file needed. "
+     "A master with more of them than the stream carries has the nearest ones mixed together. "
      "Only in builds with -DICLFORGE_BUILD_ADM=ON",
      topic::kAtmos | topic::kMeta | topic::kObjects,
      Needs::kAdm,
@@ -416,7 +418,8 @@ constexpr std::array<Command, 50> kCommands{{
      "2 to 16 channels of 24 bit PCM at 48, 96 or 192 kHz (the two higher rates are provisional: "
      "no Dolby tool has been shown to read the object metadata there, the bed is 7.1 at all "
      "three, and the metadata frame stays 1536 samples), or an ADM master (BW64; needs -DICLFORGE_BUILD_ADM=ON, "
-     "its LFE first and then its beds and objects, on the paths it gives them), as the object channels "
+     "its LFE first and then its beds and objects, on the paths it gives them, the nearest ones "
+     "mixed together when there are more than fit), as the object channels "
      "of a TrueHD Atmos stream: "
      "substream 3 (restart sync 0x31EC), the first channel the LFE (truehd-objects-lfe=off: all "
      "objects), beside a 7.1 bed in substreams 0 to 2 (truehd-bed=<7.1 WAV>, or the objects "

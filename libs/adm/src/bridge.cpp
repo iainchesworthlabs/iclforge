@@ -29,7 +29,8 @@ std::string_view describe(BridgeError error) {
             return "audioTrackUIDRef count does not match the resolved channel count";
         case BridgeError::kNoAudioForTrack: return "a resolved chna track has no PCM audio";
         case BridgeError::kEmptyBlockSequence: return "an audioChannelFormat has no audioBlockFormat";
-        case BridgeError::kTooManyChannels: return "more channels than AtmosEncoder supports";
+        case BridgeError::kTooManyChannels:
+            return "more bed channels and objects than one stream carries";
         case BridgeError::kEmptyInput: return "write() input had no channels, or a dynamic object had no updates";
         case BridgeError::kEmptyIabStream: return "build_iab() input had no frames";
         case BridgeError::kUnsupportedIabChannel:
@@ -367,23 +368,11 @@ std::expected<std::vector<const iclforge::adm::AudioObject*>, BridgeError> colle
     return objects;
 }
 
-// TS 103 420 §8.3.2.2 caps complexity_index_type_a (== object_count(program), see ac3/oba/
-// oamd.hpp) at 16 total, with AtmosEncoder's own implicit LFE bookkeeping (see atmos.cpp's
-// AtmosEncoder::AtmosEncoder: `Program{.dynamic_only = true, .lfe = true, ...}`) always taking
-// one of those 16 regardless of what this bridge produces - the same cap and the same reasoning
-// apps/forge/cli/src/main.cpp's run_atmos_encode/run_atmos_path already apply to the `objects`
-// constructor parameter, reused here rather than re-derived.
-//
-// What the 15 counts is the channels that become an AtmosEncoder object: every one but the LFE bed
-// channels, which are that implicit LFE rather than objects of their own (BridgeResult::is_lfe, and
-// AtmosEncoder::encode_frame's `lfe` span). A 9.1.6 bed is fifteen speaker feeds and an LFE, which
-// fits exactly; counting the LFE against the 15 as well refused it.
-constexpr std::size_t kMaxChannels = 15;
-
 }  // namespace
 
 std::expected<BridgeResult, BridgeError> build(const iclforge::adm::AdmDocument& document,
-                                                std::string_view programme_id) {
+                                               std::string_view programme_id,
+                                               std::size_t max_objects) {
     const auto& model = document.model;
     if (model.programmes.empty()) {
         return std::unexpected(BridgeError::kNoProgramme);
@@ -449,7 +438,9 @@ std::expected<BridgeResult, BridgeError> build(const iclforge::adm::AdmDocument&
         }
     }
 
-    if (out.object_slot_count() > kMaxChannels) {
+    // Counted as BridgeResult::object_slot_count() does: a 9.1.6 bed is fifteen speaker feeds and
+    // an LFE, which fits the default of fifteen exactly.
+    if (out.object_slot_count() > std::min(max_objects, kMasterObjectSlots)) {
         return std::unexpected(BridgeError::kTooManyChannels);
     }
     return out;

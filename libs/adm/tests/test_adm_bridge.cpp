@@ -671,6 +671,19 @@ TEST_CASE("build() still refuses a sixteenth object beside the LFE", "[adm][brid
     CHECK(result.error() == iclforge::adm::BridgeError::kTooManyChannels);
 }
 
+TEST_CASE("build() takes a larger master when the caller asks for one", "[adm][bridge]") {
+    // For a caller that reduces it (iclforge/objects/reduce.hpp) or whose encoder carries more.
+    const auto result = iclforge::adm::build(document_of(24, 1), {}, 24);
+    REQUIRE(result.has_value());
+    CHECK(result->object_slot_count() == 24);
+    CHECK(result->lfe_count() == 1);
+    CHECK(iclforge::adm::build(document_of(25, 1), {}, 24).error() ==
+          iclforge::adm::BridgeError::kTooManyChannels);
+    // However much is asked for, a file names no more than a master holds.
+    CHECK(iclforge::adm::build(document_of(129, 0), {}, 1000).error() ==
+          iclforge::adm::BridgeError::kTooManyChannels);
+}
+
 TEST_CASE("build() takes a dual-LFE bed's second LFE as the same implicit LFE, not an object",
           "[adm][bridge]") {
     // LFE and LFE2: both are marked, neither takes an object slot. There is one LFE in the stream, so

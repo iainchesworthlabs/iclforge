@@ -72,6 +72,8 @@ struct AdmAtmosSource {
 // and BridgeError's own describe() - so main.cpp never needs either error enum's type, only text to
 // print. Empty `programme_id` means "the file's own default (lowest-ID) audioProgramme", the same
 // default iclforge::adm::build itself documents.
+// The source may have up to iclforge::adm::kMasterObjectSlots channels besides the LFE; the caller
+// brings that down to what its encoder carries (commands/object_reduction.hpp).
 [[nodiscard]] std::expected<AdmAtmosSource, std::string> load_adm_atmos_source(
     std::string_view path, std::string_view programme_id);
 

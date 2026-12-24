@@ -367,6 +367,24 @@ above (`x_adm = 2·x_room - 1`, `y_adm = 1 - 2·y_room`, `z_adm = z_room`) — t
 emits cartesian ADM, matching the Dolby Atmos Master ADM Profile's own shape, so there is no
 matching polar inverse.
 
+## Masters with more objects than a stream
+
+A master can name 128 bed channels and objects. E-AC-3 Atmos carries 15 and the LFE. Two calls bring
+one down to the other:
+
+1. Call `build()` or `build_iab()` with `max_objects = kMasterObjectSlots`.
+2. Remove the LFE channels, then call `iclforge::objects::oba::reduce_objects()`
+   (`iclforge/objects/reduce.hpp`) with the number of objects that the encoder takes.
+
+`reduce_objects()` mixes sources that are near each other into shared objects. It decides again for
+each block of 1536 samples, weights each source by its loudness, and cross-fades a source that changes
+object. The mixed objects add up to the same audio as the sources. Sources that share an object also
+share its position, extent and rendering flags, and `ReducedObjects::mean_displacement` says how far
+they moved. The method is this project's own, because TS 103 420 only caps the count.
+
+`forge atmos-adm`, `atmos-iab` and `truehd-atmos` do this when it is necessary, and print a warning.
+With `codec=ac4` the limit is 64 objects with the LFE.
+
 ## API
 
 ```cpp
@@ -395,7 +413,8 @@ struct BridgeResult {
     std::size_t object_slot_count() const;     // the rest: what AtmosEncoder takes as objects
 };
 std::expected<BridgeResult, BridgeError> build(const iclforge::adm::AdmDocument& document,
-                                               std::string_view programme_id = {});
+                                               std::string_view programme_id = {},
+                                               std::size_t max_objects = kAtmosObjectSlots);  // 15
 
 iclforge::adm::CartesianPosition polar_to_adm_cartesian(const iclforge::adm::PolarPosition& polar);
 iclforge::objects::oba::Position adm_cartesian_to_room(const iclforge::adm::CartesianPosition& cartesian);
@@ -419,7 +438,8 @@ struct IabBridgeResult {
     std::size_t object_slot_count() const;     // the rest: what AtmosEncoder takes as objects
 };
 std::expected<IabBridgeResult, BridgeError> build_iab(
-    std::span<const iclforge::iab::IABitstreamFrame> frames);
+    std::span<const iclforge::iab::IABitstreamFrame> frames,
+    std::size_t max_objects = kAtmosObjectSlots);
 
 struct WriteObjectUpdate {
     std::uint64_t sample_offset = 0;
@@ -447,8 +467,8 @@ is dynamic objects only, with the bed's own LFE bookkeeping as an implicit, alwa
 `run_atmos_path` already enforce, reused here rather than re-derived. The LFE channels (`lfe_count()`
 of them, `is_lfe`) are that 16th and are not counted: a 9.1.6 bed is fifteen speaker feeds and an LFE,
 which fits, and `channel_count()` of it is 16. `build()` and `build_iab()`
-refuse more objects than that whatever consumes the result, so `atmos-adm` and `atmos-iab` with
-`codec=ac4` are held to 15 as well, though the AC-4 object encoder takes 64. `sample_rate` is the raw
+refuse a larger master with `kTooManyChannels` unless the caller passes a higher `max_objects`; see
+[Masters with more objects than a stream](#masters-with-more-objects-than-a-stream). `sample_rate` is the raw
 `iclforge::adm::PcmAudio::sample_rate`, unconverted — mapping it to `iclforge::ac3::SampleRate` (and rejecting an
 unsupported rate) is left to the caller, the same way every existing WAV-reading entry point
 already does that itself.
@@ -464,7 +484,7 @@ and this project's own existing ring constants), `build_channel_path`'s full §1
 (single block, continuous-glide blocks, instant-jump blocks, ramp-then-hold blocks, the
 first-block-always-holds override, the LFE override), `build()`'s graph-walking error paths
 (unresolved references, a reference cycle, an unsupported pack type, a channel/track-count
-mismatch, the 15-channel cap, default programme selection), and one flagship test that builds a
+mismatch, the channel cap and a higher one asked for, default programme selection), and one flagship test that builds a
 real byte-level BW64 fixture (two DirectSpeakers bed channels plus one Objects channel that holds
 at one ring position and then jumps to another), parses it with the real `iclforge::adm::parse_bw64()`,
 bridges it, and drives a real `iclforge::ac3::oba::AtmosEncoder`/`iclforge::ac3::Eac3Decoder` round trip — confirming
