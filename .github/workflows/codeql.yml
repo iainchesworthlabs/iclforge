@@ -18,7 +18,7 @@
 # someone opened it. The `surface` job at the bottom queries the code-scanning API
 # for CodeQL alerts on refs/heads/main created since the previous nightly and
 # fails on any; that failure, or an analyze failure, opens or refreshes one
-# `nightly-analysis` issue through .github/actions/report-nightly-failure.
+# `nightly-analysis` issue through icl-common-infra's actions/report-nightly-failure.
 #
 # The C++ leg is modelled on CountdownSolver's .github/workflows/codeql.yml
 # (same CMake+vcpkg shape, same gitflow model) - build-mode: manual, over the
@@ -119,7 +119,7 @@ jobs:
         with:
           persist-credentials: false
       - id: decide
-        uses: ./.github/actions/decide-runner
+        uses: iainchesworthlabs/icl-common-infra/actions/decide-runner@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
         with:
           os-label: Linux
           hosted-json: '["ubuntu-latest"]'
@@ -214,7 +214,7 @@ jobs:
         if: matrix.language == 'cpp'
         run: bash .github/toolchain/02-gcc-toolchain.sh
 
-      - uses: ./.github/actions/setup-vcpkg
+      - uses: iainchesworthlabs/icl-common-infra/actions/setup-vcpkg@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
         if: matrix.language == 'cpp'
         with:
           vcpkg-commit: ${{ needs.toolchain-versions.outputs.vcpkg_commit }}
@@ -343,11 +343,11 @@ jobs:
       # Saved even when a step above failed, so the packages vcpkg had already
       # built survive for the next attempt (actions/cache's own post-job save
       # runs only on success). continue-on-error: a cache that cannot be saved
-      # must never be what fails the job. See .github/actions/save-vcpkg-cache.
+      # must never be what fails the job. See icl-common-infra's save-vcpkg-cache.
       - name: Save vcpkg caches
         if: always()
         continue-on-error: true
-        uses: ./.github/actions/save-vcpkg-cache
+        uses: iainchesworthlabs/icl-common-infra/actions/save-vcpkg-cache@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
 
   # Turns "a new CodeQL alert appeared on main" into something a person sees
   # the next morning. codeql-action/analyze never fails on findings and
@@ -409,7 +409,7 @@ jobs:
           fi
           echo "No new ${TOOL} alerts on ${ANALYSED_REF} since ${since}."
 
-      - uses: ./.github/actions/report-nightly-failure
+      - uses: iainchesworthlabs/icl-common-infra/actions/report-nightly-failure@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
         if: (failure() || needs.analyze.result != 'success') && github.ref == 'refs/heads/main'
         with:
           engine: ${{ env.TOOL }}

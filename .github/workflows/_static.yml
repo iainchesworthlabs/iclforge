@@ -473,6 +473,20 @@ jobs:
           printf '  %s\n' "${scripts[@]}"
           .lintvenv/bin/shellcheck --format=gcc "${scripts[@]}"
 
+      # cmake/icl is a copy of icl-common-infra's modules. The checkout below is the commit the
+      # `uses:` line pins, so this fails when the copy, or the commit it records, is not that one.
+      # tools/ci/repin.py moves the pins and the copy together. It comes after ruff, which would
+      # otherwise read the checkout.
+      - name: Check out icl-common-infra
+        id: infra
+        if: ${{ !cancelled() }}
+        uses: iainchesworthlabs/icl-common-infra/actions/checkout-infra@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
+
+      - name: Shared CMake modules
+        if: ${{ !cancelled() && steps.infra.outcome == 'success' }}
+        shell: bash
+        run: python3 tools/ci/sync_cmake.py --check --infra .icl-infra
+
       # -shellcheck hands actionlint the same pinned binary the step above uses,
       # so the shell inside every `run:` block is checked too - that integration
       # is where this job's first real finding came from (an `ls | head -1`

@@ -30,7 +30,6 @@ on:
       - "CMakeLists.txt"
       - "CMakePresets.json"
       - "cmake/toolchains/wasm.emscripten.toolchain.cmake"
-      - ".github/actions/setup-emscripten/**"
   push:
     branches: [main]
     paths:
@@ -52,7 +51,6 @@ on:
       - "CMakeLists.txt"
       - "CMakePresets.json"
       - "cmake/toolchains/wasm.emscripten.toolchain.cmake"
-      - ".github/actions/setup-emscripten/**"
   workflow_dispatch: {}
 
 # A newer push to a PR supersedes the older push's docs build - see
@@ -180,7 +178,7 @@ jobs:
             sleep 30
           done
 
-      - uses: ./.github/actions/setup-emscripten
+      - uses: iainchesworthlabs/icl-common-infra/actions/setup-emscripten@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
 
       # iclforge-wasm-decoder (WASM streaming decoder package, bindings/js/) has to be built before the
       # Emscripten rebuild below, which copies bindings/js/dist/ alongside the

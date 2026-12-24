@@ -139,7 +139,7 @@ class ConservativeDefaultTest(unittest.TestCase):
         self.assertEqual(hits, dict.fromkeys(gate.LANES, True))
 
     def test_shared_action_change_lights_every_lane(self):
-        hits = gate.classify([".github/actions/setup-vcpkg/action.yml"])
+        hits = gate.classify([".github/actions/opus-tarball/action.yml"])
         self.assertEqual(hits, dict.fromkeys(gate.LANES, True))
 
 

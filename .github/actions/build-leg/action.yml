@@ -36,7 +36,7 @@ inputs:
     description: "needs.toolchain-versions.outputs.cmake_min, for the toolchain assert."
     required: true
   vcpkg-commit:
-    description: "needs.toolchain-versions.outputs.vcpkg_commit, forwarded to ./.github/actions/setup-vcpkg."
+    description: "needs.toolchain-versions.outputs.vcpkg_commit, forwarded to icl-common-infra's actions/setup-vcpkg."
     required: true
   ccache:
     description: >-
@@ -261,7 +261,7 @@ runs:
     # these legs left to key apart. See setup-vcpkg's own cache-key-suffix description for why a
     # distinct key still matters for a job whose install set genuinely differs from this one -
     # adm-validate and hearth-validate (_ci-core.yml) each still pass their own.
-    - uses: ./.github/actions/setup-vcpkg
+    - uses: iainchesworthlabs/icl-common-infra/actions/setup-vcpkg@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
       with:
         vcpkg-commit: ${{ inputs.vcpkg-commit }}
 
@@ -273,7 +273,7 @@ runs:
     # for two overrides bolted on here:
     #   - -DCMAKE_PREFIX_PATH wherever install-qt-action ran (every Windows
     #     leg except windows-msvc-arm64, and both macOS legs): it installs
-    #     into a runner-specific path (QT_ROOT_DIR) that cmake/FindQt6.cmake's
+    #     into a runner-specific path (QT_ROOT_DIR) that cmake/icl/FindQt6.cmake's
     #     local search roots do not cover, so it has to be passed in
     #     explicitly rather than relying on auto-detection the way a local
     #     build does.
@@ -642,8 +642,8 @@ runs:
     # Saved even when a step above failed, so the packages vcpkg had already
     # built survive for the next attempt (actions/cache's own post-job save
     # runs only on success). continue-on-error: a cache that cannot be saved
-    # must never be what fails the job. See .github/actions/save-vcpkg-cache.
+    # must never be what fails the job. See icl-common-infra's save-vcpkg-cache.
     - name: Save vcpkg caches
       if: always()
       continue-on-error: true
-      uses: ./.github/actions/save-vcpkg-cache
+      uses: iainchesworthlabs/icl-common-infra/actions/save-vcpkg-cache@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48

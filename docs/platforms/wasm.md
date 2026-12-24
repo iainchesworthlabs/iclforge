@@ -414,8 +414,9 @@ preset needs.
 
 Verified against **Emscripten 6.0.6**. No version is pinned in the toolchain file itself (unlike the
 Android NDK's explicit pin) — there is no CMake-side equivalent of `local.properties`' `sdk.dir` to
-pin against yet; whatever `$EMSDK` resolves to is what gets used. CI pins it in
-`.github/actions/setup-emscripten` (`EMSDK_VERSION`).
+pin against yet; whatever `$EMSDK` resolves to is what gets used. CI takes the
+default of icl-common-infra's `setup-emscripten` action (`emsdk-version`), at the commit the
+workflows pin.
 
 ## Publishing
 
@@ -470,7 +471,7 @@ needing Emscripten installed just to preview docs), but `.github/workflows/docs.
 (push to `main` only) installs Emscripten, rebuilds `apps/demos/wasm/` from source, and overwrites both
 directories *before* `mkdocs gh-deploy` runs — so what actually reaches the live site always
 reflects current source, never a possibly-stale commit. Both jobs share one Emscripten install step,
-`.github/actions/setup-emscripten` (pinned to the same version this page's Toolchain section names),
+icl-common-infra's `setup-emscripten` (pinned to the same version this page's Toolchain section names),
 so the two never drift onto different SDK versions.
 
 The committed fallbacks are not immune to going stale, though: nothing rewrites them except a human
@@ -487,7 +488,7 @@ outside this check's scope; they only get refreshed by an actual Emscripten rebu
 module has no committed copy at all.
 
 `docs.yml`'s trigger `paths:` list includes `apps/demos/wasm/**`, `CMakeLists.txt`,
-`CMakePresets.json`, `.github/actions/setup-emscripten/**` and the WASM toolchain file
+`CMakePresets.json`, `docs.yml` itself and the WASM toolchain file
 specifically — without them, a source change there
 would never trigger a redeploy at all, and the live demo would silently drift from what's in
 `apps/demos/wasm/`.

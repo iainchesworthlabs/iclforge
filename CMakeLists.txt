@@ -8,7 +8,7 @@ include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/GitVersionDerivation.cmake")
 # Which vcpkg checkout this configure uses, and so CMAKE_TOOLCHAIN_FILE: the
 # presets do not set it. The vcpkg toolchain is loaded at project(), so this has
 # to come first. The choices (a shared per-commit store, a root of your own,
-# VCPKG_ROOT as CI sets it) are in cmake/VcpkgRoot.cmake and docs/building.md.
+# VCPKG_ROOT as CI sets it) are in cmake/icl/IclVcpkgRoot.cmake and docs/building.md.
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/VcpkgRoot.cmake")
 iclforge_resolve_vcpkg("${CMAKE_CURRENT_SOURCE_DIR}")
 
@@ -50,6 +50,13 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
+
+# The modules shared by the Iain Chesworth Labs repositories, copied from icl-common-infra at the
+# commit cmake/icl/SOURCE names. Do not edit them here: change them there and run
+# tools/ci/repin.py. FindQt6.cmake reads ICLFORGE_QT_ROOT because of the prefix.
+list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake/icl")
+set(ICL_PROJECT_PREFIX ICLFORGE)
+
 include(CompilerWarnings)
 
 # An Android build needs NDK r28 or later (Clang 19): an older libc++ miscompiles std::expected for

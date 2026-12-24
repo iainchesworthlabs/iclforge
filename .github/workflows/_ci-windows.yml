@@ -155,7 +155,7 @@ jobs:
         timeout-minutes: 20
         # Windows PowerShell (always present on self-hosted + GitHub-hosted), NOT
         # pwsh/PowerShell 7 which the self-hosted runner image does not ship -
-        # same reasoning as ./.github/actions/setup-msvc-env. GitHub-hosted
+        # same reasoning as icl-common-infra's actions/setup-msvc-env. GitHub-hosted
         # windows-latest ships pwsh too, which is why this only surfaced once a
         # job actually landed on a self-hosted Windows runner.
         shell: powershell
@@ -580,7 +580,7 @@ jobs:
       # set them up itself (unlike MSBuild). clang-cl needs them too.
       - name: Setup MSVC environment
         if: matrix.msvc
-        uses: ./.github/actions/setup-msvc-env
+        uses: iainchesworthlabs/icl-common-infra/actions/setup-msvc-env@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
         with:
           arch: ${{ matrix.msvc_arch || 'x64' }}
 
@@ -597,7 +597,7 @@ jobs:
           esac
 
       # ICLFORGE_BUILD_GUI is ON only on the two Windows presets (see
-      # CMakePresets.json), and cmake/FindQt6.cmake only widens
+      # CMakePresets.json), and cmake/icl/FindQt6.cmake only widens
       # CMAKE_PREFIX_PATH to LOCAL install roots (C:/Qt/6.x/msvc2022_64, and
       # so on) - it has no notion of a CI runner, so a Windows leg with no
       # Qt kit on the image at all would fail at find_package(Qt6 ...)
@@ -888,7 +888,7 @@ jobs:
           # The same -DCMAKE_PREFIX_PATH the Configure step above bolts onto
           # every Windows leg, for the reason it gives: install-qt-action puts
           # the kit under a runner-specific QT_ROOT_DIR that
-          # cmake/FindQt6.cmake's local search roots (C:/Qt/6.x/msvc2022_64
+          # cmake/icl/FindQt6.cmake's local search roots (C:/Qt/6.x/msvc2022_64
           # and friends) do not cover, so the preset alone finds no Qt6 here.
           # Without it this configure does not degrade into a smaller number -
           # it fails outright, because ICLFORGE_BUILD_GUI is ON for every

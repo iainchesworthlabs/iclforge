@@ -453,13 +453,13 @@ jobs:
       # cl.exe, INCLUDE and LIB are not on the default PATH, and Ninja does not
       # set them up itself.
       - name: Setup MSVC environment
-        uses: ./.github/actions/setup-msvc-env
+        uses: iainchesworthlabs/icl-common-infra/actions/setup-msvc-env@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
 
       - name: Install Ninja
         shell: bash
         run: choco install ninja -y --no-progress --requirechecksums
 
-      # The prebuilt Qt kit (cmake/FindQt6.cmake never takes Qt from vcpkg), with
+      # The prebuilt Qt kit (cmake/icl/FindQt6.cmake never takes Qt from vcpkg), with
       # the embeddable Python install-qt-action v4.4.0 needs on a runner that has
       # no bare `python` - see _ci-windows.yml's comment on the same two steps.
       - name: Setup Python (for install-qt-action)
