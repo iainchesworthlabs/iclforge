@@ -24,7 +24,7 @@ from the [tool comparison](tool-comparison-trend.md), AC-4 from its own series,
 ([what is measured](performance-trend.md#what-is-measured-and-on-what)), and a lossless decoder has no quality
 figure to trend: its check is that FFmpeg's strict decode equals the source ([Validation: TrueHD](verification.md#truehd-and-mlp)).
 Its line appears on the cards once the trend history holds a TrueHD row. Instruction counts and image sizes on the small parts, and the
-per-platform pages, are on the [roadmap](https://github.com/iainchesworthlabs/iclforge/blob/main/ROADMAP.md#truehd-and-e-ac-3-as-equals-proposed).
+per-platform pages, are on the [roadmap](https://github.com/iainchesworthlabs/iclforge/blob/main/ROADMAP.md#library--truehd-module-was-im5-partial).
 
 New to codec benchmarks: start with
 [How to read these numbers](#how-to-read-these-numbers).

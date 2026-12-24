@@ -27,7 +27,7 @@ Hearth has three parts:
 
     For a network sink that lists `truehd`, Hearth sends the access units, 24 in each chunk, and the sink decodes them. There is a test of this with the Hearth test sink only. Other sinks get PCM or Opus. [Hearth for Android](android.md) sends TrueHD to the receiver if the output accepts it. An ESP32-P4 or ESP32-S3 decodes TrueHD only in a build with `CONFIG_ICLFORGE_TRUEHD`, which the released images do not have.
 
-    For the library, see [TrueHD and MLP](../library/truehd.md). For the plan, see the [roadmap](https://github.com/iainchesworthlabs/iclforge/blob/main/ROADMAP.md#truehd-and-e-ac-3-as-equals-proposed).
+    For the library, see [TrueHD and MLP](../library/truehd.md). For the plan, see the [roadmap](https://github.com/iainchesworthlabs/iclforge/blob/main/ROADMAP.md#library--truehd-module-was-im5-partial).
 
 ## The desktop player
 

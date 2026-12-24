@@ -138,7 +138,7 @@ from the 24-bit values of the mix. These endpoints can get TrueHD:
 On macOS, an endpoint accepts TrueHD if it has an eight-channel, 16-bit PCM format at the necessary rate. Apple
 does not document this use, so [read the warning](signal-path.md#what-the-mode-line-means) before you pin the
 mode. The tests of the mode use simulated devices, and there is no recorded playback on a receiver. The automatic selection does not use TrueHD until there is a test with a receiver
-([the roadmap](https://github.com/iainchesworthlabs/iclforge/blob/main/ROADMAP.md#truehd-and-e-ac-3-as-equals-proposed)).
+([the roadmap](https://github.com/iainchesworthlabs/iclforge/blob/main/ROADMAP.md#library--truehd-module-was-im5-partial)).
 TrueHD Atmos is not available.
 
 ## Objects need a signing key

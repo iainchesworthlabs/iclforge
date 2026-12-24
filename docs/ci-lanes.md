@@ -33,7 +33,7 @@ The `changes` job in `ci.yml` calls `tools/ci/classify_changes.py`. The job has 
 |---|---|
 | `android` | `build-android`, `build-android-native` (libs/lyrics and libs/sendspin for arm64) and `build-android-hearth` (the debug APK of Hearth, and its tests on an x86_64 emulator). A failure of the last two does not stop the run (`continue-on-error`). |
 | `wasm` | `build-wasm`, `device-ui` |
-| `esp` | `build-esp32s3` (with the S3 sink image), `hearth-esp32s3` (the sink in QEMU), `build-esp32c3` (with the C6 probe and the C6 and P4 sink images), `package-esp32-firmware`, `build-footprint`, and the `esp-component` call of `ci.yml` (`pack`, `esphome`) |
+| `esp` | `build-esp32s3` (with the S3 sink image), `hearth-esp32s3` (the sink in QEMU) and `build-esp32c3` (with the C6 probe and the C6 and P4 sink images). Also `package-esp32-firmware`, `build-footprint`, and the `esp-component` call of `ci.yml` (`pack`, `esphome`). |
 | `rust` | `build-rust` |
 | `windows` | `build-windows` (windows-msvc, windows-llvm, windows-msvc-arm64), `windows-driver` |
 | `linux` | `build-linux` (linux-gcc, linux-llvm, linux-gcc-arm64, linux-llvm-arm64, linux-llvm-asan-ubsan, linux-llvm-tsan), `linux-appimage` |
@@ -231,7 +231,7 @@ The steps for only one platform stay in the file of that platform. Examples are 
 | File | Legs | Its own steps |
 |---|---|---|
 | `.github/workflows/_ci-windows.yml` | windows-msvc, windows-llvm, windows-msvc-arm64 | LLVM, ffmpeg, NSIS, the MSVC environment and Qt; the translation, build and coverage checks of Crucible; the checks of the installer and the package |
-| `.github/workflows/_ci-linux.yml` | linux-gcc, linux-llvm, linux-gcc-arm64, linux-llvm-arm64, linux-llvm-asan-ubsan, linux-llvm-tsan | The container, Qt, GCC, LLVM and ffmpeg; the scalar variants, the codec matrix and the conformance vectors; ALSA, Crucible with PipeWire, the shared libraries, and a C program with the installed SDK |
+| `.github/workflows/_ci-linux.yml` | linux-gcc, linux-llvm, linux-gcc-arm64, linux-llvm-arm64, linux-llvm-asan-ubsan, linux-llvm-tsan | The container and the tools. The scalar variants, the codec matrix and the conformance vectors. ALSA, Crucible with PipeWire, the shared libraries, and a C program with the installed SDK. |
 | `.github/workflows/_ci-macos.yml` | macos-llvm, macos-llvm-x64 | Qt, LLVM and ffmpeg; the check of Crucible; the files for the universal package |
 
 `_build.yml` has the jobs that they share: `check-runners`, `toolchain-versions` and `plan-legs`. It gives their outputs to the three calls as inputs.

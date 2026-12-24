@@ -14,7 +14,7 @@ This section has five parts and one build profile, `iclforge::ac3_minimal`. The 
 
 On the P4 and the S3, a Hearth sink with the decoder also accepts AC-4 in a Sendspin group ([Hearth](../../hearth/index.md#esp32-sinks)). The published images for the P4 and the S3 have the decoder. The image for the C6 does not.
 
-**TrueHD** (`libs/truehd`) is an option of the component, `CONFIG_ICLFORGE_TRUEHD`, and of the `truehd` overlay of the Hearth sink. No published image has it. `firmware/truehd-probe` measured the decoder on the C6, the S3 and the P4. On the [ESP32-S3](esp32-s3.md#truehd), 5.1 at 24 bits took 0.93 of real time in the probe. Through the sink it took 1.20, which is too slow. See the [roadmap](https://github.com/iainchesworthlabs/iclforge/blob/main/ROADMAP.md#truehd-and-e-ac-3-as-equals-proposed).
+**TrueHD** (`libs/truehd`) is an option of the component, `CONFIG_ICLFORGE_TRUEHD`, and of the `truehd` overlay of the Hearth sink. No published image has it. `firmware/truehd-probe` measured the decoder on the C6, the S3 and the P4. On the [ESP32-S3](esp32-s3.md#truehd), 5.1 at 24 bits took 0.93 of real time in the probe. Through the sink it took 1.20, which is too slow. See the [roadmap](https://github.com/iainchesworthlabs/iclforge/blob/main/ROADMAP.md#library--truehd-module-was-im5-partial).
 
 This table shows the codecs, Hearth, the packages and the evidence for each variant.
 

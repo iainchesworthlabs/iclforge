@@ -196,7 +196,7 @@ We compared these tables with the standards of the headings below, with Annexes 
 
 ## TrueHD / MLP
 
-We wrote this library from the TrueHD (MLP) Reference Specification, which is not public. [`libs/truehd/ERRATA.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/truehd/ERRATA.md) tells you where the specification and the streams do not agree, and has the open questions. The priority of a row that is not complete is provisional ([Roadmap](https://github.com/iainchesworthlabs/iclforge/blob/main/ROADMAP.md#truehd-and-e-ac-3-as-equals-proposed)).
+We wrote this library from the TrueHD (MLP) Reference Specification, which is not public. [`libs/truehd/ERRATA.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/truehd/ERRATA.md) tells you where the specification and the streams do not agree, and has the open questions. The priority of a row that is not complete is provisional ([Roadmap](https://github.com/iainchesworthlabs/iclforge/blob/main/ROADMAP.md#library--truehd-module-was-im5-partial)).
 
 | Category | Feature | Status | Priority | Criticality | Notes |
 |---|---|---|---|---|---|
