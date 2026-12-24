@@ -11,9 +11,9 @@
 #include <utility>
 
 #include "iclforge/sendspin/base64url.hpp"
-#include "iclforge/sendspin/dialect.hpp"
 #include "iclforge/sendspin/json.hpp"
 #include "iclforge/sendspin/messages.hpp"
+#include "iclforge/sendspin/plain_text.hpp"
 
 namespace iclforge::sendspin::pairing_messages {
 
@@ -65,22 +65,22 @@ constexpr std::array<ReasonName, 5> kReasons{{
     {AbortReason::kUserCancelled, "user_cancelled"},
 }};
 
-constexpr std::array<ReasonName, 6> kReasons911{{
-    {AbortReason::kAttemptTimeout, "attempt_timeout"},
-    {AbortReason::kConcurrentAttempt, "concurrent_attempt"},
-    {AbortReason::kMethodNotSupported, "method_not_supported"},
-    {AbortReason::kCodeMismatch, "pin_mismatch"},
-    {AbortReason::kUserCancelled, "user_cancelled"},
-    {AbortReason::kPinLengthUnacceptable, "pin_length_unacceptable"},
-}};
+[[nodiscard]] std::string_view reason_name(AbortReason reason) {
+    for (const ReasonName& entry : kReasons) {
+        if (entry.reason == reason) {
+            return entry.name;
+        }
+    }
+    return {};
+}
 
 }  // namespace
 
-std::string write_pair_pending(const PairPending& pending, Dialect dialect) {
+std::string write_pair_pending(const PairPending& pending) {
     return envelope("client/pair-pending", [&](json::Writer& w) {
         w.key("pairing_index").unsigned_integer(pending.pairing_index);
-        if (dialect == Dialect::kSpecification && !pending.message.empty()) {
-            w.member("message", std::string_view{pending.message});
+        if (!pending.message.empty()) {
+            w.member("message", clip_utf8(pending.message, kMaxPendingMessageBytes));
         }
     });
 }
@@ -94,17 +94,8 @@ std::expected<PairPending, MessageError> read_pair_pending(json::Value payload) 
     pending.pairing_index = *index;
     if (const json::Value message = payload["message"]; message.exists()) {
         std::optional<std::string> text = message.as_string();
-        if (!text) {
+        if (!text || text->size() > kMaxPendingMessageBytes) {
             return malformed();
-        }
-        // An unauthenticated peer's text: kept to the 200 characters a server shows, at most
-        // 800 bytes of UTF-8, cut where a character starts.
-        if (text->size() > 800) {
-            std::size_t cut = 800;
-            while (cut > 0 && (static_cast<unsigned char>((*text)[cut]) & 0xC0U) == 0x80U) {
-                --cut;
-            }
-            text->resize(cut);
         }
         pending.message = std::move(*text);
     }
@@ -145,7 +136,7 @@ std::string write_server_pair_init(const ServerPairInit& init) {
     });
 }
 
-std::expected<ServerPairInit, MessageError> read_server_pair_init(json::Value payload, Dialect dialect) {
+std::expected<ServerPairInit, MessageError> read_server_pair_init(json::Value payload) {
     ServerPairInit init;
     if (const json::Value nonce = payload["nonce_A"]; nonce.exists()) {
         Key32 bytes{};
@@ -153,8 +144,6 @@ std::expected<ServerPairInit, MessageError> read_server_pair_init(json::Value pa
             return malformed();
         }
         init.nonce_a = bytes;
-    } else if (dialect == Dialect::kAiosendspin911) {
-        return malformed();
     }
     return init;
 }
@@ -199,36 +188,26 @@ std::string write_client_pair_retry() {
     return envelope("client/pair-retry", [](json::Writer&) {});
 }
 
-std::string write_client_pair_confirm(const ClientPairConfirm& confirm, Dialect dialect) {
+std::string write_client_pair_confirm(const ClientPairConfirm& confirm) {
     return envelope("client/pair-confirm", [&](json::Writer& w) {
         write_bytes(w, "client_kc", confirm.client_kc);
-        if (dialect == Dialect::kSpecification && confirm.wrapped_nonce_b) {
+        if (confirm.wrapped_nonce_b) {
             write_bytes(w, "wrapped_nonce_B", *confirm.wrapped_nonce_b);
-        } else if (dialect == Dialect::kAiosendspin911 && confirm.nonce_b) {
-            write_bytes(w, "nonce_B", *confirm.nonce_b);
         }
     });
 }
 
-std::expected<ClientPairConfirm, MessageError> read_client_pair_confirm(json::Value payload, Dialect dialect) {
+std::expected<ClientPairConfirm, MessageError> read_client_pair_confirm(json::Value payload) {
     ClientPairConfirm confirm;
     if (!read_bytes(payload["client_kc"], confirm.client_kc)) {
         return malformed();
     }
-    if (dialect == Dialect::kSpecification) {
-        if (const json::Value wrapped = payload["wrapped_nonce_B"]; wrapped.exists()) {
-            Wrapped bytes{};
-            if (!read_bytes(wrapped, bytes)) {
-                return malformed();
-            }
-            confirm.wrapped_nonce_b = bytes;
-        }
-    } else if (const json::Value nonce = payload["nonce_B"]; nonce.exists()) {
-        Key32 bytes{};
-        if (!read_bytes(nonce, bytes)) {
+    if (const json::Value wrapped = payload["wrapped_nonce_B"]; wrapped.exists()) {
+        Wrapped bytes{};
+        if (!read_bytes(wrapped, bytes)) {
             return malformed();
         }
-        confirm.nonce_b = bytes;
+        confirm.wrapped_nonce_b = bytes;
     }
     return confirm;
 }
@@ -270,43 +249,34 @@ std::string write_server_pair_finalize() {
     return envelope("server/pair-finalize", [](json::Writer&) {});
 }
 
-std::string write_pair_abort(AbortReason reason, Dialect dialect) {
-    if (dialect == Dialect::kSpecification && reason == AbortReason::kPinLengthUnacceptable) {
-        reason = AbortReason::kUserCancelled;
-    }
-    std::string_view name;
-    if (dialect == Dialect::kSpecification) {
-        for (const ReasonName& entry : kReasons) {
-            if (entry.reason == reason) {
-                name = entry.name;
-            }
-        }
-    } else {
-        for (const ReasonName& entry : kReasons911) {
-            if (entry.reason == reason) {
-                name = entry.name;
-            }
-        }
-    }
-    return envelope("pair/abort", [&](json::Writer& w) { w.member("reason", name); });
+std::string write_client_pair_abort(AbortReason reason, std::uint32_t pairing_index) {
+    return envelope("pair/abort", [&](json::Writer& w) {
+        w.key("pairing_index").unsigned_integer(pairing_index).member("reason", reason_name(reason));
+    });
 }
 
-std::expected<AbortReason, MessageError> read_pair_abort(json::Value payload, Dialect dialect) {
-    const json::Value reason = payload["reason"];
-    if (dialect == Dialect::kSpecification) {
-        for (const ReasonName& entry : kReasons) {
-            if (reason.equals(entry.name)) {
-                return entry.reason;
-            }
-        }
-    } else {
-        for (const ReasonName& entry : kReasons911) {
-            if (reason.equals(entry.name)) {
-                return entry.reason;
-            }
+std::string write_server_pair_abort(AbortReason reason) {
+    return envelope("pair/abort", [&](json::Writer& w) { w.member("reason", reason_name(reason)); });
+}
+
+std::expected<PairAbort, MessageError> read_pair_abort(json::Value payload) {
+    PairAbort abort;
+    if (const json::Value index = payload["pairing_index"]; index.exists()) {
+        abort.pairing_index = read_index(index);
+        if (!abort.pairing_index) {
+            return malformed();
         }
     }
-    return malformed();
+    const json::Value reason = payload["reason"];
+    if (!reason.is_string()) {
+        return malformed();
+    }
+    for (const ReasonName& entry : kReasons) {
+        if (reason.equals(entry.name)) {
+            abort.reason = entry.reason;
+        }
+    }
+    return abort;
 }
 
 }  // namespace iclforge::sendspin::pairing_messages

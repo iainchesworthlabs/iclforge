@@ -42,14 +42,16 @@ struct Advertisement {
 struct Service {
     std::string instance;
     std::string host;
-    // IPv4, dotted decimal.
+    // IPv4, dotted decimal. Browsing leaves out the unspecified address and loopback ones, which are
+    // not to be connected to, unless it is on the loopback interface itself.
     std::vector<std::string> addresses;
     std::uint16_t port = 0;
     std::vector<TxtEntry> txt;
 
     [[nodiscard]] std::optional<std::string> txt_value(std::string_view key) const;
     // ws://<address>:<port><path> for the first address, with the TXT record's path, or
-    // /sendspin where the record has none; nothing without an address or a port.
+    // /sendspin where the record has none. Nothing without an address or a port, or when the path is
+    // not RFC 3986's path-absolute (connection.md, Establishing a connection).
     [[nodiscard]] std::optional<std::string> url() const;
 
     bool operator==(const Service&) const = default;

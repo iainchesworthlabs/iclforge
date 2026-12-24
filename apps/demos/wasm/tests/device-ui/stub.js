@@ -446,7 +446,6 @@ function idleSendspin() {
     return {
         server: '',
         server_id: '',
-        dialect: '',
         psk: '',
         activity: '',
         role: '',
@@ -522,7 +521,6 @@ function playingSendspin() {
         ...idleSendspin(),
         server: 'Hearth on the desk',
         server_id: 'Yx3kP0aZ',
-        dialect: 'specification',
         psk: 'long-term',
         activity: 'playback',
         role: '_iclforge_player@v1',

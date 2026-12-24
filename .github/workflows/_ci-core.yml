@@ -306,7 +306,7 @@ jobs:
   # Whether it also belongs in the run after a merge is the owner's call once its time is known.
   #
   # The last step runs tools/dev/qt-sandbox-setup.sh for Hearth's private prefix, so that script's
-  # pinned downloads, their checksums and the repository's httplib patch are exercised every night
+  # pinned downloads and their checksums are exercised every night
   # and cannot rot unseen. It writes outside the workspace and does not touch the build above.
   #
   # The floors in coverage_report.sh's qt_components table are provisional until this job's first
@@ -415,9 +415,8 @@ jobs:
           path: build/config-linux-gcc-coverage-qt/coverage*.html
 
       # Hearth's private prefix, built by the script a developer with no vcpkg uses: it downloads
-      # mbedTLS, cpp-httplib and mdns.h, checks each against its pinned SHA-256, applies the
-      # repository's httplib patch and writes the package files. --no-apt and --no-qt because this
-      # job has both already. A failure here means a pin, a URL or the patch has gone stale.
+      # mbedTLS, cpp-httplib and mdns.h, checks each against its pinned SHA-256, and writes
+      # the package files. --no-apt and --no-qt because this job has both already. A failure here means a pin or a URL has gone stale.
       - name: Qt sandbox script, Hearth prefix
         shell: bash
         run: bash tools/dev/qt-sandbox-setup.sh --no-apt --no-qt "${RUNNER_TEMP}/qt-sandbox"
@@ -712,7 +711,7 @@ jobs:
   # libFLAC and Opus - selected by default too, via CMakePresets.json's "core" fragment. Every
   # build-and-test leg builds and tests it without being asked, so the [sendspin] and [hearth]
   # cases run everywhere and this job is no longer where they are proved. What is only here is
-  # A4's exit: the test sink against aiosendspin 9.1.1, scripted as a player and as Music
+  # A4's exit: the test sink against aiosendspin 14.0.0, scripted as a player and as Music
   # Assistant's server, which needs a Python environment no build leg carries. The short
   # [sendspin],[hearth] run below stays as this job's own check that the binary it is about to
   # drive is sound. One Linux leg, for adm-validate's reason: the module has little platform
@@ -783,10 +782,10 @@ jobs:
 
       # A4's exit with the stand-in for Sendspin's reference player:
       # a host pairs with a scripted
-      # aiosendspin 9.1.1 player over loopback and plays it PCM, FLAC and Opus, which the script
+      # aiosendspin 14.0.0 player over loopback and plays it PCM, FLAC and Opus, which the script
       # checks against the programme. The SDK, PyAV, numpy and Pillow come from
       # tools/sendspin/requirements.txt, a pip-compile lock with hashes (requirements.in beside it).
-      - name: aiosendspin 9.1.1 player
+      - name: aiosendspin 14.0.0 player
         shell: bash
         run: |
           set -eu
@@ -799,17 +798,17 @@ jobs:
       # A6's own exit (same planning doc): the scripted player as one member of a group alongside
       # a burst-taking test sink, played from the app's own iclforge::hearth::Engine - not just Group
       # directly, the way the step above's own host case does for A4. Reuses the venv above.
-      - name: aiosendspin 9.1.1 player, as a group member
+      - name: aiosendspin 14.0.0 player, as a group member
         shell: bash
         run: |
           set -eu
           /tmp/aiosendspin-venv/bin/python tools/sendspin/aiosendspin_group_exit.py \
             --iclforge-tests ./build/config-linux-gcc/bin/iclforge-hearth-tests
 
-      # Music Assistant's side of the same exit, rehearsed: aiosendspin 9.1.1's server, which Music
+      # Music Assistant's side of the same exit, rehearsed: aiosendspin's server, which Music
       # Assistant runs, pairs with the test sink by its token and by its dynamic code, and plays it
-      # PCM, FLAC and Opus.
-      - name: aiosendspin 9.1.1 server
+      # PCM, FLAC and Opus. It refuses a client that departs from the specification.
+      - name: aiosendspin 14.0.0 server
         shell: bash
         run: |
           set -eu
@@ -818,24 +817,17 @@ jobs:
               --testsink ./build/config-linux-gcc/bin/hearth-testsink --pair "$pair"
           done
 
-      # The Music Assistant fork's side: aiosendspin 10.2.1, the release the
-      # fork runs, in a venv of its own from tools/sendspin/requirements-as10.txt (the 9.1.1 lock above
-      # stays until aiosendspin_exit.py and aiosendspin_group_exit.py pass on 10.2.1). The server
-      # script pairs with the test sink by token and by code; the ma_role package's pytest cases
-      # run; and ma_role_harness.py plays an E-AC-3 stream through `_iclforge_player@v1` to the
-      # sink. A bump of aiosendspin that breaks the sink fails here, not in the owner's Music Assistant.
-      - name: aiosendspin 10.2.1 server and ma_role
+      # The Music Assistant fork's side: the ma_role package's pytest cases, then an E-AC-3 stream
+      # through `_iclforge_player@v1` to the sink. A bump of aiosendspin that breaks either fails
+      # here, not in Music Assistant.
+      - name: ma_role on aiosendspin 14.0.0
         shell: bash
         run: |
           set -eu
-          python3 -m venv /tmp/aiosendspin-as10-venv
-          /tmp/aiosendspin-as10-venv/bin/pip install --no-cache-dir --only-binary=:all:             --require-hashes -r tools/sendspin/requirements-as10.txt
-          py=/tmp/aiosendspin-as10-venv/bin/python
-          for pair in token code; do
-            "$py" tools/sendspin/aiosendspin_server.py               --testsink ./build/config-linux-gcc/bin/hearth-testsink --pair "$pair"
-          done
+          py=/tmp/aiosendspin-venv/bin/python
           "$py" -m pytest -q tools/sendspin/ma_role/tests
-          "$py" tools/sendspin/ma_role_harness.py             --testsink ./build/config-linux-gcc/bin/hearth-testsink
+          "$py" tools/sendspin/ma_role_harness.py \
+            --testsink ./build/config-linux-gcc/bin/hearth-testsink
 
       # AC-4's output level, downmixes and dialogue enhancement held to
       # Part 1's formulas through Hearth's engine - the player, session and stream decoder the

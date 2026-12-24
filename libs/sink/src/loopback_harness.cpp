@@ -242,6 +242,7 @@ class DiscardingStream final : public StreamOutput {
    public:
     bool start(const m::PlayerStream& /*stream*/) override { return true; }
     void clear() override {}
+    void clear_from(std::int64_t /*local_time*/) override {}
     void end() override {}
     void write(std::span<const std::uint8_t> /*frame*/, std::int64_t /*local_time*/) override {}
     [[nodiscard]] OutputCounts counts() const override { return {}; }
@@ -387,7 +388,7 @@ Result play_through(std::span<const std::byte> stream, const Options& options) {
     Keys keys;
     Events events;
     sendspin::ServerSession server(
-        {.identity = *identity, .name = "Loopback harness server", .languages = {}, .max_message_bytes = 1 << 22},
+        {.identity = *identity, .name = "Loopback harness server", .languages = {}, .source_codecs = {}, .max_message_bytes = 1 << 22},
         keys, events, clock);
     auto dialled =
         sendspin::transport::websocket::connect("ws://127.0.0.1:" + std::to_string(sink->port()) + "/sendspin");

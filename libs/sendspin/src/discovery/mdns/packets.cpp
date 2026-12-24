@@ -386,7 +386,8 @@ std::vector<std::uint8_t> Responder::announcement(bool goodbye) const {
 
 // --- BrowseState ----------------------------------------------------------------------------
 
-BrowseState::BrowseState(std::string_view service) : service_(std::string(without_dot(service)) + ".local.") {}
+BrowseState::BrowseState(std::string_view service, bool loopback)
+    : service_(std::string(without_dot(service)) + ".local."), loopback_(loopback) {}
 
 BrowseState::Changes BrowseState::receive(const Packet& packet, std::int64_t now) {
     if (!packet.response) {
@@ -430,6 +431,10 @@ BrowseState::Changes BrowseState::receive(const Packet& packet, std::int64_t now
                 instance->txt = record.txt;
             }
         } else if (record.type == kTypeA && record.address) {
+            const std::uint8_t network = record.address->front();
+            if (network == 0 || (network == 127 && !loopback_)) {
+                continue;
+            }
             const std::string key = key_of(record.name);
             if (!hosts_.contains(key) && hosts_.size() >= kMaxEntries) {
                 continue;

@@ -307,6 +307,8 @@ class BurstPlayer {
     void start_bursts(const iclforge::sendspin::player::StreamStart& stream);
     void start_pcm(const iclforge::sendspin::messages::AudioFormat& format);
     void clear();
+    // Of the PCM already sent, what plays from `server_us` on is dropped; what the sink has taken still plays.
+    void clear_pcm_from(std::int64_t server_us);
     void end();
     void burst(const iclforge::sendspin::BurstChunk& chunk, std::int64_t local_us);
     void pcm(std::span<const std::uint8_t> frame, std::int64_t server_us, std::int64_t local_us);

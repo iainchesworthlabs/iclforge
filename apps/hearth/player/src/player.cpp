@@ -144,6 +144,7 @@ class PcmStreamOutput final : public sink::StreamOutput {
         sink_->clear(stream_frames_);
         board_->note("cleared", {}, 0);
     }
+    void clear_from(std::int64_t local_time) override { sink_->clear_from(local_time); }
     void end() override { board_->note("idle", {}, 0); }
     void write(std::span<const std::uint8_t> frame, std::int64_t local_time) override {
         ++chunks_;

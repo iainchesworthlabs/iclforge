@@ -40,7 +40,8 @@ class Store final : public sendspin::handshake::ClientKeyring {
     [[nodiscard]] const Key32& pairing_psk() const { return pairing_psk_; }
 
     [[nodiscard]] std::optional<sendspin::handshake::PskCandidate> find(
-        const sendspin::crypto::Digest32& id, std::optional<sendspin::handshake::PskCategory> category) const override;
+        const sendspin::crypto::Digest32& id, sendspin::handshake::PskCategory category) const override;
+    [[nodiscard]] bool holds_record() const override;
 
     // Stores the record for `server_key`, replacing any earlier one and evicting the oldest past
     // the capacity. False when the file could not be written.

@@ -235,9 +235,6 @@ std::optional<PskReference> parse_message_1_payload(std::span<const std::uint8_t
         return std::nullopt;
     }
     const json::Value category = doc.root()["psk_category"];
-    if (!category.exists()) {
-        return reference;
-    }
     for (const PskCategory candidate :
          {PskCategory::kLongTerm, PskCategory::kPairing, PskCategory::kSentinel}) {
         if (category.equals(category_code(candidate))) {

@@ -15,7 +15,6 @@
 #include "iclforge/sendspin/iclforge_player.hpp"
 #include "iclforge/sendspin/channel.hpp"
 #include "iclforge/sendspin/chunks.hpp"
-#include "iclforge/sendspin/dialect.hpp"
 #include "iclforge/sendspin/frames.hpp"
 #include "iclforge/sendspin/handshake.hpp"
 #include "iclforge/sendspin/handshake_session.hpp"
@@ -35,7 +34,7 @@ namespace {
 namespace m = messages;
 using handshake::PskCategory;
 
-constexpr std::string_view kPlayerRole = "player@v1";
+using m::kPlayerRole;
 
 [[nodiscard]] std::string_view text_of(std::span<const std::uint8_t> bytes) {
     return {static_cast<const char*>(static_cast<const void*>(bytes.data())), bytes.size()};
@@ -45,21 +44,16 @@ constexpr std::string_view kPlayerRole = "player@v1";
     return std::find(activities.begin(), activities.end(), activity) != activities.end();
 }
 
-// Whether `activities` (as three flags) is a set the matched PSK allows (messaging.md,
-// server/activate).
-[[nodiscard]] bool allowed_set(bool playback, bool pairing, bool other, PskCategory psk, bool unpaired_access) {
-    if (other || (playback && pairing)) {
-        return false;
+[[nodiscard]] bool contains(const std::vector<std::string>& roles, std::string_view role) {
+    return std::find(roles.begin(), roles.end(), role) != roles.end();
+}
+
+// Whether the matched PSK allows a set with these activities (messaging.md, server/activate).
+[[nodiscard]] bool allowed_set(bool playback, bool pairing, PskCategory psk, bool unpaired_access) {
+    if (psk == PskCategory::kLongTerm) {
+        return !pairing;
     }
-    switch (psk) {
-        case PskCategory::kLongTerm:
-            return !pairing;
-        case PskCategory::kPairing:
-            return !playback;
-        case PskCategory::kSentinel:
-            return !playback || unpaired_access;
-    }
-    return false;
+    return !playback || unpaired_access;
 }
 
 // The messages pairing.md defines that a server sends.
@@ -151,6 +145,7 @@ SessionOutput PlayerSession::receive(const transport::Frame& frame, std::int64_t
         case Phase::kHello:
         case Phase::kProvisional:
         case Phase::kActive:
+        case Phase::kRekeyed:
             break;
     }
     // Transport mode carries binary frames only; a cleartext one is a silent failure.
@@ -188,11 +183,10 @@ SessionOutput PlayerSession::on_handshake_text(std::string_view text) {
     if (!keys) {
         return close_silently();
     }
-    dialect_ = responder_->dialect();
     server_key_ = responder_->server_key();
     category_ = responder_->category();
     fell_back_ = responder_->fell_back();
-    channel_.emplace(std::move(*keys), dialect_, config_.max_message_bytes);
+    channel_.emplace(std::move(*keys), config_.max_message_bytes);
     responder_.reset();
     phase_ = Phase::kHello;
     phase_started_ = clock_source_->now_us();
@@ -204,33 +198,25 @@ SessionOutput PlayerSession::on_message(std::span<const std::uint8_t> message, s
     if (id == message_id::kJson) {
         return on_json(text_of(message.subspan(1)), arrival);
     }
+    // Data for a role that is not active is discarded unread. During an active stream an unavailable
+    // player discards it too, once it has checked it.
     if (id == message_id::kPlayerAudio) {
-        // Audio outside an active stream is the server's error; an unavailable player
-        // discards it without closing (roles/player/v1.md, Audio Chunks).
-        if (!player_active() || !stream_ || external_source_) {
+        if (!role_active(kPlayerRole)) {
             return {};
         }
-        const auto chunk = parse_player_chunk(message, dialect_);
+        const auto chunk = parse_player_chunk(message);
         if (!chunk) {
-            return {};
+            return close_silently();
         }
-        if (clock_.updates() == 0) {
-            // aiosendspin 9.1.1 starts a stream with the activation, so its first chunks can come
-            // before the clock's first exchange; they wait for it, within the buffer's capacity.
-            if (dialect_ == Dialect::kAiosendspin911 &&
-                held_audio_bytes_ + chunk->data.size() <= config_.player_support.buffer_capacity) {
-                held_audio_.emplace_back(chunk->timestamp_us,
-                                         std::vector<std::uint8_t>(chunk->data.begin(), chunk->data.end()));
-                held_audio_bytes_ += chunk->data.size();
-            }
-            return {};
+        if (stream_ && !external_source_ && clock_.updates() > 0) {
+            const std::int64_t delay = static_cast<std::int64_t>(state_.output_delay_ms) * 1000;
+            listener_->on_audio(chunk->data, clock_.to_local(chunk->timestamp_us) - delay);
         }
-        deliver_audio(chunk->timestamp_us, chunk->data);
         return {};
     }
     if (id == message_id::kIclforgeBurst) {
         // As player@v1's audio.
-        if (!iclforge_active() || !burst_stream_ || external_source_ || clock_.updates() == 0) {
+        if (!role_active(player::kRole) || !burst_stream_ || external_source_ || clock_.updates() == 0) {
             return {};
         }
         const auto chunk = parse_burst_chunk(message);
@@ -243,21 +229,30 @@ SessionOutput PlayerSession::on_message(std::span<const std::uint8_t> message, s
         return {};
     }
     if (id >= message_id::kArtworkFirst && id <= message_id::kArtworkLast) {
-        return on_artwork(message) ? SessionOutput{} : close_silently();
+        return !role_active(artwork::kRole) || on_artwork(message) ? SessionOutput{} : close_silently();
     }
     if (id >= message_id::kVisualizerFirst && id <= message_id::kVisualizerLast) {
-        // As audio: outside a stream or while unavailable, a frame is discarded.
-        if (!role_active(visualizer::kRole) || !visualizer_stream_ || external_source_ || clock_.updates() == 0) {
+        if (!role_active(visualizer::kRole)) {
+            return {};
+        }
+        if (message.size() < visualizer::kFrameHeaderBytes) {
+            return close_silently();
+        }
+        if (!visualizer_stream_ || external_source_ || clock_.updates() == 0) {
             return {};
         }
         const std::size_t bins =
             visualizer_stream_->spectrum ? static_cast<std::size_t>(visualizer_stream_->spectrum->n_disp_bins) : 0;
         if (const std::optional<visualizer::Frame> frame = visualizer::parse_frame(message, bins)) {
-            listener_->on_visualizer_frame(*frame, clock_.to_local(frame->timestamp));
+            // One whose time has passed is never shown (roles/visualizer/v1.md).
+            const std::int64_t local = clock_.to_local(frame->timestamp);
+            if (local > arrival) {
+                listener_->on_visualizer_frame(*frame, local);
+            }
         }
         return {};
     }
-    // No rule covers an unknown binary ID; it is ignored.
+    // Types this player does not implement are ignored.
     return {};
 }
 
@@ -266,7 +261,7 @@ bool PlayerSession::on_artwork(std::span<const std::uint8_t> message) {
     if (!parsed) {
         return false;
     }
-    if (!artwork_stream_ || !role_active(artwork::kRole)) {
+    if (!artwork_stream_) {
         return true;
     }
     // At most one transfer in flight, whose parts come on its channel and stop at its size
@@ -319,12 +314,13 @@ SessionOutput PlayerSession::on_json_message(std::string_view text, std::int64_t
                                              bool& rehandshake) {
     json::TokenStorage tokens;
     json::Document document;
-    if (!document.parse(text, tokens, config_.max_json_tokens)) {
-        return {};
+    if (const auto parsed = document.parse(text, tokens, config_.max_json_tokens); !parsed) {
+        // One over the cap is valid as far as this player can tell, and dropped.
+        return parsed.error == json::Error::kTooManyTokens ? SessionOutput{} : close_silently();
     }
     const std::optional<m::Envelope> envelope = m::read_envelope(document);
     if (!envelope) {
-        return {};
+        return close_silently();
     }
     const std::string_view type = envelope->type;
     const json::Value payload = envelope->payload;
@@ -334,9 +330,7 @@ SessionOutput PlayerSession::on_json_message(std::string_view text, std::int64_t
         rehandshake = true;
         return {};
     }
-    // After a re-handshake the specification goes straight to server/activate; a server that
-    // re-sends server/hello first (the extension page's C39) is still answered.
-    if (phase_ == Phase::kHello && !(rehandshaken_ && type == "server/activate")) {
+    if (phase_ == Phase::kHello) {
         if (type != "server/hello") {
             return {};
         }
@@ -345,6 +339,7 @@ SessionOutput PlayerSession::on_json_message(std::string_view text, std::int64_t
             return close_silently();
         }
         server_name_ = std::move(hello->name);
+        source_codecs_ = std::move(hello->source_codecs);
         const m::ClientHello client_hello{
             .name = config_.name,
             .device_info = config_.device_info,
@@ -353,18 +348,16 @@ SessionOutput PlayerSession::on_json_message(std::string_view text, std::int64_t
             .iclforge_support = config_.iclforge_support,
             .pair_methods = config_.pair_methods,
             .unpaired_access = config_.unpaired_access,
-            .trusts_server = category_ == PskCategory::kLongTerm,
-            .source_support = config_.source_support,
             .visualizer_support = config_.visualizer_support,
         };
-        seal(m::write_client_hello(client_hello, dialect_), out);
+        seal(m::write_client_hello(client_hello), out);
         phase_ = Phase::kProvisional;
         phase_started_ = clock_source_->now_us();
         return out;
     }
 
     if (type == "server/activate") {
-        std::expected<m::Activate, m::MessageError> activate = m::read_activate(payload, dialect_);
+        std::expected<m::Activate, m::MessageError> activate = m::read_activate(payload);
         if (!activate) {
             return close_silently();
         }
@@ -373,6 +366,10 @@ SessionOutput PlayerSession::on_json_message(std::string_view text, std::int64_t
     if (phase_ != Phase::kActive) {
         return {};
     }
+    // What to do about a message its reader refused.
+    const auto refused = [this](m::MessageError error) {
+        return error == m::MessageError::kMalformed ? close_silently() : SessionOutput{};
+    };
 
     if (is_pairing_message(type)) {
         if (!attempt_) {
@@ -384,42 +381,34 @@ SessionOutput PlayerSession::on_json_message(std::string_view text, std::int64_t
         return pairing_step(attempt_->receive(type, payload, clock_source_->now_us()));
     }
     if (type == "server/time") {
-        if (const auto time = m::read_server_time(payload)) {
-            clock_.receive(*time, arrival);
-            send_clock(out);
-            if (clock_.updates() > 0 && !held_audio_.empty()) {
-                std::vector<std::pair<std::int64_t, std::vector<std::uint8_t>>> held;
-                held.swap(held_audio_);
-                held_audio_bytes_ = 0;
-                for (const auto& [timestamp_us, frame] : held) {
-                    deliver_audio(timestamp_us, frame);
-                }
-            }
+        const auto time = m::read_server_time(payload);
+        if (!time) {
+            return refused(time.error());
         }
+        clock_.receive(*time, arrival);
+        report(out);
+        send_clock(out);
         return out;
     }
+    const m::RoleFilter reads(active_roles_, contains(activities_, m::Activity::kPlayback));
     if (type == "stream/start") {
-        const auto start = m::read_stream_start(payload);
+        const auto start = m::read_stream_start(payload, reads);
         if (!start) {
-            return {};
+            return refused(start.error());
         }
-        if (start->player && player_active()) {
-            // aiosendspin 9.1.1 changes a running stream's format expecting the player to
-            // drop what it holds (C17).
-            if (stream_ && dialect_ == Dialect::kAiosendspin911 && !(stream_->format == start->player->format)) {
-                restart_audio();
-                listener_->on_stream_clear();
-            } else if (!stream_) {
-                restart_audio();
+        if (start->player) {
+            const std::vector<m::AudioFormat>& listed = config_.player_support.supported_formats;
+            if (std::find(listed.begin(), listed.end(), start->player->format) == listed.end()) {
+                return close_silently();
             }
             stream_ = start->player;
             listener_->on_stream_start(*stream_);
         }
-        if (start->iclforge && iclforge_active() && lists(*start->iclforge)) {
+        if (start->iclforge && lists(*start->iclforge)) {
             burst_stream_ = start->iclforge;
             listener_->on_burst_stream_start(*burst_stream_);
         }
-        if (start->artwork && role_active(artwork::kRole)) {
+        if (start->artwork) {
             // A channel whose configuration changes discards its pending image, and with it a
             // transfer in flight on it.
             if (artwork_stream_ && artwork_transfer_ &&
@@ -429,7 +418,7 @@ SessionOutput PlayerSession::on_json_message(std::string_view text, std::int64_t
             artwork_stream_ = start->artwork;
             listener_->on_artwork_stream_start(*artwork_stream_);
         }
-        if (start->visualizer && role_active(visualizer::kRole)) {
+        if (start->visualizer) {
             visualizer_stream_ = start->visualizer;
             listener_->on_visualizer_stream_start(*visualizer_stream_);
         }
@@ -441,54 +430,59 @@ SessionOutput PlayerSession::on_json_message(std::string_view text, std::int64_t
     };
     if (type == "stream/clear") {
         const auto clear = m::read_stream_clear(payload);
-        if (clear && stream_ && names(clear->roles, "player")) {
-            restart_audio();
-            listener_->on_stream_clear();
+        if (!clear) {
+            return refused(clear.error());
         }
-        if (clear && burst_stream_ && names(clear->roles, player::kObjectKey)) {
+        // Everything, or what plays from a time on.
+        const bool partial = clear->from_timestamp.has_value() && clock_.updates() > 0;
+        const std::int64_t from = partial ? clock_.to_local(*clear->from_timestamp) : 0;
+        if (stream_ && names(clear->roles, "player")) {
+            if (partial) {
+                listener_->on_stream_clear_from(from - (static_cast<std::int64_t>(state_.output_delay_ms) * 1000));
+            } else {
+                listener_->on_stream_clear();
+            }
+        }
+        if (burst_stream_ && names(clear->roles, player::kObjectKey)) {
             listener_->on_burst_stream_clear();
         }
-        if (clear && visualizer_stream_ && names(clear->roles, "visualizer")) {
-            listener_->on_visualizer_stream_clear();
+        if (visualizer_stream_ && names(clear->roles, "visualizer")) {
+            if (partial) {
+                listener_->on_visualizer_stream_clear_from(from);
+            } else {
+                listener_->on_visualizer_stream_clear();
+            }
         }
         return {};
     }
     if (type == "stream/end") {
         const auto end = m::read_stream_end(payload);
-        if (end && stream_ && names(end->roles, "player")) {
+        if (!end) {
+            return refused(end.error());
+        }
+        if (stream_ && names(end->roles, "player")) {
             stream_.reset();
-            end_audio();
             listener_->on_stream_end();
         }
-        if (end && burst_stream_ && names(end->roles, player::kObjectKey)) {
+        if (burst_stream_ && names(end->roles, player::kObjectKey)) {
             burst_stream_.reset();
             listener_->on_burst_stream_end();
         }
-        if (end && artwork_stream_ && names(end->roles, "artwork")) {
+        if (artwork_stream_ && names(end->roles, "artwork")) {
             artwork_stream_.reset();
             artwork_transfer_.reset();
             listener_->on_artwork_stream_end();
         }
-        if (end && visualizer_stream_ && names(end->roles, "visualizer")) {
+        if (visualizer_stream_ && names(end->roles, "visualizer")) {
             visualizer_stream_.reset();
             listener_->on_visualizer_stream_end();
         }
         return {};
     }
     if (type == "server/state") {
-        auto state = m::read_server_state(payload);
+        const auto state = m::read_server_state(payload, reads);
         if (!state) {
-            return {};
-        }
-        // Only the objects of roles that are active.
-        if (!role_active(metadata::kRole)) {
-            state->metadata.reset();
-        }
-        if (!role_active(controller::kRole)) {
-            state->controller.reset();
-        }
-        if (!role_active(color::kRole)) {
-            state->color.reset();
+            return refused(state.error());
         }
         if (state->metadata || state->controller || state->color) {
             listener_->on_server_state(*state);
@@ -496,65 +490,18 @@ SessionOutput PlayerSession::on_json_message(std::string_view text, std::int64_t
         return {};
     }
     if (type == "server/command") {
-        const auto command = m::read_server_command(payload, dialect_);
+        const auto command = m::read_server_command(payload, reads);
         if (!command) {
-            return {};
+            return refused(command.error());
         }
-        if (command->player && player_active()) {
-            // Only commands the player listed are applied; aiosendspin 9.1.1 lists volume and
-            // mute in the hello's support object (C28).
-            const m::PlayerCommand which = command->player->command;
-            const std::vector<m::PlayerCommand> none;
-            const std::vector<m::PlayerCommand>& state_list =
-                state_.supported_commands ? *state_.supported_commands : none;
-            const bool listed_in_state = std::find(state_list.begin(), state_list.end(), which) != state_list.end();
-            const std::vector<m::PlayerCommand>& hello_list = config_.player_support.commands;
-            const bool listed_in_hello = std::find(hello_list.begin(), hello_list.end(), which) != hello_list.end();
-            const bool listed = dialect_ == Dialect::kSpecification || which == m::PlayerCommand::kSetOutputDelay
-                                    ? listed_in_state
-                                    : listed_in_hello;
-            if (listed) {
-                listener_->on_command(*command->player);
-            }
-        }
-        if (iclforge_active()) {
-            // As player@v1: a command the role's latest state does not list is ignored.
-            const std::vector<player::Command>& listed = iclforge_state_.supported_commands;
-            const auto lists_command = [&](player::Command which) {
-                return std::find(listed.begin(), listed.end(), which) != listed.end();
-            };
-            if (command->iclforge && lists_command(command->iclforge->command)) {
-                listener_->on_iclforge_command(*command->iclforge);
-            }
-            if (command->iclforge_refused && lists_command(player::Command::kSettings)) {
-                listener_->on_settings_refused(*command->iclforge_refused);
-            }
-        }
-        if (command->source && role_active(source::kRole)) {
-            // A start while unavailable is ignored, and each command is idempotent
-            // (roles/source/v1.md).
-            if (*command->source == source::Command::kStart) {
-                if (external_source_ || !clock_.converged() || source_started_) {
-                    return {};
-                }
-                source_started_ = true;
-                listener_->on_source_command(source::Command::kStart);
-                return {};
-            }
-            if (!source_started_) {
-                return {};
-            }
-            source_started_ = false;
-            SessionOutput out_stop = end_source_stream();
-            listener_->on_source_command(source::Command::kStop);
-            return out_stop;
-        }
-        return {};
+        return on_command(*command);
     }
     if (type == "group/update") {
-        if (const auto update = m::read_group_update(payload, dialect_)) {
-            listener_->on_group(*update);
+        const auto update = m::read_group_update(payload);
+        if (!update) {
+            return refused(update.error());
         }
+        listener_->on_group(*update);
         return {};
     }
     if (type == "server/unpair") {
@@ -569,119 +516,198 @@ SessionOutput PlayerSession::on_json_message(std::string_view text, std::int64_t
     return {};
 }
 
-SessionOutput PlayerSession::on_activate(const m::Activate& activate) {
+SessionOutput PlayerSession::on_command(const m::ServerCommand& command) {
+    // Only commands the latest state lists are applied.
+    const m::ClientState reported = current_state();
+    const auto lists_command = [](const auto& listed, auto which) {
+        return std::find(listed.begin(), listed.end(), which) != listed.end();
+    };
+    if (command.player && reported.player &&
+        lists_command(reported.player->supported_commands, command.player->command)) {
+        listener_->on_command(*command.player);
+    }
+    if (reported.iclforge) {
+        const std::vector<player::Command>& listed = reported.iclforge->supported_commands;
+        if (command.iclforge && lists_command(listed, command.iclforge->command)) {
+            listener_->on_iclforge_command(*command.iclforge);
+        }
+        if (command.iclforge_refused && lists_command(listed, player::Command::kSettings)) {
+            listener_->on_settings_refused(*command.iclforge_refused);
+        }
+    }
+    if (!command.source) {
+        return {};
+    }
+    if (command.source->command == source::Command::kStart) {
+        // Ignored while unavailable or without the playback activity, and with a start pending or the
+        // stream open (roles/source/v1.md).
+        if (!external_source_ && plays() && !source_started()) {
+            source_pending_ = true;
+            listener_->on_source_command(*command.source);
+        }
+        return {};
+    }
     SessionOutput out;
-    const bool playback = contains(activate.activities, m::Activity::kPlayback);
-    const bool pairing = contains(activate.activities, m::Activity::kPairing);
-    const bool other = contains(activate.activities, m::Activity::kOther);
-    const PskCategory psk = category_.value_or(PskCategory::kSentinel);
-    const bool unpaired = config_.unpaired_access;
-
-    // The roles this activation leaves in place: those it sends, or the persisted ones, or
-    // none on a first activation (messaging.md, server/activate).
-    const bool capable = allowed_set(true, pairing, other, psk, unpaired);
-    std::vector<std::string> roles;
-    if (activate.active_roles) {
-        roles = *activate.active_roles;
-    } else if (activations_ > 0 && capable) {
-        roles = active_roles_;
+    if (source_started() || command.source->unsupported_format) {
+        source_pending_ = false;
+        out = end_source_stream();
+        listener_->on_source_command(*command.source);
     }
-    const auto admissible = [&](bool with_unpaired_access) {
-        const bool set_ok = allowed_set(playback, pairing, other, psk, with_unpaired_access);
-        const bool roles_ok = roles.empty() || allowed_set(true, pairing, other, psk, with_unpaired_access);
-        return set_ok && roles_ok;
-    };
-    if (!admissible(unpaired)) {
-        end_pairing();
-        if (psk == PskCategory::kSentinel && !unpaired && admissible(true)) {
-            return goodbye(m::GoodbyeReason::kPairingRequired);
-        }
-        return goodbye(m::GoodbyeReason::kUnauthorized);
+    return out;
+}
+
+bool PlayerSession::takes(const std::optional<m::PairingActivation>& activation) const {
+    if (!activation || !activation->method) {
+        return false;
     }
-
-    // An admissible activation ends any attempt in progress, and any wait for the re-handshake
-    // after a pairing (pairing.md, Entering and leaving pairing).
-    end_pairing();
-    rehandshake_due_.reset();
-
-    // The owner arbitrates between its servers (connection.md, Multiple servers).
-    const bool first = activations_ == 0;
-    if (!listener_->on_activation(server_key_, activate, first)) {
-        if (pairing) {
-            seal(pairing_messages::write_pair_abort(pairing_messages::AbortReason::kConcurrentAttempt, dialect_), out);
-            phase_ = Phase::kClosed;
-            out.close = true;
-            return out;
-        }
-        return goodbye(m::GoodbyeReason::kConcurrentAttempt);
+    const m::PairMethod method = *activation->method;
+    const auto offered = std::find_if(config_.pair_methods.begin(), config_.pair_methods.end(),
+                                      [method](const m::PairMethodDescriptor& d) { return d.method == method; });
+    if (offered == config_.pair_methods.end() ||
+        (method == m::PairMethod::kPairingPsk) != (category_ == PskCategory::kPairing)) {
+        return false;
     }
+    return method != m::PairMethod::kDynamicCode ||
+           (activation->format &&
+            std::find(offered->formats.begin(), offered->formats.end(), *activation->format) != offered->formats.end());
+}
 
-    const bool had_player = player_active();
-    const bool had_iclforge = iclforge_active();
-    const std::vector<std::string> previous = phase_ == Phase::kActive ? active_roles_ : std::vector<std::string>{};
-    activities_ = activate.activities;
-    active_roles_ = std::move(roles);
-    ++activations_;
-    phase_ = Phase::kActive;
-    const auto added = [&](std::string_view role) {
-        return role_active(role) && std::find(previous.begin(), previous.end(), role) == previous.end();
-    };
-
-    if (had_player && !player_active() && stream_) {
+void PlayerSession::remove_roles(const std::vector<std::string>& roles, bool playback, SessionOutput& out) {
+    const auto removed = [&](std::string_view role) { return contains(active_roles_, role) && !contains(roles, role); };
+    // What a removed role had buffered goes with it, even after a stream/end that let it play out.
+    if (removed(kPlayerRole)) {
+        listener_->on_stream_clear();
+    }
+    if (stream_ && (!playback || !contains(roles, kPlayerRole))) {
         stream_.reset();
-        end_audio();
         listener_->on_stream_end();
     }
-    if (had_iclforge && !iclforge_active() && burst_stream_) {
+    if (removed(player::kRole)) {
+        listener_->on_burst_stream_clear();
+    }
+    if (burst_stream_ && (!playback || !contains(roles, player::kRole))) {
         burst_stream_.reset();
         listener_->on_burst_stream_end();
     }
-    if (!role_active(artwork::kRole) && artwork_stream_) {
+    if (visualizer_stream_ && (!playback || !contains(roles, visualizer::kRole))) {
+        visualizer_stream_.reset();
+        listener_->on_visualizer_stream_end();
+    }
+    if (artwork_stream_ && !contains(roles, artwork::kRole)) {
         artwork_stream_.reset();
         artwork_transfer_.reset();
         listener_->on_artwork_stream_end();
     }
-    if (!role_active(visualizer::kRole) && visualizer_stream_) {
-        visualizer_stream_.reset();
-        listener_->on_visualizer_stream_end();
+    for (const std::string_view role : {metadata::kRole, controller::kRole, color::kRole}) {
+        if (removed(role)) {
+            listener_->on_state_role_removed(role);
+        }
     }
-    if (!role_active(source::kRole)) {
-        // The start authorisation goes with the role, and an open input stream ends
-        // (roles/source/v1.md).
-        source_started_ = false;
+    if (source_started() && (!playback || !contains(roles, source::kRole))) {
+        // The start authorisation goes with the role, and an open input stream ends.
+        source_pending_ = false;
         out.append(end_source_stream());
+        listener_->on_source_command({.command = source::Command::kStop});
     }
+}
+
+SessionOutput PlayerSession::on_activate(const m::Activate& activate) {
+    SessionOutput out;
+    const bool playback = contains(activate.activities, m::Activity::kPlayback);
+    const bool pairing = contains(activate.activities, m::Activity::kPairing);
+    if (phase_ == Phase::kRekeyed) {
+        // The message the client waited for: others may go out again.
+        phase_ = Phase::kActive;
+    }
+    const PskCategory psk = category_.value_or(PskCategory::kSentinel);
+    const bool unpaired = config_.unpaired_access;
+
+    // The roles this activation leaves in place: those it sends, or the persisted ones where they
+    // are still allowed (messaging.md, server/activate).
+    std::vector<std::string> roles;
+    if (activate.active_roles) {
+        roles = *activate.active_roles;
+    } else if (allowed_set(true, pairing, psk, unpaired)) {
+        roles = active_roles_;
+    }
+    const bool supported = std::all_of(roles.begin(), roles.end(), [this](const std::string& role) {
+        return contains(config_.supported_roles, role);
+    });
+    const bool method = !pairing || takes(activate.pairing);
+    const auto authorized = [&](bool with_unpaired_access) {
+        return supported && allowed_set(playback || !roles.empty(), pairing, psk, with_unpaired_access);
+    };
+    if (!authorized(unpaired)) {
+        end_pairing();
+        return goodbye(psk != PskCategory::kLongTerm && !unpaired && method && authorized(true)
+                           ? m::GoodbyeReason::kPairingRequired
+                           : m::GoodbyeReason::kUnauthorized);
+    }
+
+    // Any activation ends an attempt in progress, and any wait for the re-handshake after a pairing
+    // (pairing.md, Entering and leaving pairing). One that declares pairing counts towards the
+    // pairing index, applied or not.
+    end_pairing();
+    rehandshake_due_.reset();
     if (pairing) {
-        // One attempt of the method named. A method the matched PSK disallows or this player
-        // does not offer is answered with pair/abort method_not_supported, and the connection
-        // stays open.
         ++pairing_index_;
+    }
+    if (!method) {
+        // The connection goes on as the last activation applied left it.
+        seal(pairing_messages::write_client_pair_abort(pairing_messages::AbortReason::kMethodNotSupported,
+                                                       pairing_index_),
+             out);
+        return out;
+    }
+
+    // The owner arbitrates between its servers (connection.md, Multiple servers).
+    const bool first = !activated_;
+    if (!listener_->on_activation(server_key_, activate, first)) {
+        if (!pairing) {
+            return goodbye(m::GoodbyeReason::kConcurrentAttempt);
+        }
+        seal(pairing_messages::write_client_pair_abort(pairing_messages::AbortReason::kConcurrentAttempt,
+                                                       pairing_index_),
+             out);
+        phase_ = Phase::kClosed;
+        out.close = true;
+        return out;
+    }
+
+    phase_ = Phase::kActive;
+    if (source_end_due_) {
+        source_end_due_ = false;
+        seal(m::write_client_stream_end(), out);
+    }
+    remove_roles(roles, playback, out);
+    // A role that becomes active owes the server its state (messaging.md, client/state), as does the
+    // first activation with any role.
+    state_due_ = state_due_ || std::any_of(roles.begin(), roles.end(), [this](const std::string& role) {
+                     return !contains(active_roles_, role);
+                 });
+    activities_ = activate.activities;
+    active_roles_ = std::move(roles);
+    activated_ = true;
+    if (pairing) {
         attempt_ = std::make_unique<pairing_flow::ClientPairing>(
             pairing_flow::ClientPairingConfig{.suite = config_.suite,
-                                              .dialect = dialect_,
                                               .handshake_hash = channel_->handshake_hash(),
                                               .matched = psk,
                                               .offered = config_.pair_methods,
                                               .static_code = config_.static_code,
                                               .connection = connection_},
             *pairing_state_, *pairing_events_);
-        out.append(pairing_step(attempt_->start(activate.pairing.value_or(m::PairingActivation{}), pairing_index_,
-                                                clock_source_->now_us())));
-        return out;
+        out.append(pairing_step(attempt_->start(*activate.pairing, pairing_index_, clock_source_->now_us())));
     }
-    // A role with a state object that becomes active owes the server that object (messaging.md,
-    // client/state).
-    if (!active_roles_.empty() && (first || (player_active() && !had_player) || (iclforge_active() && !had_iclforge) ||
-                                   added(artwork::kRole) || added(visualizer::kRole) || added(source::kRole) ||
-                                   !sent_state_)) {
-        send_state(out);
-    }
+    report(out);
     send_clock(out);
     return out;
 }
 
 SessionOutput PlayerSession::on_rehandshake(std::string_view text) {
-    if (!channel_ || phase_ == Phase::kHandshake) {
+    // Only between activations: before the first there is nothing to rotate for, and after a
+    // re-handshake its server/activate comes first.
+    if (!channel_ || phase_ != Phase::kActive) {
         return close_silently();
     }
     handshake::Responder responder(config_.identity, config_.suite, server_key_, channel_->handshake_hash(),
@@ -701,17 +727,12 @@ SessionOutput PlayerSession::on_rehandshake(std::string_view text) {
     }
     channel_->rekey(std::move(*keys));
     category_ = responder.category();
-    // The connection continues as after a first handshake: server/hello, client/hello,
-    // server/activate; roles, activities and pairing from before do not carry into the new
-    // session.
     end_pairing();
     rehandshake_due_.reset();
     pairing_index_ = 0;
-    activations_ = 0;
-    activities_.clear();
-    active_roles_.clear();
-    phase_ = Phase::kHello;
-    rehandshaken_ = true;
+    // The server may have discarded a client/time it received before message 2.
+    clock_.restart_burst();
+    phase_ = Phase::kRekeyed;
     phase_started_ = clock_source_->now_us();
     return out;
 }
@@ -733,8 +754,7 @@ SessionOutput PlayerSession::pairing_step(pairing_flow::Step step) {
             out.close = true;
             break;
         case pairing_flow::After::kPaired:
-            // The record is persisted. Nothing more goes out until the server's re-handshake
-            // arrives, which a Music Assistant server expects as the next frame (C6).
+            // The record is persisted, and the server's re-handshake follows.
             rehandshake_due_ = clock_source_->now_us() + kHandshakeTimeout;
             break;
     }
@@ -766,7 +786,7 @@ SessionOutput PlayerSession::displace() {
     if (phase_ == Phase::kClosed) {
         return {};
     }
-    if (!pairing()) {
+    if (!only_pairing()) {
         end_pairing();
         return goodbye(m::GoodbyeReason::kAnotherServer);
     }
@@ -774,7 +794,9 @@ SessionOutput PlayerSession::displace() {
     if (attempt_ && !attempt_->finished()) {
         out = pairing_step(attempt_->abort(pairing_messages::AbortReason::kConcurrentAttempt));
     } else {
-        seal(pairing_messages::write_pair_abort(pairing_messages::AbortReason::kConcurrentAttempt, dialect_), out);
+        seal(pairing_messages::write_client_pair_abort(pairing_messages::AbortReason::kConcurrentAttempt,
+                                                       pairing_index_),
+             out);
     }
     phase_ = Phase::kClosed;
     out.close = true;
@@ -785,18 +807,16 @@ bool PlayerSession::pairing() const {
     return phase_ == Phase::kActive && contains(activities_, m::Activity::kPairing);
 }
 
-bool PlayerSession::player_active() const {
-    return phase_ == Phase::kActive &&
-           std::find(active_roles_.begin(), active_roles_.end(), kPlayerRole) != active_roles_.end();
+bool PlayerSession::plays() const {
+    return contains(activities_, m::Activity::kPlayback);
 }
 
-bool PlayerSession::iclforge_active() const {
-    return phase_ == Phase::kActive && config_.iclforge_support &&
-           std::find(active_roles_.begin(), active_roles_.end(), player::kRole) != active_roles_.end();
+bool PlayerSession::only_pairing() const {
+    return pairing() && !plays();
 }
 
 bool PlayerSession::role_active(std::string_view role) const {
-    return phase_ == Phase::kActive && std::find(active_roles_.begin(), active_roles_.end(), role) != active_roles_.end();
+    return phase_ == Phase::kActive && contains(active_roles_, role);
 }
 
 bool PlayerSession::lists(const player::StreamStart& stream) const {
@@ -810,56 +830,17 @@ bool PlayerSession::lists(const player::StreamStart& stream) const {
                support.sample_rates.end();
 }
 
-void PlayerSession::deliver_audio(std::int64_t timestamp_us, std::span<const std::uint8_t> frame) {
-    // A chunk that does not start after the last one is a replay. aiosendspin 9.1.1 holds back
-    // what it sends before an activation's first client/state, then sends it and replays the
-    // stream from its start as well (C13); no conformant server sends one.
-    if (last_audio_timestamp_ && timestamp_us <= *last_audio_timestamp_) {
-        return;
-    }
-    last_audio_timestamp_ = timestamp_us;
-    const std::int64_t delay = static_cast<std::int64_t>(state_.output_delay_ms.value_or(0)) * 1000;
-    listener_->on_audio(frame, clock_.to_local(timestamp_us) - delay);
-}
-
-void PlayerSession::restart_audio() {
-    held_audio_.clear();
-    held_audio_bytes_ = 0;
-    last_audio_timestamp_.reset();
-}
-
-void PlayerSession::end_audio() {
-    // held_audio_ is not a replay (deliver_audio()'s own guard is what drops those): it is real
-    // programme audio a 9.1.1 server already sent, waiting only on the clock's first exchange
-    // (on_message(), kPlayerAudio). A server can end the stream within that exchange's own
-    // kReplyTimeout of activation, which used to make restart_audio() discard every chunk the
-    // stream ever carried. Deliver what is held before forgetting it, on whatever time mapping
-    // the clock can give pre-convergence (roles/player/v1.md's ±1 ms goal does not apply until
-    // then, and this stream is ending regardless).
-    if (!held_audio_.empty()) {
-        std::vector<std::pair<std::int64_t, std::vector<std::uint8_t>>> held;
-        held.swap(held_audio_);
-        held_audio_bytes_ = 0;
-        for (const auto& [timestamp_us, frame] : held) {
-            deliver_audio(timestamp_us, frame);
+m::ClientState PlayerSession::current_state() const {
+    m::ClientState state;
+    state.available = !external_source_;
+    if (role_active(kPlayerRole)) {
+        state.player = state_;
+        if (category_ != PskCategory::kLongTerm && keyring_->holds_record()) {
+            // A paired player's output delay is not an unpaired server's to set.
+            std::erase(state.player->supported_commands, m::PlayerCommand::kSetOutputDelay);
         }
     }
-    restart_audio();
-}
-
-bool PlayerSession::available_now() const {
-    // aiosendspin 9.1.1 takes available: false for an external source, and its own client reports
-    // available: true from activation on (C14).
-    return (clock_.converged() || dialect_ == Dialect::kAiosendspin911) && !external_source_;
-}
-
-void PlayerSession::send_state(SessionOutput& out) {
-    m::ClientState state;
-    state.available = available_now();
-    if (player_active()) {
-        state.player = state_;
-    }
-    if (iclforge_active()) {
+    if (role_active(player::kRole)) {
         state.iclforge = iclforge_state_;
     }
     if (role_active(source::kRole)) {
@@ -871,9 +852,24 @@ void PlayerSession::send_state(SessionOutput& out) {
     if (role_active(visualizer::kRole)) {
         state.visualizer = visualizer_state_;
     }
-    seal(m::write_client_state(state, dialect_), out);
-    reported_available_ = state.available;
-    sent_state_ = true;
+    return state;
+}
+
+void PlayerSession::report(SessionOutput& out) {
+    if (!state_due_ || phase_ != Phase::kActive || active_roles_.empty() || !clock_.converged()) {
+        return;
+    }
+    state_due_ = false;
+    seal(m::write_client_state(current_state()), out);
+}
+
+SessionOutput PlayerSession::changed(std::string_view role) {
+    SessionOutput out;
+    if (contains(active_roles_, role)) {
+        state_due_ = true;
+        report(out);
+    }
+    return out;
 }
 
 void PlayerSession::seal_binary(std::span<const std::uint8_t> message, SessionOutput& out) {
@@ -893,6 +889,9 @@ void PlayerSession::seal_binary(std::span<const std::uint8_t> message, SessionOu
 }
 
 void PlayerSession::send_clock(SessionOutput& out) {
+    if (phase_ != Phase::kActive || only_pairing()) {
+        return;
+    }
     if (const std::optional<m::ClientTime> request = clock_.poll(clock_source_->now_us())) {
         seal(m::write_client_time(*request), out);
     }
@@ -908,24 +907,20 @@ SessionOutput PlayerSession::tick() {
             }
             return {};
         case Phase::kProvisional:
+        case Phase::kRekeyed:
             if (now - phase_started_ > kProvisionalTimeout) {
                 return close_silently();
             }
             return {};
         case Phase::kActive: {
-            if (pairing()) {
-                // No clock exchanges or state reports while pairing (C25).
-                if (rehandshake_due_ && now > *rehandshake_due_) {
-                    return close_silently();
-                }
-                return attempt_ ? pairing_step(attempt_->tick(now)) : SessionOutput{};
+            if (rehandshake_due_ && now > *rehandshake_due_) {
+                return close_silently();
             }
             SessionOutput out;
-            send_clock(out);
-            const bool available = available_now();
-            if (sent_state_ && available != reported_available_) {
-                send_state(out);
+            if (attempt_) {
+                out = pairing_step(attempt_->tick(now));
             }
+            send_clock(out);
             return out;
         }
         case Phase::kClosed:
@@ -936,7 +931,7 @@ SessionOutput PlayerSession::tick() {
 
 std::int64_t PlayerSession::next_tick_us() const {
     constexpr std::int64_t kIdle = 1'000'000;
-    if (phase_ != Phase::kActive || pairing()) {
+    if (phase_ != Phase::kActive || only_pairing()) {
         return kIdle;
     }
     const std::int64_t now = clock_source_->now_us();
@@ -949,52 +944,32 @@ std::int64_t PlayerSession::next_tick_us() const {
 
 SessionOutput PlayerSession::set_state(const m::PlayerState& state) {
     state_ = state;
-    SessionOutput out;
-    if (player_active() && sent_state_) {
-        send_state(out);
-    }
-    return out;
+    return changed(kPlayerRole);
 }
 
 SessionOutput PlayerSession::set_iclforge_state(const player::State& state) {
     iclforge_state_ = state;
-    SessionOutput out;
-    if (iclforge_active() && sent_state_) {
-        send_state(out);
-    }
-    return out;
+    return changed(player::kRole);
 }
 
 SessionOutput PlayerSession::set_artwork_state(const artwork::Channels& channels) {
     artwork_state_ = channels;
-    SessionOutput out;
-    if (role_active(artwork::kRole) && sent_state_) {
-        send_state(out);
-    }
-    return out;
+    return changed(artwork::kRole);
 }
 
 SessionOutput PlayerSession::set_visualizer_state(const visualizer::State& state) {
     visualizer_state_ = state;
-    SessionOutput out;
-    if (role_active(visualizer::kRole) && sent_state_) {
-        send_state(out);
-    }
-    return out;
+    return changed(visualizer::kRole);
 }
 
 SessionOutput PlayerSession::set_source_state(const source::State& state) {
     source_state_ = state;
-    SessionOutput out;
-    if (role_active(source::kRole) && sent_state_) {
-        send_state(out);
-    }
-    return out;
+    return changed(source::kRole);
 }
 
 SessionOutput PlayerSession::send_command(const controller::CommandMessage& command) {
     SessionOutput out;
-    if (role_active(controller::kRole) && !pairing()) {
+    if (role_active(controller::kRole)) {
         m::ClientCommand message;
         message.controller = command;
         seal(m::write_client_command(message), out);
@@ -1004,7 +979,7 @@ SessionOutput PlayerSession::send_command(const controller::CommandMessage& comm
 
 SessionOutput PlayerSession::send_iclforge_request(const player::Request& request) {
     SessionOutput out;
-    if (!iclforge_active() || pairing() || !config_.iclforge_support) {
+    if (!role_active(player::kRole) || !config_.iclforge_support) {
         return out;
     }
     const std::optional<player::Request> cut = player::accept_request(request, *config_.iclforge_support);
@@ -1019,10 +994,12 @@ SessionOutput PlayerSession::send_iclforge_request(const player::Request& reques
 
 SessionOutput PlayerSession::start_source_stream(const m::ClientStreamStart& start) {
     SessionOutput out;
-    if (!role_active(source::kRole) || !source_started_ || external_source_ || !clock_.converged()) {
+    if (!role_active(source::kRole) || !source_started() || external_source_ ||
+        std::find(source_codecs_.begin(), source_codecs_.end(), start.format.codec) == source_codecs_.end()) {
         return out;
     }
     seal(m::write_client_stream_start(start), out);
+    source_pending_ = false;
     source_stream_open_ = true;
     return out;
 }
@@ -1037,26 +1014,34 @@ SessionOutput PlayerSession::send_source_audio(std::int64_t timestamp_us, std::s
 
 SessionOutput PlayerSession::end_source_stream() {
     SessionOutput out;
-    if (source_stream_open_) {
-        source_stream_open_ = false;
-        seal(m::write_client_stream_end(), out);
+    if (!source_started()) {
+        return out;
     }
+    source_pending_ = false;
+    source_stream_open_ = false;
+    if (phase_ == Phase::kRekeyed) {
+        // Nothing may go out until the server's activation.
+        source_end_due_ = true;
+        return out;
+    }
+    seal(m::write_client_stream_end(), out);
     return out;
 }
 
 SessionOutput PlayerSession::set_external_source(bool external) {
-    external_source_ = external;
     SessionOutput out;
+    if (external == external_source_) {
+        return out;
+    }
+    external_source_ = external;
     if (external) {
         // A source ends its input stream before it reports itself unavailable, and needs a new
         // start after (roles/source/v1.md).
+        source_pending_ = false;
         out.append(end_source_stream());
-        source_started_ = false;
     }
-    // While pairing the change waits: tick() reports it once the activities change.
-    if (phase_ == Phase::kActive && sent_state_ && !pairing()) {
-        send_state(out);
-    }
+    state_due_ = true;
+    report(out);
     return out;
 }
 
@@ -1076,7 +1061,8 @@ SessionOutput PlayerSession::cancel_pairing() {
 
 SessionOutput PlayerSession::goodbye(m::GoodbyeReason reason) {
     SessionOutput out;
-    if (channel_ && phase_ != Phase::kHandshake && phase_ != Phase::kClosed) {
+    // After a re-handshake nothing goes out before the server's activation.
+    if (channel_ && phase_ != Phase::kHandshake && phase_ != Phase::kClosed && phase_ != Phase::kRekeyed) {
         seal(m::write_client_goodbye(reason), out);
     }
     phase_ = Phase::kClosed;

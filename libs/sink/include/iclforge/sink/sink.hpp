@@ -211,6 +211,9 @@ class StreamOutput {
     virtual bool start(const sendspin::messages::PlayerStream& stream) = 0;
     // stream/clear: what was buffered is dropped.
     virtual void clear() = 0;
+    // stream/clear with a time: what plays from `local_time` on is dropped, and what plays before it
+    // is kept.
+    virtual void clear_from(std::int64_t local_time) = 0;
     virtual void end() = 0;
     // One chunk to be played from `local_time`, in the sink's steady clock's microseconds.
     virtual void write(std::span<const std::uint8_t> frame, std::int64_t local_time) = 0;

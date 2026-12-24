@@ -78,9 +78,7 @@ enum class PskCategory : std::uint8_t {
 
 struct PskReference {
     crypto::Digest32 psk_id{};
-    // Absent only when the peer is aiosendspin 9.1.1, whose message 1 names no
-    // category.
-    std::optional<PskCategory> category;
+    PskCategory category = PskCategory::kSentinel;
 };
 
 // Noise message 1's payload: {"psk_id":"...","psk_category":"lt"|"pr"|"sn"}.

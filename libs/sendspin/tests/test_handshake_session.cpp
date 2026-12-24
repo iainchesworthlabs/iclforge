@@ -1,6 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
@@ -14,7 +15,6 @@
 #include "iclforge/sendspin/base64url.hpp"
 #include "iclforge/sendspin/channel.hpp"
 #include "iclforge/sendspin/crypto.hpp"
-#include "iclforge/sendspin/dialect.hpp"
 #include "iclforge/sendspin/frames.hpp"
 #include "iclforge/sendspin/handshake.hpp"
 #include "iclforge/sendspin/handshake_session.hpp"
@@ -23,14 +23,13 @@
 
 // The handshake phase run end to end between the two state machines: every way the PSK can
 // be chosen, the Sentinel fallback and the mismatch signal it gives the server, the prologue
-// catching a changed init message, aiosendspin 9.1.1's message 1, and a re-handshake carried
+// catching a changed init message, a message 1 that names no category, and a re-handshake carried
 // through the channel it replaces the keys of.
 
 namespace {
 
 namespace hs = iclforge::sendspin::handshake;
 using iclforge::sendspin::Channel;
-using iclforge::sendspin::Dialect;
 using iclforge::sendspin::crypto::Digest32;
 using iclforge::sendspin::crypto::Key32;
 using iclforge::sendspin::noise::KeyPair;
@@ -41,13 +40,18 @@ class ClientKeys final : public hs::ClientKeyring {
     std::vector<hs::PskCandidate> held;
 
     [[nodiscard]] std::optional<hs::PskCandidate> find(const Digest32& id,
-                                                       std::optional<hs::PskCategory> category) const override {
+                                                       hs::PskCategory category) const override {
         for (const hs::PskCandidate& candidate : held) {
-            if ((!category || candidate.category == *category) && hs::psk_id(candidate.psk) == id) {
+            if (candidate.category == category && hs::psk_id(candidate.psk) == id) {
                 return candidate;
             }
         }
         return std::nullopt;
+    }
+    [[nodiscard]] bool holds_record() const override {
+        return std::ranges::any_of(held, [](const hs::PskCandidate& candidate) {
+            return candidate.category == hs::PskCategory::kLongTerm;
+        });
     }
 };
 
@@ -120,15 +124,15 @@ struct Established {
     Channel client;
 };
 
-Established channels(hs::Initiator& server, hs::Responder& client, Dialect dialect) {
+Established channels(hs::Initiator& server, hs::Responder& client) {
     std::optional<iclforge::sendspin::noise::Handshake::Transport> server_keys = server.take_keys();
     std::optional<iclforge::sendspin::noise::Handshake::Transport> client_keys = client.take_keys();
     REQUIRE(server_keys.has_value());
     REQUIRE(client_keys.has_value());
     CHECK(server_keys->handshake_hash == client_keys->handshake_hash);
     return Established{
-        .server = Channel(std::move(*server_keys), dialect, 1 << 20),
-        .client = Channel(std::move(*client_keys), dialect, 1 << 20),
+        .server = Channel(std::move(*server_keys), 1 << 20),
+        .client = Channel(std::move(*client_keys), 1 << 20),
     };
 }
 
@@ -152,9 +156,8 @@ TEST_CASE("handshake session: an unpaired connection under the Sentinel, in both
         CHECK(client.category() == hs::PskCategory::kSentinel);
         CHECK_FALSE(server.credential_mismatch());
         CHECK_FALSE(client.fell_back());
-        CHECK(client.dialect() == Dialect::kSpecification);
 
-        Established channel = channels(server, client, Dialect::kSpecification);
+        Established channel = channels(server, client);
         check_channels(channel.server, channel.client);
     }
 }
@@ -179,7 +182,7 @@ TEST_CASE("handshake session: long-term and pairing PSKs", "[sendspin][handshake
     CHECK(client.category() == category);
     CHECK_FALSE(server.credential_mismatch());
     CHECK_FALSE(client.fell_back());
-    Established channel = channels(server, client, Dialect::kSpecification);
+    Established channel = channels(server, client);
     check_channels(channel.server, channel.client);
 }
 
@@ -199,7 +202,7 @@ TEST_CASE("handshake session: a client that lost its record falls back, and the 
         CHECK(client.category() == hs::PskCategory::kSentinel);
         CHECK(server.credential_mismatch());
         CHECK(server.category() == hs::PskCategory::kSentinel);
-        Established channel = channels(server, client, Dialect::kSpecification);
+        Established channel = channels(server, client);
         check_channels(channel.server, channel.client);
     }
     SECTION("the PSK held under another category is a miss") {
@@ -282,7 +285,7 @@ TEST_CASE("handshake session: server/error and the prologue", "[sendspin][handsh
     }
 }
 
-TEST_CASE("handshake session: aiosendspin 9.1.1's message 1 names no category",
+TEST_CASE("handshake session: a message 1 that names no category fails",
           "[sendspin][handshake_session]") {
     const KeyPair server_identity = generated();
     const KeyPair client_identity = generated();
@@ -292,8 +295,7 @@ TEST_CASE("handshake session: aiosendspin 9.1.1's message 1 names no category",
                                 .server_key = server_identity.public_key()});
     hs::Responder client(client_identity, Suite::kChaChaPolySha256, client_keys);
 
-    // A server that writes message 1 the way aiosendspin 9.1.1's noise/driver.py does:
-    // {"psk_id": ...} and nothing else.
+    // A server that names a PSK the client holds, and not which kind it is.
     const std::expected<hs::ClientInit, hs::InitError> init = hs::parse_client_init(client.client_init());
     REQUIRE(init.has_value());
     const std::string server_init = hs::write_server_init({.server_key = server_identity.public_key()});
@@ -309,18 +311,9 @@ TEST_CASE("handshake session: aiosendspin 9.1.1's message 1 names no category",
     REQUIRE(server.write_message_1(bytes_of(payload), message_1));
 
     CHECK(client.receive(server_init).outcome == hs::Outcome::kContinue);
-    const hs::Step reply = client.receive(hs::write_noise_handshake(message_1));
-    REQUIRE(reply.outcome == hs::Outcome::kEstablished);
-    CHECK(client.dialect() == Dialect::kAiosendspin911);
-    CHECK(client.category() == hs::PskCategory::kLongTerm);
-    CHECK_FALSE(client.fell_back());
-
-    REQUIRE(reply.replies.size() == 1);
-    const std::optional<std::vector<std::uint8_t>> message_2 = hs::parse_noise_handshake(reply.replies[0]);
-    REQUIRE(message_2.has_value());
-    std::vector<std::uint8_t> received;
-    CHECK(server.read_message_2(psk, *message_2, received));
-    CHECK(hs::parse_message_2_payload(received));
+    CHECK(client.receive(hs::write_noise_handshake(message_1)).outcome == hs::Outcome::kFailed);
+    CHECK(client.failure() == hs::Failure::kBadHandshake);
+    CHECK_FALSE(client.take_keys().has_value());
 }
 
 TEST_CASE("handshake session: a re-handshake inside the channel swaps the keys",
@@ -332,7 +325,7 @@ TEST_CASE("handshake session: a re-handshake inside the channel swaps the keys",
     hs::Initiator first_server(server_identity, server_keys);
     hs::Responder first_client(client_identity, Suite::kAesGcmSha256, client_keys);
     REQUIRE(run(first_server, first_client));
-    Established channel = channels(first_server, first_client, Dialect::kSpecification);
+    Established channel = channels(first_server, first_client);
     const Digest32 first_hash = channel.server.handshake_hash();
 
     // Pairing produced a long-term PSK; the server re-handshakes to it.
@@ -395,8 +388,7 @@ TEST_CASE("handshake session: a re-handshake inside the channel swaps the keys",
     }
 }
 
-TEST_CASE("channel: fragments in both dialects, and what it refuses", "[sendspin][handshake_session][channel]") {
-    const Dialect dialect = GENERATE(Dialect::kSpecification, Dialect::kAiosendspin911);
+TEST_CASE("channel: fragments, and what it refuses", "[sendspin][handshake_session][channel]") {
     const KeyPair server_identity = generated();
     const KeyPair client_identity = generated();
     const ServerKeys server_keys;
@@ -404,7 +396,7 @@ TEST_CASE("channel: fragments in both dialects, and what it refuses", "[sendspin
     hs::Initiator server(server_identity, server_keys);
     hs::Responder client(client_identity, Suite::kChaChaPolySha256, client_keys);
     REQUIRE(run(server, client));
-    Established channel = channels(server, client, dialect);
+    Established channel = channels(server, client);
 
     // Three frames' worth of artwork-sized message.
     std::vector<std::uint8_t> large(150000);
@@ -438,7 +430,6 @@ TEST_CASE("channel: fragments in both dialects, and what it refuses", "[sendspin
     CHECK(channel.client.open(small[0]).error == Channel::OpenError::kDecrypt);
 }
 
-
 // A board that took an 8,000-byte lyrics document kept 12.7 KB of internal heap for the rest of
 // the connection: the capacity the document grew in each receive buffer. A document's buffers are
 // released with the next message; a stream's large chunks keep theirs, so a chunk costs no
@@ -447,7 +438,6 @@ TEST_CASE("channel: a large document's receive buffers are released, a stream's 
           "[sendspin][handshake_session][channel][heap]") {
     namespace message_id = iclforge::sendspin::message_id;
     using iclforge::sendspin::kRetainedMessageBytes;
-    const Dialect dialect = GENERATE(Dialect::kSpecification, Dialect::kAiosendspin911);
     const KeyPair server_identity = generated();
     const KeyPair client_identity = generated();
     const ServerKeys server_keys;
@@ -455,7 +445,7 @@ TEST_CASE("channel: a large document's receive buffers are released, a stream's 
     hs::Initiator server(server_identity, server_keys);
     hs::Responder client(client_identity, Suite::kChaChaPolySha256, client_keys);
     REQUIRE(run(server, client));
-    Established channel = channels(server, client, dialect);
+    Established channel = channels(server, client);
 
     const auto message_of = [](std::uint8_t id, std::size_t bytes) {
         std::vector<std::uint8_t> message(bytes, 0x5A);

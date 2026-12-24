@@ -210,7 +210,6 @@ struct PlayerRun {
     PlayerSpec spec{};
     std::string client_id{};
     std::string name{};
-    std::string dialect{};
     std::string paired_by{};
     std::int64_t settings_revision = 0;
     std::optional<std::string> failure{};
@@ -685,7 +684,6 @@ class Ac4BurstSource {
     if (run.spec.label.empty()) {
         run.spec.label = view->name;
     }
-    run.dialect = view->dialect == ss::Dialect::kAiosendspin911 ? "aiosendspin 9.1.1" : "specification";
     if (run.spec.hold) {
         note(run.spec.label + ": connected, and held without pairing (" + psk_text(view->psk) + ")");
         return true;
@@ -784,8 +782,7 @@ class Ac4BurstSource {
         std::this_thread::sleep_for(50ms);
     }
     if (run.spec.pcm) {
-        note(run.spec.label + ": playing player@v1's " + (run.spec.opus ? "Opus" : "PCM") + " (" +
-             run.dialect + ")" +
+        note(run.spec.label + ": playing player@v1's " + (run.spec.opus ? "Opus" : "PCM") +
              (run.spec.max_chunk_bytes != 0
                   ? ", chunks of at most " + std::to_string(run.spec.max_chunk_bytes) +
                         " bytes of audio"
@@ -797,7 +794,7 @@ class Ac4BurstSource {
         }
         return true;
     }
-    note(run.spec.label + ": playing _iclforge_player@v1 (" + run.dialect + ")");
+    note(run.spec.label + ": playing _iclforge_player@v1");
 
     // Settings, for a player that takes them.
     if (run.spec.layout) {
@@ -867,7 +864,6 @@ void write_report(std::ostream& out, const std::string& server_name, const std::
         w.member("url", run.spec.url);
         w.member("client_id", run.client_id);
         w.member("name", run.name);
-        w.member("dialect", run.dialect);
         w.member("paired_by", run.paired_by);
         w.key("layout");
         run.spec.layout ? w.string(*run.spec.layout) : w.null();

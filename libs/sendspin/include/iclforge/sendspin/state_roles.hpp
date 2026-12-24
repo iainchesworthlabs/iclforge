@@ -7,7 +7,6 @@
 #include <string_view>
 #include <vector>
 
-#include "iclforge/sendspin/dialect.hpp"
 #include "iclforge/sendspin/json.hpp"
 
 // The three roles whose state a server sends in server/state (messaging.md, server/state):
@@ -16,9 +15,7 @@
 // the value of a key the caller has written, and a reader. The messages that carry them are
 // messages.hpp's.
 //
-// Where aiosendspin 9.1.1 reads these objects differently, the writer takes the dialect.
-// Beside the objects, the arithmetic the
-// roles require of a server: the controller's group volume and mute, and the colours' contrast.
+// Beside the objects, the arithmetic the roles require of a server: the controller's group volume and mute, and the colours' contrast.
 
 namespace iclforge::sendspin {
 
@@ -45,7 +42,6 @@ struct State {
     std::optional<std::string> artist;
     std::optional<std::string> album_artist;
     std::optional<std::string> album;
-    std::optional<std::string> artwork_url;
     std::optional<std::int32_t> year;
     std::optional<std::int32_t> track;
     // Absent: no position to report.
@@ -54,34 +50,17 @@ struct State {
     friend bool operator==(const State&, const State&) = default;
 };
 
-// The specification's object carries the fields present and leaves the rest out, an absent
-// progress clearing the position. An aiosendspin 9.1.1 client takes a field left out as
-// unchanged, so to one every absent field goes out as null, and so does a year outside 1000 to
-// 2040 or a track below 1, either of which would make it drop the message (C36).
-void write_state(json::Writer& w, const State& state, Dialect dialect);
-// Nothing when `timestamp` is missing or a present field has the wrong type or range; a null
-// field reads as absent.
+// The object is the whole state: a field left out is one the state does not have, and an absent
+// progress clears the position. A text longer than kMaxMetadataTextBytes is cut, and a track below 1
+// left out.
+void write_state(json::Writer& w, const State& state);
+// Nothing when `timestamp` is missing or a present field has the wrong type, range or length.
 [[nodiscard]] std::optional<State> read_state(json::Value value);
 
 // The track position at `now` on the server clock, by the role's calculation: the position at the
 // timestamp advanced at the playback speed, clamped to the duration when there is one. Nothing
 // without a progress.
 [[nodiscard]] std::optional<std::int64_t> position_ms(const State& state, std::int64_t now);
-
-// The fields an object gave as null, as a mask of these bits. read_state() reads a null as it does a
-// field left out (the field is absent), and a client that keeps what it was told needs the two apart: an
-// aiosendspin 9.1.1 server sends only what changed, and a cleared field as null (C36), where the
-// specification's object is the whole state and a field left out is a cleared one. A title that
-// changes to one with no artist is `artist: null` from the first and nothing at all from the second.
-inline constexpr std::uint8_t kNullTitle = 1U << 0;
-inline constexpr std::uint8_t kNullArtist = 1U << 1;
-inline constexpr std::uint8_t kNullAlbumArtist = 1U << 2;
-inline constexpr std::uint8_t kNullAlbum = 1U << 3;
-inline constexpr std::uint8_t kNullArtworkUrl = 1U << 4;
-inline constexpr std::uint8_t kNullYear = 1U << 5;
-inline constexpr std::uint8_t kNullTrack = 1U << 6;
-inline constexpr std::uint8_t kNullProgress = 1U << 7;
-[[nodiscard]] std::uint8_t null_fields(json::Value value);
 
 }  // namespace metadata
 
@@ -130,8 +109,7 @@ struct State {
 
 void write_state(json::Writer& w, const State& state);
 // Nothing when a required field is missing or out of range. A command this reader does not know
-// is left out of supported_commands. aiosendspin 9.1.1 fills in a missing repeat and shuffle, and
-// so does this reader.
+// is left out of supported_commands.
 [[nodiscard]] std::optional<State> read_state(json::Value value);
 
 // The controller object of client/command.
@@ -150,8 +128,10 @@ struct CommandMessage {
 };
 
 void write_command(json::Writer& w, const CommandMessage& command);
-// Nothing for an unknown command, or one missing the value it needs or holding one out of range.
-[[nodiscard]] std::optional<CommandMessage> read_command(json::Value value);
+// False when the object is malformed: a command missing the value it needs, or holding one out of
+// range. A command this reader does not know is one no supported_commands lists, which a server
+// ignores: true, with nothing in `out`.
+[[nodiscard]] bool read_command(json::Value value, std::optional<CommandMessage>& out);
 
 // One player of a group, as the group volume and mute see it.
 struct Player {
@@ -162,14 +142,14 @@ struct Player {
     bool mute_supported = false;
 };
 
-// The mean volume of the players that support volume, rounded; 100 when none does.
+// The mean volume of the players that support volume, rounded with halves up; 100 when none does.
 [[nodiscard]] std::int32_t group_volume(std::span<const Player> players);
 // True only when every player that supports mute is muted; false when none does.
 [[nodiscard]] bool group_muted(std::span<const Player> players);
 // Each player's volume after the group is set to `requested` (roles/controller/v1.md, Setting group
 // volume): the difference from the group volume applied to every player that supports volume,
 // what clamping at 0 or 100 loses shared among the rest until nothing is lost or every player is
-// clamped, then rounded. A player without volume support keeps its volume.
+// clamped, then rounded with halves down. A player without volume support keeps its volume.
 [[nodiscard]] std::vector<std::int32_t> set_group_volume(std::span<const Player> players, std::int32_t requested);
 
 }  // namespace controller
@@ -201,8 +181,7 @@ struct State {
     friend bool operator==(const State&, const State&) = default;
 };
 
-// As metadata's: to an aiosendspin 9.1.1 client an absent colour goes out as null (C36).
-void write_state(json::Writer& w, const State& state, Dialect dialect);
+void write_state(json::Writer& w, const State& state);
 [[nodiscard]] std::optional<State> read_state(json::Value value);
 
 // WCAG 2's relative luminance and contrast ratio, from 1 to 21.

@@ -66,6 +66,7 @@ class DiscardingStream final : public sink::StreamOutput {
         return true;
     }
     void clear() override {}
+    void clear_from(std::int64_t /*local_time*/) override {}
     void end() override {}
     void write(std::span<const std::uint8_t> frame, std::int64_t /*local_time*/) override {
         ++counts_.units;

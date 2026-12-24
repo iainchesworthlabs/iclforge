@@ -55,7 +55,7 @@ test('a board no server is connected to', async ({ page, stub }) => {
 test('a paired server playing bursts, with a level for each output', async ({ page, stub }) => {
     await show(page, stub, playingSendspin());
     await expect(page.locator('#ss-note')).toBeHidden();
-    await expect(page.locator('#ss-server')).toHaveText('Hearth on the desk (specification)');
+    await expect(page.locator('#ss-server')).toHaveText('Hearth on the desk');
     await expect(page.locator('#ss-link')).toHaveText('Paired, encrypted, _iclforge_player@v1');
     await expect(page.locator('#ss-clock')).toHaveText('In step with the server, within 0.3 ms');
     await expect(page.locator('#ss-playing')).toHaveText('Bursts, decoded here, 1,875 chunks');
@@ -74,11 +74,10 @@ test('a paired server playing bursts, with a level for each output', async ({ pa
     await expect(cells(table, 5)).toHaveText(['6', 'Silent', 'Silent']);
 });
 
-test('PCM from a server of the older dialect, not paired, still settling', async ({ page, stub }) => {
+test('PCM from a server, not paired, still settling', async ({ page, stub }) => {
     await show(page, stub, {
         ...playingSendspin(),
         server: 'Music Assistant',
-        dialect: 'aiosendspin 9.1.1',
         psk: 'sentinel',
         role: 'player@v1',
         clock_converged: false,
@@ -94,7 +93,7 @@ test('PCM from a server of the older dialect, not paired, still settling', async
         // A reading the page does not have yet.
         rms_db: [-20],
     });
-    await expect(page.locator('#ss-server')).toHaveText('Music Assistant (aiosendspin 9.1.1)');
+    await expect(page.locator('#ss-server')).toHaveText('Music Assistant');
     await expect(page.locator('#ss-link')).toHaveText('Encrypted, not paired, player@v1');
     await expect(page.locator('#ss-clock')).toHaveText('Settling');
     await expect(page.locator('#ss-playing')).toHaveText('PCM, 40 chunks');
@@ -104,8 +103,8 @@ test('PCM from a server of the older dialect, not paired, still settling', async
     await expect(cells(page.locator('#ss-levels'), 1)).toHaveText(['2', '-7.5 dB', '']);
 });
 
-test('a link, role and dialect the page has no words for are left out', async ({ page, stub }) => {
-    await show(page, stub, { ...playingSendspin(), psk: 'something new', dialect: '', role: '', playing: 'video' });
+test('a link and role the page has no words for are left out', async ({ page, stub }) => {
+    await show(page, stub, { ...playingSendspin(), psk: 'something new', role: '', playing: 'video' });
     await expect(page.locator('#ss-server')).toHaveText('Hearth on the desk');
     await expect(page.locator('#ss-link')).toBeHidden();
     await expect(page.locator('#ss-playing')).toBeHidden();
@@ -141,7 +140,7 @@ test('a pairing code is shown and announced once, until the pairing ends', async
 
 test('several servers paired, one connected', async ({ page, stub }) => {
     await show(page, stub, { ...playingSendspin(), paired: 3 });
-    await expect(page.locator('#ss-server')).toHaveText('Hearth on the desk (specification)');
+    await expect(page.locator('#ss-server')).toHaveText('Hearth on the desk');
     await expect(page.locator('#ss-paired')).toHaveText('3');
     await expect(page.getByRole('region', { name: 'Sendspin' })).toContainText(
         'One server plays to it at a time: one that starts playing takes over from the last.',
@@ -169,8 +168,8 @@ test('a firmware with no Sendspin player, or one whose player did not start, has
 
 test('text from a server goes into the page as text', async ({ page, stub }) => {
     const markup = '<img src=x onerror="document.title=1">';
-    await show(page, stub, { ...playingSendspin(), server: markup, dialect: markup, pairing_outcome: markup });
-    await expect(page.locator('#ss-server')).toHaveText(`${markup} (${markup})`);
+    await show(page, stub, { ...playingSendspin(), server: markup, pairing_outcome: markup });
+    await expect(page.locator('#ss-server')).toHaveText(markup);
     await expect(page.locator('#ss-outcome')).toHaveText(markup);
     await expect(page.locator('img')).toHaveCount(0);
 });
@@ -305,7 +304,7 @@ test.describe('the paired servers', () => {
         await expect(rows(page)).toHaveCount(2);
         await expect(page.getByRole('button', { name: 'Forget ' + MA_NAME })).toHaveCount(0);
         // The server that plays here plays on.
-        await expect(page.locator('#ss-server')).toHaveText('Hearth on the desk (specification)');
+        await expect(page.locator('#ss-server')).toHaveText('Hearth on the desk');
         // And the dialog asks about every server again when that is what is
         // asked for.
         await page.getByRole('button', { name: 'Forget every server' }).click();

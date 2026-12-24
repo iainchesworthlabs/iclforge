@@ -12,8 +12,8 @@
 #include <utility>
 #include <vector>
 
-#include "iclforge/sendspin/dialect.hpp"
 #include "iclforge/sendspin/json.hpp"
+#include "iclforge/sendspin/plain_text.hpp"
 
 namespace iclforge::sendspin {
 
@@ -55,19 +55,19 @@ constexpr std::int64_t kMaxInt32 = 2'147'483'647;
     return static_cast<std::int32_t>(*number);
 }
 
-// A field that may be absent or null, both of which read as absent: true with `out` filled, or
-// with it left empty; false when present with another type.
-[[nodiscard]] bool read_optional_string(json::Value value, std::optional<std::string>& out) {
-    if (!value.exists() || value.is_null()) {
+// A field that may be absent: true with `out` filled, or with it left empty; false when present and
+// not a value the field takes, which null never is.
+[[nodiscard]] bool read_optional_text(json::Value value, std::optional<std::string>& out) {
+    if (!value.exists()) {
         return true;
     }
     out = value.as_string();
-    return out.has_value();
+    return out && out->size() <= kMaxMetadataTextBytes;
 }
 
 [[nodiscard]] bool read_optional_int(json::Value value, std::int64_t minimum, std::int64_t maximum,
                                      std::optional<std::int32_t>& out) {
-    if (!value.exists() || value.is_null()) {
+    if (!value.exists()) {
         return true;
     }
     out = read_int32(value, minimum, maximum);
@@ -80,38 +80,23 @@ constexpr std::int64_t kMaxInt32 = 2'147'483'647;
 
 namespace metadata {
 
-namespace {
-
-// aiosendspin 9.1.1 drops a message with a year or track outside these (C36).
-constexpr std::int32_t kEarliestYear911 = 1000;
-constexpr std::int32_t kLatestYear911 = 2040;
-
-}  // namespace
-
-void write_state(json::Writer& w, const State& state, Dialect dialect) {
-    const bool spec = dialect == Dialect::kSpecification;
+void write_state(json::Writer& w, const State& state) {
     w.begin_object().member("timestamp", state.timestamp);
     const auto text = [&](std::string_view key, const std::optional<std::string>& value) {
         if (value) {
-            w.member(key, std::string_view{*value});
-        } else if (!spec) {
-            w.key(key).null();
-        }
-    };
-    const auto number = [&](std::string_view key, const std::optional<std::int32_t>& value, bool valid_911) {
-        if (value && (spec || valid_911)) {
-            w.member(key, *value);
-        } else if (!spec) {
-            w.key(key).null();
+            w.member(key, clip_utf8(*value, kMaxMetadataTextBytes));
         }
     };
     text("title", state.title);
     text("artist", state.artist);
     text("album_artist", state.album_artist);
     text("album", state.album);
-    text("artwork_url", state.artwork_url);
-    number("year", state.year, state.year && *state.year >= kEarliestYear911 && *state.year <= kLatestYear911);
-    number("track", state.track, state.track && *state.track >= 1);
+    if (state.year) {
+        w.member("year", *state.year);
+    }
+    if (state.track && *state.track >= 1) {
+        w.member("track", *state.track);
+    }
     if (state.progress) {
         w.key("progress")
             .begin_object()
@@ -119,8 +104,6 @@ void write_state(json::Writer& w, const State& state, Dialect dialect) {
             .member("track_duration", state.progress->track_duration_ms)
             .member("playback_speed", state.progress->playback_speed)
             .end_object();
-    } else if (!spec) {
-        w.key("progress").null();
     }
     w.end_object();
 }
@@ -132,15 +115,14 @@ std::optional<State> read_state(json::Value value) {
     }
     State state;
     state.timestamp = *timestamp;
-    if (!read_optional_string(value["title"], state.title) || !read_optional_string(value["artist"], state.artist) ||
-        !read_optional_string(value["album_artist"], state.album_artist) ||
-        !read_optional_string(value["album"], state.album) ||
-        !read_optional_string(value["artwork_url"], state.artwork_url) ||
+    if (!read_optional_text(value["title"], state.title) || !read_optional_text(value["artist"], state.artist) ||
+        !read_optional_text(value["album_artist"], state.album_artist) ||
+        !read_optional_text(value["album"], state.album) ||
         !read_optional_int(value["year"], -kMaxInt32, kMaxInt32, state.year) ||
-        !read_optional_int(value["track"], -kMaxInt32, kMaxInt32, state.track)) {
+        !read_optional_int(value["track"], 1, kMaxInt32, state.track)) {
         return std::nullopt;
     }
-    if (const json::Value progress = value["progress"]; progress.exists() && !progress.is_null()) {
+    if (const json::Value progress = value["progress"]; progress.exists()) {
         const std::optional<std::int64_t> position = progress["track_progress"].as_int();
         const std::optional<std::int64_t> duration = progress["track_duration"].as_int();
         const std::optional<std::int32_t> speed = read_int32(progress["playback_speed"], 0, kMaxInt32);
@@ -150,28 +132,6 @@ std::optional<State> read_state(json::Value value) {
         state.progress = Progress{.track_progress_ms = *position, .track_duration_ms = *duration, .playback_speed = *speed};
     }
     return state;
-}
-
-std::uint8_t null_fields(json::Value value) {
-    struct NullBit {
-        std::string_view key;
-        std::uint8_t bit;
-    };
-    static constexpr std::array<NullBit, 8> kFields{{{"title", kNullTitle},
-                                                     {"artist", kNullArtist},
-                                                     {"album_artist", kNullAlbumArtist},
-                                                     {"album", kNullAlbum},
-                                                     {"artwork_url", kNullArtworkUrl},
-                                                     {"year", kNullYear},
-                                                     {"track", kNullTrack},
-                                                     {"progress", kNullProgress}}};
-    std::uint8_t mask = 0;
-    for (const NullBit& field : kFields) {
-        if (const json::Value member = value[field.key]; member.exists() && member.is_null()) {
-            mask = static_cast<std::uint8_t>(mask | field.bit);
-        }
-    }
-    return mask;
 }
 
 std::optional<std::int64_t> position_ms(const State& state, std::int64_t now) {
@@ -242,7 +202,9 @@ std::optional<State> read_state(json::Value value) {
     const json::Value commands = value["supported_commands"];
     const std::optional<std::int32_t> volume = read_int32(value["volume"], 0, 100);
     const std::optional<bool> muted = value["muted"].as_bool();
-    if (!value.is_object() || !commands.is_array() || !volume || !muted) {
+    const std::optional<Repeat> repeat = value_of(kRepeats, value["repeat"]);
+    const std::optional<bool> shuffle = value["shuffle"].as_bool();
+    if (!value.is_object() || !commands.is_array() || !volume || !muted || !repeat || !shuffle) {
         return std::nullopt;
     }
     State state;
@@ -256,25 +218,16 @@ std::optional<State> read_state(json::Value value) {
     }
     state.volume = *volume;
     state.muted = *muted;
-    if (const json::Value repeat = value["repeat"]; repeat.exists()) {
-        const std::optional<Repeat> mode = value_of(kRepeats, repeat);
-        if (!mode) {
-            return std::nullopt;
-        }
-        state.repeat = *mode;
-    }
-    if (const json::Value shuffle = value["shuffle"]; shuffle.exists()) {
-        const std::optional<bool> on = shuffle.as_bool();
-        if (!on) {
-            return std::nullopt;
-        }
-        state.shuffle = *on;
-    }
-    if (const json::Value seek_max = value["seek_max_ms"]; seek_max.exists() && !seek_max.is_null()) {
+    state.repeat = *repeat;
+    state.shuffle = *shuffle;
+    if (const json::Value seek_max = value["seek_max_ms"]; seek_max.exists()) {
         state.seek_max_ms = seek_max.as_int();
         if (!state.seek_max_ms || *state.seek_max_ms < 0) {
             return std::nullopt;
         }
+    } else if (std::find(state.supported_commands.begin(), state.supported_commands.end(), Command::kSeek) !=
+               state.supported_commands.end()) {
+        return std::nullopt;
     }
     return state;
 }
@@ -300,10 +253,14 @@ void write_command(json::Writer& w, const CommandMessage& command) {
     w.end_object();
 }
 
-std::optional<CommandMessage> read_command(json::Value value) {
+bool read_command(json::Value value, std::optional<CommandMessage>& out) {
+    out.reset();
+    if (!value.is_object() || !value["command"].is_string()) {
+        return false;
+    }
     const std::optional<Command> which = value_of(kCommands, value["command"]);
-    if (!value.is_object() || !which) {
-        return std::nullopt;
+    if (!which) {
+        return true;
     }
     CommandMessage command;
     command.command = *which;
@@ -311,7 +268,7 @@ std::optional<CommandMessage> read_command(json::Value value) {
         case Command::kVolume: {
             const std::optional<std::int32_t> volume = read_int32(value["volume"], 0, 100);
             if (!volume) {
-                return std::nullopt;
+                return false;
             }
             command.volume = *volume;
             break;
@@ -319,7 +276,7 @@ std::optional<CommandMessage> read_command(json::Value value) {
         case Command::kMute: {
             const std::optional<bool> mute = value["mute"].as_bool();
             if (!mute) {
-                return std::nullopt;
+                return false;
             }
             command.mute = *mute;
             break;
@@ -327,7 +284,7 @@ std::optional<CommandMessage> read_command(json::Value value) {
         case Command::kSeek: {
             const std::optional<std::int64_t> position = value["position_ms"].as_int();
             if (!position || *position < 0) {
-                return std::nullopt;
+                return false;
             }
             command.position_ms = *position;
             break;
@@ -335,7 +292,7 @@ std::optional<CommandMessage> read_command(json::Value value) {
         case Command::kSeekRelative: {
             const std::optional<std::int64_t> offset = value["offset_ms"].as_int();
             if (!offset) {
-                return std::nullopt;
+                return false;
             }
             command.offset_ms = *offset;
             break;
@@ -343,7 +300,8 @@ std::optional<CommandMessage> read_command(json::Value value) {
         default:
             break;
     }
-    return command;
+    out = command;
+    return true;
 }
 
 std::int32_t group_volume(std::span<const Player> players) {
@@ -414,7 +372,8 @@ std::vector<std::int32_t> set_group_volume(std::span<const Player> players, std:
     }
     for (std::size_t i = 0; i < players.size(); ++i) {
         if (players[i].volume_supported) {
-            result[i] = static_cast<std::int32_t>(std::lround(proposed[i]));
+            // Halves round down; the margin is for a half that the arithmetic left a hair above one.
+            result[i] = static_cast<std::int32_t>(std::ceil(proposed[i] - 0.5 - kNothing));
         }
     }
     return result;
@@ -431,16 +390,14 @@ namespace {
 constexpr Rgb kBlack{.r = 0, .g = 0, .b = 0};
 constexpr Rgb kWhite{.r = 255, .g = 255, .b = 255};
 
-void write_rgb(json::Writer& w, std::string_view key, const std::optional<Rgb>& colour, bool spec) {
+void write_rgb(json::Writer& w, std::string_view key, const std::optional<Rgb>& colour) {
     if (colour) {
         w.key(key).begin_array().integer(colour->r).integer(colour->g).integer(colour->b).end_array();
-    } else if (!spec) {
-        w.key(key).null();
     }
 }
 
 [[nodiscard]] bool read_rgb(json::Value value, std::optional<Rgb>& out) {
-    if (!value.exists() || value.is_null()) {
+    if (!value.exists()) {
         return true;
     }
     if (!value.is_array() || value.size() != 3) {
@@ -486,15 +443,14 @@ template <class Fits>
 
 }  // namespace
 
-void write_state(json::Writer& w, const State& state, Dialect dialect) {
-    const bool spec = dialect == Dialect::kSpecification;
+void write_state(json::Writer& w, const State& state) {
     w.begin_object().member("timestamp", state.timestamp);
-    write_rgb(w, "background_dark", state.background_dark, spec);
-    write_rgb(w, "background_light", state.background_light, spec);
-    write_rgb(w, "primary", state.primary, spec);
-    write_rgb(w, "accent", state.accent, spec);
-    write_rgb(w, "on_dark", state.on_dark, spec);
-    write_rgb(w, "on_light", state.on_light, spec);
+    write_rgb(w, "background_dark", state.background_dark);
+    write_rgb(w, "background_light", state.background_light);
+    write_rgb(w, "primary", state.primary);
+    write_rgb(w, "accent", state.accent);
+    write_rgb(w, "on_dark", state.on_dark);
+    write_rgb(w, "on_light", state.on_light);
     w.end_object();
 }
 

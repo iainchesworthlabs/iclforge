@@ -67,7 +67,7 @@
 // no UTF-8 can carry it and rejecting a whole message over a damaged track title
 // would be worse.
 //
-// Numbers: integers read exactly into int64. A number with a fraction or
+// Numbers: whole numbers read exactly into int64, however they are written (48000.0 is 48000). A number with a fraction or
 // exponent reads into double exactly when its significand fits in 53 bits and
 // its decimal exponent is within 22 (every value Sendspin sends), and
 // approximately otherwise: each step of 22 decimal places beyond that can cost
@@ -121,7 +121,6 @@ struct Token {
 
 inline constexpr std::uint8_t kFlagTrue = 1;      // a kBool that is true
 inline constexpr std::uint8_t kFlagEscaped = 2;   // a kString with at least one backslash
-inline constexpr std::uint8_t kFlagInteger = 4;   // a kNumber with no fraction or exponent
 
 struct Limits {
     // Arrays and objects open at once. Capped at kMaxDepth whatever is asked.
@@ -235,7 +234,8 @@ class Value {
     [[nodiscard]] bool is_object() const { return is(Type::kObject); }
 
     [[nodiscard]] std::optional<bool> as_bool() const;
-    // An integer written without fraction or exponent that fits in int64.
+    // A number with no fractional part, however it is written (48000, 48000.0 and 4.8e4 are the
+    // same integer), that fits in int64.
     [[nodiscard]] std::optional<std::int64_t> as_int() const;
     // Any number, as described in the header comment; nothing when the value
     // overflows a double.

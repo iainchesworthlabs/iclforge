@@ -2,15 +2,8 @@
 
 // What the panel knows of the song a server says is playing: the
 // title, the artist, the album and its year, and where in the song it is. A server tells a client that
-// lists metadata@v1 in server/state, and the two servers a board meets say it differently:
-//
-//   the specification   every object is the whole state: a field left out is a cleared one, an omitted
-//                       progress clears the position;
-//   aiosendspin 9.1.1   (Music Assistant) the first object is whole and later ones carry only what
-//                       changed: a field left out is unchanged, and a cleared one is null.
-//
-// The store applies either, so that a track change to one with no artist does not keep the last
-// track's, and a pause (a progress and nothing else) does not lose the title. Standard library only, so
+// lists metadata@v1 in server/state, whose every object is the whole state (roles/metadata/v1.md): a field
+// left out is one the server does not know, whatever the last object said of it. Standard library only, so
 // that the host tests it (libs/device/tests/test_title_card.cpp); the Sendspin types are turned into a
 // TitleUpdate by the sink (firmware/hearth-sink/main/sendspin/player/sendspin.cpp).
 //
@@ -27,20 +20,9 @@
 
 namespace iclforge::nowview {
 
-// How one field of an update reads: left out of the object, null, or a value.
-enum class Say : std::uint8_t { kLeave, kClear, kSet };
-
+// One object of what is playing. A text left empty is not known.
 struct TitleUpdate {
-    struct Text {
-        Say say = Say::kLeave;
-        std::string_view value = {};
-    };
-    struct Number {
-        Say say = Say::kLeave;
-        std::int32_t value = 0;
-    };
     struct Progress {
-        Say say = Say::kLeave;
         std::int64_t position_ms = 0;
         // 0 for an unknown or unlimited duration.
         std::int64_t duration_ms = 0;
@@ -48,17 +30,13 @@ struct TitleUpdate {
         std::int32_t speed = 1000;
     };
 
-    // `metadata: null`: nothing is playing, whatever the fields say.
-    bool clear_all = false;
-    // The object is the whole state (the specification): what it leaves out is cleared.
-    bool whole = false;
     // Server clock time the update takes effect at, microseconds: the time the progress is the position at.
     std::int64_t timestamp_us = 0;
-    Text title;
-    Text artist;
-    Text album;
-    Number year;
-    Progress progress;
+    std::string_view title = {};
+    std::string_view artist = {};
+    std::string_view album = {};
+    std::optional<std::int32_t> year = std::nullopt;
+    std::optional<Progress> progress = std::nullopt;
 };
 
 class TitleStore {
@@ -84,37 +62,19 @@ class TitleStore {
     }
 
     void apply(const TitleUpdate& update) {
-        if (update.clear_all) {
-            clear();
-            return;
-        }
-        const auto resolve = [&update](Say say) { return say == Say::kLeave && update.whole ? Say::kClear : say; };
-        bool changed = false;
-        changed |= put(title_, update.title.value, resolve(update.title.say), kTitleBytes);
-        changed |= put(artist_, update.artist.value, resolve(update.artist.say), kArtistBytes);
-        changed |= put(album_, update.album.value, resolve(update.album.say), kAlbumBytes);
-        const Say year = resolve(update.year.say);
-        if (year == Say::kSet && (!year_ || *year_ != update.year.value)) {
-            year_ = update.year.value;
-            changed = true;
-        } else if (year == Say::kClear && year_) {
-            year_.reset();
+        bool changed = put(title_, update.title, kTitleBytes);
+        changed |= put(artist_, update.artist, kArtistBytes);
+        changed |= put(album_, update.album, kAlbumBytes);
+        if (year_ != update.year) {
+            year_ = update.year;
             changed = true;
         }
-        // The progress is anchored where it was told, not at the last object's time: a title that arrives
-        // after the progress does not move the song.
-        switch (resolve(update.progress.say)) {
-            case Say::kSet:
-                progress_ = Progress{.at_us = update.timestamp_us,
-                                     .position_ms = std::max<std::int64_t>(update.progress.position_ms, 0),
-                                     .duration_ms = std::max<std::int64_t>(update.progress.duration_ms, 0),
-                                     .speed = std::max<std::int32_t>(update.progress.speed, 0)};
-                break;
-            case Say::kClear:
-                progress_.reset();
-                break;
-            case Say::kLeave:
-                break;
+        progress_.reset();
+        if (update.progress) {
+            progress_ = Progress{.at_us = update.timestamp_us,
+                                 .position_ms = std::max<std::int64_t>(update.progress->position_ms, 0),
+                                 .duration_ms = std::max<std::int64_t>(update.progress->duration_ms, 0),
+                                 .speed = std::max<std::int32_t>(update.progress->speed, 0)};
         }
         if (changed) {
             ++revision_;
@@ -179,26 +139,14 @@ class TitleStore {
         return from.substr(0, end);
     }
 
-    [[nodiscard]] static bool put(std::string& to, std::string_view value, Say say, std::size_t limit) {
-        switch (say) {
-            case Say::kSet: {
-                const std::string_view kept = cut(value, limit);
-                if (to == kept) {
-                    return false;
-                }
-                to.assign(kept.data(), kept.size());
-                return true;
-            }
-            case Say::kClear:
-                if (to.empty()) {
-                    return false;
-                }
-                to.clear();
-                return true;
-            case Say::kLeave:
-                break;
+    // Whether `to` changed.
+    [[nodiscard]] static bool put(std::string& to, std::string_view value, std::size_t limit) {
+        const std::string_view kept = cut(value, limit);
+        if (to == kept) {
+            return false;
         }
-        return false;
+        to.assign(kept.data(), kept.size());
+        return true;
     }
 
     std::string title_;

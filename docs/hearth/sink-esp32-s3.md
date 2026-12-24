@@ -236,8 +236,8 @@ the console are commands:
 
 ## Music Assistant compatibility
 
-CI validates the sink against a scripted aiosendspin 9.1.1 server, the library version used by
-Music Assistant. Music Assistant itself has not been tested with a board. The validated server
+CI validates the sink against a scripted aiosendspin 14.0.0 server, the library version that Music
+Assistant uses. Music Assistant itself has not been tested with a board. The validated server
 finds the board over mDNS, pairs with it, and plays stereo PCM at 48 kHz, 16 or 24 bits, through
 the `player@v1` role. The board renders left and right onto the layout's front speakers; other
 speakers stay silent. A one-speaker layout mixes the two channels. The sink does not offer FLAC

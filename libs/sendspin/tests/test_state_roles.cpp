@@ -9,17 +9,15 @@
 #include <utility>
 #include <vector>
 
-#include "iclforge/sendspin/dialect.hpp"
 #include "iclforge/sendspin/json.hpp"
 #include "iclforge/sendspin/state_roles.hpp"
 
 // metadata@v1, controller@v1 and color@v1's objects (roles/metadata/v1.md, roles/controller/v1.md,
-// roles/color/v1.md) in the specification's form and aiosendspin 9.1.1's (C36, C37), with the
-// controller's group volume and mute arithmetic and the colours' contrast.
+// roles/color/v1.md), with the controller's group volume and mute arithmetic and the colours'
+// contrast.
 
 namespace {
 
-using iclforge::sendspin::Dialect;
 namespace json = iclforge::sendspin::json;
 namespace metadata = iclforge::sendspin::metadata;
 namespace controller = iclforge::sendspin::controller;
@@ -65,36 +63,26 @@ template <class T, class Write>
 
 }  // namespace
 
-TEST_CASE("state roles: metadata in both dialects", "[sendspin][roles]") {
-    const auto spec = [](const metadata::State& state) {
-        return written(state, [](json::Writer& w, const metadata::State& s) { metadata::write_state(w, s, Dialect::kSpecification); });
-    };
-    const auto aio = [](const metadata::State& state) {
-        return written(state, [](json::Writer& w, const metadata::State& s) { metadata::write_state(w, s, Dialect::kAiosendspin911); });
-    };
-    CHECK(spec(track()) == R"({"timestamp":5000000,"title":"So What","artist":"Miles Davis","album":"Kind of Blue",)"
-                           R"("year":1959,"track":1,"progress":{"track_progress":60000,"track_duration":562000,"playback_speed":1000}})");
-    // To a 9.1.1 client every absent field is null, since it takes a missing one as unchanged.
-    CHECK(aio(track()) == R"({"timestamp":5000000,"title":"So What","artist":"Miles Davis","album_artist":null,)"
-                          R"("album":"Kind of Blue","artwork_url":null,"year":1959,"track":1,)"
-                          R"("progress":{"track_progress":60000,"track_duration":562000,"playback_speed":1000}})");
+TEST_CASE("state roles: metadata", "[sendspin][roles]") {
+    const std::string text = written(track(), metadata::write_state);
+    CHECK(text == R"({"timestamp":5000000,"title":"So What","artist":"Miles Davis","album":"Kind of Blue",)"
+                  R"("year":1959,"track":1,"progress":{"track_progress":60000,"track_duration":562000,"playback_speed":1000}})");
+    CHECK(metadata::read_state(Parsed(text).root()) == track());
+
+    // The object is the whole state: what it leaves out is not known, and a track number below 1 is
+    // not one.
     metadata::State odd = track();
     odd.year = 812;
     odd.track = 0;
     odd.progress.reset();
-    CHECK(spec(odd) == R"({"timestamp":5000000,"title":"So What","artist":"Miles Davis","album":"Kind of Blue","year":812,"track":0})");
-    // A year or track 9.1.1 would drop the message for is cleared, as the progress is.
-    CHECK(aio(odd) == R"({"timestamp":5000000,"title":"So What","artist":"Miles Davis","album_artist":null,)"
-                      R"("album":"Kind of Blue","artwork_url":null,"year":null,"track":null,"progress":null})");
+    CHECK(written(odd, metadata::write_state) ==
+          R"({"timestamp":5000000,"title":"So What","artist":"Miles Davis","album":"Kind of Blue","year":812})");
 
-    const Parsed parsed(aio(track()));
-    const std::optional<metadata::State> read = metadata::read_state(parsed.root());
-    REQUIRE(read.has_value());
-    CHECK(*read == track());
-
-    const auto read_text = [](std::string text) { return metadata::read_state(Parsed(std::move(text)).root()); };
+    const auto read_text = [](std::string source) { return metadata::read_state(Parsed(std::move(source)).root()); };
     CHECK_FALSE(read_text(R"({"title":"x"})"));
     CHECK_FALSE(read_text(R"({"timestamp":1,"title":7})"));
+    CHECK_FALSE(read_text(R"({"timestamp":1,"title":null})"));
+    CHECK_FALSE(read_text(R"({"timestamp":1,"track":0})"));
     CHECK_FALSE(read_text(R"({"timestamp":1,"progress":{"track_progress":-1,"track_duration":0,"playback_speed":1000}})"));
     CHECK_FALSE(read_text(R"({"timestamp":1,"progress":{"track_progress":0,"playback_speed":1000}})"));
     CHECK(read_text(R"({"timestamp":1,"future":[]})").has_value());
@@ -135,22 +123,26 @@ TEST_CASE("state roles: controller state and commands", "[sendspin][roles]") {
     CHECK(controller::read_state(parsed.root()) == state);
 
     const auto read_state = [](std::string source) { return controller::read_state(Parsed(std::move(source)).root()); };
-    // An aiosendspin 9.1.1 server of before the specification's repeat and shuffle, and a command
-    // this reader does not know.
-    const std::optional<controller::State> old = read_state(R"({"supported_commands":["play","rewind"],"volume":100,"muted":true})");
-    REQUIRE(old.has_value());
-    CHECK(old->supported_commands == std::vector<controller::Command>{controller::Command::kPlay});
-    CHECK(old->repeat == controller::Repeat::kOff);
-    CHECK_FALSE(old->shuffle);
-    CHECK_FALSE(read_state(R"({"supported_commands":[],"volume":101,"muted":true})"));
-    CHECK_FALSE(read_state(R"({"supported_commands":[],"volume":1,"muted":true,"repeat":"twice"})"));
+    // A command this reader does not know is left out.
+    const std::optional<controller::State> newer =
+        read_state(R"({"supported_commands":["play","rewind"],"volume":100,"muted":true,"repeat":"off","shuffle":false})");
+    REQUIRE(newer.has_value());
+    CHECK(newer->supported_commands == std::vector<controller::Command>{controller::Command::kPlay});
+    CHECK_FALSE(read_state(R"({"supported_commands":[],"volume":101,"muted":true,"repeat":"off","shuffle":false})"));
+    CHECK_FALSE(read_state(R"({"supported_commands":[],"volume":1,"muted":true,"repeat":"twice","shuffle":false})"));
+    CHECK_FALSE(read_state(R"({"supported_commands":[],"volume":1,"muted":true,"shuffle":false})"));
+    CHECK_FALSE(read_state(R"({"supported_commands":[],"volume":1,"muted":true,"repeat":"off"})"));
     CHECK_FALSE(read_state(R"({"supported_commands":[],"volume":1})"));
+    // Seeking needs to say how far.
+    CHECK_FALSE(read_state(R"({"supported_commands":["seek"],"volume":1,"muted":true,"repeat":"off","shuffle":false})"));
 
     const auto round_trip = [](const controller::CommandMessage& command, const std::string& expected) {
         const std::string out = written(command, controller::write_command);
         CHECK(out == expected);
         const Parsed back(out);
-        CHECK(controller::read_command(back.root()) == command);
+        std::optional<controller::CommandMessage> read;
+        CHECK(controller::read_command(back.root(), read));
+        CHECK(read == command);
     };
     controller::CommandMessage command;
     command.command = controller::Command::kNext;
@@ -172,12 +164,18 @@ TEST_CASE("state roles: controller state and commands", "[sendspin][roles]") {
     command.offset_ms = -15000;
     round_trip(command, R"({"command":"seek_relative","offset_ms":-15000})");
 
-    const auto read_command = [](std::string source) { return controller::read_command(Parsed(std::move(source)).root()); };
+    std::optional<controller::CommandMessage> read;
+    const auto read_command = [&](std::string source) {
+        return controller::read_command(Parsed(std::move(source)).root(), read);
+    };
     CHECK_FALSE(read_command(R"({"command":"volume"})"));
     CHECK_FALSE(read_command(R"({"command":"volume","volume":-1})"));
     CHECK_FALSE(read_command(R"({"command":"seek","position_ms":-1})"));
     CHECK_FALSE(read_command(R"({"command":"seek_relative"})"));
-    CHECK_FALSE(read_command(R"({"command":"rewind"})"));
+    CHECK_FALSE(read_command(R"({})"));
+    // One this reader does not know is no error, and no command.
+    CHECK(read_command(R"({"command":"rewind"})"));
+    CHECK_FALSE(read.has_value());
 }
 
 TEST_CASE("state roles: a group's volume and mute", "[sendspin][roles]") {
@@ -197,8 +195,8 @@ TEST_CASE("state roles: a group's volume and mute", "[sendspin][roles]") {
     CHECK(controller::set_group_volume(players({95, 50}), 80) == std::vector<std::int32_t>{100, 60});
     CHECK(controller::set_group_volume(players({10, 90}), 0) == std::vector<std::int32_t>{0, 0});
     CHECK(controller::set_group_volume(players({100, 100, 20}), 100) == std::vector<std::int32_t>{100, 100, 100});
-    // Rounded at the end, not before.
-    CHECK(controller::set_group_volume(players({33, 34}), 50) == std::vector<std::int32_t>{50, 51});
+    // Rounded at the end, not before, and halves down.
+    CHECK(controller::set_group_volume(players({33, 34}), 50) == std::vector<std::int32_t>{49, 50});
 
     // A player without volume support keeps its volume and does not count.
     std::vector<Player> mixed = players({40, 60});
@@ -216,20 +214,16 @@ TEST_CASE("state roles: a group's volume and mute", "[sendspin][roles]") {
     CHECK(controller::set_group_volume(none, 70) == std::vector<std::int32_t>{20});
 }
 
-TEST_CASE("state roles: colours in both dialects", "[sendspin][roles]") {
+TEST_CASE("state roles: colours", "[sendspin][roles]") {
     color::State state;
     state.timestamp = 7;
     state.background_dark = color::Rgb{.r = 20, .g = 30, .b = 40};
     state.primary = color::Rgb{.r = 200, .g = 100, .b = 0};
-    const auto spec = written(state, [](json::Writer& w, const color::State& s) { color::write_state(w, s, Dialect::kSpecification); });
-    const auto aio = written(state, [](json::Writer& w, const color::State& s) { color::write_state(w, s, Dialect::kAiosendspin911); });
-    CHECK(spec == R"({"timestamp":7,"background_dark":[20,30,40],"primary":[200,100,0]})");
-    CHECK(aio == R"({"timestamp":7,"background_dark":[20,30,40],"background_light":null,"primary":[200,100,0],)"
-                 R"("accent":null,"on_dark":null,"on_light":null})");
-    const Parsed parsed(aio);
-    CHECK(color::read_state(parsed.root()) == state);
+    const std::string text = written(state, color::write_state);
+    CHECK(text == R"({"timestamp":7,"background_dark":[20,30,40],"primary":[200,100,0]})");
+    CHECK(color::read_state(Parsed(text).root()) == state);
 
-    const auto read_text = [](std::string text) { return color::read_state(Parsed(std::move(text)).root()); };
+    const auto read_text = [](std::string source) { return color::read_state(Parsed(std::move(source)).root()); };
     CHECK_FALSE(read_text(R"({"timestamp":7,"primary":[1,2]})"));
     CHECK_FALSE(read_text(R"({"timestamp":7,"primary":[256,0,0]})"));
     CHECK_FALSE(read_text(R"({"timestamp":7,"primary":"red"})"));

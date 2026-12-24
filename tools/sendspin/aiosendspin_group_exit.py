@@ -1,4 +1,4 @@
-"""A6's exit with aiosendspin 9.1.1: a group of two test sinks and the scripted player plays one
+"""A6's exit with aiosendspin 14.0.0: a group of two test sinks and the scripted player plays one
 programme, from the app's own Engine.
 
 The exit reads "from the app, a group of two test sinks and the reference Python player plays one
