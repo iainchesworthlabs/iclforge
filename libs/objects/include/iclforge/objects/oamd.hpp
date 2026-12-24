@@ -81,11 +81,11 @@ enum class ZoneConstraint : std::uint8_t {
 
 // An object placed in the room rather than assigned to a speaker.
 //
-// Every field past `gain_db` defaults to what Table 29's
-// object_render_info_status_idx 0b00 ("default") and Table 28's own defaults
-// say an absent block means, so a default-constructed DynamicObject is
-// exactly the object OAMD describes when it says nothing at all - which is
-// what makes it safe for parse_payload to return partial results.
+// Every render field defaults to what Table 29's object_render_info_status_idx
+// 0b00 ("default") says an absent block means - which is what makes it safe
+// for parse_payload to return partial results. The basic fields do not: Table
+// 28's default is -inf dB at priority 0, a silent object, and parse_payload
+// reports one of those with `active` clear.
 struct DynamicObject {
     Position position{};
     // §5.6.1.4. Table 19 covers [-49, -1] and [1, 15] dB; exactly 0 dB is
@@ -109,9 +109,10 @@ struct DynamicObject {
     double depth_factor = 1.0;
     // §5.6.1.1.15. Unset means "inside the room", the ordinary case.
     std::optional<ObjectDistance> distance{};
-    // §5.6.4.6 b_object_not_active - the object's essence is silent for this
-    // update. An inactive object carries no basic or render info at all, so
-    // every other field here holds its default.
+    // Clear when the object's essence is silent for this update: §5.6.4.6
+    // b_object_not_active, or a gain of -inf dB. The first carries no basic or
+    // render info at all, so every other field here holds its default; the
+    // second keeps its position and the rest.
     bool active = true;
     // §5.5.14 obj_div_block, from the extended_object_element (§5.5.13).
     // ADM's objectDivergence. 0 is "no divergence", the default when no
@@ -473,8 +474,10 @@ struct DecodedProgram {
 //
 // Partial rather than nothing: an element this parser cannot interpret is
 // skipped and named in `skipped_elements`, and every object field that was
-// not transmitted keeps DynamicObject's own default, which is exactly what
-// Tables 28 and 29 say an absent block means.
+// not transmitted keeps DynamicObject's own default, which is what Table 29
+// says an absent block means. An object at -inf dB, whether a gain code says
+// so, Table 28's default does or a later block reuses either, has `active`
+// clear and the lowest gain Table 19 can state.
 //
 // std::nullopt is left for the cases where the bits genuinely cannot be
 // walked: an oa_md_version other than 0 (§5.6.0.1 gives no syntax for

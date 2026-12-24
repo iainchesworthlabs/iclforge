@@ -646,12 +646,13 @@ coupling-channel delta (`cpldeltbae`, whenever the coupling channel has segments
 no longer skips it under coupling either. How corrections are chosen, and when they are dropped,
 is covered in [Encoding AC-3](encoding-ac3.md#delta-bit-allocation).
 
-Dither substitution (§7.3.4) decodes on both as well: a bin allocated zero bits (`bap` 0)
-reconstructs as a true zero when its channel's `dithflag` is clear, and as a dither sample when
-it is set. A coupled channel's shared bap-0 bins are dithered independently per *receiving*
-channel, after decoupling — §7.3.4's own uncorrelated-noise requirement — never by dithering the
-shared coupling-channel coefficient itself. The generator's state persists across frames, like
-the overlap-add state, so a long stream's substituted noise does not repeat every syncframe.
+Dither substitution (§7.3.4) decodes on both as well: a bin allocated zero bits (`bap` 0, or
+`hebap` 0 in a channel coded with the adaptive hybrid transform) reconstructs as a true zero when
+its channel's `dithflag` is clear, and as a dither sample when it is set. A coupled channel's
+shared bap-0 bins are dithered independently per *receiving* channel, after decoupling — §7.3.4's
+own uncorrelated-noise requirement — never by dithering the shared coupling-channel coefficient
+itself. The generator's state persists across frames, like the overlap-add state, so a long
+stream's substituted noise does not repeat every syncframe.
 
 `fscod2` (the Annex E half sample rates — 24, 22.05, 16 kHz) is decoded like any other rate: the
 reduced rate reuses the same bit-allocation tables as its double-rate parent (§E2.3.1.4), so

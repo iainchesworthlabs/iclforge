@@ -74,7 +74,7 @@ sudo apt install clang-19 lld-19 clang-tools-19
 
 The toolchain file looks for `clang-22`, `clang`, `clang-21` and `clang-20` (and `clang++` to
 match); it named `clang-19` until the pin moved to 22 on 2026-08-23. Installing `clang-19` does not
-create an unversioned `clang`, so give it one, as `.github/toolchain/03-llvm-toolchain.sh` does for
+create an unversioned `clang`, so give it one, as the shared `setup-llvm` action does for
 CI with `update-alternatives`:
 
 ```bash
@@ -182,7 +182,7 @@ wasn't tried, to leave headroom against OOM.
    `find_package`-driven `try_compile` (Qt6, Threads, ALSA) fails the same way, which reads as
    broken dependency detection rather than a missing package. `clang-scan-deps-<N>` lives in
    `clang-tools-<N>`, a package neither `clang-<N>` nor `llvm-<N>` pull in. Fixed by adding
-   `clang-tools-${LLVM_VERSION}` to `.github/toolchain/03-llvm-toolchain.sh`'s package list -
+   `clang-tools-${LLVM_VERSION}` to the CI install script's package list (now icl-common-infra's `setup-llvm`) -
    unconditionally, since every Linux LLVM leg configures the same way regardless of which distro's
    package split happens to be exercising the gap.
 

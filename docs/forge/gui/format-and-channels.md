@@ -207,14 +207,15 @@ with it so Play there needs no fresh pick.
 
 ## AC-4
 
-**Codec** offers AC-4 (ETSI TS 103 190) as its third choice. AC-4 encodes the loaded source in its
-own layout, the way `forge ac4-encode` takes a WAV file: mono, stereo, 5.0 or 5.1, one source,
-no assignment and no start offset. Choosing AC-4 sets the bed to the source's layout, clears the
+**Codec** offers AC-4 (ETSI TS 103 190) as its third choice. AC-4 encodes each loaded source in its
+own layout, the way `forge ac4-encode` takes WAV files: mono, stereo, 5.0, 5.1, 5.0.4 or 5.1.4, with
+no assignment and no start offset. A second source is a second [substream](#substreams-and-presentations).
+Choosing AC-4 sets the bed to the source's layout, clears the
 extras, and leaves **Container** at Elementary stream (a raw `.ac4` of sync frames) or MP4; the
 other containers are refused when Encode is pressed, as is a bed that is not the source's. A
 preset or an extra that needs a dependent substream moves the codec to E-AC-3, as it does from
-AC-3. Object mode leaves the codec at AC-4 or E-AC-3 and greys out AC-3's entry. A live session
-encodes AC-3 or E-AC-3 only.
+AC-3. Object mode leaves the codec at AC-4 or E-AC-3 and greys out AC-3's entry. A
+[live session](live-session.md#ac-4) takes AC-4 to 5.1.
 
 The **AC-4** tab takes the place of Coding tools and Metadata, which belong to the other two
 codecs, in Advanced as well as Expert (Guided has no such tab), and its badge counts the options it
@@ -232,6 +233,8 @@ adds to the command line:
 | Loudness values | `loudness=<practice>`, which names dialnorm too | off |
 | DRC profile | `drc=<profile>` | off |
 | Stereo downmix: centre, surround, preferred (a 5.0 or 5.1 source) | `cmixlev=`, `surmixlev=`, `dmixmod=` | the stream's defaults |
+| Height downmix to, Height gain (a layout with top channels) | `height-downmix=`, `height-gain=` | the stream's defaults |
+| Allow experimental layouts; Channels 7 and 8 are | `experimental=layouts`, `seven-x=` | off, back |
 | Dialogue in L, R, C; Raise the Mid of L and R; Largest dialogue boost | `dialogue-channels=`, `dialogue-method=mid`, `dialogue-max-gain=` | off, 9 dB |
 
 The command bar echoes one command, `forge ac4-encode <source> out.ac4 <kbps> <options>`, or
@@ -243,13 +246,33 @@ and packaging (`apps/shared/media/src/ac4_encode_core.hpp`).
 `aspx-acpl-1` is on the Codec mode list, but `ac4-encode` takes it only with `experimental=acpl`,
 which the page never sets, so choosing it ends in the encoder's refusal.
 
-What the tab leaves to the command line: several substreams and presentations, dialogue stems
-and hybrid dialogue enhancement, a DRC profile per decoder mode, Lt/Rt's own mix levels, the LFE
+The 3.0, 7.0, 7.1, 7.0.4, 7.1.4, 9.0.4, 9.1.4 and 22.2 layouts need **Allow experimental layouts**,
+because no other decoder has checked those streams.
+
+### Substreams and presentations
+
+With more than one source, the tab shows a **Substreams** card with a row for each: its language,
+its content (complete main, music and effects, dialogue, commentary and so on) and its bit rate. A **Presentations** card says what a player can choose: **Add a presentation**, then
+the substreams it plays (`1,2`), how they are combined, and a name. Several substreams need at least
+one presentation. The sources have to be the same length and at one rate.
+
+These become `substream2=`, `substream2-language=`, `presentation1=` and the like on the echoed line.
+
+### Content signature
+
+**Sign the stream with your own key** adds a content signature to a raw `.ac4`, as `sign-content`
+does. Choose the private key and the certificates that vouch for it, and give a publisher UUID if
+you have one. The window reads both files when it encodes, does not keep them in a project or in
+its settings, and leaves their paths out of its diagnostics. An MP4 cannot be signed. What the
+signature proves, and to whom, is in [Object signing](../../concepts/object-signing.md#sibling-ac-4).
+
+### What the tab leaves to the command line
+
+Dialogue stems and hybrid dialogue enhancement, EMDF payloads, a presentation's gains and
+identifiers, a DRC profile per decoder mode, Lt/Rt's own mix levels, the LFE
 mix and the downmix corrections, I-frames at named frames or fragment starts, the syntax trace,
-the `experimental=` tools, the codec modes of the immersive layouts (`scpl`, `aspx-scpl`,
-`aspx-ajcc`), the height downmix, and the 3.0, 7.X and immersive layouts (5.0.4 and 5.1.4 among
-them). None of these fits one source in one layout, and each is
-an option of [`forge ac4-encode`](../cli/commands.md#ac4-encode). Objects are the Objects tab's:
+the other `experimental=` tools and the codec modes of the immersive layouts (`scpl`, `aspx-scpl`,
+`aspx-ajcc`). Each is an option of [`forge ac4-encode`](../cli/commands.md#ac4-encode). Objects are the Objects tab's:
 with its switch on and AC-4 the codec, the page writes AC-4 objects, and the AC-4 tab carries what
 an object stream takes; see [Objects & motion](objects-and-motion.md#ac-4-objects).
 

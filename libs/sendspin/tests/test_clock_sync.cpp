@@ -160,7 +160,7 @@ TEST_CASE("clock sync: a run of replies biased the same way reads as converged b
     CHECK(std::llabs(sync.to_local(server.at(now)) - now) < 1'000);
 }
 
-TEST_CASE("clock sync: once converged, bursts a second apart learn the drift, then one runs every ten seconds",
+TEST_CASE("clock sync: once converged, bursts a second apart learn the drift, then one runs every nine seconds",
           "[sendspin][clock_sync]") {
     ClockSync sync;
     const ServerClock server{.offset_us = -123'456, .drift_ppm = -80.0};
@@ -173,7 +173,8 @@ TEST_CASE("clock sync: once converged, bursts a second apart learn the drift, th
     CHECK(sync.next_due() >= now);
     CHECK(sync.next_due() - now <= ClockSync::kLearningInterval);
 
-    // The learning bursts a second apart, and the next ten seconds after the last of them.
+    // Intervals run from start to start, so between finishes they are out by a burst's own length.
+    // The learning bursts a second apart, and the next nine seconds after the last of them.
     std::vector<std::int64_t> finished;
     const std::int64_t learning_from = now;
     while (now < learning_from + 45'000'000) {
@@ -185,18 +186,18 @@ TEST_CASE("clock sync: once converged, bursts a second apart learn the drift, th
     }
     REQUIRE(finished.size() == ClockSync::kLearningBursts + 1);
     for (std::size_t i = 1; i < ClockSync::kLearningBursts; ++i) {
-        CHECK(finished[i] - finished[i - 1] >= ClockSync::kLearningInterval);
+        CHECK(finished[i] - finished[i - 1] > ClockSync::kLearningInterval - 100'000);
         CHECK(finished[i] - finished[i - 1] < ClockSync::kLearningInterval + 100'000);
     }
-    CHECK(finished.back() - finished[ClockSync::kLearningBursts - 1] >= ClockSync::kBurstInterval);
+    CHECK(finished.back() - finished[ClockSync::kLearningBursts - 1] > ClockSync::kBurstInterval - 100'000);
     CHECK(sync.updates() - updates == ClockSync::kLearningBursts + 1);
 
-    // Ten minutes more: one burst per ten seconds, and still within a millisecond.
+    // Ten minutes more: one burst per nine seconds, and still within a millisecond.
     const std::size_t bursts = sync.updates() + sync.rejected();
     std::size_t requests = 0;
     now = simulate(sync, server, now, now + 600'000'000, 800, 2'500, random, &requests);
-    CHECK(sync.updates() + sync.rejected() - bursts >= 59);
-    CHECK(sync.updates() + sync.rejected() - bursts <= 61);
+    CHECK(sync.updates() + sync.rejected() - bursts >= 66);
+    CHECK(sync.updates() + sync.rejected() - bursts <= 67);
     CHECK(requests == (sync.updates() + sync.rejected() - bursts) * ClockSync::kBurstLength);
     CHECK(std::llabs(sync.to_local(server.at(now)) - now) < 1'000);
 }

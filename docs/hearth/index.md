@@ -13,7 +13,7 @@ page. This page is the reference.
 !!! note "TrueHD and MLP are decoded here; TrueHD can also be sent to a receiver as MAT"
     The desktop player decodes TrueHD and MLP (`.thd`, `.mlp`, and the TrueHD track of an MP4, Matroska or MPEG-TS file) and plays
     the result as PCM, to this computer's outputs and to a network group. It can send TrueHD (not MLP) to a receiver as it is, packed
-    into MAT bursts of 24 access units on an eight-channel link: automatically through ALSA and PipeWire, which a receiver has been run through,
+    into MAT bursts on an eight-channel link: automatically through ALSA and PipeWire, which a receiver has been run through,
     and through any other platform's output when Bitstream is chosen in the Output picker. The receiver takes a few seconds to lock on the
     first burst, so the first seconds of an item are silent on it. A network sink that lists `truehd` is sent the stream's access
     units, 24 to a chunk, and decodes them itself (tested against the Hearth test sink only); every other sink is sent PCM or Opus,
@@ -86,7 +86,7 @@ is not played to, and the window decodes to the default output until it is.
 A network sink that another server holds, such as one Music Assistant holds, shows as in use by
 another server, with a **Take it back** button. From a paired ESP32 sink's settings page the app
 updates that sink's firmware. The engine and the Sendspin protocol are tested in CI, including
-against `hearth-testsink` and the aiosendspin 9.1.1 server library that Music Assistant uses;
+against `hearth-testsink` and the aiosendspin 14.0.0 server library that Music Assistant uses;
 Music Assistant itself has not been tested.
 
 ### Passthrough to a receiver

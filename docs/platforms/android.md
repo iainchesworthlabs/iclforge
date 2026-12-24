@@ -261,7 +261,7 @@ been compiled but never run on a device.
     `openLink(carrierRateHz, channels)`, that open an `ENCODING_IEC61937` track on `CHANNEL_OUT_7POINT1_SURROUND` at 192 kHz (176.4 kHz for the
     44.1 kHz family), for the backend's TrueHD (MAT). The native side looks them up as it looks up `pause()` and the rest, and refuses MAT
     with `kUnsupportedFormat` for a bridge that lacks them, as this demo's does. The Hearth app now uses them: a server that lists `truehd`
-    in its support object is sent TrueHD's access units, 24 to a chunk, `libs/sink` packs each chunk into a MAT burst, and the app offers
+    in its support object is sent TrueHD's access units, 24 to a chunk, `libs/sink` packs them into MAT bursts, and the app offers
     `truehd` only when `isLinkSupported` says the route takes the track. On 2026-11-04 an NVIDIA Shield Pro running the debug APK was sent
     TrueHD stereo at 48 kHz by `hearth-testserver` for 40 s: `openLink` opened the track (192 kHz, 8 channels) and an Onkyo TX-RZ740 reported "Dolby TrueHD SUR, 48 kHz, 2.0 ch"
     from 1.4 s in until it ended, with no underrun. Not shown: the owner's front-panel reading, lock across the Shield's 20.5 s HDMI flap, lock in the gap between two

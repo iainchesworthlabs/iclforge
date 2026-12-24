@@ -402,10 +402,17 @@ depends on the same reading.
   elementary streams of the kit, and the C++ decoder returns two channels, 32.0 s and 32.03 s.
 - **Reading:** in a presentation_version 2 presentation, a channel-coded substream with either code is
   stereo wherever its channel mode is used: its channel element, its `metadata()` and the
-  presentation's `pres_ch_mode`. The Atmos indication (0b1111001) changes nothing in the audio syntax;
-  it is a label for the DSI's `dolby_atmos_indicator`, which this library does not write.
+  presentation's `pres_ch_mode`. A group that no such presentation names is read the same way where it
+  gives either code to a substream that another group gives as stereo: the substream holds one channel
+  element, so only one of the two modes can be its own. The Atmos indication (0b1111001) changes
+  nothing in the audio syntax; it is a label for the DSI's `dolby_atmos_indicator`, which this library
+  does not write.
 - **Evidence:** Observation for 0b1111000 (DEE); text of a supplementary specification, confirmed by
-  observation of Dolby's streams, for 0b1111001. Part 2 itself still says nothing.
+  observation of Dolby's streams, for 0b1111001. Part 2 itself still says nothing. FFmpeg's FATE sample
+  `ac4/presentations.ac4` names one stereo substream from two groups, the second with 0b1111001 and
+  under a presentation that is not of version 2; read as 7.1 there, the audio of the stream's stereo
+  presentations failed too, at the first or the seventh frame. Read as stereo, all 40 frames of every
+  presentation decode.
   `libs/ac4/tests/decoder/test_decoder.cpp` builds the second kind from DEE's stream by setting one bit
   per frame.
 
@@ -560,7 +567,9 @@ depends on the same reading.
   presentation's EMDF payload substreams and presentation substream, then the substream groups in the
   order the presentations reference them. A stream that names one substream twice is malformed; the
   order only makes the two transcriptions read such a stream alike.
-- **Evidence:** Text; no stream here names a substream twice.
+- **Evidence:** Text. FFmpeg's FATE sample `ac4/presentations.ac4` names one substream from two groups,
+  as stereo and with an immersive stereo code; "presentation_version 2 is read as immersive stereo"
+  says how the two are made one. No stream here names one substream with two syntaxes.
 
 #### A substream group named twice by one presentation
 

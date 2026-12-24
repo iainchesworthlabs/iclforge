@@ -730,27 +730,49 @@ struct ObjectLayout {
     int anchored = 0;  // bed channels plus ISF objects, always first (§5.6.4.8)
 };
 
+// An object_gain as Tables 18, 19 and 28 can state one. -inf dB is a flag of its own, because
+// DynamicObject has no such figure: it says silence with `active` clear.
+struct Gain {
+    double db = 0.0;
+    bool silent = false;
+};
+
+// One object as its column of blocks is read. `gain` and `priority` are what a later block's
+// "reuse" means. `object` is what the block is reported as, which differs for an object that is not
+// active: that one holds DynamicObject's own defaults (see DynamicObject::active).
+struct ObjectState {
+    DynamicObject object{};
+    Gain gain{};
+    double priority = 1.0;
+    bool described = false;  // b_object_not_active was clear in the block just read
+};
+
+// The nearest thing a finite dB figure can say to -inf is Table 19's own floor.
+constexpr double kSilentGainDb = -49.0;
+
 // §5.5.9 object_info_block, in full.
 //
-// `object` is the state this block updates: Table 28 "full reuse" and
-// Table 29 "reuse" both mean "whatever the previous metadata update said",
-// and blocks after the first may also code their position differentially
-// against it. `previous_gain_db` is separate because Table 18 object_gain_idx
-// 3 reuses the gain of the PREVIOUS OBJECT in this same block, not this
-// object's own previous value.
+// `state` is what this block updates: Table 28 "full reuse" and Table 29
+// "reuse" both mean "whatever the previous metadata update said", and blocks
+// after the first may also code their position differentially against it.
+// `previous_gain` is separate because Table 18 object_gain_idx 3 reuses the
+// gain of the PREVIOUS OBJECT in this same block, not this object's own
+// previous value.
 //
 // Returns false only on a read this parser cannot walk past.
 [[nodiscard]] bool read_object_info_block(BitReader& r, int blk, bool in_bed_or_isf,
-                                          DynamicObject& object, double& previous_gain_db) {
+                                          ObjectState& state, Gain& previous_gain) {
+    DynamicObject& object = state.object;
     const bool not_active = r.read(1) != 0;  // b_object_not_active
-    object.active = !not_active;
+    state.described = !not_active;
 
     // §5.5.9: blk 0 forces status 0b01 ("full update") without a bit on the
     // wire; an inactive object forces 0b00 ("default") and carries nothing.
     const std::uint32_t basic_status = not_active ? 0u : (blk == 0 ? 1u : r.read(2));
     if (basic_status == 0) {
-        object.gain_db = 0.0;
-        object.priority = 1.0;
+        // Table 28's default is no level at all: -inf dB, at priority 0.
+        state.gain = Gain{.db = kSilentGainDb, .silent = true};
+        state.priority = 0.0;
     }
     if (basic_status == 1 || basic_status == 3) {
         // §5.5.10 Table 30, index 0 first: index 1 is object_gain_idx and
@@ -761,31 +783,38 @@ struct ObjectLayout {
             const auto gain_idx = r.read(2);  // Table 18
             switch (gain_idx) {
                 case 0b00:
-                    object.gain_db = 0.0;
+                    state.gain = Gain{};
                     break;
-                case 0b01:
-                    // Table 18 calls this -inf dB. The nearest thing a finite
-                    // dB figure can say is Table 19 own floor, and `active`
-                    // already carries the silence.
-                    object.gain_db = -49.0;
-                    object.active = false;
+                case 0b01:  // -inf dB
+                    state.gain = Gain{.db = kSilentGainDb, .silent = true};
                     break;
                 case 0b10:
-                    object.gain_db = gain_from_bits(r.read(6));
+                    state.gain = Gain{.db = gain_from_bits(r.read(6))};
                     break;
                 default:  // 0b11: the previous object gain in this block
-                    object.gain_db = previous_gain_db;
+                    state.gain = previous_gain;
                     break;
             }
-            previous_gain_db = object.gain_db;
         }
         if ((present & 0b01u) != 0) {
             if (r.read(1) != 0) {  // b_default_object_priority
-                object.priority = 1.0;
+                state.priority = 1.0;
             } else {
-                object.priority = static_cast<double>(r.read(5)) / 32.0;
+                state.priority = static_cast<double>(r.read(5)) / 32.0;
             }
         }
+    }
+    if (not_active) {
+        object.active = false;
+        object.gain_db = 0.0;
+        object.priority = 1.0;
+    } else {
+        object.active = !state.gain.silent;
+        object.gain_db = state.gain.db;
+        object.priority = state.priority;
+        // Whether or not this block sent it: a reused gain is this object's
+        // gain too. An object that is not active leaves the one before it.
+        previous_gain = state.gain;
     }
 
     // §5.5.9: an object in a bed, or an ISF object, takes its position from
@@ -900,8 +929,12 @@ struct ObjectLayout {
 }
 
 // §5.5.5 object_element, in full: every md_update block, every object.
+// `described` comes back holding, block by block, which dynamic objects had
+// b_object_not_active clear: the extended_object_element sends something for
+// exactly those.
 [[nodiscard]] bool read_object_element(BitReader& r, const ObjectLayout& layout,
-                                       DecodedProgram& out, int& num_blocks) {
+                                       DecodedProgram& out,
+                                       std::vector<std::vector<bool>>& described) {
     // md_update_info (§5.5.6), Table 22.
     int sample_offset = 0;
     switch (r.read(2)) {  // sample_offset_code
@@ -918,7 +951,7 @@ struct ObjectLayout {
         default:
             return false;  // Table 22 reserves 0b11 and names no field for it
     }
-    num_blocks = static_cast<int>(r.read(3)) + 1;
+    const int num_blocks = static_cast<int>(r.read(3)) + 1;
 
     out.blocks.assign(static_cast<std::size_t>(num_blocks), UpdateBlock{});
     for (int blk = 0; blk < num_blocks; ++blk) {
@@ -954,20 +987,23 @@ struct ObjectLayout {
     for (auto& block : out.blocks) {
         block.objects.assign(static_cast<std::size_t>(dynamic_objects), DynamicObject{});
     }
+    described.assign(static_cast<std::size_t>(num_blocks),
+                     std::vector<bool>(static_cast<std::size_t>(dynamic_objects), false));
     // Table 18 object_gain_idx 3 reuses the previous OBJECT gain within one
     // metadata update block, so this resets per block, not per object.
-    std::vector<double> previous_gain(static_cast<std::size_t>(num_blocks), 0.0);
+    std::vector<Gain> previous_gain(static_cast<std::size_t>(num_blocks));
     for (int object = 0; object < layout.total; ++object) {
         const bool anchored = object < layout.anchored;
-        DynamicObject state{};
+        ObjectState state{};
         for (int blk = 0; blk < num_blocks; ++blk) {
-            if (!read_object_info_block(r, blk, anchored, state,
-                                        previous_gain[static_cast<std::size_t>(blk)])) {
+            const auto block = static_cast<std::size_t>(blk);
+            if (!read_object_info_block(r, blk, anchored, state, previous_gain[block])) {
                 return false;
             }
             if (!anchored) {
-                out.blocks[static_cast<std::size_t>(blk)]
-                    .objects[static_cast<std::size_t>(object - layout.anchored)] = state;
+                const auto index = static_cast<std::size_t>(object - layout.anchored);
+                out.blocks[block].objects[index] = state.object;
+                described[block][index] = state.described;
             }
         }
     }
@@ -1028,8 +1064,14 @@ void read_trim_element(BitReader& r, int object_count, int num_configs, TrimElem
 // differential coding reads: the standard says that value is the "standard
 // precision" one, and read_object_element has already finished with it, so
 // applying it here to the stored blocks is exactly that.
+//
+// What is sent for an object turns on b_object_not_active alone, which
+// `described` holds, and not on DynamicObject::active: an object at -inf dB is
+// silent but still sends its blocks here.
 [[nodiscard]] bool read_extended_object_element(BitReader& r, const ObjectLayout& layout,
-                                                int num_blocks, DecodedProgram& out) {
+                                                const std::vector<std::vector<bool>>& described,
+                                                DecodedProgram& out) {
+    const auto num_blocks = static_cast<int>(described.size());
     if (num_blocks <= 0) {
         // §5.5.13 loops over num_obj_info_blocks, which only the
         // object_element establishes. An extended element arriving before one
@@ -1043,7 +1085,8 @@ void read_trim_element(BitReader& r, int object_count, int num_configs, TrimElem
             for (int blk = 0; blk < num_blocks; ++blk) {
                 auto& block = out.blocks[static_cast<std::size_t>(blk)];
                 // §5.5.14: an object that is not active sends nothing, and its divergence is 0.
-                if (index >= block.objects.size() || !block.objects[index].active) {
+                if (index >= block.objects.size() ||
+                    !described[static_cast<std::size_t>(blk)][index]) {
                     previous = 0.0;
                     continue;
                 }
@@ -1072,7 +1115,8 @@ void read_trim_element(BitReader& r, int object_count, int num_configs, TrimElem
             for (int blk = 0; blk < num_blocks; ++blk) {
                 auto& block = out.blocks[static_cast<std::size_t>(blk)];
                 // §5.5.15: an object that is not active sends nothing at all.
-                if (index >= block.objects.size() || !block.objects[index].active) {
+                if (index >= block.objects.size() ||
+                    !described[static_cast<std::size_t>(blk)][index]) {
                     continue;
                 }
                 if (r.read(1) == 0) {  // b_ext_prec_pos
@@ -1233,7 +1277,7 @@ std::optional<DecodedProgram> parse_payload(std::span<const std::byte> payload) 
     }
 
     const ObjectLayout layout{.total = total, .anchored = total - program.dynamic_objects};
-    int num_blocks = 0;
+    std::vector<std::vector<bool>> described;  // one entry per block, see read_object_element
     bool saw_object_element = false;
 
     for (std::uint32_t element = 0; element < element_count; ++element) {
@@ -1253,7 +1297,7 @@ std::optional<DecodedProgram> parse_payload(std::span<const std::byte> payload) 
         bool interpreted = true;
         switch (element_id) {
             case 1:  // object_element
-                ok = read_object_element(r, layout, out, num_blocks);
+                ok = read_object_element(r, layout, out, described);
                 saw_object_element = saw_object_element || ok;
                 break;
             case 2: {  // trim_element
@@ -1279,7 +1323,7 @@ std::optional<DecodedProgram> parse_payload(std::span<const std::byte> payload) 
                 break;
             }
             case 5:  // extended_object_element
-                ok = read_extended_object_element(r, layout, num_blocks, out);
+                ok = read_extended_object_element(r, layout, described, out);
                 break;
             default:
                 // Table 26 reserves every other id. §5.6.4.3 is exactly the

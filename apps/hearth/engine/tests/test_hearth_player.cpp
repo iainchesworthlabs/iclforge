@@ -160,6 +160,36 @@ TEST_CASE("hearth player: clear drops what is waiting and flushes the device", "
     CHECK(rig.sink->stats().corrected == 0);
 }
 
+TEST_CASE("hearth player: clear from a time keeps what plays before it", "[hearth][player]") {
+    Rig rig;
+    const std::int64_t due = rig.now_us + 1'000'000;
+    rig.burst(due, 0);
+    rig.burst(due + 32'000, 1536);
+    rig.burst(due + 64'000, 3072);
+
+    SECTION("a time inside the second burst") {
+        rig.sink->clear_from(due + 48'000);
+        CHECK(rig.sink->stats().pending_frames == 1536 + 768);
+        CHECK(rig.device->flushes == 0);
+        // The next burst follows on from what is kept, under the stream's own count of frames.
+        rig.burst(due + 48'000, 3 * 1536);
+        rig.advance(due - 20'000);
+        CHECK(rig.sink->pump());
+        const hp::PlayStats stats = rig.sink->stats();
+        CHECK(stats.corrected == 0);
+        CHECK(stats.dropped_frames == 0);
+        CHECK(rig.device->frames == static_cast<std::uint64_t>(stats.silence_frames) + (2 * 1536) + 768);
+    }
+    SECTION("a time before everything waiting") {
+        rig.sink->clear_from(due - 1);
+        CHECK(rig.sink->stats().pending_frames == 0);
+    }
+    SECTION("a time after everything waiting") {
+        rig.sink->clear_from(due + 96'000);
+        CHECK(rig.sink->stats().pending_frames == 3 * 1536);
+    }
+}
+
 TEST_CASE("hearth player: a full device is waited on, not dropped", "[hearth][player]") {
     Rig rig;
     rig.burst(rig.now_us + 20'000, 0);

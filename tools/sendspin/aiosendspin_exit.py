@@ -1,4 +1,4 @@
-"""A4's exit with aiosendspin 9.1.1: Hearth's server plays PCM, FLAC and Opus to a scripted player.
+"""A4's exit with aiosendspin 14.0.0: Hearth's server plays PCM, FLAC and Opus to a scripted player.
 
 A4's exit, with the stand-in for Sendspin's reference player. For each codec this starts the
 scripted player in aiosendspin_player.py on a loopback port, runs iclforge-hearth-tests' hidden

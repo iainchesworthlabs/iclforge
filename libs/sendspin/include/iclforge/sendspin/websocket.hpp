@@ -61,6 +61,9 @@ struct ListenerOptions {
     // An upgrade past this many open connections is closed at once with status 1013, try
     // again later.
     std::size_t max_connections = 8;
+    // Refuses, with 403, an upgrade that carries an Origin header, which only a web page's script
+    // sends: required of a client's endpoint (connection.md, Server-initiated connections).
+    bool refuse_origin = false;
     ConnectionOptions connection;
 };
 

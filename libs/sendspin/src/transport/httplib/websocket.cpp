@@ -313,6 +313,15 @@ std::unique_ptr<Listener> Listener::start(ListenerOptions options, Handler handl
     server.set_write_timeout(shared.options.connection.write_timeout);
     server.set_websocket_ping_interval(shared.options.connection.ping_interval);
     server.set_websocket_max_missed_pongs(shared.options.connection.max_missed_pongs);
+    if (shared.options.refuse_origin) {
+        server.set_pre_routing_handler([](const httplib::Request& request, httplib::Response& response) {
+            if (!request.has_header("Origin")) {
+                return httplib::Server::HandlerResponse::Unhandled;
+            }
+            response.status = httplib::StatusCode::Forbidden_403;
+            return httplib::Server::HandlerResponse::Handled;
+        });
+    }
     server.WebSocket(shared.options.path, [&shared](const httplib::Request& request, ws::WebSocket& socket) {
         shared.serve(request, socket);
     });

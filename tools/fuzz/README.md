@@ -19,10 +19,10 @@ it, so everything here requires upstream Clang - specifically the
 has never exercised, so it is deliberately out of scope; see
 `cmake/IclforgeFuzz.cmake`'s `CMAKE_CXX_COMPILER_FRONTEND_VARIANT` guard).
 
-`.github/toolchain/03-llvm-toolchain.sh` installs `libclang-rt-<ver>-dev` (the
+The shared `setup-llvm` action installs `libclang-rt-<ver>-dev` (the
 ASan/UBSan/libFuzzer runtime archives) and `llvm-<ver>` (`llvm-symbolizer`, which
 turns a sanitizer report's addresses into file and line) with the Clang compiler
-itself, for every Linux LLVM leg: the sanitizer legs need them too, so the script
+itself, for every Linux LLVM leg: the sanitizer legs need them too, so the action
 does not fork the install. `fuzz.yml` needs no separate step for it; a local
 Debian/Ubuntu run needs `apt-get install libclang-rt-22-dev` (or your distro's
 equivalent) before `tools/fuzz/run.sh` will link.
@@ -536,14 +536,14 @@ way the fixed findings used to.
 | `fuzz_truehd_parse`    | `iclforge::truehd::probe_stream`, `parse_major_sync`, `parse_access_unit`, `ElementaryReader`, `read_restart_header` and `read_block_header` on one input - the stream's units, the major syncs and directories, the restart headers and the extra data, then the block header reader over the raw bytes in a context the first two bytes choose. Built with `ICLFORGE_BUILD_TRUEHD` |
 | `fuzz_truehd_decode`   | `iclforge::truehd::Decoder::decode` over the units `ElementaryReader` finds, in every presentation, strict and lenient, and over the bytes as one unit - the block headers, filters, matrices and residuals are all sized from the stream. Its seeds and dictionary are `fuzz_truehd_parse`'s |
 | `fuzz_truehd_encode`   | `iclforge::truehd::Encoder` over the configuration the input's first eight bytes choose (rate, channels, width, restart interval, FIR order, matrix search, downmix, chunk size) and the 16-bit PCM after them, with the encoder's own verification on: what it writes must decode back to the PCM, and an encode that does not is a trap |
-| `fuzz_mat_unwrap`      | `iclforge::containers::iec61937::unwrap_mat_stream` and `MatPacker` - TrueHD in MAT bursts, whose 24 slots each open with a self-declared length. The units unwrapped are wrapped again and must unwrap to the same units |
+| `fuzz_mat_unwrap`      | `iclforge::containers::iec61937::unwrap_mat_stream` and `MatPacker` - TrueHD in MAT bursts, whose access units each open with a self-declared length and may run over a code word or a burst's end. The units unwrapped are wrapped again and must unwrap to the same units |
 | `fuzz_differential_truehd_decode` | The path of `fuzz_truehd_decode` in strict mode, then FFmpeg's strict decode of the same bytes; the codec is lossless, so when both decode the input cleanly the samples must be equal. Not in the default list; see "TrueHD and MLP" under "Differential mode" below |
 | `fuzz_osc_parse`       | `iclforge::objects::oba::parse_osc_packet` - the OSC 1.0 wire form of a live object-position update (live OSC object positions), reached straight from a UDP datagram by `iclforge::audio::LivePositionSource` whenever `positions=osc:<port>` is in play. No CRC, no container, no bitstream ahead of it at all - this project's first NETWORK-facing input rather than a file or capture-device one; see `docs/threat-model.md` |
 | `fuzz_adm_parse`       | `iclforge::adm::parse_bw64(std::istream&)` - BW64/RF64 chunks plus an arbitrary ADM XML document. Opt-in, see below |
 | `fuzz_sendspin_json`   | `iclforge::sendspin::json::Document::parse` - the JSON of every Sendspin message, the first code a network peer's bytes reach on hearth's server and on a sink. Every accessor runs on every value parsed, and the document is written back out and parsed again, which must give the same text; `TokenStorage` and `count_tokens` must agree with a parse into fixed storage |
 | `fuzz_sendspin_handshake` | `iclforge::sendspin::handshake`'s parsers - `client/init` (read by a server from a client nothing has authenticated), `server/init`, `server/error`, `noise/handshake`, and the payloads of the two Noise messages. Whatever parses is written back out and must parse to the same value |
-| `fuzz_sendspin_messages` | `iclforge::sendspin::messages`' and `iclforge::sendspin::pairing_messages`' readers - the core messages after the handshake, from `client/hello` to `group/update`, with the `_iclforge_player@v1` objects four of them carry, and the pairing messages, each read in the specification's dialect and aiosendspin 9.1.1's. Whatever reads is written back out, and that text must read and write back to itself |
-| `fuzz_sendspin_frames` | `iclforge::sendspin::Reassembler`, `parse_player_chunk` and `parse_burst_chunk` - transport-mode fragment reassembly in the specification's form and aiosendspin 9.1.1's, and the `player@v1` chunk parser, in both forms of its header, and the `_iclforge_player@v1` one. The input is a control byte and length-prefixed frames; for one input in eight, chosen by three control bits, the input is also repeated past two frames, split in both fragment forms, and checked to reassemble |
+| `fuzz_sendspin_messages` | `iclforge::sendspin::messages`' and `iclforge::sendspin::pairing_messages`' readers - the core messages after the handshake, from `client/hello` to `group/update`, with the `_iclforge_player@v1` objects four of them carry, and the pairing messages. Whatever reads is written back out, and that text must read and write back to itself |
+| `fuzz_sendspin_frames` | `iclforge::sendspin::Reassembler`, `parse_player_chunk` and `parse_burst_chunk` - transport-mode fragment reassembly, the `player@v1` chunk parser and the `_iclforge_player@v1` one. The input is a control byte and length-prefixed frames; for one input in eight, chosen by three control bits, the input is also repeated past two frames, split into fragments, and checked to reassemble |
 
 ### The object and metadata layer (signing-verify fuzz walk)
 
@@ -979,7 +979,7 @@ which has a separate dispatch budget for each (`encoder_space_seconds`,
 
 ```bash
 # One-time: Clang 22 with libFuzzer; CI installs it the way ci.yml's linux-llvm leg
-# does (.github/toolchain/03-llvm-toolchain.sh).
+# does (icl-common-infra's setup-llvm action).
 tools/fuzz/run.sh                    # build, then run every default-list harness for 60s each
 tools/fuzz/run.sh fuzz_scan          # just one harness
 ICLFORGE_FUZZ_SECONDS=600 tools/fuzz/run.sh   # a deeper local run
@@ -1160,7 +1160,7 @@ gitignored; `tools/fuzz/run.sh` creates it on demand.
 ## CI
 
 `.github/workflows/fuzz.yml` runs on `ubuntu:26.04` with LLVM 22
-(`.github/toolchain/03-llvm-toolchain.sh`) and has six jobs:
+(the shared `setup-llvm` action) and has six jobs:
 
 - `fuzz-regress` - replays `fuzz/seeds/` + `fuzz/regressions/` with no
   mutation, on every push to `main`, in the nightly run and on pull requests (a

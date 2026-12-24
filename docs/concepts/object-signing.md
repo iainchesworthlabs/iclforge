@@ -322,7 +322,8 @@ private key and X.509 certificate chain, serialised with Thrift and written afte
 frame of a raw `.ac4` file. The frames are not touched, so a signed file decodes as the unsigned one.
 The rest follows this page's stance:
 
-- It is opt-in everywhere: nothing signs or checks unless `ac4-sign`, `sign-content`, `ac4-verify`,
+- It is opt-in everywhere: nothing signs or checks unless `ac4-sign`, `sign-content` (or the Forge
+  window's **Sign the stream with your own key**), `ac4-verify`,
   `verify-content` or `check-content` is given, and a key, chain or trust option without the
   command that uses it is refused rather than dropped.
 - The key and the chain are the operator's (`content-key=`, `content-chain=`, or

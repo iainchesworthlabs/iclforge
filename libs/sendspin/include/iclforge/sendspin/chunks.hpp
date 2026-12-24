@@ -7,17 +7,12 @@
 #include <span>
 #include <string_view>
 
-#include "iclforge/sendspin/dialect.hpp"
 
 // The two timestamped audio chunks a Sendspin player receives.
 //
 // player@v1 (roles/player/v1.md), ID 4, integers big-endian:
 //
 //     [4][int64 timestamp µs][uint32 send_ahead µs][one encoded frame]
-//
-// aiosendspin 9.1.1 has no send_ahead, so its header is nine bytes:
-//
-//     [4][int64 timestamp µs][one encoded frame]
 //
 // _iclforge_player@v1,
 // ID 192: the same header, then one IEC 61937 burst without its sync words,
@@ -41,15 +36,10 @@ namespace iclforge::sendspin {
 inline constexpr std::size_t kAudioChunkHeaderBytes = 13;
 inline constexpr std::size_t kBurstChunkHeaderBytes = 17;
 
-// player@v1's header in `dialect`.
-[[nodiscard]] constexpr std::size_t audio_chunk_header_bytes(Dialect dialect) {
-    return dialect == Dialect::kSpecification ? kAudioChunkHeaderBytes : 9;
-}
-
 struct AudioChunk {
     std::int64_t timestamp_us = 0;
-    // 0 from a chunk in aiosendspin 9.1.1's form, which carries none: 0 is a
-    // saturated value, which a player never samples.
+    // Microseconds from transmission to the timestamp. 0 and the largest value are saturated, which a
+    // player never samples.
     std::uint32_t send_ahead_us = 0;
     // The encoded frame (player@v1) or the burst payload (_iclforge_player@v1).
     std::span<const std::uint8_t> data;
@@ -92,16 +82,13 @@ enum class ChunkError : std::uint8_t {
 // the payload is not a whole number of them, or holds none.
 [[nodiscard]] std::optional<std::size_t> count_truehd_units(std::span<const std::uint8_t> payload);
 
-// player@v1's chunk, ID 4, in `dialect`'s form. The frame may be empty; the codec
+// player@v1's chunk, ID 4. The frame may be empty; the codec
 // judges it.
-[[nodiscard]] std::expected<AudioChunk, ChunkError> parse_player_chunk(
-    std::span<const std::uint8_t> message, Dialect dialect);
+[[nodiscard]] std::expected<AudioChunk, ChunkError> parse_player_chunk(std::span<const std::uint8_t> message);
 
-// Writes ID 4's header in `dialect`'s form into `out`, and returns false when `out`
-// is shorter than audio_chunk_header_bytes(dialect). aiosendspin 9.1.1's form
-// leaves `send_ahead_us` out.
-bool write_player_chunk_header(std::span<std::uint8_t> out, std::int64_t timestamp_us,
-                               std::uint32_t send_ahead_us, Dialect dialect);
+// Writes ID 4's header into `out`, and returns false when `out` is shorter than
+// kAudioChunkHeaderBytes.
+bool write_player_chunk_header(std::span<std::uint8_t> out, std::int64_t timestamp_us, std::uint32_t send_ahead_us);
 
 // Pc bits 0 to 6 (IEC 61937-2 Table 2), as iclforge::containers::iec61937::BurstDataType names
 // them.

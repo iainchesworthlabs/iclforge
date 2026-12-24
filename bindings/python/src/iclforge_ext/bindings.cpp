@@ -938,6 +938,7 @@ PYBIND11_MODULE(_iclforge, m) {
                 .field("early_cut_ratio", &iclforge::ac3::meta::Profile::early_cut_ratio)
                 .field("early_cut_end_db", &iclforge::ac3::meta::Profile::early_cut_end_db)
                 .field("cut_ratio", &iclforge::ac3::meta::Profile::cut_ratio)
+                .field("max_cut_db", &iclforge::ac3::meta::Profile::max_cut_db)
                 .field("attack_ms", &iclforge::ac3::meta::Profile::attack_ms)
                 .field("release_ms", &iclforge::ac3::meta::Profile::release_ms)
                 .finish();
@@ -949,6 +950,7 @@ PYBIND11_MODULE(_iclforge, m) {
         .def_readwrite("early_cut_ratio", &iclforge::ac3::meta::Profile::early_cut_ratio)
         .def_readwrite("early_cut_end_db", &iclforge::ac3::meta::Profile::early_cut_end_db)
         .def_readwrite("cut_ratio", &iclforge::ac3::meta::Profile::cut_ratio)
+        .def_readwrite("max_cut_db", &iclforge::ac3::meta::Profile::max_cut_db)
         .def_readwrite("attack_ms", &iclforge::ac3::meta::Profile::attack_ms)
         .def_readwrite("release_ms", &iclforge::ac3::meta::Profile::release_ms);
 

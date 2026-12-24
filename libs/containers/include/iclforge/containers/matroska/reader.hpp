@@ -45,6 +45,11 @@
 // else in the entry changes; it never selects such a track, and reports kEncryptedTrack when it
 // was the only candidate. Nothing here decrypts or reads a key.
 //
+// SO ARE COMPRESSED ONES. A ContentEncoding with a ContentCompression over the frames means that a
+// stored frame is not the codec's: zlib packs it, and header stripping leaves out the bytes that
+// every frame starts with, which for AC-3 are the syncword. The reader undoes neither, so it
+// reports kCompressedTrack the same way.
+//
 // UNTRUSTED INPUT. A container arrives from a disc rip, a broadcast capture
 // or an HTTP download - not from this project's own writer. Every length in
 // an EBML file is self-declared, so a malformed or hostile one can claim an
@@ -65,12 +70,13 @@ struct ReaderState;
 }  // namespace detail
 
 enum class DemuxError : std::uint8_t {
-    kNotMatroska,     // no EBML header where one has to be
-    kTruncated,       // the input ends before a track was ever described
-    kMalformed,       // a vint, element or block layout that cannot be parsed
-    kNoAudioTrack,    // Tracks held no track this reader could use
-    kLimitExceeded,   // an element size or nesting depth beyond ReadOptions
-    kEncryptedTrack,  // the audio track declares ContentEncryption: its frames are ciphertext
+    kNotMatroska,      // no EBML header where one has to be
+    kTruncated,        // the input ends before a track was ever described
+    kMalformed,        // a vint, element or block layout that cannot be parsed
+    kNoAudioTrack,     // Tracks held no track this reader could use
+    kLimitExceeded,    // an element size or nesting depth beyond ReadOptions
+    kEncryptedTrack,   // the audio track declares ContentEncryption: its frames are ciphertext
+    kCompressedTrack,  // the audio track declares ContentCompression over its frames
 };
 
 [[nodiscard]] ICLFORGE_CONTAINERS_EXPORT std::string_view describe(DemuxError error);

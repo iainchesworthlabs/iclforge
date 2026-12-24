@@ -145,9 +145,9 @@ struct AutoSelect {
 };
 
 struct ReadOptions {
-    // The programme to extract. 0 takes the first one whose PMT names an
-    // AC-3/E-AC-3 stream, which for a single-programme capture is the only
-    // one there is.
+    // The programme to extract. 0 takes the first one whose PMT names a stream
+    // this reader can use, in the order the PMTs arrive, which for a
+    // single-programme capture is the only one there is.
     std::uint16_t program_number = 0;
     // Which codecs the first stream of the programme may be of.
     AutoSelect auto_select{};

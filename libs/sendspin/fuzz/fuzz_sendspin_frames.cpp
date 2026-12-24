@@ -12,25 +12,23 @@
 
 // iclforge::sendspin::Reassembler, parse_player_chunk and parse_burst_chunk
 // (libs/sendspin/src/frames.cpp, chunks.cpp) - everything a decrypted Sendspin
-// frame meets before a session looks at it: fragment reassembly in both the
-// specification's form and aiosendspin 9.1.1's, the two audio chunk parsers,
+// frame meets before a session looks at it: fragment reassembly, the two audio
+// chunk parsers,
 // whose length fields a peer chooses, and the binary messages of artwork@v1,
 // visualizer@v1 and source@v1 (libs/sendspin/src/stream_roles.cpp), each of which
 // must write back to the bytes it was read from.
 //
 // The input is a sequence of frames, each preceded by a two-byte little-endian
 // length, after one control byte: its low two bits pick the reassembly limit.
-// Every delivered message goes through every parser, player@v1's in both
-// dialects' header forms. When bits 2 to 4 of
-// the control byte are all set, the whole input is also treated as one message,
-// repeated past the size that needs fragments, and split and reassembled in both
-// forms; the result must be the message. That costs a megabyte of copying, so it
+// Every delivered message goes through every parser. When bits 2 to 4 of the
+// control byte are all set, the whole input is also treated as one message,
+// repeated past the size that needs fragments, and split and reassembled;
+// the result must be the message. That costs a megabyte of copying, so it
 // is kept to one input in eight: on every input it held the harness to a few
 // hundred executions a second.
 
 namespace {
 
-using iclforge::sendspin::Dialect;
 using iclforge::sendspin::FrameError;
 using iclforge::sendspin::Reassembler;
 
@@ -91,12 +89,9 @@ void inspect_roles(std::span<const std::uint8_t> message) {
 }
 
 void inspect(std::span<const std::uint8_t> message) {
-    for (const Dialect dialect : {Dialect::kSpecification, Dialect::kAiosendspin911}) {
-        if (const auto chunk = iclforge::sendspin::parse_player_chunk(message, dialect)) {
-            if (chunk->data.size() + iclforge::sendspin::audio_chunk_header_bytes(dialect) !=
-                message.size()) {
-                std::abort();
-            }
+    if (const auto chunk = iclforge::sendspin::parse_player_chunk(message)) {
+        if (chunk->data.size() + iclforge::sendspin::kAudioChunkHeaderBytes != message.size()) {
+            std::abort();
         }
     }
     if (const auto burst = iclforge::sendspin::parse_burst_chunk(message)) {
@@ -110,7 +105,7 @@ void inspect(std::span<const std::uint8_t> message) {
     inspect_roles(message);
 }
 
-void round_trip(std::span<const std::uint8_t> input, Dialect dialect) {
+void round_trip(std::span<const std::uint8_t> input) {
     // Past two frames' worth, so a middle fragment exists.
     const std::size_t target = (2 * iclforge::sendspin::kMaxFramePlaintext) + 7;
     std::vector<std::uint8_t> message;
@@ -119,17 +114,17 @@ void round_trip(std::span<const std::uint8_t> input, Dialect dialect) {
         const std::size_t n = std::min(input.size(), target - message.size());
         message.insert(message.end(), input.begin(), input.begin() + static_cast<std::ptrdiff_t>(n));
     }
-    // A message whose own ID is a fragment ID cannot be sent.
-    if (message[0] <= iclforge::sendspin::message_id::kLegacyFragmentLast) {
+    // A message whose own ID is the fragment ID, or a reserved one, cannot be sent.
+    if (message[0] < iclforge::sendspin::message_id::kPlayerAudio) {
         message[0] = iclforge::sendspin::message_id::kJson;
     }
 
     static std::vector<std::uint8_t> frame(iclforge::sendspin::kMaxFramePlaintext);
     Reassembler reassembler(message.size());
-    const std::size_t count = iclforge::sendspin::frame_count(message.size(), dialect);
+    const std::size_t count = iclforge::sendspin::frame_count(message.size());
     std::span<const std::uint8_t> delivered;
     for (std::size_t i = 0; i < count; ++i) {
-        const std::size_t written = iclforge::sendspin::write_frame(message, i, frame, dialect);
+        const std::size_t written = iclforge::sendspin::write_frame(message, i, frame);
         if (written == 0 || written > frame.size()) {
             std::abort();
         }
@@ -175,8 +170,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
 
     inspect(input);
     if ((input[0] & 0x1CU) == 0x1CU) {
-        round_trip(input, Dialect::kSpecification);
-        round_trip(input, Dialect::kAiosendspin911);
+        round_trip(input);
     }
     return 0;
 }

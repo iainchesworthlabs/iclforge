@@ -58,6 +58,24 @@ std::vector<std::byte> natural(std::span<const std::byte> burst) {
     return out;
 }
 
+// An access unit of `size` bytes with `timing` as its input_timing, filled with `fill`; with a
+// major sync's first six bytes, for 48 kHz, when `sync`.
+std::vector<std::byte> unit_of(std::size_t size, std::uint16_t timing, std::uint8_t fill,
+                               bool sync = false) {
+    std::vector<std::byte> out(size, static_cast<std::byte>(fill));
+    out[0] = static_cast<std::byte>(0xA0U | (size / 2) >> 8U);
+    out[1] = static_cast<std::byte>((size / 2) & 0xFFU);
+    out[2] = static_cast<std::byte>(timing >> 8U);
+    out[3] = static_cast<std::byte>(timing & 0xFFU);
+    if (sync) {
+        constexpr std::array<int, 6> kSync{0xF8, 0x72, 0x6F, 0xBA, 0x00, 0x00};
+        for (std::size_t i = 0; i < kSync.size(); ++i) {
+            out[4 + i] = static_cast<std::byte>(kSync[i]);
+        }
+    }
+    return out;
+}
+
 std::vector<std::byte> make(std::initializer_list<int> values) {
     std::vector<std::byte> out;
     for (const int v : values) {
@@ -87,6 +105,10 @@ TEST_CASE("MAT frames equal the bursts of FFmpeg's spdif muxer", "[truehd][mat][
          "c44757dce20038c45b2b8c65e36c6d78306380142d11cde10800df48fc268399"},
         {"truehd_mono48_s24.thd", 12,
          "76a81c83a3be456482e87ae87874c82ef36ec3bf13506d3e980457dd2677f82b"},
+        // The others have a unit every 40, 80 or 160 samples. This one's units are 2 to 248 samples
+        // apart and up to 2,904 bytes long, which is what a stream near its peak rate looks like.
+        {"uneven/truehd_m51_s24_192k_uneven.thd", 5,
+         "faa4870e16b569569bfd8deace1592ba11fc83ce0a4343cc7b0c310c943fd228"},
     };
     for (const Case& c : cases) {
         SECTION(c.file) {
@@ -125,12 +147,12 @@ TEST_CASE("a MAT burst has the layout ERRATA M1 to M6 record", "[truehd][mat]") 
     CHECK(std::all_of(payload.begin() + 61424, payload.end(),
                       [](std::byte b) { return b == std::byte{0}; }));
 
-    // Access unit 0 opens at 20; access unit k at 2560 * k, whole and followed by zeros to its
-    // slot's end.
+    // In a stream of even timing access unit 0 opens at 20 and access unit k at 2560 * k, whole and
+    // followed by zeros up to the next unit or code word.
     for (std::size_t k = 0; k < mat::kMatAccessUnitsPerFrame; ++k) {
         const std::size_t at = k == 0 ? 20 : 2560 * k;
         const auto& unit = stream.units[k];
-        INFO("slot " << k);
+        INFO("access unit " << k);
         REQUIRE(std::equal(unit.begin(), unit.end(),
                            payload.begin() + static_cast<std::ptrdiff_t>(at)));
         const std::size_t limit = k == 11 ? 30708 : k == 23 ? 61408 : 2560 * (k + 1);
@@ -159,7 +181,117 @@ TEST_CASE("MAT unwraps to the access units it was given, in either word order", 
     CHECK(*swapped == *units);
 }
 
-TEST_CASE("a last MAT frame that is not full is padded, and its empty slots read as nothing",
+TEST_CASE("MAT places an access unit by its input_timing", "[truehd][mat]") {
+    // At 48 kHz a unit lasts 40 samples and 2,560 bytes of carrier, so a sample is 64 bytes. The
+    // places are payload offsets counted from the first burst's, 61,440 to a burst, worked out by
+    // hand from the timing.
+    const struct {
+        std::vector<std::byte> unit;
+        std::size_t at;
+    } kUnits[] = {
+        {unit_of(1000, 100, 0x11, true), 20},  // the first: after the start code
+        {unit_of(3000, 140, 0x22), 2560},      // + 40 samples, and longer than 2,560 bytes
+        {unit_of(1000, 187, 0x33), 5568},      // + 47
+        {unit_of(1000, 580, 0x44), 30720},     // + 393: 30,720, just after the middle code
+        {unit_of(1000, 1055, 0x55), 61120},    // + 475: 288 bytes in this burst, 712 in the next
+        {unit_of(1000, 1070, 0x66), 62172},  // + 15 is 62,080, where the last still is: follows it
+        {unit_of(1000, 7, 0x77), 64732},     // the timing starts again: 2,560 on
+    };
+    std::vector<std::span<const std::byte>> units;
+    for (const auto& one : kUnits) {
+        units.emplace_back(one.unit);
+    }
+    const auto carrier = mat::wrap_mat_stream(units);
+    REQUIRE(carrier.has_value());
+    REQUIRE(carrier->size() == 2 * mat::kMatBurstBytes);
+    const std::vector<std::byte> stream = natural(*carrier);
+
+    std::vector<std::byte> expected(stream.size());
+    const auto put = [&expected](std::size_t payload_at, std::span<const std::byte> bytes) {
+        std::copy(bytes.begin(), bytes.end(),
+                  expected.begin() + static_cast<std::ptrdiff_t>(payload_at + 8));
+    };
+    for (std::size_t burst = 0; burst < 2; ++burst) {
+        const std::size_t base = burst * mat::kMatBurstBytes;
+        std::copy_n(stream.begin(), 8, expected.begin() + static_cast<std::ptrdiff_t>(base));
+        put(base, make({0x07, 0x9E, 0x00, 0x03, 0x84, 0x01, 0x01, 0x01, 0x80, 0x00,
+                        0x56, 0xA5, 0x3B, 0xF4, 0x81, 0x83, 0x49, 0x80, 0x77, 0xE0}));
+        put(base + 30708,
+            make({0xC3, 0xC1, 0x42, 0x49, 0x3B, 0xFA, 0x82, 0x83, 0x49, 0x80, 0x77, 0xE0}));
+        put(base + 61408, make({0xC3, 0xC2, 0xC0, 0xC4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x97, 0x11}));
+    }
+    for (const auto& one : kUnits) {
+        const std::span<const std::byte> bytes{one.unit};
+        if (one.at < 61408 && one.at + bytes.size() > 61408) {
+            const std::size_t here = 61408 - one.at;
+            put(one.at, bytes.first(here));
+            put(61440 + 20, bytes.subspan(here));
+        } else {
+            put(one.at, bytes);
+        }
+    }
+    CHECK(stream == expected);
+
+    const auto back = mat::unwrap_mat_stream(*carrier);
+    REQUIRE(back.has_value());
+    REQUIRE(back->size() == std::size(kUnits));
+    for (std::size_t i = 0; i < back->size(); ++i) {
+        CHECK((*back)[i] == kUnits[i].unit);
+    }
+}
+
+TEST_CASE("the MAT packer returns a burst when a unit reaches its end", "[truehd][mat]") {
+    mat::MatPacker packer;
+    std::uint16_t timing = 0;
+    for (int i = 0; i < 24; ++i) {
+        const auto burst = packer.push(unit_of(100, timing, 0x11, i == 0));
+        REQUIRE(burst.has_value());
+        CHECK_FALSE(burst->has_value());
+        timing = static_cast<std::uint16_t>(timing + 40);
+    }
+    CHECK(packer.pending() == 24);
+    // The 25th starts in the next burst.
+    auto burst = packer.push(unit_of(100, timing, 0x22));
+    REQUIRE(burst.has_value());
+    CHECK(burst->has_value());
+    CHECK(packer.pending() == 1);
+    // One that crosses into the burst after is held there, and in the one it completes.
+    burst = packer.push(unit_of(4000, static_cast<std::uint16_t>(timing + 470), 0x33));
+    REQUIRE(burst.has_value());
+    CHECK_FALSE(burst->has_value());
+    burst = packer.push(unit_of(4000, static_cast<std::uint16_t>(timing + 930), 0x44));
+    REQUIRE(burst.has_value());
+    REQUIRE(burst->has_value());
+    CHECK((*burst)->size() == mat::kMatBurstBytes);
+    CHECK(packer.pending() == 1);
+    CHECK(packer.flush().has_value());
+    CHECK(packer.pending() == 0);
+}
+
+TEST_CASE("a MAT carrier that starts part-way through a stream reads from the next major sync",
+          "[truehd][mat]") {
+    const TruehdStream stream = load("uneven/truehd_m51_s24_192k_uneven.thd");
+    const std::vector<std::byte> carrier = wrap(stream);
+    const std::size_t bursts = carrier.size() / mat::kMatBurstBytes;
+    REQUIRE(bursts >= 5);
+    for (std::size_t first = 1; first + 1 < bursts; ++first) {
+        INFO("from burst " << first);
+        const auto units = mat::unwrap_mat_stream(
+            std::span<const std::byte>{carrier}.subspan(first * mat::kMatBurstBytes));
+        REQUIRE(units.has_value());
+        REQUIRE_FALSE(units->empty());
+        REQUIRE(units->size() < stream.units.size());
+        // They are the last units of the stream, whole and in order.
+        const std::size_t skipped = stream.units.size() - units->size();
+        for (std::size_t i = 0; i < units->size(); ++i) {
+            const auto& expect = stream.units[skipped + i];
+            CHECK(std::equal((*units)[i].begin(), (*units)[i].end(), expect.begin(), expect.end()));
+        }
+        CHECK(stream.major[skipped]);
+    }
+}
+
+TEST_CASE("a last MAT frame that is not full is padded, and its empty part reads as nothing",
           "[truehd][mat]") {
     const TruehdStream stream =
         load("truehd_st48_s24.thd");  // 300 access units: 12 frames and 12 over
@@ -183,22 +315,21 @@ TEST_CASE("a last MAT frame that is not full is padded, and its empty slots read
     CHECK(units->size() == 12);
 }
 
-TEST_CASE("the MAT packer refuses what is not an access unit or does not fit", "[truehd][mat]") {
+TEST_CASE("the MAT packer refuses what is not an access unit", "[truehd][mat]") {
     mat::MatPacker packer;
     CHECK(packer.push(make({0x12, 0x34})).error() == mat::MatError::kNotAnAccessUnit);
     // Four bytes whose length field (0x004 words) says eight. (0x002 words is four bytes, a unit
     // the packer takes: push() then holds a value, and .error() of that is undefined.)
     CHECK(packer.push(make({0x00, 0x04, 0, 0})).error() == mat::MatError::kNotAnAccessUnit);
-    // A length of 2,000 words is 4,000 bytes, which no slot holds.
-    std::vector<std::byte> big(4000, std::byte{0});
-    big[0] = std::byte{0x07};
-    big[1] = std::byte{0xD0};
-    CHECK(packer.push(big).error() == mat::MatError::kAccessUnitTooLarge);
-    CHECK(mat::mat_slot_capacity(0) == 2540);
-    CHECK(mat::mat_slot_capacity(1) == 2560);
-    CHECK(mat::mat_slot_capacity(11) == 2548);
-    CHECK(mat::mat_slot_capacity(23) == 2528);
-    CHECK(mat::mat_slot_capacity(24) == 0);
+    CHECK(packer.pending() == 0);
+    // The longest the length field states, 4,095 words, is carried.
+    const std::vector<std::byte> longest = unit_of(8190, 0, 0x11, true);
+    CHECK(packer.push(longest).has_value());
+    const auto burst = packer.flush();
+    REQUIRE(burst.has_value());
+    const auto units = mat::unwrap_mat_stream(*burst);
+    REQUIRE(units.has_value());
+    CHECK(*units == std::vector<std::vector<std::byte>>{longest});
 }
 
 TEST_CASE("a damaged MAT carrier is refused, not misread", "[truehd][mat]") {
@@ -230,12 +361,13 @@ TEST_CASE("a damaged MAT carrier is refused, not misread", "[truehd][mat]") {
             CHECK(mat::unwrap_mat_stream(bad).error() == mat::MatError::kBadCode);
         }
     }
-    SECTION("an access unit that runs past its slot") {
+    SECTION("a length no access unit has") {
+        // Access unit 1 opens at payload offset 2560 (burst offset 2568): a check nibble and a
+        // length of one word.
         std::vector<std::byte> bad = natural({carrier.data(), mat::kMatBurstBytes});
-        // Slot 1 opens at payload offset 2560 (burst offset 2568): give it a length of 4,095 words.
-        bad[2568] = std::byte{0x2F};
-        bad[2569] = std::byte{0xFF};
+        bad[2568] = std::byte{0x20};
+        bad[2569] = std::byte{0x01};
         bad = natural(bad);
-        CHECK(mat::unwrap_mat_stream(bad).error() == mat::MatError::kBadSlot);
+        CHECK(mat::unwrap_mat_stream(bad).error() == mat::MatError::kBadAccessUnit);
     }
 }

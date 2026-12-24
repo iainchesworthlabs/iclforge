@@ -90,6 +90,30 @@ struct SyncLock {
 
 // --- PSI ---------------------------------------------------------------------
 
+// The last packet of one PID that carried a payload, for telling a repeat of it
+// from new data. ISO/IEC 13818-1 §2.4.3.3 lets a multiplexer send a packet
+// twice: the second has the same continuity_counter and, its PCR apart, the
+// same bytes. Both are compared, so a stream whose writer never moves the
+// counter still reads.
+struct LastPacket {
+    std::array<std::byte, kTsPacketSize> payload{};
+    std::size_t size = 0;
+    std::uint8_t continuity_counter = 0;
+
+    [[nodiscard]] bool repeated_by(std::span<const std::byte> next, std::uint8_t counter) {
+        if (size == next.size() && continuity_counter == counter &&
+            std::equal(next.begin(), next.end(), payload.begin())) {
+            // Twice is the limit, so a third is data again.
+            size = 0;
+            return true;
+        }
+        std::copy(next.begin(), next.end(), payload.begin());
+        size = next.size();
+        continuity_counter = counter;
+        return false;
+    }
+};
+
 // A section being reassembled across packets. PAT and PMT as this project
 // writes them fit in one packet; a real multiplexer's may not, and a PMT
 // with a long descriptor loop routinely does not.
@@ -105,18 +129,33 @@ struct SectionBuffer {
     }
 };
 
-// True once `bytes` holds a whole, CRC-valid section. A section whose CRC
-// fails is thrown away rather than parsed: a transport stream is designed to
-// survive bit errors, so a damaged PMT is an ordinary event, and believing
-// one would mean locking onto a wrong PID for the rest of the file.
-[[nodiscard]] bool section_complete(const SectionBuffer& section) {
-    return section.want != 0 && section.bytes.size() >= section.want;
-}
+// A PID the PAT gives for a programme's PMT, and the PMT as it arrives.
+struct Programme {
+    std::uint16_t pmt_pid = 0;
+    SectionBuffer section;
+    LastPacket last;
+};
+
+// How many programmes are followed: as many as one PAT section can list
+// (ISO/IEC 13818-1 §2.4.4.3, a section_length of 1021), and a bound on what a
+// hostile PAT can make the reader hold.
+constexpr std::size_t kMaxProgrammes = 253;
 
 [[nodiscard]] bool section_crc_ok(std::span<const std::byte> section) {
     // Annex B: the CRC covers the section including its own CRC field, and
     // the result over the whole thing is zero when it matches.
     return section.size() >= 4 && crc32_mpeg2(section) == 0;
+}
+
+// Whether a complete section is one to act on. A section whose CRC fails is
+// thrown away rather than parsed: a transport stream is designed to survive bit
+// errors, so a damaged PMT is an ordinary event, and believing one would mean
+// locking onto a wrong PID for the rest of the file. A section whose
+// current_next_indicator is 0 is well formed but describes the stream as it
+// will be, not as it is (§2.4.4.5, §2.4.4.9).
+[[nodiscard]] bool section_applies(std::span<const std::byte> section, std::uint8_t table_id) {
+    return section.size() > 5 && byte_at(section, 0) == table_id &&
+           (byte_at(section, 5) & 0x01U) != 0 && section_crc_ok(section);
 }
 
 // ISO/IEC 13818-1 §2.4.4.3: table_id(8), then section_syntax_indicator(1),
@@ -164,16 +203,15 @@ struct ReaderState {
     std::uint64_t searched = 0;
 
     bool saw_pat = false;
-    std::uint16_t pmt_pid = 0;
-    std::uint16_t program_number = 0;
-    bool have_pmt_pid = false;
+    std::vector<Programme> programmes;
 
     ReadStream stream;
     std::vector<ReadStream> others;
     bool stream_found = false;
 
     SectionBuffer pat;
-    SectionBuffer pmt;
+    LastPacket pat_last;
+    LastPacket audio_last;
 
     // The PES packet being reassembled on the audio PID.
     std::vector<std::byte> pes;
@@ -241,7 +279,8 @@ void emit_pes(ReaderState& s, const Reader::PayloadFn& on_payload) {
 // elementary stream this reader can use. Returns false when the section is
 // well-formed but names nothing usable, which is not an error - a multi-
 // programme stream has PMTs for programmes we do not want.
-[[nodiscard]] bool select_from_pmt(std::span<const std::byte> section, ReaderState& s) {
+[[nodiscard]] bool select_from_pmt(std::span<const std::byte> section, std::uint16_t pmt_pid,
+                                   ReaderState& s) {
     // table_id(1) + section_length(2) + program_number(2) + version(1) +
     // section_number(1) + last_section_number(1) + PCR_PID(2) +
     // program_info_length(2) = 12, then the descriptor loop.
@@ -403,7 +442,7 @@ void emit_pes(ReaderState& s, const Reader::PayloadFn& on_payload) {
             }
 
             listed.push_back(ReadStream{.program_number = program_number,
-                                        .pmt_pid = s.pmt_pid,
+                                        .pmt_pid = pmt_pid,
                                         .elementary_pid = pid,
                                         .stream_type = stream_type,
                                         .eac3 = eac3,
@@ -439,9 +478,9 @@ void emit_pes(ReaderState& s, const Reader::PayloadFn& on_payload) {
     return true;
 }
 
-// Reads a PAT section that has already passed its CRC. Takes the first
-// programme with a non-zero program_number (0 is the network information
-// table, not a programme), or the one options.program_number asks for.
+// Reads a PAT section that has already passed its CRC. Adds every programme with
+// a non-zero program_number (0 is the network information table, not a
+// programme), or only the one options.program_number asks for.
 void select_from_pat(std::span<const std::byte> section, ReaderState& s) {
     // table_id(1) + section_length(2) + transport_stream_id(2) + version(1) +
     // section_number(1) + last_section_number(1) = 8, then the programme
@@ -459,50 +498,83 @@ void select_from_pat(std::span<const std::byte> section, ReaderState& s) {
         if (s.options.program_number != 0 && program_number != s.options.program_number) {
             continue;
         }
-        s.pmt_pid = static_cast<std::uint16_t>(
+        const auto pmt_pid = static_cast<std::uint16_t>(
             ((static_cast<std::uint16_t>(byte_at(section, at + 2)) & 0x1FU) << 8U) |
             byte_at(section, at + 3));
-        s.program_number = program_number;
-        s.have_pmt_pid = true;
-        return;
+        // One entry a PID: programmes may share one, and then their PMT
+        // sections take turns on it.
+        const bool known = std::ranges::any_of(
+            s.programmes, [&](const Programme& p) { return p.pmt_pid == pmt_pid; });
+        if (!known && s.programmes.size() < kMaxProgrammes) {
+            s.programmes.emplace_back().pmt_pid = pmt_pid;
+        }
     }
 }
 
-// Feeds one packet's payload into a PSI section buffer, honouring the
-// pointer_field a payload-unit-start packet begins with.
-void feed_section(SectionBuffer& section, std::span<const std::byte> payload, bool unit_start,
-                  std::uint32_t max_bytes) {
-    std::size_t at = 0;
-    if (unit_start) {
-        if (payload.empty()) {
-            return;
-        }
-        // §2.4.4.1: the pointer_field says how many bytes of a PREVIOUS
-        // section's tail come first. This reader only ever wants the section
-        // that starts here, so that tail is skipped rather than completed -
-        // it belongs to a section whose head arrived before we were looking.
-        const std::size_t pointer = byte_at(payload, 0);
-        at = 1 + pointer;
-        if (at >= payload.size()) {
-            return;
-        }
-        section.reset();
-        section.collecting = true;
+// Appends to the section being collected, and hands it to on_section once it is
+// whole. Returns what follows the section in `bytes`, which is nothing while it
+// is still short.
+template <typename SectionFn>
+std::span<const std::byte> collect_section(SectionBuffer& section, std::span<const std::byte> bytes,
+                                           std::uint32_t max_bytes, const SectionFn& on_section) {
+    // The length is in the first three bytes, so those come first.
+    while (section.bytes.size() < 3 && !bytes.empty()) {
+        section.bytes.push_back(bytes.front());
+        bytes = bytes.subspan(1);
     }
-    if (!section.collecting) {
+    if (section.bytes.size() < 3) {
+        return {};
+    }
+    section.want = section_total_length(section.bytes);
+    if (section.want > max_bytes) {
+        section.reset();
+        return {};
+    }
+    const std::size_t take = std::min(bytes.size(), section.want - section.bytes.size());
+    section.bytes.insert(section.bytes.end(), bytes.begin(),
+                         bytes.begin() + static_cast<std::ptrdiff_t>(take));
+    if (section.bytes.size() < section.want) {
+        return {};
+    }
+    on_section(std::span<const std::byte>{section.bytes});
+    section.reset();
+    return bytes.subspan(take);
+}
+
+// Feeds one packet's payload into a PSI section buffer, honouring the
+// pointer_field a payload-unit-start packet begins with. on_section gets each
+// section the packet completes.
+template <typename SectionFn>
+void feed_section(SectionBuffer& section, std::span<const std::byte> payload, bool unit_start,
+                  std::uint32_t max_bytes, const SectionFn& on_section) {
+    if (!unit_start) {
+        // No section starts in this packet, so what follows the end of the one
+        // being collected is stuffing.
+        if (section.collecting) {
+            (void)collect_section(section, payload, max_bytes, on_section);
+        }
         return;
     }
-    const auto rest = payload.subspan(at);
-    section.bytes.insert(section.bytes.end(), rest.begin(), rest.end());
-    if (section.want == 0 && section.bytes.size() >= 3) {
-        section.want = section_total_length(section.bytes);
-        if (section.want > max_bytes) {
-            section.reset();
-            return;
-        }
+    if (payload.empty()) {
+        return;
     }
-    if (section.bytes.size() > max_bytes) {
+    // §2.4.4.1: the pointer_field says how many bytes of the PREVIOUS section's
+    // tail come before the first one that starts here.
+    const std::size_t pointer = byte_at(payload, 0);
+    if (1 + pointer >= payload.size()) {
         section.reset();
+        return;
+    }
+    if (section.collecting) {
+        (void)collect_section(section, payload.subspan(1, pointer), max_bytes, on_section);
+    }
+    // Then sections back to back, up to the packet's end or the 0xFF that no
+    // table_id is (§2.4.4.3) and stuffing is made of.
+    auto rest = payload.subspan(1 + pointer);
+    while (!rest.empty() && byte_at(rest, 0) != 0xFF) {
+        section.reset();
+        section.collecting = true;
+        rest = collect_section(section, rest, max_bytes, on_section);
     }
 }
 
@@ -539,34 +611,37 @@ std::expected<void, DemuxError> parse_packet(ReaderState& s, std::span<const std
     }
     const auto payload = packet.subspan(at);
 
+    const auto counter = static_cast<std::uint8_t>(byte_at(packet, 3) & 0x0FU);
+
     if (pid == kPatPid) {
-        feed_section(s.pat, payload, unit_start, s.options.max_section_bytes);
-        if (section_complete(s.pat)) {
-            const auto section = std::span<const std::byte>{s.pat.bytes}.first(s.pat.want);
-            if (section_crc_ok(section) && byte_at(section, 0) == 0x00) {
-                s.saw_pat = true;
-                if (!s.have_pmt_pid) {
-                    select_from_pat(section, s);
-                }
-            }
-            s.pat.reset();
+        if (s.pat_last.repeated_by(payload, counter)) {
+            return {};
         }
+        feed_section(s.pat, payload, unit_start, s.options.max_section_bytes,
+                     [&s](std::span<const std::byte> section) {
+                         if (section_applies(section, 0x00)) {
+                             s.saw_pat = true;
+                             select_from_pat(section, s);
+                         }
+                     });
         return {};
     }
 
-    if (s.have_pmt_pid && pid == s.pmt_pid && !s.stream_found) {
-        feed_section(s.pmt, payload, unit_start, s.options.max_section_bytes);
-        if (section_complete(s.pmt)) {
-            const auto section = std::span<const std::byte>{s.pmt.bytes}.first(s.pmt.want);
-            if (section_crc_ok(section) && byte_at(section, 0) == 0x02) {
-                (void)select_from_pmt(section, s);
-            }
-            s.pmt.reset();
+    if (!s.stream_found) {
+        const auto programme = std::ranges::find(s.programmes, pid, &Programme::pmt_pid);
+        if (programme == s.programmes.end() || programme->last.repeated_by(payload, counter)) {
+            return {};
         }
+        feed_section(programme->section, payload, unit_start, s.options.max_section_bytes,
+                     [&s, pid](std::span<const std::byte> section) {
+                         if (!s.stream_found && section_applies(section, 0x02)) {
+                             (void)select_from_pmt(section, pid, s);
+                         }
+                     });
         return {};
     }
 
-    if (!s.stream_found || pid != s.stream.elementary_pid) {
+    if (pid != s.stream.elementary_pid) {
         return {};
     }
 
@@ -574,8 +649,16 @@ std::expected<void, DemuxError> parse_packet(ReaderState& s, std::span<const std
     // 00 is clear and anything else says the payload of this packet is scrambled
     // (ISO/IEC 13818-1 section 2.4.3.2; DVB uses 10 and 11 for the even and odd key). The PES
     // parse below would take those bytes for audio, so the stream is refused here, before them.
+    // A packet with transport_error_indicator set has bit errors its receiver could not correct,
+    // these two bits included, so it is dropped rather than believed.
     if ((byte_at(packet, 3) >> 6U) != 0) {
+        if ((byte_at(packet, 1) & 0x80U) != 0) {
+            return {};
+        }
         return std::unexpected(DemuxError::kScrambled);
+    }
+    if (s.audio_last.repeated_by(payload, counter)) {
+        return {};
     }
     if (unit_start) {
         // A new PES starts here, which is also what ends the previous one
@@ -656,7 +739,7 @@ std::expected<std::size_t, DemuxError> walk(ReaderState& s, std::span<const std:
     if (!s.synced) {
         return std::unexpected(DemuxError::kNotTransportStream);
     }
-    if (!s.saw_pat || !s.have_pmt_pid) {
+    if (!s.saw_pat || s.programmes.empty()) {
         return std::unexpected(DemuxError::kNoProgramme);
     }
     if (!s.stream_found) {

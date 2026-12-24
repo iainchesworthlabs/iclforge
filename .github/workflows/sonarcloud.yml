@@ -142,10 +142,12 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
-      - name: Install GCC 16
-        run: bash .github/toolchain/02-gcc-toolchain.sh
+      - name: Install GCC
+        uses: iainchesworthlabs/icl-common-infra/actions/setup-gcc@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
+        with:
+          export-compiler: "false"
 
-      - uses: iainchesworthlabs/icl-common-infra/actions/setup-vcpkg@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
+      - uses: iainchesworthlabs/icl-common-infra/actions/setup-vcpkg@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
         with:
           vcpkg-commit: ${{ needs.toolchain-versions.outputs.vcpkg_commit }}
           # This preset turns on the adm manifest feature, whose boost tree
@@ -354,7 +356,7 @@ jobs:
       - name: Save vcpkg caches
         if: always()
         continue-on-error: true
-        uses: iainchesworthlabs/icl-common-infra/actions/save-vcpkg-cache@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
+        uses: iainchesworthlabs/icl-common-infra/actions/save-vcpkg-cache@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
 
   # A job of its own, on a runner with no container - the same shape
   # codeql.yml, msvc-analysis.yml and static-analysis.yml all use. It cannot
@@ -391,7 +393,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: iainchesworthlabs/icl-common-infra/actions/report-nightly-failure@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
+      - uses: iainchesworthlabs/icl-common-infra/actions/report-nightly-failure@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
         with:
           engine: SonarCloud
           detail: "The SonarCloud quality gate failed on new code, or the build or scan itself failed. BUG and VULNERABILITY findings are also in Security > Code scanning; everything else, and the gate status itself, is only in the project dashboard: https://sonarcloud.io/project/overview?id=iainchesworthlabs_ac3forge"

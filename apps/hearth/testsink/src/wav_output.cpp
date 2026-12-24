@@ -57,6 +57,13 @@ void WavOutput::clear() {
     }
 }
 
+// The file is written as the audio comes, so what the clear drops is in it: the log says from when.
+void WavOutput::clear_from(std::int64_t local_time) {
+    if (log_.is_open()) {
+        log_ << "clear_from," << stream_frames_ << "," << local_time << "\n";
+    }
+}
+
 void WavOutput::end() {
     writer_.close();
     if (log_.is_open()) {

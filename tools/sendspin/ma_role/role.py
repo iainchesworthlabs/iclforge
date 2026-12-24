@@ -1,8 +1,8 @@
-"""`_iclforge_player@v1` as a plug-in role of an aiosendspin 10.2.1 server.
+"""`_iclforge_player@v1` as a plug-in role of an aiosendspin 14.0.0 server.
 
 The role the sinks list ahead of `player@v1` (once named
 `_ac3forge_player@v1`; the wire name is `_iclforge_player@v1`),
-written the way aiosendspin 10.2.1's own roles are, so that a server which imports this package
+written the way aiosendspin 14.0.0's own roles are, so that a server which imports this package
 and calls `register()` negotiates it, reads its support and state objects, starts and ends its
 stream, and sends it burst chunks (binary id 192). Nothing here edits aiosendspin; two places
 where the library has no hook are patched from here and marked PATCH.

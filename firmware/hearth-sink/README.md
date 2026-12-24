@@ -872,8 +872,7 @@ comes, which is what CI compares levels with.
 
 ### What it reports
 
-`/status` gains a `sendspin` object: the server playing to the board and its
-dialect (`specification`, or `aiosendspin 9.1.1` for Music Assistant), the PSK
+`/status` gains a `sendspin` object: the server playing to the board, the PSK
 the connection uses, the active role, whether the clock has converged, a
 pairing code while one runs, and for the stream the bursts played, underruns,
 bursts late, dropped for want of room or invalid, how far from the server's

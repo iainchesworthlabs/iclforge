@@ -1,0 +1,130 @@
+name: Product pages
+
+# The product pages at https://iainchesworthlabs.com/forge/ (product-pages/README.md). The documentation is a separate site:
+# docs.yml. A pull request builds and checks the pages and, from this repository, puts a preview at
+# https://iainchesworthlabs.com/_preview/forge/pr-<n>/. A push to main that changes them publishes them.
+#
+# The role, bucket and distribution come from the repository secrets DOCS_ROLE_ARN, DOCS_PREVIEW_ROLE_ARN, DOCS_BUCKET and
+# DOCS_DISTRIBUTION_ID. Until they are set, the deploy jobs skip with a warning. The trust policy of the production role
+# allows a push to refs/heads/main of this repository (publishRef 'main' for forge in icl-site).
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+    branches: [main]
+    paths:
+      - "product-pages/**"
+      - "tools/checks/build_product_pages.py"
+      - "assets/icon/iclforge-icon.svg"
+      # The pictures the pages copy from the documentation.
+      - "docs/forge/gui/screenshots/overview-default.png"
+      - "docs/hearth/screenshots/hearth-play.png"
+      - "docs/karaoke/screenshots/hearth-karaoke-page.png"
+      - "docs/crucible/screenshots/crucible-room.png"
+      - ".github/workflows/product-pages.yml"
+  push:
+    branches: [main]
+    paths:
+      - "product-pages/**"
+      - "tools/checks/build_product_pages.py"
+      - "assets/icon/iclforge-icon.svg"
+      # The pictures the pages copy from the documentation.
+      - "docs/forge/gui/screenshots/overview-default.png"
+      - "docs/hearth/screenshots/hearth-play.png"
+      - "docs/karaoke/screenshots/hearth-karaoke-page.png"
+      - "docs/crucible/screenshots/crucible-room.png"
+      - ".github/workflows/product-pages.yml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions: {}
+
+jobs:
+  build:
+    name: Build product pages
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build and check the pages
+        run: python3 tools/checks/build_product_pages.py --out build/product-pages/forge
+
+      - name: Check the colours
+        run: node product-pages/kit/check-palette.mjs --shell product-pages/kit/icl.css build/product-pages/forge/theme.css
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: docs-site
+          path: build/product-pages/forge
+          if-no-files-found: error
+          retention-days: 7
+
+  # To publish the same commit again, re-run the run of its push.
+  deploy:
+    name: Deploy product pages
+    needs: build
+    if: github.event_name == 'push'
+    permissions:
+      contents: read
+      id-token: write
+      pull-requests: write
+    uses: iainchesworthlabs/icl-common-infra/.github/workflows/docs-deploy-aws.yml@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
+    with:
+      prefix: forge
+      production-ref: refs/heads/main
+    secrets:
+      DOCS_ROLE_ARN: ${{ secrets.DOCS_ROLE_ARN }}
+      DOCS_PREVIEW_ROLE_ARN: ${{ secrets.DOCS_PREVIEW_ROLE_ARN }}
+      DOCS_BUCKET: ${{ secrets.DOCS_BUCKET }}
+      DOCS_DISTRIBUTION_ID: ${{ secrets.DOCS_DISTRIBUTION_ID }}
+
+  preview:
+    name: Deploy preview
+    needs: build
+    if: >-
+      github.event_name == 'pull_request'
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && github.actor != 'dependabot[bot]'
+    permissions:
+      contents: read
+      id-token: write
+      pull-requests: write
+    uses: iainchesworthlabs/icl-common-infra/.github/workflows/docs-deploy-aws.yml@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
+    with:
+      prefix: forge
+      preview: true
+      pr-number: ${{ github.event.pull_request.number }}
+    secrets:
+      DOCS_ROLE_ARN: ${{ secrets.DOCS_ROLE_ARN }}
+      DOCS_PREVIEW_ROLE_ARN: ${{ secrets.DOCS_PREVIEW_ROLE_ARN }}
+      DOCS_BUCKET: ${{ secrets.DOCS_BUCKET }}
+      DOCS_DISTRIBUTION_ID: ${{ secrets.DOCS_DISTRIBUTION_ID }}
+
+  remove-preview:
+    name: Remove preview
+    if: >-
+      github.event_name == 'pull_request' && github.event.action == 'closed'
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && github.actor != 'dependabot[bot]'
+    permissions:
+      contents: read
+      id-token: write
+      pull-requests: write
+    uses: iainchesworthlabs/icl-common-infra/.github/workflows/docs-deploy-aws.yml@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
+    with:
+      mode: remove-preview
+      prefix: forge
+      pr-number: ${{ github.event.pull_request.number }}
+    secrets:
+      DOCS_ROLE_ARN: ${{ secrets.DOCS_ROLE_ARN }}
+      DOCS_PREVIEW_ROLE_ARN: ${{ secrets.DOCS_PREVIEW_ROLE_ARN }}
+      DOCS_BUCKET: ${{ secrets.DOCS_BUCKET }}
+      DOCS_DISTRIBUTION_ID: ${{ secrets.DOCS_DISTRIBUTION_ID }}

@@ -797,11 +797,10 @@ jobs:
   # whose own glibc/Qt is older than what built it; compiling against
   # 26.04's much newer glibc would make the result LESS portable than the
   # `.deb`/`.rpm` it exists to supplement, defeating the point outright.
-  # 02-gcc-toolchain.sh already has a fallback path for exactly this case
-  # (its own header comment): it probes the base image's own archive for
+  # setup-gcc already has a fallback path for exactly this case: it probes the base image's own archive for
   # gcc-16 first and only reaches for the ubuntu-toolchain-r PPA when that
   # comes up empty, which is exactly what happens on 22.04's older archive -
-  # nothing about that script needed to change to make this work.
+  # nothing about it needed to change to make this work.
   #
   # Runs on every push, not just do_package, for the same reason
   # windows-msvc packages continuously (docs/platforms/windows.md's
@@ -889,11 +888,10 @@ jobs:
           persist-credentials: false
           fetch-depth: ${{ inputs.fetch_depth }}
 
-      - name: Install GCC 16
-        run: |
-          set -eu
-          if command -v sudo >/dev/null 2>&1; then sudo -E bash .github/toolchain/02-gcc-toolchain.sh
-          else bash .github/toolchain/02-gcc-toolchain.sh; fi
+      - name: Install GCC
+        uses: iainchesworthlabs/icl-common-infra/actions/setup-gcc@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
+        with:
+          export-compiler: "false"
 
       # 22.04's own archive caps out around CMake 3.22, below this project's
       # cmakeMinimumRequired - apt.kitware.com is Kitware's own repository of
@@ -983,7 +981,7 @@ jobs:
           cache: true
           setup-python: false
 
-      - uses: iainchesworthlabs/icl-common-infra/actions/setup-vcpkg@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
+      - uses: iainchesworthlabs/icl-common-infra/actions/setup-vcpkg@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
         with:
           vcpkg-commit: ${{ needs.toolchain-versions.outputs.vcpkg_commit }}
 
@@ -1115,7 +1113,7 @@ jobs:
       # src/main.cpp) calls AppDir::forceDeployLibrary(), which bypasses the
       # excludelist check entirely - the documented mechanism for exactly
       # this case, not a workaround. The paths are GCC 16's own runtime
-      # libstdc++6 (installed by "Install GCC 16" above, which upgrades
+      # libstdc++6 (installed by "Install GCC" above, which upgrades
       # this exact multiarch path in place) - confirmed for real: `strings`
       # on this file lists GLIBCXX_3.4.35, the version the smoke test needed.
       # No further RPATH-ordering fix needed on top of this: forge-gui's own
@@ -1381,7 +1379,7 @@ jobs:
       - name: Save vcpkg caches
         if: always()
         continue-on-error: true
-        uses: iainchesworthlabs/icl-common-infra/actions/save-vcpkg-cache@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
+        uses: iainchesworthlabs/icl-common-infra/actions/save-vcpkg-cache@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
 
   # The Shield app (apps/demos/android): a Gradle/NDK build, not a CMake preset
   # leg, so it is its own job outside the split platform workflows - there is
@@ -1697,7 +1695,7 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358"
 
-      - uses: iainchesworthlabs/icl-common-infra/actions/setup-vcpkg@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
+      - uses: iainchesworthlabs/icl-common-infra/actions/setup-vcpkg@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
         with:
           vcpkg-commit: ${{ needs.toolchain-versions.outputs.vcpkg_commit }}
           cache-key-suffix: android-arm64-hearth
@@ -1722,7 +1720,7 @@ jobs:
       - name: Save vcpkg caches
         if: always()
         continue-on-error: true
-        uses: iainchesworthlabs/icl-common-infra/actions/save-vcpkg-cache@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
+        uses: iainchesworthlabs/icl-common-infra/actions/save-vcpkg-cache@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
 
   # Hearth for Android's debug APK and its instrumented tests: the Gradle project at
   # apps/hearth/android, whose native build puts vcpkg in front of the
@@ -1768,7 +1766,7 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358"
 
       # Exports VCPKG_ROOT and the binary cache, which the app's CMakeLists.txt reads.
-      - uses: iainchesworthlabs/icl-common-infra/actions/setup-vcpkg@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
+      - uses: iainchesworthlabs/icl-common-infra/actions/setup-vcpkg@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
         with:
           vcpkg-commit: ${{ needs.toolchain-versions.outputs.vcpkg_commit }}
           cache-key-suffix: android-arm64-hearth
@@ -1812,7 +1810,7 @@ jobs:
       - name: Save vcpkg caches
         if: always()
         continue-on-error: true
-        uses: iainchesworthlabs/icl-common-infra/actions/save-vcpkg-cache@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
+        uses: iainchesworthlabs/icl-common-infra/actions/save-vcpkg-cache@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
 
   # The WASM browser decode demo (apps/demos/wasm, WASM browser demo): a real CMake
   # preset (config-wasm-emscripten) unlike build-android above, but still its
@@ -1843,7 +1841,7 @@ jobs:
           persist-credentials: false
           fetch-depth: ${{ inputs.fetch_depth }}
 
-      - uses: iainchesworthlabs/icl-common-infra/actions/setup-emscripten@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
+      - uses: iainchesworthlabs/icl-common-infra/actions/setup-emscripten@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
 
       # Moved ahead of the CMake build (unlike the setup-node this job used
       # to do only for the Playwright harness below): WASM streaming decoder package's
@@ -3628,10 +3626,12 @@ jobs:
           persist-credentials: false
           fetch-depth: ${{ inputs.fetch_depth }}
 
-      - name: Install GCC 16
-        run: bash .github/toolchain/02-gcc-toolchain.sh
+      - name: Install GCC
+        uses: iainchesworthlabs/icl-common-infra/actions/setup-gcc@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
+        with:
+          export-compiler: "false"
 
-      - uses: iainchesworthlabs/icl-common-infra/actions/setup-vcpkg@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
+      - uses: iainchesworthlabs/icl-common-infra/actions/setup-vcpkg@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
         with:
           vcpkg-commit: ${{ needs.toolchain-versions.outputs.vcpkg_commit }}
           # hearth-validate's install set, so its cache.
@@ -3721,7 +3721,7 @@ jobs:
       - name: Save vcpkg caches
         if: always()
         continue-on-error: true
-        uses: iainchesworthlabs/icl-common-infra/actions/save-vcpkg-cache@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
+        uses: iainchesworthlabs/icl-common-infra/actions/save-vcpkg-cache@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
 
   build-esp32c3:
     name: Minimum-footprint codec (ESP32-C3, QEMU)

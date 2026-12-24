@@ -875,13 +875,14 @@ SinkFirmware::Worker::Answer SinkFirmware::Worker::put_image(const FirmwareFile&
          "sha-256=:" + iclforge::sendspin::base64::encode(file.file_sha256) + ":"},
     };
     sent = 0;
-    const auto progress = [&](std::size_t current, std::size_t total) {
-        sent = current;
+    // Called for the answer's bytes as well, with the upload's counts at their end.
+    const auto progress = [&](const httplib::Progress& progressed) {
+        sent = progressed.uploaded;
         {
             const std::lock_guard<std::mutex> lock(mutex_);
             if (snapshot_.update) {
-                snapshot_.update->sent = current;
-                if (current >= total) {
+                snapshot_.update->sent = progressed.uploaded;
+                if (progressed.uploaded >= progressed.upload_total) {
                     snapshot_.update->stage = "answering";
                     snapshot_.update->text = "sent; the board reads the slot back and checks it before it answers";
                 }

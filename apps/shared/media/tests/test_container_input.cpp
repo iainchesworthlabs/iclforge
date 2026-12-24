@@ -763,3 +763,109 @@ TEST_CASE("a track asked for by its id is the one read, from bytes in memory and
         }
     }
 }
+
+// --- HLS packed audio (RFC 8216 section 3.4) ---------------------------------------------------
+
+namespace {
+
+// An ID3v2.4 tag with the PRIV frame HLS puts a segment's timestamp in, and `padding` zero bytes.
+Bytes timestamp_tag(std::uint64_t ticks, std::size_t padding = 0) {
+    std::string priv = "com.apple.streaming.transportStreamTimestamp";
+    priv.push_back('\0');
+    for (int shift = 56; shift >= 0; shift -= 8) {
+        priv.push_back(static_cast<char>((ticks >> static_cast<unsigned>(shift)) & 0xFFU));
+    }
+    const std::size_t body = 10 + priv.size() + padding;
+    std::string tag = "ID3";
+    tag += std::string{"\x04\x00\x00", 3};
+    for (int shift = 21; shift >= 0; shift -= 7) {
+        tag.push_back(static_cast<char>((body >> static_cast<unsigned>(shift)) & 0x7FU));
+    }
+    tag += "PRIV";
+    tag += std::string{"\x00\x00\x00", 3};
+    tag.push_back(static_cast<char>(priv.size()));
+    tag += std::string{"\x00\x00", 2};
+    tag += priv;
+    tag.append(padding, '\0');
+    Bytes out;
+    out.reserve(tag.size());
+    for (const char c : tag) {
+        out.push_back(static_cast<std::byte>(static_cast<unsigned char>(c)));
+    }
+    return out;
+}
+
+void append(Bytes& out, std::span<const std::byte> bytes) {
+    out.insert(out.end(), bytes.begin(), bytes.end());
+}
+
+}  // namespace
+
+TEST_CASE("packed audio is its frames without the ID3v2 tags", "[containers][packed-audio]") {
+    const auto frame = iclforge::ac3::build_silent_stereo_frame({.bitrate_kbps = 192});
+    REQUIRE(frame.has_value());
+    // Two segments of two frames, joined: a tag before each, the second larger than the readers'
+    // sniffing window's first few bytes.
+    Bytes file = timestamp_tag(0x1'2345'6789ULL);
+    append(file, *frame);
+    append(file, *frame);
+    const Bytes second = timestamp_tag(0x1'2347'0000ULL, 300);
+    append(file, second);
+    append(file, *frame);
+    append(file, *frame);
+    Bytes frames;
+    for (int i = 0; i < 4; ++i) {
+        append(frames, *frame);
+    }
+
+    CHECK(iclforge::apps::looks_like_packed_audio(file));
+    CHECK(iclforge::apps::sniff_container(file) == iclforge::apps::ContainerKind::kUnknown);
+    const auto result = iclforge::apps::elementary_stream_from_bytes(file);
+    CHECK(result.error.empty());
+    CHECK(result.bytes == frames);
+    REQUIRE(result.packed_audio.has_value());
+    CHECK(result.packed_audio->tags == 2);
+    CHECK(result.packed_audio->tag_bytes == file.size() - frames.size());
+    CHECK(result.packed_audio->first_timestamp == 0x1'2345'6789ULL);
+}
+
+TEST_CASE("bytes that only look like a tag stay in the stream", "[containers][packed-audio]") {
+    const auto frame = iclforge::ac3::build_silent_stereo_frame({.bitrate_kbps = 192});
+    REQUIRE(frame.has_value());
+    // A frame whose payload holds a whole tag and then a sync word: inside a frame, so not a tag.
+    Bytes tricky{frame->begin(), frame->end()};
+    const Bytes inner = timestamp_tag(1);
+    REQUIRE(tricky.size() > 100 + inner.size() + 7);
+    std::ranges::copy(inner, tricky.begin() + 100);
+    std::ranges::copy(std::span{*frame}.first(7),
+                      tricky.begin() + 100 + static_cast<std::ptrdiff_t>(inner.size()));
+    Bytes file = timestamp_tag(7);
+    append(file, tricky);
+    append(file, *frame);
+    const auto strip = iclforge::apps::strip_packed_audio(file);
+    REQUIRE(strip.has_value());
+    CHECK(strip->facts.tags == 1);
+    Bytes frames = tricky;
+    append(frames, *frame);
+    CHECK(strip->bytes == frames);
+}
+
+TEST_CASE("a tag before anything but a frame is not packed audio", "[containers][packed-audio]") {
+    // An MP3 opens with the same tag.
+    Bytes mp3 = timestamp_tag(0);
+    for (const unsigned value : {0xFFU, 0xFBU, 0x90U, 0x00U, 0U, 0U, 0U, 0U}) {
+        mp3.push_back(static_cast<std::byte>(value));
+    }
+    CHECK_FALSE(iclforge::apps::looks_like_packed_audio(mp3));
+    const auto untouched = iclforge::apps::elementary_stream_from_bytes(mp3);
+    CHECK(untouched.bytes == mp3);
+    CHECK_FALSE(untouched.packed_audio.has_value());
+    // A tag alone, one cut short, and a bare stream.
+    const Bytes tag = timestamp_tag(0);
+    CHECK_FALSE(iclforge::apps::strip_packed_audio(tag).has_value());
+    CHECK_FALSE(iclforge::apps::strip_packed_audio(std::span{tag}.first(20)).has_value());
+    CHECK_FALSE(iclforge::apps::strip_packed_audio({}).has_value());
+    const auto frame = iclforge::ac3::build_silent_stereo_frame({.bitrate_kbps = 192});
+    REQUIRE(frame.has_value());
+    CHECK_FALSE(iclforge::apps::strip_packed_audio(*frame).has_value());
+}

@@ -412,8 +412,8 @@ signed-but-unchecked stream decodes exactly like an unsigned one. This project s
 
 ### OSC live-position input has no authentication or encryption
 
-`positions=osc:<port>` (`forge live mode=atmos`) and the GUI live room's "Drive objects from
-OSC" toggle open a plain UDP socket. OSC 1.0 has no authentication or encryption of its own, and
+`positions=osc:<port>` (`forge live mode=atmos`) and the GUI live room's **OSC** choice under
+**Move objects with** open a plain UDP socket. OSC 1.0 has no authentication or encryption of its own, and
 this project adds neither: anyone who can reach the bound address and port can send
 `/object/<n>/xyz` and move that object, full stop. The source IP is not checked — UDP has no
 connection to check it against, and it is trivially spoofable regardless — so "only my
@@ -423,7 +423,7 @@ The default bind is loopback (`127.0.0.1`): a session accepts datagrams only fro
 running it unless the operator explicitly widens that — `positions=osc:any:<port>` on the CLI,
 or the GUI's "any interface" checkbox, both of which bind `0.0.0.0` instead. This is opt-in
 surface on top of opt-in surface: a session listens for OSC at all only when `positions=` (or
-the GUI toggle) is explicitly used, and listens on every interface only when that is explicitly
+the GUI's choice) is explicitly used, and listens on every interface only when that is explicitly
 widened too.
 
 What a successful spoof or injection buys an attacker is narrow. `iclforge::objects::oba::apply`
@@ -439,7 +439,9 @@ move to wherever the packet says," never a compromised process.
 (`hearth-testsink` on a computer, or `hearth_sink` on an ESP32-S3, ESP32-C6 or ESP32-P4 board)
 accepts WebSocket connections on port 8928 and advertises `_sendspin._tcp`; Hearth's server
 listens on 8927, advertises `_sendspin-server._tcp`, and dials the players it finds. Anyone on the
-network can open a connection to either, and anyone can send them mDNS packets.
+network can open a connection to either, and anyone can send them mDNS packets. A sink refuses a
+WebSocket upgrade that carries an `Origin` header, so a web page in a browser on the network cannot
+open one: a Sendspin server sends no such header.
 
 **A peer without a key reaches the handshake and little more.** After the handshake's text
 frames, every message is sealed with Noise `KKpsk2` under a PSK both ends hold: a pairing
@@ -454,7 +456,7 @@ operator has approved. What such a peer can still do:
   code is accepted only in a five-minute window a gesture on the device opens, for at most five
   failures, and only on the connection that carried the window's first attempt.
 - **Show the server's operator a sentence.** A player's `client/pair-pending` message reaches the
-  operator as text from an unauthenticated device, cut to 800 bytes.
+  operator as text from an unauthenticated device, at most 200 bytes of it.
 - **Use connections, memory and time.** The server's listener takes 32 connections and the test
   sink's 4; a handshake, or a wait for the first activation, that stalls is closed after 30
   seconds; a message is refused at 4 MiB before anything is allocated for it; and a peer that
@@ -470,7 +472,7 @@ records as files in its state directory, readable and writable by their owner on
 file system supports it.
 
 **mDNS is unauthenticated.** A host on the network can advertise a service pointing at any
-address and port, and Hearth's server dials it every ten seconds while it is advertised. The
+address and port except a loopback or unspecified one, and Hearth's server dials it every ten seconds while it is advertised. The
 handshake fails unless that address holds a key the server accepts, but the connection attempt
 goes out. A browser remembers at most 64 instances and hosts, and reads packets of at most 9,000
 bytes.

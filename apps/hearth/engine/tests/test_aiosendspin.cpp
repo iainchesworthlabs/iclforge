@@ -21,7 +21,6 @@
 #include <vector>
 
 #include "iclforge/ac3/io/wav.hpp"
-#include "iclforge/sendspin/dialect.hpp"
 #include "iclforge/sendspin/handshake.hpp"
 #include "iclforge/sendspin/messages.hpp"
 #include "iclforge/sendspin/noise.hpp"
@@ -29,11 +28,11 @@
 #include "iclforge/sendspin/server_host.hpp"
 #include "iclforge/sendspin/server_store.hpp"
 
-// A4's exit with aiosendspin 9.1.1: the server's half, which
+// A4's exit with aiosendspin 14.0.0: the server's half, which
 // tools/sendspin/aiosendspin_exit.py runs once for each codec against the scripted player in
 // tools/sendspin/aiosendspin_player.py, passing the player's URL, its SP:0 token and a directory in
 // the environment. The host pairs with the player by the token, which makes the pairing PSK flow
-// and the re-handshake run in aiosendspin 9.1.1's dialect, and plays it three seconds of two tones
+// and the re-handshake run against aiosendspin's own client, and plays it three seconds of two tones
 // over player@v1 in the codec it offers. The programme and the time its first frame plays go to the
 // directory, and the script checks what the player decoded against them. Hidden, and skipped
 // without the environment.
@@ -95,7 +94,7 @@ class Events final : public ss::ServerHostEvents {
 
 }  // namespace
 
-TEST_CASE("aiosendspin: a host pairs with the scripted aiosendspin 9.1.1 player and plays it a programme",
+TEST_CASE("aiosendspin: a host pairs with the scripted aiosendspin player and plays it a programme",
           "[.][aiosendspin]") {
     const std::optional<std::string> url = environment("ICLFORGE_AIOSENDSPIN_URL");
     const std::optional<std::string> token = environment("ICLFORGE_AIOSENDSPIN_TOKEN");
@@ -134,7 +133,6 @@ TEST_CASE("aiosendspin: a host pairs with the scripted aiosendspin 9.1.1 player 
     const std::vector<ss::ClientView> clients = (*host)->clients();
     REQUIRE(clients.size() == 1);
     const ss::ClientView& player = clients.front();
-    CHECK(player.dialect == ss::Dialect::kAiosendspin911);
     CHECK_FALSE(player.bursts);
     REQUIRE(player.player_support.has_value());
     REQUIRE(player.player_support->supported_formats.size() == 1);

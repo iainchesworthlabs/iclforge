@@ -21,6 +21,10 @@ class DocsOnly(unittest.TestCase):
         got = plan("docs/library/index.md", "CHANGELOG.md", "ROADMAP.md")
         self.assertEqual((got["docs_only"], got["build"], got["gui"]), ("true", "false", "false"))
 
+    def test_the_product_pages_are_docs(self):
+        got = plan("product-pages/pages/index.html", "product-pages/theme.css")
+        self.assertEqual((got["docs_only"], got["build"]), ("true", "false"))
+
     def test_generated_snippets_and_assets_are_docs(self):
         got = plan("docs-snippets/generated/platform-linux.md", "assets/icon/iclforge-icon.svg")
         self.assertEqual((got["docs_only"], got["build"]), ("true", "false"))
@@ -139,7 +143,6 @@ class GateMachinery(unittest.TestCase):
             ".github/workflows/_toolchain-versions.yml",
             ".github/actions/build-leg/action.yml",
             ".github/actions/opus-tarball/action.yml",
-            ".github/toolchain/02-gcc-toolchain.sh",
             ".github/toolchain-versions.json",
         ):
             with self.subTest(path=path):

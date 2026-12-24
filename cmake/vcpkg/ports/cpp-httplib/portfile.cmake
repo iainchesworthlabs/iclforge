@@ -1,28 +1,20 @@
-# Overlay port: microsoft/vcpkg's cpp-httplib port as of commit d725c087, with this comment and
-# one patch of ours. It pins 0.56.0 ahead of vcpkg.json's builtin-baseline, which still has
-# 0.52.0: libs/sendspin's WebSocket transport needs 0.56.0's ws::WebSocket::set_read_timeout(),
-# which hands a blocked read back as ReadResult::Timeout without closing the connection and is
-# safe to call while another thread reads.
+# Overlay port: microsoft/vcpkg's cpp-httplib port as of commit 4a8137c3, with this comment. It pins
+# 0.72.0 ahead of vcpkg.json's builtin-baseline, which still has 0.52.0. libs/sendspin's WebSocket
+# transport reads with a 100 ms timeout, so that a close from another thread is seen within one
+# poll. For that it needs ws::WebSocket::set_read_timeout(), which hands a blocked read back as
+# ReadResult::Timeout, and a read that keeps what it has of a frame or a message for the next call
+# when the timeout elapses inside one.
 #
-# wait-inside-a-frame.patch: the transport reads with a 100 ms timeout, so that a close from
-# another thread is seen within one poll, and 0.56.0 fails the connection when that timeout
-# elapses inside a frame. Over Wi-Fi the rest of a frame can come later than that. An ESP32-S3
-# board lost its connections this way while it sent each frame's header and payload as two TCP
-# segments, the second held back by Nagle's algorithm until the first was acknowledged. With
-# the patch, a read that has begun a frame under the caller's timeout waits for the rest until
-# the connection closes.
-#
-# Delete this directory once the baseline has a cpp-httplib that behaves the same way.
+# Delete this directory once the baseline has 0.72.0 or later.
 # CMakePresets.json's core preset puts cmake/vcpkg/ports on VCPKG_OVERLAY_PORTS.
 vcpkg_from_github(
     OUT_SOURCE_PATH SOURCE_PATH
     REPO yhirose/cpp-httplib
     REF "v${VERSION}"
-    SHA512 3db42b77a96ae2f0e41c54c3897142f6c18fa237d85e6d173ea2e1ab238e77f6ac77134dcb80f6870697ef40bb68027b131b9d45823a41cedb86c677a01482b4
+    SHA512 46698c700a05a787885d77c66ef2ab5ff4ffc1bb9395bad2510fffa8faca5517c209ab1f9242e018501724d582280a558fed11692449403c4688c669b9fa3634
     HEAD_REF master
     PATCHES
         fix-find-brotli.patch
-        wait-inside-a-frame.patch
 )
 
 vcpkg_check_features(OUT_FEATURE_OPTIONS FEATURE_OPTIONS

@@ -617,17 +617,17 @@
         "windows": [
           "source",
           "ci",
-          "library and forge; the operator's own key"
+          "library, forge and forge-gui; the operator's own key"
         ],
         "linux": [
           "source",
           "ci",
-          "library and forge; the operator's own key"
+          "library, forge and forge-gui; the operator's own key"
         ],
         "macos": [
           "source",
           "ci",
-          "library and forge; the operator's own key"
+          "library, forge and forge-gui; the operator's own key"
         ],
         "browser": [
           "unavailable",
@@ -1222,12 +1222,12 @@
           [
             "source",
             "ci",
-            "library, C API and forge; not in forge-gui"
+            "library, C API, forge and forge-gui"
           ],
           [
             "source",
             "ci",
-            "library, C API and forge; not in forge-gui"
+            "library, C API, forge and forge-gui"
           ]
         ],
         [
@@ -1400,12 +1400,12 @@
           [
             "source",
             "ci",
-            "library, C API and forge; not in forge-gui"
+            "library, C API, forge and forge-gui"
           ],
           [
             "source",
             "ci",
-            "library, C API and forge; not in forge-gui"
+            "library, C API, forge and forge-gui"
           ]
         ],
         [
@@ -1606,17 +1606,17 @@
           [
             "source",
             "ci",
-            "library, C API and forge; not in forge-gui"
+            "library, C API, forge and forge-gui"
           ],
           [
             "source",
             "ci",
-            "library, C API and forge; not in forge-gui"
+            "library, C API, forge and forge-gui"
           ],
           [
             "source",
             "ci",
-            "library, C API and forge; not in forge-gui"
+            "library, C API, forge and forge-gui"
           ]
         ],
         [
@@ -2237,7 +2237,7 @@
         "AC-4 encode",
         "Public API",
         "File: mono to 5.1, and 5.0.4 and 5.1.4 (3.0, 7.X and 7.X.4 experimental), several substreams and presentations, objects from a scene file, a WAV file's channels, or an ADM or IAB master (experimental), every encoder option; record and live capture in mono, stereo, 5.0 or 5.1",
-        "File: mono to 5.1, one substream, and objects (A-JOC or direct-coded), raw or MP4, the forge line echoed",
+        "File: mono to 5.1, and 5.0.4 and 5.1.4 (3.0, 7.X, 7.X.4, 9.X.4 and 22.2 experimental), several substreams and presentations, and objects (A-JOC or direct-coded), raw or MP4, the forge line echoed; record and live capture in mono, stereo, 5.0 or 5.1",
         "No",
         "No"
       ],
@@ -2277,22 +2277,22 @@
         "TrueHD encode",
         "Public API (C++ and C): 1 to 8 channels, 44.1 to 192 kHz, 16, 20 and 24 bits; MLP is not written. C++: with 1 to 16 object channels, a 7.1 bed and an Atmos substream (provisional)",
         "File: `truehd-encode` to a bare stream, MP4, Matroska or MPEG-TS (Blu-ray profile); `truehd-atmos` writes a 7.1 bed and up to 16 object channels with their metadata (provisional)",
-        "No",
+        "File: 1 to 8 channels to a bare stream, checked as it is written; channel-based only",
         "Pinned mode: the 5.1 bed rounded to 24 bits, tested over scripted devices only",
         "No"
       ],
       [
         "TrueHD and MLP decode",
         "Public API (C++ and C): substreams 0 to 2 and a 16-channel substream; the objects' metadata is parsed by the caller (`forge`)",
-        "File: `decode`, `probe`, `levels` and `loudness`, bare or from MP4, Matroska or MPEG-TS; `decode` also writes an Atmos stream's objects, an ADM master of them and the objects placed on a speaker layout (provisional); `transcode`, `qc`, `monitor` and `play` refuse it",
-        "No",
+        "File: `decode`, `probe`, `levels` and `loudness`, bare or from MP4, Matroska or MPEG-TS; `decode` also writes an Atmos stream's objects, an ADM master of them and the objects placed on a speaker layout (provisional); `transcode`, `qc`, `monitor` and `play` read it",
+        "File: playback, WAV export, QC and the integrity gate, bare or from a container",
         "No",
         "No"
       ],
       [
         "TrueHD IEC 61937 (MAT)",
         "Public API: `MatPacker`, `wrap_mat_stream` and `unwrap_mat_stream`",
-        "`spdif` to a WAV or raw bursts and `unspdif` back; no device output",
+        "`spdif` to a WAV or raw bursts and `unspdif` back; `play` to an output that opens the eight-channel link, with no receiver tried yet",
         "No",
         "Pinned mode builds the bursts; the audio library's MAT link sends them, and no receiver has been played one",
         "No"
@@ -2317,7 +2317,7 @@
         "AC-4 content signing",
         "Public API (C++): `iclforge::ac4` content signature, with the operator's own key and certificate chain",
         "`ac4-sign` and `ac4-verify`; `sign-content` on `ac4-encode` and `atmos-encode`, `verify-content` and `check-content` on `decode`",
-        "No",
+        "Signs a raw AC-4 stream as it encodes it; does not verify one",
         "No",
         "No"
       ],

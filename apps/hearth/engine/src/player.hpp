@@ -547,13 +547,13 @@ private:
     // the pending ring as a burst. `start` is where it sits in what the item
     // plays (Session::SentFn).
     void send_unit(std::span<const std::byte> unit, std::uint32_t samples, std::uint64_t start);
-    // TrueHD sent as MAT to a local output: the unit goes into the burst being filled (24 to a
-    // burst), and a whole burst is queued for the link.
+    // TrueHD sent as MAT to a local output: the unit goes where its timing puts it in the bursts,
+    // and a burst that it completes is queued for the link.
     void send_unit_as_mat(std::span<const std::byte> unit, std::uint32_t samples, std::size_t record);
     // What a unit that has been packed adds to the burst being filled, and queueing that burst once
-    // it is whole.
+    // it is whole, as the first `frames` of the content frames packed.
     void note_packed_unit(std::uint32_t samples, std::size_t record);
-    void queue_burst(std::vector<std::byte> burst, std::size_t record);
+    void queue_burst(std::vector<std::byte> burst, std::size_t record, std::uint64_t frames);
     // The units a MAT burst still holds when the output is not going on to another item, padded
     // into a burst of their own so that the end of the last item is heard.
     void flush_mat_tail();

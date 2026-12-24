@@ -169,8 +169,8 @@ comes from.
 | `rust` | `bindings/rust/` | `core` (not after a merge) |
 | `python` | `bindings/python/`, `examples/python/` | `core` (not after a merge) |
 | `npm` | `bindings/js/` (the package's own unit tests) | nothing - see below |
-| `ci_self` | `.github/workflows/`, `.github/actions/`, `.github/toolchain/` | - |
-| `docs` | `docs/`, any `*.md`, `LICENSE`, `mkdocs.yml` | - |
+| `ci_self` | `.github/workflows/`, `.github/actions/`, `.github/toolchain-versions.json` | - |
+| `docs` | `docs/`, `product-pages/`, any `*.md`, `LICENSE`, `mkdocs.yml` | - |
 
 `apps/forge/cli/`, `apps/forge/gui/`, `apps/shared/`, `apps/crucible/`, `apps/hearth/` and the
 notices of the products (`notices/crucible/`, `notices/hearth/`, `notices/fragments/`,

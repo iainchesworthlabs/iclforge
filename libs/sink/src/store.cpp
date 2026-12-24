@@ -175,14 +175,14 @@ std::expected<std::unique_ptr<Store>, std::string> Store::open(const fs::path& d
 }
 
 std::optional<hs::PskCandidate> Store::find(const sendspin::crypto::Digest32& id,
-                                            std::optional<hs::PskCategory> category) const {
+                                            hs::PskCategory category) const {
     const std::lock_guard lock(mutex_);
-    if (!category || *category == hs::PskCategory::kPairing) {
+    if (category == hs::PskCategory::kPairing) {
         if (hs::psk_id(pairing_psk_) == id) {
             return hs::PskCandidate{.psk = pairing_psk_, .category = hs::PskCategory::kPairing, .server_key = {}};
         }
     }
-    if (!category || *category == hs::PskCategory::kLongTerm) {
+    if (category == hs::PskCategory::kLongTerm) {
         for (const Record& record : records_) {
             if (hs::psk_id(record.psk) == id) {
                 return hs::PskCandidate{
@@ -191,6 +191,11 @@ std::optional<hs::PskCandidate> Store::find(const sendspin::crypto::Digest32& id
         }
     }
     return std::nullopt;
+}
+
+bool Store::holds_record() const {
+    const std::lock_guard lock(mutex_);
+    return !records_.empty();
 }
 
 bool Store::save_records() const {

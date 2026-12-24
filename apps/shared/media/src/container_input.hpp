@@ -242,8 +242,35 @@ struct CodecSet {
             std::to_integer<std::uint8_t>(head[7]) == 0xBB);
 }
 
+// HLS packed audio (RFC 8216 section 3.4): sync frames with no container, each segment opened by an
+// ID3v2 tag that carries its timestamp. Segments joined into one file have a tag between frames
+// wherever two of them meet.
+struct PackedAudio {
+    std::size_t tags = 0;
+    std::size_t tag_bytes = 0;
+    // The first tag's PRIV frame "com.apple.streaming.transportStreamTimestamp": a 33-bit MPEG-2
+    // presentation time in 90 kHz ticks. Unset when the tag has none.
+    std::optional<std::uint64_t> first_timestamp = std::nullopt;
+};
+
+// Whether `head` opens as packed audio does: one or more ID3v2 tags and then an AC-3, E-AC-3 or
+// AC-4 sync frame. An ID3v2 tag alone says nothing of the codec (an MP3 file opens with one), so a
+// tag before anything else is not packed audio here.
+[[nodiscard]] bool looks_like_packed_audio(std::span<const std::byte> head);
+
+// `stream` with the tags of its packed audio taken out and every frame's bytes left as they are.
+// Unset when it does not open as packed audio. A tag is taken out only at a frame boundary and
+// only where a sync frame, another tag or the end of the stream follows it; the bytes of a damaged
+// stretch stay in place for the decoder to report.
+struct PackedAudioStrip {
+    std::vector<std::byte> bytes;
+    PackedAudio facts;
+};
+[[nodiscard]] std::optional<PackedAudioStrip> strip_packed_audio(std::span<const std::byte> stream);
+
 // `file`'s elementary stream: `file` itself, unchanged, if it does not sniff
-// as one of the three containers this build reads, or the first track of a
+// as one of the three containers this build reads (packed audio's tags are
+// taken out), or the first track of a
 // codec in the caller's CodecSet demuxed out of one - the same three readers
 // `forge demux` already streams through, run here in their batch/zero-copy
 // form since every caller already holds the whole file in memory.
@@ -276,6 +303,8 @@ struct ElementaryStreamResult {
     // The codec of the track taken, when `file` is a container and the reader's words for the
     // track's codec name one of the four; unset for a bare stream, whose bytes say for themselves.
     std::optional<TrackCodec> codec = std::nullopt;
+    // Set when `file` was HLS packed audio: `bytes` is its frames, without the ID3v2 tags.
+    std::optional<PackedAudio> packed_audio = std::nullopt;
 };
 
 // `track` names one audio track by its id (ContainerFacts::track, OtherTrack::id), and is then the

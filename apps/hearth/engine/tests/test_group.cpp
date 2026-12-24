@@ -968,14 +968,19 @@ TEST_CASE("group: test sinks' other roles get the group's metadata, colours, tra
     REQUIRE(eventually([&] { return image_on(0); }, 10s));
 
     // The visualizer streams the types both the sink asked for and the engine analyses, at the lower
-    // rate, and the frames of those types.
+    // rate, and the frames of those types, once the group plays.
+    REQUIRE(group->start({.pcm = m::AudioFormat{.codec = m::Codec::kPcm, .channels = 2, .sample_rate = 48000, .bit_depth = 16},
+                          .bursts = std::nullopt,
+                          .buffered = true}));
     group->set_visualizer({ss::visualizer::Type::kLoudness, ss::visualizer::Type::kSpectrum}, 20, false);
     REQUIRE(eventually([&] { return kitchen->roles().visualizer.has_value(); }, 10s));
     CHECK(kitchen->roles().visualizer->types == std::vector<ss::visualizer::Type>{ss::visualizer::Type::kLoudness});
     CHECK(kitchen->roles().visualizer->rate_max == 20);
+    // Times still to come: a sink shows none whose time has passed.
+    const std::int64_t shown_from = ss::SteadyClock{}.now_us() + 1'000'000;
     for (std::int64_t i = 0; i < 10; ++i) {
         group->push_visualizer({.type = ss::visualizer::Type::kLoudness,
-                                .timestamp = i * 50'000,
+                                .timestamp = shown_from + (i * 50'000),
                                 .value = static_cast<std::uint16_t>(i * 1000),
                                 .frequency = 0,
                                 .downbeat = false,
