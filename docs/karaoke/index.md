@@ -321,7 +321,7 @@ With the microphone on, click **Record a take** to keep your voice. The card sho
 
 ### Make a karaoke stream with your voice in it
 
-Click **Save as a karaoke stream** for a take. Hearth makes an AC-3 karaoke stream in the takes folder, with the name of the take, and puts the lyrics of the song adjacent to it. **Play it** plays the result. Hearth does this:
+Click **Save as a karaoke stream** for a take. Hearth makes an AC-3 karaoke stream in the takes folder, with the name of the take. It puts the lyrics of the song adjacent to it. **Play it** plays the result. Hearth does this:
 
 - It puts your voice at the position where you sang it, and adds silence before and after it.
 - It replaces the vocal that you were scored against: vocal 2, or vocal 1 for all other parts. The other vocal, the backing and the melody guide stay.
