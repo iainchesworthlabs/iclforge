@@ -57,7 +57,9 @@ class FreezeCxx(unittest.TestCase):
 class FreezeTheRest(unittest.TestCase):
     def test_a_generator_writes_the_new_block(self) -> None:
         before = 'lines = ["namespace iclforge::dsp {", "}  // namespace iclforge::dsp"]\n'
-        after = 'lines = ["namespace iclforge::inline v1::dsp {", "}  // namespace iclforge::dsp"]\n'
+        after = (
+            'lines = ["namespace iclforge::inline v1::dsp {", "}  // namespace iclforge::dsp"]\n'
+        )
         self.assertEqual(freeze_abi.freeze("tools/generators/gen_x.py", before)[1], after)
         self.assertEqual(freeze_abi.freeze("tools/generators/gen_x.py", after)[1], after)
 
