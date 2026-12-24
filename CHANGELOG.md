@@ -319,7 +319,7 @@ Before you upgrade: Hearth and its sinks need aiosendspin 14.0.0 or later, so up
 
 - **The Windows programs start on a computer without the Visual C++ runtime.** The packages had the installer of the runtime, and nothing started it. Now each package has the DLLs of the runtime beside its programs.
 
-- **The macOS `forge` command starts on a Mac without Homebrew.** It used the C++ library in Homebrew's copy of LLVM, thus it started only on a Mac that had this copy. The library is now part of each program.
+- **The macOS `forge` command starts on a Mac without Homebrew.** It used the C++ library in Homebrew's copy of LLVM, thus it started only on a Mac that had this copy. The library is now part of each program. The other libraries in the programs were built for the macOS version of the build machine, and are now built for macOS 14.4, which is the minimum version.
 
 - **Hearth no longer crashes now and then when an item starts or stops.** Qt could free parts of the window that were still in use, if it cleaned its memory while it made the window. With Qt 6.10.2, which the Linux packages use on Ubuntu 26.04, the next start or stop could close Hearth. With Qt 6.12.0, the lyrics could stop until the next start of Hearth. Hearth now tells Qt to clean its memory in one step.
 
