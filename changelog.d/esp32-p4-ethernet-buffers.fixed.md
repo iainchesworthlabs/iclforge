@@ -1,0 +1,1 @@
+**The ESP32-P4 sink with the screen has room for a full burst from the server on its cable.** Its Ethernet receive buffers held 6 full frames, and a server can send 16 at once. The lost frames could stop most of the sound of a TrueHD 5.1 play. The buffers now hold 20 full frames.
