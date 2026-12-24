@@ -45,6 +45,9 @@ class Iclforge < Formula
   def install
     (buildpath/"fast_float").install resource("fast_float")
 
+    # A warning of a compiler that is newer than the release must not stop the build.
+    inreplace "cmake/CompilerWarnings.cmake", /^\s+-Werror$/, ""
+
     # DERIVED_VERSION_OVERRIDE: cmake/GitVersionDerivation.cmake derives the
     # project version via `git describe`, which finds nothing in a release
     # tarball (no .git directory) and silently falls back to "0.0.0-dev".
@@ -54,6 +57,8 @@ class Iclforge < Formula
     system "cmake", "-S", ".", "-B", "build",
                      "-DICLFORGE_BUILD_CLI=ON",
                      "-DICLFORGE_BUILD_GUI=OFF",
+                     # A desktop application, whose libraries this formula does not have.
+                     "-DICLFORGE_BUILD_HEARTH=OFF",
                      "-DICLFORGE_BUILD_TESTS=OFF",
                      "-DICLFORGE_BUILD_EXAMPLES=OFF",
                      "-DICLFORGE_BUILD_FUZZERS=OFF",

@@ -1,1 +1,1 @@
-**The Homebrew formula and cask install.** The formula did not name {fmt} and could not use the fast_float of Homebrew, and Homebrew refuses the downloads that CMake then tries. The cask asked for a file name that no release has.
+**The Homebrew formula and cask install.** The formula did not name {fmt} and could not use the fast_float of Homebrew, and Homebrew refuses the downloads that CMake then tries. It also built Hearth, and did not have the libraries for it. The cask asked for a file name that no release has.
