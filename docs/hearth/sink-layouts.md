@@ -10,9 +10,8 @@ screen (Preferences), on the device's web page and in the REST routes.
 
 | What decides it | Where it is set | Effect |
 |---|---|---|
-| Slot width, 16 or 32 bits | The page's **Slot width**, or `PUT /slot-width` | One TDM line is one frame of 128 bits on an ESP32-S3 or ESP32-C6, so four 32-bit slots or eight 16-bit ones; 512 bits on an ESP32-P4, sixteen or thirty-two |
+| Slot width, 16 or 32 bits | The page's **Slot width**, or `PUT /slot-width` | One TDM line is one frame of 128 bits on an ESP32-S3 or ESP32-C6, so four 32-bit slots or eight 16-bit ones; 512 bits on an ESP32-P4, sixteen or thirty-two; 256 bits on an ESP32-P4 older than revision v3.0, eight or sixteen |
 | A second I2S line | The page's **Wiring**, or `PUT /wiring`; only on an ESP32-S3 | Doubles the slots. A DAC has to be wired to the second data pin |
-| The chip | Fixed | An ESP32-P4 older than revision v3.0 has no clock for TDM: it plays stereo and nothing wider |
 | The build | Fixed | The ESP32-C6 build decodes streams of two channels at most |
 
 The slot width and the second line are the DAC's wiring. Both can be changed while nothing plays, and the
@@ -54,7 +53,7 @@ below against the layout parser and the board's own rule.
 | ESP32-S3 N16R8 | 32-bit slots, one line | 4 slots | `1.0` and `2.0`; `2.1` not verified. `5.0` to `7.1` need 16-bit slots, and `5.1.4` and wider need 16-bit slots and a second line |
 | ESP32-S3, 16-bit slots, two lines | | 16 slots | Every layout. `2.0` is the one measured; the rest are not verified, and those past eight slots lean on the second line |
 | ESP32-C6 | 16-bit slots, one line | 8 slots | `1.0` and `2.0`; up to `7.1` with the build's two-channel limit; wider layouts unavailable, and no setting helps |
-| ESP32-P4 below v3.0 | 32-bit slots | 2 slots | `1.0` and `2.0`; every wider layout unavailable because of the chip, and `PUT /layout` refuses it with that sentence |
+| ESP32-P4 below v3.0 | 32-bit slots | 8 slots | `1.0` and `2.0`; `2.1` to `7.1` not verified. Wider layouts need 16-bit slots, which carry 16 |
 | ESP32-P4 v3.x (the P4X kit) | 32-bit slots | 16 slots | All thirteen supported: a 5.1 stream onto `9.1.6`, sixteen slots, ran in real time with no underruns |
 
 "Measured" here is a play in the board suite with no underruns, not a listening test.

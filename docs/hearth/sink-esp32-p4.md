@@ -42,7 +42,7 @@ release carries one for each.
 | Image | `hearth-sink-esp32p4-rev1` | `hearth-sink-esp32p4-rev3` |
 | Example board | DFRobot FireBeetle 2 (v1.3) | ESP32-P4X-Function-EV-Board, 7-inch panel |
 | CPU | 360 MHz (400 MHz asserts in its boot) | 400 MHz |
-| I2S clock source | APLL, 125 MHz at most: **no TDM above two channels** | the 160 MHz PLL: TDM at the full 16 × 32 bits |
+| I2S clock source | APLL, 125 MHz at most: TDM at 8 × 32 or 16 × 16 bits, not yet run on a board | the 160 MHz PLL: TDM at the full 16 × 32 bits |
 | Screen | none | the 7-inch 1024 by 600 panel, with touch |
 | Verified | on a board | on a board (a v3.2 kit, 2026-10-20): screen, touch, 16-slot TDM in real time, a karaoke play with lyrics, AC-4 5.1 (scratch build); **the clocks on the TDM pins not yet measured** |
 
@@ -51,10 +51,10 @@ over its network gets the right one ([Sink firmware](sink-firmware.md#which-imag
 
 ## Build and flash
 
-From `firmware/hearth-sink`, in an ESP-IDF v6.1 terminal. A P4 is not built with `set-target`
+From `firmware/hearth-sink`, in an ESP-IDF v6.1.1 terminal. A P4 is not built with `set-target`
 and plain defaults: say the target and the overlays.
 
-**Chip revision v1.x** (the FireBeetle 2, stereo, no screen):
+**Chip revision v1.x** (the FireBeetle 2, no screen):
 
 ```bash
 idf.py -DIDF_TARGET=esp32p4 "-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.hw;sdkconfig.p4;sdkconfig.sendspin;sdkconfig.ac4" build
@@ -89,15 +89,15 @@ tightest ([ESP32-P4 platform page](../platforms/bare-metal/esp32-p4.md#ac-4)).
 ## On the v1.x board
 
 It plays AC-3 and E-AC-3 onto 2.0 in a paired Sendspin session, and decodes AC-4 to 5.1 in real
-time ([ESP32-P4](../platforms/bare-metal/esp32-p4.md)). **TDM does not open above two channels on
-this silicon**: the controller has no PLL clock source before v3, and the audio PLL it falls back to
-tops out at 125 MHz, short of the ~147 MHz a 512-bit frame needs at 48 kHz. That is a limit of the
-chip, and `GET /hardware` says so on such a board.
+time ([ESP32-P4](../platforms/bare-metal/esp32-p4.md)). Its TDM frame is 256 bits: eight 32-bit
+slots, or sixteen 16-bit ones (`PUT /slot-width`). The controller has no PLL clock source before v3,
+and the audio PLL it uses instead stops at 125 MHz, short of the 147 MHz the 512-bit frame of a
+v3.x chip needs at 48 kHz. `GET /hardware` says so on such a board. A TDM DAC on it has to be set up
+for that frame.
 
 ### Karaoke on the v1.x board
 
-The board reproduces AC-3 and E-AC-3 karaoke itself at its 2.0 layout, which is the only one it
-can open. Hearth's live karaoke cases at `ICLFORGE_HEARTH_LIVE_KARAOKE_LAYOUT=2.0`, on a v1.3 board
+The board reproduces AC-3 and E-AC-3 karaoke itself at its 2.0 layout. Hearth's live karaoke cases at `ICLFORGE_HEARTH_LIVE_KARAOKE_LAYOUT=2.0`, on a v1.3 board
 booted from its first slot on 2026-10-13, found the board's output levels within 0.2 dB of the
 host's decode for AC-3 and within 0.7 dB for E-AC-3, for as coded, aware, and capable with a
 vocal, with none, and with the melody and a vocal moved, with the layout, routing, trim, delay

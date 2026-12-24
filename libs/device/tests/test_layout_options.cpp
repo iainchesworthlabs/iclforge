@@ -40,6 +40,13 @@ BoardCaps s3(int bits, bool wired, const char* profile = "s3-n16r8") {
 
 BoardCaps c6() { return variants::c6_16mb(); }
 BoardCaps p4_rev1() { return variants::p4_rev1(); }
+
+// A part whose I2S opens no TDM frame. No board of today is one.
+BoardCaps no_tdm() {
+    BoardCaps caps = variants::p4_rev1();
+    caps.sink.tdm_usable = false;
+    return caps;
+}
 BoardCaps p4_rev3() { return variants::p4_rev3_kit(); }
 
 // A board with no sink at all, and the two sinks without a TDM frame: the capture sink CI plays onto (twelve slots
@@ -289,27 +296,48 @@ TEST_CASE("an ESP32-C6 offers what its single 16-bit line carries and says its b
     }
 }
 
-TEST_CASE("an ESP32-P4 below v3.0 offers mono and stereo and PUT /layout refuses the rest with the chip as the reason", "[device][layout_options]") {
-    for (const char* profile : {"p4-rev1"}) {
-        BoardCaps caps = p4_rev1();
-        caps.profile = profile;
-        const auto options = layout_options(caps);
-        CHECK(find(options, "1.0").verdict == LayoutVerdict::supported);
-        CHECK(find(options, "2.0").verdict == LayoutVerdict::supported);
-        for (const auto& option : options) {
-            if (option.slots <= 2) {
-                continue;
-            }
-            INFO(profile << " " << option.name);
+TEST_CASE("an ESP32-P4 below v3.0 offers up to 7.1 at 32-bit slots and every layout at 16-bit ones", "[device][layout_options]") {
+    BoardCaps caps = p4_rev1();
+    for (const auto& option : layout_options(caps)) {
+        INFO(option.name << ": " << option.reason);
+        CHECK(accepted(caps, option.name) == (option.slots <= 8));
+        if (option.slots <= 2) {
+            CHECK(option.verdict == LayoutVerdict::supported);
+        } else if (option.slots <= 8) {
+            // Taken, and said to be unmeasured until a board has played it.
+            CHECK(option.verdict == LayoutVerdict::with_limits);
+        } else {
             CHECK(option.verdict == LayoutVerdict::unavailable);
-            CHECK(option.fix == LayoutFix::hardware);
-            CHECK(option.reason == "This chip (v1.3) has no clock for multi-channel output, so only 1.0 and "
-                                   "2.0 can play.");
-            // The route says the same, because it is the same verdict: 5.1 is refused here, not accepted and failed.
-            CHECK_FALSE(accepted(caps, option.name));
+            CHECK(option.fix == LayoutFix::slot_width);
         }
-        CHECK(caps.sink.slots() == 2);
     }
+    CHECK(find(layout_options(caps), "7.1.4").reason ==
+          "7.1.4 needs 12 slots; this board's output carries 8 (32-bit slots, one line). 16-bit slots would carry 16.");
+    caps.sink.slot_bits = 16;
+    for (const auto& option : layout_options(caps)) {
+        INFO(option.name << ": " << option.reason);
+        CHECK(option.accepted());
+    }
+}
+
+TEST_CASE("a chip that opens no TDM frame offers mono and stereo and PUT /layout refuses the rest with the chip as the reason", "[device][layout_options]") {
+    const BoardCaps caps = no_tdm();
+    const auto options = layout_options(caps);
+    CHECK(find(options, "1.0").verdict == LayoutVerdict::supported);
+    CHECK(find(options, "2.0").verdict == LayoutVerdict::supported);
+    for (const auto& option : options) {
+        if (option.slots <= 2) {
+            continue;
+        }
+        INFO(option.name);
+        CHECK(option.verdict == LayoutVerdict::unavailable);
+        CHECK(option.fix == LayoutFix::hardware);
+        CHECK(option.reason == "This chip (v1.3) has no clock for multi-channel output, so only 1.0 and "
+                               "2.0 can play.");
+        // The route says the same, because it is the same verdict: 5.1 is refused here, not accepted and failed.
+        CHECK_FALSE(accepted(caps, option.name));
+    }
+    CHECK(caps.sink.slots() == 2);
 }
 
 TEST_CASE("an ESP32-P4 of v3.0 or newer, the P4X kit among them, supports every layout up to 9.1.6", "[device][layout_options]") {
@@ -415,7 +443,7 @@ TEST_CASE("GET /layout-options is the head and one object a layout, in a fixed k
     CHECK(fixed.find("\"slots\":12,\"slot_bits\":32") != std::string::npos);
     CHECK(iclforge::layout_options_head_json(c6(), "2.0").find("second_line") == std::string::npos);
     // The head's slots are what the sink carries: two on a chip that opens no TDM.
-    CHECK(iclforge::layout_options_head_json(p4_rev1(), "2.0").starts_with("{\"layout\":\"2.0\",\"slots\":2,"));
+    CHECK(iclforge::layout_options_head_json(no_tdm(), "2.0").starts_with("{\"layout\":\"2.0\",\"slots\":2,"));
     // Quotes in a layout text cannot break the document.
     CHECK(iclforge::layout_options_head_json(c6(), "a\"b").starts_with("{\"layout\":\"a\\\"b\""));
 }

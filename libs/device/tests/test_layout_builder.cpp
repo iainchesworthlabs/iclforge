@@ -282,8 +282,11 @@ TEST_CASE("the sentence at the head of the sheet", "[layout-builder]") {
             "This board carries up to 4 speakers (32-bit slots, one line); 16-bit slots would carry 8.");
     REQUIRE(iclforge::capacity_line(BoardCaps{}) == "This board has no audio output to set a layout for.");
     // A chip that cannot open a TDM frame says why, and that stereo plays.
-    const std::string rev1 = iclforge::capacity_line(variants::p4_rev1());
-    REQUIRE(rev1.find("so only 1.0 and 2.0 can play.") != std::string::npos);
+    BoardCaps blocked = variants::p4_rev1();
+    blocked.sink.tdm_usable = false;
+    REQUIRE(iclforge::capacity_line(blocked).find("so only 1.0 and 2.0 can play.") != std::string::npos);
+    REQUIRE(iclforge::capacity_line(variants::p4_rev1()) ==
+            "This board carries up to 8 speakers (32-bit slots, one line); 16-bit slots would carry 16.");
     // The kit carries sixteen: nothing to add.
     const std::string kit = iclforge::capacity_line(variants::p4_rev3_kit());
     REQUIRE(kit.rfind("This board carries up to 16 speakers", 0) == 0);

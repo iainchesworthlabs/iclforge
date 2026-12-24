@@ -272,25 +272,14 @@ HardwareFacts gather_hardware_facts(int sink_max_slots, int sink_max_slots_bits)
         "PLL v3.0+ silicon supports (I2S_CLK_SRC_XTAL/PLL_160M, hal/i2s_ll.h) - a build that "
         "required v3.0 or newer could reach both.";
     // The opposite direction from the notice above, and a hard limit rather
-    // than a cost: below v3.0 there is no PLL clock source for I2S at all,
-    // and switching to APLL (SOC_I2S_SUPPORTS_APLL) does not rescue it
-    // either - its own CLK_LL_APLL_MAX_HZ (125 MHz) ceiling falls short of
-    // the ~147 MHz a full-width TDM frame needs on this part. Since a TDM
-    // line always opens at its full configured width regardless of the
-    // layout actually in use (sink/i2s_wide's own header comment), this
-    // isn't "fewer slots than the ceiling above claims" - it's TDM failing
-    // to open at ANY channel count above 2 on this exact silicon, proven on
-    // a real board (esp32p4-hearth-sink-tdm-clock-ceiling), not a
-    // theoretical gap. Unconditional on the detected revision alone, unlike
-    // revision_notice_at above: a chip this old can only ever be running a
-    // build lenient enough to accept it, so there is no build-flag case
-    // where the limit does not apply.
-    facts.revision_hard_limit_below = kEsp32p4TdmClockRevision;  // v3.0, which the wide sink reads too
+    // than a cost: below v3.0 there is no PLL clock source for I2S, and the
+    // audio PLL's 125 MHz (CLK_LL_APLL_MAX_HZ) is short of the 147 MHz a
+    // 512-bit TDM frame needs. The wide sink opens a 256-bit frame there
+    // (sink/i2s_wide's own header comment).
+    facts.revision_hard_limit_below = kEsp32p4FullTdmRevision;
     facts.revision_hard_limit_cost =
-        "This chip has no PLL clock source for I2S (hal/i2s_ll.h), and the APLL fallback's own "
-        "125 MHz ceiling falls short of what a full-width TDM frame needs: TDM output cannot "
-        "open at any channel count above 2 on this board, regardless of layout - only standard "
-        "1-2 channel I2S is reachable.";
+        "This chip has no PLL clock source for I2S, and its audio PLL stops at 125 MHz: the TDM "
+        "frame is 256 bits and not 512, which is 8 slots at 32-bit or 16 at 16-bit.";
 #endif
     return facts;
 }

@@ -2004,7 +2004,7 @@
           [
             "limited",
             "ci",
-            "AC-3 only; the configuration is checked, the firmware is not compiled"
+            "AC-3 and E-AC-3, Atmos as its bed; the configuration is checked, the firmware is not compiled"
           ]
         ],
         [
@@ -2538,7 +2538,7 @@
       "artifact": "Factory and app images (hearth-sink-esp32p4-rev1)",
       "action": "Open the sink firmware guide",
       "url": "hearth/sink-firmware/",
-      "note": "CI packages the image and the release workflow is wired to attach it, but no release has carried it yet. Wi-Fi is through the board's onboard ESP32-C6; the sink has played AC-3 and E-AC-3 in a paired 2.0 session, and TDM has not opened on v1.3 silicon. A P4 of revision v3.x takes the other image."
+      "note": "CI packages the image and the release workflow is wired to attach it, but no release has carried it yet. Wi-Fi is through the board's onboard ESP32-C6; the sink has played AC-3 and E-AC-3 in a paired 2.0 session. Its TDM output, up to 7.1 at 32-bit slots and 9.1.6 at 16-bit, has not been run on a board. A P4 of revision v3.x takes the other image."
     },
     {
       "product": "Hearth",

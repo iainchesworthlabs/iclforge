@@ -81,16 +81,15 @@ struct DisplayCaps {
 // --- the sink ---------------------------------------------------------------------------------------
 
 struct SinkCaps {
-    // HARDWARE. The bits one I2S line's TDM frame holds (I2S_LL_SLOT_FRAME_BIT_MAX: 128 on an ESP32-S3 and an
-    // ESP32-C6, 512 on an ESP32-P4), which sink_plan.hpp turns into slots. 0 for a sink with no TDM frame (the
+    // HARDWARE. The bits one I2S line's TDM frame holds (128 on an ESP32-S3 and an ESP32-C6, 512 on an
+    // ESP32-P4, 256 on an ESP32-P4 below chip revision v3.0), which sink_plan.hpp turns into slots. 0 for a sink with no TDM frame (the
     // capture and null sinks), whose slot count is `fixed_slots`.
     int frame_bit_max = 0;
     int fixed_slots = 0;
     // The part has a second I2S controller a second line can run on (an ESP32-S3; not an ESP32-C6, and not the
     // ESP32-P4's wide sink).
     bool second_line_possible = false;
-    // A TDM frame can be opened at all. False on an ESP32-P4 below chip revision v3.0, which has no PLL clock
-    // source for I2S: only standard 1-2 channel I2S is reachable there (HardwareFacts::revision_hard_limit_below).
+    // A TDM frame can be opened at all. Where it is false, only standard 1-2 channel I2S is reachable.
     bool tdm_usable = true;
     // CONFIGURATION. The slot width in force (16 or 32; 0 for a sink that has none) and whether a second line is
     // wired. A setting of the board, not of the chip: PUT /slot-width and PUT /wiring.

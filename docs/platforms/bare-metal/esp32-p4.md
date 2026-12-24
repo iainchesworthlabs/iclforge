@@ -975,8 +975,9 @@ dry time are the sink's own count (`sink.underruns` and `sink.dry_ms` in a play'
 
 The three streams that keep up play in real time through the longer queue, with at most three underruns and 11 ms of silence in all,
 at the start; the one that does not, A-CPL mode 3, runs dry in every frame there as it does in the short one. The wide TDM sink, which
-a 5.1 layout needs, does not start on this chip revision (`could not start I2S in TDM mode`; `sink/i2s_wide/audio_sink.cpp` says why), so 5.1
-itself could not be played through a sink on this board, and the 2.0 plays above are the same decodes folded. A wide TDM frame is 64
+a 5.1 layout needs, did not start on this chip revision when these were run (`could not start I2S in TDM mode`), so 5.1
+itself could not be played through a sink on this board, and the 2.0 plays above are the same decodes folded. The sink now opens a
+256-bit frame here ([sink on the P4](../../hearth/sink-esp32-p4.md)), and that has not been run on a board. A wide TDM frame of 512 bits is 64
 bytes, so a 64 ms queue for it would be 196 KB of internal RAM, which the decoder has no room for: that layout wants the decoded PCM
 held in PSRAM in front of the sink, a ring of a few frames filled by the decode task and emptied by a task of its own, which the
 player does not have.

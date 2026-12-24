@@ -1,0 +1,1 @@
+**An ESP32-P4 of revision v1.x has multi-channel output.** Its sink opens a 256-bit TDM frame, which its clock reaches, where it asked for the 512 bits of a v3.x chip and could open nothing wider than stereo: 8 slots at 32-bit (up to 7.1) and 16 at 16-bit (up to 9.1.6). A DAC on it has to be set up for that frame. It has not been run on a board.

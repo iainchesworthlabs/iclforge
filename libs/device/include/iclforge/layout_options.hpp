@@ -18,7 +18,7 @@
 //
 // A board's layout is a name (5.1.4) or a speaker list; what it can carry depends on the DAC wiring and the
 // silicon, not on the layout: the slot width and the second I2S line (the sink's configuration), the TDM frame
-// the part opens, whether the chip can open one at all (an ESP32-P4 below v3.0 cannot), and the widest stream
+// the part opens, whether the chip can open one at all, and the widest stream
 // the build decodes. This header turns those into a verdict per layout. Free of ESP-IDF, like board_caps.hpp:
 // libs/device/tests/test_layout_options.cpp runs it for every board in board_variants.hpp, with libs/render's own
 // parser as the judge of what a layout is.

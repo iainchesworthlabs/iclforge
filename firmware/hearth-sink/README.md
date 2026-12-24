@@ -1124,23 +1124,16 @@ underruns, 0 late, 0 dropped, 0 invalid, `/status` polled throughout with a wors
 timing error of 419 µs, result `pass` - the decode, the burst player and the WiFi/
 Sendspin path all exercised together for the first time on this part.
 
-**TDM mode - any layout of three channels or more - could not be verified on this
-exact board.** Only 1-2 channel standard I2S (this player's own default 2.0 layout)
-opened; `7.1.4` and `9.1.6` both failed identically
-(`sample rate is too large`/`could not start I2S in TDM mode`). The reason is a real
-limit of this pre-production chip revision, not a bug: TDM always opens the sink's
-full configured line width regardless of how many channels a layout actually needs
-(the same rule this section's own S3/C6 sinks already follow), and this chip revision
-has no PLL clock source for I2S at all - only a 40 MHz crystal or an audio PLL capped
-at 125 MHz, both short of the roughly 147 MHz a 512-bit frame needs at 48 kHz. The
-practical ceiling this leaves, on this exact silicon, is about 13 slots at 32-bit -
-under the sink's full sixteen, so TDM stays unreachable here at any width past two
-channels. A `>=v3.0` chip's 160 MHz PLL clears this with room to spare; the sink
-design and its clock-source choice (`I2S_CLK_SRC_APLL`, itself needed - the default
-source cannot open TDM at all on this revision) are otherwise unchanged and correct.
+**The TDM frame is 256 bits on silicon below v3.0, and 512 from v3.0.** TDM always opens at the
+sink's full frame width, whatever the layout. The I2S driver needs a source clock of six times the
+bit clock: 147 MHz for a 512-bit frame at 48 kHz, 74 MHz for a 256-bit one. A v3.x chip has a
+160 MHz PLL for I2S. A v1.x chip has only a 40 MHz crystal and an audio PLL that stops at 125 MHz, so
+`7.1.4` and `9.1.6` failed on this board while the sink asked for 512 bits (`sample rate is too
+large`). The image for v1.x silicon opens 256 bits: eight 32-bit slots or sixteen 16-bit ones. That
+frame has not been run on a board yet.
 
-**The DMA queue holds the channels, not the frame.** A TDM line on this sink clocks sixteen 32-bit
-slots (512 bits) whatever the layout, so the frame on the wire and the DAC's setup do not change, but
+**The DMA queue holds the channels, not the frame.** A TDM line on this sink clocks its full
+frame (512 bits on a v3.x chip) whatever the layout, so the frame on the wire and the DAC's setup do not change, but
 only the layout's channels are enabled in the slot mask and the I2S driver sizes its buffer by the
 enabled slots: the controller takes one sample per enabled slot and sends zeros in the rest. The queue
 is the same 64 ms (`CONFIG_ICLFORGE_EXAMPLE_I2S_DMA_DESCRIPTORS` x `_FRAMES`) and costs 4 bytes a frame
