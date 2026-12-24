@@ -1,8 +1,7 @@
 # The signal path
 
-Crucible depends on **two** audio devices, and confusing them is the single most common way to
-end up with silence or with everything playing twice. This page is that distinction, and nothing
-else.
+Crucible uses **two** audio devices. If you confuse them, you usually get no sound or double sound. This page
+explains the two devices.
 
 ## Three stations
 
@@ -12,168 +11,141 @@ else.
       (nobody hears it)                    headphones, speakers
 ```
 
-**Station 1, where applications play.** This has to be a device you cannot hear. Crucible taps
-each application there, individually. If it is a real device, you will hear every application
-directly *as well as* through Crucible — the doubling that station 1 exists to prevent.
+**Station 1 is where the applications play.** It must be a device that you cannot hear. Crucible taps each
+application there. If the device is a real one, you hear each application directly *and* through Crucible.
 
-**Station 2, Crucible itself.** It takes each tap, places it where you dragged it, and encodes
-the room as one stream.
+**Station 2 is Crucible.** It puts each application at the position that you set, and encodes the room as one
+stream.
 
-**Station 3, what you hear.** One endpoint: your receiver over HDMI, a TV, headphones, or plain
-speakers. This is the only station that makes sound.
+**Station 3 is what you hear.** It is one endpoint: a receiver on HDMI, a TV, headphones or speakers. Only this
+station makes sound.
 
-The window shows all three, with a warning against whichever one is not yet what the path needs,
-and one action that fixes it.
+The window shows the three stations. If a station is not correct, the window shows a warning and one button to
+correct it.
 
 ## Why it is two devices and not one
 
-Because tapping an application does not silence it. On Windows and Linux, an application's audio
-goes to the system's default output whether or not anyone is also capturing it. So Crucible has
-to give the applications somewhere silent to play, and take a *different* device for itself.
+The tap of an application does not mute it. On Windows and Linux, the sound of an application goes to the default
+output, with or without a tap. Thus the applications must play to a silent device, and Crucible must use a
+*different* device for its output.
 
-That is also why Crucible moves your default output, and why it puts it back when it exits.
+For this reason, Crucible changes your default output. It sets the previous one again when it quits.
 
 ## How the stations differ per platform
 
-The three stations are not the same shape everywhere, and the window says so rather than
-pretending otherwise.
-
 ### Windows
 
-Station 1 is the **"Crucible Silent Output" driver** (`IclForgeNullSink`), a virtual device that
-discards its input. Crucible offers to make it the system default, and restores your previous
-default on exit. The device has a name of its own so that station 1 and station 2 do not read
-alike on the Output page: a device called "Speakers (Crucible)" would stand beside a station
-called Crucible.
+Station 1 is the **"Crucible Silent Output" driver** (`IclForgeNullSink`), a virtual device that discards its
+input. Crucible can make it the default output, and sets the previous default output again when it quits.
 
-The driver is test-signed today, so it loads only on a machine with test signing on. Until an EV
-certificate and attestation land, a normal machine has no silent device and Crucible tells you
-so on the Settings page.
+The driver is test-signed, so Windows loads it only if test signing is on. Until Microsoft attestation signs the
+driver, a normal computer has no silent device. The Settings page tells you this.
 
 ### Linux
 
-Station 1 is a PipeWire node named **"Crucible (silent)"**, created by Crucible itself while it
-runs and gone when it exits. Nothing is installed, nothing needs a password, and nothing is left
-behind.
+Station 1 is a PipeWire node with the name **"Crucible (silent)"**. Crucible makes it, and it goes away when
+Crucible quits. You install nothing, and you do not need a password.
 
-Crucible sets it as the default sink through PipeWire's `default.audio.sink` metadata — the same
-thing `wpctl set-default` writes — and restores the previous default on exit.
+Crucible makes it the default sink through the `default.audio.sink` metadata of PipeWire. This is the same key
+that `wpctl set-default` writes. When Crucible quits, it sets the previous default sink again.
 
 ### macOS
 
-**There is no silent device.** macOS process taps can mute an application at the point they
-capture it, so each application is silenced individually and no default output is moved at all.
-Its `DefaultDevice` seam answers that the default never moves, and the first-run dialog, the
-Settings silent-device block and the Send buttons follow that answer. The window still draws
-station 1: it carries a warning with the platform's own words, "nothing to install: macOS
-silences each application at the point Crucible taps it, so no silent device is needed", and its
-button is disabled. That is read off the source and the Qt Quick suites, which build the window
-offscreen on both macOS CI legs; nobody has seen it on a Mac.
+**There is no silent device.** A macOS process tap can mute an application when it captures it. Thus Crucible does
+not change the default output.
+
+The window still draws station 1, and its button is disabled. The text of the station tells you that there is
+nothing to install, and that macOS mutes each application at the tap. The source and the Qt Quick tests
+show this, but there is no recorded run on a Mac.
 
 ## What the mode line means
 
-Station 3's line names the mode Crucible chose and why:
+Station 3 shows the mode that Crucible selected, and the reason:
 
-| Mode | Chosen when | What your placements become |
+| Mode | When Crucible selects it | What your positions become |
 |---|---|---|
-| **Atmos** (E-AC-3 JOC) | an endpoint takes E-AC-3 exclusively **and** a signing key is loaded | objects, intact |
-| **DD+ 5.1** | as above, but no signing key | panned onto the bed |
-| **DD 5.1** (AC-3) | an endpoint takes AC-3 but not E-AC-3 | panned onto the bed |
-| **TrueHD 5.1** | only when you pin it, and an endpoint takes TrueHD as a bitstream | panned onto the bed, lossless from 24-bit values, no objects |
-| **PCM surround** | an endpoint offers 6 or 8 channels and no bitstream format | encoded, then decoded and rendered |
-| **Headphones** | the endpoint has a spatial format enabled and a signing key is loaded | objects handed to the OS renderer |
-| **Stereo** | nothing above applies | encoded, then decoded, folded down |
+| **Atmos** (E-AC-3 JOC) | an endpoint accepts E-AC-3 exclusively **and** there is a signing key | objects |
+| **DD+ 5.1** | the same, but there is no signing key | panned into the bed |
+| **DD 5.1** (AC-3) | an endpoint accepts AC-3 but not E-AC-3 | panned into the bed |
+| **TrueHD 5.1** | only when you pin it, and an endpoint accepts TrueHD as a bitstream | panned into the bed, lossless from 24-bit values, no objects |
+| **PCM surround** | an endpoint has 6 or 8 channels and no bitstream format | encoded, then decoded and rendered |
+| **Headphones** | spatial sound is on for the endpoint, and there is a signing key | objects that go to the renderer of the operating system |
+| **Stereo** | none of the modes above is possible | encoded, then decoded and folded to stereo |
 
-Three of these need saying plainly.
+Crucible tries the modes in the order of the table and uses the first one that an endpoint can carry. It does not
+try TrueHD 5.1. It has no AC-4 mode.
 
-**Without a signing key you get DD+ 5.1, not Atmos.** Placements still pan, but height does
-nothing. That is deliberate: a decoder that validates the tag can refuse an unsigned object
-container outright, so Crucible sends no object metadata.
+You can **pin** a mode, so that Crucible does not change it. You can also **select the endpoint**. If you pin a mode
+that no endpoint can carry, Crucible uses its automatic selection and shows the reason.
 
-**Headphones is Windows-only.** It needs an OS object renderer, and neither Linux nor macOS
-exposes one a third party can hand Atmos objects to. On those platforms the headphone route
-decodes and folds instead. It also needs a signing key, because the decoder rebuilds objects only
-from a signed stream; without one the stream is a 5.1 bed and stereo is the fold.
+**Without a signing key you get DD+ 5.1, not Atmos.** The positions pan, but the height has no effect. Some decoders
+refuse an unsigned object container, so Crucible sends no object metadata.
 
-**TrueHD 5.1 is chosen by pinning it, and not every endpoint offers it.** The automatic choice
-never picks it, because no receiver has read a TrueHD stream from Crucible. It sends the same 5.1 bed as
-DD+ 5.1, encoded losslessly and carried as MAT bursts, and it carries no objects whatever key is
-loaded. Lossless starts at 24-bit integers: Crucible's mix is floating point, it is rounded to the
-nearest 24-bit value (a tie goes to the even one), and the stream decodes to exactly those values
-and no further back. The mode also needs an audio backend that can carry MAT, which is eight
-channels at 192 kHz: ALSA's can, PipeWire's can, on a sink whose codec list names TrueHD, and
-WASAPI's can, on an endpoint that accepts Microsoft's MAT 1.0 format in exclusive mode; Core
-Audio's is written but unproven: it reads as taking TrueHD where an output offers eight channels
-of 16-bit linear PCM at that rate, which Apple documents no use of for this, so a receiver may
-read the link as eight-channel PCM and play the burst as loud noise: pin it with the volume
-down. A pin on a mode no endpoint carries falls back to the automatic
-choice with the reason line saying so. The engine side is
-tested over scripted devices, bit for bit, and the library's backends have been built and tested
-without a receiver: nothing has been played into one, so whether an endpoint accepts the stream or
-a receiver locks on it is not known.
-Its LFE channel is the sum of the LFE channels of the 5.1 and 7.1 applications that are in the bed,
-at unity: the engine hands the encoder that sum beside its fifteen objects (`AtmosEncoder::encode_frame`'s
-`lfe` span), and the leg reads the encoder's bed. It is silent when no bed application renders a
-surround signal, since an object's LFE is dropped, as a downmix drops it, and a stereo
-application has none. The bed's LFE is not bass-managed or level-shifted on the way.
+**The Headphones mode is only for Windows.** It needs an object renderer in the operating system. Linux and macOS
+do not have one that Crucible can use, so Crucible decodes the stream and folds it to stereo. The mode also needs
+a signing key, because the decoder gets the objects only from a signed stream.
 
-**What the TrueHD leg costs.** The encoder holds a restart interval (128 access units, 107 ms of
-audio), and a further 90 access units (75 ms) whose arrival times wait for the units after them, and
-emits what it holds in batches, so most frames cost almost nothing and about one in three carries
-the whole encode. The hidden test case `[truehd_cost]` times it over the repository's 5.1 programme
-material, 1536-sample frames, in a Release build. On a Windows desktop the mean is 2.3 ms and the
-worst frame 10 ms. On a Raspberry Pi 4B (4 cores, 1.8 GB, Debian 13, GCC 14), at the commit before
-the encoder held the further 75 ms, the mean was 9.2 ms, which is about 29 % of one core held for as
-long as the mode runs, the median 0.11 ms, and the worst frame 36.1 ms against the 32 ms a frame
-lasts. So the Pi has the cores for the mode, and one frame in about three takes slightly longer than
-its own length. That frame is followed by two that cost almost nothing, and
-the engine paces itself on the taps, not on the encoder, so the spike delays one batch of bursts by
-a few milliseconds and does not by itself drop audio. It has not been run with live taps on the Pi.
+**TrueHD 5.1 is a mode that you must pin.** It has these properties:
 
-What does put the stream at risk is how far ahead of the device the bursts are. The leg hands the sink
-a batch of five or six bursts (100 or 120 ms of audio) every third or fourth frame (96 or 128 ms), and
-nothing holds any back, so the sink has about no audio in hand when the next batch arrives. The
-hidden case `[truehd_headroom]` feeds the leg at real-time pace and plays what reaches the sink out
-the way a device would, one burst in 20 ms from the first. On a Windows desktop, in three runs of
-2.5 s, it found a gap of 70 to 90 ms at the start, while the first batch is a single burst, and one
-gap of up to 5 ms in each run after the first second. On the Pi, with the encoder holding the further
-75 ms (mean 9.2 ms, worst frame 36.7 ms), three runs of 78 frames each found the same 74 ms gap at
-the start and one or two gaps after the first second, the deepest of 25 ms. A late batch is a gap in
-the stream, and what a receiver does with a gap that short is only known by playing it one. This is
-a model of the sink, not a reading of a device, and a slower machine only moves the gaps about and
-makes them longer: the cause is that no lead is kept.
+- It sends the same 5.1 bed as DD+ 5.1, with no objects, also when there is a key. MAT bursts carry the stream.
+- It is lossless from 24-bit integers. The mix of Crucible has floating-point values. Crucible rounds them to the nearest
+  24-bit value, and to the even value if two are equally near. The stream decodes to exactly those values.
+- MAT needs eight channels at 192 kHz. ALSA can carry it. PipeWire can carry it on a sink that has TrueHD in its
+  list of codecs. WASAPI can carry it on an endpoint that accepts the MAT 1.0 format of Microsoft in exclusive
+  mode.
+- Its LFE channel is the sum, at unity gain, of the LFE channels of the 5.1 and 7.1 applications in the bed. If
+  no application in the bed has an LFE channel, it is silent. Crucible discards the LFE of an object.
+  (`AtmosEncoder::encode_frame` gets this sum in its `lfe` span.)
 
-So the leg keeps one. It holds the first bursts back until at least 150 ms of them (eight bursts,
-`OutputStageConfig::truehd_prefill_ms`) are in hand, hands the sink all it holds at once, and from then
-on hands each burst over as it is made. The device is then never waiting on the next batch: the lead is
-150 ms or more at the start and moves up and down by a batch from there. This is done in Crucible's output
-stage, above the sink, so it is the same on PipeWire, ALSA and WASAPI, and the PCM modes and the other
-bitstream modes are not touched. **What it costs is start-up delay in this mode and no other.** Sound
-reaches the receiver later than it would by the time it takes the leg to make the pre-roll, which on a Windows desktop
-was about 190 ms: the first hand-over, twelve bursts, went at 334 ms into the run where a single burst
-went at 147 ms without it. A switch into TrueHD, a restart of the engine and a change of endpoint each
-pay it once, since each starts the leg afresh. The case
-`truehd leg: the pre-roll leaves the device no gap at the pace the engine feeds it` plays the leg at the
-engine's nominal pace through the same model of a device and requires no gap and at least 60 ms of
-audio in hand throughout with the pre-roll, and the gaps without it; `[truehd_headroom]` runs the same
-thing in wall clock, on the machine the question is about, with and without the pre-roll. Set
-`truehd_prefill_ms` to 0 to hand every burst over as it comes.
+!!! warning "On macOS, decrease the volume before you pin TrueHD 5.1"
+    Core Audio has no TrueHD format. Crucible thus accepts an output that has eight channels of 16-bit linear PCM
+    at the necessary rate. Apple does not document this use. The receiver can read the link as eight-channel PCM
+    and play the bursts as loud noise.
 
-On the Raspberry Pi 4B (the build above, no receiver), three runs of `[truehd_headroom]` with the
-pre-roll found no gap in any, and the sink held at least 73, 107 and 107 ms of audio when a batch
-arrived after the first second. The first hand-over was twelve bursts at 352 ms into the run. With no
-pre-roll the same runs had five or six gaps each, the longest 75 to 76 ms, one to three of them after
-the first second, and the sink fell as far as 11 ms short. The cost is unchanged: mean 9.2 ms, median
-0.11 ms, worst frame 36.5 ms against the 32 ms a frame lasts. The reading from a receiver is still to
-come, and says whether 150 ms is more than it needs.
+The tests of the engine compare the TrueHD stream bit for bit on simulated devices. There is no recorded playback
+on a receiver. Thus we do not know if an endpoint accepts the stream, or if a receiver locks on it.
 
-The modes are tried in the order of the table, and Crucible takes the first that some endpoint
-can carry; TrueHD 5.1 is left out of that order and is only ever pinned. Crucible writes E-AC-3
-and AC-3, and TrueHD when pinned. It has no AC-4 mode.
+## What the TrueHD mode costs
 
-You can **pin** a mode to stop Crucible changing its mind, and **choose the endpoint** you hear
-it on rather than letting the policy pick. An impossible pin leaves the automatic choice standing
-and the reason line says so.
+This section is about the pinned TrueHD 5.1 mode only.
+
+**The start is later.** Crucible collects a minimum of 150 ms of audio (eight bursts) before it sends the first
+burst. After that, it sends each burst when it is ready. This start delay occurs each time that you change to the
+mode, the engine restarts, or the endpoint changes. On a Windows desktop, the first bursts went out at 334 ms, and
+at 147 ms without this stock.
+
+**Why the stock is necessary.** The encoder holds a restart interval of 128 access units (107 ms). It also holds 90
+more access units (75 ms), because their times come from the units after them. It then releases five or six bursts
+at once (100 or 120 ms of audio), every third or fourth frame (96 or 128 ms). Without a stock, the device
+has almost no audio when the next batch comes, and a late batch makes a gap in the stream.
+
+The hidden test `[truehd_headroom]` sends the bursts, at the speed of real time, to a model of a device. The model
+plays one burst each 20 ms. These are the results of three runs on each computer:
+
+| Computer | Without the stock | With the stock |
+|---|---|---|
+| Windows desktop | a gap of 70 to 90 ms at the start, then one gap of 5 ms or less | no recorded value |
+| Raspberry Pi 4B | five or six gaps in each run, the longest 75 to 76 ms. One to three of them were after the first second | no gap. The sink had a minimum of 73, 107 and 107 ms of audio after the first second |
+
+This is a model, and not a measurement of a device. A test with a receiver must show if 150 ms is more than
+necessary. The test `truehd leg: the pre-roll leaves the device no gap at the pace the engine feeds it` examines the
+same condition in each build. It fails if there is a gap, or if there is less than 60 ms of audio at any time.
+
+The stock is in the output stage of Crucible, above the sink, so it is the same on PipeWire, ALSA and WASAPI. It
+does not change the other modes. To send each burst immediately, set `OutputStageConfig::truehd_prefill_ms` to 0.
+
+**The processor load is not even.** Most frames cost almost nothing, and one frame in three carries the full
+encode. The hidden test `[truehd_cost]` measures it in a Release build, with the 5.1 programme material of the
+repository and frames of 1,536 samples (32 ms):
+
+| Computer | Mean | Median | Worst frame |
+|---|---|---|---|
+| Windows desktop | 2.3 ms | no recorded value | 10 ms |
+| Raspberry Pi 4B (4 cores, 1.8 GB, Debian 13, GCC 14) | 9.2 ms | 0.11 ms | 36.5 ms |
+
+On the Raspberry Pi, the mean is 29 % of one core. The worst frame is longer than the 32 ms of a frame, but the two
+frames after it cost almost nothing. The taps set the speed of the engine, not the encoder, so this delays one batch
+by some milliseconds and does not lose audio. There is no recorded run with live taps on the Raspberry Pi.
 
 ## The Signal path page
 
@@ -183,42 +155,34 @@ and the reason line says so.
 
 The page has five blocks.
 
-| Block | What it holds |
+| Block | What it contains |
 |---|---|
-| **01 SIGNAL PATH** | the two-device idea in one paragraph |
-| **02 WHAT YOU HEAR IT AS** | the mode and why it was chosen, and the **Pin** list: Automatic, Atmos, Dolby Digital Plus 5.1, Dolby Digital 5.1, TrueHD 5.1, PCM surround, Headphones (where an OS renderer exists) and Stereo |
-| **03 ENDPOINTS** | what the last probe found on each render endpoint: whether it takes E-AC-3, AC-3 and TrueHD as a bitstream, how many PCM channels, whether spatial sound is on. **Hear it here** chooses that endpoint and **Automatic** hands the choice back. **Send applications here** makes it the default output |
-| **04 WHERE APPLICATIONS PLAY** | the current default output, the button that moves it to the silent device or restores it, **Open Sound settings**, and **Re-probe** |
-| **05 CODEC PATH** | **Bypass the codec on headphones and PCM**. Off, headphones, PCM and stereo play a decode of the E-AC-3 stream, so what you hear went through the codec. On, headphones render the engine's own objects, and PCM and stereo take its 5.1 bed |
+| **01 SIGNAL PATH** | the two devices, in one paragraph |
+| **02 WHAT YOU HEAR IT AS** | the mode and the reason, and the **Pin** list: Automatic, Atmos, Dolby Digital Plus 5.1, Dolby Digital 5.1, TrueHD 5.1, PCM surround, Headphones (if the operating system has a renderer) and Stereo |
+| **03 ENDPOINTS** | the result of the last probe for each endpoint. It gives the bitstream formats (E-AC-3, AC-3, TrueHD), the number of PCM channels, and the spatial sound setting. **Hear it here** selects that endpoint. **Automatic** lets Crucible select. **Send applications here** makes it the default output |
+| **04 WHERE APPLICATIONS PLAY** | the default output, the button that changes it to the silent device or sets the previous one, **Open Sound settings**, and **Re-probe** |
+| **05 CODEC PATH** | **Bypass the codec on headphones and PCM**. When it is off, headphones, PCM and stereo play a decode of the E-AC-3 stream. When it is on, headphones render the objects of the engine, and PCM and stereo use its 5.1 bed |
 
-The endpoint list is probed again on every device change. If an output device goes away and comes
-back, the next probe finds the dead output and Crucible restarts it; **Re-probe** asks for that at
-once.
+Crucible probes the endpoints again each time that a device changes. If an output device goes away and comes back,
+the next probe finds it, and Crucible starts the output again. **Re-probe** does this immediately.
 
 ## The one rule that is not obvious
 
-Probing an endpoint is safe. **Opening one is not.**
+You can probe an endpoint safely. **You cannot always open one safely.**
 
-Crucible can ask any endpoint whether it accepts a format at any time, whatever else is playing.
-But on Windows *taking* an endpoint exclusively while other applications are rendering to it is
-refused, and invalidates their streams in the process — they stop playing, and the taps deliver
-silence from then on.
+Crucible can ask an endpoint at any time if it accepts a format. But on Windows, you cannot open an endpoint
+exclusively while other applications play to it. Windows refuses, and it also makes their streams invalid. The
+applications stop, and the taps then give silence.
 
-So Crucible, on every platform, chooses a bitstream mode only on an endpoint that is not the
-default output: it takes the output exclusively only after the default has moved to the silent
-device and nothing is left on the endpoint it wants. If you see it decline to take your receiver,
-this is usually why: something is still playing to it.
+Thus, on each platform, Crucible uses a bitstream mode only on an endpoint that is not the default output. First the
+default output must change to the silent device. If Crucible does not use your receiver, an application possibly
+still plays to it.
 
 ## Nothing is tapped until there is somewhere to play
 
-Crucible opens no tap while station 3 has no endpoint, and releases every tap it holds the moment
-one goes away. Probing takes a moment — on PipeWire each answer is a real connect — so on the
-first frame of a session there is nothing chosen yet, and that is the state this rule is mostly
-about.
+Crucible opens no tap while station 3 has no endpoint. If the endpoint goes away, Crucible releases all its taps.
+This condition also occurs for a short time at the start, because the first probe is not complete.
 
-On Windows and Linux the rule only keeps things tidy: a tap there is a pure capture, and an
-application sounds the same whether or not anyone is reading it. On macOS it decides what you
-hear. The tap is what silences the application (that is why there is no station 1 on that platform), so a tap held open
-with nothing at station 3 would mute what you are listening to and send it nowhere. If Crucible
-finds no usable output on a Mac, your applications keep playing to your speakers and Crucible
-stays out of the way until there is somewhere for their audio to go.
+On Windows and Linux, a tap does not change what you hear. On macOS it does, because the tap mutes the application.
+If a tap was open without an endpoint, you would hear nothing. Thus, if Crucible finds no output on a Mac, your
+applications continue to play to your speakers.

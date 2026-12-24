@@ -1,22 +1,29 @@
 # iclforge::truehd
 
-The Dolby TrueHD and MLP bitstream, a lossless decoder and an encoder, written from the owner's *Dolby TrueHD (MLP) Reference
-Specification* v3.9 ("TH spec") and checked against streams FFmpeg's encoders write and against FFmpeg's decoder.
-[ERRATA.md](ERRATA.md) lists, first, the questions only
-the owner can answer, and then every place the specification and the streams disagree.
+This library has a lossless decoder and an encoder for Dolby TrueHD and MLP. It follows the *Dolby TrueHD (MLP) Reference Specification* v3.9 ("TH spec"). We compared it with the streams and the decoder of FFmpeg.
 
-It links `iclforge::base` and nothing else. The option is `ICLFORGE_BUILD_TRUEHD` (on by default).
+[ERRATA.md](ERRATA.md) lists the open questions, and each place where the specification and the streams do not agree. [TrueHD and MLP](../../docs/library/truehd.md) is the guide for users of the library.
+
+The library links only `iclforge::base`. The option is `ICLFORGE_BUILD_TRUEHD` (on by default).
 
 ## Layout
 
-| Directory | What |
-|---|---|
-| `include/iclforge/truehd/core/` | `format.hpp` (constants, sample rates, channel vocabulary), `error.hpp` (`ErrorKind`, `Error`), `crc.hpp` (the four check values), `syntax.hpp` (restart header, block header, filters, matrices, Huffman codes: a reader and a writer for each) |
-| `include/iclforge/truehd/io/` | `major_sync.hpp`, `access_unit.hpp` (parse a unit, write its header and directory), `elementary.hpp` (`probe_stream`, `ElementaryReader`), `scan.hpp` (`scan_stream`: length, timing, restarts to seek by), `evolution.hpp` (the extra data's evolution frame and its payloads, a provisional reading) |
-| `include/iclforge/truehd/decoder/` | `decoder.hpp`: `Decoder`, `DecoderConfig`, `DecodedAccessUnit`, `DecoderCounters` |
-| `include/iclforge/truehd/encoder/` | `encoder.hpp`: `Encoder`, `EncoderConfig`, `EncodedAccessUnit`, `EncoderStats`, `DownmixMode` |
-| `src/` | the same split; `core/huffman.hpp` holds the codebooks |
-| `tests/`, `fuzz/` | Catch2 tests, `iclforge-truehd-encode-tool`, and the libFuzzer harnesses `fuzz_truehd_parse`, `fuzz_truehd_decode`, `fuzz_truehd_encode` and `fuzz_differential_truehd_decode` (with `fuzz/seeds`, `fuzz/dictionaries`, `fuzz/regressions` and the mutator that repairs a stream's checks) |
+| Directory | File | Content |
+|---|---|---|
+| `include/iclforge/truehd/core/` | `format.hpp` | Constants, sample rates and channel names |
+| | `error.hpp` | `ErrorKind`, `Error` |
+| | `crc.hpp` | The four check values |
+| | `syntax.hpp` | A reader and a writer for the restart header, the block header, the filters, the matrices and the Huffman codes |
+| `include/iclforge/truehd/io/` | `major_sync.hpp` | The major sync |
+| | `access_unit.hpp` | It reads a unit, and writes its header and directory. |
+| | `elementary.hpp` | `probe_stream`, `ElementaryReader` |
+| | `scan.hpp` | `scan_stream`: the length, the timing and the restart points for a seek |
+| | `evolution.hpp` | The evolution frame of the extra data (provisional) |
+| `include/iclforge/truehd/decoder/` | `decoder.hpp` | `Decoder`, `DecoderConfig`, `DecodedAccessUnit`, `DecoderCounters` |
+| `include/iclforge/truehd/encoder/` | `encoder.hpp` | `Encoder`, `EncoderConfig`, `EncodedAccessUnit`, `EncoderStats`, `DownmixMode` |
+| `src/` | | The same directories. `core/huffman.hpp` has the codebooks. |
+| `tests/` | | The Catch2 tests and `iclforge-truehd-encode-tool` |
+| `fuzz/` | | The fuzzers `fuzz_truehd_parse`, `fuzz_truehd_decode`, `fuzz_truehd_encode` and `fuzz_differential_truehd_decode`, with a mutator that corrects the check values |
 
 ## Decoding
 
@@ -34,12 +41,9 @@ while (const auto unit = reader.next()) {
 }
 ```
 
-`decode()` returns no samples, and no error, for a unit that comes before the first major sync or before a substream's
-first restart header. A failed check (the check nibble, a CRC, a parity byte, the lossless check) is an error with
-`Strictness::kStrict` and a counter with `kLenient`. The decoder reads substreams 0 to 2 (up to 8 channels) and the
-generic 16-channel substream 3 the same way. FFmpeg's encoders write neither 7.1 nor the sixteen-channel substream: 7.1 is
-checked through this library's encoder, whose streams FFmpeg's decoder reads, and the sixteen-channel substream has no
-external oracle, because FFmpeg refuses its restart sync.
+`decode()` returns no samples and no error for a unit before the first major sync, or before the first restart header of a substream. If a check fails, `Strictness::kStrict` returns an error, and `kLenient` counts it. The checks are the check nibble, the CRC, the parity byte and the lossless check.
+
+The decoder reads substreams 0 to 2 (up to 8 channels) and the 16-channel substream 3. The encoders of FFmpeg write no 7.1 and no substream 3. The decoder of FFmpeg reads the 7.1 streams of our encoder, but it refuses substream 3. Thus nothing outside this project examines substream 3.
 
 ## Encoding
 
@@ -53,35 +57,33 @@ auto units = encoder->encode(interleaved_pcm);                // the access unit
 auto tail = encoder->flush();                                  // pads and ends the stream
 ```
 
-The encoder holds one restart interval of input before it emits it. `verify` has the decoder read every unit back; `Encoder::refusal_reason()`
-names the rule a configuration breaks. See [docs/library/truehd.md](../../docs/library/truehd.md#encoding).
+The encoder keeps one restart interval of input before it writes it. With `verify`, the decoder reads each unit back. `Encoder::refusal_reason()` tells you which rule a configuration does not obey. See [Encoding](../../docs/library/truehd.md#encoding).
 
 ### Atmos
 
-`EncoderConfig::object_channels` (1 to 16) writes a fourth substream (restart sync 0x31EC) of object channels after the 7.1 bed, with
-the 16-channel extension of the major sync; `encode()` then takes `channels` + `object_channels` values a frame. The bed's substreams are
-the 7.1 stream's byte for byte, so FFmpeg's strict decode returns the bed. `Presentation::kAll` decodes the object channels. The library
-does not parse or write the object audio metadata (it links `iclforge::base` only): `forge` does, with `iclforge::objects`
-(`forge truehd-atmos`, `forge decode`). Provisional: ERRATA.md entries 60 to 64, and nothing outside this repository reads
-substream 3.
+`EncoderConfig::object_channels` (1 to 16) adds a fourth substream with object channels after the 7.1 bed. `encode()` then takes `channels` + `object_channels` values for each frame. The bed is byte-identical to the 7.1 stream, so FFmpeg can decode it. `Presentation::kAll` decodes the object channels.
 
-`EncoderConfig::object_layout = ObjectLayout::kBedMatrices` writes substream 3 the way the owner's discs have it (ERRATA.md entry 70):
-`min_chan` 8, only the channels from 8 up coded, and primitive matrices (with matrix noise and one LSB bypass matrix, as options) that
-rebuild all `object_channels` (9 to 16) from the bed rows and those channels. The 7.1 bed is then made from the objects by a fixed render,
-so `encode()` takes the objects alone. Static within a restart interval; no moving objects, no downmix presentations.
+The library does not read or write the object metadata, because it links only `iclforge::base`. `forge` does this with `iclforge::objects` (`forge truehd-atmos`, `forge decode`). This is provisional: see entries 60 to 64 of ERRATA.md.
+
+`EncoderConfig::object_layout = ObjectLayout::kBedMatrices` writes substream 3 with the structure of commercial discs (ERRATA.md, entry 70). It codes only the channels from 8 up. Matrices then calculate all the `object_channels` (9 to 16) from the bed and these channels. The encoder makes the 7.1 bed from the objects, so `encode()` takes only the objects. They cannot move in a restart interval, and there are no downmix presentations.
 
 ## Checks
 
-`iclforge-truehd-tests` builds its own streams with the library's writers, and decodes the FFmpeg fixtures in
-`testdata/truehd/` (`tools/generators/gen_truehd_ffmpeg.py` makes them) against the SHA-256 of FFmpeg's strict decode.
-The hand-built streams in `testdata/truehd/handbuilt/` (`tools/references/truehd_writer.py`) cover what FFmpeg's encoders
-do not write: an IIR filter, LSB bypass, several matrices with a permuted `ch_assign` (also one that changes at each restart), noise generators 0 and 1, a negative
-output shift, 16 bit MLP words, the block data check, terminators, the end-of-stream marker, extra data, the directory's DRC word,
-the 16-channel substream, and a 12 channel substream 3 with object audio metadata (`hb_atmos_objects`). They are held to the signal each was made from, by this decoder and by
-`tools/references/truehd_syntax.py`, and FFmpeg's strict decode of nineteen of the thirty-three returns that signal too (and the bed of the four with a fourth substream)
-(`tools/checks/verify_truehd_interop.py --handbuilt`; its manifest says what FFmpeg does with the other ten). The extra data's
-layout, the DRC word's values, the block data CRC, the terminators and the 16-channel substream have no external oracle.
+| Test | What it examines |
+|---|---|
+| `iclforge-truehd-tests`, own streams | The writers and the decoder of the library |
+| `iclforge-truehd-tests`, `testdata/truehd/` | The SHA-256 of streams from FFmpeg (`tools/generators/gen_truehd_ffmpeg.py`), compared with the strict decode of FFmpeg |
+| `testdata/truehd/handbuilt/` (`tools/references/truehd_writer.py`) | 33 streams with functions that FFmpeg does not write, compared with their source signal. Our decoder and `tools/references/truehd_syntax.py` read them. |
+| `tools/checks/verify_truehd_interop.py --handbuilt` | FFmpeg returns the source signal of 19 of these streams, and the bed of four more. The manifest tells you what it does with the other ten. |
+| `tools/checks/verify_truehd_encode_interop.py --encoder <iclforge-truehd-encode-tool>` | It encodes 43 cases. The strict decode of FFmpeg must agree with the source. |
+| `tools/ci/fuzz_truehd_encoder_space.py` | The same, for random configurations and difficult PCM. `--replay <seed>` runs a case again. |
 
-`tools/checks/verify_truehd_encode_interop.py --encoder <iclforge-truehd-encode-tool>` encodes 43 cases and requires FFmpeg's strict decode of each
-to equal the source; `tools/ci/fuzz_truehd_encoder_space.py` does the same for random legal configurations against adversarial PCM
-(`--replay <seed>` reruns a case).
+The hand-built streams have these functions:
+
+- An IIR filter, LSB bypass, the noise generators 0 and 1, and a negative output shift
+- Some matrices with a different `ch_assign`, also with a change at each restart
+- 16-bit MLP words, the block data check, the terminators and the end-of-stream marker
+- The extra data and the DRC word of the directory
+- The 16-channel substream, and a 12-channel substream 3 with object metadata (`hb_atmos_objects`)
+
+Nothing outside this project examines the structure of the extra data, the DRC values, the block data CRC, the terminators and the 16-channel substream.

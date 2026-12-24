@@ -330,32 +330,32 @@
         "windows": [
           "source",
           "ci",
-          "library, C API and forge"
+          "library, C and Python APIs, forge, forge-gui and Hearth"
         ],
         "linux": [
           "source",
           "ci",
-          "library, C API and forge; FFmpeg checks run here"
+          "library, C and Python APIs, forge, forge-gui and Hearth; FFmpeg checks run here"
         ],
         "macos": [
           "source",
           "ci",
-          "library, C API and forge"
+          "library, C and Python APIs, forge, forge-gui and Hearth"
         ],
         "browser": [
-          "unavailable",
-          "not-applicable",
-          "no WebAssembly module links it"
+          "source",
+          "ci",
+          "iclforge_truehd module; no demo page"
         ],
         "android": [
           "unavailable",
           "not-applicable",
-          "the Shield demo links none of it; the NDK build is not checked for it"
+          "Hearth for Android sends TrueHD to the receiver and does not decode it"
         ],
         "esp32": [
-          "unavailable",
-          "not-applicable",
-          "the component does not build it"
+          "limited",
+          "hardware",
+          "P4 and S3, with a build option that the published images do not set; 2.0 on the S3"
         ],
         "bare-metal": [
           "unavailable",
@@ -371,22 +371,22 @@
         "windows": [
           "source",
           "ci",
-          "library, C API, forge and Crucible's pinned mode"
+          "library, C API, forge, forge-gui and Crucible's pinned mode"
         ],
         "linux": [
           "source",
           "ci",
-          "library, C API, forge and Crucible's pinned mode; FFmpeg checks run here"
+          "library, C API, forge, forge-gui and Crucible's pinned mode; FFmpeg checks run here"
         ],
         "macos": [
           "source",
           "ci",
-          "library, C API, forge and Crucible's pinned mode"
+          "library, C API, forge, forge-gui and Crucible's pinned mode"
         ],
         "browser": [
           "unavailable",
           "not-applicable",
-          "no WebAssembly module links it"
+          "the WebAssembly module only decodes"
         ],
         "android": [
           "unavailable",
@@ -396,7 +396,7 @@
         "esp32": [
           "unavailable",
           "not-applicable",
-          "the component does not build it"
+          "the component builds only the decoder"
         ],
         "bare-metal": [
           "unavailable",
@@ -575,18 +575,18 @@
       "cells": {
         "windows": [
           "limited",
-          "ci",
-          "MAT bursts written to and read from a file; no device output"
+          "not-run",
+          "MAT bursts to a file; the WASAPI output is built, but no receiver test is recorded"
         ],
         "linux": [
-          "limited",
-          "ci",
-          "MAT bursts written to and read from a file; no device output"
+          "source",
+          "hardware",
+          "Hearth through ALSA and PipeWire, from a Raspberry Pi 4B to one receiver"
         ],
         "macos": [
           "limited",
           "ci",
-          "MAT bursts written to and read from a file; no device output"
+          "MAT bursts to a file; no device output"
         ],
         "browser": [
           "unavailable",
@@ -594,9 +594,9 @@
           ""
         ],
         "android": [
-          "unavailable",
-          "not-applicable",
-          ""
+          "development",
+          "hardware",
+          "Hearth for Android, one Shield and one receiver"
         ],
         "esp32": [
           "unavailable",
@@ -656,39 +656,39 @@
       "page": "library/signing.md",
       "cells": {
         "windows": [
-          "unavailable",
-          "not-applicable",
-          "not built"
+          "source",
+          "ci",
+          "a tag in each evolution frame, in the library, forge and forge-gui; the operator's own key"
         ],
         "linux": [
-          "unavailable",
-          "not-applicable",
-          "not built"
+          "source",
+          "ci",
+          "a tag in each evolution frame, in the library, forge and forge-gui; the operator's own key"
         ],
         "macos": [
-          "unavailable",
-          "not-applicable",
-          "not built"
+          "source",
+          "ci",
+          "a tag in each evolution frame, in the library, forge and forge-gui; the operator's own key"
         ],
         "browser": [
           "unavailable",
           "not-applicable",
-          "not built"
+          "not exposed"
         ],
         "android": [
           "unavailable",
           "not-applicable",
-          "not built"
+          "not exposed"
         ],
         "esp32": [
           "unavailable",
           "not-applicable",
-          "not built"
+          "not exposed"
         ],
         "bare-metal": [
           "unavailable",
           "not-applicable",
-          "not built"
+          "not exposed"
         ]
       }
     },
@@ -738,12 +738,12 @@
       "page": "hearth/index.md",
       "cells": {
         "windows": [
-          "configured",
+          "published",
           "ci",
           "Hearth engine, Network page and test tools"
         ],
         "linux": [
-          "configured",
+          "published",
           "ci",
           "Hearth engine, Network page and test tools"
         ],
@@ -904,12 +904,12 @@
       "page": "crucible/index.md",
       "cells": {
         "windows": [
-          "configured",
+          "published",
           "hardware",
           "x64 UI/driver run; receiver output untested"
         ],
         "linux": [
-          "configured",
+          "published",
           "hardware",
           "x86_64 and aarch64"
         ],
@@ -945,12 +945,12 @@
       "page": "hearth/index.md",
       "cells": {
         "windows": [
-          "configured",
+          "published",
           "hardware",
           "Qt/QML window with seven pages, built and run; ZIP and installer"
         ],
         "linux": [
-          "configured",
+          "published",
           "ci",
           "Qt/QML window with seven pages, built in CI; TGZ, DEB and RPM"
         ],
@@ -1155,7 +1155,7 @@
         [
           "Crucible",
           [
-            "configured",
+            "published",
             "hardware",
             "UI/driver run; receiver output untested"
           ],
@@ -1168,7 +1168,7 @@
         [
           "Hearth desktop player",
           [
-            "configured",
+            "published",
             "hardware",
             "Qt/QML window with six pages, built and run; ZIP and installer"
           ],
@@ -1207,12 +1207,12 @@
         [
           "AC-4 decode and encode",
           [
-            "configured",
+            "published",
             "ci",
             "forge and forge-gui decode and encode, Hearth decodes; decoded AC-4 plays through the PCM monitor"
           ],
           [
-            "configured",
+            "published",
             "experimental-ci",
             "forge only"
           ]
@@ -1222,12 +1222,12 @@
           [
             "source",
             "ci",
-            "library, C API, forge and forge-gui"
+            "library, C and Python APIs, forge and forge-gui; Hearth decodes"
           ],
           [
             "source",
             "ci",
-            "library, C API, forge and forge-gui"
+            "library, C and Python APIs, forge and forge-gui; Hearth decodes"
           ]
         ],
         [
@@ -1247,13 +1247,13 @@
           "TrueHD IEC 61937 (MAT) output",
           [
             "limited",
-            "ci",
-            "MAT bursts to and from a file; no device output"
+            "not-run",
+            "MAT bursts to a file; the WASAPI output is built, but no receiver test is recorded"
           ],
           [
             "limited",
-            "ci",
-            "MAT bursts to and from a file; no device output"
+            "not-run",
+            "MAT bursts to a file; the WASAPI output is built, but no receiver test is recorded"
           ]
         ],
         [
@@ -1333,12 +1333,12 @@
         [
           "Crucible",
           [
-            "configured",
+            "published",
             "ci",
             "TGZ and DEB; check the release assets"
           ],
           [
-            "configured",
+            "published",
             "hardware",
             "TGZ and DEB; check the release assets"
           ]
@@ -1346,12 +1346,12 @@
         [
           "Hearth desktop player",
           [
-            "configured",
+            "published",
             "ci",
             "Qt/QML window with six pages, built in CI; TGZ, DEB and RPM"
           ],
           [
-            "configured",
+            "published",
             "ci",
             "Qt/QML window with six pages, built in CI; TGZ, DEB and RPM"
           ]
@@ -1385,12 +1385,12 @@
         [
           "AC-4 decode and encode",
           [
-            "configured",
+            "published",
             "ci",
             "forge and forge-gui decode and encode, Hearth decodes; decoded AC-4 plays through the PCM monitor"
           ],
           [
-            "configured",
+            "published",
             "ci",
             "forge and forge-gui decode and encode, Hearth decodes"
           ]
@@ -1400,12 +1400,12 @@
           [
             "source",
             "ci",
-            "library, C API, forge and forge-gui"
+            "library, C and Python APIs, forge and forge-gui; Hearth decodes"
           ],
           [
             "source",
             "ci",
-            "library, C API, forge and forge-gui"
+            "library, C and Python APIs, forge and forge-gui; Hearth decodes"
           ]
         ],
         [
@@ -1424,14 +1424,14 @@
         [
           "TrueHD IEC 61937 (MAT) output",
           [
-            "limited",
-            "ci",
-            "MAT bursts to and from a file; no device output"
+            "source",
+            "not-run",
+            "the same code as aarch64; no receiver test is recorded"
           ],
           [
-            "limited",
-            "ci",
-            "MAT bursts to and from a file; no device output"
+            "source",
+            "hardware",
+            "Hearth through ALSA and PipeWire, from a Raspberry Pi 4B to one receiver"
           ]
         ],
         [
@@ -1596,7 +1596,7 @@
             "forge and forge-gui; audio untested"
           ],
           [
-            "configured",
+            "published",
             "ci",
             "the DMG carries forge and forge-gui"
           ]
@@ -1606,17 +1606,17 @@
           [
             "source",
             "ci",
-            "library, C API, forge and forge-gui"
+            "library, C and Python APIs, forge and forge-gui; Hearth decodes"
           ],
           [
             "source",
             "ci",
-            "library, C API, forge and forge-gui"
+            "library, C and Python APIs, forge and forge-gui; Hearth decodes"
           ],
           [
             "source",
             "ci",
-            "library, C API, forge and forge-gui"
+            "library, C and Python APIs, forge and forge-gui; Hearth decodes"
           ]
         ],
         [
@@ -1642,17 +1642,17 @@
           [
             "limited",
             "ci",
-            "MAT bursts to and from a file; no device output"
+            "MAT bursts to a file; no device output"
           ],
           [
             "limited",
             "ci",
-            "MAT bursts to and from a file; no device output"
+            "MAT bursts to a file; no device output"
           ],
           [
             "limited",
             "ci",
-            "MAT bursts to and from a file; no device output"
+            "MAT bursts to a file; no device output"
           ]
         ],
         [
@@ -1742,7 +1742,7 @@
           [
             "unavailable",
             "not-applicable",
-            "the Shield demo links none of it; the NDK build is not checked for it"
+            "Hearth for Android sends TrueHD to the receiver and does not decode it"
           ]
         ],
         [
@@ -1892,12 +1892,12 @@
         [
           "Crucible",
           [
-            "configured",
+            "published",
             "hardware",
             "Linux aarch64 package path"
           ],
           [
-            "configured",
+            "published",
             "not-run",
             "expected through Linux aarch64"
           ],
@@ -2048,9 +2048,14 @@
             "the probes and the ESP-IDF component do not build it"
           ],
           [
-            "unavailable",
-            "not-applicable",
-            "the probes and the ESP-IDF component do not build it"
+            "limited",
+            "hardware",
+            "CONFIG_ICLFORGE_TRUEHD; 2.0 through the sink"
+          ],
+          [
+            "source",
+            "hardware",
+            "CONFIG_ICLFORGE_TRUEHD; not in the published images"
           ],
           [
             "unavailable",
@@ -2060,12 +2065,7 @@
           [
             "unavailable",
             "not-applicable",
-            "the probes and the ESP-IDF component do not build it"
-          ],
-          [
-            "unavailable",
-            "not-applicable",
-            "the probes and the ESP-IDF component do not build it"
+            "not sufficient memory for the decoder"
           ],
           [
             "unavailable",
@@ -2180,14 +2180,14 @@
             "build from source"
           ],
           [
-            "configured",
+            "published",
             "ci",
-            "packaged by CI; no release carries it yet"
+            "one image"
           ],
           [
-            "configured",
+            "published",
             "ci",
-            "packaged by CI, one image for silicon v1.x and one for v3.x with a panel; no release carries it yet"
+            "one image for silicon v1.x and one for v3.x with a panel"
           ],
           [
             "unavailable",
@@ -2195,9 +2195,9 @@
             "probe target only"
           ],
           [
-            "configured",
+            "published",
             "ci",
-            "4 MB and 16 MB images packaged by CI; no release carries them yet"
+            "4 MB and 16 MB images"
           ],
           [
             "unavailable",
@@ -2223,7 +2223,7 @@
         "File and live",
         "File and live",
         "Live output",
-        "No"
+        "Signs a raw AC-4 stream as it encodes it; does not verify one"
       ],
       [
         "E-AC-3 encode",
@@ -2277,25 +2277,25 @@
         "TrueHD encode",
         "Public API (C++ and C): 1 to 8 channels, 44.1 to 192 kHz, 16, 20 and 24 bits; MLP is not written. C++: with 1 to 16 object channels, a 7.1 bed and an Atmos substream (provisional)",
         "File: `truehd-encode` to a bare stream, MP4, Matroska or MPEG-TS (Blu-ray profile); `truehd-atmos` writes a 7.1 bed and up to 16 object channels with their metadata (provisional)",
-        "File: 1 to 8 channels to a bare stream, checked as it is written; channel-based only",
+        "File: 1 to 8 channels from WAV files, to a bare stream, Matroska, MP4 or MPEG-TS",
         "Pinned mode: the 5.1 bed rounded to 24 bits, tested over scripted devices only",
         "No"
       ],
       [
         "TrueHD and MLP decode",
-        "Public API (C++ and C): substreams 0 to 2 and a 16-channel substream; the objects' metadata is parsed by the caller (`forge`)",
-        "File: `decode`, `probe`, `levels` and `loudness`, bare or from MP4, Matroska or MPEG-TS; `decode` also writes an Atmos stream's objects, an ADM master of them and the objects placed on a speaker layout (provisional); `transcode`, `qc`, `monitor` and `play` read it",
-        "File: playback, WAV export, QC and the integrity gate, bare or from a container",
+        "Public API (C++, C, Python, Rust and JavaScript): substreams 0 to 2 and a 16-channel substream; the objects' metadata is parsed by the caller (`forge`)",
+        "File: `decode`, `probe`, `levels`, `loudness`, `qc`, `monitor`, `play` and `transcode` (to AC-3, E-AC-3 or AC-4), bare or from MP4, Matroska or MPEG-TS; `decode` also writes an Atmos stream's objects, an ADM master of them and the objects placed on a speaker layout (provisional)",
+        "File: playback, WAV export, QC and the integrity gate",
         "No",
-        "No"
+        "Desktop: up to 8 channels; a sink that lists `truehd` decodes the stream itself, and any other sink is sent PCM"
       ],
       [
         "TrueHD IEC 61937 (MAT)",
         "Public API: `MatPacker`, `wrap_mat_stream` and `unwrap_mat_stream`",
-        "`spdif` to a WAV or raw bursts and `unspdif` back; `play` to an output that opens the eight-channel link, with no receiver tried yet",
+        "`spdif` to a WAV or raw bursts and `unspdif` back; `play` to an output that opens the eight-channel link, with no recorded receiver test",
         "No",
         "Pinned mode builds the bursts; the audio library's MAT link sends them, and no receiver has been played one",
-        "No"
+        "Desktop: to a receiver through ALSA and PipeWire; other outputs have no recorded receiver test"
       ],
       [
         "Atmos/JOC object encode",
@@ -2317,14 +2317,14 @@
         "AC-4 content signing",
         "Public API (C++): `iclforge::ac4` content signature, with the operator's own key and certificate chain",
         "`ac4-sign` and `ac4-verify`; `sign-content` on `ac4-encode` and `atmos-encode`, `verify-content` and `check-content` on `decode`",
-        "Signs a raw AC-4 stream as it encodes it; does not verify one",
+        "No",
         "No",
         "No"
       ],
       [
         "TrueHD content signing",
-        "No",
-        "No",
+        "Public API: a tag in each evolution frame, with your own key",
+        "`metadata` with `sign-objects`; `decode` with `verify-objects` or `gate-objects`",
         "No",
         "No",
         "No"
@@ -2434,31 +2434,31 @@
       "product": "Crucible",
       "platform": "Windows",
       "variant": "x64",
-      "state": "configured",
-      "artifact": "Separate Crucible ZIP when present in the release",
+      "state": "published",
+      "artifact": "ZIP (iclforge-crucible)",
       "action": "Open GitHub releases",
-      "url": "https://github.com/iainchesworthlabs/iclforge/releases/latest",
-      "note": "Packaging is wired, but no tag has exercised this route. The archive has driver scripts; the test-signed driver must be built from source."
+      "url": "https://github.com/iainchesworthlabs/iclforge/releases",
+      "note": "Release v0.11.0-beta.1 is the first with this package. The archive has the scripts for the driver, but not the driver. You must build the test-signed driver from source."
     },
     {
       "product": "Crucible",
       "platform": "Linux",
       "variant": "x86_64",
-      "state": "configured",
-      "artifact": "TGZ or DEB when present in the release",
+      "state": "published",
+      "artifact": "TGZ or DEB (iclforge-crucible)",
       "action": "Open GitHub releases",
-      "url": "https://github.com/iainchesworthlabs/iclforge/releases/latest",
-      "note": "Packaging is wired, but no tag has exercised this route; the x86_64 asset is best-effort."
+      "url": "https://github.com/iainchesworthlabs/iclforge/releases",
+      "note": "Release v0.11.0-beta.1 is the first with this package. The packages do not include Qt."
     },
     {
       "product": "Crucible",
       "platform": "Linux",
       "variant": "aarch64",
-      "state": "configured",
-      "artifact": "TGZ or DEB when present in the release",
+      "state": "published",
+      "artifact": "TGZ or DEB (iclforge-crucible)",
       "action": "Open GitHub releases",
-      "url": "https://github.com/iainchesworthlabs/iclforge/releases/latest",
-      "note": "Packaging is wired, but no tag has exercised this route."
+      "url": "https://github.com/iainchesworthlabs/iclforge/releases",
+      "note": "Release v0.11.0-beta.1 is the first with this package. The packages do not include Qt."
     },
     {
       "product": "Crucible",
@@ -2474,31 +2474,31 @@
       "product": "Hearth",
       "platform": "Windows",
       "variant": "x64",
-      "state": "configured",
+      "state": "published",
       "artifact": "ZIP, and inside the NSIS installer",
       "action": "Read Hearth status",
       "url": "hearth/",
-      "note": "Packaging is wired, but no tag has exercised this route. The Qt/QML window has seven pages and runs on Windows; the installer registers it as the .ac3 and .ec3 handler."
+      "note": "Release v0.11.0-beta.1 is the first with this package. The window has seven pages. The installer makes Hearth the program that opens .ac3 and .ec3 files."
     },
     {
       "product": "Hearth",
       "platform": "Linux",
       "variant": "x86_64",
-      "state": "configured",
+      "state": "published",
       "artifact": "TGZ, DEB or RPM",
       "action": "Read Hearth status",
       "url": "hearth/",
-      "note": "Packaging is wired, but no tag has exercised this route. The Qt/QML window has seven pages and builds in CI; it has not been run on Linux."
+      "note": "Release v0.11.0-beta.1 is the first with this package. The window has seven pages. CI builds it, but there is no recorded run on a Linux desktop."
     },
     {
       "product": "Hearth",
       "platform": "Linux",
       "variant": "aarch64",
-      "state": "configured",
+      "state": "published",
       "artifact": "TGZ, DEB or RPM",
       "action": "Read Hearth status",
       "url": "hearth/",
-      "note": "Packaging is wired, but no tag has exercised this route. The Qt/QML window has seven pages and builds in CI; it has not been run on Linux."
+      "note": "Release v0.11.0-beta.1 is the first with this package. The window has seven pages. CI builds it, but there is no recorded run on a Linux desktop."
     },
     {
       "product": "Hearth",
@@ -2514,41 +2514,41 @@
       "product": "Hearth",
       "platform": "ESP32",
       "variant": "ESP32-S3 with 8 MB PSRAM",
-      "state": "configured",
-      "artifact": "Factory and app images (hearth-sink-esp32s3), or the source project to build and flash",
+      "state": "published",
+      "artifact": "Factory and app images (hearth-sink-esp32s3)",
       "action": "Open the sink firmware guide",
       "url": "hearth/sink-firmware/",
-      "note": "CI packages the image and the release workflow is wired to attach it, but no release has carried it yet; build from source until one does. The network build requires 8 MB PSRAM and no DAC has been connected yet."
+      "note": "Release v0.11.0-beta.1 is the first with this image. No test with a DAC is recorded. The network build must have 8 MB of PSRAM."
     },
     {
       "product": "Hearth",
       "platform": "ESP32",
       "variant": "ESP32-C6",
-      "state": "configured",
+      "state": "published",
       "artifact": "Factory and app images for 4 MB and 16 MB flash (hearth-sink-esp32c6, hearth-sink-esp32c6-16mb)",
       "action": "Open the sink firmware guide",
       "url": "hearth/sink-firmware/",
-      "note": "CI packages the images and the release workflow is wired to attach them, but no release has carried them yet. A two-board Sendspin group run is confirmed on hardware; the sink is stereo only, and CI builds it but cannot run it."
+      "note": "Release v0.11.0-beta.1 is the first with this image. Two boards played in a Sendspin group. The sink is stereo only. CI builds it but cannot run it."
     },
     {
       "product": "Hearth",
       "platform": "ESP32",
       "variant": "ESP32-P4, silicon revision v1.x",
-      "state": "configured",
+      "state": "published",
       "artifact": "Factory and app images (hearth-sink-esp32p4-rev1)",
       "action": "Open the sink firmware guide",
       "url": "hearth/sink-firmware/",
-      "note": "CI packages the image and the release workflow is wired to attach it, but no release has carried it yet. Wi-Fi is through the board's onboard ESP32-C6; the sink has played AC-3 and E-AC-3 in a paired 2.0 session, and TDM has not opened on v1.3 silicon. A P4 of revision v3.x takes the other image."
+      "note": "Release v0.11.0-beta.1 is the first with this image. Wi-Fi is through the ESP32-C6 on the board. The sink played AC-3 and E-AC-3 in a paired 2.0 session. TDM does not open on v1.3 silicon. A board with silicon v3.x uses the other image."
     },
     {
       "product": "Hearth",
       "platform": "ESP32",
       "variant": "ESP32-P4, silicon revision v3.x, with a 7-inch panel",
-      "state": "configured",
+      "state": "published",
       "artifact": "Factory and app images (hearth-sink-esp32p4-rev3)",
       "action": "Open the ESP32-P4 sink guide",
       "url": "hearth/sink-esp32-p4/",
-      "note": "CI packages the image and the release workflow is wired to attach it, but no release has carried it yet. The image draws the lyric screen on the panel; it was built and drawn on a computer, and no board of this revision has run it."
+      "note": "Release v0.11.0-beta.1 is the first with this image. The image shows the lyrics on the panel. It ran on a P4X kit."
     },
     {
       "product": "C++ library",
@@ -2607,8 +2607,8 @@
       "state": "published",
       "artifact": "Python wheel from PyPI",
       "action": "Open PyPI",
-      "url": "https://pypi.org/project/ac3forge/",
-      "note": "The pre-releases 0.9.0b1 and 0.10.0b1 are the project ac3forge: pip install ac3forge. A release made after the rename publishes the project iclforge: pip install iclforge. Wheels up to 0.10.0b1 have no AC-4 module."
+      "url": "https://pypi.org/project/iclforge/",
+      "note": "Install it with pip install iclforge. The wheels are for Python 3.10 to 3.14, and they include the AC-4 and TrueHD modules."
     },
     {
       "product": "Python package",
@@ -2617,18 +2617,18 @@
       "state": "published",
       "artifact": "Python wheel from PyPI",
       "action": "Open PyPI",
-      "url": "https://pypi.org/project/ac3forge/",
-      "note": "The pre-releases 0.9.0b1 and 0.10.0b1 are the project ac3forge: pip install ac3forge. A release made after the rename publishes the project iclforge: pip install iclforge. Wheels up to 0.10.0b1 have no AC-4 module."
+      "url": "https://pypi.org/project/iclforge/",
+      "note": "Install it with pip install iclforge. The wheels are for Python 3.10 to 3.14, and they include the AC-4 and TrueHD modules."
     },
     {
       "product": "Python package",
       "platform": "Linux",
       "variant": "aarch64",
-      "state": "configured",
-      "artifact": "Python wheel, built by CI",
+      "state": "published",
+      "artifact": "Python wheel from PyPI",
       "action": "Open PyPI",
-      "url": "https://pypi.org/project/ac3forge/",
-      "note": "CI builds this wheel, but no release has carried it and PyPI has none for Linux on aarch64. Build from a checkout with pip install ./bindings/python. The pre-releases are the project ac3forge; the project iclforge starts with a release made after the rename."
+      "url": "https://pypi.org/project/iclforge/",
+      "note": "Install it with pip install iclforge. The wheels are for Python 3.10 to 3.14, and they include the AC-4 and TrueHD modules."
     },
     {
       "product": "Python package",
@@ -2637,18 +2637,18 @@
       "state": "published",
       "artifact": "Python wheel from PyPI",
       "action": "Open PyPI",
-      "url": "https://pypi.org/project/ac3forge/",
-      "note": "The pre-releases 0.9.0b1 and 0.10.0b1 are the project ac3forge: pip install ac3forge. A release made after the rename publishes the project iclforge: pip install iclforge. Wheels up to 0.10.0b1 have no AC-4 module."
+      "url": "https://pypi.org/project/iclforge/",
+      "note": "Install it with pip install iclforge. The wheels are for Python 3.10 to 3.14, and they include the AC-4 and TrueHD modules."
     },
     {
       "product": "Python package",
       "platform": "macOS",
       "variant": "Intel",
-      "state": "configured",
-      "artifact": "Python wheel, built by CI",
+      "state": "published",
+      "artifact": "Python wheel from PyPI",
       "action": "Open PyPI",
-      "url": "https://pypi.org/project/ac3forge/",
-      "note": "CI builds this wheel, but no release has carried it and PyPI has none for macOS on Intel. Build from a checkout with pip install ./bindings/python. The pre-releases are the project ac3forge; the project iclforge starts with a release made after the rename."
+      "url": "https://pypi.org/project/iclforge/",
+      "note": "Install it with pip install iclforge. The wheels are for Python 3.10 to 3.14, and they include the AC-4 and TrueHD modules."
     },
     {
       "product": "Browser demos",

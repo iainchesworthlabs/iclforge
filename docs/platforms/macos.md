@@ -1,304 +1,152 @@
 # macOS (Apple Silicon and Intel, Homebrew LLVM)
 
-!!! note "Verified in CI only — no Mac host is available to this project"
-    There is no macOS host available to this project locally; everything on this page has been
-    exercised exclusively by two CI legs: `macos-llvm`, on GitHub's `macos-latest` (Apple
-    Silicon) runners, configuring the `config-macos-llvm` / `config-macos-llvm-debug` preset pair,
-    and `macos-llvm-x64`, on GitHub's `macos-15-intel` runners (real native Intel hardware, not
-    Rosetta emulation — confirmed against
-    [docs.github.com's hosted-runner reference](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)),
-    configuring `config-macos-llvm-x64` / `config-macos-llvm-x64-debug`. The Apple Silicon leg
-    runs in the run after a merge to main and the Intel leg in the nightly run; a release builds
-    both. Neither is experimental any more. `macos-llvm`'s first-ever run surfaced one
-    fully-understood issue (Homebrew's unpinned `llvm` formula flagging Catch2's `__COUNTER__`
-    usage under `-Wc2y-extensions` — see `cmake/CompilerWarnings.cmake`), fixed in one commit,
-    followed by two consecutive clean runs. `macos-llvm-x64` (the Intel leg that the universal package needs, on a
-    `macos-15-intel` runner label this project had not used before) went three
-    consecutive clean runs — two `release.yml` dry runs and a feature branch's own PR CI — with
-    gold-reference SNR numbers (67.80/67.82/67.76 dB, matching the x86 baseline every other
-    non-arm64 leg reports) before its own `continue-on-error` escape hatch came off the same way
-    (see [`.github/workflows/_build.yml`](https://github.com/iainchesworthlabs/iclforge/blob/main/.github/workflows/_build.yml)).
-    A red leg now opens the `main-red` or `main-red-nightly` issue, as any other
-    non-experimental leg does ([CI for many agents](../ci-agentic.md#after-the-merge)).
+!!! note "Verified in CI only: no Mac host is available to this project"
+    The project has no Mac. All results on this page come from two CI legs on GitHub runners:
 
-    **One section of this page rests on less than that.**
-    [Per-application capture](#per-application-capture-the-core-audio-process-tap) describes code
-    that both legs compile and no Mac has run: a tap has been created exactly once, on a runner,
-    where the call after it never returned. That section says what each part rests on and what
-    that one run settled.
+    | Leg | Runner | Presets | When it runs |
+    |---|---|---|---|
+    | `macos-llvm` | `macos-latest` (Apple Silicon) | `config-macos-llvm`, `config-macos-llvm-debug` | After each merge to main |
+    | `macos-llvm-x64` | `macos-15-intel` (Intel hardware, not Rosetta) | `config-macos-llvm-x64`, `config-macos-llvm-x64-debug` | Nightly |
+
+    A release builds the two of them. If a leg fails, it opens the `main-red` or `main-red-nightly` issue ([CI for many agents](../ci-agentic.md#after-the-merge)).
+
+    **One section has less evidence.** The code in [Per-application capture](#per-application-capture-the-core-audio-process-tap) compiles, but there is no recorded capture with it.
 
 ## Status
 
 | | |
 |---|---|
-| What runs here | The library, `forge` and `forge-gui`. Hearth's window builds, and Crucible's macOS half compiles and its suites run |
-| Build | Two CI legs, Apple Silicon after each merge and native Intel nightly; neither is experimental |
-| Minimum OS | macOS 14.4 (Sonoma), the floor of Qt 6.12, the LTS the GUI applications are built against: `cmake/toolchains/macos.llvm.toolchain.cmake` sets it as the deployment target. The Homebrew cask requires macOS 14 and cannot name the point release. It was 13.3 (Ventura) before the move to Qt 6.12, chosen for C++23 libc++ features. The Core Audio process tap needs 14.2, so it is always there |
-| Sound | **Nothing on macOS has captured or played anything.** No Mac host is available to this project. A hosted runner has a virtual output device (`Apple Virtual Sound Device`) and a window session, but no audio hardware and no way to grant a consent prompt |
-| Core Audio process tap | Written, compiled, **never created at runtime** |
-| Crucible | Compiles and is exercised by the CI suites; the application has never been launched on a Mac |
-| AC-4 | Decoded and encoded by `forge` and `forge-gui` in the same code the other platforms run. Core Audio defines no AC-4 format, so AC-4 can reach an output only as decoded PCM, and nothing on macOS has played a sound. v0.10.0-beta.1, the latest release, predates the AC-4 decoder and encoder |
-| Packaging | A universal `.dmg` carrying `forge` and `forge-gui`, a Homebrew cask for the GUI and a source formula for the CLI; the cask has not been installed end to end on a Mac. Hearth and Crucible are in no macOS release package |
+| What runs here | The library, `forge` and `forge-gui`. The window of Hearth builds. The macOS part of Crucible compiles and its tests run |
+| Build | Two CI legs: Apple Silicon after each merge, and Intel each night |
+| Minimum OS | macOS 14.4 (Sonoma), which is the minimum of Qt 6.12. `cmake/toolchains/macos.llvm.toolchain.cmake` sets it as the deployment target. The Homebrew cask can only say macOS 14 |
+| Sound | **There is no recorded capture or playback on macOS.** A hosted runner has a virtual output device (`Apple Virtual Sound Device`), but no audio hardware |
+| Core Audio process tap | Written, and **off by default**. In its one run on Apple Silicon, a Core Audio call did not return |
+| Crucible | Compiles, and its tests run in CI. There is no recorded run of the application on a Mac |
+| AC-4 | `forge` and `forge-gui` decode and encode it with the same code as on other platforms. Core Audio has no AC-4 format, so AC-4 can go to an output only as decoded PCM |
+| Packages | A universal `.dmg` with `forge` and `forge-gui`, a Homebrew cask for the GUI and a source formula for the CLI. There is no recorded install of the cask on a Mac. No macOS release package contains Hearth or Crucible |
 
-The two build variants feed one universal end-user package. Entries marked **Source** or
-**In development** remain unconfirmed for sound hardware.
+The two builds make one universal package. The entries **Source** and **In development** have no confirmation on sound hardware.
 
 --8<-- "docs-snippets/generated/platform-macos.md"
 
 ## Toolchain
 
-Homebrew-installed LLVM (`cmake/toolchains/macos.llvm.toolchain.cmake` prefers it over Apple's
-bundled clang), on the `arm64-macos-llvm` (Apple Silicon) or `x64-macos-llvm` (Intel) vcpkg
-triplet — the toolchain file itself needed no change to support the second architecture; it
-already resolved its target from `VCPKG_TARGET_ARCHITECTURE`, falling back to `uname -m` outside a
-vcpkg port-build context. Unlike the Linux/Windows LLVM legs, neither is pinned to an exact
-version: Homebrew's core `llvm` formula has no versioned sibling to pin against the way
-`apt.llvm.org` or the official Windows installer do, so CI installs and reports whatever Homebrew
-currently ships rather than asserting a specific one.
+The build uses LLVM from Homebrew, not the clang of Apple (`cmake/toolchains/macos.llvm.toolchain.cmake`). The vcpkg triplet is `arm64-macos-llvm` for Apple Silicon and `x64-macos-llvm` for Intel. The toolchain file gets the architecture from `VCPKG_TARGET_ARCHITECTURE`, or from `uname -m`.
+
+The LLVM version is not pinned, because the Homebrew `llvm` formula has no pinned version. CI installs the current version and reports it.
 
 ## Universal binaries
 
-A release's macOS package is a single **universal (arm64 + x86_64) `.dmg`**, not two per-arch
-ones. `macos-llvm` and `macos-llvm-x64` each build and `cmake --install` their own single-arch
-tree; a separate `package-macos-universal` job (also CI-only — it runs on `macos-latest`, any
-macOS label works since `lipo`/`hdiutil` are the only tools it needs) `lipo -create`s every
-Mach-O file the two trees have in common — `forge`, `forge-gui`, and every dylib/framework binary
-`qt_generate_deploy_qml_app_script` copies into `forge-gui.app/Contents/Frameworks/` — and packages
-the merged tree with `hdiutil` directly, the same call CPack's own DragNDrop generator makes under
-the hood. Proven for real in CI: `lipo -info` on the merged `forge`/`forge-gui` binaries and at
-least one bundled Qt framework binary reports both `x86_64` and `arm64` present in the same file —
-see that job's own log, not just its exit code. This was a deliberate reversal of the original
-earlier plan, which called a macOS universal binary "a separate decision, not a given" on the
-assumption that Intel demand was doubtful and no Intel hosted runner existed; `macos-15-intel`
-turned out to already exist, be free for public repos, and be real native hardware rather than
-Rosetta, which removed the actual blocker (needing to cross-compile x86_64 from Apple Silicon, or
-pay for a self-hosted Intel Mac) entirely.
+The macOS package of a release is one **universal (arm64 + x86_64) `.dmg`**. CI makes it in these steps:
 
-Each leg's own single-arch `.dmg` still exists as a packaging smoke test (`packageable: true`
-never went away; the nightly run does it, since the run after a merge leaves that pass out), it
-just isn't what a release publishes any more — see [Packaging](#packaging) below and
-[docs/releasing.md](../releasing.md#what-gets-published). The two install trees the universal
-job merges are the `runtime` component only, `forge` and `forge-gui`, so the release `.dmg` carries
-neither Hearth nor Crucible. v0.10.0-beta.1 (2026-09-01) is the first release built by that job.
+1. `macos-llvm` and `macos-llvm-x64` each build and install a tree for one architecture.
+2. The `package-macos-universal` job joins each Mach-O file of the two trees with `lipo -create`. These files are `forge`, `forge-gui` and the Qt libraries in `forge-gui.app/Contents/Frameworks/`.
+3. The job makes the image with `hdiutil`.
+
+The log of the job shows `lipo -info` for the joined files, with `x86_64` and `arm64` in each.
+
+The two trees contain only the `runtime` component. Thus the release `.dmg` has `forge` and `forge-gui`, and does not have Hearth or Crucible. v0.10.0-beta.1 (2026-09-01) was the first release from this job.
+
+Each leg also makes a `.dmg` for its own architecture in the nightly run. This is a test of the packaging, and a release does not publish it. See [Packaging](#packaging) and [What gets published](../releasing.md#what-gets-published).
 
 ## Audio backend: CoreAudio
 
-`libs/audio/CMakeLists.txt` selects a real CoreAudio backend on macOS, `libs/audio/src/backend/macos/`
-— capture, monitor playback and IEC 61937 passthrough are built on the Audio HAL
-(`AudioObjectID`/`AudioDeviceIOProc`), the same layer WASAPI and ALSA occupy on their own
-platforms, rather than the no-backend stub that used to fall back to here. Its passthrough
-mechanism differs from both: CoreAudio has no per-open bitstream flag the way
-WASAPI's exclusive-mode subformat or ALSA's channel-status device name are, so bitstreaming means
-taking hog mode on a digital output and retuning its *physical* stream format
-(`kAudioStreamPropertyPhysicalFormat`) to `kAudioFormat60958AC3` for AC-3 — see
-`libs/audio/src/backend/macos/passthrough.cpp`'s own header for the full mechanism, cross-checked
-against three independent real-world implementations of the same thing (MythTV, mpv, VLC) while
-writing it, since there was no Mac available locally to try it on directly. For E-AC-3, the same
-walk additionally probes a stream's available physical formats for `kAudioFormatEnhancedAC3`:
-Apple's own documentation confirms Dolby Digital Plus/Atmos HDMI passthrough exists on Apple
-Silicon Macs without documenting the HAL mechanism behind it, so where a driver doesn't publish
-that format (older hardware, a non-HDMI output, an Intel Mac) the backend reports E-AC-3
-passthrough unavailable rather than claiming it everywhere — see `passthrough.cpp`'s own "AC-3
-and E-AC-3" section.
+`libs/audio/src/backend/macos/` is the CoreAudio backend. It does capture, monitor playback and IEC 61937 passthrough through the Audio HAL (`AudioObjectID`, `AudioDeviceIOProc`).
 
-AC-4 (IEC 61937-14) cannot go this way at all: retuning a stream needs a format ID for the codec,
-and Core Audio's (`CoreAudioBaseTypes.h`) include none for AC-4. `PassthroughSink` refuses AC-4
-with `kUnsupportedFormat`, and `supports_ac4_passthrough` is false on every device.
+**Passthrough of AC-3.** CoreAudio has no bitstream option when a program opens a device. The backend takes hog mode on a digital output, and changes its *physical* stream format (`kAudioStreamPropertyPhysicalFormat`) to `kAudioFormat60958AC3`. The header of `libs/audio/src/backend/macos/passthrough.cpp` describes this method. MythTV, mpv and VLC use the same method.
 
-Passthrough **capture** — an input carrying somebody else's bitstream — needs none of that
-machinery, on macOS or anywhere else: IEC 61937 bursts arrive as ordinary PCM samples, and
-recognising them is `iclforge::containers::iec61937::PassthroughDetector`, which works off whatever interleaved
-floats the backend delivers rather than off any HAL property. `forge record` uses it to write
-the elementary stream instead of encoding the bursts as audio, `forge live` to stop rather than
-encode a session of noise, and `forge unspdif` does the same job on a capture already saved to
-disk. That part is platform-independent and shares the verification the framing has — see
-[Windows](windows.md#passthrough-capture) for what is and is not confirmed.
+**Passthrough of E-AC-3.** The backend also looks for `kAudioFormatEnhancedAC3` in the physical formats of the stream. The Apple documentation says that Apple Silicon Macs can send Dolby Digital Plus over HDMI, but does not describe the HAL method. If the driver does not have that format, the backend reports that E-AC-3 passthrough is not available.
 
-The backend is CI-verified only: the parts that need no live device — enumeration on a machine
-with none, format matching, sample conversion — run under `iclforge-audio-tests` on the hosted runner, same
-as everywhere else without hardware, but no Mac has ever run this code against a digital
-output, and no receiver has been asked to lock onto its output.
+**Passthrough of AC-4.** This is not possible, because Core Audio (`CoreAudioBaseTypes.h`) has no format ID for AC-4. `PassthroughSink` refuses AC-4 with `kUnsupportedFormat`, and `supports_ac4_passthrough` is false on each device.
 
-**No EDID/ELD backend here either.** `forge play` asks a chosen sink what it
-actually accepts before committing to a format (see
-[CLI → Following the sink](../forge/cli/commands.md#following-the-sink)), and that read
-(`iclforge::audio::sink_capabilities`) exists today for ALSA and for PipeWire (see
-[Linux](linux.md#reading-a-sinks-own-edideld)). CoreAudio's device properties and
-IOKit's `IODisplayEDID` exist here, but neither is documented to expose the CEA-861
-Short Audio Descriptor block for an HDMI *audio* endpoint specifically, and a pure optical
-output has no display EDID to read in the first place. `play` falls back to the live
-`enumerate_render_devices()` probe here, the same as before.
+**Passthrough capture.** IEC 61937 bursts arrive as usual PCM samples, so capture does not need a special method. `iclforge::containers::iec61937::PassthroughDetector` finds the bursts:
+
+- `forge record` writes the elementary stream.
+- `forge live` stops, because the bursts are not audio.
+- `forge unspdif` does the same work on a file.
+
+This code is the same on all platforms. See [Windows](windows.md#passthrough-capture) for what is confirmed.
+
+**Evidence.** CI runs the tests that do not need a device (`iclforge-audio-tests`): device lists on a computer with no devices, format selection and sample conversion. There is no recorded test with a digital output or a receiver.
+
+**No EDID/ELD data.** On ALSA and PipeWire, `forge play` can read which formats a sink accepts ([Following the sink](../forge/cli/commands.md#following-the-sink), [Linux](linux.md#reading-a-sinks-own-edideld)). There is no documented method for this on macOS. CoreAudio and `IODisplayEDID` of IOKit do not document the Short Audio Descriptors of an HDMI audio device. `play` uses the live check of `enumerate_render_devices()`.
 
 ### TrueHD (MAT)
 
 !!! warning "Written without a Mac, never run"
-    Core Audio has no format ID for TrueHD, and Apple documents no path for it; the reports found while writing this say macOS decodes TrueHD
-    and sends PCM. The backend tries the one way left: it looks, among an output stream's available physical formats, for **eight channels of
-    packed, signed, little-endian 16-bit linear PCM at 192 kHz (176.4 kHz for the 44.1 kHz family)**, retunes the device to it under hog mode with
-    mixing off (as for AC-3), and writes the MAT bursts into it as data, 16 bytes to a link frame. `supports_mat_passthrough` is true when a device
-    offers that shape, and means only that. What has not been found out is the rest: whether a Mac publishes the shape on HDMI, whether it passes
-    the words through untouched, and whether it marks the link as non-audio so that a receiver names the stream TrueHD rather than reading
-    eight-channel PCM. **If it does not, the receiver plays the burst as audio, which is loud noise: try it with the receiver's volume at its
-    lowest.** The CI macOS leg compiles it and tests the format matching (`libs/audio/tests/backend/macos/test_macos_support.cpp`), and the
-    GitHub-hosted Mac has no HDMI output, so nothing there opens a link. The status list is `apps/hearth/engine/src/mat_status.hpp`; it stays "not run"
-    until a receiver names the stream.
+    **If this method does not work, the receiver plays the data as audio, which is loud noise. Set the receiver to its lowest volume before you try it.**
+
+Core Audio has no format ID for TrueHD, and Apple documents no method to send it. Public reports say that macOS decodes TrueHD and sends PCM. The backend tries the one method that remains:
+
+1. It looks for a physical format with **eight channels of packed, signed, little-endian 16-bit linear PCM**. The rate is 192 kHz, or 176.4 kHz for the 44.1 kHz family.
+2. It sets the device to that format in hog mode, with mixing off.
+3. It writes the MAT bursts as data, 16 bytes for each link frame.
+
+`supports_mat_passthrough` is true when a device has that format. It means only that. These questions have no answer yet:
+
+- Does a Mac offer this format on HDMI?
+- Do the data words go through with no change?
+- Does the link tell the receiver that the data is not audio?
+
+The macOS CI legs compile this code and test the format selection (`libs/audio/tests/backend/macos/test_macos_support.cpp`). A hosted Mac has no HDMI output. `apps/hearth/engine/src/mat_status.hpp` keeps the status "not run" until a receiver shows TrueHD.
 
 ## Per-application capture: the Core Audio process tap
 
-`forge devices` never lists a loopback entry here, and the capture class refuses
-`DeviceKind::kLoopback` outright rather than silently opening a microphone instead — unlike
-[Windows](windows.md) (any render endpoint reopened via WASAPI loopback) or
-[Linux/PipeWire](linux.md#audio-backend-alsa-or-pipewire) (a sink's monitor), the Audio HAL this
-backend otherwise uses has no "capture what a render device is playing" concept at all.
+On macOS, `forge devices` shows no loopback entries, and the capture class refuses `DeviceKind::kLoopback`. The Audio HAL cannot capture the output of a device. [Windows](windows.md) and [PipeWire](linux.md#audio-backend-alsa-or-pipewire) can.
 
-What macOS 14.2 (Sonoma) added instead is the per-*process* tap, and
-`Capture::start_process_loopback(pid, mode, format)` is built on it:
-`AudioHardwareCreateProcessTap` over a `CATapDescription`, carried by a private aggregate device
-whose `AudioDeviceIOProcID` reads the way an input device's does. Because `CATapDescription` is an
-Objective-C class with no C entry point, `libs/audio/src/backend/macos/process_tap.mm` is the
-library's one Objective-C++ translation unit, behind the plain-C++ header `process_tap.hpp` that
-the rest of the backend includes; `libs/audio/CMakeLists.txt`'s `APPLE` block enables `OBJCXX` for
-that one file.
+macOS 14.2 added a tap for each *process*, and `Capture::start_process_loopback(pid, mode, format)` uses it. The function calls `AudioHardwareCreateProcessTap` with a `CATapDescription`, and puts the tap in a private aggregate device. The `AudioDeviceIOProcID` of that device reads the samples.
 
-The tree holds **three `.mm` files and two directories that enable `OBJCXX`**. The other two are
-Crucible's, for AppKit rather than Core Audio — `apps/crucible/engine/src/platform/macos/foreground.mm`
-(NSWorkspace) and `apps/crucible/ui/src/platform/macos/app_icon_provider.mm` (NSWorkspace and NSImage)
-— and `apps/crucible/CMakeLists.txt`'s `APPLE` arm makes its own `enable_language(OBJCXX)` call
-rather than relying on this one. Both call sites pin `CMAKE_OBJCXX_COMPILER` to the C++ compiler
-the toolchain file chose, and `cmake/toolchains/macos.llvm.toolchain.cmake` sets
-`CMAKE_OBJCXX_FLAGS_INIT` beside `CMAKE_CXX_FLAGS_INIT` so a `.mm` resolves the standard library
-headers to the same libc++ its neighbours use.
+`CATapDescription` is an Objective-C class. Thus `libs/audio/src/backend/macos/process_tap.mm` is the one Objective-C++ file of the library, with a C++ header, `process_tap.hpp`. Crucible has two more `.mm` files, for AppKit:
 
-The tap is created with `muteBehavior = CATapMutedWhenTapped`, and that single choice is why
-[Crucible](../crucible/index.md) needs no silent device on this platform. On Windows an
-application's audio has to be sent to an installed silent driver, and on Linux to a PipeWire node
-created at run time, so that the sound reaches the mixer instead of the speakers; here the mute
-rides on the tap itself. Nothing in the sound settings changes and there is nothing to restore on
-quit.
+- `apps/crucible/engine/src/platform/macos/foreground.mm`
+- `apps/crucible/ui/src/platform/macos/app_icon_provider.mm`.
 
-It also makes an open tap something Crucible has to be careful about holding. Its engine opens no
-tap while its output stage has no endpoint, and releases any it holds when one goes away
-(`Impl::sync_taps()` in `apps/crucible/engine/src/engine.cpp`), so a Mac where the output policy finds
-nothing usable is not one where every application it listed falls silent. The same code runs on
-Windows and Linux, where a tap mutes nothing and the rule costs nothing.
+The CMake files of the library and of Crucible each enable `OBJCXX`, with the same compiler as for C++. The toolchain file sets `CMAKE_OBJCXX_FLAGS_INIT`, so `.mm` files use the same libc++.
 
-**Three ways this contract is narrower than the Windows one**, all of them properties of the API
-rather than shortcuts:
+**The tap and Crucible.** The tap has `muteBehavior = CATapMutedWhenTapped`, so the application is silent while the tap is open. For this reason, [Crucible](../crucible/index.md) needs no silent device on macOS, and changes nothing in the sound settings.
 
-- **One process, not a tree.** `ProcessLoopbackMode::kIncludeProcessTree` is honoured as "this
-  process" and `kExcludeProcessTree` as "everything except this process". Windows' activation
-  walks the target's children because a browser renders its audio from a utility process; a
-  `CATapDescription` names audio process objects, which carry no descendant relation to follow.
-  PipeWire's tap has the same property for its own reason, so Windows is the only one of the
-  three backends with a tap where that mode name is literal.
-- **Mono or stereo, and nothing else.** WASAPI lets a caller state any format and has the audio
-  engine convert to it. Core Audio's mixdown descriptions are mono and stereo with no converter
-  behind them, so `ProcessLoopbackFormat::channels` of 1 or 2 is accepted and anything else —
-  including the eight channels that keep a surround-rendering application's bed intact — is
-  refused with `kFormatUnsupported`.
-- **The rate is the machine's, and is checked rather than converted.** A mixdown tap runs at the
-  rate of the device it mixes down to. `capture.hpp` promises samples land in the ring at exactly
-  the format the caller asked for, so a tap whose own `kAudioTapPropertyFormat` disagrees is
-  refused rather than quietly delivering something else.
+An open tap makes an application silent, so the engine of Crucible is careful with it. The engine opens no tap while there is no output device, and closes all taps when the output device goes away (`Impl::sync_taps()` in `apps/crucible/engine/src/engine.cpp`).
 
-A fourth difference is in what is *reported* rather than what is promised, and it rests on an
-assumption worth naming. `CaptureStats::frames_silence_filled` stays zero for a tap here, where
-the Windows and PipeWire taps both count wall-clock gaps they had to fill for a quiet process.
-The reason given in the code is that the aggregate device is clocked by the output device it
-names as its main sub-device, not by the tapped application, so its `AudioDeviceIOProcID` is
-called every device period whether that application is playing or not. That reading of the API
-has not been checked against a running one. If it turns out to be wrong — if a tap delivers
-nothing at all while its process is quiet — this backend needs the wall-clock fill the other two
-have, and has not written it.
+**Differences from the Windows tap.** The API causes these differences:
 
-`process_loopback_available()` is **two** gates, and `audio_backend().process_loopback` reports
-the same answer with the matching reason — both go through
-`iclforge::coreaudio::system_audio_tap_refusal()`, so the two reports of one fact cannot drift apart.
+- **One process, not a tree.** `kIncludeProcessTree` means "this process", and `kExcludeProcessTree` means "all except this process". The Windows tap includes the child processes. The PipeWire tap also uses one process.
+- **Mono or stereo only.** Core Audio has no converter for a tap. `ProcessLoopbackFormat::channels` can be 1 or 2. The function refuses other values with `kFormatUnsupported`.
+- **The rate of the device.** A tap has the sample rate of its output device. If that rate is not the rate that the caller asks for, the function refuses the tap.
+- **No silence count.** `CaptureStats::frames_silence_filled` stays zero. The code expects the output device to supply the clock, also when the application is silent. No run confirms this. If it is incorrect, this backend must fill the silence by time, as the other two do.
 
-The first is the OS version. The floor is pinned in one place —
-`iclforge::coreaudio::kSystemAudioTapMinimumOs` in
-`libs/audio/src/backend/macos/coreaudio_names.hpp` — and it is **14.2** rather than the 14.4 some
-third-party write-ups require. Apple's SDK annotates the API `API_AVAILABLE(macos(14.2))`, which
-is what `@available` and the weak-linked symbols are keyed to, and taking 14.4 would mean
-refusing a machine whose own operating system declares the API present, on the strength of a
-report nobody on this project can check. That constant's comment records the other figure and why
-it was not taken.
+**When the tap is available.** `process_loopback_available()` and `audio_backend().process_loopback` give the same answer, from `iclforge::coreaudio::system_audio_tap_refusal()`. There are two conditions:
 
-The second is not a version test, and it is off by default. **On 2026-09-06 the tap path ran for
-the first time anywhere and did not return.** On the Apple Silicon CI leg (macOS 26.6.2),
-`AudioDeviceCreateIOProcID` on the tap's private aggregate device parked in `mach_msg2_trap`
-inside `HALC_ProxyIOContext::_TellServerAboutStreamUsage`, waiting on a `coreaudiod` reply that
-hadn't come 300 seconds later (`sample` caught it in three separate processes). With that request
-outstanding the whole process's HAL client was unusable, so the application froze rather than
-reporting a failed tap. `Capture::start_process_loopback()` now refuses before it reaches that
-call; `ICLFORGE_MACOS_PROCESS_TAP` in the environment turns the path back on for whoever has a Mac
-to settle it on, read once at first use.
+1. **The OS version is 14.2 or later.** The constant is `kSystemAudioTapMinimumOs` in `libs/audio/src/backend/macos/coreaudio_names.hpp`. It agrees with the SDK (`API_AVAILABLE(macos(14.2))`). Some other documents say 14.4.
+2. **The environment variable `ICLFORGE_MACOS_PROCESS_TAP` is set.** The program reads it once, at the first use. Without it, the function refuses the tap.
 
-The macOS 15.7.9 Intel leg ran the same code without hanging on the same day, which is why this
-is not written as "macOS cannot do this". Two variables separate those legs — the OS version and
-the architecture — and nothing here can say which one matters.
+**Why the tap is off by default.** The code ran on the two CI legs on 2026-09-06:
 
-**What that run settled, and it is not what this page expected.** Two of the walls named here
-turned out not to be walls:
+| Leg | Result |
+|---|---|
+| Apple Silicon (macOS 26.6.2) | `AudioDeviceCreateIOProcID` on the aggregate device did not return in 300 seconds. It waited for an answer from `coreaudiod`. All other audio calls of the process then stopped also, so the application did not respond |
+| Intel (macOS 15.7.9) | The same code did not stop |
 
-- **The consent prompt was not it.** Crucible is unsigned and no bundle in this tree declares
-  `NSAudioCaptureUsageDescription`, and `AudioHardwareCreateProcessTap` returned a tap anyway.
-  `AudioHardwareCreateAggregateDevice` returned the private aggregate, and
-  `kAudioTapPropertyFormat` read back. Everything up to the IOProc registration worked.
-- **The runner does have a default output device**, and a window session. `system_profiler`
-  names it `Apple Virtual Sound Device`, two channels at 48 kHz, default output and default
-  system output; `launchctl managername` answers `Aqua`. That virtual device is what the tap's
-  aggregate names as its main sub-device and is clocked by, which makes it the first thing to
-  suspect and the first thing to retry on real hardware - though nothing here establishes it as
-  the cause.
+The two legs have different OS versions and different processors, so the cause is not known. The run also gave these facts:
 
-The missing `NSAudioCaptureUsageDescription` is still a real gap and still needs no Mac to add;
-what has changed is that it is no longer the first thing in the way. DR9 still records what CI
-cannot stand in for: no Mac has taken a single sample through this backend, and nobody here has
-one.
+- `AudioHardwareCreateProcessTap` and `AudioHardwareCreateAggregateDevice` worked, and `kAudioTapPropertyFormat` gave a format. There was no consent prompt.
+- The runner has a default output device, `Apple Virtual Sound Device` (two channels, 48 kHz). The tap uses it as its clock. It is a possible cause, but there is no proof.
 
-**So what is claimed is that it compiles, that its version gate answers, and that everything up
-to `AudioDeviceCreateIOProcID` succeeds on one hosted runner while that call does not return.**
-The first macOS CI attempt at any of it never reached a compiler: it stopped during configure, at
-an `install(TARGETS crucible)` rule that named no `BUNDLE DESTINATION` for a target with
-`MACOSX_BUNDLE` on. With that fixed, both legs compiled `process_tap.mm` and linked it into
-`iclforge_audio`. Their `ctest` runs cover the version gate
-(`libs/audio/tests/backend/macos/test_macos_support.cpp`, the one place the `__builtin_available` lowering
-is executed rather than merely compiled), the agreement between the capability report and
-`process_loopback_available()` and their shared refusal sentence, and — since the Crucible Qt
-Quick suites run there — the engine driving the platform seams and being told no by the tap.
+No bundle in this tree declares `NSAudioCaptureUsageDescription`. That is a known gap.
+
+**The claim.** The code compiles, and its version check works. On one hosted runner, all steps before `AudioDeviceCreateIOProcID` worked. There is no recorded sample from this code. The CI tests check the version condition, the agreement of the two reports, and the engine of Crucible when the tap is refused.
 
 ## Device notifications
 
-`DeviceWatcher` (`iclforge/audio/device_watcher.hpp`) is implemented here over HAL property listeners
-on `kAudioObjectSystemObject`: `kAudioHardwarePropertyDevices` for endpoints arriving and
-leaving, and `kAudioHardwarePropertyDefaultOutputDevice`/`…DefaultInputDevice` for the two
-defaults moving. Core Audio says only "the device list changed", so the watcher keeps the
-previous list of device UIDs and diffs against it to produce `kAdded` and `kRemoved` — the
-bookkeeping Windows gets from `IMMNotificationClient` and Linux from PipeWire's registry for
-free.
+`DeviceWatcher` (`iclforge/audio/device_watcher.hpp`) uses HAL property listeners on `kAudioObjectSystemObject`:
 
-`kStateChanged` is never raised, which is a difference rather than an omission: it exists because
-a Windows endpoint can stay in the enumerator while becoming disabled or unplugged, where a HAL
-device that goes away leaves the device list altogether and is already reported as
-`kRemoved`.
+- `kAudioHardwarePropertyDevices` reports a change in the list of devices. Core Audio does not tell which device changed. The watcher keeps the old list of UIDs, and compares the lists to make `kAdded` and `kRemoved`.
+- `kAudioHardwarePropertyDefaultOutputDevice` and `…DefaultInputDevice` report a new default device.
 
-Callbacks arrive on the HAL's own notification thread rather than a realtime one, so the property
-reads the diff makes are allowed there. The watcher does **not** set
-`kAudioHardwarePropertyRunLoop`, and the file says why at length: the older listener API delivered
-on the main run loop, which a program that never runs one — `forge`, Crucible's console runner, a
-test binary — would register for and then never hear, but that property is process-wide, the newer
-`AudioObjectAddPropertyListener` used here delivers on a HAL thread of its own, and the selector
-carries a deprecation annotation in recent SDKs that nobody here can check against a `-Werror`
-build. If it turns out notifications do not reach a run-loop-less process, that property is the
-lever to pull. Registration itself needs no device and no
-session, so `audio_backend().device_watch` reports available on any Mac, and the contract case in
-`libs/audio/tests/test_audio_backend.cpp` exercises that on the runners: it starts a watcher, checks it
-is running, checks a second start is refused, stops it, starts it again and stops it again. That
-case passed on both macOS legs, so this is the one part of the backend that has run on a Mac. It
-is also the least of it. No callback has ever been seen to arrive, because a hosted runner's
-device list does not change while a test is running, so the diff, `kAdded`, `kRemoved` and the
-run-loop question above are all still unobserved.
+The watcher never sends `kStateChanged`. On Windows, a disabled device stays in the list. On macOS, it leaves the list, and the watcher reports `kRemoved`.
+
+The callbacks arrive on a HAL thread that is not a real-time thread, so the watcher can read properties there. The watcher does **not** set `kAudioHardwarePropertyRunLoop`, and the comment in the file gives the reason. If callbacks do not arrive in a program with no run loop, change that property first.
+
+Registration does not need a device, so `audio_backend().device_watch` is available on each Mac. A test in `libs/audio/tests/test_audio_backend.cpp` starts and stops the watcher two times, and refuses a second start. It passes on the two macOS legs. The device list of a runner does not change during a test, so no test receives a callback.
 
 ## Building
 
@@ -309,48 +157,28 @@ cmake --build --preset build-macos-llvm-debug
 ctest --preset test-macos-llvm-debug
 ```
 
-Swap `macos-llvm` for `macos-llvm-x64` throughout on Intel; drop `-debug` from all three preset
-names for a Release build either way. The `ci-macos-llvm`/`ci-macos-llvm-x64` workflow presets
-each chain the same three steps in one command. Homebrew's `llvm` formula must be installed (CI
-runs `brew install llvm`), and a vcpkg checkout is needed (`ICL_VCPKG_STORE` makes one on the first configure, or
-`VCPKG_ROOT` names yours; see [building.md](../building.md#which-vcpkg-a-configure-uses)) — it supplies Catch2
-and {fmt}, mbedTLS, cpp-httplib, libFLAC, Opus and mdns through the `hearth` feature the desktop
-presets select, and Boost and Tracy only if you opt into the `adm`/`profiling` features (see
-[building.md](../building.md)). `ICLFORGE_BUILD_GUI` defaults **OFF** on both presets, as on Linux
-— see [GUI on macOS](#gui-on-macos) below to opt in.
+On Intel, use `macos-llvm-x64` in the place of `macos-llvm`. For a Release build, remove `-debug` from the three preset names. The workflow presets `ci-macos-llvm` and `ci-macos-llvm-x64` do the three steps with one command.
+
+Install LLVM first, with `brew install llvm`. A vcpkg checkout is also necessary. `ICL_VCPKG_STORE` makes one at the first configure, or `VCPKG_ROOT` gives the path of yours ([which vcpkg](../building.md#which-vcpkg-a-configure-uses)). It supplies these packages:
+
+- Catch2 and {fmt}
+- mbedTLS, cpp-httplib, libFLAC, Opus and mdns, through the `hearth` feature that the desktop presets select
+- Boost and Tracy, only if you select the `adm` and `profiling` features.
+
+`ICLFORGE_BUILD_GUI` is **OFF** by default, as on Linux.
 
 ## GUI on macOS
 
-`config-macos-llvm`/`config-macos-llvm-x64` both default `ICLFORGE_BUILD_GUI` to `OFF` for the
-same reason the Linux presets do (see [GUI on Linux](../building.md#gui-on-linux)): a Qt kit
-isn't assumed present on every Mac, not because `forge-gui` cannot be built here. `cmake/icl/FindQt6.cmake`
-already searches both Homebrew prefixes (`/opt/homebrew/opt/qt`/`/opt/homebrew/opt/qt6` on Apple
-Silicon, `/usr/local/opt/qt`/`/usr/local/opt/qt6` on Intel), and `apps/forge/gui/CMakeLists.txt`'s
-`APPLE` branch — `MACOSX_BUNDLE`, the `.icns` bundle icon, and `qt_generate_deploy_qml_app_script()`
-for packaging — was written for this from the start; it was never exercised until the
-`macos-llvm` CI leg turned the option on. Opt in explicitly once Qt is installed:
+The GUI is off by default because many Macs have no Qt kit ([GUI on Linux](../building.md#gui-on-linux) has the same reason). `cmake/icl/FindQt6.cmake` looks in the Homebrew directories for Apple Silicon and Intel. Install Qt, and then set the option:
 
 ```bash
 brew install qt
 cmake --preset config-macos-llvm-debug -DICLFORGE_BUILD_GUI=ON
 ```
 
-Homebrew's `qt` formula is the umbrella Qt6 package — one install pulls in QtDeclarative/QtQuick
-and their build-time tooling (`qmlcachegen`) alongside QtCore/QtGui, unlike apt's split
-`qt6-base-dev`/`qt6-declarative-dev` packages. Fine for local iteration, where nothing leaves the
-machine that built it. CI itself no longer uses it: Homebrew's Qt6 stages its QML plugins as
-symlinks back into its own Cellar, computed as though the app were being installed under
-`/usr/local`, which is dangling the moment `cpack` stages the bundle anywhere else — every
-QtQuick/Controls plugin in a Homebrew-Qt-packaged `.app`, `Fusion` included, so the app cannot
-load QML at all once shipped. CI installs the official Qt kit instead (`_ci-macos.yml`'s
-"Install Qt (prebuilt)" step has the full story, including the upstream Homebrew issues this
-matches). The built app is a bundle,
-`build/config-macos-llvm/bin/forge-gui.app` (or `build/config-macos-llvm-x64/...` on Intel);
-`forge-gui --smoke` (the same headless check the other platforms run — see
-[Verified configuration](../building.md#verified-configuration)) lives at
-`forge-gui.app/Contents/MacOS/forge-gui`, not directly under `bin/`, because `MACOSX_BUNDLE` relocates
-the executable there — the same property Windows' `WIN32_EXECUTABLE` sits beside but which only
-takes effect on `APPLE`.
+The `qt` formula of Homebrew installs all of Qt 6. Use it only for a build that stays on your computer. Its QML plugins are symbolic links into the Homebrew directory. When `cpack` copies them into the `.app`, the links do not work and the application cannot load its QML. For this reason, CI installs the official Qt kit (the "Install Qt (prebuilt)" step of `_ci-macos.yml`).
+
+The application is a bundle, `build/config-macos-llvm/bin/forge-gui.app` (on Intel, `build/config-macos-llvm-x64/...`). The executable is in the bundle, at `forge-gui.app/Contents/MacOS/forge-gui`. `forge-gui --smoke` is the same check as on the other platforms ([Verified configuration](../building.md#verified-configuration)).
 
 ## Packaging
 
@@ -358,99 +186,34 @@ takes effect on `APPLE`.
 cpack --preset pack-macos-llvm       # or pack-macos-llvm-x64 on Intel
 ```
 
-Produces a DragNDrop image on top of a plain ZIP when the packaging tool is found, the same way
-NSIS is on Windows and DEB/RPM are on Linux — each leg's own single-arch `.dmg`/`.zip`, useful as
-a nightly packaging smoke test of that architecture alone. Neither `macos-llvm` nor
-`macos-llvm-x64` carries `release_package` any more, though: a real tagged release
-(`release.yml`, `do_package: true`) instead runs a separate `package-macos-universal` job that
-`lipo`-merges both legs' install trees into one universal `.dmg` and ships that as the canonical
-macOS package — see [Universal binaries](#universal-binaries) above and
-[docs/releasing.md](../releasing.md#what-gets-published). That path has been exercised for real on
-the arm64 half: nine beta releases, v0.2.0-beta.1 through v0.9.0-beta.1, shipped a macOS package
-through the tag-triggered workflow before the universal merge existed, and v0.10.0-beta.1 shipped
-the first universal `.dmg`. `cmake/Packaging.cmake` needed no change for `forge-gui` to join either
-leg's own `.dmg`: which targets end up in a package is decided entirely by which `install()`
-rules ran, and `forge-gui`'s already runs whenever `ICLFORGE_BUILD_GUI` is `ON` — the DragNDrop
-generator itself is unconditional on `APPLE`, GUI or not. No stable (non-beta) release has been
-tagged yet. See [Packaging](../building.md#packaging).
+This makes a ZIP, and a `.dmg` if the packaging tool is available. The packages are for one architecture. The nightly run makes them as a test.
 
-Through Homebrew, the personal tap `iainchesworthlabs/iclforge` (the `homebrew-iclforge`
-repository, [staged here](https://github.com/iainchesworthlabs/iclforge/tree/main/packaging/homebrew))
-carries the source formula `iclforge` for the CLI and the cask `iclforge` for the GUI, from the first
-release made after the rename: `brew tap iainchesworthlabs/iclforge`, then `brew install iclforge`
-or `brew install --cask iclforge`. Until that release has reached the tap, it carries the formula
-`ac3forge` and the cask `ac3gui` ([Renamed](../renamed.md#what-a-release-carries)). The app is
-neither code-signed nor notarized, so Gatekeeper refuses it on first launch
-until it is opened from Finder's context menu or `xattr -dr com.apple.quarantine` is run on it.
-Neither route has been run end to end on a Mac.
+A release uses the `package-macos-universal` job, which publishes one universal `.dmg` ([Universal binaries](#universal-binaries), [What gets published](../releasing.md#what-gets-published)). All releases until now are beta releases. The install rules decide the content of a package, so a local `.dmg` contains `forge-gui` if `ICLFORGE_BUILD_GUI` is `ON`. See [Packaging](../building.md#packaging).
 
-`hearth.app` declares `CFBundleDocumentTypes`/`UTExportedTypeDeclarations` for `.ac3` and
-`.ec3` — a custom `Info.plist.in` (`apps/hearth/ui/`) rather than CMake's default template, since
-neither extension is a system-known UTI and each needs its own `UTTypeConformsTo: public.audio`
-declaration tying it to `audio/ac3`/`audio/eac3` — and claims them with `LSHandlerRank Owner`.
-`apps/forge/gui/packaging/macos/Info.plist.in` no longer does either, because a UTI with two owners leaves Launch
-Services to pick one. The release `.dmg` carries `forge-gui.app` and not Hearth, so it registers no
-`.ac3` or `.ec3` handler today, and nothing on macOS declares `.ac4`. Configure/build-verified
-only, like the rest of this file's GUI coverage below — nobody has opened an `.ac3` file from
-Finder on a Mac yet.
+**Homebrew.** The tap `iainchesworthlabs/iclforge` is the `homebrew-iclforge` repository ([source](https://github.com/iainchesworthlabs/iclforge/tree/main/packaging/homebrew)). It has the formula `iclforge` for the CLI and the cask `iclforge` for the GUI. Run `brew tap iainchesworthlabs/iclforge`, and then `brew install iclforge` or `brew install --cask iclforge`. v0.11.0-beta.1 is the first release with these names. If the tap does not have them yet, use the formula `ac3forge` and the cask `ac3gui` ([Renamed](../renamed.md#what-a-release-carries)).
+
+The application has no code signature and no notarization, so Gatekeeper refuses it at the first start. To open it, use the context menu in Finder, or run `xattr -dr com.apple.quarantine` on it. There is no recorded install on a Mac.
+
+**File types.** `hearth.app` declares the types `.ac3` and `.ec3` in its own `Info.plist.in` (`apps/hearth/ui/`), with `LSHandlerRank Owner`. `forge-gui.app` does not declare them, because a type must have one owner. The release `.dmg` does not contain Hearth, so it registers no handler. Nothing on macOS declares `.ac4`. There is no recorded test that opens an `.ac3` file from Finder.
 
 ## CI: what has and has not been verified
 
-Build, `ctest` (see [Verified configuration](../building.md#verified-configuration) for how the
-suite's composition differs from Windows/Linux) and the [gold-reference correctness
-gate](../building.md#gold-reference-correctness-gate) all pass on GitHub-hosted runners, on
-`macos-llvm`. `forge_gui_qmltests` registers and passes there too. In the leg's first GUI run,
-confirmed clean on a second push after two fixes, 582 ctest entries all passed, and that one entry
-took 39.74 s of a 56.81 s total run. The fixes were `QSG_RENDER_LOOP=basic` for a Qt Quick
-render-loop deadlock, and forcing the `Fusion` style in the test binary for a
-native-`ComboBox`-under-offscreen hang (see [GUI on macOS](#gui-on-macos) above and
-`apps/forge/gui/tests/qml.cmake` and `qml_test_main.cpp` for the detail).
+These checks pass on the hosted runners:
 
-The SNR numbers from the run that first proved the gold-reference gate on macOS were 61.81 and
-61.82 dB, against 67.84 and 67.82 dB on Linux and Windows for the same material. This page and
-`ci.yml` used to attribute the gap to Homebrew LLVM's libm against glibc and MSVC. It follows CPU
-architecture instead: every arm64 and aarch64 CI leg, `macos-llvm` included, sits about 6.0 dB
-below every x86 leg, whatever the OS or C library. `macos-llvm-x64` is the direct comparison, with
-the same OS and toolchain stack on x86_64. Its numbers, 67.80, 67.82 and 67.76 dB across three
-runs, land with the other x86 legs and not with the ~61.8 dB of the arm64 legs, so two macOS legs
-on the same toolchain sit on opposite sides of the split by CPU architecture alone. The difference
-is one bit of rounding in the decode path, since the encoder's output is byte-identical on both
-architectures. Why arm64 is the lower side is still unanswered, and needs arm64 hardware to
-answer, because no emulated run has reproduced it ([Why arm64 and x86-64
-disagree](../verification.md#why-arm64-and-x86-64-disagree)). The gate's floors are set per
-channel from the lowest value any leg has produced, which on the channels that split is the arm64
-value ([One floor per
-channel](../verification.md#one-floor-per-channel-not-one-per-file)).
+- the build and `ctest` ([Verified configuration](../building.md#verified-configuration) shows how the suite is different on each platform)
+- the GUI tests, `forge_gui_qmltests`
+- the [gold-reference correctness gate](../building.md#gold-reference-correctness-gate).
 
-**Crucible on macOS, as of 2026-09-06.** Both legs build it — every `.mm`, every file under
-`apps/crucible/engine/src/platform/macos/`, and `bin/crucible.app/Contents/MacOS/crucible` —
-and both run its Qt Quick suites: eleven on that date, and sixteen `tst_*.qml` files are in the
-tree on 2026-09-30. Of the eleven, eight drive the macOS platform seams themselves rather than
-fakes: `Main.qml` starts the engine whenever the window is built, so the session monitor, the
-foreground, the default device, the virtual device and the output stage all execute on the
-runner.
+Two settings prevent a test that never completes on macOS. `QSG_RENDER_LOOP=basic` prevents a deadlock in the render loop of Qt Quick. The `Fusion` style prevents a problem with the native `ComboBox` (`apps/forge/gui/tests/qml.cmake`, `qml_test_main.cpp`).
 
-That is how the one hang this platform half has produced was found. The Apple Silicon leg
-(`macos-latest`, macOS 26.6.2) timed out at 300 s on `crucible_qml_tests_firstrun`, `_room`
-and `_shell`, which the Intel leg (`macos-15-intel`, macOS 15.7.9) passed. A temporary CI step
-ran each of the three alone and took a `sample` of the stuck process: the engine's frame thread
-was inside `AudioDeviceCreateIOProcID` on a process tap's aggregate device, and the window's own
-thread was blocked behind it in an ordinary device enumeration. See
-[Per-application capture](#per-application-capture-the-core-audio-process-tap) for the whole of
-it and for the gate that now refuses that path. The three suites run green on both legs since.
+**SNR and processor architecture.** The gold-reference gate gives about 61.8 dB on the Apple Silicon leg, and 67.76 to 67.82 dB on the Intel leg. The difference follows the processor architecture, not the OS or the C library. Each arm64 leg is about 6.0 dB below each x86 leg.
 
-Worth separating from that, because the two hangs on this runner have different causes and the
-same symptom. `macos-llvm`'s first-ever GUI run deadlocked in the threaded Qt Quick render loop,
-which is why `apps/forge/gui/tests/qml.cmake` sets `QSG_RENDER_LOOP=basic` on `APPLE` (see
-[GUI on macOS](#gui-on-macos)), and Crucible's suites set `QT_QUICK_BACKEND=software` beside
-`offscreen` for the same family of reason. Those are rendering. This one was Core Audio, and no
-amount of render-loop configuration would have moved it.
+The encoder output is identical on the two architectures, so the difference is one bit of rounding in the decoder. The reason is not known ([Why arm64 and x86-64 disagree](../verification.md#why-arm64-and-x86-64-disagree)). The gate has a limit for each channel, from the lowest value of any leg ([One floor per channel](../verification.md#one-floor-per-channel-not-one-per-file)).
 
-The application itself has never been launched on either leg.
+**Crucible on macOS.** The two legs build all of Crucible, with each `.mm` file and `bin/crucible.app/Contents/MacOS/crucible`, and run its Qt Quick tests. On 2026-09-06, eight of the eleven tests used the macOS platform code and not test doubles. Thus the session monitor, the foreground monitor, the default device, the virtual device and the output stage ran on the runner.
+
+These tests found the process tap problem. On Apple Silicon, `crucible_qml_tests_firstrun`, `_room` and `_shell` stopped at the 300 s limit. They pass on the two legs now that the tap is off by default ([Per-application capture](#per-application-capture-the-core-audio-process-tap)). There is no recorded run of the application on either leg.
 
 ---
 
-If you have a Mac, running these instructions on local hardware, or launching `forge-gui.app` and
-using it, would be new information for this project. CI's `--smoke` run shows that the app starts,
-loads its QML and drives an encode headlessly, and does not show that the interactive experience
-is right. Consider filing an issue with what you found.
+If you have a Mac, your results are useful to this project. CI shows only that `forge-gui` starts, loads its QML and encodes without a display. Build the project or start `forge-gui.app`, and then open an issue with your results.

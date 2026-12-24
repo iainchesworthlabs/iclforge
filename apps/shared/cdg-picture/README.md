@@ -2,7 +2,7 @@
 
 # app-cdg-picture
 
-The picture of a CD+G disc as a window shows it: the disc as images by position, the source a controller gives them through, and the Qt Quick item that draws them. Internal; compiled into the programs.
+The picture of a CD+G disc in a window. It has the images for each position, the source that a controller uses, and the Qt Quick item that draws them. Internal; compiled into the programs.
 
 A app library, internal to the repository.
 
@@ -17,8 +17,8 @@ cmake --preset config-linux-gcc && cmake --build --preset build-linux-gcc
 ctest --preset test-linux-gcc -L app-cdg-picture
 ```
 
-All the projects are in the one CMake build; `ctest -L` runs this project's tests alone.
+All the projects are in one CMake build. `ctest -L` runs only the tests of this project.
 
-The table of projects, what each uses and the rules it is held to:
+For the table of the projects and their rules, see
 [`tools/checks/projects.json`](../../../tools/checks/projects.json) and the
 [projects page](../../../docs/projects.md).

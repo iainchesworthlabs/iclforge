@@ -994,6 +994,33 @@ TEST_CASE("decode karaoke writes a karaoke stream as L C R at Table C.2.2's leve
     CHECK(loudest > 0.05);  // a real signal in the centre, not silence agreeing with silence
 }
 
+TEST_CASE("decode folds a mono stream to a stereo file with sound in both channels",
+          "[cli][decode]") {
+    const auto dir = scratch_dir();
+    for (const std::string generator : {"sine", "eac3-sine"}) {
+        CAPTURE(generator);
+        const auto stream = dir / ("mono_fold_" + generator + ".bin");
+        REQUIRE(run_cli(generator + " " + quoted(stream) + " 1 96 1000 50 mono",
+                        dir / "mono_fold.log") == 0);
+        const auto mono =
+            decode_to_wav(stream, dir / ("mono_fold_coded_" + generator + ".wav"), "");
+        const auto stereo =
+            decode_to_wav(stream, dir / ("mono_fold_" + generator + ".wav"), "channels=2");
+        REQUIRE(mono.channels.size() == 1);
+        REQUIRE(stereo.channels.size() == 2);
+        REQUIRE(mono.frame_count() > 0);
+        REQUIRE(stereo.frame_count() == mono.frame_count());
+        double worst = 0.0;
+        for (std::size_t i = 0; i < mono.frame_count(); ++i) {
+            const double expected = std::sqrt(0.5) * static_cast<double>(mono.channels[0][i]);
+            for (const auto& channel : stereo.channels) {
+                worst = std::max(worst, std::abs(static_cast<double>(channel[i]) - expected));
+            }
+        }
+        CHECK(worst < 1e-6);
+    }
+}
+
 TEST_CASE("decode karaoke at a stereo or mono target is the Lo/Ro downmix it always was",
           "[cli][decode][karaoke]") {
     // Annex C: the 2/0 reproduction IS the Lo/Ro downmix, so asking for

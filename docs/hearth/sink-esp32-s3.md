@@ -1,52 +1,29 @@
 # An ESP32-S3 sink
 
-`hearth_sink` turns an ESP32-S3 board into a network audio player. It uses Sendspin to receive
-synchronised audio from a compatible server. The board can play stereo PCM, or decode AC-3 and
-E-AC-3 (including Atmos objects) for its configured speakers.
+`hearth_sink` makes an ESP32-S3 board a network audio player. It uses Sendspin to get synchronised audio from a compatible server. The board plays stereo PCM. It also decodes AC-3, E-AC-3 (with Atmos objects) and 2.0 AC-4 for its speaker layout.
 
-This guide covers building, flashing, network setup, pairing, and group playback. The example
-[README](https://github.com/iainchesworthlabs/iclforge/blob/main/firmware/hearth-sink/README.md)
-and the [ESP-IDF component overview](https://github.com/iainchesworthlabs/iclforge/blob/main/firmware/esp-idf/iclforge/README.md)
-contain implementation details and measurements. For the stereo ESP32-C6 player, see
-[An ESP32-C6 sink](sink-esp32-c6.md).
+This guide tells you how to build, flash, connect, pair and group a board. The example [README](https://github.com/iainchesworthlabs/iclforge/blob/main/firmware/hearth-sink/README.md) and the [ESP-IDF component overview](https://github.com/iainchesworthlabs/iclforge/blob/main/firmware/esp-idf/iclforge/README.md) have the implementation data and the measurements. For the stereo ESP32-C6 player, see [An ESP32-C6 sink](sink-esp32-c6.md).
 
-!!! note "Status as of 2026-10-13: Hearth plays to sinks; a board built with the AC-4 decoder takes AC-4 in a group"
-    The desktop app discovers sinks, pairs, plays to groups and updates firmware over the network
-    ([Hearth index](index.md)). These boards play AC-3 and E-AC-3 in a group, and the release
-    image lists `ac3` and `eac3`, not `ac4`, as the streams its Sendspin role takes. Built with
-    `CONFIG_ICLFORGE_AC4` and the 64 KB data cache an ESP32-S3 lists `ac4` too, at 2 channels and
-    25 frames a second, and decodes 2.0 AC-4 from a group in real time
-    ([ESP32-S3](../platforms/bare-metal/esp32-s3.md#ac-4-from-a-server)); an ESP32-C6 does not
-    fit it beside Wi-Fi and refuses the play; an ESP32-P4 decodes it to 5.1 in real time
-    ([ESP32-P4](../platforms/bare-metal/esp32-p4.md#ac-4-from-a-server)). For development without
-    Hearth, `hearth-testserver` still plays E-AC-3 to boards
-    ([Play AC-3 and E-AC-3](#play-ac-3-and-e-ac-3)).
+!!! note "What the board plays"
+    The desktop app finds sinks, pairs with them, plays to groups and updates the firmware through the network ([Hearth index](index.md)).
+
+    Since 2026-10-29, the release image for the S3 lists `ac3`, `eac3` and `ac4`. For AC-4, the limit is 2 channels and 25 frames a second, which it decodes in real time from a group ([ESP32-S3](../platforms/bare-metal/esp32-s3.md#ac-4-from-a-server)). An ESP32-P4 decodes AC-4 to 5.1 ([ESP32-P4](../platforms/bare-metal/esp32-p4.md#ac-4-from-a-server)). An ESP32-C6 does not have sufficient memory for AC-4 and Wi-Fi together, and gets PCM.
+
+    To develop without Hearth, use `hearth-testserver` ([Play AC-3 and E-AC-3](#play-ac-3-and-e-ac-3)).
 
 ## What you need
 
-- **An ESP32-S3 board with 8 MB of octal PSRAM.** The ESP32-S3-DevKitC-1-N16R8 is the board
-  this was built on and measured with. Wi-Fi and the E-AC-3 decoder do not fit the part's
-  internal RAM together, so the network build needs PSRAM ([Memory](#memory)). A board with quad
-  PSRAM needs `CONFIG_SPIRAM_MODE_QUAD` in place of `sdkconfig.psram`'s octal mode; no such
-  board has run it.
-- **A USB cable** to the S3's own USB connector (the one marked USB on a DevKitC-1). It carries
-  the flashing, the console and the network setup.
-- **ESP-IDF v6.1**, installed as
-  [Espressif's guide](https://docs.espressif.com/projects/esp-idf/en/v6.1/esp32s3/get-started/index.html)
-  describes, and a checkout of this repository.
-- **A 2.4 GHz Wi-Fi network** that passes mDNS between the board and the server. The S3 has no
-  5 GHz radio.
-- **For sound, a DAC** on the I2S pins ([Wiring](#wiring)). A board with nothing wired still
-  plays and reports its levels.
+- **An ESP32-S3 board with 8 MB of octal PSRAM.** We built and measured this firmware on the ESP32-S3-DevKitC-1-N16R8. The network build needs PSRAM, because Wi-Fi and the E-AC-3 decoder together need more than the internal RAM ([Memory](#memory)). For quad PSRAM, set `CONFIG_SPIRAM_MODE_QUAD` in place of the octal mode in `sdkconfig.psram`. There is no recorded test of such a board.
+- **A USB cable** to the USB connector of the S3 (the one with the label USB on a DevKitC-1). The flash, the console and the network setup use it.
+- **ESP-IDF v6.1** ([installation guide](https://docs.espressif.com/projects/esp-idf/en/v6.1/esp32s3/get-started/index.html)) and a checkout of this repository, if you build the firmware.
+- **A 2.4 GHz Wi-Fi network** that passes mDNS between the board and the server. The S3 has no 5 GHz radio.
+- **For sound, a DAC** on the I2S pins ([Wiring](#wiring)). A board without a DAC also plays, and shows its levels.
 
 ## Build and flash
 
-**Without building:** a release publishes this board's image, `hearth-sink-esp32s3`, and
-[the browser installer](sink-installer.md) writes it over the USB cable, then gives the board its
-network. [Sink firmware](sink-firmware.md) covers the same with `esptool`, and updating the board
-over its network afterwards. Then continue at [The page](#the-page).
+**To use a release image,** write `hearth-sink-esp32s3` with [the browser installer](sink-installer.md), which also gives the board its network. [Sink firmware](sink-firmware.md) tells you how to do this with `esptool`, and how to update the board through its network. Then continue at [The page](#the-page).
 
-**To build it yourself,** in an ESP-IDF v6.1 terminal, from `firmware/hearth-sink`:
+**To build the firmware,** use an ESP-IDF v6.1 terminal in `firmware/hearth-sink`:
 
 ```bash
 export SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.hw;sdkconfig.psram;sdkconfig.psram-4k;sdkconfig.sendspin;sdkconfig.ac4;sdkconfig.s3-fast;sdkconfig.s3-dcache"
@@ -55,143 +32,108 @@ idf.py build
 idf.py -p PORT flash monitor
 ```
 
-In PowerShell, set the first line as `$env:SDKCONFIG_DEFAULTS = "..."`. `PORT` is the board's
-serial port, such as `COM5` or `/dev/ttyACM0`. The files over the defaults do this:
+In PowerShell, write the first line as `$env:SDKCONFIG_DEFAULTS = "..."`. `PORT` is the serial port of the board, for example `COM5` or `/dev/ttyACM0`. The files after the defaults do this:
 
 | File | What it sets |
 |---|---|
-| `sdkconfig.hw` | The console on the S3's own USB connector, so one cable does everything |
-| `sdkconfig.psram` | Octal PSRAM for the decoder's large allocations and the player's ring, a deeper I2S queue, and a 32 KB instruction cache |
-| `sdkconfig.sendspin` | The Sendspin player on Wi-Fi, the page and the REST routes on port 80, nothing played at boot, and lwIP's task on core 0 beside the network |
-| `sdkconfig.psram-4k` | PSRAM tried first for every allocation of 4 KB and more, so that an E-AC-3 stream leaves the board 44 KB of internal RAM at its least where 16 KB left it a few hundred bytes |
-| `sdkconfig.ac4` | The AC-4 decoder, both decode stacks at 40,960 bytes (in PSRAM on this part), a frame's per-channel stages on both cores |
-| `sdkconfig.s3-fast` | The flash read four bits a clock (QIO), 64-byte lines in the data cache, and the firmware's code and constants run from PSRAM |
-| `sdkconfig.s3-dcache` | A 64 KB data cache, which is 32 KB of the heap |
+| `sdkconfig.hw` | The console on the USB connector of the S3, so that you need one cable only |
+| `sdkconfig.psram` | Octal PSRAM for the large allocations of the decoder and the ring of the player. Also a longer I2S queue and a 32 KB instruction cache. |
+| `sdkconfig.sendspin` | The Sendspin player on Wi-Fi, and the page and the REST routes on port 80. Nothing plays at boot. The task of lwIP runs on core 0 with the network. |
+| `sdkconfig.psram-4k` | PSRAM first for each allocation of 4 KB and more. An E-AC-3 stream then leaves a minimum of 44 KB of internal RAM. With 16 KB, it left some hundreds of bytes. |
+| `sdkconfig.ac4` | The AC-4 decoder, the two decode stacks at 40,960 bytes (in PSRAM on this part), and the stages of each channel on the two cores |
+| `sdkconfig.s3-fast` | The flash at four bits a clock (QIO), 64-byte lines in the data cache, and the code and constants of the firmware in PSRAM |
+| `sdkconfig.s3-dcache` | A 64 KB data cache, which takes 32 KB of the heap |
 
-The QIO mode is the second stage bootloader's, so a board takes it with one USB flash that
-includes its bootloader (`idf.py flash` does); a network update leaves the mode the board has, and a
-bootloader that cannot set the flash chip's quad-enable bit stays in DIO.
+The published image has all of these files since 2026-10-29. The bootloader sets the QIO mode. Thus a board gets it from a USB flash that includes the bootloader (`idf.py flash` does), but not from a network update. If the bootloader cannot set the quad-enable bit of the flash chip, the mode stays DIO.
 
-Since 2026-10-29 the published image has all of them: one image decodes AC-3, E-AC-3 and AC-4. The 64 KB data cache costs 32 KB of
-the heap (the board boots with 75 KB of internal RAM free in place of 110) and the allocation limit stays at 4 KB, so an E-AC-3 stream
-leaves 44 KB and an E-AC-3 JOC 7.1.4, 9.1.6 or 5.1.4 play 60 KB at the end of its lap; an AC-4 play takes 512 for itself. With all of them the part
-decodes 2.0 in real time (SIMPLE mode at 0.40 of a frame's duration, A-SPX at 0.50, with the
-decoder's second core), the frame-rate converter at every rate (0.67 to 0.87) and E-AC-3 7.1.4
-(0.75), and 5.1 in SIMPLE mode at 0.99; the rest of 5.1 takes 1.25 to 1.44 and 5.1.4 2.28 to 2.69.
-The [ESP32-S3 page](../platforms/bare-metal/esp32-s3.md#playback-speed) has what each file bought.
+**Memory with all the files.** The board starts with 75 KB of free internal RAM (110 KB without the 64 KB data cache). At the end of a test, an E-AC-3 stream left 44 KB. An E-AC-3 JOC play at 7.1.4, 9.1.6 or 5.1.4 left 60 KB.
 
-`idf.py set-target` writes a fresh `sdkconfig` from those files. After that, `idf.py menuconfig`
-changes one build: the pins, the slot width and the layout are under *iclforge hearth sink*, and
-the player's buffers under *Sendspin player*. If you build more than one shape, give each its own
-`-B <build directory>` and `-DSDKCONFIG=<build directory>/sdkconfig`, or the second inherits the
-first's settings.
+**Decode time with all the files,** as a part of the duration of a frame (less than 1.00 is real time):
 
-After flashing over the S3's own USB connector, the chip can stay in its download mode, with
-`boot:0x0 (DOWNLOAD)` on the console. Press RESET. The port disappears and comes back at every
-reset, so `idf.py monitor --no-reset` is the way back to the console after one.
+| Stream | Part of the frame |
+|---|---|
+| AC-4 2.0, SIMPLE mode | 0.40 |
+| AC-4 2.0, A-SPX | 0.50 (with the second core) |
+| AC-4 2.0 with the frame-rate converter, at each rate | 0.67 to 0.87 |
+| E-AC-3 7.1.4 | 0.75 |
+| AC-4 5.1, SIMPLE mode | 0.99 |
+| Other AC-4 5.1 | 1.25 to 1.44 |
+| AC-4 5.1.4 | 2.28 to 2.69 |
 
-`idf.py flash` leaves the NVS partition alone, so a board keeps its network, its name, its keys
-and its pairings when you flash a new build. `idf.py -p PORT erase-flash` clears all of them.
+The [ESP32-S3 page](../platforms/bare-metal/esp32-s3.md#playback-speed) shows the effect of each file.
+
+`idf.py set-target` writes a new `sdkconfig` from these files. Then use `idf.py menuconfig` to change one build. The pins, the slot width and the layout are in *iclforge hearth sink*, and the buffers of the player are in *Sendspin player*. If you have more than one build, give each its own `-B <build directory>` and `-DSDKCONFIG=<build directory>/sdkconfig`. If you do not, the second build uses the settings of the first.
+
+After a flash through the USB connector of the S3, the chip can stay in its download mode, with `boot:0x0 (DOWNLOAD)` on the console. Press RESET. The port goes away and comes back at each reset. To go back to the console, use `idf.py monitor --no-reset`.
+
+`idf.py flash` does not change the NVS partition. Thus the board keeps its network, its name, its keys and its pairings. `idf.py -p PORT erase-flash` removes all of them.
 
 ## Join a network
 
-A board that has no network to join listens for [Improv Wi-Fi](https://www.improv-wifi.com/) on
-its console port. A freshly flashed board has none, since a build names a network only if you set
-one under *iclforge hearth sink* in `idf.py menuconfig` (for boards flashed from one image), so it
-listens at once:
+A board with no network listens for [Improv Wi-Fi](https://www.improv-wifi.com/) on its console port. A new board has none. (For a build that is flashed to many boards, you can set a network in *iclforge hearth sink* with `idf.py menuconfig`.)
 
-1. Close the serial monitor (`Ctrl+]`), so the port is free.
-2. Open [improv-wifi.com](https://www.improv-wifi.com/) in a browser with Web Serial (Chrome or
-   Edge on a computer) and connect to the board's serial port.
-3. The board says it is a *Hearth sink* and gives its name. It does not scan for
-   networks, so type the network's name, then its passphrase.
-4. The board stores both and joins, then advertises itself and starts its player. Improv offers
-   a link to the board's page, `http://<address>/`. If the join fails, Improv says the board
-   could not connect, and you can send the network again. A network that accepts the board but
-   gives it no address within 30 s counts as a failed join.
+1. Close the serial monitor (`Ctrl+]`) to release the port.
+2. Open [improv-wifi.com](https://www.improv-wifi.com/) in a browser with Web Serial (Chrome or Edge on a computer).
+3. Connect to the serial port of the board. The board shows as a *Hearth sink*, with its name.
+4. Type the name of the network and its passphrase. The board does not look for networks.
 
-A board is called `hearth-` followed by the last six hex digits of its MAC address until you
-name it. It advertises `_sendspin._tcp` over mDNS under its name, which is how a server finds it,
-and answers as `<name>.local`.
+The board stores the network, joins it, and starts its player. Improv then shows a link to the page of the board, `http://<address>/`. If the board cannot join, Improv tells you so, and you can send the network again. If the network gives no address in 30 s, that is also a failure.
 
-To move a board to another network, use the page's *Wi-Fi network* field, or `PUT /network` with the
-SSID and passphrase on two lines. The board joins that network at its next restart. A board that
-cannot join its stored network when it starts listens for Improv again, so give it the new
-network the same way.
+The initial name of a board is `hearth-` and the last six hexadecimal digits of its MAC address. The board advertises `_sendspin._tcp` with its name through mDNS, and servers find it with this. It also answers as `<name>.local`.
+
+To move a board to a different network, use the *Wi-Fi network* field of the page. You can also use `PUT /network`, with the SSID and the passphrase on two lines. The board joins that network at its next restart. If a board cannot join its network when it starts, it listens for Improv again.
 
 ## The page
 
-`http://<name>.local/`, or the board's address, shows:
+`http://<name>.local/`, or the address of the board, shows these sections:
 
-- **Sendspin:** the server connected to the board, its clock, the stream's timing, underruns, a
-  meter for each output over the last 100 ms, and how many servers are paired. While a pairing
-  runs, its six-digit code is shown at the top. A board keeps a pairing for each server it has
-  paired with, and one server plays to it at a time.
-- **Now:** the board's own player, which plays a location sent to `POST /play`: its state, and the
-  stream's path from source through decode to the output.
-- **Settings:** the wiring, the slot width and the output layout under *Speakers*; the network the
-  board is on, its name and the network to join under *Network*; and under *Time* the time the
-  board keeps, whether it asks a time server (on by default), its time zone and the server to ask
-  ([the time of day](sink-esp32-p4.md#the-time-of-day)). A choice is sent as it is made; a name, a
-  layout typed in full, a network, a zone or a server is sent with its button.
-- **Levels and distances:** a level and a distance for each speaker of the layout, and a test tone
-  out of each ([Speaker levels, distances and the test tone](sink-speakers.md)).
-- **Real time**, **Hardware** and **Counters:** how long each frame takes, what the board is -
-  chip, memory, the sink's ceiling and the firmware - and the player's counters.
+| Section | Contents |
+|---|---|
+| **Sendspin** | The connected server, its clock, the timing of the stream and the underruns. A meter for each output (the last 100 ms), and the number of paired servers. During pairing, the code of six digits is at the top. |
+| **Now** | The local player, for a location that you send to `POST /play`: its state, and the path from the source to the output |
+| **Settings** | *Speakers*: the wiring, the slot width and the layout. *Network*: the current network, the name and the network to join. *Time*: the time, the time server (on by default), the time zone and the server ([the time of day](sink-esp32-p4.md#the-time-of-day)). |
+| **Levels and distances** | A level and a distance for each speaker, and a test tone ([Speaker levels, distances and the test tone](sink-speakers.md)) |
+| **Real time**, **Hardware**, **Counters** | The time for each frame, the data of the board (chip, memory, the limit of the sink, firmware), and the counters of the player |
 
-The same routes answer without the page (`GET /api` lists them): `GET /status` for a script, and
-`PUT /name`, `/layout`, `/slot-width`, `/wiring` and `/network` to change what the board is, and
-`GET` and `PUT /trim` and `POST /identify` for the speakers' levels and the test tone. A
-new name is advertised at once ([Name, restart and reset](#name-restart-and-reset)). The page and
-the routes have no password ([Security](#security)).
+The page sends a selection immediately. For a name, a typed layout, a network, a zone or a server, click its button.
+
+A script can use the same routes, and `GET /api` lists them:
+
+| Route | Function |
+|---|---|
+| `GET /status` | The state of the board |
+| `PUT /name`, `/layout`, `/slot-width`, `/wiring` and `/network` | Change the settings |
+| `GET` and `PUT /trim`, `POST /identify` | The levels of the speakers, and the test tone |
+
+The page and the routes have no password ([Security](#security)).
 
 ## Name, restart and reset
 
-**The name.** A board is called `hearth-` and the last six hex digits of its MAC address until you
-name it, with the page's *Name* field or `PUT /name`. A name is 1 to 32 bytes of text (a letter with
-an accent is two) with no control character in it and no space at either end; the board answers
-`409` to anything else, and keeps the name it had. **A rename takes effect at once, with no
-restart:**
+**The name.** To change it, use the *Name* field of the page or `PUT /name`. A name has 1 to 32 bytes of text, and a letter with an accent is two bytes. It cannot have a control character, or a space at the start or the end. For an incorrect name, the board answers `409` and keeps the old one. **A new name applies immediately, without a restart:**
 
-| What | What a rename does |
+| What | What a new name does |
 |---|---|
-| mDNS | The host name (`<name>.local`: lower case, a hyphen between words, a Latin letter with an accent as the letter it is spelt with, so "Café" is `cafe`), the instance name and the `_sendspin._tcp` record all change. |
-| The servers | The name in the player's hello changes. An idle board tells its servers to dial again and they list it under the new name; a board that is playing waits until the stream has ended, so that a rename never cuts the music. |
-| The page, the screen's footer, Improv | Their next draw or request reads it. |
-| The pairings | **Nothing.** A pairing is the server's key and the board's own key, not the name, so every server stays paired. |
-| The router's list of clients | The name the board gave DHCP changes at its next boot; an address already leased keeps the old name until then. |
+| mDNS | The host name, the instance name and the `_sendspin._tcp` record change. The host name is `<name>.local` in lower case, with a hyphen between words and without accents. Thus "Café" is `cafe`. |
+| The servers | The name in the hello of the player changes. An idle board tells its servers to connect again, and they show the new name. A board that plays waits for the end of the stream. |
+| The page, the footer of the screen, Improv | They show it at the next update |
+| The pairings | **Nothing.** A pairing uses the keys and not the name. |
+| The client list of the router | The name for DHCP changes at the next boot |
 
-A name that a person gave the player on the server (Music Assistant keeps its own) is not changed.
+The name that you gave the player on a server, such as Music Assistant, does not change.
 
-**Restart.** `POST /restart` restarts the board into the image that runs now, after telling its
-servers it is going. It is refused (`409`) while an update is under way, and while the running
-image is still on trial, when a restart would go back to the image before it. On the ESP32-P4 it
-resets the whole system, which a Wi-Fi link behind the companion chip needs
-([An ESP32-P4 sink](sink-esp32-p4.md#name-restart-and-reset)).
+**Restart.** `POST /restart` tells the servers, and then restarts the board with the current image. The board refuses it (`409`) during an update. It also refuses it while the current image is on trial, because a restart then goes back to the earlier image. On the ESP32-P4, it resets the full system ([An ESP32-P4 sink](sink-esp32-p4.md#name-restart-and-reset)).
 
-**Reset preferences.** `POST /reset-preferences` puts the choices a person made once back to their
-defaults, at once and with no restart: every entry of the board's preferences that says it is reset
-(what the screen shows without lyrics, when it dims, the brightness, the clock's hours and seconds and
-the night schedule; an entry added later says for itself),
-each through its own setter, so the screen and the clock follow as they follow a change. **It keeps**
-the name, the Wi-Fi network and the choice between wired and Wi-Fi, the DAC wiring, the
-speaker layout and the time zone (the room's, not a matter of taste), the time server and whether
-the board asks it, and the pairings. On a board with a
-screen the same thing is *Reset preferences* on the sheet
-([An ESP32-P4 sink](sink-esp32-p4.md#on-the-screen)).
+**Reset preferences.** `POST /reset-preferences` sets the preferences to their defaults immediately, without a restart. These are the settings of the screen, the clock, the night schedule and late night. **It keeps** the name, the network settings, the DAC wiring, the speaker layout, the levels, the time zone, the time server and the pairings. On a board with a screen, this is *Reset preferences* on the sheet ([An ESP32-P4 sink](sink-esp32-p4.md#on-the-screen)).
 
-**Factory reset.** `POST /factory-reset` with the body `erase everything` erases the paired servers
-(the board gets a new identity, so each server has to pair with it again, and has to remove it from
-its list first), then every setting (the name, the network and its passphrase, the wiring, the
-layout and the preferences), then the Wi-Fi driver's own copy of the network, and restarts the board
-as a new one. It is taken only for a request that names the board by its own address or name, as the
-firmware routes are.
+**Factory reset.** `POST /factory-reset` with the body `erase everything` does this:
 
-**A board on Wi-Fi alone has no network after a factory reset.** It cannot be reached to be told
-one. Connect it to a computer with a USB cable and give it a network over Improv, as
-[Join a network](#join-a-network) says. A board with a wired network (the ESP32-P4X kit) stays on it and
-asks the router for an address again. An image built with a Wi-Fi network of its own (a development
-build; no published image has one) joins that network again.
+1. It removes the paired servers and gives the board a new identity. Each server must then remove the board from its list and pair again.
+2. It removes all the settings: the name, the network and its passphrase, the wiring, the layout and the preferences.
+3. It removes the copy of the network in the Wi-Fi driver, and restarts the board.
+
+The board accepts this request only if it names the board by its own address or name.
+
+**A board with Wi-Fi only has no network after a factory reset,** and you cannot connect to it through the network. Connect it to a computer with a USB cable, and use Improv ([Join a network](#join-a-network)). A board with a wired network (the ESP32-P4X kit) keeps that network. A development build that contains a Wi-Fi network joins that network again. No published image contains one.
 
 ```bash
 curl -X POST http://hearth-1a2b3c.local/reset-preferences
@@ -200,70 +142,54 @@ curl -X POST -d "erase everything" http://hearth-1a2b3c.local/factory-reset
 
 ## Pair a server
 
-Every connection to the player is encrypted with Noise, and a server plays to the board only once
-the two are paired. There are two ways to pair.
+Noise encrypts each connection to the player. A server can play to the board only after you pair the two. There are two methods.
 
-**By the token.** The console prints the board's pairing token at every start, and again when you
-type `pair token`:
+**With the token.** The console shows the pairing token of the board at each start, and when you type `pair token`:
 
 ```
 sendspin: pairing token SP:0AO4BQKDC3YEKAULMZ4UMZFDRQGZSLVY9...
 ```
 
-A server given the token pairs straight away. Whoever has it can pair, so it is printed nowhere
-else.
+A server with the token pairs immediately. Each person who has the token can pair, and thus only the console shows it.
 
-**By a code.** A server that pairs by code makes the board show six digits, on the console as
-`sendspin: PAIRING CODE 482-913` and at the top of the page's Sendspin section, for as long as the
-pairing runs. Type them into the server. After twenty wrong codes the board refuses to pair until
-you type `pair reset` or choose *Allow pairing again* on the page.
+**With a code.** The board shows six digits during the pairing, on the console (`sendspin: PAIRING CODE 482-913`) and at the top of the Sendspin section of the page. Type them on the server. After twenty incorrect codes, the board refuses to pair. To permit it again, type `pair reset`, or select <!-- ste-off -->*Allow pairing again*<!-- ste-on --> on the page.
 
-The board keeps eight pairings, each with the name the server gave, and lists them the most
-recently used first: on the page's Sendspin section, and for `pair list`. A ninth pairing
-replaces the one used least recently, never one a server is connected on. A pairing made before
-the board kept names shows without one until its server next takes the board. Lines typed on
-the console are commands:
+The board keeps eight pairings, each with the name of the server. The page and `pair list` show them, with the most recent first. A ninth pairing replaces the oldest one that is not connected. A pairing from an old build shows no name until its server uses the board again.
+
+Type these commands on the console:
 
 | Command | What it does |
 |---|---|
-| `pair list` | Prints the pairings: each server's ID (the first eight characters), its name, and whether it is connected |
-| `pair token` | Prints the pairing token again |
-| `pair reset` | Allows pairing again after twenty wrong codes |
-| `pair cancel` | Ends the pairing that is running |
-| `pair forget ID` | Removes one server's pairing, by the ID `pair list` prints, and closes its connection. The board keeps its other pairings and its identity; that server has to pair again. *Forget* beside a server on the page does the same |
-| `pair forget` | Removes every pairing and gives the board a new identity and token; *Forget every server* on the page does the same |
-| `sendspin` | Prints the player's state: the server, the role, the clock, and the stream's counters |
+| `pair list` | Shows the pairings: the ID of each server (the first eight characters), its name, and whether it is connected |
+| `pair token` | Shows the pairing token |
+| `pair reset` | Permits pairing again after twenty incorrect codes |
+| `pair cancel` | Stops the current pairing |
+| `pair forget ID` | Removes the pairing of one server, and closes its connection. The other pairings and the identity stay. *Forget* adjacent to a server on the page does the same. |
+| `pair forget` | Removes all the pairings, and gives the board a new identity and token. *Forget every server* on the page does the same. |
+| `sendspin` | Shows the state of the player: the server, the role, the clock and the counters of the stream |
 
 ## Music Assistant compatibility
 
-CI validates the sink against a scripted aiosendspin 14.0.0 server, the library version that Music
-Assistant uses. Music Assistant itself has not been tested with a board. The validated server
-finds the board over mDNS, pairs with it, and plays stereo PCM at 48 kHz, 16 or 24 bits, through
-the `player@v1` role. The board renders left and right onto the layout's front speakers; other
-speakers stay silent. A one-speaker layout mixes the two channels. The sink does not offer FLAC
-or Opus.
+CI tests the sink with a scripted server on aiosendspin 14.0.0, the library that Music Assistant uses. The server finds the board through mDNS, pairs with it, and plays stereo PCM at 48 kHz, 16 or 24 bits, through the `player@v1` role. There is no recorded test of Music Assistant itself with an S3 board.
 
-A board plays for one server at a time. As the Sendspin specification sets out, a server that
-asks to play takes the board from one that is only connected or is already playing. A pairing
-in progress is not interrupted.
+The board plays left and right on the front speakers of the layout, and the other speakers are silent. A layout with one speaker mixes the two channels. This sink does not accept FLAC or Opus.
+
+A board plays for one server at a time. A server that asks to play takes the board from the current server, as the Sendspin specification tells it to. It cannot interrupt a pairing.
 
 ## Play AC-3 and E-AC-3
 
-AC-3 and E-AC-3, with any Atmos objects, go to the board undecoded through Hearth's own role,
-`_iclforge_player@v1`. The board decodes the stream, renders it onto its layout, and applies the
-server's settings: the layout, routing, trims, delays and decoder settings.
+Coded streams go to the board through the role of Hearth, `_iclforge_player@v1`. The board decodes the stream and renders it for its layout. It applies the settings of the server: the layout, the routing, the trims, the delays and the decoder settings.
 
-`hearth`, the desktop app, sends it: its Network page pairs with the board and makes groups, and
-the output picker plays to a group ([Hearth](index.md)). `hearth-testserver` plays one file to
-one or more boards as a group. It is a developer tool, built from this repository with the
-`hearth` feature:
+`hearth`, the desktop app, sends these streams. Its Network page pairs with the board and makes groups, and its output picker plays to a group ([Hearth](index.md)).
+
+`hearth-testserver` is a tool for developers that plays one file to one board or a group. To build it, use the `hearth` feature:
 
 ```bash
 cmake --preset config-linux-gcc -DVCPKG_MANIFEST_FEATURES=hearth -DICLFORGE_BUILD_HEARTH=ON -DICLFORGE_BUILD_EXAMPLES=OFF
 cmake --build --preset build-linux-gcc --target hearth-testserver
 ```
 
-Then, with the board's address and the token from its console:
+Then give it the address of the board, and the token from its console:
 
 ```bash
 build/config-linux-gcc/bin/hearth-testserver --play programme.ec3 \
@@ -271,53 +197,39 @@ build/config-linux-gcc/bin/hearth-testserver --play programme.ec3 \
   --status http://192.168.1.40/status
 ```
 
-The server pairs with the board, gives it the layout, plays the file, and prints what the board
-reported. `--code-log FILE` pairs by code instead: it reads the code from a file the board's
-console is being written to. `--help` lists the rest.
+The server pairs with the board, sends the layout, plays the file, and shows the report of the board. With `--code-log FILE`, it pairs with a code, which it reads from a file that contains the console output. `--help` lists the other options.
 
 ## Karaoke
 
-A karaoke stream, AC-3 or E-AC-3 flagged `bsmod` 7 above 1/0, goes to the board undecoded, and
-the board reproduces it itself under Hearth's karaoke setting: as coded, aware, or capable with
-the listener's vocals and the three part levels ([Karaoke](../karaoke/index.md)). The board says
-which codecs it does this for (`karaoke_codecs`), and this one lists AC-3 and E-AC-3. Checked on
-an S3 over Wi-Fi on 2026-10-12 with Hearth's live karaoke cases, which play a 3/2 stream with a
-tone in each channel to the board at a 3.0 layout once per reproduction and compare the levels
-the board reports at its outputs with the same stream decoded on the host: they followed it
-within 0.25 dB for as coded, aware, and capable with a vocal, with none, and with the melody
-and a vocal moved. One E-AC-3 run of three missed the part-level case and is not explained.
-Run it with `ICLFORGE_HEARTH_LIVE_KARAOKE_SINK=<the board's mDNS name>` and the tests named
-`network sinks live: ... karaoke stream is reproduced by the board that decodes it`.
+A karaoke stream is an AC-3 or E-AC-3 stream with `bsmod` 7 and a layout wider than 1/0. The board gets it with no change, and reproduces it with the karaoke setting of Hearth ([Karaoke](../karaoke/index.md)). The setting is as coded, aware, or capable with the selected vocals and three levels. The board lists the codecs for this (`karaoke_codecs`): AC-3 and E-AC-3.
+
+The live karaoke tests of Hearth ran on an S3 through Wi-Fi on 2026-10-12. They play a 3/2 stream, with a tone in each channel, at a 3.0 layout. They compare the output levels of the board with a decode on the host. All the reproductions were within 0.25 dB. One of three E-AC-3 runs failed the test of the levels, and the cause is not known.
+
+To run these tests, set `ICLFORGE_HEARTH_LIVE_KARAOKE_SINK=<the board's mDNS name>`. Their names are `network sinks live: ... karaoke stream is reproduced by the board that decodes it`.
 
 ## Late night
 
-A film's loud passages and its quiet ones can be a long way apart, and at night the neighbours hear the first
-and you cannot hear the second. The streams the board decodes carry the mixer's own instructions for closing that
-distance, and the board has a setting that uses them: `GET` and `PUT /dynamic-range`, `standard` or `late-night`.
+In a film, the difference between the loud and the quiet parts can be large. At night, the loud parts can be too loud for other persons, and you possibly cannot hear the quiet ones. The coded streams contain data from the mixer to decrease this difference. `GET` and `PUT /dynamic-range` select whether the board uses it:
 
-- **`standard`** is what the board always did, and the default: AC-3 and E-AC-3 as the build's operating mode (line, so
-  dialogue is brought to the -31 dBFS reference and the stream's `dynrng` words are applied), AC-4 as coded, and
-  whatever a server sends for the decoder.
-- **`late-night`** applies the stream's heavy compression (the `compr` words of AC-3 and E-AC-3, the speaker DRC
-  modes of AC-4) at the same level dialogue was heard at, so that switching it on moves no stream by its dialnorm. It
-  is *not* RF mode, which would be 11 dB louder. It is the listener's choice at the board, and it wins over a server's
-  decoder mode and compression settings for as long as it is on.
+- **`standard`** (the default). The board decodes AC-3 and E-AC-3 in the mode of the build, which is line mode. The dialogue is at −31 dBFS, and the `dynrng` words apply. It decodes AC-4 as coded. The decoder settings of a server apply.
+- **`late-night`**. The board applies the heavy compression of the stream: the `compr` words of AC-3 and E-AC-3, or the speaker DRC modes of AC-4. The level of the dialogue does not change. This is *not* RF mode, which is 11 dB louder. It has priority over the mode and the compression settings of a server.
 
-It changes the next stream, not the one that is playing, and it is kept over a restart. It can only be as strong as
-the stream's own words: a stream that carries no `compr` word decodes exactly as it does in `standard`, and PCM from
-Music Assistant has no such words at all. On a stream with them, the loud-to-quiet distance of the test stream fell
-from 31.3 dB to 23.9 dB (AC-3 and E-AC-3) and from 26.0 dB to 17.6 dB (AC-4). A board with a screen offers the choice as *Late night* under *Preferences*, in the Sound group, greyed with the
-reason where the build has no player; *Reset preferences* puts it back on `standard`. Every board with a Sendspin player
-answers the route; a board with no AC-4 decoder (the C6) is sent PCM for AC-4 and so has nothing to compress there.
+A change applies to the next stream, and the board keeps it after a restart. A stream without `compr` words sounds the same in the two modes. PCM from Music Assistant has no such data.
+
+In the tests, the difference between loud and quiet changed as follows:
+
+| Stream | `standard` | `late-night` |
+|---|---|---|
+| AC-3 and E-AC-3 | 31.3 dB | 23.9 dB |
+| AC-4 | 26.0 dB | 17.6 dB |
+
+On a board with a screen, this is *Late night* in the Sound group of *Preferences*. *Reset preferences* sets it to `standard`. All boards with a Sendspin player have the route. A board without an AC-4 decoder (the C6) gets PCM for AC-4, and thus the setting has no effect on AC-4 there.
 
 ## Groups
 
-A group is every player a server plays one programme to. Each board decodes and renders the
-programme onto its own layout, and plays each sample when the server's clock says, so boards
-with different layouts stay together. Each board follows the server's clock with Sendspin's time
-filter. On a home Wi-Fi network, two boards' reported play times stayed within 549 µs of each
-other over ten minutes. Those are the times the software scheduled: nobody has measured two DAC
-outputs together.
+A group is all the players that a server plays one programme to. Each board decodes and renders the programme for its own layout, and plays each sample at the time that the server gives. Thus boards with different layouts stay together.
+
+Each board follows the clock of the server with the time filter of Sendspin. On a home Wi-Fi network, the play times that two boards reported stayed in 549 µs of each other for ten minutes. These are the times from the software. There is no recorded measurement of two DAC outputs together.
 
 With the test server, give a `--player` and its options for each board:
 
@@ -327,7 +239,7 @@ hearth-testserver --play programme.ec3 \
   --player ws://192.168.1.41:8928/sendspin --token SP:0... --layout 5.1
 ```
 
-Music Assistant group playback has not been tested.
+There is no recorded test of a Music Assistant group.
 
 ## Wiring
 
@@ -336,96 +248,64 @@ Music Assistant group playback has not been tested.
 | Bit clock (BCLK) | 5 | `CONFIG_ICLFORGE_EXAMPLE_I2S_BCLK_GPIO` |
 | Word select (WS, LRCK) | 6 | `CONFIG_ICLFORGE_EXAMPLE_I2S_WS_GPIO` |
 | Data out (DOUT) | 7 | `CONFIG_ICLFORGE_EXAMPLE_I2S_DOUT_GPIO` |
-| Second line's data out | 8 | `CONFIG_ICLFORGE_EXAMPLE_I2S_DOUT2_GPIO` |
+| Data out of the second line | 8 | `CONFIG_ICLFORGE_EXAMPLE_I2S_DOUT2_GPIO` |
 
-The defaults avoid the S3's strapping pins, its USB pair and the console UART; any free GPIO will
-do. The signals are 3.3 V. The board sends no MCLK, so a DAC that needs one needs it added.
+These defaults do not use the strapping pins, the USB pins or the console UART of the S3. You can use all free GPIOs. The signals are 3.3 V. The board sends no MCLK, and thus a DAC that needs MCLK must get it from a different source.
 
-- **A stereo I2S DAC**, such as a PCM5102 or MAX98357A, plays a `2.0` or `1.0` layout: one or two
-  channels open standard I2S.
-- **A TDM DAC** plays three or more channels, which open TDM. A TDM DAC set up for one frame
-  shape over I2C, such as an ESS ES9080, needs `CONFIG_ICLFORGE_EXAMPLE_I2S_FIXED_FRAME=1`, which
-  opens the full TDM frame for every layout, stereo included. The firmware does not set the DAC
-  up over I2C: whatever does has to match the slot width below.
-- **A second line** carries a second DAC. Wire its data pin, and tick *A second I2S line is wired
-  to a DAC* on the page (or `PUT /wiring` with `1`). It shares the first line's bit clock and
-  word select. Whether the two lines stay sample-aligned with DACs on both has not been checked.
-- **A DSP that supplies the clocks**, such as an ADAU1452, needs
-  `CONFIG_ICLFORGE_EXAMPLE_I2S_SLAVE=1`. This has not been tried.
+- **A stereo I2S DAC**, such as a PCM5102 or MAX98357A, plays a `2.0` or `1.0` layout with standard I2S.
+- **A TDM DAC** plays three or more channels. If its frame shape is fixed through I2C (for example an ESS ES9080), set `CONFIG_ICLFORGE_EXAMPLE_I2S_FIXED_FRAME=1`. The full TDM frame then opens for each layout, also for stereo. The firmware does not set the DAC through I2C. The setup of the DAC must agree with the slot width below.
+- **A second line** is for a second DAC. Connect its data pin, and select *A second I2S line is wired to a DAC* on the page (or `PUT /wiring` with `1`). It uses the bit clock and the word select of the first line. There is no recorded test that the two lines stay aligned with a DAC on each.
+- **A DSP that supplies the clocks**, such as an ADAU1452, needs `CONFIG_ICLFORGE_EXAMPLE_I2S_SLAVE=1`. There is no recorded test.
 
 ## Slot widths
 
-An S3 I2S line carries at most 128 bits a frame, so the slot width decides how many channels a
-line takes:
+An I2S line of an S3 carries a maximum of 128 bits a frame. Thus the slot width sets how many channels a line takes:
 
 | Slot width | Samples | Channels on one line | With a second line |
 |---|---|---|---|
 | 32 bits (the default) | 24-bit, left-justified | 4 | 8 |
 | 16 bits | 16-bit | 8 | 16 |
 
-So a `5.1` or `7.1` layout needs 16-bit slots, or 32-bit slots on two lines. `7.1.4` and
-`9.1.6` need 16-bit slots on two lines. Set the width to what the DAC is set up for: *Slot width*
-on the page, or `PUT /slot-width` with `16` or `32`. It takes effect at the next play, and is
-refused while one runs. A layout that no longer fits after a change fails at the next play, and
-the page says why.
+A `5.1` or `7.1` layout needs 16-bit slots, or 32-bit slots on two lines. `7.1.4` and `9.1.6` need 16-bit slots on two lines.
+
+Set the same width as the DAC has, with *Slot width* on the page or `PUT /slot-width` with `16` or `32`. It applies at the next play, and the board refuses a change during a play. If the layout then has too many channels, the next play fails, and the page tells you why.
 
 ## Layouts
 
-The layout is the board's speakers, one per output slot: a name such as `2.0`, `5.1`, `5.1.4` or
-`7.1.4`, or a list such as `L,R,C,LFE,Ls,Rs` in the order the DAC's outputs are wired. Set it on
-the page or with `PUT /layout`, and it applies from the next chunk the board plays. A server that
-sends its own settings replaces it. At `2.0` and `1.0` the decoder folds the programme down. On a
-wider layout each channel plays at its own location, objects are placed by their positions when
-the layout has height speakers, and nothing is upmixed. The
-[README](https://github.com/iainchesworthlabs/iclforge/blob/main/firmware/hearth-sink/README.md#layouts-and-more-than-two-channels)
-has the grammar and the rules.
+The layout is the speakers of the board, one for each output slot. It is a name such as `2.0`, `5.1`, `5.1.4` or `7.1.4`, or a list such as `L,R,C,LFE,Ls,Rs` in the sequence of the DAC outputs. Set it on the page or with `PUT /layout`. It applies from the next chunk that the board plays. The settings of a server replace it for the stream.
+
+- At `2.0` and `1.0`, the decoder folds the programme down.
+- On a wider layout, each channel plays at its own location, and there is no upmix.
+- If the layout has height speakers, the positions of the objects set where they play.
+
+[Choosing the speaker layout](sink-layouts.md) shows which layouts a board accepts. The [README](https://github.com/iainchesworthlabs/iclforge/blob/main/firmware/hearth-sink/README.md#layouts-and-more-than-two-channels) has the grammar and the rules.
 
 ## Memory
 
-Internal RAM is what this build is short of. Wi-Fi, lwIP, two HTTP servers, the Sendspin session
-and the decoder share what the part has: about 300 KB free before any of them starts (304,680
-bytes in the footprint probe under QEMU), and the decoder's allocations of up to 16 KB go there
-first. In the ten-minute group run, the least internal RAM free while a stream played was
-139 bytes on the 2.0 board and 23 bytes on the 5.1 board. Nothing failed in those runs, but in
-an earlier one-minute run a 108-byte allocation did, with no effect on the stream. The console's
-`sendspin.progress` lines report it as `heap_least` every four seconds or so.
+This build has little internal RAM. Wi-Fi, lwIP, two HTTP servers, the Sendspin session and the decoder use the same memory. About 300 KB is free before they start (304,680 bytes in the footprint probe on QEMU).
+
+The minimum in the ten-minute group test of 2026-09-16 was 139 bytes on the 2.0 board and 23 bytes on the 5.1 board. That build put allocations of up to 16 KB in internal RAM first. The current limit is 4 KB (`sdkconfig.psram-4k`). In an earlier test of one minute, an allocation of 108 bytes failed, without an effect on the stream. The `sendspin.progress` lines of the console show the value as `heap_least`, each four seconds.
 
 ## Security
 
-- **The page and its routes have no password.** Anyone who can reach the board on the network can
-  play a URL on it, change its settings or the network it joins at its next restart, and forget
-  its pairings. Anyone who can load the page during a pairing can also read the code, and so pair
-  a server of their own. Keep the boards on a network you trust.
-- **The token is the credential.** It pairs a server with no code, and only the console prints
-  it.
-- **Keys are stored unencrypted.** The board's identity, its pairing token, its pairings and the
-  Wi-Fi passphrase are in NVS, which these builds do not encrypt: anyone holding the board can
-  read them.
+- **The page and its routes have no password.** Each person on the network can play a URL on the board, change its settings and its network, and remove its pairings. During a pairing, they can also read the code and pair a different server. Keep the boards on a network that you trust.
+- **The token is the credential.** With it, a server pairs without a code. Only the console shows it.
+- **The keys are not encrypted.** The identity of the board, its pairing token, its pairings and the Wi-Fi passphrase are in NVS. These builds do not encrypt NVS, and thus a person with the board can read them.
 
-[The threat model](../threat-model.md#sendspin-hearths-server-and-its-sinks) has the rest.
+For more data, see [the threat model](../threat-model.md#sendspin-hearths-server-and-its-sinks).
 
 ## When something goes wrong
 
-- **The server does not list the board.** The console's `mdns:` line says whether the board
-  advertised itself. Check that mDNS passes between the board's network and the server's: an
-  access point that isolates its clients, or a second VLAN, stops it. `http://<address>/status`
-  shows whether the board is up.
-- **Improv says the board could not connect.** Check the network's name and passphrase, and that
-  it is a 2.4 GHz network, then send them again. The board keeps listening.
-- **Pairing fails.** Type `sendspin` on the console to see the player's state. After twenty
-  wrong codes, `pair reset`. A server that paired before `pair forget` has to pair again, and so
-  does one forgotten by its ID.
-- **Underruns.** The page's Sendspin section counts them. The console's closing line for each
-  stream gives them, with the average time a chunk took to decode and render (`burst_us`). A chunk
-  holds 32 ms of audio, so a `burst_us` near 32,000 means the board cannot keep up with the
-  programme on its layout. Otherwise, look at the Wi-Fi between the board and the server.
-- **A layout is refused.** It has more channels than the slot width and wiring allow
-  ([Slot widths](#slot-widths)).
-- **The console shows `boot:0x0 (DOWNLOAD)` after flashing.** Press RESET.
+| Problem | What to do |
+|---|---|
+| The server does not list the board | Read the `mdns:` line on the console, which shows whether the board advertised itself. Make sure that mDNS passes between the two networks. Client isolation on an access point, or a second VLAN, stops it. `http://<address>/status` shows whether the board operates. |
+| Improv tells you that the board could not connect | Examine the name and the passphrase of the network, and make sure that it is a 2.4 GHz network. Then send them again. The board continues to listen. |
+| Pairing fails | Type `sendspin` on the console to see the state of the player. After twenty incorrect codes, type `pair reset`. After `pair forget`, a server must pair again. |
+| Underruns | The Sendspin section of the page counts them. The last console line of each stream shows them with `burst_us`, the average time to decode and render a chunk. A chunk is 32 ms of audio. If `burst_us` is near 32,000, the board is too slow for the programme on its layout. If it is not, examine the Wi-Fi between the board and the server. |
+| The board refuses a layout | The layout has too many channels for the slot width and the wiring ([Slot widths](#slot-widths)) |
+| The console shows `boot:0x0 (DOWNLOAD)` after a flash | Press RESET |
 
 ## Where to go next
 
-- [The example's README](https://github.com/iainchesworthlabs/iclforge/blob/main/firmware/hearth-sink/README.md):
-  every setting, the REST routes, and the measurements.
-- [ESP32-S3](../platforms/bare-metal/esp32-s3.md): the decoder on this part, and its timing and
-  memory.
+- [The README of the example](https://github.com/iainchesworthlabs/iclforge/blob/main/firmware/hearth-sink/README.md): all the settings, the REST routes and the measurements
+- [ESP32-S3](../platforms/bare-metal/esp32-s3.md): the decoder on this part, with its time and memory

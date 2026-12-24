@@ -1,38 +1,31 @@
 # TrueHD encoder and decoder against FFmpeg and DEE
 
-!!! note "Measured on 2026-10-31, on one Windows machine, with the tools named at the end"
-    Every number on this page comes from a script in the tree that anyone can run again, and every claim
-    names the table that carries it. Where forge is not better, the page says so. The scripts are
-    [`compare_truehd_encoders.py`](https://github.com/iainchesworthlabs/iclforge/blob/main/tools/checks/compare_truehd_encoders.py) (stream size) and
-    [`compare_truehd_decoders.py`](https://github.com/iainchesworthlabs/iclforge/blob/main/tools/checks/compare_truehd_decoders.py) (decoder speed and what
-    each decoder does with a damaged stream); the library's own workloads are `iclforge-bench`,
-    `iclforge-perf` and `iclforge-membench` ([Performance trend](performance-trend.md)).
+!!! note "Measured on 2026-10-31, on one Windows computer"
+    You can run the scripts again: [`compare_truehd_encoders.py`](https://github.com/iainchesworthlabs/iclforge/blob/main/tools/checks/compare_truehd_encoders.py) for the size, and [`compare_truehd_decoders.py`](https://github.com/iainchesworthlabs/iclforge/blob/main/tools/checks/compare_truehd_decoders.py) for the decoder speed and for damaged streams. `iclforge-bench`, `iclforge-perf` and `iclforge-membench` measure the library itself ([Performance trend](performance-trend.md)).
 
-TrueHD is lossless, so an encoder has no quality to race: the stream either decodes to the source or it
-does not, and what is left to compare is size. A stream counts here only if it decodes to the source.
-That is checked for forge's by forge's own decoder and by FFmpeg's strict decode, and for FFmpeg's and
-DEE's by FFmpeg's strict decode; a stream that does not is shown with its bytes, marked `*`, and left
-out of the ratios and totals.
+TrueHD is lossless. A correct stream decodes to its source, so two correct encoders are different only in size.
+
+This page compares only the streams that decode to their source. FFmpeg's strict decode checks each stream, and the forge decoder also checks the forge streams. A `*` shows a stream that does not decode to its source. The ratios and the totals do not include it.
 
 ## Encoder size
 
-**Method.** `forge truehd-encode` (restart interval 128 units, FIR order up to 8, pair matrices, its own
-verification on) and FFmpeg's encoder (`-c:a truehd -strict -2`) write a stream of each source. DEE's stream
-of the same source is read from a gold set when there is one: the 13 legs committed in
-`testdata/truehd-dee` (made on 2026-10-29 with DEE 6.5.4, whose licence ends on 2026-11-06) are the
-default, and the full set stays on the owner's machine (`--set`). DEE's streams are test inputs: their bytes
-are counted and `forge probe` prints their summary fields, nothing else about them is read. The second
-group of rows is cut from `testdata/audio` (`--programme`). The tables are bytes; the ratio is forge's
-bytes over the other stream's, so below 1 is smaller.
+**Method.**
 
-**Corpus, and what it is not.** The 13 sources are 0.08 to 0.25 s. The programme rows are 1.5 to 10 s of
-the repository's own material: a Mendelssohn recording and a spoken-word recording (both 16 bit, 48 kHz), and the 5.1
-reference programme (16 bit, 2.5 s long, of which the rows use 1.5 s). **There is no 24-bit programme material in the repository**: the
-rows marked 24 bits put 16-bit samples in a 24-bit container, which the encoder sends as an output shift,
-so they come out the same size as the 16-bit rows. The 7.1 rows are the 5.1 programme with its first two
-channels repeated as the rear surrounds, not 7.1 content, and the 96 and 192 kHz rows are the 48 kHz
-recordings resampled by FFmpeg. Real 24-bit, 7.1 and film material is below, from the owner's discs and local only; speech
-and music at 24 bit are still [ERRATA question 92](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/truehd/ERRATA.md).
+| Encoder | How it makes the stream |
+|---|---|
+| forge | `forge truehd-encode`, with a restart interval of 128 units, a FIR order of 8 or less, pair matrices, and its own check on |
+| FFmpeg | `-c:a truehd -strict -2` |
+| DEE | DEE 6.5.4 made the 13 streams in `testdata/truehd-dee` on 2026-10-29. Its licence ended on 2026-11-06. |
+
+The scripts only count the bytes of the DEE streams, and read the summary that `forge probe` prints. The ratio is the forge size divided by the other size. If it is less than 1, forge is smaller.
+
+**Sources.** The first 13 sources are 0.08 to 0.25 s long. The other rows use audio from `testdata/audio` (`--programme`), and are 1.5 to 10 s long. It is a music recording, a speech recording and a 5.1 reference programme, all with 16 bits at 48 kHz. These rows have limits:
+
+- The rows with 24 bits contain 16-bit audio. The encoder removes the empty bits, so the size is the same as for 16 bits.
+- The 7.1 rows are the 5.1 programme with its first two channels repeated.
+- FFmpeg made the 96 and 192 kHz rows from the 48 kHz recordings.
+
+The film and concert table below has real 24-bit and 7.1 audio. There is no result for 24-bit speech ([ERRATA question 92](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/truehd/ERRATA.md)).
 
 | Source | Rate | Ch | Bits | s | DEE | FFmpeg | forge | forge/FFmpeg | forge/DEE | bit-exact |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
@@ -63,23 +56,25 @@ and music at 24 bit are still [ERRATA question 92](https://github.com/iaincheswo
 | ref-71-48-24 | 48000 | 8 | 24 | 1.5 | - | 731,874 * | 469,266 | - | - | yes |
 | ref-71-96-24 | 96000 | 8 | 24 | 1.5 | - | 1,111,560 * | 1,449,674 | - | - | yes |
 
-Over the 22 rows with FFmpeg's stream: forge 12,386,406 bytes, FFmpeg 12,978,598, ratio 0.954.
-Over the 11 rows with DEE's stream: forge 240,344 bytes, DEE 327,246, ratio 0.734.
+\* The stream does not decode to the source.
 
-\* the other encoder's stream does not decode to the source (FFmpeg's strict decode: a different layout, a leg that alters the level, or a refusal); its bytes are shown and left out of the ratio and the totals.
+| Total | forge | Other encoder | Ratio |
+|---|---:|---:|---:|
+| 22 rows with a correct FFmpeg stream | 12,386,406 bytes | 12,978,598 bytes | 0.954 |
+| 11 rows with a correct DEE stream | 240,344 bytes | 327,246 bytes | 0.734 |
 
-**Film, concert and speech excerpts, run locally.** The owner's three Blu-ray discs gave fourteen excerpts of film audio, and a concert
-release (a Blu-ray rip on the owner's server, 2025) ten of music (two 40 s excerpts each of its TrueHD 7.1 track, also as 5.1 and as stereo
-by picking channels, and of its 96 and 192 kHz FLAC stereo tracks), all 24 bit. A film of a 1980s concert-driven drama (a UHD Blu-ray
-remux on the owner's server) gave four of music at 48 kHz, its lossless DTS-HD MA 5.1 track and its 24-bit FLAC stereo track, from two
-loud passages, and two of speech from its director's commentary, which is a lossy AC-3 track decoded to 24 bit and so a test signal, not a
-24-bit speech recording. The film excerpts: six of 45 s at 48 kHz
-(5.1 from the lossless DTS-HD MA track of one disc, and 7.1 from the TrueHD tracks of two, the 7.1 presentation of a TrueHD plus Atmos
-track) and eight of 40 s at 96 kHz (7.1 from the 96 kHz TrueHD track of the third disc, from its main feature and from a short clip, with
-the same audio as stereo and as 5.1 by picking channels, not mixing). All were decoded by FFmpeg. The 96 kHz audio is band-limited: its
-energy above 24 kHz is 74 to 82 dB below the total. The audio is copyrighted and is not in the repository: the table is what
-`compare_truehd_encoders.py --set none --corpus DIR` printed for the folder. Every forge stream decodes to its source in forge's decoder
-and in FFmpeg's strict decode, sample for sample.
+**Film, concert and speech audio.** The owner measured these 24-bit excerpts on a local computer. The audio has a copyright, so it is not in the repository. FFmpeg decoded all the sources. Each forge stream decodes to its source, in the forge decoder and in FFmpeg's strict decode.
+
+| Rows | Source |
+|---|---|
+| film 5.1, film 7.1 | Six excerpts of 45 s at 48 kHz, from the DTS-HD MA track of one disc and the TrueHD tracks of two discs |
+| film 96 kHz | Eight excerpts of 40 s from the 7.1 TrueHD track of a disc. The stereo and 5.1 rows use some of its channels. There is almost no audio above 24 kHz. |
+| concert | Excerpts of 40 s from a concert release. The 5.1 and stereo rows at 48 kHz use some channels of its TrueHD 7.1 track. The rows at 96 and 192 kHz use its FLAC stereo tracks. |
+| animated film | Excerpts of 30 s from the 5.1 TrueHD tracks of a disc |
+| concert film music | Excerpts of 40 s from a lossless DTS-HD MA 5.1 track and a FLAC stereo track |
+| interview speech | Excerpts of 40 s from a lossy AC-3 commentary track. This is a test signal, not a 24-bit recording. |
+
+The command is `compare_truehd_encoders.py --set none --corpus DIR`.
 
 | Source | Ch | s | FFmpeg | forge | forge/FFmpeg | forge, of the 24-bit PCM |
 |---|---:|---:|---:|---:|---:|---:|
@@ -118,56 +113,41 @@ and in FFmpeg's strict decode, sample for sample.
 | interview speech stereo (lossy source) a | 2 | 40 | 7,163,690 | 6,153,936 | 0.859 | 53.4% |
 | interview speech stereo (lossy source) b | 2 | 40 | 6,879,108 | 5,751,694 | 0.836 | 49.9% |
 
-On the 5.1 film forge is 0.95 of FFmpeg's size, as on the programme rows, and on the 96 kHz stereo and 5.1 0.84 to 0.94. **On the concert, real full-band music, forge is 0.93 to 0.95 of FFmpeg's size at 48 kHz
-(stereo, 5.1), 0.97 at 96 kHz and 1.02 and 1.04 at 192 kHz**: the concert is louder, full-band music where the programme rows are the repository's own recordings, and the 192 kHz loss is the specification's order-4 limit (below, ERRATA question 96). FFmpeg's 7.1 streams do not decode to the source, so they
-have no ratio. A 7.1 file with the standard channel mask lists BL BR before SL SR, TrueHD has Ls Rs before Lrs Rrs, and
-`forge decode` writes no mask: its output has the last four channels swapped in pairs, which the harness expects and FFmpeg's decode,
-which writes the mask's order, does not show.
+A 7.1 file with the standard channel mask has BL and BR before SL and SR. TrueHD has Ls and Rs before Lrs and Rrs. `forge decode` writes no mask, so the last four channels of its output are in a different order. The script knows this order.
 
 **What it shows.**
 
-- **5.1 music, the row that was worst: 101,314 bytes before, 56,672 now**, against DEE's 58,688 and FFmpeg's 63,254
-  (0.966 and 0.896). The cause was one output shift and quantiser step for all six channels: the source's L, R, Ls
-  and Rs are 16-bit material (7 or 8 clear low bits) and its C and LFE use all 24 bits, so the single step sent the
-  low 8 bits of four channels for nothing. The encoder now sends each channel's own shift and step
-  ([ERRATA entry 90](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/truehd/ERRATA.md)); a test fails if it does not
-  (`each channel sends its own clear low bits...`, mutation-checked), and the pull-request flow fails a change that makes any
-  of the 13 sources larger than FFmpeg's or DEE's stream of it.
-- **On the 13 committed sources forge is smaller than FFmpeg's encoder on every row where FFmpeg's stream is the source**
-  (0.507 to 0.932) and smaller than DEE's on every row where DEE's is (0.553 to 0.997; 0.734 over the 11 rows). Those
-  totals are led by the length-test and tone rows, where forge is 30 to 50 per cent smaller; on the two real 48 kHz music
-  sources forge is 1 and 3.4 per cent smaller than DEE and 17.5 and 10.4 per cent smaller than FFmpeg.
-  The DEE rows at 0.997 and 0.990 are ties, not wins.
-- **On the programme material forge is 0.85 to 0.96 of FFmpeg's size at 44.1 to 96 kHz** (0.954 over all 22 rows
-  FFmpeg's stream is the source of, the 13 sources included).
-- **At 192 kHz forge is larger than FFmpeg: 1.064 stereo and 1.149 for 5.1.** The specification limits the filter
-  order there to 4 and FFmpeg's encoder writes order 7 ([ERRATA entry 35](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/truehd/ERRATA.md)). FFmpeg 8.0.1's
-  strict decode refused forge's 192 kHz streams of 3 or more channels while they had one substream, as the text of
-  the specification has it; its own encoder writes two, and so does forge now, with FFmpeg's decode of the 5.1 row exact
-  ([ERRATA entry 90](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/truehd/ERRATA.md), provisional until the owner confirms).
-- **DEE's 96 kHz streams are not the source**: FFmpeg's strict decode of them differs from it (about -47 dB, [ERRATA entry 50](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/truehd/ERRATA.md)),
-  so their sizes are not a size for the same audio and are not compared. Forge is 0.932 of FFmpeg's size on the
-  96 kHz music, and the gap to DEE's smaller figure is not a gap in coding.
-- **FFmpeg's 8-channel streams are not the source either** (`*` on the 7.1 and 8-channel rows), so FFmpeg has no 7.1 size to compare with.
-- **What was tried and is not in the encoder.** A least-squares (covariance) FIR candidate beside the windowed autocorrelation one
-  changed the 96 kHz music by 0.04 per cent and was dropped. On that source a long filter (order 32) needs about 11 per cent fewer
-  bits than order 8 by an estimate with exact coefficients, which is the case of music resampled up by FFmpeg. Measured on real
-  recordings, with the coefficients quantised as the format asks and the recursion run in integers
-  (`tools/checks/estimate_truehd_iir_gain.py`, 13 files), the format's IIR filter next to a FIR of order 8 is 99.9 to 100.4 per cent of
-  order 8's residual bits, and 99.7 to 100.0 per cent if the better of the two is taken for each segment; it saves 3.7 per cent at 96 kHz
-  and 11 per cent at 192 kHz only on the resampled test signal. It is not written ([ERRATA question 91](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/truehd/ERRATA.md)).
-- **Against a retail encoder's stream of the same audio.** The 192 kHz and 48 kHz 5.1 TrueHD tracks of an animated film's UHD Blu-ray
-  were decoded and re-encoded by forge: a unit of forge's stream is 0.990 of the retail unit's size at 192 kHz and 0.995 at 48 kHz (bytes
-  per access unit, the two excerpts covering slightly different spans), exact in forge's decoder and in FFmpeg's strict decode; on 30 s
-  excerpts forge is 0.997 and 1.010 of FFmpeg's encoder's size at 192 kHz and 0.90 at 48 kHz. Both retail tracks have the layout forge
-  writes at these rates, two substreams of 2 and 6 channels; their substream 1 carries restart sync 0x31EB, which forge now writes too
-  ([ERRATA entry 97](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/truehd/ERRATA.md)).
+| Audio | forge size, compared with FFmpeg |
+|---|---|
+| The 13 short sources | 0.507 to 0.932 |
+| The programme rows, 44.1 to 96 kHz | 0.85 to 0.96 |
+| Film 5.1 at 48 kHz | 0.95 |
+| Film at 96 kHz, stereo and 5.1 | 0.84 to 0.94 |
+| Concert at 48 kHz, stereo and 5.1 | 0.93 to 0.95 |
+| Concert at 96 kHz | 0.97 |
+| Concert at 192 kHz | 1.02 and 1.04 |
+| Programme at 192 kHz | 1.064 stereo, 1.149 for 5.1 |
+| Animated film 5.1 | 0.90 to 0.91 at 48 kHz, 0.997 and 1.010 at 192 kHz |
+| 7.1 | No ratio, because the FFmpeg streams do not decode to the source |
+
+- **At 192 kHz, forge is larger than FFmpeg.** The specification limits the filter order to 4 at that rate, and FFmpeg uses order 7 ([ERRATA entries 35 and 96](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/truehd/ERRATA.md)).
+- **Compared with DEE, forge is smaller on each row with a correct DEE stream** (0.553 to 0.997). Most of that difference comes from the tone and length sources. On the two real music sources, forge is 1% and 3.4% smaller. The rows at 0.997 and 0.990 are almost equal.
+- **The DEE streams at 96 kHz do not decode to their source.** The difference is about -47 dB ([ERRATA entry 50](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/truehd/ERRATA.md)). Do not compare their size.
+- **Each channel has its own shift and step.** On the 5.1 music source, some channels have 16 bits and others have 24 bits. The encoder does not send the empty bits of the 16-bit channels ([ERRATA entry 90](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/truehd/ERRATA.md)). A test checks this. The checks of a pull request fail if one of the 13 sources becomes larger than the FFmpeg or the DEE stream.
+- **At 192 kHz with three or more channels, forge writes two substreams.** FFmpeg 8.0.1 refuses such a stream with one substream. This is provisional until the owner confirms it (ERRATA entry 90).
+
+Two other methods are not in the encoder, because they give almost no improvement:
+
+| Method | Result |
+|---|---|
+| A FIR filter from the covariance method | The 96 kHz music changed by 0.04% |
+| The IIR filter of the format | 99.7% to 100.0% of the bits on 13 real recordings (`tools/checks/estimate_truehd_iir_gain.py`, [ERRATA question 91](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/truehd/ERRATA.md)). It saves 3.7% at 96 kHz and 11% at 192 kHz only on audio that FFmpeg made from 48 kHz. |
+
+**Against the encoder of a disc.** forge encoded the two TrueHD tracks of the animated film again. The forge access unit is 0.990 of the size on the disc at 192 kHz, and 0.995 at 48 kHz. The two tracks have two substreams, of 2 and 6 channels, the same as forge writes ([ERRATA entry 97](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/truehd/ERRATA.md)).
 
 ## Decoder speed
 
-Wall time of `forge decode IN OUT.wav` against `ffmpeg -f truehd -i IN -f null -` on the streams forge wrote, the fastest
-of 9 runs, so **both include starting the process, and forge also writes the WAV file**, which only works against it. The short
-streams (1.5 s) are mostly process start.
+The table compares `forge decode IN OUT.wav` with `ffmpeg -f truehd -i IN -f null -`, on the forge streams. Each value is the fastest of 9 runs. The times include the start of the program. For the short streams, that is most of the time. forge also writes a WAV file, and FFmpeg does not.
 
 | Stream | Audio s | forge ms | FFmpeg ms | forge x real time | FFmpeg x real time |
 |---|---:|---:|---:|---:|---:|
@@ -178,8 +158,7 @@ streams (1.5 s) are mostly process start.
 | music-20-192-24 | 5 | 68.3 | 106.6 | 73.2 | 46.9 |
 | ref-71-48-24 | 1.5 | 36.4 | 69.7 | 41.2 | 21.5 |
 
-In process, with no file and no process start, `iclforge-bench` (the fastest of five runs, 20 passes over the stream, a machine in
-use: a figure moves by a third from run to run):
+`iclforge-bench` measures the decoder and the encoder with no file and no program start. Each value is the fastest of five runs. Other programs used the computer, so a value can change by a third from run to run.
 
 | Workload | Microseconds an access unit | Times real time |
 |---|---:|---:|
@@ -194,18 +173,27 @@ use: a figure moves by a third from run to run):
 | `truehd_51_96k_encode` | 97.2 | 8.6 |
 | `truehd_stereo_192k_encode` | 53.7 | 15.5 |
 
-FFmpeg's decoder with `-stream_loop 40` over the same 5.1 stream measured about 140 times real time (`-benchmark`, user time
-0.55 to 0.84 s and real time 0.44 s for 61.5 s of audio), so forge's in-process figure is in the same range; the two are not the same measurement and
-the wall-clock table above is the comparison. Windows, macOS and ARM figures come from the CI legs, not from this page.
+The rear surrounds of `truehd_71_decode` repeat two channels.
+
+FFmpeg decoded the same 5.1 stream 40 times (`-stream_loop 40`) at about 140 times real time. This is not the same measurement as `iclforge-bench`. Use the first table to compare the two decoders. The values for Windows, macOS and ARM in CI are on [Performance trend](performance-trend.md).
 
 ## Damaged streams
 
-One change to a 5.1 stream of 72,000 frames, then each decoder. Each cell is the exit status, the frames written, the
-frames equal to the source and the longest run of source frames missing or wrong. "forge" is `forge decode` as it runs (it
-stops at the first failed check); "forge lenient" is `truehd-check=lenient` (it counts the failure and goes on); "FFmpeg
-strict" is the flags the encoder tests use, `-xerror -err_detect crccheck+bitstream+buffer+explode`.
+This test makes one change to a 5.1 stream of 72,000 frames, and then decodes it.
 
-Damaged `ref-51-48-24` (72,000 frames). Each cell: exit status, frames written, frames equal to the source, longest run missing or wrong.
+| Column | Decoder |
+|---|---|
+| forge | `forge decode`. It stops at the first error. |
+| forge lenient | `truehd-check=lenient`. It counts the error and continues. |
+| FFmpeg | The usual options |
+| FFmpeg strict | `-xerror -err_detect crccheck+bitstream+buffer+explode` |
+
+The stream is `ref-51-48-24`. Each cell has four values:
+
+1. The exit status
+2. The frames written
+3. The frames equal to the source
+4. The longest run of incorrect or missing frames
 
 | Damage | forge | forge lenient | FFmpeg | FFmpeg strict |
 |---|---|---|---|---|
@@ -220,26 +208,19 @@ Damaged `ref-51-48-24` (72,000 frames). Each cell: exit status, frames written, 
 
 **What it shows, and what it does not.**
 
-- **Recovery is the same.** With the failure counted and the decode going on, forge and FFmpeg recover the same frames at the next
-  restart in every case (the same `exact` column), including after a lost unit, junk between units and a cut stream. Forge is not
-  better at resynchronising and the page does not say it is.
-- **A flipped bit in a payload is where they differ.** FFmpeg warns that the substream's parity, checksum and lossless check
-  failed and writes 2,545 wrong frames with exit status 0, as it runs and with the strict flags. Forge as it runs stops at that unit and
-  exits 2. A library test flips 48 bits across two units of a real stream and a strict decode refuses all 48
-  (`one bit flipped in the payload of any unit...`, mutation-checked: switching the parity and CRC checks off fails all 48). Forge
-  lenient does what FFmpeg does, and counts the failure.
-- **Exit status.** Forge as it runs refuses every damage except the junk before the first unit, which all four skip. FFmpeg as it runs exits 0 on
-  all of them, and with the strict flags it fails on a dropped or zeroed unit only. Whether stopping is better than writing what can be read
-  is the caller's choice, and forge offers both.
+- **The two decoders recover equally well.** If forge continues after the error, it recovers the same frames as FFmpeg in each case.
+- **A changed bit in the audio data gives different results.** FFmpeg shows a warning, writes 2,545 incorrect frames, and exits with status 0. The strict options do not change this. forge stops at that unit and exits with status 2. In lenient mode, forge does the same as FFmpeg and counts the error. A test changes 48 bits in a real stream, and forge refuses all 48.
+- **The exit status is different.** forge refuses each type of damage except data before the first unit, which all the decoders ignore. FFmpeg exits with status 0 for all of them. FFmpeg strict refuses only a missing unit and a unit of zeros.
+
+You can select how forge handles an error, with `truehd-check`.
 
 ## What is not measured
 
-- No 24-bit programme material and no real 7.1 or film material (above).
-- DEE's speed: it is a licensed binary on another machine; the question is [ERRATA question 94](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/truehd/ERRATA.md).
-- Memory beyond `iclforge-membench`'s per-frame counts; the TrueHD rows are in [Performance trend](performance-trend.md).
-- Windows, macOS, ARM and the small parts: CI legs and the ESP32 phase of the plan, not this machine.
-- The tiers of the arithmetic audit: the decoder is exact integer arithmetic and has one tier; the encoder's analysis is `double`, and the
-  one AVX2 kernel (the bit count) has its own bit-exactness test. No float, fixed-point or further SIMD tier was written here.
+- 24-bit speech from a lossless source
+- The speed of DEE ([ERRATA question 94](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/truehd/ERRATA.md))
+- Memory. The TrueHD rows of `iclforge-membench` are on [Performance trend](performance-trend.md).
+- Other computers, macOS, ARM and small devices
+- Float or fixed-point versions. The decoder uses only exact integers. The analysis of the encoder uses `double`, and one AVX2 function counts the bits. A test shows that this function gives the same bits.
 
 ## Run it again
 
@@ -249,5 +230,9 @@ python tools/checks/compare_truehd_encoders.py --forge build/bin/forge --set D:/
 python tools/checks/compare_truehd_decoders.py --forge build/bin/forge
 ```
 
-Tools: forge 0.10.0-beta.1+5866; FFmpeg 8.0.1 (gyan.dev full build, the version `.github/workflows/_ci-core.yml` pins); DEE 6.5.4 for the
-committed legs; Windows 11, MSVC 14.51 Release, AMD Ryzen 9 5950X (16 cores).
+| Tool | Version |
+|---|---|
+| forge | 0.10.0-beta.1+5866 |
+| FFmpeg | 8.0.1, gyan.dev full build |
+| DEE | 6.5.4 |
+| Computer | Windows 11, MSVC 14.51 Release, AMD Ryzen 9 5950X (16 cores) |

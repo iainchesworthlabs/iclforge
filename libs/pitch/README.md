@@ -2,7 +2,7 @@
 
 # pitch
 
-A singing voice's pitch: a fundamental-frequency tracker (the McLeod Pitch Method, written from the paper), a reference melody as a contour on a fixed grid or as notes, and a pitch score of one against the other with an estimate of how early or late the singer is, and a check that says when a microphone is mostly the played signal coming back from the speakers. Standard library only, so that Hearth, the browser and the sink firmware can all link it. Internal; never installed.
+The pitch of a voice that sings: the fundamental frequency (the McLeod Pitch Method, written from the paper), compared with a reference melody. The melody is a contour on a fixed grid, or notes. The result is a score, with an estimate of how early or late the singer is. It also detects a microphone that hears mostly the loudspeakers. It uses only the standard library, so Hearth, the browser and the sink firmware can link it. Internal; never installed.
 
 A library, internal to the repository.
 
@@ -15,8 +15,8 @@ A library, internal to the repository.
 
 - `include/iclforge/pitch/`: the public headers
 - `src/`: the implementation and its private headers
-- `tests/`: its tests, one binary
-- `fuzz/`: its libFuzzer harnesses, with their seeds and regressions
+- `tests/`: the tests, in one program
+- `fuzz/`: the libFuzzer harnesses, with their seeds and regressions
 
 ## Build and test
 
@@ -25,8 +25,8 @@ cmake --preset config-linux-gcc && cmake --build --preset build-linux-gcc
 ctest --preset test-linux-gcc -L pitch
 ```
 
-All the projects are in the one CMake build; `ctest -L` runs this project's tests alone.
+All the projects are in one CMake build. `ctest -L` runs only the tests of this project.
 
-The table of projects, what each uses and the rules it is held to:
+For the table of the projects and their rules, see
 [`tools/checks/projects.json`](../../tools/checks/projects.json) and the
 [projects page](../../docs/projects.md).

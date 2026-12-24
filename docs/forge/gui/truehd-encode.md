@@ -1,32 +1,58 @@
 # Encode TrueHD
 
-**Encode TrueHD…**, a button of the **Open stream…** dialog (the header has no room for a fourth entry), codes a WAV file losslessly as TrueHD: the stream decodes to
-exactly the samples that went in. It is the window's twin of `forge truehd-encode`, and the command that does what the dialog
-would is shown at its foot.
+**Encode TrueHD…** is a button in the **Open stream…** dialog. It encodes a WAV file as TrueHD, which is lossless: the stream
+decodes to exactly the same samples. It does the same work as `forge truehd-encode`, and the dialog shows that command at the
+bottom.
 
-It is a dialog of its own, not a fourth entry of the workbench's codec list. The workbench plans an AC-3 family encode (a bit
-rate, a coding mode, metadata, a channel layout the operator chooses); a lossless encode has none of those, and the codec
-list belongs to the AC-3 library. Like **QC a stream…** and **Open stream…** it works whatever is loaded in the workbench.
+This is a separate dialog, because a lossless encode has no bit rate, coding mode or channel layout to select. It does not use the
+source in the workbench.
 
-1. **Choose WAV…** picks the source. The WAV's channel mask names the speakers, as it does for the command line; a file with no mask is
-   taken in the order `forge decode` writes (L R C LFE Ls Rs). A mask whose speakers are not a TrueHD channel assignment is
-   refused with a sentence. A **Save as…** name beside the WAV is proposed and can be changed; the file always ends in `.thd`.
-2. **Verify** decodes every access unit as it is written and compares it with the input (`verify`). It is slower.
-3. **Write the 2 and 6 channel presentations as folded-down mixes** is `truehd-downmix=standard`; left off, substream 0 carries the
-   first two channels as they are and a 2 channel decode gives L and R unchanged. The folding gains are provisional
-   ([`libs/truehd/ERRATA.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/truehd/ERRATA.md), question 13).
-4. **Channel meaning…** opens a table of what the stream says about each presentation (TH spec section 14.1), the options
-   `forge truehd-encode` reads as `truehd-dialnorm-2ch=`, `-6ch=` and `-8ch=`, `truehd-mix-level-*`, `truehd-source-format-6ch=` and
-   `-8ch=`, `truehd-control-*` (default, on or off), `truehd-heavy-drc-start-up-gain=` and `truehd-drc-start-up-gain=`. The values go into
-   every major sync of the stream; a field left empty is written as zero, as FFmpeg's streams have them. A value the command
-   line would refuse is refused under its field with the same sentence (`truehd-dialnorm-6ch is a whole number from 0 to 31`), and
-   **Encode** waits. The command line at the foot carries them. **Provisional:** no decoder here applies these fields, the
-   specification gives no units for most of them and there is no oracle until the DEE set
-   ([`libs/truehd/ERRATA.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/truehd/ERRATA.md), questions 51 to 55), so
-   the line under the buttons says so when any was written. **QC a stream…** shows the stored dialogue norm of each presentation.
-5. **Encode** runs off the window's event loop, with a progress bar and **Stop**; a stopped run writes nothing. The line under the
-   buttons says what was written: channels, rate, length, access units, restart intervals and the size against the 24-bit PCM.
+1. Click **Choose WAV…** and select the source.
+2. Change the **Save as…** name if necessary. The extension selects the file type: `.thd`, `.mkv`, `.mp4`, or `.m2ts` and `.ts`.
+3. Set the options that you want.
+4. Click **Encode**.
 
-The result is a bare `.thd` stream, which **Open stream…** plays and **QC a stream…** checks. What the window does not do, the
-command line does: Matroska, MP4 and a Blu-ray transport stream (`forge truehd-encode in.wav out.mkv`, or `forge mkv`, `mp4` and `ts` of
-the stream). The session (the WAV files, their offsets and map, verify, the downmix and the options) is saved as a project of codec `truehd` ([the format](projects.md)), and `forge project` runs it.
+A progress bar and a **Stop** button appear. If you stop the run, Forge writes no file. When the run is complete, the line below
+the buttons shows the channels, the rate, the length, the access units and the restart intervals. It also compares the size with
+the 24-bit PCM.
+
+**The channels.** The channel mask of the WAV file gives the speakers. If the file has no mask, Forge uses the order that
+`forge decode` writes (L R C LFE Ls Rs). If the speakers are not a TrueHD channel assignment, Forge refuses the file and tells you
+why.
+
+**The options:**
+
+| Option | What it does | On the command line |
+|---|---|---|
+| **Verify** | decodes each access unit and compares it with the input. This is slower | `verify` |
+| **Write the 2 and 6 channel presentations as folded-down mixes** | makes a downmix for the smaller presentations. If it is off, substream 0 carries the first two channels, and a 2-channel decode gives L and R with no change | `truehd-downmix=standard` |
+| **Several sources…** | adds more WAV files. You set the place of each channel, and the start time of each source | `src=`, `map=`, `offset=` |
+| **More options…** | sets the restart interval, the major syncs, the peak rate, the filter order, the matrix search and the downmix gains. An empty field uses the default of the encoder | the `truehd-` options |
+| **Channel meaning…** | opens a table of the data about each presentation (TH spec section 14.1) | see below |
+
+The gains of the downmix are provisional
+([`libs/truehd/ERRATA.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/truehd/ERRATA.md), question 13).
+
+**Channel meaning…** sets these options of `forge truehd-encode`:
+
+- `truehd-dialnorm-2ch=`, `truehd-dialnorm-6ch=` and `truehd-dialnorm-8ch=`
+- `truehd-mix-level-*`
+- `truehd-source-format-6ch=` and `truehd-source-format-8ch=`
+- `truehd-control-*` (default, on or off)
+- `truehd-heavy-drc-start-up-gain=` and `truehd-drc-start-up-gain=`.
+
+Each major sync of the stream carries the values. An empty field becomes zero, as in the streams of FFmpeg. If a value is not
+permitted, a sentence below its field tells you, for example `truehd-dialnorm-6ch is a whole number from 0 to 31`. You cannot click
+**Encode** until you correct it.
+
+!!! note "The Channel meaning fields are provisional"
+    No decoder in this project applies these fields. The specification gives no units for most of them, and we have no reference to
+    compare them with
+    ([`libs/truehd/ERRATA.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/truehd/ERRATA.md), questions 51 to 55).
+    If you set one, the line below the buttons tells you this. **QC a stream…** shows the dialogue norm of each presentation.
+
+A `.thd` file is a stream without a container. **Open stream…** plays it, and **QC a stream…** examines it. The other file types are
+Matroska, MP4 and a Blu-ray transport stream.
+
+You can save the full setup (the WAV files, their offsets and map, and the options) as a project with the codec `truehd`. `forge
+project` can then run it. The project does not contain the file type. See [the format](projects.md).

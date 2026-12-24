@@ -1,39 +1,28 @@
 # forge
 
-`forge` is the command-line front end over the ICL Forge library — 50 commands covering
-synthesis, file encoding/decoding, container wrapping, inspection, live capture/playback, and the
-tool's own self-description (`help`, `man`, `completions`). It reads and writes AC-3, E-AC-3 (with
-the Atmos object layer) and AC-4, and decodes, inspects, measures and wraps TrueHD and MLP and
-encodes TrueHD; the [Commands](commands.md) page says which command takes which, and which refuse
-TrueHD.
-Two of the 49 (`atmos-adm` and `atmos-iab`) only *run* in a build configured with
-`-DICLFORGE_BUILD_ADM=ON`, but are always *listed* — the same "shown, not hidden" treatment
-this page's own live-audio commands get when the platform can't run them either (see
-[Commands](commands.md)'s own ADM section). Every command it can run is backed by the same public
-library documented under [Library](../../library/index.md); every codec and format decision lives in
-the library, and the CLI keeps only small local helpers of its own (the DASH MPD document wrapper
-`fmp4` writes; the scene files behind `atmos-path`/`atmos-encode` are parsed by the library's
-own `iclforge::objects::oba::read_scene`).
+`forge` is the command-line program of ICL Forge. It has more than 50 commands to make, encode, decode, examine, wrap, capture and play streams. It reads and writes AC-3, E-AC-3 (with Atmos objects), AC-4
+and TrueHD. It also reads MLP. [Commands](commands.md) tells you which codecs each command accepts.
 
-Run it with no arguments for the full usage text — the command list in [Commands](commands.md)
-is transcribed from it by hand. Nothing in the build compares the two, so the binary is the
-authority where they disagree; `forge help` on your own build settles any question either page
-raises.
+To see the full list of commands, run it without arguments:
 
 ```bash
 forge
 ```
 
+The list in [Commands](commands.md) is a copy of this text. If the two are different, `forge help` on your computer is correct.
+
+`atmos-adm` and `atmos-iab` operate only in a build with `-DICLFORGE_BUILD_ADM=ON`. The list always shows them.
+
+For developers: the codecs and the formats are in the [library](../../library/index.md). The program has only small functions of its own, for example the DASH MPD that `fmp4` writes.
+
 ## Installing
 
-`forge` installs as part of Forge. See [Installing Forge](../index.md#installing) for the
-prebuilt archives, Homebrew, winget, and source-build paths.
+`forge` is part of Forge. See [Installing Forge](../index.md#installing).
 
-`forge` is also the name of Foundry's command (the Ethereum toolkit) and of Laravel Forge's. On a
-computer that has either, the one that comes first on the `PATH` runs. Put ICL Forge's directory
-before it, or call `forge` by its full path, when a shell answers with the wrong program;
-`forge --version` of this one starts with `iclforge`. The pre-releases up to `0.10.0-beta.1` call
-the program `ac3cli`, and [Renamed](../../renamed.md) lists the other old names.
+Two other products also have a command with the name `forge`: Foundry (the Ethereum tools) and Laravel Forge. If you have one of them, the shell runs the first one in the `PATH`. To find out which one runs, use
+`forge --version`. The output of ICL Forge starts with `iclforge`. If the incorrect program runs, put the folder of ICL Forge first in the `PATH`, or use the full path.
+
+In the pre-releases up to `0.10.0-beta.1`, the name of the program is `ac3cli`. [Renamed](../../renamed.md) lists the other old names.
 
 ## Version
 
@@ -41,11 +30,7 @@ the program `ac3cli`, and [Renamed](../../renamed.md) lists the other old names.
 forge --version
 ```
 
-Prints the semantic version plus git provenance — commit, branch, the build target, the vector
-kernel set the codec was compiled with, and a dirty flag. The version itself is derived from the
-nearest reachable `v*` git tag at configure time, so it tracks the latest release tag (see
-[Releasing](../../releasing.md) and `cmake/GitVersionDerivation.cmake`); the rest is stamped in at
-build time by `cmake/GenerateVersion.cmake`. A build from past the tag looks like this:
+The output shows the version and where the build came from:
 
 ```
 iclforge 0.10.0-beta.1+2637
@@ -56,92 +41,96 @@ iclforge 0.10.0-beta.1+2637
   kernels: x86_64-sse2
 ```
 
-The headline carries the commits past the tag as semver build metadata: `+2637` is 2 637 commits
-past `v0.10.0-beta.1` (the `release:` line carries git's own describe of it), so a build from
-between releases is not mistaken for the tagged one. `kernels:` is `generic`, `x86_64-sse2` or
-`aarch64-neon`, the `arch-*` directory of `libs/base/variants/` the binary was built from. A tree with
-uncommitted changes adds a `state:   dirty (uncommitted changes)` line.
+- **The version** comes from the nearest `v*` tag in git ([Releasing](../../releasing.md), `cmake/GitVersionDerivation.cmake`). `+2637` means that the build is 2 637 commits after that tag.
+- **`kernels:`** is the set of vector functions in the build: `generic`, `x86_64-sse2` or `aarch64-neon` (the `arch-*` folder of `libs/base/variants/`).
+- **`state:   dirty (uncommitted changes)`** appears if the source had changes that were not in a commit.
 
-`--version` (or its `-v` alias) is a flag, not one of the 50 commands — it's handled
-before argument parsing and exits immediately. So are `--help` and `-h`, which print the named
-command's own help (or the full listing when no command was named).
+`-v` is the same as `--version`. `--help` and `-h` show the help of the command that you give, or the full list.
 
 ## Conventions shared across commands
 
-- **Layouts** (`mono | stereo | 1+1 | 51 | 71 | 512 | 514 | 714`) name a channel bed by
-  ear-friendly shorthand. AC-3 only reaches `mono | stereo | 1+1 | 51`; anything wider needs
-  the dependent substreams that only E-AC-3 has. A layout can also be a comma-separated
-  [Table E2.5](../../library/channel-plans-and-routing.md) location list
-  (e.g. `L,C,R,LFE,Vhl,Vhr`) for a channel set none of the named layouts cover — AC-3 accepts
-  one too, as long as it needs no dependent substream — see
-  [Options & grammars](metadata-options.md) for the full grammar.
-- **`out.ac3`, `out.ec3` and `out.ac4`** are the convention the examples follow. Most commands
-  ignore the suffix: the command decides the codec (`encode` writes AC-3, `eac3-encode` E-AC-3,
-  `ac4-encode` AC-4). Four read it: `transcode` takes its output codec from it (`codec=ac3|eac3|ac4`
-  where the name cannot say, such as `-`), `ac4-encode` and `atmos-encode` with `codec=ac4` write an
-  MP4 file when the name ends in `.mp4`, `.m4a` or `.mov` and a raw stream otherwise, and `remux`
-  picks the container from the extension of its output.
-- **`ac4-encode` takes no `[layout]`.** It takes its layout from the WAV's channel count (1 mono,
-  2 stereo, 5 and 6 5.0 and 5.1, 9 and 10 5.0.4 and 5.1.4; see
-  [`ac4-encode`](commands.md#ac4-encode)), and `record`/`live` with `codec=ac4` take `layout=`
-  from mono, stereo, 5.0 (`layout=L,C,R,Ls,Rs`) and 5.1.
-- **`-` means stdin or stdout** in place of a path, the conventional Unix pipe convention, so a
-  WAV or stream never needs to touch a disk at all:
+### Layouts
 
-  ```bash
-  forge encode - - 448 couple < in.wav > out.ac3
-  forge decode - - < out.ac3 > out.wav
-  ```
+A layout is one of these names: `mono | stereo | 1+1 | 51 | 71 | 512 | 514 | 714`. AC-3 accepts only `mono | stereo | 1+1 | 51`, because the others need the dependent substreams of E-AC-3.
 
-  Everything else about the command is unchanged; only the argument's meaning changes from "open
-  this path" to "use the standard stream instead". As an input, `-` reads an encoded stream or
-  container for `decode`, `probe`, `qc`, `levels`, `loudness`, `transcode`, `metadata`,
-  `normalize`, `cut`, `cat` (one of its inputs), `strip-objects`, `demux`, `remux`, `mp4`, `mkv`,
-  `ts`, `fmp4` and `spdif`, IEC 61937 bursts for `unspdif`, and a WAV file for `encode`,
-  `eac3-encode`, `ac4-encode`, `atmos-encode` and `atmos-cbi`; `levels` and `loudness` cannot take
-  a WAV file on `-`. As an
-  output, `-` writes stdout for `encode`, `eac3-encode`, `ac4-encode`, `atmos-encode`,
-  `atmos-cbi`, `decode`, `transcode`, `metadata`, `normalize`, `cut`, `cat`, `strip-objects`,
-  `unspdif`, `demux` and the generators (`silence`, `sine`, `orbit`, `atmos`, `atmos-path`,
-  `eac3-silence`, `eac3-sine`). `mp4`, `mkv`, `ts` and `spdif` take `-` as the name of a file to
-  write, and `remux` refuses it. Windows needs no special handling on the caller's part — forge
-  puts stdin/stdout into binary mode itself before the first byte crosses either one.
-- **Metadata options** (`drc=`, `heavy`, `dialnorm=`, `cmixlev=`, …) can follow the positional
-  arguments of any encoding command, in any order — see
-  [Options & grammars](metadata-options.md), including which commands ignore which options.
-  A TrueHD or MLP run applies few options and refuses the rest by name with exit status 1, rather
-  than accepting and dropping them; [TrueHD and MLP](commands.md#truehd-and-mlp) lists which.
-- **PCM-carrying commands report per-channel peak/RMS levels when they finish**; `record` meters
-  live. With `-` as the output path, every encode and decode path sends that report (and the rest
-  of its status text — `dialnorm=auto`'s measurement line and the `src=`/`map=` multi-source
-  paths' summary/routing/levels report included) to stderr, so it never lands in the middle of
-  the piped stream.
-- **Exit codes are documented and distinct**: `0` success, `1` usage, `2` input, `3` output,
-  `4` unavailable here, `5` runtime, `6` a failed QC gate, `7` internal. `forge help exit-codes`
-  prints the table; [Options & grammars](metadata-options.md#exit-codes) explains each.
-- **`quiet` and `verbose`** follow the positional arguments of any command: `quiet` silences the
-  status output (never the errors, never a reporting command's report, never a `-` payload), and
-  `verbose` turns on the stderr progress line whatever the run's length.
-- **`help <command>`, `--help` and `-h`** print one command's own row and the grammars it uses;
-  `man` and `completions <shell>` print a generated man page and shell completion script, all
-  four rendered from the same command table so none of them can drift from what dispatch accepts.
-- **Commands needing audio hardware** (`devices`, `record`, `monitor`, `live`, `outputs`,
-  `identify`, `play`, `spatial`) report themselves unavailable on a build with no capture,
-  passthrough, monitor or spatial backend, rather than failing to link — see the per-OS Platform
-  notes pages
-  ([Windows](../../platforms/windows.md), [Linux](../../platforms/linux.md),
-  [Raspberry Pi](../../platforms/raspberry-pi.md), [macOS](../../platforms/macos.md),
-  [Android](../../platforms/android.md)) for what's actually hardware-confirmed on each OS.
-- **`play` follows the sink**: given a `device_index`, it reads that endpoint's own
-  advertised capabilities before committing to a format. That read is itself backend-specific —
-  real today only on ALSA, a live probe everywhere else, same per-OS pages above — see
-  [Commands → Following the sink](commands.md#following-the-sink).
+A layout can also be a list of positions from [Table E2.5](../../library/channel-plans-and-routing.md), for example `L,C,R,LFE,Vhl,Vhr`. See [Options and grammars](metadata-options.md).
+
+`ac4-encode` has no `[layout]` argument. It uses the number of channels in the WAV file: 1 (mono), 2 (stereo), 5 (5.0), 6 (5.1), 9 (5.0.4) or 10 (5.1.4). See [`ac4-encode`](commands.md#ac4-encode). `record` and `live` with
+`codec=ac4` accept `layout=` for mono, stereo, 5.0 (`layout=L,C,R,Ls,Rs`) and 5.1.
+
+### File names
+
+Most commands ignore the extension of the output file, because the command selects the codec. `encode` writes AC-3, `eac3-encode` writes E-AC-3, and `ac4-encode` writes AC-4. These commands use the extension:
+
+| Command | What the extension selects |
+|---|---|
+| `transcode` | the codec. If the name does not show it, use `codec=ac3\|eac3\|ac4` |
+| `ac4-encode`, and `atmos-encode` with `codec=ac4` | an MP4 file for `.mp4`, `.m4a` and `.mov`, or a raw stream |
+| `truehd-encode`, `truehd-atmos` | Matroska, MP4, a Blu-ray transport stream, or a raw stream |
+| `silence`, `sine` | TrueHD for `.thd`, or AC-3 |
+| `remux` | the container |
+
+### Pipes
+
+`-` in place of a path means stdin or stdout, so you can use a pipe:
+
+```bash
+forge encode - - 448 couple < in.wav > out.ac3
+forge decode - - < out.ac3 > out.wav
+```
+
+| Use | Commands |
+|---|---|
+| A stream or a container from stdin | `decode`, `probe`, `qc`, `levels`, `loudness`, `transcode`, `metadata`, `normalize`, `cut`, `cat` (one input), `strip-objects`, `demux`, `remux`, `mp4`, `mkv`, `ts`, `fmp4`, `spdif` |
+| IEC 61937 bursts from stdin | `unspdif` |
+| A WAV file from stdin | `encode`, `eac3-encode`, `ac4-encode`, `atmos-encode`, `atmos-cbi`. `levels` and `loudness` cannot do this |
+| Output to stdout | `encode`, `eac3-encode`, `ac4-encode`, `atmos-encode`, `atmos-cbi`, `decode`, `transcode`, `metadata`, `normalize`, `cut`, `cat`, `strip-objects`, `unspdif`, `demux`, and `silence`, `sine`, `orbit`, `atmos`, `atmos-path`, `eac3-silence`, `eac3-sine` |
+
+`mp4`, `mkv`, `ts` and `spdif` write to a file with the name `-`. `remux` refuses `-` as an output. On Windows, `forge` sets the pipe to binary mode.
+
+### Options
+
+You can put the metadata options (`drc=`, `heavy`, `dialnorm=`, `cmixlev=`, …) after the arguments of an encode command, in any order. See [Options and grammars](metadata-options.md).
+
+For TrueHD and MLP, few options apply. `forge` refuses the others with exit code 1. See [TrueHD and MLP](commands.md#truehd-and-mlp).
+
+All commands accept these two options:
+
+- `quiet` stops the status text. It does not stop errors, reports, or the output of a pipe.
+- `verbose` always shows the progress line on stderr.
+
+### Output and exit codes
+
+A command that encodes or decodes shows the peak and the RMS of each channel at its end. `record` shows them during the capture. If the output is `-`, all the status text goes to stderr.
+
+The exit codes are:
+
+| Code | Meaning |
+|---|---|
+| `0` | success |
+| `1` | usage error |
+| `2` | input error |
+| `3` | output error |
+| `4` | not available in this build |
+| `5` | runtime error |
+| `6` | a QC check failed |
+| `7` | internal error |
+
+`forge help exit-codes` shows this table. [Options and grammars](metadata-options.md#exit-codes) explains each code.
+
+### Help
+
+`help <command>` shows the help of one command. `man` prints a man page, and `completions <shell>` prints a completion script. All of these come from the same table as the commands.
+
+### Audio hardware
+
+`devices`, `record`, `monitor`, `live`, `outputs`, `identify`, `play` and `spatial` need audio hardware. If the build has no audio backend for a command, the command tells you. These pages show what has a test on real hardware:
+[Windows](../../platforms/windows.md), [Linux](../../platforms/linux.md), [Raspberry Pi](../../platforms/raspberry-pi.md), [macOS](../../platforms/macos.md) and [Android](../../platforms/android.md).
+
+If you give a `device_index` to `play`, it finds out what the device accepts before it selects a format. See [Following the sink](commands.md#following-the-sink).
 
 ## Next
 
-- [Commands](commands.md) — all 50 commands, grouped and with the usage text they print
-  (`atmos-adm` and `atmos-iab` only *run* with `-DICLFORGE_BUILD_ADM=ON`, but are listed either
-  way), plus the exit-code table.
-- [Options & grammars](metadata-options.md) — the `drc=`/`heavy`/`dialnorm=`/… options grammar,
-  the `tools` argument grammar, and the full layout/location-list grammar.
-- [Concepts](../../concepts/index.md) — if `bsid`, `syncframe`, or `JOC` aren't already familiar.
+- [Commands](commands.md): all the commands
+- [Options and grammars](metadata-options.md): the options, the `tools` argument and the layouts
+- [Concepts](../../concepts/index.md): terms such as `bsid`, syncframe and JOC
