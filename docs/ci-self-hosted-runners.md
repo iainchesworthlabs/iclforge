@@ -239,17 +239,15 @@ below for what differs and why).
 
 1. **One manifest, several sources.**
    [`.github/toolchain-versions.json`](https://github.com/iainchesworthlabs/iclforge/blob/main/.github/toolchain-versions.json)
-   holds only the three pins that have no other canonical home in this repo: the MSVC
+   holds only the pins that have no other canonical home in this repo: the GCC and LLVM majors
+   (`gcc`, `llvm`), which the shared `setup-gcc` and `setup-llvm` actions read, the MSVC
    toolset prefix (`msvc_toolset`), the Qt version (`qt`), and the exact LLVM point release
    the Windows LLVM leg (`_ci-windows.yml`) downloads as a win64 installer (`llvm_windows_version` -
    Windows has no versioned package to pin against the way apt does, and
    `_toolchain-versions.yml` asserts its major matches `llvm_version` so the two can't
    silently drift apart). Everything else this repo already pins
    somewhere is read from that real location instead of being duplicated into the manifest
-   too: GCC/LLVM majors come from `.github/toolchain/02-gcc-toolchain.sh` and
-   `03-llvm-toolchain.sh` (the scripts that actually install them - copied verbatim from
-   [`ci-runners`](https://github.com/iainchesworthlabs/ci-runners) so the fleet and this repo
-   track the same toolchain), CMake's minimum from
+   too: CMake's minimum from
    `CMakePresets.json`'s `cmakeMinimumRequired`, and vcpkg's baseline from `vcpkg.json`'s
    `builtin-baseline`.
    [`_toolchain-versions.yml`](https://github.com/iainchesworthlabs/iclforge/blob/main/.github/workflows/_toolchain-versions.yml)

@@ -19,10 +19,10 @@ it, so everything here requires upstream Clang - specifically the
 has never exercised, so it is deliberately out of scope; see
 `cmake/IclforgeFuzz.cmake`'s `CMAKE_CXX_COMPILER_FRONTEND_VARIANT` guard).
 
-`.github/toolchain/03-llvm-toolchain.sh` installs `libclang-rt-<ver>-dev` (the
+The shared `setup-llvm` action installs `libclang-rt-<ver>-dev` (the
 ASan/UBSan/libFuzzer runtime archives) and `llvm-<ver>` (`llvm-symbolizer`, which
 turns a sanitizer report's addresses into file and line) with the Clang compiler
-itself, for every Linux LLVM leg: the sanitizer legs need them too, so the script
+itself, for every Linux LLVM leg: the sanitizer legs need them too, so the action
 does not fork the install. `fuzz.yml` needs no separate step for it; a local
 Debian/Ubuntu run needs `apt-get install libclang-rt-22-dev` (or your distro's
 equivalent) before `tools/fuzz/run.sh` will link.
@@ -979,7 +979,7 @@ which has a separate dispatch budget for each (`encoder_space_seconds`,
 
 ```bash
 # One-time: Clang 22 with libFuzzer; CI installs it the way ci.yml's linux-llvm leg
-# does (.github/toolchain/03-llvm-toolchain.sh).
+# does (icl-common-infra's setup-llvm action).
 tools/fuzz/run.sh                    # build, then run every default-list harness for 60s each
 tools/fuzz/run.sh fuzz_scan          # just one harness
 ICLFORGE_FUZZ_SECONDS=600 tools/fuzz/run.sh   # a deeper local run
@@ -1160,7 +1160,7 @@ gitignored; `tools/fuzz/run.sh` creates it on demand.
 ## CI
 
 `.github/workflows/fuzz.yml` runs on `ubuntu:26.04` with LLVM 22
-(`.github/toolchain/03-llvm-toolchain.sh`) and has six jobs:
+(the shared `setup-llvm` action) and has six jobs:
 
 - `fuzz-regress` - replays `fuzz/seeds/` + `fuzz/regressions/` with no
   mutation, on every push to `main`, in the nightly run and on pull requests (a

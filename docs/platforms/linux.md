@@ -29,7 +29,7 @@ hardware-confirmed aarch64 entries are measurements from one Raspberry Pi 4B.
 
 Built and tested with **GCC 16** and **Clang 22.1** on **Ubuntu 26.04 (WSL2)** — the versions
 CI pins. Note that 26.04's own archive currently carries `gcc-16` as a pre-release/experimental
-trunk snapshot in its `universe` component (`02-gcc-toolchain.sh` enables `universe` to reach
+trunk snapshot in its `universe` component (the shared `setup-gcc` action enables `universe` to reach
 it) rather than the finished 16.1 release, which lands in a later Ubuntu series first — this is
 Ubuntu's packaging timing, not a project choice, and the pin tracks whatever `apt` resolves for
 `gcc-16` without further action needed here once 26.04 backports the stable release. The pin
@@ -356,8 +356,7 @@ a distro older than, or differently put together from, the one that built it; co
 against 26.04's much newer glibc would make the result *less* portable than the `.deb`/`.rpm` it
 exists to supplement. Ubuntu 22.04 ships glibc 2.35 (`ldd --version`), so that is the floor this
 AppImage carries: it needs at least glibc 2.35 on the machine that runs it, and nothing older.
-`.github/toolchain/02-gcc-toolchain.sh`'s existing archive-then-PPA fallback (see that script's
-own header) reaches GCC 16 on 22.04's older archive with no changes needed. The PPA step writes
+The shared `setup-gcc` action's archive-then-PPA fallback reaches GCC 16 on 22.04's older archive with no changes needed. The PPA step writes
 the PPA's apt source and its pinned signing key itself, rather than calling
 `add-apt-repository ppa:...`, so this leg needs the PPA's archive but not Launchpad's API, which
 answers 503 for minutes at a time now and then. Qt comes from

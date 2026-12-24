@@ -344,11 +344,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install GCC 16
-        run: |
-          set -eu
-          if command -v sudo >/dev/null 2>&1; then sudo -E bash .github/toolchain/02-gcc-toolchain.sh
-          else bash .github/toolchain/02-gcc-toolchain.sh; fi
+      - name: Install GCC
+        uses: iainchesworthlabs/icl-common-infra/actions/setup-gcc@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
+        with:
+          export-compiler: "false"
 
       # ffmpeg is the gold-reference gate's decode oracle.
       - name: Install ffmpeg (Linux)
@@ -453,7 +452,7 @@ jobs:
       # cl.exe, INCLUDE and LIB are not on the default PATH, and Ninja does not
       # set them up itself.
       - name: Setup MSVC environment
-        uses: iainchesworthlabs/icl-common-infra/actions/setup-msvc-env@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
+        uses: iainchesworthlabs/icl-common-infra/actions/setup-msvc-env@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
 
       - name: Install Ninja
         shell: bash

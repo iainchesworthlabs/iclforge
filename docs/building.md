@@ -7,7 +7,7 @@ Every command here has been run on the configuration described under
 
 | | Version | Notes |
 |---|---|---|
-| A compiler | MSVC (VS 2026, toolset 14.5x), clang-cl 22, GCC 16, Clang 22, or Homebrew LLVM on macOS | C++23, including `std::expected` and deducing `this`. CI pins GCC 16 (`.github/toolchain/02-gcc-toolchain.sh`), LLVM 22 (`03-llvm-toolchain.sh`) and the MSVC toolset prefix 14.5 (`.github/toolchain-versions.json`); the Linux toolchain files fall back to older GCC versions so a machine one release behind still configures. See [Verified configuration](#verified-configuration) for the CI matrix. |
+| A compiler | MSVC (VS 2026, toolset 14.5x), clang-cl 22, GCC 16, Clang 22, or Homebrew LLVM on macOS | C++23, including `std::expected` and deducing `this`. CI pins GCC 16, LLVM 22 and the MSVC toolset prefix 14.5 in `.github/toolchain-versions.json`; the Linux toolchain files fall back to older GCC versions so a machine one release behind still configures. See [Verified configuration](#verified-configuration) for the CI matrix. |
 | CMake | ≥ 3.28 | `cmake_minimum_required(VERSION 3.28...4.3)`. |
 | Ninja | any recent | The presets hard-code the Ninja generator. |
 | vcpkg | a checkout that contains the commit in `vcpkg.json`'s `builtin-baseline` | Supplies fmt, Catch2, fast-float (decimal text) and nlohmann-json (the Forge programs' project file and the object scene file), and the `hearth` feature's cpp-httplib, mbedTLS, libFLAC, Opus and mdns (selected by every hosted preset), plus the opt-in `adm` (Boost) and `profiling` (Tracy) features. A shallow or old checkout that lacks the baseline commit cannot resolve it, which is why a shared store keeps one checkout per baseline: see [Which vcpkg a configure uses](#which-vcpkg-a-configure-uses). fmt, Catch2 and nlohmann-json can use `FetchContent` when vcpkg is unavailable. See [Options](#options). |
@@ -1211,7 +1211,7 @@ The Linux instructions were run on:
 | | |
 |---|---|
 | OS | Ubuntu 26.04 (WSL2) |
-| Compilers | GCC 15.2.0 (the default `gcc`) and Clang 22.1.x, both tried — this is the local development loop, not the CI pin. CI installs GCC 16 (`.github/toolchain/02-gcc-toolchain.sh`), which is what [Requirements](#requirements) and [Linux](platforms/linux.md#toolchains) state, and `g++-16` is installed beside GCC 15 on this machine: `linux.gcc.toolchain.cmake` prefers it, and its `find_program` fallback list is why an older GCC still configures and passes. |
+| Compilers | GCC 15.2.0 (the default `gcc`) and Clang 22.1.x, both tried — this is the local development loop, not the CI pin. CI installs GCC 16 (`.github/toolchain-versions.json`), which is what [Requirements](#requirements) and [Linux](platforms/linux.md#toolchains) state, and `g++-16` is installed beside GCC 15 on this machine: `linux.gcc.toolchain.cmake` prefers it, and its `find_program` fallback list is why an older GCC still configures and passes. |
 | CMake | ≥ 3.28, Ninja generator |
 | Qt | 6.10.2, apt-packaged (`qt6-base-dev`, `qt6-declarative-dev`) |
 | ALSA | `libasound2-dev`, both present and as the no-ALSA fallback — see [Linux audio](#linux-audio) |

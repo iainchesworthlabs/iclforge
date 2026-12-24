@@ -74,7 +74,7 @@ jobs:
         with:
           persist-credentials: false
       - id: decide
-        uses: iainchesworthlabs/icl-common-infra/actions/decide-runner@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
+        uses: iainchesworthlabs/icl-common-infra/actions/decide-runner@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
         with:
           os-label: Windows
           hosted-json: '["windows-latest"]'
@@ -112,7 +112,7 @@ jobs:
       # set them up itself (unlike MSBuild) - same step _build.yml uses for
       # every MSVC leg.
       - name: Setup MSVC environment
-        uses: iainchesworthlabs/icl-common-infra/actions/setup-msvc-env@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
+        uses: iainchesworthlabs/icl-common-infra/actions/setup-msvc-env@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
 
       # install-qt-action v4.4.0's own bootstrap check shells out to a bare
       # python before its internal setup-python sub-step ever runs, and this
@@ -142,7 +142,7 @@ jobs:
           cache: true
           setup-python: false
 
-      - uses: iainchesworthlabs/icl-common-infra/actions/setup-vcpkg@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
+      - uses: iainchesworthlabs/icl-common-infra/actions/setup-vcpkg@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
         with:
           vcpkg-commit: ${{ needs.toolchain-versions.outputs.vcpkg_commit }}
 
@@ -221,7 +221,7 @@ jobs:
       - name: Save vcpkg caches
         if: always()
         continue-on-error: true
-        uses: iainchesworthlabs/icl-common-infra/actions/save-vcpkg-cache@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
+        uses: iainchesworthlabs/icl-common-infra/actions/save-vcpkg-cache@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
 
   # Same shape as codeql.yml's surface job, for the PREfast tool name:
   # upload-sarif never fails on findings and GitHub does not notify on new
@@ -286,7 +286,7 @@ jobs:
           fi
           echo "No new ${TOOL} alerts on ${ANALYSED_REF} since ${since}."
 
-      - uses: iainchesworthlabs/icl-common-infra/actions/report-nightly-failure@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
+      - uses: iainchesworthlabs/icl-common-infra/actions/report-nightly-failure@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
         if: (failure() || needs.analyze.result != 'success') && github.ref == 'refs/heads/main'
         with:
           engine: ${{ env.TOOL }}
