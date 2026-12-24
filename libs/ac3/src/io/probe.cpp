@@ -438,6 +438,7 @@ struct AccessUnitReader::Impl {
     std::size_t pos = 0;
     std::uint64_t base = 0;  // stream offset of window[0]
     std::uint64_t unit_offset = 0;
+    std::size_t first_unit_frames = 0;  // 0 until the first unit is out
     bool exhausted = false;
 
     explicit Impl(std::istream& stream) : in(stream) {}
@@ -477,6 +478,7 @@ std::expected<std::span<const std::byte>, ScanError> AccessUnitReader::next() {
     auto& impl = *impl_;
     impl.unit.clear();
     impl.unit_offset = impl.base + impl.pos;
+    std::size_t frames = 0;  // in the unit so far
 
     while (true) {
         // Enough for any header this could be; a short tail is either the end
@@ -495,15 +497,22 @@ std::expected<std::span<const std::byte>, ScanError> AccessUnitReader::next() {
             impl.unit_offset = impl.base + impl.pos;
             return std::unexpected(error);
         };
+        // Whether the unit in progress is whole although what follows it does
+        // not read as a frame: as many frames as the first unit had. It is
+        // handed over, and the next call fails at the same place.
+        const bool whole = impl.first_unit_frames != 0 && frames >= impl.first_unit_frames;
         if (!sync_at(at)) {
+            if (whole) {
+                break;
+            }
             return fail(ScanError::kLostSync);
         }
         const auto header = read_frame_header(at);
         if (!header.has_value()) {
+            if (whole) {
+                break;
+            }
             return fail(header.error());
-        }
-        if (header->bytes > available) {
-            return fail(ScanError::kTruncated);
         }
         // An independent substream (or any AC-3 frame) begins a new access
         // unit; a dependent joins the one in progress. So a unit is closed by
@@ -514,12 +523,19 @@ std::expected<std::span<const std::byte>, ScanError> AccessUnitReader::next() {
         if (starts_unit && !impl.unit.empty()) {
             break;
         }
+        if (header->bytes > available) {
+            return fail(ScanError::kTruncated);
+        }
         if (impl.unit.empty()) {
             impl.unit_offset = impl.base + impl.pos;
         }
         impl.unit.insert(impl.unit.end(), at.begin(),
                          at.begin() + static_cast<std::ptrdiff_t>(header->bytes));
         impl.pos += header->bytes;
+        ++frames;
+    }
+    if (impl.first_unit_frames == 0) {
+        impl.first_unit_frames = frames;
     }
     return std::span<const std::byte>{impl.unit};
 }

@@ -14,7 +14,10 @@
 #include <string_view>
 #include <utility>
 
+#include "ac4_sync_word.hpp"
 #include "iclforge/ac3/io/elementary.hpp"
+#include "iclforge/ac4/core/toc.hpp"
+#include "iclforge/ac4/io/elementary.hpp"
 #include "iclforge/containers/matroska/matroska.hpp"
 #include "iclforge/containers/mp4/mp4.hpp"
 #include "iclforge/containers/matroska/reader.hpp"
@@ -541,15 +544,74 @@ ContainerKind sniff_container(std::span<const std::byte> head) {
     return ContainerKind::kUnknown;
 }
 
+namespace {
+
+// How far into a stream its first AC-4 frame is looked for, as whole_access_units does for AC-3.
+constexpr std::size_t kMaxLeadingBytes = 64 * 1024;
+
+// Where the first AC-4 sync frame of a stream that does not open with one starts.
+[[nodiscard]] std::optional<std::size_t> first_ac4_frame(std::span<const std::byte> stream) {
+    std::vector<std::byte> storage(std::min(stream.size(), 2 * kMaxLeadingBytes));
+    iclforge::ac4::SyncFrameSplitter splitter{storage};
+    std::ranges::copy(stream.first(storage.size()), splitter.writable().begin());
+    splitter.commit(storage.size());
+    if (storage.size() == stream.size()) {
+        splitter.finish();
+    }
+    const auto found = splitter.next();
+    if (found.status != iclforge::ac4::SyncFrameSplitter::Status::kFrame ||
+        found.frame.offset > kMaxLeadingBytes ||
+        !iclforge::ac4::parse_raw_frame(found.frame.raw_ac4_frame).has_value()) {
+        return std::nullopt;
+    }
+    return found.frame.offset;
+}
+
+}  // namespace
+
+CutEnds keep_whole_frames(std::vector<std::byte>& stream) {
+    if (has_riff_wave_magic(stream) || looks_like_truehd(stream) || is_ac4_stream(stream)) {
+        return {};
+    }
+    const auto whole = iclforge::ac3::io::whole_access_units(stream);
+    CutEnds cut{
+        .skipped = whole.skipped, .dropped = whole.dropped, .frame_cut_off = whole.frame_cut_off};
+    if (cut.skipped == 0 && cut.dropped == 0 &&
+        !iclforge::ac3::io::read_frame_header(stream).has_value()) {
+        cut.skipped = first_ac4_frame(stream).value_or(0);
+    }
+    stream.resize(stream.size() - cut.dropped);
+    stream.erase(stream.begin(), stream.begin() + static_cast<std::ptrdiff_t>(cut.skipped));
+    return cut;
+}
+
+std::string cut_ends_note(const CutEnds& cut) {
+    std::string note;
+    if (cut.skipped != 0) {
+        note = "The first whole frame starts at byte " + std::to_string(cut.skipped) +
+               ", and the bytes before it are left out.";
+    }
+    if (cut.dropped != 0) {
+        note += (note.empty() ? "" : " ") + std::string{"The last "} + std::to_string(cut.dropped) +
+                " bytes hold no whole frame and are left out.";
+    }
+    return note;
+}
+
 ElementaryStreamResult elementary_stream_from_bytes(std::span<const std::byte> file,
                                                     const CodecSet& codecs) {
     switch (sniff_container(file)) {
-        case ContainerKind::kUnknown:
+        case ContainerKind::kUnknown: {
+            ElementaryStreamResult out;
             if (auto packed = strip_packed_audio(file)) {
-                return {
-                    .bytes = std::move(packed->bytes), .error = {}, .packed_audio = packed->facts};
+                out.bytes = std::move(packed->bytes);
+                out.packed_audio = packed->facts;
+            } else {
+                out.bytes.assign(file.begin(), file.end());
             }
-            return {.bytes = std::vector<std::byte>(file.begin(), file.end()), .error = {}};
+            out.cut = keep_whole_frames(out.bytes);
+            return out;
+        }
         case ContainerKind::kMatroska: {
             namespace mkv = iclforge::containers::matroska;
             const auto demuxed = mkv::demux(
@@ -672,8 +734,13 @@ ElementaryStreamResult elementary_stream_from_bytes(std::span<const std::byte> f
                              std::string{iclforge::containers::mpegts::describe(demuxed.error())} +
                              ")"};
             }
-            return {.bytes = concat_frames(demuxed->payloads),
+            // A recording of a broadcast starts and stops where it was told to, and a PES packet
+            // need not start with a frame.
+            auto stream = concat_frames(demuxed->payloads);
+            const CutEnds cut = keep_whole_frames(stream);
+            return {.bytes = std::move(stream),
                     .error = {},
+                    .cut = cut,
                     .container = facts_of(*demuxed),
                     .codec = codec_of_mpegts(demuxed->stream)};
         }

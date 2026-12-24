@@ -4908,7 +4908,8 @@ void note_packed_audio(std::string_view in_path, const iclforge::apps::PackedAud
 }
 
 std::vector<std::byte> read_elementary_stream(std::string_view in_path, bool reads_truehd,
-                                              std::size_t* ac3_core_frames) {
+                                              std::size_t* ac3_core_frames,
+                                              iclforge::apps::CutEnds* cut) {
     auto bytes = read_all(in_path);
     if (bytes.empty()) {
         fmt::println(stderr, "error: cannot read {}", in_path);
@@ -4925,6 +4926,12 @@ std::vector<std::byte> read_elementary_stream(std::string_view in_path, bool rea
     if (!result.error.empty()) {
         fmt::println(stderr, "error: {} is a {}", in_path, result.error);
         return {};
+    }
+    if (const auto note = iclforge::apps::cut_ends_note(result.cut); !note.empty()) {
+        fmt::println(stderr, "note: {}: {}", in_path, note);
+    }
+    if (cut != nullptr) {
+        *cut = result.cut;
     }
     if (ac3_core_frames != nullptr) {
         *ac3_core_frames = 0;

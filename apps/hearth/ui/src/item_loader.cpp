@@ -139,7 +139,7 @@ constexpr std::uint64_t kTransportStreamLimit = std::uint64_t{1} << 30;
                     .truehd = stream.codec == iclforge::apps::TrackCodec::kTruehd,
                     .skip_samples = stream.trim.start,
                     .play_samples = stream.trim.length,
-                    .note = std::move(stream.trim_note),
+                    .note = iclforge::apps::cut_ends_note(stream.cut),
                     .container = std::move(stream.container)};
     if (item.truehd) {
         // The file is in memory already; the compressed track comes out of the same bytes.
@@ -152,7 +152,7 @@ constexpr std::uint64_t kTransportStreamLimit = std::uint64_t{1} << 30;
             return LoadedItem{.bytes = std::move(other.bytes),
                               .skip_samples = other.trim.start,
                               .play_samples = other.trim.length,
-                              .note = std::move(other.trim_note),
+                              .note = iclforge::apps::cut_ends_note(other.cut),
                               .container = std::move(other.container)};
         };
     }
@@ -194,7 +194,9 @@ iclforge::hearth::ItemLoader make_file_item_loader() {
             if (file->read(0, bytes) != bytes.size()) {
                 return std::unexpected("could not read the file");
             }
-            return LoadedItem{.bytes = std::move(bytes)};
+            const auto cut = iclforge::apps::keep_whole_frames(bytes);
+            return LoadedItem{.bytes = std::move(bytes),
+                              .note = iclforge::apps::cut_ends_note(cut)};
         }
         if (kind == iclforge::apps::ContainerKind::kMpegTs) {
             if (size > kTransportStreamLimit) {

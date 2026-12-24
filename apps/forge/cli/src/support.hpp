@@ -118,9 +118,12 @@ struct DecodeLoss {
     std::size_t waiting =
         0;  // frames or units that waited for a sync point, after output had begun
     std::size_t concealed = 0;  // frames or units made in place of ones that failed (conceal=)
-    std::size_t dropped =
-        0;  // TrueHD: units a lenient decode could not read, or the reader skipped
-    [[nodiscard]] std::size_t total() const noexcept { return waiting + concealed + dropped; }
+    std::size_t dropped = 0;    // TrueHD: units a lenient decode could not read, or the reader
+                              // skipped; AC-4: what follows the point where the sync frames stop
+    std::size_t cut_off = 0;  // a last frame the file does not hold in full
+    [[nodiscard]] std::size_t total() const noexcept {
+        return waiting + concealed + dropped + cut_off;
+    }
 };
 
 // Everything a command accepts after its positional arguments, in any order.
@@ -1278,9 +1281,14 @@ std::vector<std::byte> read_all(std::string_view path);
 // refuse by name (refuse_truehd).
 //
 // HLS packed audio gives its frames, the ID3v2 tags set aside and said so on stderr.
+//
+// A bare or transport stream that starts in the middle of a frame, or ends in one, gives its whole
+// frames (iclforge::apps::keep_whole_frames), said so on stderr; `cut`, when given, receives what
+// was left out.
 [[nodiscard]] std::vector<std::byte> read_elementary_stream(std::string_view in_path,
                                                             bool reads_truehd = true,
-                                                            std::size_t* ac3_core_frames = nullptr);
+                                                            std::size_t* ac3_core_frames = nullptr,
+                                                            iclforge::apps::CutEnds* cut = nullptr);
 
 // The note on stderr that ID3v2 tags were set aside (read_elementary_stream, probe).
 void note_packed_audio(std::string_view in_path, const iclforge::apps::PackedAudio& packed);

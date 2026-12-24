@@ -729,6 +729,19 @@ class ReplayBuffer final : public std::streambuf {
     std::streambuf* rest_;
 };
 
+// How many bytes of a bare stream come before its first whole frame, when it starts in the middle
+// of one, from its first bytes. Says so on stderr.
+std::uint64_t bytes_before_first_frame(std::span<const char> head, std::string_view in_path) {
+    const auto bytes = std::as_bytes(head);
+    std::vector<std::byte> stream(bytes.begin(), bytes.end());
+    const std::size_t skipped = iclforge::apps::keep_whole_frames(stream).skipped;
+    if (skipped != 0) {
+        fmt::println(stderr, "note: {}: {}", in_path,
+                     iclforge::apps::cut_ends_note({.skipped = skipped}));
+    }
+    return skipped;
+}
+
 }  // namespace
 
 int run_probe(std::string_view in_path, const Options& meta) {
@@ -771,6 +784,8 @@ int run_probe(std::string_view in_path, const Options& meta) {
     // whichever reader takes the stream (ReplayBuffer).
     std::unique_ptr<ReplayBuffer> replay;
     std::istream replayed{nullptr};
+    // Of a bare stream: the bytes before its first whole frame, which the walk below starts after.
+    std::uint64_t lead = 0;
     if (is_stdio_path(in_path)) {
         std::vector<char> head(kProbeHeadBytes);
         std::cin.read(head.data(), static_cast<std::streamsize>(head.size()));
@@ -800,8 +815,9 @@ int run_probe(std::string_view in_path, const Options& meta) {
             }
             take_packed_audio(all);
         }
-        replay = std::make_unique<ReplayBuffer>(std::span<const char>{head}.first(got),
-                                                std::cin.rdbuf());
+        lead = bytes_before_first_frame(std::span{head}.first(got), in_path);
+        replay = std::make_unique<ReplayBuffer>(
+            std::span<const char>{head}.first(got).subspan(lead), std::cin.rdbuf());
         replayed.rdbuf(replay.get());
         if (source != &demuxed) {
             source = &replayed;
@@ -836,6 +852,9 @@ int run_probe(std::string_view in_path, const Options& meta) {
                 return 1;
             }
             container = std::move(result.container);
+            if (const auto note = iclforge::apps::cut_ends_note(result.cut); !note.empty()) {
+                fmt::println(stderr, "note: {}: {}", in_path, note);
+            }
             // A Blu-ray transport stream's TrueHD track may carry an AC-3 core between its access
             // units (support.cpp, read_elementary_stream); the access units are what is probed.
             std::size_t ac3_core_frames = 0;
@@ -861,6 +880,14 @@ int run_probe(std::string_view in_path, const Options& meta) {
                                     result.bytes.size()});
             source = &demuxed;
         }
+    }
+    if (source == &file) {
+        std::vector<char> head(kProbeHeadBytes);
+        file.read(head.data(), static_cast<std::streamsize>(head.size()));
+        const auto got = static_cast<std::size_t>(file.gcount());
+        lead = bytes_before_first_frame(std::span{head}.first(got), in_path);
+        file.clear();
+        file.seekg(static_cast<std::streamoff>(lead), std::ios::beg);
     }
     if (meta.detail.has_value() &&
         (*meta.detail == "evolution" || *meta.detail == "structure" || *meta.detail == "format" ||
@@ -927,26 +954,32 @@ int run_probe(std::string_view in_path, const Options& meta) {
 
     io::Prober prober{std::move(options)};
     io::AccessUnitReader reader{in};
-    while (true) {
+    // Where the walk stopped short of the end, and why. What came before it is described all the
+    // same, as an AC-4 stream's is.
+    std::optional<io::ScanError> stopped;
+    while (!stopped) {
         const auto unit = reader.next();
         if (!unit) {
-            fmt::println(stderr, "error: {} at byte {}", iclforge::ac3::io::describe(unit.error()),
-                         reader.byte_offset());
-            return 1;
-        }
-        if (unit->empty()) {
+            stopped = unit.error();
+        } else if (unit->empty()) {
             break;
-        }
-        if (const auto pushed = prober.push(*unit); !pushed) {
-            fmt::println(stderr, "error: {} at byte {}",
-                         iclforge::ac3::io::describe(pushed.error()), reader.byte_offset());
-            return 1;
+        } else if (const auto pushed = prober.push(*unit); !pushed) {
+            stopped = pushed.error();
         }
     }
+    const auto say_where_it_stopped = [&] {
+        if (stopped) {
+            fmt::println(stderr, "error: {} at byte {}", iclforge::ac3::io::describe(*stopped),
+                         lead + reader.byte_offset());
+        }
+    };
 
     const auto report = prober.report();
     if (report.access_units == 0) {
-        fmt::println(stderr, "error: {}", iclforge::ac3::io::describe(io::ScanError::kEmpty));
+        if (!stopped) {
+            fmt::println(stderr, "error: {}", iclforge::ac3::io::describe(io::ScanError::kEmpty));
+        }
+        say_where_it_stopped();
         return 1;
     }
     if (meta.json) {
@@ -969,7 +1002,8 @@ int run_probe(std::string_view in_path, const Options& meta) {
     // still fully described above - but the exit code says so, the same way
     // 'qc' reports a measurement and gates on it separately. A CI step can
     // therefore use `forge probe` as a check without reading its output.
-    return report.crc_failures > 0 || report.parse_failures > 0 ? 1 : 0;
+    say_where_it_stopped();
+    return stopped || report.crc_failures > 0 || report.parse_failures > 0 ? 1 : 0;
 }
 
 }  // namespace forge_cli::commands

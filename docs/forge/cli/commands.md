@@ -616,6 +616,8 @@ The output is smaller than the input, because each frame has only the size of it
 
 The input of these commands can be an elementary stream, or a Matroska, MP4 or MPEG-TS container. The program finds the type from the content and not from the name. `demux` uses the same readers.
 
+An AC-3, E-AC-3 or AC-4 elementary stream can start or stop in the middle of a frame, for example when a recording was cut. The commands that read an encoded stream use the complete frames, and show on stderr the number of bytes that they left out at each end.
+
 **`decode`.** The stream selects the decoder. If an AC-3 or E-AC-3 stream has three channels or more, the WAV file has its speaker mask. Thus `encode` can read the file and use the same coding mode again. For AC-4, `decode` can read these layouts:
 
 | Layout | Codec modes |
@@ -1328,6 +1330,7 @@ By default, a decode that loses frames continues and exits with 0. It shows the 
 - For AC-4, the frames that wait for an I-frame: "N frames waiting for an I-frame produced no output, of T in the stream; the output holds the other M"
 - With `conceal=`, the line `concealed N of T`
 - For TrueHD, the number of units that a lenient decode did not use.
+- For AC-3, E-AC-3 and AC-4, the byte where the last whole frame ends, if the file stops in the middle of a frame.
 
 `strict` makes this an exit status:
 
@@ -1342,8 +1345,9 @@ With `strict`, the program first writes all the audio that it could decode. The 
 - An AC-4 frame waited for an I-frame.
 - A frame or unit was concealed (AC-3, E-AC-3 or AC-4).
 - A TrueHD decode with `truehd-check=lenient` ignored bytes, could not read a unit, or had units that waited for a restart header.
+- The last frame of an AC-3, E-AC-3 or AC-4 file was cut off, or bytes that are not a frame followed the last AC-4 frame.
 
-The message shows the count and the cause. **Frames that wait before the first good frame are not a loss.** A stream that was cut between two I-frames always starts with such frames.
+The message shows the count and the cause. **Frames that wait before the first good frame are not a loss.** A stream that was cut between two I-frames always starts with such frames. Also, the part of a frame at the start of a file is not a loss.
 
 A TrueHD decode with the default `truehd-check=strict` already exits with 2 at a failed check. Only `decode` has the `strict` option, and the other commands refuse it.
 

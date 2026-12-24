@@ -813,6 +813,119 @@ std::expected<FrameHeader, ScanError> read_frame_header(std::span<const std::byt
     return std::unexpected(ScanError::kUnsupportedBsid);
 }
 
+namespace {
+
+// How far whole_access_units looks for the first frame. An E-AC-3 frame is
+// 4,096 bytes at most, so this is a period of sixteen of the longest.
+constexpr std::size_t kMaxLeadingBytes = 64 * 1024;
+
+// Whether the frame at `at` opens a frame period: an AC-3 frame, or the
+// independent substream 0 that §E2.3.1.2 puts first. Read from the two fields
+// that say so, so that it answers for a frame whose header is cut short; empty
+// when even those are missing.
+std::optional<bool> opens_period(std::span<const std::byte> at) {
+    if (at.size() < 6) {
+        return std::nullopt;
+    }
+    if ((std::to_integer<int>(at[5]) >> 3) <= kAc3MaxBsid) {
+        return true;
+    }
+    const int head = std::to_integer<int>(at[2]);
+    return static_cast<eac3::StreamType>(head >> 6) != eac3::StreamType::kDependent &&
+           ((head >> 3) & 0x7) == 0;
+}
+
+// The first frame that opens a period and that another frame, or the end of
+// the stream, follows. The second condition is what tells a frame from two
+// bytes of audio data that look like a sync word.
+std::optional<std::size_t> first_period(std::span<const std::byte> stream) {
+    const std::size_t limit = std::min(stream.size(), kMaxLeadingBytes);
+    for (std::size_t at = 0; at < limit; ++at) {
+        if (!sync_at(stream, at)) {
+            continue;
+        }
+        const auto header = read_frame_header(stream.subspan(at));
+        if (!header || !opens_period(stream.subspan(at)).value_or(false)) {
+            continue;
+        }
+        const std::size_t end = at + header->bytes;
+        if (end == stream.size() ||
+            (end < stream.size() && read_frame_header(stream.subspan(end)).has_value())) {
+            return at;
+        }
+    }
+    return std::nullopt;
+}
+
+}  // namespace
+
+WholeAccessUnits whole_access_units(std::span<const std::byte> stream) {
+    const WholeAccessUnits as_it_is{.bytes = stream};
+    std::size_t start = 0;
+    const auto opening = read_frame_header(stream);
+    if (!opening ||
+        (opening->kind == StreamKind::kEac3 && opening->strmtyp == eac3::StreamType::kDependent)) {
+        const auto found = first_period(stream);
+        if (!found) {
+            return as_it_is;
+        }
+        start = *found;
+    }
+
+    std::size_t at = start;
+    std::size_t period_start = start;
+    std::size_t frames = 0;  // in the period so far, and in the first one
+    std::size_t first_frames = 0;
+    bool several = false;
+    bool cut_off = false;
+    while (at < stream.size()) {
+        const auto rest = stream.subspan(at);
+        const auto header = read_frame_header(rest);
+        if (header && header->bytes <= rest.size()) {
+            several = at != start;
+            if (opens_period(rest).value_or(false)) {
+                if (first_frames == 0) {
+                    first_frames = frames;
+                }
+                period_start = at;
+                frames = 0;
+            }
+            ++frames;
+            at += header->bytes;
+            continue;
+        }
+        // Padding after the last frame. Not after a lone one: a sync word and zeros read as a
+        // frame of an old bsid, and nothing yet says that this is a stream.
+        if (several && std::ranges::all_of(rest, [](std::byte b) { return b == std::byte{0}; })) {
+            break;
+        }
+        const bool cut =
+            header ||
+            (header.error() == ScanError::kTruncated &&
+             (rest.size() == 1 ? rest[0] == std::byte{kSyncWord >> 8} : sync_at(rest, 0)));
+        if (!cut) {
+            return as_it_is;  // not the end of the stream: scan() says what is wrong
+        }
+        // A cut frame of the period in progress takes the period with it. One
+        // too short to say which period it is in belongs to this one when the
+        // first period had more frames.
+        if (!opens_period(rest).value_or(frames >= first_frames)) {
+            at = period_start;
+        }
+        cut_off = true;
+        break;
+    }
+    // scan() reads every frame as the first one's format, so it can take an end that this walk
+    // does not. What it takes is whole.
+    if (at == start || (at < stream.size() && scan(stream).has_value())) {
+        return as_it_is;
+    }
+    return {.bytes = stream.subspan(start, at - start),
+            .skipped = start,
+            .dropped = stream.size() - at,
+            .frame_cut_off = cut_off};
+}
+
 std::expected<ScannedStream, ScanError> scan(std::span<const std::byte> stream) {
     if (stream.size() < 6) {
         return std::unexpected(ScanError::kEmpty);

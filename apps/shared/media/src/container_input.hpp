@@ -262,6 +262,14 @@ struct PackedAudioStrip {
 };
 [[nodiscard]] std::optional<PackedAudioStrip> strip_packed_audio(std::span<const std::byte> stream);
 
+// The bytes left out of a stream before its first whole frame, and after its last.
+struct CutEnds {
+    std::size_t skipped = 0;
+    std::size_t dropped = 0;
+    // What was dropped begins with a frame that is cut off, and is not padding.
+    bool frame_cut_off = false;
+};
+
 // `file`'s elementary stream: `file` itself, unchanged, if it does not sniff
 // as one of the three containers this build reads (packed audio's tags are
 // taken out), or the first track of a
@@ -282,6 +290,9 @@ struct ElementaryStreamResult {
     // it, so that a caller can say what the file holds ("TrueHD") in its own words. `container`
     // then describes that track, and `bytes` is empty.
     std::optional<TrackCodec> declined_codec = std::nullopt;
+    // Of a bare stream or an MPEG-TS stream whose ends are cut: the bytes left out of `bytes`
+    // before the first whole frame and after the last (keep_whole_frames).
+    CutEnds cut{};
     // From an MP4 track's edit list, when it has the shape an audio encoder
     // writes: any empty edits (a delay before the track, which is not audio),
     // then one edit at normal speed. Decoding does not apply it; a player
@@ -300,6 +311,15 @@ struct ElementaryStreamResult {
     // Set when `file` was HLS packed audio: `bytes` is its frames, without the ID3v2 tags.
     std::optional<PackedAudio> packed_audio = std::nullopt;
 };
+
+// Cuts `stream` down to its whole frames: a recording may start in the middle of a frame, and a
+// copy may stop in one. AC-3 and E-AC-3 go by iclforge::ac3::io::whole_access_units. An AC-4 stream
+// loses only what is before its first frame, up to 64 KiB: its readers stop at a cut last frame by
+// themselves. Anything else, a WAV and TrueHD included, is left as it is.
+CutEnds keep_whole_frames(std::vector<std::byte>& stream);
+
+// What a person is told of it, in a sentence for each end; empty when both counts are 0.
+[[nodiscard]] std::string cut_ends_note(const CutEnds& cut);
 
 [[nodiscard]] ElementaryStreamResult elementary_stream_from_bytes(std::span<const std::byte> file,
                                                                   const CodecSet& codecs = {});
