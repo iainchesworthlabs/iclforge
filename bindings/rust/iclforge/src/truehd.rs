@@ -1,6 +1,6 @@
-//! TrueHD and MLP decode, probe and scan — `iclforge::truehd` via `iclforge_truehd_*`.
+//! TrueHD and MLP decode, probe and scan, and TrueHD encode — `iclforge::truehd` via `iclforge_truehd_*`.
 //!
-//! A lossless decoder: the samples a decode returns are the samples the stream was made from, 24
+//! A lossless codec: the samples a decode returns are the samples the stream was made from, 24
 //! bits wide and sign-extended into an `i32`. A stream is read in three ways, each a type here:
 //!
 //! * [`probe`] reads the first major sync and the restart headers after it;
@@ -9,10 +9,12 @@
 //!   granule: decode from the last restart at or before a sample);
 //! * [`Decoder`] takes one whole access unit at a time and keeps the state the next one continues.
 //!
+//! [`Encoder`] writes interleaved PCM as access units.
+//!
 //! The results of [`scan`] and [`ScannedStream::restart_for_sample`] are offsets into the CALLER's
 //! stream buffer, which Rust expresses as borrows of it, as [`crate::stream`] does for the AC-3
-//! family. Only decoding is wrapped. The encoder, the Atmos layer and the metadata edit of the C++
-//! library are not (`bindings/rust/README.md`).
+//! family. The Atmos layer and the metadata edit of the C++ library are not wrapped
+//! (`bindings/rust/README.md`).
 //!
 //! Present only when the linked `iclforge_c` was built with `ICLFORGE_BUILD_TRUEHD` on (the
 //! default); a library built without it answers every function with an unsupported status.
@@ -48,8 +50,8 @@ pub enum ErrorKind {
 
 impl ErrorKind {
     /// The kind a raw `iclforge_status_t` names, or `None` for a status that is not one of
-    /// `ICLFORGE_ERROR_TRUEHD_TRUNCATED` to `_UNSUPPORTED` (the encoder's `_ENCODE_*` codes among
-    /// them: nothing here wraps the encoder, so they stay [`Error::Other`]).
+    /// `ICLFORGE_ERROR_TRUEHD_TRUNCATED` to `_UNSUPPORTED` (the encoder's `_ENCODE_*` codes are
+    /// [`EncodeErrorKind`]'s).
     pub(crate) fn from_status(status: sys::iclforge_status_t) -> Option<Self> {
         use sys::*;
         Some(match status {
@@ -644,5 +646,360 @@ impl std::fmt::Debug for Decoded {
             .field("channels", &self.channels())
             .field("samples", &self.samples())
             .finish()
+    }
+}
+
+// --- encoder ---------------------------------------------------------------------------------
+
+/// Mirrors `iclforge::truehd::EncodeErrorKind`. [`Error::TruehdEncode`] carries one of these for
+/// every status [`Encoder`] returns.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum EncodeErrorKind {
+    /// A configuration the encoder does not write; [`Encoder::refusal_reason`] says why.
+    InvalidConfig,
+    /// PCM with a sample outside the range of [`EncoderConfig::bits`].
+    BadInput,
+    /// Asked for something this version does not write.
+    Unsupported,
+    /// The stream cannot be sent within the peak data rate and 75 ms.
+    RateExceeded,
+    /// [`EncoderConfig::verify`]: the decoder did not give back the input.
+    VerifyFailed,
+    Internal,
+}
+
+impl EncodeErrorKind {
+    /// The kind a raw `iclforge_status_t` names, or `None` for a status that is not one of
+    /// `ICLFORGE_ERROR_TRUEHD_ENCODE_*`.
+    pub(crate) fn from_status(status: sys::iclforge_status_t) -> Option<Self> {
+        [
+            EncodeErrorKind::InvalidConfig,
+            EncodeErrorKind::BadInput,
+            EncodeErrorKind::Unsupported,
+            EncodeErrorKind::RateExceeded,
+            EncodeErrorKind::VerifyFailed,
+            EncodeErrorKind::Internal,
+        ]
+        .into_iter()
+        .find(|kind| kind.raw() == status)
+    }
+
+    pub(crate) fn raw(self) -> sys::iclforge_status_t {
+        use sys::*;
+        match self {
+            EncodeErrorKind::InvalidConfig => {
+                iclforge_status_ICLFORGE_ERROR_TRUEHD_ENCODE_INVALID_CONFIG
+            }
+            EncodeErrorKind::BadInput => iclforge_status_ICLFORGE_ERROR_TRUEHD_ENCODE_BAD_INPUT,
+            EncodeErrorKind::Unsupported => {
+                iclforge_status_ICLFORGE_ERROR_TRUEHD_ENCODE_UNSUPPORTED
+            }
+            EncodeErrorKind::RateExceeded => {
+                iclforge_status_ICLFORGE_ERROR_TRUEHD_ENCODE_RATE_EXCEEDED
+            }
+            EncodeErrorKind::VerifyFailed => {
+                iclforge_status_ICLFORGE_ERROR_TRUEHD_ENCODE_VERIFY_FAILED
+            }
+            EncodeErrorKind::Internal => iclforge_status_ICLFORGE_ERROR_TRUEHD_ENCODE_INTERNAL,
+        }
+    }
+}
+
+/// Mirrors `iclforge_truehd_downmix_t`: how a multichannel stream's lower presentations are made.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum Downmix {
+    /// The first two channels, then the next four, as they are.
+    #[default]
+    None,
+    /// A stereo downmix, and a 5.1 downmix of 8 channels, which the later substreams undo exactly.
+    Standard,
+}
+
+impl Downmix {
+    fn to_raw(self) -> sys::iclforge_truehd_downmix_t {
+        match self {
+            Downmix::None => sys::iclforge_truehd_downmix_ICLFORGE_TRUEHD_DOWNMIX_NONE,
+            Downmix::Standard => sys::iclforge_truehd_downmix_ICLFORGE_TRUEHD_DOWNMIX_STANDARD,
+        }
+    }
+}
+
+/// Mirrors `iclforge_truehd_encoder_config_t`. [`EncoderConfig::default`] calls the raw
+/// `iclforge_truehd_encoder_config_init()`, as the other configs of this crate do.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct EncoderConfig {
+    /// 44100, 48000, 88200, 96000, 176400 or 192000.
+    pub sample_rate: u32,
+    /// 1 to 8.
+    pub channels: usize,
+    /// The width of the PCM given to [`Encoder::encode`]: 16, 20 or 24. A sample is a signed integer
+    /// of this many bits, not left-justified.
+    pub bits: i32,
+    /// The 13-bit channel assignment (TH spec section 13.1) naming the speakers in the order of the
+    /// PCM's channels; 0 picks [`default_channel_assignment`].
+    pub channel_assignment: u32,
+    /// Access units between restart headers: 1, or at least 8.
+    pub restart_interval_units: i32,
+    /// The rate the stream is declared not to exceed (18 000 000 is Blu-ray's).
+    pub peak_data_rate_bps: u32,
+    /// `false`: a stream that cannot be sent within the peak rate and 75 ms is
+    /// [`EncodeErrorKind::RateExceeded`]. `true`: it is written, and counted in
+    /// [`EncoderStats::rate_violations`].
+    pub allow_rate_violations: bool,
+    pub downmix: Downmix,
+    /// The gains the standard downmix folds in, linear (0.7071 is -3 dB): C into L and R.
+    pub downmix_centre: f64,
+    /// Ls into L and Rs into R.
+    pub downmix_surround: f64,
+    /// The LFE into L and R.
+    pub downmix_lfe: f64,
+    /// The rear pair into Ls and Rs.
+    pub downmix_rear_to_surround: f64,
+    /// The 2 channel mode the stream declares: 0 stereo, 1 Lt/Rt matrix encoded, 2 headphone.
+    pub stereo_mode: u32,
+    /// The largest FIR prediction order tried, 0 (prediction off) to 8.
+    pub max_fir_order: i32,
+    /// Decorrelate channel pairs with a primitive matrix where that makes the stream smaller.
+    pub matrix_search: bool,
+    /// Decode every access unit as it is written and compare it with the input
+    /// ([`EncodeErrorKind::VerifyFailed`]). Costs about as much again as the encode.
+    pub verify: bool,
+}
+
+impl EncoderConfig {
+    fn to_raw(self) -> sys::iclforge_truehd_encoder_config_t {
+        sys::iclforge_truehd_encoder_config_t {
+            sample_rate: self.sample_rate,
+            // A count past i32 is past the encoder's limit too, which it refuses.
+            channels: i32::try_from(self.channels).unwrap_or(i32::MAX),
+            bits: self.bits,
+            channel_assignment: self.channel_assignment,
+            restart_interval_units: self.restart_interval_units,
+            peak_data_rate_bps: self.peak_data_rate_bps,
+            allow_rate_violations: self.allow_rate_violations as i32,
+            downmix: self.downmix.to_raw(),
+            downmix_centre: self.downmix_centre,
+            downmix_surround: self.downmix_surround,
+            downmix_lfe: self.downmix_lfe,
+            downmix_rear_to_surround: self.downmix_rear_to_surround,
+            stereo_mode: self.stereo_mode,
+            max_fir_order: self.max_fir_order,
+            matrix_search: self.matrix_search as i32,
+            verify: self.verify as i32,
+        }
+    }
+}
+
+impl Default for EncoderConfig {
+    fn default() -> Self {
+        let mut raw = unsafe { std::mem::zeroed() };
+        // SAFETY: iclforge_truehd_encoder_config_init() overwrites every field of `raw`.
+        unsafe { sys::iclforge_truehd_encoder_config_init(&mut raw) };
+        let raw: sys::iclforge_truehd_encoder_config_t = raw;
+        EncoderConfig {
+            sample_rate: raw.sample_rate,
+            channels: raw.channels as usize,
+            bits: raw.bits,
+            channel_assignment: raw.channel_assignment,
+            restart_interval_units: raw.restart_interval_units,
+            peak_data_rate_bps: raw.peak_data_rate_bps,
+            allow_rate_violations: raw.allow_rate_violations != 0,
+            downmix: if raw.downmix == Downmix::Standard.to_raw() {
+                Downmix::Standard
+            } else {
+                Downmix::None
+            },
+            downmix_centre: raw.downmix_centre,
+            downmix_surround: raw.downmix_surround,
+            downmix_lfe: raw.downmix_lfe,
+            downmix_rear_to_surround: raw.downmix_rear_to_surround,
+            stereo_mode: raw.stereo_mode,
+            max_fir_order: raw.max_fir_order,
+            matrix_search: raw.matrix_search != 0,
+            verify: raw.verify != 0,
+        }
+    }
+}
+
+/// The channel assignment [`EncoderConfig::channel_assignment`] 0 picks for a channel count; 0 for a
+/// count with none.
+pub fn default_channel_assignment(channels: usize) -> u32 {
+    i32::try_from(channels).map_or(0, |channels| unsafe {
+        sys::iclforge_truehd_default_channel_assignment(channels)
+    })
+}
+
+/// One access unit, whole, as it goes into a file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EncodedUnit {
+    pub data: Vec<u8>,
+    /// Samples a channel, the padding included.
+    pub samples: usize,
+    /// Zero samples the last unit was filled up with.
+    pub padding_samples: usize,
+    pub has_major_sync: bool,
+}
+
+/// What an [`Encoder`] has written so far (`iclforge_truehd_encoder_stats_t`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct EncoderStats {
+    pub access_units: u64,
+    pub restart_intervals: u64,
+    /// Per channel.
+    pub input_samples: u64,
+    pub bytes: u64,
+    pub rate_violations: u64,
+    pub max_unit_bytes: u32,
+    /// The largest rate any unit would need to arrive at over its own duration.
+    pub max_unit_rate_bps: u64,
+    pub matrices_used: u64,
+    /// Intervals whose downmix gains were lowered to fit 24 bits.
+    pub downmix_reduced_intervals: u64,
+    pub verified_units: u64,
+}
+
+/// A TrueHD encoder (`iclforge_truehd_encoder_t`). It holds one restart interval of input before it
+/// writes it, so most calls to [`Encoder::encode`] give no unit. Used by one thread at a time.
+pub struct Encoder {
+    raw: ptr::NonNull<sys::iclforge_truehd_encoder_t>,
+    channels: usize,
+}
+
+// SAFETY: one thread at a time (the C handle has no thread affinity), and `&mut self` for every
+// call that changes it.
+unsafe impl Send for Encoder {}
+
+impl Encoder {
+    /// Fails with [`EncodeErrorKind::InvalidConfig`] or [`EncodeErrorKind::Unsupported`] for a
+    /// configuration the encoder does not write; [`Encoder::refusal_reason`] says why.
+    pub fn new(config: &EncoderConfig) -> Result<Self, Error> {
+        let raw_config = config.to_raw();
+        let mut out: *mut sys::iclforge_truehd_encoder_t = ptr::null_mut();
+        // SAFETY: `raw_config` is fully initialised; `out` is a valid out-parameter.
+        let status = unsafe { sys::iclforge_truehd_encoder_create(&raw_config, &mut out) };
+        Error::check(status)?;
+        let raw = ptr::NonNull::new(out)
+            .expect("iclforge_truehd_encoder_create returned OK with a null encoder");
+        Ok(Encoder {
+            raw,
+            channels: config.channels,
+        })
+    }
+
+    /// Why [`Encoder::new`] refuses `config`; empty where it does not.
+    pub fn refusal_reason(config: &EncoderConfig) -> String {
+        let raw_config = config.to_raw();
+        // SAFETY: `raw_config` is fully initialised; the result is a static NUL-terminated string.
+        unsafe {
+            CStr::from_ptr(sys::iclforge_truehd_encoder_refusal_reason(&raw_config))
+                .to_string_lossy()
+                .into_owned()
+        }
+    }
+
+    /// Takes interleaved PCM, whole frames of [`EncoderConfig::channels`] values, and returns the
+    /// access units it completes. A sample outside the range of [`EncoderConfig::bits`] is
+    /// [`EncodeErrorKind::BadInput`] and leaves the encoder as it was; after any other error, make
+    /// another encoder.
+    pub fn encode(&mut self, pcm: &[i32]) -> Result<Vec<EncodedUnit>, Error> {
+        if !pcm.len().is_multiple_of(self.channels) {
+            return Err(Error::InvalidArgument);
+        }
+        let mut out: *mut sys::iclforge_truehd_encoded_t = ptr::null_mut();
+        // SAFETY: `pcm` holds the frames times `channels` values; `out` is a valid out-parameter.
+        let status = unsafe {
+            sys::iclforge_truehd_encoder_encode(
+                self.raw.as_ptr(),
+                pcm.as_ptr(),
+                pcm.len() / self.channels,
+                &mut out,
+            )
+        };
+        Error::check(status)?;
+        Ok(Self::take(out))
+    }
+
+    /// Codes what is held, the last unit padded with zero samples. Input after this starts a new
+    /// stream.
+    pub fn flush(&mut self) -> Result<Vec<EncodedUnit>, Error> {
+        let mut out: *mut sys::iclforge_truehd_encoded_t = ptr::null_mut();
+        // SAFETY: `out` is a valid out-parameter.
+        let status = unsafe { sys::iclforge_truehd_encoder_flush(self.raw.as_ptr(), &mut out) };
+        Error::check(status)?;
+        Ok(Self::take(out))
+    }
+
+    /// The sentence that goes with the status of the most recent encode or flush: empty when it
+    /// succeeded or none has been made.
+    pub fn last_error_detail(&self) -> String {
+        // SAFETY: a static NUL-terminated string.
+        unsafe {
+            CStr::from_ptr(sys::iclforge_truehd_encoder_last_error_detail(
+                self.raw.as_ptr(),
+            ))
+            .to_string_lossy()
+            .into_owned()
+        }
+    }
+
+    /// 40, 80 or 160 by the sample rate.
+    pub fn samples_per_access_unit(&self) -> usize {
+        unsafe { sys::iclforge_truehd_encoder_samples_per_access_unit(self.raw.as_ptr()) as usize }
+    }
+
+    pub fn substreams(&self) -> usize {
+        unsafe { sys::iclforge_truehd_encoder_substreams(self.raw.as_ptr()) as usize }
+    }
+
+    pub fn stats(&self) -> EncoderStats {
+        let mut raw = unsafe { std::mem::zeroed() };
+        // SAFETY: `raw` is a valid out-parameter.
+        unsafe { sys::iclforge_truehd_encoder_stats(self.raw.as_ptr(), &mut raw) };
+        let raw: sys::iclforge_truehd_encoder_stats_t = raw;
+        EncoderStats {
+            access_units: raw.access_units,
+            restart_intervals: raw.restart_intervals,
+            input_samples: raw.input_samples,
+            bytes: raw.bytes,
+            rate_violations: raw.rate_violations,
+            max_unit_bytes: raw.max_unit_bytes,
+            max_unit_rate_bps: raw.max_unit_rate_bps,
+            matrices_used: raw.matrices_used,
+            downmix_reduced_intervals: raw.downmix_reduced_intervals,
+            verified_units: raw.verified_units,
+        }
+    }
+
+    /// The units of a C list, copied out of it, and the list destroyed. NULL is none.
+    fn take(list: *mut sys::iclforge_truehd_encoded_t) -> Vec<EncodedUnit> {
+        if list.is_null() {
+            return Vec::new();
+        }
+        // SAFETY: `list` is a list this function now owns; each unit's bytes are copied before it
+        // is destroyed.
+        unsafe {
+            let units = (0..sys::iclforge_truehd_encoded_count(list))
+                .map(|index| EncodedUnit {
+                    data: slice::from_raw_parts(
+                        sys::iclforge_truehd_encoded_data(list, index),
+                        sys::iclforge_truehd_encoded_size(list, index),
+                    )
+                    .to_vec(),
+                    samples: sys::iclforge_truehd_encoded_samples(list, index) as usize,
+                    padding_samples: sys::iclforge_truehd_encoded_padding_samples(list, index)
+                        as usize,
+                    has_major_sync: sys::iclforge_truehd_encoded_has_major_sync(list, index) != 0,
+                })
+                .collect();
+            sys::iclforge_truehd_encoded_destroy(list);
+            units
+        }
+    }
+}
+
+impl Drop for Encoder {
+    fn drop(&mut self) {
+        // SAFETY: `self.raw` is owned exclusively by this handle.
+        unsafe { sys::iclforge_truehd_encoder_destroy(self.raw.as_ptr()) };
     }
 }

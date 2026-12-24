@@ -155,8 +155,8 @@ jobs:
 
       - run: pip install --require-hashes -r requirements/requirements-docs.txt
 
-      # Rebuilds both WASM demos (apps/demos/wasm, WASM browser demo and UX6) fresh and
-      # overwrites the committed docs/assets/wasm-{decode,encode}-demo/ copies
+      # Rebuilds the WASM demos (apps/demos/wasm) fresh and
+      # overwrites the committed docs/assets/wasm-{decode,encode}-demo/ copies (the AC-4 and TrueHD demos have none)
       # before `mkdocs gh-deploy` runs its own `mkdocs build` internally - so
       # what actually gets published always reflects current source, not
       # whatever happened to be committed. The committed copies stay in the
@@ -203,12 +203,15 @@ jobs:
           set -euo pipefail
           cmake --preset config-wasm-emscripten
           cmake --build build/config-wasm-emscripten
-          mkdir -p build/config-wasm-emscripten/bin/wasm_decode_demo/package
-          cp -r bindings/js/dist/. build/config-wasm-emscripten/bin/wasm_decode_demo/package/
-          rm -rf docs/assets/wasm-decode-demo docs/assets/wasm-encode-demo
-          mkdir -p docs/assets/wasm-decode-demo docs/assets/wasm-encode-demo
-          cp -r build/config-wasm-emscripten/bin/wasm_decode_demo/. docs/assets/wasm-decode-demo/
-          cp -r build/config-wasm-emscripten/bin/wasm_encode_demo/. docs/assets/wasm-encode-demo/
+          for demo in decode ac4 truehd; do
+            mkdir -p "build/config-wasm-emscripten/bin/wasm_${demo}_demo/package"
+            cp -r bindings/js/dist/. "build/config-wasm-emscripten/bin/wasm_${demo}_demo/package/"
+          done
+          for demo in decode encode ac4 truehd; do
+            rm -rf "docs/assets/wasm-${demo}-demo"
+            mkdir -p "docs/assets/wasm-${demo}-demo"
+            cp -r "build/config-wasm-emscripten/bin/wasm_${demo}_demo/." "docs/assets/wasm-${demo}-demo/"
+          done
 
       # The Hearth sink installer (docs/hearth/sink-installer.md) flashes a board from
       # the browser with ESP Web Tools. The site serves its own copy rather than a CDN's, so a reader's

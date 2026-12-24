@@ -1879,15 +1879,17 @@ jobs:
       - name: Build
         run: cmake --build build/config-wasm-emscripten
 
-      # The TrueHD module is the one Embind module a test here runs: it is built for Node as well as the
-      # web, and truehd-wasm.test.js holds every fixture of testdata/truehd to the samples of FFmpeg's
-      # strict decode. Without ICLFORGE_TRUEHD_WASM the test skips, which is what the `npm test` above
-      # did before the module existed.
-      - name: Test the TrueHD module in Node
+      # The AC-4 and TrueHD modules are built for Node as well as the web. ac4-wasm.test.js holds every
+      # option of the AC-4 encoder to a change in the stream it writes, and truehd-wasm.test.js holds
+      # every fixture of testdata/truehd to the samples of FFmpeg's strict decode, decoded and encoded
+      # again. Without these variables the tests skip, which is what the `npm test` above did before
+      # the modules existed.
+      - name: Test the AC-4 and TrueHD modules in Node
         working-directory: bindings/js
         env:
+          ICLFORGE_AC4_WASM: ${{ github.workspace }}/build/config-wasm-emscripten/bin/wasm_ac4_demo/iclforge_ac4.js
           ICLFORGE_TRUEHD_WASM: ${{ github.workspace }}/build/config-wasm-emscripten/bin/wasm_truehd_demo/iclforge_truehd.js
-        run: node --test tests/truehd-wasm.test.js
+        run: node --test tests/ac4-wasm.test.js tests/truehd-wasm.test.js
 
       # apps/demos/wasm/CMakeLists.txt only knows how to assemble ITS OWN static
       # files (index.html/demo.js/favicons/the demo bitstream) plus whatever
@@ -1895,11 +1897,22 @@ jobs:
       # has no reason to learn about npm. This step is the same idea
       # docs.yml's own deploy job already uses for its gh-pages assembly:
       # plain shell, not a build-system feature.
-      - name: Assemble iclforge-wasm-decoder into the demo directory
+      - name: Assemble iclforge-wasm-decoder into the demo directories
         run: |
           set -euo pipefail
-          mkdir -p build/config-wasm-emscripten/bin/wasm_decode_demo/package
-          cp -r bindings/js/dist/. build/config-wasm-emscripten/bin/wasm_decode_demo/package/
+          for demo in decode ac4 truehd; do
+            mkdir -p "build/config-wasm-emscripten/bin/wasm_${demo}_demo/package"
+            cp -r bindings/js/dist/. "build/config-wasm-emscripten/bin/wasm_${demo}_demo/package/"
+          done
+
+      # The npm package with the modules in it, as npm.yml's publish job makes it: packed, installed in
+      # an empty project and run there. Nothing is published.
+      - name: Check the npm package
+        working-directory: bindings/js
+        run: |
+          set -euo pipefail
+          npm run embed-wasm -- ../../build/config-wasm-emscripten/bin
+          npm run check-package
 
       # Not consumed by docs.yml (see this job's own header) - uploaded
       # purely so a failed/successful build's actual output is inspectable
@@ -1920,11 +1933,20 @@ jobs:
           path: build/config-wasm-emscripten/bin/wasm_encode_demo
           if-no-files-found: error
 
+      - name: Upload AC-4 and TrueHD demos artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wasm-ac4-truehd-demos
+          path: |
+            build/config-wasm-emscripten/bin/wasm_ac4_demo
+            build/config-wasm-emscripten/bin/wasm_truehd_demo
+          if-no-files-found: error
+
       # WASM/mobile headless coverage(a): until this, "it compiles" was the only thing any CI
       # leg checked - docs/platforms/wasm.md's "Not yet verified" section
       # recorded decode/playback/render correctness as manual-only,
       # re-checked by eye every time either demo changed. apps/demos/wasm/tests'
-      # Playwright harness (two projects, one per demo - see
+      # Playwright harness (projects for each demo - see
       # playwright.config.js) asserts real values on both sides: the decode
       # project drives the real published package (bindings/js/) - the same calls
       # apps/demos/wasm/demo.js itself makes - checking channel count, sample
@@ -1932,7 +1954,7 @@ jobs:
       # AudioWorklet pipeline's own non-silent decoded output; the encode
       # project drives the Embind API directly, checking the real encoded
       # byte count, QC verdict against a known signal, and round-trip
-      # decode.
+      # decode; the ac4 and truehd projects drive their pages.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
@@ -1950,6 +1972,8 @@ jobs:
         env:
           WASM_DEMO_DIR: ${{ github.workspace }}/build/config-wasm-emscripten/bin/wasm_decode_demo
           WASM_ENCODE_DEMO_DIR: ${{ github.workspace }}/build/config-wasm-emscripten/bin/wasm_encode_demo
+          WASM_AC4_DEMO_DIR: ${{ github.workspace }}/build/config-wasm-emscripten/bin/wasm_ac4_demo
+          WASM_TRUEHD_DEMO_DIR: ${{ github.workspace }}/build/config-wasm-emscripten/bin/wasm_truehd_demo
           CI: "1"
         run: npm test
 

@@ -13,6 +13,10 @@ import {
   truehdScanUnits,
   TruehdScannedStream,
   TruehdDecoder,
+  TruehdEncoder,
+  TruehdEncodeError,
+  TruehdEncodeErrorKind,
+  truehdDefaultChannelAssignment,
   TruehdError,
   TruehdErrorKind,
   TruehdPresentation,
@@ -48,7 +52,7 @@ const GLUE_URL = "https://example.test/wasm/iclforge_truehd.js";
 
 /** The native module truehd_bindings.cpp builds, scripted: what each call returns is set by the test. */
 function makeFake(script = {}) {
-  const log = { probed: [], scanned: [], scans: [], decoders: [], decoded: [], deleted: 0, calls: [] };
+  const log = { probed: [], scanned: [], scans: [], decoders: [], decoded: [], encoders: [], encoded: [], deleted: 0, calls: [] };
   const module = {
     probe(data) {
       log.probed.push(data);
@@ -111,6 +115,44 @@ function makeFake(script = {}) {
       delete() {
         log.deleted += 1;
       }
+    },
+    TruehdEncoder: class {
+      constructor(options) {
+        log.encoders.push(structuredClone(options));
+        this.failure = script.createFailure ?? null;
+        this.queue = [...(script.encode ?? [])];
+      }
+      errorKind() {
+        return this.failure ? this.failure.error : -1;
+      }
+      message() {
+        return this.failure.message;
+      }
+      detail() {
+        return this.failure.detail;
+      }
+      encode(pcm) {
+        log.encoded.push([...pcm]);
+        return this.queue.shift() ?? [];
+      }
+      flush() {
+        return this.queue.shift() ?? [];
+      }
+      stats() {
+        return { accessUnits: 3 };
+      }
+      samplesPerAccessUnit() {
+        return 40;
+      }
+      substreams() {
+        return 2;
+      }
+      delete() {
+        log.deleted += 1;
+      }
+    },
+    defaultChannelAssignment(channels) {
+      return channels * 16;
     },
   };
   return { module, log };
@@ -290,4 +332,58 @@ test("TruehdDecoder.close releases the native object once", () => {
   decoder.close();
   decoder.close();
   assert.equal(log.deleted, 1);
+});
+
+test("TruehdEncoder passes its options on as given, and returns what the native encoder writes", () => {
+  const unit = { data: Uint8Array.of(1, 2), samples: 40, paddingSamples: 0, hasMajorSync: true };
+  const last = { data: Uint8Array.of(3), samples: 40, paddingSamples: 12, hasMajorSync: false };
+  const { module, log } = makeFake({ encode: [[unit], [last]] });
+  const options = { sampleRate: 96000, channels: 6, bits: 16, downmix: true, downmixGains: { lfe: 0.5 }, verify: true };
+  const encoder = new TruehdEncoder(module, options);
+  assert.deepEqual(log.encoders, [options]);
+  assert.deepEqual(encoder.encode(Int32Array.of(1, -2, 3)), [unit]);
+  assert.deepEqual(log.encoded, [[1, -2, 3]]);
+  assert.deepEqual(encoder.flush(), [last]);
+  assert.deepEqual(encoder.stats(), { accessUnits: 3 });
+  assert.equal(encoder.samplesPerAccessUnit, 40);
+  assert.equal(encoder.substreams, 2);
+  encoder.close();
+  encoder.close();
+  assert.equal(log.deleted, 1);
+  // A field left out keeps the C++ struct's default, so nothing is filled in here.
+  assert.ok(new TruehdEncoder(module));
+  assert.deepEqual(log.encoders[1], {});
+  assert.equal(truehdDefaultChannelAssignment(module, 6), 96);
+});
+
+test("a configuration the encoder refuses is thrown, and its native object released", () => {
+  const { module, log } = makeFake({
+    createFailure: { error: TruehdEncodeErrorKind.InvalidConfig, message: "invalid configuration", detail: "bits" },
+  });
+  assert.throws(
+    () => new TruehdEncoder(module, { bits: 12 }),
+    (error) =>
+      error instanceof TruehdEncodeError &&
+      error.name === "TruehdEncodeError" &&
+      error.kind === TruehdEncodeErrorKind.InvalidConfig &&
+      error.detail === "bits" &&
+      error.message === "invalid configuration: bits",
+  );
+  assert.equal(log.deleted, 1);
+});
+
+test("a failure of encode or flush is a TruehdEncodeError of its kind", () => {
+  const { module } = makeFake({
+    encode: [
+      { error: TruehdEncodeErrorKind.BadInput, message: "bad input", detail: "" },
+      { error: TruehdEncodeErrorKind.RateExceeded, message: "rate", detail: "unit 3" },
+    ],
+  });
+  const encoder = new TruehdEncoder(module);
+  assert.throws(() => encoder.encode(new Int32Array(1)), {
+    name: "TruehdEncodeError",
+    kind: TruehdEncodeErrorKind.BadInput,
+    message: "bad input",
+  });
+  assert.throws(() => encoder.flush(), { name: "TruehdEncodeError", kind: TruehdEncodeErrorKind.RateExceeded });
 });
