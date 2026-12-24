@@ -323,7 +323,7 @@ TestCase {
         win.page = "speakers";
         tryVerify(function() {
             const line = findChild(win, "speakersSetupFor");
-            return line !== null && line.visible && line.text.indexOf("Test receiver is sent a bitstream") === 0;
+            return line !== null && line.visible && line.text.indexOf("Test receiver gets a bitstream") === 0;
         }, 5000, "the Speakers page does not say the setup is not applied");
         win.page = "play";
 
