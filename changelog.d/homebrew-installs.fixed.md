@@ -1,0 +1,1 @@
+**The Homebrew formula and cask install.** The formula did not name {fmt} and could not use the fast_float of Homebrew, and Homebrew refuses the downloads that CMake then tries. The cask asked for a file name that no release has.

@@ -157,7 +157,7 @@ def bump_homebrew_cask(root: Path, plan: BumpPlan, *, dry_run: bool) -> None:
     def edit(text: str) -> str:
         # No `^`/MULTILINE anchor needed: this is the file's first `version "..."`
         # occurrence (the cask's own top-level stanza field) - the later
-        # `dmg_version = version.major_minor_patch` reference has no quote after
+        # `dmg_version = version.to_s...` reference has no quote after
         # `version`, so it can't collide with this pattern.
         text = _substitute_once(
             text,
