@@ -21,6 +21,10 @@ import {
   truehdScanUnits,
   TruehdScannedStream,
   TruehdDecoder,
+  TruehdEncoder,
+  TruehdEncodeError,
+  TruehdEncodeErrorKind,
+  truehdDefaultChannelAssignment,
   TruehdError,
   TruehdErrorKind,
   TruehdPresentation,
@@ -260,4 +264,140 @@ test("after lost data a decoder waits for a restart header; reset forgets the st
   assert.equal(decoder.counters().units, 0, "reset clears the counters");
   assert.ok(decoder.decode(units[0]), "a unit with a major sync starts it again");
   decoder.close();
+});
+
+/** Whole-number tones of `bits` bits, a pitch of its own to each channel, interleaved. */
+function integerTones(channels, bits, frames) {
+  const peak = 0.4 * 2 ** (bits - 1);
+  return Int32Array.from({ length: frames * channels }, (_, i) => {
+    const channel = i % channels;
+    return Math.round(peak * Math.sin(((i - channel) / channels) * 0.031 * (channel + 1)));
+  });
+}
+
+/** `pcm` in pieces through an encoder: the stream, its units and the encoder's statistics. */
+function encodeAll(m, options, pcm) {
+  const encoder = new TruehdEncoder(m, options);
+  const piece = 1000 * (options.channels ?? 2);
+  const units = [];
+  for (let at = 0; at < pcm.length; at += piece) {
+    units.push(...encoder.encode(pcm.subarray(at, at + piece)));
+  }
+  units.push(...encoder.flush());
+  const stats = encoder.stats();
+  encoder.close();
+  return { stream: new Uint8Array(Buffer.concat(units.map(({ data }) => data))), units, stats };
+}
+
+test("a fixture encoded again gives its PCM", { skip }, async () => {
+  const m = await load();
+  for (const fixture of manifest.fixtures) {
+    const { pcm } = decodeAll(m, streamOf(fixture));
+    const options = { sampleRate: fixture.sample_rate, channels: fixture.channels, verify: true };
+    const { stream, units, stats } = encodeAll(m, options, Int32Array.from(pcm));
+    assert.equal(ffmpegSha256(decodeAll(m, stream).pcm), fixture.pcm_sha256, fixture.name);
+    assert.equal(units[0].hasMajorSync, true, fixture.name);
+    assert.equal(
+      units.reduce((total, unit) => total + unit.samples - unit.paddingSamples, 0),
+      fixture.pcm_samples,
+      fixture.name,
+    );
+    assert.equal(stats.bytes, stream.length, fixture.name);
+    assert.equal(stats.inputSamples, fixture.pcm_samples, fixture.name);
+    assert.equal(stats.accessUnits, units.length, fixture.name);
+    assert.equal(stats.verifiedUnits, units.length, fixture.name);
+  }
+});
+
+test("the encoder is lossless at each width", { skip }, async () => {
+  const m = await load();
+  for (const [channels, bits, sampleRate] of [
+    [1, 16, 44100],
+    [6, 20, 96000],
+    [8, 24, 48000],
+  ]) {
+    const pcm = integerTones(channels, bits, 6000);
+    const decoded = decodeAll(m, encodeAll(m, { channels, bits, sampleRate }, pcm).stream);
+    assert.equal(decoded.channels, channels);
+    // The decoder gives 24-bit values, a narrower source in the high bits.
+    assert.deepEqual(decoded.pcm, [...pcm.map((sample) => sample * 2 ** (24 - bits))]);
+  }
+});
+
+test("every encoder option reaches the library", { skip }, async () => {
+  const m = await load();
+  const pcm = integerTones(6, 22, 6000);
+  const encoded = (options) => encodeAll(m, { channels: 6, ...options }, pcm).stream;
+  const stereo = (stream) => decodeAll(m, stream, { presentation: TruehdPresentation.TwoChannel }).pcm;
+
+  const plain = encoded({});
+  const front = [];
+  for (let at = 0; at < pcm.length; at += 6) {
+    front.push(pcm[at], pcm[at + 1]);
+  }
+  assert.deepEqual(stereo(plain), front, "without a downmix the 2.0 presentation is the first two channels");
+  const folded = encoded({ downmix: true });
+  assert.notDeepEqual(stereo(folded), front);
+  for (const gain of ["centre", "surround", "lfe"]) {
+    const changed = encoded({ downmix: true, downmixGains: { [gain]: 0.25 } });
+    assert.notDeepEqual(stereo(changed), stereo(folded), gain);
+    assert.deepEqual(decodeAll(m, changed).pcm, [...pcm], gain);
+  }
+  for (const [name, options] of Object.entries({
+    channelAssignment: { channelAssignment: truehdDefaultChannelAssignment(m, 6) },
+    default: {},
+  })) {
+    assert.deepEqual(encoded(options), plain, name);
+  }
+  for (const [name, options] of Object.entries({
+    restartIntervalUnits: { restartIntervalUnits: 8 },
+    peakDataRateBps: { peakDataRateBps: 12_000_000 },
+    stereoMode: { stereoMode: 1 },
+    maxFirOrder: { maxFirOrder: 0 },
+    matrixSearch: { matrixSearch: false },
+  })) {
+    const changed = encoded(options);
+    assert.notDeepEqual(changed, plain, name);
+    assert.deepEqual(decodeAll(m, changed).pcm, [...pcm], name);
+  }
+
+  const wide = integerTones(8, 22, 6000);
+  const six = (options) =>
+    decodeAll(m, encodeAll(m, { channels: 8, downmix: true, ...options }, wide).stream, {
+      presentation: TruehdPresentation.SixChannel,
+    }).pcm;
+  assert.notDeepEqual(six({ downmixGains: { rearToSurround: 0.25 } }), six({}));
+});
+
+test("a stream over its peak rate is an error, or is written and counted", { skip }, async () => {
+  const m = await load();
+  let state = 1;
+  const noise = Int32Array.from({ length: 2 * 20000 }, () => {
+    state = (Math.imul(state, 1103515245) + 12345) | 0;
+    return state >> 8;
+  });
+  const options = { peakDataRateBps: 1_000_000 };
+  assert.throws(() => encodeAll(m, options, noise), { kind: TruehdEncodeErrorKind.RateExceeded });
+  const { stream, stats } = encodeAll(m, { ...options, allowRateViolations: true }, noise);
+  assert.ok(stats.rateViolations > 0);
+  assert.deepEqual(decodeAll(m, stream).pcm, [...noise]);
+});
+
+test("the encoder says what it refuses, and goes on after refused input", { skip }, async () => {
+  const m = await load();
+  assert.throws(
+    () => new TruehdEncoder(m, { sampleRate: 32000 }),
+    (error) =>
+      error instanceof TruehdEncodeError && error.kind === TruehdEncodeErrorKind.InvalidConfig && error.detail !== "",
+  );
+  const encoder = new TruehdEncoder(m, { bits: 16 });
+  assert.equal(encoder.samplesPerAccessUnit, 40);
+  assert.equal(encoder.substreams, 1);
+  assert.throws(() => encoder.encode(Int32Array.of(40000, 0)), { kind: TruehdEncodeErrorKind.BadInput });
+  assert.throws(() => encoder.encode(Int32Array.of(1)), { kind: TruehdEncodeErrorKind.BadInput });
+  const pcm = integerTones(2, 16, 500);
+  const units = [...encoder.encode(pcm), ...encoder.flush()];
+  encoder.close();
+  const decoded = decodeAll(m, new Uint8Array(Buffer.concat(units.map(({ data }) => data)))).pcm;
+  assert.deepEqual(decoded, [...pcm.map((sample) => sample * 256)]);
 });

@@ -207,12 +207,15 @@ fn the_encoder_names_the_rule_a_configuration_breaks() {
     ));
 }
 
+/// A change to a configuration, and the name of what it changes.
+type Change<'a, C> = (&'a str, &'a dyn Fn(&mut C));
+
 /// Each change to `base` gives a stream of its own, and one that decodes.
 fn each_reaches_the_stream<C: Clone>(
     base: &C,
     config_of: impl Fn(&C) -> EncoderConfig,
     input: &[Vec<f32>],
-    changes: &[(&str, &dyn Fn(&mut C))],
+    changes: &[Change<'_, C>],
 ) {
     let plain = encode(&config_of(base), input);
     for (what, change) in changes {

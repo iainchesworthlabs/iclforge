@@ -194,7 +194,7 @@ if(ICLFORGE_BUILD_AC4)
         "-sALLOW_MEMORY_GROWTH=1"
         "-sINITIAL_MEMORY=67108864"
         "-sMAXIMUM_MEMORY=1073741824"
-        "-sENVIRONMENT=web"
+        "-sENVIRONMENT=web,node"
         "-sNO_EXIT_RUNTIME=1")
 
     set_target_properties(iclforge_wasm_ac4 PROPERTIES

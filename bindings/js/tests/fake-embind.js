@@ -184,6 +184,7 @@ export function makeFakeAc4Module({
     encoderConstructed: [],
     encoded: [],
     encodedUpdates: [],
+    encodedDialogue: [],
     encoderDeleted: 0,
     syncFramed: [],
   };
@@ -233,6 +234,11 @@ export function makeFakeAc4Module({
     encode(channels, updates) {
       log.encoded.push(channels.map((channel) => Array.from(channel)));
       log.encodedUpdates.push(structuredClone(updates));
+      return encodeScript[this.#encodeStep++] ?? [];
+    }
+    encodeDialogue(channels, dialogue) {
+      log.encoded.push(channels.map((channel) => Array.from(channel)));
+      log.encodedDialogue.push(dialogue.map((channel) => Array.from(channel)));
       return encodeScript[this.#encodeStep++] ?? [];
     }
     flush() {

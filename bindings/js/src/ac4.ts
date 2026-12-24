@@ -151,6 +151,79 @@ export enum Ac4AdditionalPair {
   TopFront = 3,
 }
 
+/** iclforge::ac4::LoudnessPractice's own codes, Part 1 Table 156 (encoder.hpp) - kept in sync by hand. */
+export enum Ac4LoudnessPractice {
+  NotIndicated = 0,
+  AtscA85 = 1,
+  EbuR128 = 2,
+  AribTrB32 = 3,
+  FreeTvOp59 = 4,
+  Manual = 14,
+  ConsumerLeveller = 15,
+}
+
+/** iclforge::ac4::DialogueGating's own numeric order (encoder.hpp) - kept in sync by hand. */
+export enum Ac4DialogueGating {
+  NotIndicated = 0,
+  /** Automated, on the centre or on the power sum of left and right. */
+  CentreOrLeftRight = 1,
+  /** Automated, on each front channel. */
+  LeftCentreRight = 2,
+  Manual = 3,
+}
+
+/** iclforge::ac4::DrcProfile's own numeric order (encoder.hpp) - kept in sync by hand. */
+export enum Ac4DrcProfile {
+  None = 0,
+  FilmStandard = 1,
+  FilmLight = 2,
+  MusicStandard = 3,
+  MusicLight = 4,
+  Speech = 5,
+}
+
+/** iclforge::ac4::PreferredDownmix's own numeric order (encoder.hpp) - kept in sync by hand. */
+export enum Ac4PreferredDownmix {
+  NotIndicated = 0,
+  LoRo = 1,
+  LtRt = 2,
+  LtRtProLogicII = 3,
+}
+
+/** iclforge::ac4::HeightDownmix's own numeric order (encoder.hpp) - kept in sync by hand. */
+export enum Ac4HeightDownmix {
+  Front = 0,
+  Surround = 1,
+  FrontAndSurround = 2,
+}
+
+/** iclforge::ac4::DialogueSource's own numeric order (encoder.hpp) - kept in sync by hand. */
+export enum Ac4DialogueSource {
+  /** The channels {@link Ac4DialogueConfig} marks hold the dialogue. */
+  MarkedChannels = 0,
+  /** The dialogue on its own, given to {@link Ac4Encoder.encodeDialogue}. */
+  Stem = 1,
+}
+
+/** iclforge::ac4::DialogueMethod's own numeric order (encoder.hpp) - kept in sync by hand. */
+export enum Ac4DialogueMethod {
+  ChannelIndependent = 0,
+  Mid = 1,
+  CrossChannel = 2,
+}
+
+/** iclforge::ac4::ContentClassifier's own numeric order (encoder.hpp) - kept in sync by hand. */
+export enum Ac4ContentClassifier {
+  CompleteMain = 0,
+  MusicAndEffects = 1,
+  VisuallyImpaired = 2,
+  HearingImpaired = 3,
+  Dialogue = 4,
+  Commentary = 5,
+  Emergency = 6,
+  VoiceOver = 7,
+}
+
 export interface Ac4PresentationChoice {
   /** iclforge::ac4::PresentationChoice::presentation_id; unset (or omitted) selects by index/preference instead. */
   presentationId?: number;
@@ -273,9 +346,7 @@ export interface Ac4ObjectMetadataUpdate {
 
 /**
  * iclforge::ac4::EncoderConfig::Experimental: syntax only this project's readers have
- * read from this encoder, off unless asked for. drc_gains and three_zero,
- * which need the DRC modes and the substream list this binding does not
- * carry, are not here.
+ * read from this encoder, off unless asked for.
  */
 export interface Ac4Experimental {
   /** The ASPX mode's pairs as sum and balance where that is fewer bits. */
@@ -296,9 +367,189 @@ export interface Ac4Experimental {
   ajcc?: boolean;
   /** Object audio; required by {@link Ac4EncoderOptions.objects}. */
   objects?: boolean;
+  /** 9.0.4 and 9.1.4: thirteen or fourteen input channels. */
+  nineX4?: boolean;
+  /** Allows {@link Ac4DrcModeConfig.gainsConfig}. */
+  drcGains?: boolean;
+  /** A 3.0 substream, three input channels (L R C), for the dialogue of a music and effects presentation. */
+  threeZero?: boolean;
+  /** Spectral noise fill, in bands that quantise to zero (Part 1 clause 5.1.4). */
+  noiseFill?: boolean;
+  /** The efficient high frame rate mode (Part 2 clause 5.1.3): each codec frame sent as 2 or 4 raw frames, at frameRateIndex 5 to 12; 1, the default, is off. */
+  frameRateFraction?: number;
+  /** The 22.2 element: twenty-four input channels, and no other count. */
+  twentyTwoTwo?: boolean;
 }
 
-/** iclforge::ac4::EncoderConfig, less what ac4_bindings.cpp's header comment leaves out. A field left out keeps the C++ default. */
+/** iclforge::ac4::FurtherLoudness: measured loudness beyond `dialnormDb` (Part 1 clause 4.3.13). A value left out is not sent. */
+export interface Ac4FurtherLoudness {
+  practice?: Ac4LoudnessPractice;
+  correctedWithGating?: Ac4DialogueGating;
+  correctedInRealTime?: boolean;
+  /** BS.1770, relative gated. */
+  integratedLkfs?: number;
+  /** Gated as `speechGating` says. */
+  speechGatedLkfs?: number;
+  speechGating?: Ac4DialogueGating;
+  maxShortTermLufs?: number;
+  maxTruePeakDbtp?: number;
+  /** EBU Tech 3342. */
+  loudnessRangeLu?: number;
+  /** Whether `loudnessRangeLu` is EBU Tech 3342 version 2, the default, and not version 1. */
+  loudnessRangeV2?: boolean;
+  maxMomentaryLufs?: number;
+}
+
+/** iclforge::ac4::DrcModeConfig: one DRC decoder mode the stream carries (Part 1 Table 161). */
+export interface Ac4DrcModeConfig {
+  /** 0 home theatre, 1 flat panel TV, 2 portable speakers, 3 portable headphones; 4 to 7 for the output levels below, 0 to -31 dBFS. */
+  id: number;
+  outputLevelFromDb?: number;
+  outputLevelToDb?: number;
+  /** The mode's own curve, in place of {@link Ac4DrcConfig.profile}. */
+  profile?: Ac4DrcProfile;
+  /** The id of an earlier mode to repeat. */
+  repeatOf?: number;
+  /** Sends the gains the profile gives the input in place of its curve, as drc_gains_config 0 to 3 (Part 1 Table 163); needs `experimental.drcGains`. */
+  gainsConfig?: number;
+}
+
+/** iclforge::ac4::DrcConfig: the DRC metadata of a stream or a presentation. */
+export interface Ac4DrcConfig {
+  /** Default {@link Ac4DrcProfile.FilmLight}. */
+  profile?: Ac4DrcProfile;
+  modes?: Ac4DrcModeConfig[];
+}
+
+/** iclforge::ac4::DownmixConfig: the downmix gains the stream carries, in dB. One with no default is not sent where left out. */
+export interface Ac4DownmixConfig {
+  /** Default -3. */
+  loroCentreDb?: number;
+  /** Default -3. */
+  loroSurroundDb?: number;
+  ltrtCentreDb?: number;
+  ltrtSurroundDb?: number;
+  lfeDb?: number;
+  /** Default {@link Ac4PreferredDownmix.LoRo}. */
+  preferred?: Ac4PreferredDownmix;
+  loroCorrectionDb2?: number;
+  ltrtCorrectionDb2?: number;
+  /** Where the height channels go. */
+  height?: Ac4HeightDownmix;
+  /** Default -3. */
+  heightDb?: number;
+  /** Default -3. */
+  backDb?: number;
+}
+
+/** iclforge::ac4::DialogueConfig: dialogue enhancement (Part 1 clause 5.7.8), which lets a decoder raise the dialogue. */
+export interface Ac4DialogueConfig {
+  method?: Ac4DialogueMethod;
+  source?: Ac4DialogueSource;
+  /** Whether the left channel holds dialogue. */
+  left?: boolean;
+  /** Whether the right channel holds dialogue. */
+  right?: boolean;
+  /** Whether the centre channel holds dialogue; the default is that it does. */
+  centre?: boolean;
+  /** The most a decoder may raise the dialogue by: 3, 6, 9 (the default) or 12. */
+  maxGainDb?: number;
+  /** Codes the dialogue itself too, in a substream that `enhances` this one. */
+  hybrid?: boolean;
+  /** The waveform's share of the enhancement with `hybrid`, 0 to 1 in steps of 1/31. */
+  waveformShare?: number;
+}
+
+/** iclforge::ac4::DialogueMix: how a dialogue substream goes into the mix. */
+export interface Ac4DialogueMix {
+  /** The most a listener may raise the dialogue by: 3, 6, 9 or 12; 0 dB where left out. */
+  maxGainDb?: number;
+  /** Where the dialogue sits, clockwise from the front, 0 to 358.5 in steps of 1.5 (330 is left, 30 right): one angle for a mono dialogue, two for a stereo one. */
+  panDegrees?: number[];
+}
+
+/** iclforge::ac4::EmdfPayload: data of the caller's own, carried in every frame of a substream or a presentation. */
+export interface Ac4EmdfPayload {
+  /** 1 and up. */
+  id: number;
+  bytes: Uint8Array;
+  sampleOffset?: number;
+  duration?: number;
+  groupId?: number;
+  codecData?: number;
+  /** Default `true`. */
+  discardUnknown?: boolean;
+  frameAligned?: boolean;
+  createDuplicate?: boolean;
+  removeDuplicate?: boolean;
+  priority?: number;
+  processingAllowed?: number;
+}
+
+/**
+ * iclforge::ac4::SubstreamConfig: one independently coded part of the programme. The
+ * substreams' channels are the encoder's input channels, in the order of the
+ * list.
+ */
+export interface Ac4SubstreamConfig {
+  /** Default 2. */
+  channels?: number;
+  /** The substream's part of the stream's rate; shared by channel count where left out. */
+  bitrateKbps?: number;
+  codecMode?: Ac4CodecMode;
+  content?: Ac4ContentClassifier;
+  /** An IETF BCP 47 tag. */
+  language?: string;
+  dialogue?: Ac4DialogueConfig;
+  /** For a dialogue substream. */
+  dialogueMix?: Ac4DialogueMix;
+  /** Makes this a dialogue enhancement substream: the waveform of that substream's `hybrid` dialogue enhancement. It takes no input channels, and `channels` is ignored. */
+  enhances?: number;
+  emdf?: Ac4EmdfPayload[];
+  /** An object substream in place of channels: the stream's only one. */
+  objects?: Ac4ObjectsConfig;
+}
+
+/** iclforge::ac4::AssociatedMix: the main audio's gains while the associated audio plays, 0 to -76.2 dB in steps of 0.3, or -Infinity. */
+export interface Ac4AssociatedMix {
+  mainDb?: number;
+  mainCentreDb?: number;
+  mainFrontDb?: number;
+  /** Where a mono associated audio sits, as {@link Ac4DialogueMix.panDegrees}. */
+  panDegrees?: number;
+}
+
+/** iclforge::ac4::PresentationConfig: a set of substreams a decoder plays together. */
+export interface Ac4PresentationConfig {
+  /**
+   * Part 2 Table 53: 0 music and effects with dialogue, 1 main with dialogue enhancement, 2 main
+   * with associated audio, 3 music and effects with dialogue and associated audio, 4 main with
+   * dialogue enhancement and associated audio, 5 roles by each substream's `content`, 6 EMDF
+   * payloads alone. Left out for one substream alone.
+   */
+  config?: number;
+  /** Indexes into {@link Ac4EncoderOptions.substreams}, in Table 53's order; none for `config` 6. */
+  substreams?: number[];
+  /** What a player selects the presentation by, no two the same; the least free number where left out. */
+  presentationId?: number;
+  /** The least decoder level that plays it; computed where left out. */
+  mdCompat?: number;
+  enabled?: boolean;
+  preVirtualized?: boolean;
+  /** Makes this an alternative presentation of this name: UTF-8, at most 31 bytes. */
+  name?: string;
+  /** In place of the stream's, as `loudness`, `drc` and `downmix` are. */
+  dialnormDb?: number;
+  loudness?: Ac4FurtherLoudness;
+  drc?: Ac4DrcConfig;
+  downmix?: Ac4DownmixConfig;
+  /** One gain for each of `substreams`: 0 to -15.5 dB in steps of 0.25, or -Infinity. 0 dB where left out. */
+  gainsDb?: number[];
+  associated?: Ac4AssociatedMix;
+  emdf?: Ac4EmdfPayload[];
+}
+
+/** iclforge::ac4::EncoderConfig. A field left out keeps the C++ default. */
 export interface Ac4EncoderOptions {
   /** 1, 2, 5, 6, 9 or 10 (see iclforge::ac4::EncoderConfig::channels); ignored with `objects`. */
   channels?: number;
@@ -317,6 +568,15 @@ export interface Ac4EncoderOptions {
   experimental?: Ac4Experimental;
   /** The stream's one object substream in place of channels; needs `experimental.objects`. */
   objects?: Ac4ObjectsConfig;
+  loudness?: Ac4FurtherLoudness;
+  drc?: Ac4DrcConfig;
+  downmix?: Ac4DownmixConfig;
+  /** With `substreams`, set each substream's own instead. */
+  dialogue?: Ac4DialogueConfig;
+  /** The parts of the programme, in place of `channels`; more than one needs `presentations`. */
+  substreams?: Ac4SubstreamConfig[];
+  /** What a decoder can choose from: 1 to 64, which between them play every substream. */
+  presentations?: Ac4PresentationConfig[];
 }
 
 /** iclforge::ac4::PresentationInfo, as Ac4Decoder.presentations() returns it. */
@@ -406,6 +666,7 @@ export interface NativeAc4Decoder {
 /** The Embind class ac4_bindings.cpp's `Ac4Encoder` builds. */
 export interface NativeAc4Encoder {
   encode(channels: Float32Array[], updates: Ac4ObjectMetadataUpdate[]): RawAc4EncodedFrame[];
+  encodeDialogue(channels: Float32Array[], dialogue: Float32Array[]): RawAc4EncodedFrame[];
   flush(): RawAc4EncodedFrame[];
   error(): string;
   constructionError(): string;
@@ -578,6 +839,17 @@ export class Ac4Encoder {
    */
   encode(channels: Float32Array[], updates: Ac4ObjectMetadataUpdate[] = []): RawAc4EncodedFrame[] {
     return this.#native.encode(channels, updates);
+  }
+
+  /**
+   * {@link encode} for an encoder whose dialogue enhancement comes from a stem
+   * ({@link Ac4DialogueSource.Stem}), which takes no other call: the programme
+   * and, sample for sample, the dialogue in it, in the programme's channels
+   * (every input channel, with several substreams; one without a stem ignores
+   * its own).
+   */
+  encodeDialogue(channels: Float32Array[], dialogue: Float32Array[]): RawAc4EncodedFrame[] {
+    return this.#native.encodeDialogue(channels, dialogue);
   }
 
   /** Ends the stream: returns the frames the delay still held. Takes no input after this. */

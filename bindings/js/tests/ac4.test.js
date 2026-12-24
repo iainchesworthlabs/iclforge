@@ -280,6 +280,18 @@ test("encode forwards the metadata updates with the input they belong to", async
   assert.deepEqual(fake.log.encodedUpdates, [updates]);
 });
 
+test("encodeDialogue forwards the programme and its dialogue stem", async () => {
+  const frame = ac4EncodedFrame({ data: Uint8Array.of(7), samples: 2048, iframe: true });
+  fake = makeFakeAc4Module({ encodeScript: [[frame]] });
+  const module = await loadAc4Module(GLUE_URL);
+  const encoder = new Ac4Encoder(module);
+  const frames = encoder.encodeDialogue([Float32Array.of(0.5, 0.25)], [Float32Array.of(0.25, 0)]);
+  assert.deepEqual(frames, [frame]);
+  assert.deepEqual(fake.log.encoded, [[[0.5, 0.25]]]);
+  assert.deepEqual(fake.log.encodedDialogue, [[[0.25, 0]]]);
+  encoder.close();
+});
+
 test("flush returns the scripted flush frames", async () => {
   const flushed = [ac4EncodedFrame({ samples: 512 })];
   fake = makeFakeAc4Module({ flushScript: flushed });

@@ -1,14 +1,16 @@
-// Embind wrapper around iclforge::truehd's decode side (libs/truehd): the probe, the scan into
-// access units, the scan of a whole stream for its length and its joining points, and the decoder.
+// Embind wrapper around iclforge::truehd (libs/truehd): the probe, the scan into access units, the
+// scan of a whole stream for its length and its joining points, the decoder and the encoder.
 // The JavaScript counterpart of bindings/python's iclforge.truehd and bindings/rust's
-// iclforge::truehd (WP7); bindings/js/src/truehd.ts is the typed wrapper over it. The encoder, the
-// Atmos layer and the metadata edit are not here.
+// iclforge::truehd (WP7); bindings/js/src/truehd.ts is the typed wrapper over it. The Atmos
+// layer and the metadata edit are not here.
 //
-// Four JS-visible things:
+// Six JS-visible things:
 //   - probe(bytes): wraps iclforge::truehd::probe_stream().
 //   - scanUnits(bytes): wraps iclforge::truehd::ElementaryReader, the access units of a bare stream.
 //   - TruehdScan: wraps iclforge::truehd::scan_stream() and the ScannedStream it returns.
 //   - TruehdDecoder: wraps iclforge::truehd::Decoder.
+//   - TruehdEncoder: wraps iclforge::truehd::Encoder.
+//   - defaultChannelAssignment(channels): wraps iclforge::truehd::default_channel_assignment().
 //
 // One convention crosses the boundary for a call that can fail: the library's std::expected is
 // not turned into a JavaScript exception here, where an Embind throw reaches the page as a bare
@@ -18,7 +20,9 @@
 // the library's detail text. The result of a success never has an `error` property. TruehdScan is
 // built before it can say it failed, so it has errorKind() (-1 when it did not fail), message()
 // and detail() like Ac4Encoder's constructionError(), and the decoder's decode() returns the same
-// `{ error, message, detail }`. bindings/js/src/truehd.ts turns either into a TruehdError.
+// `{ error, message, detail }`. The encoder follows both rules, with the number of an
+// EncodeErrorKind. bindings/js/src/truehd.ts turns either into a TruehdError or a
+// TruehdEncodeError.
 //
 // Every number is a JS number: the stream's sample and unit counts and byte offsets are exact to
 // 2^53, which a stream that fits in a 32-bit WebAssembly heap never approaches. Every array that
@@ -41,6 +45,7 @@
 #include "iclforge/truehd/core/error.hpp"
 #include "iclforge/truehd/core/format.hpp"
 #include "iclforge/truehd/decoder/decoder.hpp"
+#include "iclforge/truehd/encoder/encoder.hpp"
 #include "iclforge/truehd/io/elementary.hpp"
 #include "iclforge/truehd/io/scan.hpp"
 
@@ -75,6 +80,14 @@ emscripten::val uint8_array(std::span<const std::byte> values) {
 }
 
 emscripten::val failure(const truehd::Error& error) {
+    auto out = emscripten::val::object();
+    out.set("error", static_cast<int>(error.kind));
+    out.set("message", std::string(truehd::to_string(error.kind)));
+    out.set("detail", std::string(error.detail));
+    return out;
+}
+
+emscripten::val failure(const truehd::EncodeError& error) {
     auto out = emscripten::val::object();
     out.set("error", static_cast<int>(error.kind));
     out.set("message", std::string(truehd::to_string(error.kind)));
@@ -286,11 +299,151 @@ private:
     truehd::Decoder decoder_;
 };
 
+// --- iclforge::truehd::Encoder -------------------------------------------------
+
+// `object[key]` into `out`, where the object has it as something other than undefined or null.
+template <typename T>
+void read(const emscripten::val& object, const char* key, T& out) {
+    const emscripten::val value = object[key];
+    if (!value.isUndefined() && !value.isNull()) {
+        out = value.as<T>();
+    }
+}
+
+// The options as given: a field left out keeps the C++ struct's default, so the defaults live in
+// one place, encoder.hpp.
+truehd::EncoderConfig encoder_config(const emscripten::val& js) {
+    truehd::EncoderConfig config;
+    read(js, "sampleRate", config.sample_rate);
+    read(js, "channels", config.channels);
+    read(js, "bits", config.bits);
+    read(js, "channelAssignment", config.channel_assignment);
+    read(js, "restartIntervalUnits", config.restart_interval_units);
+    read(js, "peakDataRateBps", config.peak_data_rate_bps);
+    read(js, "allowRateViolations", config.allow_rate_violations);
+    bool downmix = false;
+    read(js, "downmix", downmix);
+    config.downmix = downmix ? truehd::DownmixMode::kStandard : truehd::DownmixMode::kNone;
+    const emscripten::val gains = js["downmixGains"];
+    if (!gains.isUndefined() && !gains.isNull()) {
+        read(gains, "centre", config.downmix_gains.centre);
+        read(gains, "surround", config.downmix_gains.surround);
+        read(gains, "lfe", config.downmix_gains.lfe);
+        read(gains, "rearToSurround", config.downmix_gains.rear_to_surround);
+    }
+    read(js, "stereoMode", config.stereo_mode);
+    read(js, "maxFirOrder", config.max_fir_order);
+    read(js, "matrixSearch", config.matrix_search);
+    read(js, "verify", config.verify);
+    return config;
+}
+
+emscripten::val access_units(const std::vector<truehd::EncodedAccessUnit>& units) {
+    auto out = emscripten::val::array();
+    unsigned index = 0;
+    for (const truehd::EncodedAccessUnit& unit : units) {
+        auto entry = emscripten::val::object();
+        entry.set("data", uint8_array(unit.bytes));
+        entry.set("samples", unit.samples);
+        entry.set("paddingSamples", unit.padding_samples);
+        entry.set("hasMajorSync", unit.has_major_sync);
+        out.set(index++, entry);
+    }
+    return out;
+}
+
+class TruehdEncoder {
+public:
+    explicit TruehdEncoder(const emscripten::val& options) {
+        const truehd::EncoderConfig config = encoder_config(options);
+        auto made = truehd::Encoder::create(config);
+        if (made) {
+            encoder_.emplace(std::move(*made));
+        } else {
+            error_ = static_cast<int>(made.error().kind);
+            message_ = std::string(truehd::to_string(made.error().kind));
+            detail_ = std::string(made.error().detail);
+        }
+    }
+
+    // The EncodeErrorKind's number when the configuration was refused, -1 when it was not.
+    int errorKind() const { return error_; }
+    std::string message() const { return message_; }
+    std::string detail() const { return detail_; }
+
+    // Interleaved samples as an Int32Array, of any whole number of frames. The access units they
+    // complete, in order, or `{ error, message, detail }`.
+    emscripten::val encode(const emscripten::val& pcm) {
+        if (!encoder_) {
+            return refused();
+        }
+        const auto length = pcm["length"].as<std::size_t>();
+        std::vector<std::int32_t> samples(length);
+        if (length != 0) {
+            const emscripten::val view(emscripten::typed_memory_view(length, samples.data()));
+            view.call<void>("set", pcm);
+        }
+        const auto units = encoder_->encode(samples);
+        return units ? access_units(*units) : failure(units.error());
+    }
+
+    // Ends the stream: the last units, the final one filled up with padding.
+    emscripten::val flush() {
+        if (!encoder_) {
+            return refused();
+        }
+        const auto units = encoder_->flush();
+        return units ? access_units(*units) : failure(units.error());
+    }
+
+    emscripten::val stats() const {
+        auto out = emscripten::val::object();
+        if (!encoder_) {
+            return out;
+        }
+        const truehd::EncoderStats& s = encoder_->stats();
+        out.set("accessUnits", static_cast<double>(s.access_units));
+        out.set("restartIntervals", static_cast<double>(s.restart_intervals));
+        out.set("inputSamples", static_cast<double>(s.input_samples));
+        out.set("bytes", static_cast<double>(s.bytes));
+        out.set("rateViolations", static_cast<double>(s.rate_violations));
+        out.set("maxUnitBytes", s.max_unit_bytes);
+        out.set("maxUnitRateBps", static_cast<double>(s.max_unit_rate_bps));
+        out.set("matricesUsed", static_cast<double>(s.matrices_used));
+        out.set("downmixReducedIntervals", static_cast<double>(s.downmix_reduced_intervals));
+        out.set("verifiedUnits", static_cast<double>(s.verified_units));
+        return out;
+    }
+
+    int samplesPerAccessUnit() const { return encoder_ ? encoder_->samples_per_access_unit() : 0; }
+    int substreams() const { return encoder_ ? encoder_->substreams() : 0; }
+
+private:
+    // What a call on an encoder whose configuration was refused returns: the refusal.
+    emscripten::val refused() const {
+        auto out = emscripten::val::object();
+        out.set("error", error_);
+        out.set("message", message_);
+        out.set("detail", detail_);
+        return out;
+    }
+
+    std::optional<truehd::Encoder> encoder_;
+    int error_ = -1;
+    std::string message_;
+    std::string detail_;
+};
+
+unsigned default_channel_assignment(int channels) {
+    return truehd::default_channel_assignment(channels);
+}
+
 }  // namespace
 
 EMSCRIPTEN_BINDINGS(iclforge_wasm_truehd) {
     emscripten::function("probe", &probe);
     emscripten::function("scanUnits", &scan_units);
+    emscripten::function("defaultChannelAssignment", &default_channel_assignment);
 
     emscripten::class_<TruehdScan>("TruehdScan")
         .constructor<emscripten::val, double>()
@@ -308,4 +461,15 @@ EMSCRIPTEN_BINDINGS(iclforge_wasm_truehd) {
         .function("lostData", &TruehdDecoder::lostData)
         .function("reset", &TruehdDecoder::reset)
         .function("counters", &TruehdDecoder::counters);
+
+    emscripten::class_<TruehdEncoder>("TruehdEncoder")
+        .constructor<emscripten::val>()
+        .function("errorKind", &TruehdEncoder::errorKind)
+        .function("message", &TruehdEncoder::message)
+        .function("detail", &TruehdEncoder::detail)
+        .function("encode", &TruehdEncoder::encode)
+        .function("flush", &TruehdEncoder::flush)
+        .function("stats", &TruehdEncoder::stats)
+        .function("samplesPerAccessUnit", &TruehdEncoder::samplesPerAccessUnit)
+        .function("substreams", &TruehdEncoder::substreams);
 }
