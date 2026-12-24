@@ -53,6 +53,8 @@ The end-to-end tests send Dolby streams from a Sendspin server to the sink on th
 | A device or an emulator | `./gradlew :app:connectedDebugAndroidTest` (`PassthroughPathInstrumentedTest`), with three files |
 | A device without Gradle | Copy `iclforge-sink-tests` with `adb`. Set `ICLFORGE_FIXTURE_ROOT` to a directory with `external-baseline/` and `object-fixture/`. |
 
+`PairingHoldInstrumentedTest` runs the sink of the app with models of the output devices. While a pairing window is open, it makes sure that PCM, a bitstream for the receiver and a decoded stream are silent. When the window closes, it makes sure that they play.
+
 The debug build has the ABIs `arm64-v8a` and `x86_64`. To build only one, use `-Pandroid.injected.build.abi=arm64-v8a`.
 
 ## The status screens (phase 3c)

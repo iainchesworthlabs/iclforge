@@ -2,10 +2,13 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <expected>
 #include <filesystem>
 #include <span>
 #include <string>
+#include <vector>
 
+#include "iclforge/sendspin/iclforge_player.hpp"
 #include "iclforge/sink/sink.hpp"
 
 // The pass-through path end to end, in one process: a
@@ -22,6 +25,26 @@
 // (apps/hearth/android), and the host tests over every fixture (libs/sink/tests).
 
 namespace iclforge::sink::harness {
+
+// One IEC 61937 burst, and what the chunk that carries it says.
+struct HostBurst {
+    // The whole burst as the packer wrote it.
+    std::vector<std::byte> burst;
+    std::uint16_t pc = 0;
+    std::uint16_t pd = 0;
+    // The elementary-stream bytes the chunk carries.
+    std::vector<std::uint8_t> payload;
+    // The programme frame of its first sample.
+    std::int64_t frame = 0;
+};
+
+// The stream's bursts as hearth-testserver and the engine make them: an AC-3 syncframe is a burst
+// of its own, and E-AC-3 access units are packed until a burst's worth (Eac3BurstPacker); the chunk
+// carries the units the burst holds, and the Pc and Pd the packer wrote.
+// `type` is filled in with which of the two the stream is. 48 kHz only.
+[[nodiscard]] std::expected<std::vector<HostBurst>, std::string> pack_bursts(
+    std::span<const std::byte> bytes, int passes, std::size_t max_bursts,
+    sendspin::player::DataType& type);
 
 struct Options {
     // How far ahead of its time each burst is sent, as a server does. The sink asks for 0.5 s by

@@ -84,8 +84,8 @@ class AppBurstOutput final : private LinkHolder, public sink::PassthroughOutput 
 // let the route go before it opens.
 class RouteDevice final : public sink::FrameDevice {
    public:
-    explicit RouteDevice(SharedAudio& audio)
-        : audio_(&audio), device_(sink::make_audio_device({})) {}
+    explicit RouteDevice(std::shared_ptr<SharedAudio> audio)
+        : audio_(std::move(audio)), device_(sink::make_audio_device({})) {}
 
     [[nodiscard]] bool open(std::uint32_t sample_rate,
                             const render::OutputLayout& layout) override {
@@ -104,9 +104,17 @@ class RouteDevice final : public sink::FrameDevice {
     [[nodiscard]] bool running() const override { return device_->running(); }
 
    private:
-    SharedAudio* audio_;
+    std::shared_ptr<SharedAudio> audio_;
     std::unique_ptr<sink::FrameDevice> device_;
 };
+
+// The box's own devices, which share its one route.
+[[nodiscard]] AudioDevices box_devices() {
+    auto audio = std::make_shared<SharedAudio>();
+    return {.make_link = [audio] { return audio->make_link(); },
+            .routes = [audio] { return audio->routes(); },
+            .device = [audio] { return std::make_unique<RouteDevice>(audio); }};
+}
 
 [[nodiscard]] std::int64_t steady_now_us() {
     static const sendspin::SteadyClock clock;
@@ -118,9 +126,9 @@ class RouteDevice final : public sink::FrameDevice {
 // reproduction.
 class AppOutputs final : public sink::Outputs {
    public:
-    explicit AppOutputs(SharedAudio& audio)
-        : audio_(&audio),
-          playing_({.device = [&audio] { return std::make_unique<RouteDevice>(audio); },
+    explicit AppOutputs(AudioDevices devices)
+        : devices_(std::move(devices)),
+          playing_({.device = devices_.device,
                     .layout = render::OutputLayout::stereo(),
                     .hold = &hold()}) {}
 
@@ -129,12 +137,12 @@ class AppOutputs final : public sink::Outputs {
     }
     [[nodiscard]] std::unique_ptr<sink::BurstStreamOutput> bursts(
         std::uint64_t connection) override {
-        auto coded = std::make_unique<AppBurstOutput>(*this, audio_->make_link());
+        auto coded = std::make_unique<AppBurstOutput>(*this, devices_.make_link());
         coded->run();
         return std::make_unique<sink::RouteOutput>(
             std::move(coded), playing_.bursts(connection),
-            [audio = audio_](const sendspin::player::StreamStart& stream) {
-                return std::ranges::contains(audio->routes(), stream.data_type);
+            [routes = devices_.routes](const sendspin::player::StreamStart& stream) {
+                return std::ranges::contains(routes(), stream.data_type);
             },
             steady_now_us);
     }
@@ -189,7 +197,7 @@ class AppOutputs final : public sink::Outputs {
     }
 
    private:
-    SharedAudio* audio_;
+    AudioDevices devices_;
     sink::PlayingOutputs playing_;
     mutable std::mutex mutex_;
     std::vector<AppBurstOutput*> live_;
@@ -218,15 +226,18 @@ AppBurstOutput::~AppBurstOutput() {
 
 class NativeSink::Impl {
    public:
+    explicit Impl(AudioDevices devices) : outputs(std::move(devices)) {}
+
     mutable std::mutex mutex;
-    // The log, the device and the outputs outlive the sink, which refers to the first and the last.
+    // The log and the outputs, which have the devices, outlive the sink, which refers to both.
     LogBuffer log;
-    SharedAudio audio;
-    AppOutputs outputs{audio};
+    AppOutputs outputs;
     std::unique_ptr<sink::Sink> sink;
 };
 
-NativeSink::NativeSink() : impl_(std::make_unique<Impl>()) {}
+NativeSink::NativeSink() : NativeSink(box_devices()) {}
+
+NativeSink::NativeSink(AudioDevices devices) : impl_(std::make_unique<Impl>(std::move(devices))) {}
 
 NativeSink::~NativeSink() {
     stop();
@@ -289,6 +300,10 @@ void NativeSink::set_external_source(bool external) {
         impl_->sink->set_external_source(external);
     }
     impl_->outputs.set_paused(external);
+}
+
+sink::Outputs& NativeSink::outputs() {
+    return impl_->outputs;
 }
 
 void NativeSink::set_pcm_channels(std::int32_t channels) {

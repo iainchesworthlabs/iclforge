@@ -19,6 +19,7 @@
 #include "iclforge/lyrics/stage.hpp"
 #include "iclforge/sink/loopback_harness.hpp"
 #include "iclforge/sink/lyric_frame.hpp"
+#include "pairing_hold_harness.hpp"
 
 extern "C" {
 
@@ -49,6 +50,22 @@ JNIEXPORT jstring JNICALL Java_com_iclforge_hearth_Harness_playThrough(JNIEnv* e
                        ";written_hash=" + std::to_string(result.written_hash) +
                        ";play_ms=" + std::to_string(result.play_us / 1000);
     return env->NewStringUTF(line.c_str());
+}
+
+// Plays `stream`, an AC-3 elementary stream, and a PCM tone to the app's outputs while a pairing
+// window opens and closes (pairing_hold_harness.hpp).
+JNIEXPORT jstring JNICALL Java_com_iclforge_hearth_Harness_playThroughPairing(
+    JNIEnv* env, jobject /*self*/, jbyteArray stream, jstring state_directory) {
+    const jsize size = env->GetArrayLength(stream);
+    std::vector<std::byte> bytes(static_cast<std::size_t>(size));
+    env->GetByteArrayRegion(stream, 0, size, reinterpret_cast<jbyte*>(bytes.data()));
+    std::string directory;
+    if (const char* chars = env->GetStringUTFChars(state_directory, nullptr)) {
+        directory = chars;
+        env->ReleaseStringUTFChars(state_directory, chars);
+    }
+    return env->NewStringUTF(
+        iclforge::hearth_android::harness::play_through_pairing(bytes, directory).c_str());
 }
 
 // The lyric frame a document gives at `position_ms`, as the sink's core would answer it for an anchor
