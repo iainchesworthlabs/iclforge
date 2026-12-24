@@ -96,10 +96,15 @@ def ffmpeg_pcm(
     return done.stdout, ""
 
 
+def raw_format(raw: Path) -> list[str]:
+    """The input format of a raw fixture, stated: FFmpeg's probe misreads one of 10 KB."""
+    return ["-f", "mlp" if raw.suffix == ".mlp" else "truehd"]
+
+
 def check_format(report: Report, tool: str, ffmpeg: str, name: str, raw: Path, work: Path) -> None:
     tool_name, muxer, ext, out_opts = FORMATS[name]
     leg = f"{raw.name} {name}"
-    reference, why = ffmpeg_pcm(ffmpeg, raw)
+    reference, why = ffmpeg_pcm(ffmpeg, raw, raw_format(raw))
     if reference is None:
         report.fail(f"{leg} reference", f"ffmpeg cannot decode the raw stream: {why}")
         return
@@ -142,6 +147,7 @@ def check_format(report: Report, tool: str, ffmpeg: str, name: str, raw: Path, w
                 "-v",
                 "error",
                 "-y",
+                *raw_format(raw),
                 "-i",
                 str(raw),
                 "-c",
@@ -162,6 +168,7 @@ def check_format(report: Report, tool: str, ffmpeg: str, name: str, raw: Path, w
                 "-v",
                 "error",
                 "-y",
+                *raw_format(raw),
                 "-i",
                 str(raw),
                 "-c",
@@ -197,7 +204,20 @@ def check_mat(report: Report, tool: str, ffmpeg: str, raw: Path, work: Path) -> 
         return
     theirs = work / f"{raw.stem}.ffmpeg.spdif"
     made = run(
-        [ffmpeg, "-v", "error", "-y", "-i", str(raw), "-c", "copy", "-f", "spdif", str(theirs)]
+        [
+            ffmpeg,
+            "-v",
+            "error",
+            "-y",
+            *raw_format(raw),
+            "-i",
+            str(raw),
+            "-c",
+            "copy",
+            "-f",
+            "spdif",
+            str(theirs),
+        ]
     )
     if made.returncode != 0:
         report.skip(
