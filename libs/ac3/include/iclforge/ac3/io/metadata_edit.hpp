@@ -38,15 +38,20 @@
 //     ON THE WIRE, in place: compr lives behind compre, bsmod and dsurmod
 //     behind E-AC-3's infomdate, and a frame that did not transmit one has no
 //     bits to overwrite. Asking for such a field is kFieldAbsent.
-//   * insert_frame_metadata and insert_stream_metadata go further for E-AC-3:
-//     the missing field is INSERTED, which moves every bit after it, so the
-//     syncframe grows. E-AC-3 can take that - frmsiz is a free 11-bit length,
-//     and the padding that makes up a whole 16-bit word is auxbits, which the
-//     encoder itself pads with - where AC-3 cannot: its frame size is a code
-//     (frmsizecod) that fixes the bit rate, and finding room inside it would
-//     take a bit-accurate walk of all six audio blocks to where the audio ends.
-//     An AC-3 frame lacking the field stays kFieldAbsent.
-//     An insert is refused (kCannotInsert) rather than guessed at on a frame
+//   * insert_frame_metadata and insert_stream_metadata go further: the missing
+//     field is INSERTED, which moves every bit after it. An E-AC-3 syncframe
+//     grows to take it - frmsiz is a free 11-bit length, and the padding that
+//     makes up a whole 16-bit word is auxbits, which the encoder itself pads
+//     with. An AC-3 syncframe cannot: its frame size is a code (frmsizecod) that
+//     fixes the bit rate. It takes compr or compr2 from the padding it already
+//     has, a byte each, so its size stays; bsmod and dsurmod need no insert,
+//     because AC-3 always sends them. An encoder fills a frame as far as it can,
+//     so about one frame in ten has less than a byte to give and is refused
+//     (kNoSpareBits) - and a stream is taken whole or not at all, so most coded
+//     at a constant rate are. Ac3InsertSize::kNextBitRate is the way through for
+//     those: every AC-3 frame goes to the next bit rate of Table 5.18, with the
+//     same audio and more padding.
+//     An E-AC-3 insert is refused (kCannotInsert) rather than guessed at on a frame
 //     that has block start information (blkstrtinfo holds block offsets from
 //     the frame start and is as wide as frmsiz, so every one would be wrong),
 //     that carries auxiliary data (it sits at the end and padding must not
@@ -79,6 +84,9 @@ enum class EditError : std::uint8_t {
     kFieldAbsent,      // asked to change a field this frame does not transmit
     kOutOfRange,       // a value the field cannot hold
     kCannotInsert,     // insert_*: this frame cannot take the field without re-framing it
+    // insert_*: an AC-3 frame has less padding than the field needs - or, with
+    // Ac3InsertSize::kNextBitRate, is at 640 kbit/s already.
+    kNoSpareBits,
 };
 
 [[nodiscard]] ICLFORGE_AC3_EXPORT std::string_view describe(EditError error);
@@ -177,13 +185,13 @@ struct InsertedFrame {
 // rather than refused. A field that is on the wire is overwritten as before; one
 // that is not is inserted if the frame can take it (an E-AC-3 independent
 // substream: compre/compr2e or infomdate cleared, no block start information,
-// no auxiliary data) and is kFieldAbsent where it cannot be asked of the frame
-// at all (a dependent's compr, dsurmod outside acmod 2/0, anything missing from
-// an AC-3 frame). Inserted fields take the values named; everything else
-// infomdate brings along is written as the encoder's own defaults - copyrightb
-// 0, origbs 1, dheadphonmod, dsurexmod and the audio production fields not
-// indicated - and bsmod, if only dsurmod was asked for, is 0 (complete main).
-// Fails without producing anything when any named field cannot be taken.
+// no auxiliary data; an AC-3 frame: compre/compr2e cleared, and a byte of
+// padding for each) and is kFieldAbsent where it cannot be asked of the frame
+// at all (a dependent's compr, dsurmod outside acmod 2/0). Inserted fields take the values named;
+// everything else infomdate brings along is written as the encoder's own defaults - copyrightb 0,
+// origbs 1, dheadphonmod, dsurexmod and the audio production fields not indicated - and bsmod, if
+// only dsurmod was asked for, is 0 (complete main). Fails without producing anything when any named
+// field cannot be taken.
 [[nodiscard]] ICLFORGE_AC3_EXPORT std::expected<InsertedFrame, EditError> insert_frame_metadata(
     std::span<const std::byte> frame, const MetadataEdit& edit);
 
@@ -219,10 +227,16 @@ struct EditSummary {
 [[nodiscard]] ICLFORGE_AC3_EXPORT std::expected<EditSummary, EditError> edit_stream_metadata(
     std::span<std::byte> stream, const MetadataEdit& edit);
 
+// What insert_stream_metadata may do to the size of an AC-3 syncframe.
+enum class Ac3InsertSize : std::uint8_t {
+    kKeep,         // the bit rate stays: take the field from the frame's padding
+    kNextBitRate,  // every AC-3 frame goes one bit rate up
+};
+
 struct InsertedStream {
     std::vector<std::byte> bytes;
     EditSummary summary;
-    // Syncframes that gained bits, and the bytes the stream is longer by.
+    // Syncframes that got longer, and the bytes the stream is longer by.
     std::size_t grown = 0;
     std::size_t added_bytes = 0;
 };
@@ -231,11 +245,12 @@ struct InsertedStream {
 // passes and the same per-substream narrowing (compr and compr2 are the
 // independent substream's alone, dsurmod belongs to acmod 2/0, and so on), with
 // each syncframe that should carry a named field and does not getting it
-// inserted by insert_frame_metadata. Only independent E-AC-3 substreams are
-// grown - a dependent that lacks a field is left as it is - and a field that no
+// inserted by insert_frame_metadata. A dependent substream that lacks a field is
+// left as it is, `ac3_size` applies to AC-3 frames alone, and a field that no
 // frame of the stream can carry or take is kFieldAbsent, checked before
 // anything is written. Returns a new buffer; `stream` is not modified.
 [[nodiscard]] ICLFORGE_AC3_EXPORT std::expected<InsertedStream, EditError> insert_stream_metadata(
-    std::span<const std::byte> stream, const MetadataEdit& edit);
+    std::span<const std::byte> stream, const MetadataEdit& edit,
+    Ac3InsertSize ac3_size = Ac3InsertSize::kKeep);
 
 }  // namespace iclforge::ac3::io

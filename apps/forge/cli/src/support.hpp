@@ -513,10 +513,13 @@ struct Options {
     bool hls_fallback_51 = false;
     // 'metadata' only: add a field the stream does not transmit instead of
     // refusing it. Off by default because it is not an in-place edit - the
-    // syncframes that gain a field get longer (E-AC-3 independent substreams
-    // only; see iclforge::ac3::io::insert_stream_metadata), and a stream that
-    // was a constant rate no longer is.
+    // syncframes that gain a field are re-packed, and E-AC-3 ones get longer
+    // (see iclforge::ac3::io::insert_stream_metadata), so a stream that was a
+    // constant rate no longer is.
     bool insert_missing = false;
+    // 'insert=next-rate': the same, and AC-3 frames go one bit rate up to make
+    // the room (iclforge::ac3::io::Ac3InsertSize).
+    bool insert_next_rate = false;
     // 'ts' only, both broadcast profiles: the identification values neither
     // registry's descriptor can read off the bitstream because they describe
     // how services in a multiplex RELATE, not what one elementary stream

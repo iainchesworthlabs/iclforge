@@ -313,7 +313,7 @@ constexpr std::array<Command, 50> kCommands{{
      Needs::kNothing,
      [](const Args& x) { return run_lyrics_convert(x.str(1), x.str(2), x.meta); }},
     {"strip-objects", 3, "<in.ec3> <out.ec3>",
-     "remove the JOC/OAMD object layer from a DD+ stream, leaving a bit-identical 5.1 bed",
+     "remove the JOC/OAMD object layer from a DD+ stream, leaving a bit-identical bed",
      topic::kStdio | topic::kMeta,
      Needs::kNothing,
      [](const Args& x) { return run_strip_objects(x.str(1), x.str(2), x.meta); }},

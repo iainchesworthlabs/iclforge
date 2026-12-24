@@ -28,6 +28,7 @@ this repository that must not crash, read out of bounds, or loop unboundedly on 
 | An AC-4 content signature (Thrift, DER, X.509, PEM, the credentials, and where the sync frames stop) | `iclforge::base::crypto::verify_content_signature`, `iclforge::ac4` `io/content_signature.hpp` | yes — `fuzz_content_signature`, `fuzz_ac4_content_signature` (both in `run.sh`'s default list; the changelog entry for the signature says they had not yet run under libFuzzer when it was written) |
 | Format sniffing before any decoder commits | `iclforge::ac3::io::scan` | yes |
 | Metadata edit and insert, which read a syncframe's header and then write it | `iclforge::ac3::io::edit_stream_metadata`, `iclforge::ac3::io::insert_stream_metadata` | yes - driven by `fuzz_scan` on the same seeds |
+| The object strip, which finds the fields to remove with the frame walk or the decoder and then writes the frame | `iclforge::ac3::io::strip_objects` | yes - driven by `fuzz_scan` on the same seeds |
 | EMDF containers in a skip field (§H.2.2) | `iclforge::objects::emdf::parse_container` | yes — `fuzz_emdf_parse`, plus indirectly through the E-AC-3 harnesses |
 | OAMD object metadata (TS 103 420 §5.5) | `iclforge::objects::oba::parse_payload` | yes — `fuzz_oamd_parse`, plus indirectly through the E-AC-3 harnesses |
 | JOC payloads (TS 103 420 §6) | `iclforge::ac3::oba::joc::parse_payload` | yes — `fuzz_joc_parse`, plus indirectly through the E-AC-3 harnesses |

@@ -130,14 +130,14 @@ all.
 
 **A field the stream does not transmit** (`compr` behind a clear `compre`, `bsmod` and `dsurmod`
 behind a clear `infomdate`) is `kFieldAbsent` to `edit_stream_metadata`, which only overwrites.
-`insert_stream_metadata` adds it, for E-AC-3:
+`insert_stream_metadata` adds it:
 
 ```cpp
 const auto grown = iclforge::ac3::io::insert_stream_metadata(stream, {.compr = 0x40, .bsmod = 2});
 // grown->bytes is a new stream; grown->grown syncframes got longer, by grown->added_bytes
 ```
 
-Putting bits into the front of a syncframe moves every later bit, so the frame gets longer: E-AC-3's
+Putting bits into the front of a syncframe moves every later bit. An E-AC-3 frame gets longer: its
 `frmsiz` is a free 11-bit length, and the padding that makes up the last whole 16-bit word is
 `auxbits` ahead of an `auxdatae` of zero, which is how the encoder pads. The audio blocks are
 copied bit for bit and the frame's CRC is re-stamped, so a decoder produces the same samples; what
@@ -145,9 +145,25 @@ changes is each lengthened frame's size, by one or two words. Three things refus
 name (`kCannotInsert`) rather than guess: block start information (`blkstrtinfo` holds each
 block's offset from the frame start, so every one would be wrong), auxiliary data (it is found by
 walking back from the tail, and padding must not come between the two), and a substream that is
-not independent. AC-3 cannot take it at all: its frame size is a code (`frmsizecod`) that fixes the
-bit rate, and room inside it would have to be found by walking all six audio blocks to where the
-audio ends. An AC-3 frame lacking the field stays `kFieldAbsent`.
+not independent.
+
+An AC-3 frame cannot get longer, because its size is a code (`frmsizecod`) that fixes the bit rate.
+It takes `compr` or `compr2`, a byte each, from the padding it already has: the zero bytes of a
+block's skip field, or the `auxbits` after the last block. The decoder finds both, since only the
+bit allocation says where the audio ends. (`bsmod` and `dsurmod` need no insert: AC-3 always sends
+them.) An encoder fills a frame as far as it can, so about one frame in ten has less than a byte to
+give, and that frame is refused with `kNoSpareBits`. Because a stream is rewritten whole or not at
+all, most coded streams are refused this way. The third argument is for those:
+
+```cpp
+const auto moved = iclforge::ac3::io::insert_stream_metadata(
+    stream, {.compr = 0x40}, iclforge::ac3::io::Ac3InsertSize::kNextBitRate);
+```
+
+It moves every AC-3 frame to the next bit rate of Table 5.18 (448 to 512 kbit/s, for example) and
+fills the new room with padding. The audio is the same bit for bit. A stream at 640 kbit/s has no
+next rate, and is refused. In both forms blocks 0 and 1 stay inside the first 5/8 of the frame, which
+A/52 §5.3 requires, and a frame that fails its CRC is refused (`kCannotInsert`).
 
 The CRCs are the part that is not obvious. `crc2` is an ordinary trailing CRC. `crc1` is not:
 A/52 §7.10.1 puts it **before** the region it protects and requires the register to read zero
@@ -159,13 +175,11 @@ precedent) so nobody has to reimplement that solve.
 
 Stated as limits rather than left to be discovered:
 
-- **Only fields already on the wire can change.** `compr` lives behind `compre`, and E-AC-3's
+- **`edit_stream_metadata` changes only fields already on the wire.** `compr` lives behind `compre`, and E-AC-3's
   `bsmod`/`dsurmod` behind `infomdate`; a frame that did not transmit one has no bits to
-  overwrite, and inserting them would move every bit after it and re-frame the syncframe — which
-  is a re-encode by another name. That is `kFieldAbsent`, and the answer is to encode (or
-  transcode) with the field enabled — on this project's own E-AC-3 encoder, that means setting
-  `eac3::FrameConfig::info`, which is what writes `infomdate`; a stream encoded with it unset
-  carries no `bsmod`/`dsurmod` to rewrite.
+  overwrite. That is `kFieldAbsent`, and the answer is `insert_stream_metadata`, or to encode with
+  the field enabled: on this project's own E-AC-3 encoder, `eac3::FrameConfig::info` is what writes
+  `infomdate`.
 - A **dependent** E-AC-3 substream reports no `compr` whatever its `compre` bit says: §E3.8.5
   repurposes that bit to mark the last dependent of the programme. Its eight bits are still
   skipped correctly; they are simply not a `compr` word.
@@ -197,7 +211,7 @@ const auto stripped = iclforge::ac3::io::strip_objects(joc_stream);
 if (!stripped) {
     // describe(stripped.error()) says why
 }
-// stripped->bytes is a plain DD+ 5.1 stream; the bed decodes identically.
+// stripped->bytes is a plain DD+ stream; the bed decodes identically.
 ```
 
 A DD+ JOC stream is an ordinary 5.1 E-AC-3 stream that happens to carry an EMDF container —
@@ -216,6 +230,13 @@ panned into it, which is exactly why an Atmos-unaware decoder can play the strea
   `syncinfo` as the syncword alone), and `crc2` is the frame's last field covering everything
   before it, so re-stamping is a plain forward recompute.
 
+The bed is not always one 5.1 substream. Any E-AC-3 frame that the decoder reads can be stripped:
+other channel modes, one, two or three blocks a frame, and dependent substreams. On Blu-ray, a 7.1
+stream has an ordinary AC-3 frame as its first substream. That frame holds no object layer and is
+copied, and the E-AC-3 dependents behind it are stripped. A frame with fewer than six blocks may
+also carry block start information (`blkstrtinfo`), an optional list of bit offsets into the frame.
+The offsets do not hold after the strip, so the list goes too.
+
 A rewritten frame is sized to the content it actually holds — §E2.3.1.3 makes `frmsiz` an
 arbitrary per-frame word count, unlike AC-3's index into Table 5.18. So the output is smaller
 than the input, which is the point for a delivery rendition, but a constant-rate input does not
@@ -226,17 +247,18 @@ The container is **removed, not emptied**: an EMDF container with no payloads wo
 an object layer for a stream that no longer has one, and this project's rule is that a stream
 carries objects or omits the container entirely (see [Atmos & JOC](../concepts/atmos-joc.md)).
 
-Frames with no object layer pass through byte for byte — including frames of a bitstream shape
-this build cannot rewrite, since a frame with neither the `addbsi` marker nor a skip field has
-nothing to strip whatever its shape. A frame that *does* carry an object layer in a shape the
-frame walker (`iclforge/ac3/emdf/frame_layout.hpp`) does not map is refused with `kUnsupportedFrame`
-rather than passed through, because passing it through would hand back a stream still carrying
-the objects this function promises to remove. An AC-3 stream is refused outright
-(`kNotEac3`): Annex E is where substreams and skip fields live.
+Frames with no object layer pass through byte for byte: a frame with neither the `addbsi` marker
+nor a skip field has nothing to strip, whatever its shape. A frame that *does* carry an object layer
+and that the decoder cannot read is refused with `kUnsupportedFrame`, or `kDamagedFrame` if it fails
+its CRC, rather than passed through, because passing it through would hand back a stream still
+carrying the objects this function promises to remove. A stream of AC-3 frames alone is refused
+outright (`kNotEac3`): Annex E is where substreams and skip fields live.
 
 This is the inverse of `iclforge::ac3::signing`'s in-place EMDF rewrite and, like it, needs no key —
-taking a container out is not authenticating one. Both share one bit-accurate frame walk
-(`iclforge::ac3::emdf::walk_frame`) so the two cannot drift apart.
+taking a container out is not authenticating one. For the 5.1 frame that this project's Atmos
+encoder writes, both share one bit-accurate frame walk (`iclforge::ac3::emdf::walk_frame`). For every
+other frame the strip takes the field positions from the decoder's own parse (`FrameSyntax`, see
+`iclforge/ac3/decoder/syntax_trace.hpp`), and signing does not apply.
 
 `forge strip-objects in.ec3 out.ec3` is the command-line front end, and `forge fmp4 …
 fallback-51` uses it to write the paired 5.1 HLS rendition Apple's authoring requirements ask

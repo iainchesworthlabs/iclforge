@@ -321,7 +321,7 @@ provisional until the parity audits of [the roadmap](https://github.com/iainches
 | | IEC 61937-14 AC-4 burst pack + unpack | 🟢 | Medium | Important | The four burst types, their periods and sequences at every frame rate from the standard's tables, checked against a second transcription; no device here accepts AC-4 |
 | **Edit** | In-place metadata rewrite | 🟢 | Medium | Optional | `dialnorm`, `dialnorm2`, `compr`, `compr2`, `bsmod`, `dsurmod` on a field the stream transmits, CRCs re-stamped, audio bit-identical |
 | | Metadata insert (E-AC-3) | 🟢 | Medium | Optional | Adds `compr`, `compr2`, `bsmod`, `dsurmod` to every independent substream that lacks them: the frame grows by a word or two (`frmsiz`, `auxbits` padding, CRC); refused by name on block start information or auxiliary data. FFmpeg 8.0.1 decodes it to the same samples |
-| | Metadata insert (AC-3) | 🔴🔵 | Medium | Optional | AC-3's frame size is a code (`frmsizecod`) that fixes the bit rate, so there is nowhere to put the bits without walking all six audio blocks to where the audio ends - a walk the project has only for its Atmos encoder's frame shape. `encode` or `transcode` with the field on |
+| | Metadata insert (AC-3) | 🟢 | Medium | Optional | Adds `compr` and `compr2` (AC-3 always sends the other fields). The frame size is a code that fixes the bit rate, so each byte comes from the frame's own padding; a stream with a frame that has none is refused unless `insert=next-rate` moves every frame up one bit rate. FFmpeg 6.1.1 decodes both forms to the same samples |
 | | Loudness QC vs delivery specs | 🟢 | Medium | Important | BS.1770-4 vs dialnorm / R 128 / A/85 / Netflix |
 | | Elementary scan / probe / split | 🟢 | High | Essential | Programme-aware access-unit walk |
 

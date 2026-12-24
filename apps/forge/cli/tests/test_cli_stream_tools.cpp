@@ -304,7 +304,7 @@ TEST_CASE("metadata insert adds a field an E-AC-3 stream lacks, and the audio do
                     log) == 0);
     const auto text = read_log(log);
     INFO(text);
-    CHECK(text.find("gained a field") != std::string::npos);
+    CHECK(text.find("syncframes got longer") != std::string::npos);
     CHECK(fs::file_size(grown) > fs::file_size(source));
 
     const auto before = iclforge::ac3::io::read_frame_metadata(read_bytes(source));
@@ -323,16 +323,36 @@ TEST_CASE("metadata insert adds a field an E-AC-3 stream lacks, and the audio do
     require_same_audio(source, grown, "meta_insert_audio");
 }
 
-TEST_CASE("metadata insert cannot grow an AC-3 frame", "[cli][metadata]") {
+TEST_CASE("metadata insert=next-rate gives an AC-3 stream the room its frames lack",
+          "[cli][metadata]") {
     const auto dir = scratch_dir();
     const auto source = make_stream("meta_insert_ac3.ac3", "encode", "51");
     const auto out = dir / "meta_insert_ac3_out.ac3";
     const auto log = dir / "meta_insert_ac3.log";
     fs::remove(out);
+
+    // An encoder fills its frames, and one without a byte to give is enough.
     REQUIRE(run_cli("metadata " + quoted(source) + " " + quoted(out) + " compr=-6 insert", log) ==
             1);
-    CHECK(read_log(log).find("does not transmit that field") != std::string::npos);
+    const auto refusal = read_log(log);
+    INFO(refusal);
+    CHECK(refusal.find("no spare byte of padding") != std::string::npos);
+    CHECK(refusal.find("insert=next-rate") != std::string::npos);
     CHECK_FALSE(fs::exists(out));
+
+    REQUIRE(run_cli("metadata " + quoted(source) + " " + quoted(out) + " compr=-6 insert=next-rate",
+                    log) == 0);
+    const auto scanned = iclforge::ac3::io::scan(read_bytes(out));
+    REQUIRE(scanned.has_value());
+    CHECK(scanned->bitrate_kbps == 512);
+    const auto after = iclforge::ac3::io::read_frame_metadata(read_bytes(out));
+    REQUIRE(after.has_value());
+    CHECK(after->compr.has_value());
+    require_same_audio(source, out, "meta_insert_ac3_audio");
+
+    // Anything else after the '=' is not a way to insert.
+    CHECK(run_cli("metadata " + quoted(source) + " " + quoted(out) + " compr=-6 insert=512", log) !=
+          0);
 }
 
 TEST_CASE("metadata stamps compr onto a stream that carries one", "[cli][metadata]") {

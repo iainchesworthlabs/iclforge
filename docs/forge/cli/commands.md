@@ -22,7 +22,7 @@ Usage:
   forge atmos-iab     <in.iab|in.mxf> <out.ec3|out.ac4> [bitrate_kbps] (UNAVAILABLE HERE)
   forge atmos-cbi     <in.wav> <out.ec3> [bitrate_kbps] [layout] (a channel-based-immersive bed (Dolby's dee_ddpjoc_encoder --input-format cbi_wav shape) straight to DD+ JOC E-AC-3 with program.bed != 0 and 0 dynamic objects; layout is one of 5.1.4, 7.1.4, 9.1.6 (default: inferred from the file's channel count))
   forge lyrics-to-lrc <in.lrc|in.srt|in.ass|in.kar> <out.lrc> (write a lyrics file as the UTF-8 LRC every player reads, whatever its format, with a duet's singers, word times and the gaps between cues; lyrics-encoding=<page> reads a file in a code page (windows-1252, shift-jis, gbk, ...). Never over the file it reads, and over another file only with overwrite=1)
-  forge strip-objects <in.ec3> <out.ec3>                      (remove the JOC/OAMD object layer from a DD+ stream, leaving a bit-identical 5.1 bed)
+  forge strip-objects <in.ec3> <out.ec3>                      (remove the JOC/OAMD object layer from a DD+ stream, leaving a bit-identical bed)
   forge record        <out.ac3|out.ec3|out.ac4> [seconds] [bitrate_kbps] [device_index] (capture straight to a file; layout=/codec=/container= decide its shape, codec=ac4 encoding AC-4)
   forge live          <out.ac3|out.ec3|out.ac4> <capture_device> [seconds] [bitrate_kbps] [monitor_device] [passthrough_device] [mode] (capture -> encode -> live monitor and/or passthrough; codec=ac4 encodes AC-4, which its monitor decodes and a receiver gets as a 5.1 AC-3 leg)
   forge encode        <in.wav> <out.ac3> [bitrate_kbps] [layout] [in2.wav] (in2.wav: layout 1+1's Ch2, when Ch1 is a separate mono file; or use src=/map= for more than one source)
@@ -583,7 +583,7 @@ for the same pipeline as a minimal, standalone, self-fixturing program.
 
 | Command | What it does |
 |---|---|
-| `strip-objects` | Takes the JOC/OAMD object layer **out** of a Dolby Digital Plus stream without decoding it, leaving a plain DD+ 5.1 stream whose bed audio is bit-identical |
+| `strip-objects` | Takes the JOC/OAMD object layer **out** of a Dolby Digital Plus stream without decoding it, leaving a plain DD+ stream whose bed audio is bit-identical |
 
 ```bash
 forge strip-objects atmos.ec3 bed51.ec3
@@ -608,6 +608,9 @@ are present. The same goes for the `addbsi` marker on its own: a stream that sig
 does not carry gets that signalling removed too. A stream with no object layer at all is copied
 through unchanged; an AC-3 stream is refused, since Annex E is where skip fields and substreams
 live.
+
+The bed can have any layout and any number of blocks a frame. A Blu-ray 7.1 stream starts each
+access unit with an AC-3 frame: that frame is copied, and the E-AC-3 frames behind it are stripped.
 
 Rewritten frames are sized to their real content, so the output is smaller than the input and a
 constant-rate input does not stay constant-rate — the encoder's rate-filling auxdata padding
@@ -1677,7 +1680,7 @@ Everything above takes PCM. These five take an already-encoded AC-3/E-AC-3 eleme
 | Command | What it does |
 |---|---|
 | `transcode` | Decode and re-encode. The only one here that re-encodes, because DD+ and DD are different codecs and nothing else bridges them — the route to an optical link or an AC-3-only HDMI sink, which had no route at all before. It also goes between AC-4 and AC-3 or E-AC-3, either way — see [below](#transcode-and-ac-4) |
-| `metadata` | Rewrite `dialnorm`, `compr`, `bsmod`, `dsurmod` on an existing stream and re-stamp its CRCs (a TrueHD stream takes the `truehd-` options of its [channel meaning](#truehd-and-mlp) instead). The audio bytes are copied through untouched. A field the stream does not transmit is refused, naming `insert`; with `insert` an E-AC-3 stream gets the field added to every independent substream, and each syncframe that gains one grows by a word or two (the rate rises by about 16 bits a frame at most). An AC-3 stream cannot take it, nor can a frame with block start information or auxiliary data |
+| `metadata` | Rewrite `dialnorm`, `compr`, `bsmod`, `dsurmod` on an existing stream and re-stamp its CRCs (a TrueHD stream takes the `truehd-` options of its [channel meaning](#truehd-and-mlp) instead). The audio bytes are copied through untouched. A field the stream does not transmit is refused, naming `insert`; with `insert` an E-AC-3 stream gets the field added to every independent substream, and each syncframe that gains one grows by a word or two (the rate rises by about 16 bits a frame at most). An E-AC-3 frame with block start information or auxiliary data is refused. An AC-3 frame has a fixed size, so it gives up a byte of its own padding for `compr=` or `compr2=` (AC-3 always sends the other fields). Most AC-3 streams have some frames with no byte to give, and are refused; `insert=next-rate` moves every frame of such a stream up one bit rate (448 to 512 kbit/s, for example) to make the room. The audio stays bit-identical, and a 640 kbit/s stream has no next rate |
 | `normalize` | The measurement-driven case of the above: decode to measure BS.1770-4 integrated loudness, write the `dialnorm` ATSC A/85 §8 implies, change nothing else (for a TrueHD stream, [see below](#truehd-and-mlp)) |
 | `cut` | Extract on access-unit boundaries (a TrueHD or MLP stream: from the first major sync at or after the start) |
 | `cat` | Join streams end to end (TrueHD or MLP: each input must open with a major sync and match in shape) |
@@ -1787,15 +1790,12 @@ and nothing in this project produces or consumes a type 2 stream.
 
 **AC-4 and the four that copy.** `metadata`, `normalize`, `cut` and `cat` frame AC-3 and E-AC-3
 syncframes and do not read AC-4: given an AC-4 stream they stop with exit `2` (`lost sync:
-expected 0x0B77`). `strip-objects` refuses an AC-4 stream the way it refuses AC-3 (exit `2`, only
-Annex E frames can carry an object layer).
+expected 0x0B77`), and so does `strip-objects`.
 
-**What `metadata` cannot do:** only fields already on the wire can change. `compr` lives behind
-`compre` and E-AC-3's `bsmod`/`dsurmod` behind `infomdate`; a stream that did not transmit one
-has no bits to overwrite, and inserting them would re-frame the syncframe, which is a re-encode
-by another name. Such a request is refused with a reason rather than half-applied. This
-project's own E-AC-3 encoder never sets `infomdate`, so `bsmod`/`dsurmod` are AC-3-only in
-practice; `dsurmod` additionally exists only for coding mode 2/0 (§5.4.2.7).
+**What `metadata` does without `insert`:** it changes only fields already on the wire. `compr` lives
+behind `compre` and E-AC-3's `bsmod`/`dsurmod` behind `infomdate`; a stream that did not transmit one
+has no bits to overwrite, and the command refuses with a reason rather than half-apply the change.
+`dsurmod` exists only for coding mode 2/0 (§5.4.2.7), with or without `insert`.
 
 ### Projects — a Forge project file, run
 

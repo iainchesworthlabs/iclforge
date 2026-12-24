@@ -41,7 +41,7 @@ struct OptionToken {
     std::string_view summary;
 };
 
-constexpr std::array<OptionToken, 166> kOptionTokens{{
+constexpr std::array<OptionToken, 167> kOptionTokens{{
     {"couple", "enable channel coupling wherever this command encodes"},
     {"heavy", "§7.7.2 heavy compression"},
     {"heavy2", "Ch2's own heavy compression (layout 1+1)"},
@@ -222,8 +222,11 @@ constexpr std::array<OptionToken, 166> kOptionTokens{{
     {"detail=", "probe: frames or blocks - add per-access-unit/per-block detail; TrueHD: evolution, structure, format or rate"},
     {"fallback-51", "fmp4: also write the object-stripped 5.1 companion rendition"},
     {"insert", "metadata: add a field the stream does not carry (compr=, compr2=, bsmod=, "
-               "dsurmod=) instead of refusing it - E-AC-3 independent substreams only, and "
-               "every syncframe that gains one grows by a word or two"},
+               "dsurmod=) instead of refusing it - an E-AC-3 syncframe that gains one grows by "
+               "a word or two, an AC-3 one takes it from its own padding and is refused if "
+               "it has none"},
+    {"insert=next-rate", "metadata: the same, with every AC-3 syncframe moved up one bit rate to "
+                         "make the room (the audio stays bit-identical)"},
     {"mainid=", "ts: this service's A/52 Annex A main-service number"},
     {"asvc=", "ts: the main service(s) this one is associated with (A/52 Annex A) - a raw "
              "0-255/0x00-0xFF mask, or a comma list of main-service numbers, e.g. asvc=0,2"},

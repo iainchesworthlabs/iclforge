@@ -207,7 +207,7 @@ forge decode show.ec3 out.wav gate-objects signing-key=/keys/2025.key signing-ke
   still never learns that signing exists, and the gated stream is an ordinary stream any decoder
   plays.
 - **It fails closed.** A frame that carries an object layer this build can neither verify nor
-  remove (a shape outside the frame walker's scope) is an error, not a pass — passing it on would
+  remove (it is damaged, or the decoder cannot read it) is an error, not a pass — passing it on would
   play objects nothing authenticated. A stream with no object layer at all is not an error.
 - `gate-objects` and `verify-objects` cannot be combined: one says "refuse" and the other "play the
   bed".
