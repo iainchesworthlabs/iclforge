@@ -60,6 +60,8 @@ target_include_directories(iclforge-ac4-tests PRIVATE
     "${PROJECT_SOURCE_DIR}/libs/dsp/variants/decode-scalar-${ICLFORGE_DECODE_SCALAR_TIER}")
 if(BUILD_SHARED_LIBS)
     target_sources(iclforge-ac4-tests PRIVATE ${ICLFORGE_AC4_KERNEL_SOURCES})
+    # For a case in a file of the public API's tests that writes its stream with an internal function.
+    target_compile_definitions(iclforge-ac4-tests PRIVATE ICLFORGE_AC4_TESTS_SHARED)
 endif()
 if(NOT BUILD_SHARED_LIBS)
     target_sources(iclforge-ac4-tests PRIVATE

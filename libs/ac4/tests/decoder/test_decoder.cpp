@@ -803,6 +803,8 @@ TEST_CASE(
           0.0F);
 }
 
+// assemble_frame() is internal, and libiclforge_ac4.so does not export it (../CMakeLists.txt).
+#ifndef ICLFORGE_AC4_TESTS_SHARED
 TEST_CASE("a substream one group names as stereo is stereo in a group that names it 0b1111001",
           "[ac4][decoder][pcm]") {
     // FFmpeg's FATE sample ac4/presentations.ac4 has a stereo presentation and a second one, not of
@@ -876,6 +878,7 @@ TEST_CASE("a substream one group names as stereo is stereo in a group that names
                               expected.channels.front().size()) == 0.0F);
     }
 }
+#endif
 
 TEST_CASE("the converter's output counts stay locked to sequence_counter across a splice",
           "[ac4][decoder][pcm][src]") {
