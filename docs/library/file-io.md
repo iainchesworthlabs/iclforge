@@ -1,47 +1,35 @@
 # File I/O: `iclforge::ac3::io::wav`
 
-`iclforge/ac3/io/wav.hpp`. WAV reading and writing, shared by the CLI and the GUI so neither carries its
-own copy. Every other example in this section stays in memory: PCM is synthesized straight into
-an encoder and decoded samples are only ever counted. A pipeline that reads a file a caller
-handed it and writes one back has to cross WAV's own channel order
-(`WAVE_FORMAT_EXTENSIBLE`: FL, FR, FC, LFE, BL, BR) against A/52 Table 5.8's (L, C, R, SL, SR,
-LFE) twice — once on the way in, once on the way out.
+`iclforge/ac3/io/wav.hpp` reads and writes WAV files. The CLI and the GUI use the same code. The reader and the writers are in `iclforge::base` (`iclforge/base/wav.hpp`), and this header also has their names. It adds the functions that change the channel sequence.
 
-This header reads and writes WAV only. The readers for coded streams (`iclforge/ac3/io/elementary.hpp`) take
-AC-3 and E-AC-3; none of `iclforge::ac3::io` reads AC-4, whose decoder is a separate library (see
-[AC-4 decoding](ac4.md)).
+The other examples in this section keep the PCM in memory. If your program reads and writes files, it must change the channel sequence two times: at the input and at the output. The sequence in a `WAVE_FORMAT_EXTENSIBLE` file is FL, FR, FC, LFE, BL, BR. In A/52 Table 5.8, it is L, C, R, SL, SR, LFE.
+
+This header is for WAV only. The readers for AC-3 and E-AC-3 streams are in `iclforge/ac3/io/elementary.hpp`. AC-4 has its own library ([AC-4 decoding](ac4.md)).
 
 ## What reads
 
 | `<fmt >` tag | Widths | Notes |
 |---|---|---|
-| `WAVE_FORMAT_PCM` (1) | 8, 16, 24, 32 bits | 8-bit is unsigned and biased by 128 — the one integer depth WAV does not store two's-complement |
-| `WAVE_FORMAT_IEEE_FLOAT` (3) | 32, 64 bits | 64-bit narrows to `float` on the way in |
-| `WAVE_FORMAT_EXTENSIBLE` (0xFFFE) | any of the above | The tag that counts is the first two bytes of the SubFormat GUID; `wValidBitsPerSample` is not consulted, since 20-in-24 changes nothing about how the container is read |
+| `WAVE_FORMAT_PCM` (1) | 8, 16, 24, 32 bits | 8 bits is unsigned, with an offset of 128. The others are two's complement. |
+| `WAVE_FORMAT_IEEE_FLOAT` (3) | 32, 64 bits | The reader converts 64 bits to `float` |
+| `WAVE_FORMAT_EXTENSIBLE` (0xFFFE) | All of the above | The first two bytes of the SubFormat GUID are the tag. The reader does not use `wValidBitsPerSample`, because 20 bits in 24 reads in the same way. |
 
-Container: `RIFF`, plus `RF64` (EBU Tech 3306) and `BW64` (ITU-R BS.2088-1) for files past
-RIFF's 4 GB ceiling — the `data` chunk's 32-bit size reads `0xFFFFFFFF` there and the length
-comes from `ds64`. Chunk lookup walks the RIFF chunk list, which is what makes `ds64` findable and
-what stops a `bext`/`iXML` payload that happens to contain the bytes `data` from being mistaken for
-the audio. Only when the walk finds no such chunk does it fall back to a plain search for the
-four-character code, so a file with one malformed chunk length ahead of `fmt ` or `data` still
-loads. A `data` chunk shorter than its header declares reads at the length the file actually
-holds.
+**Containers.** The reader accepts `RIFF`. For files of more than 4 GB, it also accepts `RF64` (EBU Tech 3306) and `BW64` (ITU-R BS.2088-1). In these, the size of the `data` chunk is `0xFFFFFFFF`, and the length is in `ds64`.
 
-Every depth converts to the same `[-1, 1)` floats, so nothing downstream of a reader knows or
-cares which it was.
+**How it finds the chunks.** It follows the list of RIFF chunks. Thus the bytes `data` in a `bext` or `iXML` chunk do not cause an error. If the list has no such chunk, the reader looks for the four characters in the file. It can then read a file with one incorrect chunk length before `fmt ` or `data`. If a `data` chunk is shorter than its header says, the reader uses the length in the file.
 
-`read_wav` and `write_wav_f32` each have a path overload and a `std::istream`/`std::ostream`
-overload, for stdin and stdout (the CLI's `-` convention). The whole-file readers read the entire
-source into memory before parsing, so a stream need not be seekable. The stream writer never seeks
-back to patch a header, so it also works on a pipe.
+All the formats become `float` samples from -1 to 1.
 
-Writing stays narrow — float32 (`write_wav_f32`, `WavStreamWriter`) and raw PCM16
-passthrough (`write_wav_pcm16_raw`, `WavPcm16StreamWriter`) — because those are the only two
-shapes this project produces: decoded audio, and an IEC 61937 burst carrier. The writers emit
-plain RIFF with 32-bit size fields and have no RF64 form, so the sizes of a file holding more than
-4 GiB of audio are wrong: the value wraps modulo 2^32. A six-channel 48 kHz float32 take reaches
-that after about an hour.
+**Files and streams.** `read_wav` and `write_wav_f32` take a path, or a `std::istream` or `std::ostream` for stdin and stdout (`-` in the CLI). The reader for a full file reads all of it into memory first, and the stream writer does not go back to change a header. Thus the two also operate on a pipe.
+
+**Writers.** There are only two formats, because this project makes only two types of data:
+
+| Format | Functions | For |
+|---|---|---|
+| 32-bit float | `write_wav_f32`, `WavStreamWriter` | Decoded audio |
+| Raw PCM16 | `write_wav_pcm16_raw`, `WavPcm16StreamWriter` | IEC 61937 bursts |
+
+The writers make RIFF files with 32-bit sizes, and do not write RF64. If a file has more than 4 GiB of audio, its sizes are incorrect (modulo 2^32). Six channels of 48 kHz float reach this limit after about one hour.
 
 ## Round-tripping channel order
 
@@ -63,61 +51,52 @@ for (std::size_t k = 0; k < layout->wav_index.size(); ++k) {
 }
 ```
 
-Full program: [`examples/wav_roundtrip.cpp`](https://github.com/iainchesworthlabs/iclforge/blob/main/examples/wav_roundtrip.cpp)
-— writes a 5.1 WAV, reads it back, encodes and decodes it, and writes the decoded result out
-as a second WAV.
+Full program: [`examples/wav_roundtrip.cpp`](https://github.com/iainchesworthlabs/iclforge/blob/main/examples/wav_roundtrip.cpp). It writes a 5.1 WAV file, reads it, encodes and decodes it, and writes the result as a second WAV file.
 
-The two functions cover different sets. `ac3_layout_for(wav_channels)` maps the channel counts one
-to six onto mono, stereo, 3/0, 2/2, 3/2 and 3/2 with LFE, and returns nothing for none or for
-seven and more. `wav_channel_order(acmod, lfe)` places every `acmod` by its
-`WAVE_FORMAT_EXTENSIBLE` speaker position, so the LFE moves from last to fourth and centre swaps
-with right, and the two single-surround modes, 2/1 and 3/1, sit on the back-centre position (3/1
-goes out L R C S). The one exception is 1+1, two independent programmes with no speaker positions,
-which goes out in the codec's own order. The two are exact inverses for the counts one to six
-except that a 2/1 or 3/1 file comes back as 3/0 or 2/2, since a channel count alone cannot tell
-them apart.
+**The two functions:**
 
-What can tell them apart is the speaker mask. `WavData::channel_mask` (and
-`WavStreamReader::channel_mask()`) hand over a `WAVE_FORMAT_EXTENSIBLE` header's `dwChannelMask`, 0
-when the file states none, and `write_wav_f32` and `WavStreamWriter::open` take one to state: a
-mask that sets exactly as many bits as there are channels makes the header extensible, anything
-else leaves the 44-byte plain one, so a writer that passes no mask writes the bytes it always did.
-`iclforge::ac3::plan::wav_mask_locations(mask, channels)` turns a mask into Table E2.5 locations in
-interleave order (the back pair is the surrounds of a 5.1 ring, and the rear surrounds only beside
-the sides), `plan::wav_channel_mask(locations)` is the inverse for a file about to be written, and
-`plan::source_layout(codec, locations)` and the located `plan::route()` overload carry them into a
-layout and a routing - forge and Forge GUI use the same four, so they cannot read a file two ways.
-`forge decode` states the mask for three channels or more, which is why its output encodes back into
-the mode it came from.
+| Function | Input | Result |
+|---|---|---|
+| `ac3_layout_for(wav_channels)` | 1 to 6 channels | Mono, stereo, 3/0, 2/2, 3/2, or 3/2 with LFE. It returns nothing for 0, or for 7 and more. |
+| `wav_channel_order(acmod, lfe)` | Each `acmod` | The sequence by the speaker positions of `WAVE_FORMAT_EXTENSIBLE` |
 
-`WavData::channels` is one `std::vector<float>` per channel, normalized to `[-1, 1)`, in
-whatever order the file itself interleaves — `read_wav` does not reorder for you. `WavError`
-covers open/parse failure the same way every other module here reports errors:
-`kCannotOpen`, `kNotRiffWave`, `kUnsupportedFormat` (a compressed WAVE codec, an unpacked
-integer width that is not a whole number of bytes, or zero channels) and `kTruncated`.
+In `wav_channel_order`, the LFE goes from last to fourth, and the centre changes place with the right. The one surround of 2/1 and 3/1 is the back centre, and thus 3/1 is L R C S. In 1+1, two independent programmes have no speaker positions, and keep the sequence of the codec.
+
+For 1 to 6 channels, one function is the inverse of the other, with one exception. A 2/1 or 3/1 file becomes 3/0 or 2/2, because the number of channels does not show the difference.
+
+**The speaker mask shows the difference.** `WavData::channel_mask` and `WavStreamReader::channel_mask()` give the `dwChannelMask` of the file, or 0 if it has none. `write_wav_f32` and `WavStreamWriter::open` can write a mask. If the mask has one bit for each channel, the header becomes extensible. If not, it is the usual header of 44 bytes.
+
+These four functions use the mask, and Forge and Forge GUI use the same ones:
+
+- `iclforge::ac3::plan::wav_mask_locations(mask, channels)` changes a mask into Table E2.5 locations, in the sequence of the file. The back pair is the surrounds of a 5.1 ring. If the file also has the sides, the back pair is the rear surrounds.
+- `plan::wav_channel_mask(locations)` is the inverse, for a file that you write.
+- `plan::source_layout(codec, locations)` gives a layout.
+- The `plan::route()` overload with locations gives the routing.
+
+`forge decode` writes the mask for three channels or more. Thus an encode of its output gives the same mode again.
+
+**What you get.** `WavData::channels` has one `std::vector<float>` for each channel, in the sequence of the file. `read_wav` does not change this sequence. The errors in `WavError` are:
+
+| Error | Cause |
+|---|---|
+| `kCannotOpen` | The file does not open |
+| `kNotRiffWave` | It is not a WAV file |
+| `kUnsupportedFormat` | A compressed codec, an integer width that is not a full number of bytes, or no channels |
+| `kTruncated` | The file ends too early |
 
 ## Streaming
 
-`WavStreamWriter` is the incremental sibling for a take too long to hold in memory — it opens
-once, takes interleaved samples as they arrive, and needs a periodic `flush_header()` call so a
-process killed mid-session leaves a file whose header matches what was actually written rather
-than claiming zero data. `WavPcm16StreamWriter` does the same for the raw PCM16 form and, after
-`close()`, produces the file `write_wav_pcm16_raw` would have written for the same payload.
+**`WavStreamWriter`** is for a recording that is too long for the memory. It opens one time and takes interleaved samples. Call `flush_header()` regularly. If the process then stops suddenly, the header of the file still shows the audio that it contains. `WavPcm16StreamWriter` does the same for raw PCM16. After `close()`, its file is the same as that of `write_wav_pcm16_raw`.
 
-`WavStreamReader` is the read-side counterpart, and reads exactly what `read_wav` does — the
-same code, not a parallel copy of it, so a block-at-a-time consumer sees the same samples. After
-`open(path)`, `channels()`, `sample_rate()` and `frame_count()` describe the file, and
-`read_planar(spans, frames)` deinterleaves up to `frames` frames into one span per channel,
-returning how many it read (0 once the data chunk is exhausted). It is the only reader that can
-take an RF64 file bigger than memory: the whole-file overloads hold the source and its planar
-float copy resident at once by construction. It needs a seekable file, which is why the whole-file
-overloads keep the stdin/pipe case, and the `fmt ` and `data` chunk headers must sit within the
-first 64 KiB of the file, or `open` refuses it with `kNotRiffWave` (`read_wav` still reads such a
-file).
+**`WavStreamReader`** uses the same code as `read_wav`, and gives the same samples in blocks. After `open(path)`:
 
-`libs/ac3/tests/io/test_wav_stream_reader.cpp` exercises the reader, including the depths above.
+- `channels()`, `sample_rate()` and `frame_count()` describe the file.
+- `read_planar(spans, frames)` puts a maximum of `frames` frames into one span for each channel. It returns the number of frames, which is 0 at the end of the data.
+
+This is the only reader for an RF64 file that is larger than the memory. It needs a file in which it can seek, and does not operate on a pipe. The headers of the `fmt ` and `data` chunks must be in the first 64 KiB. If they are not, `open` refuses the file with `kNotRiffWave`, but `read_wav` can still read it.
+
+The test is `libs/ac3/tests/io/test_wav_stream_reader.cpp`.
 
 ---
 
-See also: [Encoding AC-3](encoding-ac3.md) — what a WAV's samples are fed to once they're in
-AC-3 channel order; [Decoding](decoding.md) — the other end of the round trip.
+See also: [Encoding AC-3](encoding-ac3.md) for the next step with the samples, and [Decoding](decoding.md) for the other direction.
