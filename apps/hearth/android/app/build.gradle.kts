@@ -230,7 +230,7 @@ configurations.all {
             "io.netty:netty-codec:4.2.21.Final",
             "io.netty:netty-codec-http:4.2.22.Final",
             "io.netty:netty-codec-http2:4.2.22.Final",
-            "io.netty:netty-codec-socks:4.2.21.Final",
+            "io.netty:netty-codec-socks:4.2.22.Final",
             "io.netty:netty-common:4.2.21.Final",
             "io.netty:netty-handler:4.2.22.Final",
             "io.netty:netty-handler-proxy:4.2.22.Final",
