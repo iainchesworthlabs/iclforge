@@ -3568,7 +3568,12 @@ std::expected<std::optional<DecodedSubstream>, DecodeError> Eac3Decoder::decode_
                     for (std::size_t j = 0; j < kBlocksPerFrame; ++j) {
                         (*spectra[j])[ubin] = blocks[j];
                     }
-                    const int effective = internal::aht_effective_exponent(blocks, exp);
+                    // A zero-bit bin holds nothing here, and in a block with
+                    // the channel's dithflag set its dither (read_stream_dispatch
+                    // below), which is less than 2^-exp.
+                    const int effective = hb == 0 && s < nfchans
+                                              ? exp
+                                              : internal::aht_effective_exponent(blocks, exp);
                     effective_exps[ubin] = effective;
                     smallest_effective = std::min(smallest_effective, effective);
                 } else {
@@ -3611,6 +3616,21 @@ std::expected<std::optional<DecodedSubstream>, DecodeError> Eac3Decoder::decode_
                 // (zero in the floating tiers); a tool that needs more room
                 // lowers it where it runs (block_norm.hpp's renormalise).
                 norm[us] = impl_->aht_norm_[us];
+                // §7.3.4 is about a mantissa no bits were sent for, whichever
+                // allocation left it out: hebap 0 is dithered as bap 0 is,
+                // under this block's own dithflag. The coupling channel's bins
+                // stay zero here, as read_stream leaves them.
+                if (s < nfchans && dithflag[us]) {
+                    using Scalar = internal::decode_scalar_t;
+                    auto& spectrum = coeffs[us];
+                    for (int bin = begin; bin < endmant[us]; ++bin) {
+                        const auto ubin = static_cast<std::size_t>(bin);
+                        if (bap[us][ubin] == 0) {
+                            spectrum[ubin] = impl_->dither_.next_as<Scalar>() *
+                                             exponent_scale<Scalar>(exps[us][ubin] - norm[us]);
+                        }
+                    }
+                }
                 return {};
             }
             read_stream(s, begin);
@@ -3968,6 +3988,39 @@ std::expected<std::optional<DecodedSubstream>, DecodeError> Eac3Decoder::decode_
                                    impl_->config_.fast_imdct, coeffs, spectrum_ready);
         }
 
+        if (bsi->acmod == Acmod::k2_0) {
+            if constexpr (internal::kNormalisedStore<internal::decode_scalar_t>) {
+                // One exponent for the pair, with room for the sum
+                // (block_norm.hpp).
+                if (!tail.rematrix_room &&
+                    std::ranges::any_of(tail.rematflg, [](bool on) { return on; })) {
+                    const int shared = std::max(
+                        std::min(tail.norm[0], tail.norm[1]) - internal::kRematrixGuardBits,
+                        internal::kNormFloor);
+                    internal::renormalise(coeffs[0], tail.norm[0], shared);
+                    internal::renormalise(coeffs[1], tail.norm[1], shared);
+                }
+            }
+            // §7.5.4: L = L' + R', R = L' - R' in flagged bands, up to the
+            // lower bandwidth of the two channels.
+            const int cap = std::min(tail.endmant[0], tail.endmant[1]) - 1;
+            for (std::size_t band = 0; band < kRematrixBands.size(); ++band) {
+                if (!tail.rematflg[band]) {
+                    continue;
+                }
+                const int high = std::min(kRematrixBands[band][1], cap);
+                for (int bin = kRematrixBands[band][0]; bin <= high; ++bin) {
+                    // Sum and difference of two stored coefficients - exact in
+                    // whatever type they are stored in, so this follows them
+                    // rather than detouring through double.
+                    const auto l = coeffs[0][static_cast<std::size_t>(bin)];
+                    const auto rr = coeffs[1][static_cast<std::size_t>(bin)];
+                    coeffs[0][static_cast<std::size_t>(bin)] = l + rr;
+                    coeffs[1][static_cast<std::size_t>(bin)] = l - rr;
+                }
+            }
+        }
+
         // §3.6.4 spectral extension synthesis: translate the low band up,
         // notch the seams, blend with noise to approximate the original
         // band's coarse energy, then scale by the transmitted coordinate.
@@ -4036,12 +4089,15 @@ std::expected<std::optional<DecodedSubstream>, DecodeError> Eac3Decoder::decode_
 
                 // §3.6.4.2.3 Band Border Filtering: the notch runs on the
                 // already-translated, not-yet-blended region, using RMS
-                // measured before it (matching the encoder's own order).
+                // measured before it (matching the encoder's own order). Its
+                // first two taps are on the last two coded bins, below the
+                // region.
+                const int notch_begin = tail.spx_startmant - 2;
                 eac3::spx_apply_notch(
                     std::span{tc}.subspan(
-                        static_cast<std::size_t>(tail.spx_startmant),
-                        static_cast<std::size_t>(tail.spx_endmant - tail.spx_startmant)),
-                    tail.spx_startmant, tail.spx_bands, wrapflag,
+                        static_cast<std::size_t>(notch_begin),
+                        static_cast<std::size_t>(tail.spx_endmant - notch_begin)),
+                    notch_begin, tail.spx_bands, wrapflag,
                     frm->spxattencod[static_cast<std::size_t>(ch)]);
 
                 // §3.6.4.2.4 Noise Scaling and Blending, then §3.6.4.3
@@ -4085,39 +4141,6 @@ std::expected<std::optional<DecodedSubstream>, DecodeError> Eac3Decoder::decode_
                                      coordinate;
                         }
                     }
-                }
-            }
-        }
-
-        if (bsi->acmod == Acmod::k2_0) {
-            if constexpr (internal::kNormalisedStore<internal::decode_scalar_t>) {
-                // One exponent for the pair, with room for the sum
-                // (block_norm.hpp).
-                if (!tail.rematrix_room &&
-                    std::ranges::any_of(tail.rematflg, [](bool on) { return on; })) {
-                    const int shared = std::max(
-                        std::min(tail.norm[0], tail.norm[1]) - internal::kRematrixGuardBits,
-                        internal::kNormFloor);
-                    internal::renormalise(coeffs[0], tail.norm[0], shared);
-                    internal::renormalise(coeffs[1], tail.norm[1], shared);
-                }
-            }
-            // §7.5.4: L = L' + R', R = L' - R' in flagged bands, up to the
-            // lower bandwidth of the two channels.
-            const int cap = std::min(tail.endmant[0], tail.endmant[1]) - 1;
-            for (std::size_t band = 0; band < kRematrixBands.size(); ++band) {
-                if (!tail.rematflg[band]) {
-                    continue;
-                }
-                const int high = std::min(kRematrixBands[band][1], cap);
-                for (int bin = kRematrixBands[band][0]; bin <= high; ++bin) {
-                    // Sum and difference of two stored coefficients - exact in
-                    // whatever type they are stored in, so this follows them
-                    // rather than detouring through double.
-                    const auto l = coeffs[0][static_cast<std::size_t>(bin)];
-                    const auto rr = coeffs[1][static_cast<std::size_t>(bin)];
-                    coeffs[0][static_cast<std::size_t>(bin)] = l + rr;
-                    coeffs[1][static_cast<std::size_t>(bin)] = l - rr;
                 }
             }
         }

@@ -13,6 +13,7 @@ iclforge_add_test_binary(iclforge-ac3-tests PROJECT ac3 SOURCES
     oba/test_dee_joc_fixture.cpp
     oba/test_joc_7channel.cpp
     oba/test_joc_single.cpp
+    oba/test_joc_delay.cpp
     oba/test_joc_qmf_rules.cpp
     oba/test_joc_qmf_single_short_rules.cpp
     oba/test_atmos_motion.cpp
@@ -38,6 +39,7 @@ iclforge_add_test_binary(iclforge-ac3-tests PROJECT ac3 SOURCES
     decoder/test_eac3_programmes.cpp
     decoder/test_eac3_store_reuse.cpp
     decoder/test_lanes.cpp
+    decoder/test_tool_levels.cpp
     decoder/test_eac3_transient_prenoise.cpp
     io/test_elementary.cpp
     io/test_stream_accumulator.cpp
