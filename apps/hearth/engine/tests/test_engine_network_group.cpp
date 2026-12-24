@@ -2336,25 +2336,10 @@ TEST_CASE("engine: a member that shows what is playing is told the item and wher
     KaraokeGroup group("now_playing_group", kFrameCount, wanted, true, 0, {"metadata@v1"});
     group.engine->play();
     const auto shown = [&] { return group.decodes->roles().metadata; };
-    // The state while the sound moves, kept from the one read that found it. Before the output has
-    // played anything the position is held (speed 0), and it is held again at the item's end; on a
-    // slow output (the macOS runners) the held state is the first one a reader sees.
-    auto playing = shown();
-    group.await([&] {
-        playing = shown();
-        return playing && playing->title == "Karaoke programme" && playing->progress &&
-               playing->progress->playback_speed == 1000;
-    });
-    REQUIRE(playing.has_value());
-    CHECK_FALSE(playing->artist.has_value());
-    CHECK_FALSE(playing->album.has_value());
-    REQUIRE(playing->progress.has_value());
-    CHECK(playing->progress->playback_speed == 1000);
-    // The item is about two seconds long, and the position is somewhere in it.
-    CHECK(playing->progress->track_duration_ms > 1000);
-    CHECK(playing->progress->track_duration_ms < 4000);
-    CHECK(playing->progress->track_progress_ms >= 0);
-    CHECK(playing->progress->track_progress_ms <= playing->progress->track_duration_ms);
+    group.await([&] { return shown().has_value(); });
+    CHECK(shown()->title == "Karaoke programme");
+    CHECK_FALSE(shown()->artist.has_value());
+    CHECK_FALSE(shown()->album.has_value());
     // The board that lists no metadata role is told nothing.
     CHECK_FALSE(group.legacy->roles().metadata.has_value());
 
@@ -2364,6 +2349,33 @@ TEST_CASE("engine: a member that shows what is playing is told the item and wher
         return status.state == TransportState::kStopped && !status.history.empty();
     }));
     group.await([&] { return !shown().has_value(); });
+
+    // What the board was told while the item played, in order, from its log: the item is about two
+    // seconds long, and a read of the newest state can come after it on a loaded computer. Before
+    // the output has played anything the position is held (speed 0), and then the sound moves.
+    std::vector<iclforge::sendspin::metadata::Progress> told;
+    for (const std::string& line : group.decodes_log.lines()) {
+        constexpr std::string_view kTitle = "metadata \"Karaoke programme\" at ";
+        const std::size_t at = line.find(kTitle);
+        if (at == std::string::npos) {
+            continue;
+        }
+        std::istringstream fields(line.substr(at + kTitle.size()));
+        iclforge::sendspin::metadata::Progress progress;
+        std::string word;
+        fields >> progress.track_progress_ms >> word >> progress.track_duration_ms >> word >> word >>
+            progress.playback_speed;
+        REQUIRE(fields);
+        told.push_back(progress);
+    }
+    INFO(group.account());
+    const auto playing = std::ranges::find_if(
+        told, [](const auto& one) { return one.playback_speed == 1000 && one.track_progress_ms > 0; });
+    REQUIRE(playing != told.end());
+    // The item is about two seconds long, and the position is somewhere in it.
+    CHECK(playing->track_duration_ms > 1000);
+    CHECK(playing->track_duration_ms < 4000);
+    CHECK(playing->track_progress_ms <= playing->track_duration_ms);
 }
 
 TEST_CASE("engine: a board that lists lyrics is told an item has none, so it drops the last item's",

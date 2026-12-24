@@ -471,6 +471,11 @@ class Connection final : public sendspin::PlayerListener, public std::enable_sha
         if (state.metadata) {
             text += metadata ? " metadata \"" + metadata->title.value_or("") + "\""
                              : std::string(" metadata cleared");
+            if (metadata && metadata->progress) {
+                text += " at " + std::to_string(metadata->progress->track_progress_ms) + " of " +
+                        std::to_string(metadata->progress->track_duration_ms) + " ms, speed " +
+                        std::to_string(metadata->progress->playback_speed);
+            }
         }
         if (state.controller) {
             text += " controller volume " + std::to_string(state.controller->volume) +
