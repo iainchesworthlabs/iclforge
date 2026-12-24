@@ -1007,16 +1007,17 @@ std::expected<std::vector<std::byte>, EditError> fit_ac3(
     const bool kept_limit = syntax.blocks[1].end_bit <= five_eighths(work.size());
     for (std::size_t blk = 0; blk < skipl.size(); ++blk) {
         const BlockSyntax& block = syntax.blocks[blk];
+        const std::optional<std::size_t> skip = skipl[blk];
         copy_bits(w, work, cursor, block.skip_bit);
-        w.put(skipl[blk].has_value() ? 1U : 0U, 1);  // skiple
+        w.put(skip.has_value() ? 1U : 0U, 1);  // skiple
         cursor = std::size_t{block.skip_bit} + 1;
-        if (skipl[blk].has_value()) {
-            w.put(static_cast<std::uint32_t>(*skipl[blk]), 9);  // skipl
+        if (skip.has_value()) {
+            w.put(static_cast<std::uint32_t>(*skip), 9);  // skipl
             const std::size_t have = block.skip_field ? block.skip_bytes : 0;
             const std::size_t data = cursor + 9;
-            const std::size_t kept = std::min(have, *skipl[blk]);
+            const std::size_t kept = std::min(have, *skip);
             copy_bits(w, work, data, data + kept * 8);
-            for (std::size_t i = kept; i < *skipl[blk]; ++i) {
+            for (std::size_t i = kept; i < *skip; ++i) {
                 w.put(0, 8);
             }
             if (block.skip_field) {

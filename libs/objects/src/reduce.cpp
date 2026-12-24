@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "iclforge/objects/motion.hpp"
 #include "iclforge/objects/placement.hpp"
 
 // reduce.hpp describes the method. The names here: a "source" is an input object or bed channel, a

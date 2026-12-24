@@ -47,6 +47,7 @@
 #include "iclforge/ac4/io/elementary.hpp"
 #include "ac4_channels.hpp"
 #include "iclforge/ac4/decoder/decoder.hpp"
+#include "qc_report.hpp"
 #include "stream_playback.hpp"
 #include "truehd.hpp"
 

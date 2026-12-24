@@ -1491,11 +1491,12 @@ void keep_frame(const FrameParameters& params, const Scalar* matrix, bool ramped
         };
         const bool tail_of_two = has_tail && state.previous_shapes[object_index].data_points > 1;
         const Coefficients older = kept(state.older_matrix, state.older_shapes, older_rows);
-        const Coefficients previous_first =
-            tail_of_two ? kept(state.previous_first, state.previous_shapes, previous_first_rows)
-                        : Coefficients{};
         const Coefficients previous =
             kept(state.previous_matrix, state.previous_shapes, previous_rows);
+        // With one data point, the first is also the last.
+        const Coefficients previous_first =
+            tail_of_two ? kept(state.previous_first, state.previous_shapes, previous_first_rows)
+                        : previous;
 
         for (int slot = 0; slot < dsp::kQmfSlotsPerFrame; ++slot) {
             const std::span<float, dsp::kQmfHop> emitted{

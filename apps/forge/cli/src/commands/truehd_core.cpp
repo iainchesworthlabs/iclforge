@@ -1,6 +1,4 @@
 #include <fmt/base.h>
-#include <fmt/format.h>
-#include <algorithm>
 #include <charconv>
 #include <cstddef>
 #include <cstdint>
@@ -17,6 +15,7 @@
 
 #include "../exit_codes.hpp"
 #include "../support.hpp"
+#include "iclforge/ac3/core/types.hpp"
 #include "iclforge/ac3/encoder/plan.hpp"
 #include "iclforge/ac3/io/elementary.hpp"
 #include "truehd.hpp"

@@ -193,6 +193,9 @@ namespace detail {
 // Everything the walk carries between calls: demux() keeps one on the stack
 // and runs it once, Reader owns one across push()es, so both drive the same
 // parser.
+// The members are in the order that explains them; there is one of these a reader, so the padding
+// does not matter.
+// NOLINTNEXTLINE(clang-analyzer-optin.performance.Padding)
 struct ReaderState {
     ReadOptions options;
 
