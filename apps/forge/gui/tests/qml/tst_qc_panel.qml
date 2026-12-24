@@ -72,6 +72,31 @@ TestCase {
         verify(p.truePeakDbtp !== 0.0);
     }
 
+    // What the quality check says of an E-AC-3 stream whose shape is not the
+    // usual one. An AC-3 core with E-AC-3 dependents (§E2.3.1.2, Blu-ray's 7.1)
+    // opens like plain AC-3 and used to be refused at its first dependent; a
+    // second programme was measured into the first's figures; and a frame of
+    // one block (§E2.3.1.4) counted as six.
+    function test_measuresEac3StreamsOfEveryShape_data() {
+        return [
+            { tag: "ac3-core", file: "ac3-core-71.ec3",
+              line: "E-AC-3 · 3/2 + LFE · 48000 Hz · 8 access unit(s) · 0.26 s" },
+            { tag: "two-programmes", file: "two-programmes.ec3",
+              line: "E-AC-3 · 3/2 + LFE · 48000 Hz · 8 access unit(s) · 0.26 s"
+                    + " · programme 0 of 2 (0, 1)" },
+            { tag: "one-block-frames", file: "one-block-frames.ec3",
+              line: "E-AC-3 · 2/0 stereo · 48000 Hz · 48 access unit(s) · 0.26 s" },
+        ];
+    }
+
+    function test_measuresEac3StreamsOfEveryShape(data) {
+        QcController.measureFile(Qt.resolvedUrl("../fixtures/" + data.file));
+        tryCompare(QcController, "busy", false, 15000);
+        compare(QcController.error, "");
+        compare(QcController.summaryLine, data.line);
+        compare(QcController.programmes.length, 1);
+    }
+
     // presetIndex 0 ("All presets") reports every named delivery gate in
     // iclforge::ac3::meta::kQcPresetIds order; picking one narrows the list to it. The
     // target/tolerance/ceiling numbers are fixed constants from

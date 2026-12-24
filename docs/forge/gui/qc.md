@@ -30,7 +30,9 @@ stays responsive and shows a spinner beside the path while it works.
 Once a file has been measured, the dialog fills with:
 
 - **A summary line** — codec, layout, sample rate, unit count and duration, `forge qc`'s own
-  opening line restated (`AC-3 · 5.1 · 48000 Hz · 500 frame(s) · 16.00 s`).
+  opening line restated (`AC-3 · 5.1 · 48000 Hz · 500 frame(s) · 16.00 s`). For an E-AC-3 stream
+  with several programmes, the first one is measured and the line names it
+  (`programme 0 of 2 (0, 1)`).
 - **One card per programme** — one, except for a `1+1` dual-mono stream, which reports Ch1 and
   Ch2 independently (§E1.3: two unrelated programmes sharing a syncframe, never averaged
   together — the same split the dual-mono rail row and Metadata tab already draw). Each card

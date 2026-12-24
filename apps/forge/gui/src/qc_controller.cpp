@@ -31,6 +31,7 @@
 #include "ac4_sync_word.hpp"
 #include "iclforge/ac4/decoder/decoder.hpp"
 #include "container_input.hpp"
+#include "stream_playback.hpp"
 
 using qc_detail::RawProgramme;
 using qc_detail::RawResult;
@@ -165,13 +166,17 @@ std::optional<RawResult> measure_ac3(std::span<const std::byte> stream, QString&
 // E-AC-3 (bsid 11-16): mirrors measure_qc_eac3 - measures the INDEPENDENT
 // substream's own bed audio only, same scope reasoning that function's own
 // comment gives (matching measured_dialnorm's pre-encode pass and, unlike a
-// plain decode-and-play, never a dependent's channels).
+// plain decode-and-play, never a dependent's channels). One programme only,
+// the first the stream carries, as forge's qc and the player take: a second
+// language or an audio description has a loudness and a dialnorm of its own.
 std::optional<RawResult> measure_eac3(std::span<const std::byte> stream, QString& error) {
     const auto frames = iclforge::ac3::split_frames(stream);
-    if (!frames || frames->empty()) {
+    const auto ids = iclforge::ac3::programme_ids(stream);
+    if (!frames || frames->empty() || !ids || ids->empty()) {
         error = QStringLiteral("Not a valid E-AC-3 stream.");
         return std::nullopt;
     }
+    const int programme = ids->front();
     // Heap-allocated (PREfast's C6262, alert #91): Eac3Decoder's per-block
     // scratch members pushed this stack declaration over the threshold -
     // same pattern as examples/atmos_objects.cpp (PR #295).
@@ -179,15 +184,27 @@ std::optional<RawResult> measure_eac3(std::span<const std::byte> stream, QString
     RawResult result;
     result.codec_label = QStringLiteral("E-AC-3");
     result.unit_label = QStringLiteral("access unit(s)");
+    if (ids->size() > 1) {
+        QStringList carried;
+        for (const int id : *ids) {
+            carried << QString::number(id);
+        }
+        result.programme_note = QStringLiteral("programme %1 of %2 (%3)")
+                                    .arg(programme)
+                                    .arg(ids->size())
+                                    .arg(carried.join(QStringLiteral(", ")));
+    }
 
     bool have_first = false;
     bool dual_mono = false;
+    std::size_t samples = 0;
     std::optional<iclforge::ac3::meta::LoudnessMeter> meter;
     std::optional<iclforge::ac3::meta::LoudnessMeter> meter_ch1;
     std::optional<iclforge::ac3::meta::LoudnessMeter> meter_ch2;
 
     const auto ingest = [&](const iclforge::ac3::DecodedSubstream& sub) {
-        if (sub.strmtyp == iclforge::ac3::eac3::StreamType::kDependent) {
+        if (sub.strmtyp == iclforge::ac3::eac3::StreamType::kDependent ||
+            sub.substreamid != programme) {
             return;
         }
         if (!have_first) {
@@ -213,6 +230,8 @@ std::optional<RawResult> measure_eac3(std::span<const std::byte> stream, QString
             }
         }
         ++result.unit_count;
+        // §E2.3.1.4: a frame codes 1, 2, 3 or 6 blocks, so its length is its own.
+        samples += sub.channels.front().size();
         if (dual_mono) {
             const std::array<std::span<const float>, 1> ch1{sub.channels[0]};
             const std::array<std::span<const float>, 1> ch2{sub.channels[1]};
@@ -271,9 +290,7 @@ std::optional<RawResult> measure_eac3(std::span<const std::byte> stream, QString
         // NOLINTNEXTLINE(bugprone-unchecked-optional-access)
         result.programmes[0].true_peak_dbtp = meter->true_peak_dbtp();
     }
-    result.seconds = static_cast<double>(result.unit_count) *
-                     static_cast<double>(iclforge::ac3::kSamplesPerFrame) /
-                     static_cast<double>(result.sample_rate_hz);
+    result.seconds = static_cast<double>(samples) / static_cast<double>(result.sample_rate_hz);
     return result;
 }
 
@@ -568,8 +585,8 @@ std::optional<RawResult> measure_truehd(const QString& path, QString& error) {
     return result;
 }
 
-// Reads the whole file, dispatches on the AC-4 sync word and then on bsid
-// (same convention run_qc uses: bsid > 8 is E-AC-3) and measures it. Runs
+// Reads the whole file, dispatches on the AC-4 sync word and then on what the
+// syncframes are (reads_as_access_units, as run_qc does) and measures it. Runs
 // entirely on the calling thread - measureFile() below is what moves this off
 // the GUI thread.
 MeasureOutcome measure_file(const QString& path, std::optional<std::size_t> presentation) {
@@ -627,7 +644,8 @@ MeasureOutcome measure_file(const QString& path, std::optional<std::size_t> pres
         return outcome;
     }
 
-    auto measured = *bsid > 8 ? measure_eac3(stream, error) : measure_ac3(stream, error);
+    auto measured = iclforge::apps::reads_as_access_units(stream) ? measure_eac3(stream, error)
+                                                                  : measure_ac3(stream, error);
     if (!measured) {
         outcome.error = error;
         return outcome;
@@ -646,12 +664,16 @@ QString QcController::summaryLine() const {
     if (!result_) {
         return QString();
     }
-    return QStringLiteral("%1 · %2 · %3 Hz · %4 %5 · %6 s")
-        .arg(result_->codec_label, result_->layout_label)
-        .arg(result_->sample_rate_hz)
-        .arg(result_->unit_count)
-        .arg(result_->unit_label)
-        .arg(result_->seconds, 0, 'f', 2);
+    auto line = QStringLiteral("%1 · %2 · %3 Hz · %4 %5 · %6 s")
+                    .arg(result_->codec_label, result_->layout_label)
+                    .arg(result_->sample_rate_hz)
+                    .arg(result_->unit_count)
+                    .arg(result_->unit_label)
+                    .arg(result_->seconds, 0, 'f', 2);
+    if (!result_->programme_note.isEmpty()) {
+        line += QStringLiteral(" · ") + result_->programme_note;
+    }
+    return line;
 }
 
 QStringList QcController::presetNames() const {

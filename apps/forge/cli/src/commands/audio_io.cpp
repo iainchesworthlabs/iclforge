@@ -963,8 +963,7 @@ struct SplitStream {
         }
         result.units = *split;
     }
-    result.content_rate = sample_rate_hz(static_cast<iclforge::ac3::SampleRate>(
-        std::to_integer<std::uint32_t>(result.units[0][4]) >> 6));
+    result.content_rate = iclforge::apps::unit_sample_rate_hz(result.units.front());
     return result;
 }
 
@@ -1134,7 +1133,9 @@ int run_play(std::string_view in_path, int device_index, const Options& meta) {
         fmt::println(stderr, "error: {} is too short to hold a syncframe", in_path);
         return kExitInput;
     }
-    const bool eac3 = *bsid > 8;
+    // Not a bare bsid > 8: an AC-3 core with E-AC-3 dependents (§E2.3.1.2) goes
+    // to a receiver as E-AC-3, whole access units and not a frame at a time.
+    const bool eac3 = iclforge::apps::reads_as_access_units(stream);
 
     std::vector<std::span<const std::byte>> units;
     // Owns the bytes `units` points into when a programme had to be cut out of
@@ -1162,25 +1163,20 @@ int run_play(std::string_view in_path, int device_index, const Options& meta) {
         }
         played_programme = std::move(*selected);
         units = played_programme->units;
-        // select_receiver_units hands back no empty list and no unit shorter
-        // than a syncframe header, but that is across a translation unit; the
-        // rate is read from byte 4 of the first.
-        if (units.empty() || units.front().size() < 5) {
+        // select_receiver_units hands back no empty list and no unit whose
+        // header does not read, but that is across a translation unit.
+        content_rate = units.empty() ? 0 : iclforge::apps::unit_sample_rate_hz(units.front());
+        if (content_rate == 0) {
             fmt::println(stderr, "error: {} is not a valid E-AC-3 stream", in_path);
             return kExitInput;
         }
-        content_rate =
-            sample_rate_hz(static_cast<iclforge::ac3::SampleRate>(
-                std::to_integer<std::uint32_t>(units.front()[4]) >> 6));
     } else {
         const auto split = iclforge::ac3::split_frames(stream);
         if (!split.has_value() || split->empty()) {
             fmt::println(stderr, "error: {} is not a valid AC-3 stream", in_path);
             return kExitInput;        }
         units = *split;
-        content_rate =
-            sample_rate_hz(static_cast<iclforge::ac3::SampleRate>(
-                std::to_integer<std::uint32_t>(units[0][4]) >> 6));
+        content_rate = iclforge::apps::unit_sample_rate_hz(units.front());
     }
 
     const auto devices = iclforge::audio::enumerate_render_devices(content_rate);

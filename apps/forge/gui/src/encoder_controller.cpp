@@ -65,6 +65,7 @@
 #include "lfe_pins.hpp"
 #include "fmp4_folder_writer.hpp"
 #include "recording_sink.hpp"
+#include "stream_playback.hpp"
 
 namespace plan = iclforge::ac3::plan;
 
@@ -4769,7 +4770,9 @@ void EncoderController::playFileToReceiver(const QString& path, int deviceIndex)
         if (!bsid) {
             message = QStringLiteral("That file is too short to hold a syncframe.");
         } else {
-            const bool eac3 = *bsid > 8;
+            // Not a bare bsid > 8: an AC-3 core with E-AC-3 dependents goes to a
+            // receiver as E-AC-3 (see run_play's own comment on this).
+            const bool eac3 = iclforge::apps::reads_as_access_units(stream);
             if (eac3 && !device.supports_eac3_passthrough) {
                 message = QStringLiteral(
                               "\"%1\" will not accept E-AC-3 over IEC 61937. Only S/PDIF and "
@@ -4785,15 +4788,33 @@ void EncoderController::playFileToReceiver(const QString& path, int deviceIndex)
             } else {
                 // Access units for E-AC-3, since a dependent substream's
                 // channels only reach the burst alongside the independent
-                // one it extends (see run_play's own comment on this).
-                const auto units = eac3 ? iclforge::ac3::split_access_units(stream)
-                                        : iclforge::ac3::split_frames(stream);
-                if (!units || units->empty()) {
+                // one it extends, and one programme's alone: a burst is one
+                // frame period, so a second programme's units between the
+                // first's would halve its speed. The first the stream
+                // carries, cut out as substream 0 when it is not that
+                // already, since a receiver plays no other (see run_play's
+                // own comments on both).
+                std::vector<std::byte> cut;  // owns the units' bytes when a programme is cut out
+                std::vector<std::span<const std::byte>> units;
+                if (eac3) {
+                    if (auto selected = iclforge::apps::select_programme(stream, std::nullopt)) {
+                        units = std::move(selected->units);
+                        if (selected->programme != 0) {
+                            cut = iclforge::apps::cut_programme(stream, selected->programme)
+                                      .value_or(std::vector<std::byte>{});
+                            units = iclforge::ac3::split_access_units(cut).value_or(
+                                std::vector<std::span<const std::byte>>{});
+                        }
+                    }
+                } else {
+                    units = iclforge::ac3::split_frames(stream).value_or(
+                        std::vector<std::span<const std::byte>>{});
+                }
+                if (units.empty()) {
                     message = QStringLiteral("That file is not a valid %1 stream.")
                                   .arg(eac3 ? QStringLiteral("E-AC-3") : QStringLiteral("AC-3"));
                 } else {
-                    const auto rate = sample_rate_hz(static_cast<iclforge::ac3::SampleRate>(
-                        std::to_integer<std::uint32_t>((*units)[0][4]) >> 6));
+                    const auto rate = iclforge::apps::unit_sample_rate_hz(units.front());
                     iclforge::audio::PassthroughSink sink;
                     const auto started = sink.start(
                         device.id, rate,
@@ -4804,7 +4825,7 @@ void EncoderController::playFileToReceiver(const QString& path, int deviceIndex)
                         message = QString::fromUtf8(why.data(), static_cast<qsizetype>(why.size()));
                     } else {
                         iclforge::containers::iec61937::Eac3BurstPacker eac3_packer;
-                        for (const auto& unit : *units) {
+                        for (const auto& unit : units) {
                             // Only ~EncoderController() sets this: the window
                             // has no way to stop a file once it is streaming,
                             // and quitting must not wait for the rest of it.

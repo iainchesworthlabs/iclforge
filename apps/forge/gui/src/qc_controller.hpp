@@ -51,6 +51,8 @@ struct RawProgramme {
 struct RawResult {
     QString codec_label = QString();
     QString layout_label = QString();
+    // Which programme was measured, of an E-AC-3 stream with several; empty for one with one.
+    QString programme_note = QString();
     QString unit_label = QString();
     std::uint32_t sample_rate_hz = 0;
     std::size_t unit_count = 0;
