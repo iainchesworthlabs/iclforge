@@ -22,9 +22,11 @@
 #include "esp_eth_phy_802_3.h"
 #include "esp_event.h"
 #include "esp_netif.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/event_groups.h"
 #include "net/stack.hpp"
+#include "soc/emac_dma_struct.h"
 
 namespace player::net {
 namespace {
@@ -37,6 +39,8 @@ constexpr int kRoutePriority = 200;
 // How often the driver asks the PHY whether a partner answers: the time a pulled cable takes to be
 // noticed, and so the time before the board falls back to WiFi.
 constexpr std::uint32_t kLinkCheckMs = 1000;
+// How often the MAC's counts of lost frames are read.
+constexpr std::uint64_t kLossCheckUs = 5'000'000;
 
 enum class Driver { not_made, made, unavailable };
 
@@ -104,6 +108,27 @@ void on_ip_event(void*, esp_event_base_t, std::int32_t id, void* data) {
         std::printf("network: ethernet lost its address\n");
         xEventGroupClearBits(g_events, kAddressBit);
     }
+}
+
+// Says how many received frames the MAC has dropped since the last look, when it has dropped any: a
+// stream then waits for TCP to send them again. Reading the register clears both counts. `no buffer` is
+// a frame that found every receive descriptor full, `fifo full` one that the DMA was too slow to move.
+void report_lost_frames(void*) {
+    if (!g_running) {
+        return;
+    }
+    static std::uint32_t total = 0;
+    emac_dma_dev_t counts;
+    counts.dmamissedfr.val = EMAC_DMA.dmamissedfr.val;
+    const std::uint32_t no_buffer = counts.dmamissedfr.missed_fc;
+    const std::uint32_t fifo_full = counts.dmamissedfr.overflow_fc;
+    if (no_buffer == 0 && fifo_full == 0) {
+        return;
+    }
+    total += no_buffer + fifo_full;
+    std::printf("network: ethernet lost frames: no buffer %lu, fifo full %lu, total %lu\n",
+                static_cast<unsigned long>(no_buffer), static_cast<unsigned long>(fifo_full),
+                static_cast<unsigned long>(total));
 }
 
 // Makes everything once. False, with the reason said, when the PHY does not answer.
@@ -199,6 +224,13 @@ bool make_driver() {
         esp_event_handler_register(IP_EVENT, IP_EVENT_ETH_GOT_IP, &on_ip_event, nullptr));
     ESP_ERROR_CHECK(
         esp_event_handler_register(IP_EVENT, IP_EVENT_ETH_LOST_IP, &on_ip_event, nullptr));
+    esp_timer_create_args_t loss_check{};
+    loss_check.callback = &report_lost_frames;
+    loss_check.name = "eth_loss";
+    esp_timer_handle_t timer = nullptr;
+    if (esp_timer_create(&loss_check, &timer) == ESP_OK) {
+        (void)esp_timer_start_periodic(timer, kLossCheckUs);
+    }
     return true;
 }
 

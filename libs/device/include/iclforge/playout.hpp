@@ -355,13 +355,17 @@ class Playout {
     // outputs; the playout writes `capacity` of them until set_outputs() says
     // otherwise.
     Playout(std::span<float> storage, std::size_t capacity, Tuning tuning = {}) : tuning_(tuning) {
-        capacity_ = std::min({capacity, kMaxOutputs, storage.size() / kBlockFrames});
-        for (std::size_t o = 0; o < capacity_; ++o) {
-            staging_[o] = storage.subspan(o * kBlockFrames, kBlockFrames);
-            views_[o] = staging_[o];
-        }
+        use_storage(storage, capacity);
         outputs_ = capacity_;
         restart();
+    }
+
+    // Other storage, of the constructor's shape, in place of the one in use, which is not touched
+    // again. What is staged is dropped, and no more than `capacity` outputs are written.
+    void set_storage(std::span<float> storage, std::size_t capacity) {
+        use_storage(storage, capacity);
+        outputs_ = std::min(outputs_, capacity_);
+        drop_staged();
     }
 
     [[nodiscard]] std::size_t outputs() const { return outputs_; }
@@ -697,6 +701,16 @@ class Playout {
             slew_ = -1;
         } else if (std::llabs(smoothed_) < tuning_.deadband_us / 2) {
             slew_ = 0;
+        }
+    }
+
+    void use_storage(std::span<float> storage, std::size_t capacity) {
+        capacity_ = std::min({capacity, kMaxOutputs, storage.size() / kBlockFrames});
+        staging_.fill({});
+        views_.fill({});
+        for (std::size_t o = 0; o < capacity_; ++o) {
+            staging_[o] = storage.subspan(o * kBlockFrames, kBlockFrames);
+            views_[o] = staging_[o];
         }
     }
 

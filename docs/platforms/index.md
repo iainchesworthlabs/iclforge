@@ -61,7 +61,7 @@ The driver has a **test signature only**, so a Windows machine with default sett
 | **Python** | `pip install iclforge`. There are wheels for Windows x64, macOS (Apple Silicon and Intel) and Linux (x86_64 and aarch64) | [Python bindings](../library/python-api.md) |
 | **Rust** | In the tree at `bindings/rust/`, on the C API. It is not published to crates.io | [Rust bindings](../library/rust-api.md) |
 | **An ESP-IDF component** | ESP32-S3 (decode or encode), ESP32-C3 and ESP32-C6 (fixed-point decode) and ESP32-P4 (float decode). The AC-4 decoder is an option, `CONFIG_ICLFORGE_AC4`, with timing from a P4 and an S3. ESP-IDF controls the build, so there is no ICL Forge preset | [ESP32-S3](bare-metal/esp32-s3.md), [ESP32-C3](bare-metal/esp32-c3.md), [ESP32-C6](bare-metal/esp32-c6.md), [ESP32-P4](bare-metal/esp32-p4.md) |
-| **An ESPHome component** | The same ESP32-S3 decoder for an ESPHome project. It is not yet a `media_player` or `speaker` source | [ESPHome](bare-metal/esphome.md) |
+| **An ESPHome component** | AC-3 and E-AC-3 through the media player of ESPHome | [ESPHome](bare-metal/esphome.md) |
 | **JavaScript** | A browser, through WebAssembly. The npm package is not published | [WebAssembly](wasm.md) |
 | **Shield Atmos Demo** | An NVIDIA Shield, by sideload | [Android](android.md) |
 

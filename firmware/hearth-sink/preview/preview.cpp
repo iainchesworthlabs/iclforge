@@ -264,7 +264,7 @@ lv_display_t* open_display(int width, int height, lv_display_t* previous) {
 // --- finding things on the screen the way a person does: by what they say ---------------------------------------
 
 void collect_touch_targets(lv_obj_t* object, std::vector<lv_obj_t*>& out) {
-    if (lv_obj_has_flag(object, LV_OBJ_FLAG_HIDDEN)) {
+    if (lv_obj_is_hidden(object)) {
         return;
     }
     if (lv_obj_has_flag(object, player::panel::kTouchTargetFlag)) {
@@ -307,7 +307,7 @@ lv_obj_t* find_button(const std::string& text) {
 
 // Whether a label under `object` that is shown says `text` (or, with `contains`, has it in what it says).
 bool shows_text(lv_obj_t* object, const std::string& text, bool contains = false) {
-    if (object == nullptr || lv_obj_has_flag(object, LV_OBJ_FLAG_HIDDEN)) {
+    if (object == nullptr || lv_obj_is_hidden(object)) {
         return false;
     }
     const std::string said = label_text(object);
@@ -329,7 +329,7 @@ bool shows_text(lv_obj_t* object, const std::string& text, bool contains = false
 void show_in_scroller(lv_obj_t* object) {
     lv_obj_update_layout(object);
     for (lv_obj_t* box = lv_obj_get_parent(object); box != nullptr; box = lv_obj_get_parent(box)) {
-        if (!lv_obj_has_flag(box, LV_OBJ_FLAG_SCROLLABLE)) {
+        if (!lv_obj_is_scrollable(box)) {
             continue;
         }
         lv_area_t at;
@@ -398,7 +398,7 @@ bool tap_button(const std::string& text) {
 
 // The label under `root` that is shown and says exactly `text`.
 lv_obj_t* find_label(lv_obj_t* root, const std::string& text) {
-    if (root == nullptr || lv_obj_has_flag(root, LV_OBJ_FLAG_HIDDEN)) {
+    if (root == nullptr || lv_obj_is_hidden(root)) {
         return nullptr;
     }
     if (lv_obj_check_type(root, &lv_label_class) && label_text(root) == text) {
@@ -439,7 +439,7 @@ std::vector<lv_obj_t*> back_buttons(lv_obj_t* editor) {
 // Scrolls the list that holds `label` until the label is at its top.
 void scroll_label_to_top(lv_obj_t* label) {
     lv_obj_t* list = lv_obj_get_parent(label);
-    while (list != nullptr && !lv_obj_has_flag(list, LV_OBJ_FLAG_SCROLLABLE)) {
+    while (list != nullptr && !lv_obj_is_scrollable(list)) {
         list = lv_obj_get_parent(list);
     }
     if (list == nullptr) {
@@ -481,7 +481,7 @@ Rect rect_of(lv_obj_t* object) {
 // Whether `object` has a scrolling list for an ancestor below `root`; that list is returned.
 lv_obj_t* scroller_above(lv_obj_t* object, lv_obj_t* root) {
     for (lv_obj_t* p = lv_obj_get_parent(object); p != nullptr && p != root; p = lv_obj_get_parent(p)) {
-        if (lv_obj_has_flag(p, LV_OBJ_FLAG_SCROLLABLE)) {
+        if (lv_obj_is_scrollable(p)) {
             return p;
         }
     }
@@ -512,12 +512,12 @@ int audit(lv_obj_t* root, const std::string& what) {
     // The list each touch target is in, or none: what scrolls under a bar is clipped by it and is never on the glass beside it.
     std::vector<lv_obj_t*> holders;
     const auto walk = [&](auto&& self, lv_obj_t* parent, bool scrolling) -> void {
-        const bool under_scroll = scrolling || lv_obj_has_flag(parent, LV_OBJ_FLAG_SCROLLABLE);
+        const bool under_scroll = scrolling || lv_obj_is_scrollable(parent);
         const Rect p = rect_of(parent);
         const std::uint32_t count = lv_obj_get_child_count(parent);
         for (std::uint32_t i = 0; i < count; ++i) {
             lv_obj_t* const child = lv_obj_get_child(parent, static_cast<std::int32_t>(i));
-            if (lv_obj_has_flag(child, LV_OBJ_FLAG_HIDDEN)) {
+            if (lv_obj_is_hidden(child)) {
                 continue;
             }
             const Rect r = rect_of(child);
@@ -564,7 +564,7 @@ int audit(lv_obj_t* root, const std::string& what) {
     const auto reachable_part = [](lv_obj_t* object) {
         Rect r = rect_of(object);
         for (lv_obj_t* box = lv_obj_get_parent(object); box != nullptr; box = lv_obj_get_parent(box)) {
-            if (lv_obj_has_flag(box, LV_OBJ_FLAG_SCROLLABLE)) {
+            if (lv_obj_is_scrollable(box)) {
                 const Rect in = rect_of(box);
                 r = {std::max(r.x1, in.x1), std::max(r.y1, in.y1), std::min(r.x2, in.x2), std::min(r.y2, in.y2)};
             }
@@ -1354,7 +1354,7 @@ lv_obj_t* find_scroller(lv_obj_t* root) {
     const std::uint32_t count = lv_obj_get_child_count(root);
     for (std::uint32_t i = 0; i < count; ++i) {
         lv_obj_t* const child = lv_obj_get_child(root, static_cast<std::int32_t>(i));
-        if (lv_obj_has_flag(child, LV_OBJ_FLAG_SCROLLABLE)) {
+        if (lv_obj_is_scrollable(child)) {
             return child;
         }
     }
@@ -1701,7 +1701,7 @@ int check_sound_group(int width, int height, const fs::path& out, const std::str
 // that scrolls it. audit() holds the fixed controls to the screen; this holds the ones that scroll, so that a button off the
 // bottom of a sheet that cannot be scrolled to it is a failure and not a surprise.
 void scroll_all_to_top(lv_obj_t* object) {
-    if (lv_obj_has_flag(object, LV_OBJ_FLAG_SCROLLABLE)) {
+    if (lv_obj_is_scrollable(object)) {
         lv_obj_scroll_to(object, 0, 0, LV_ANIM_OFF);
     }
     const std::uint32_t count = lv_obj_get_child_count(object);
@@ -1726,7 +1726,7 @@ int reachable(lv_obj_t* root, const std::string& what) {
         lv_obj_get_coords(target, &at);
         bool ok = at.x1 >= 0 && at.y1 >= 0 && at.x2 < g_width && at.y2 < g_height;
         for (lv_obj_t* parent = lv_obj_get_parent(target); parent != nullptr && ok; parent = lv_obj_get_parent(parent)) {
-            if (!lv_obj_has_flag(parent, LV_OBJ_FLAG_SCROLLABLE)) {
+            if (!lv_obj_is_scrollable(parent)) {
                 continue;
             }
             lv_area_t box;
@@ -1736,7 +1736,7 @@ int reachable(lv_obj_t* root, const std::string& what) {
         if (!ok) {
             std::string boxes;
             for (lv_obj_t* parent = lv_obj_get_parent(target); parent != nullptr; parent = lv_obj_get_parent(parent)) {
-                if (lv_obj_has_flag(parent, LV_OBJ_FLAG_SCROLLABLE)) {
+                if (lv_obj_is_scrollable(parent)) {
                     lv_area_t box;
                     lv_obj_get_coords(parent, &box);
                     boxes += " in (" + std::to_string(box.x1) + "," + std::to_string(box.y1) + ")-(" +
@@ -1923,8 +1923,9 @@ int check_layout_sheet(int width, int height, const fs::path& out, const std::st
     }
     close_prefs();
 
-    // A board that cannot clock a TDM frame (an ESP32-P4 below v3.0) says why and offers stereo.
+    // A board whose chip opens no TDM frame says why and offers stereo.
     g_caps = iclforge::variants::p4_rev1();
+    g_caps.sink.tdm_usable = false;
     g_caps.display.width = width;
     g_caps.display.height = height;
     g_layout = "2.0";
@@ -1934,9 +1935,9 @@ int check_layout_sheet(int width, int height, const fs::path& out, const std::st
         sheet = open_sheet(old_chip);
         if (sheet != nullptr) {
     settle(sheet);
-    write_bmp(out / ("layout-p4-rev1-" + size + ".bmp"));
-            failures += audit(sheet, "speaker layout, P4 rev 1 " + size);
-            failures += reachable(sheet, "speaker layout, P4 rev 1 " + size);
+    write_bmp(out / ("layout-no-tdm-" + size + ".bmp"));
+            failures += audit(sheet, "speaker layout, no TDM " + size);
+            failures += reachable(sheet, "speaker layout, no TDM " + size);
             expect(shows_text(sheet, "so only 1.0 and 2.0 can play.", true), "a chip with no TDM clock says why");
             expect(tap_in(sheet, "2.1"), "2.1 can be touched");
             pump(4);
@@ -2167,7 +2168,7 @@ int check_sheets(int width, int height, const fs::path& out, const std::string& 
         const std::uint32_t count = lv_obj_get_child_count(root);
         for (std::uint32_t i = 0; i < count; ++i) {
             lv_obj_t* const child = lv_obj_get_child(root, static_cast<std::int32_t>(i));
-            if (lv_obj_has_flag(child, LV_OBJ_FLAG_SCROLLABLE)) {
+            if (lv_obj_is_scrollable(child)) {
                 return child;
             }
         }

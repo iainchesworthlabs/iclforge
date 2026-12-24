@@ -18,9 +18,9 @@
 cmake_minimum_required(VERSION 3.28)
 project(meters_options LANGUAGES C CXX)
 
-set(LVGL_DIR "" CACHE PATH "lvgl 9.5 (managed_components/lvgl__lvgl of a P4 build)")
+set(LVGL_DIR "" CACHE PATH "lvgl 9.6 (managed_components/lvgl__lvgl of a P4 build)")
 if(NOT EXISTS "${LVGL_DIR}/lvgl.h")
-    message(FATAL_ERROR "set LVGL_DIR to an lvgl 9.5 checkout (no lvgl.h in '${LVGL_DIR}')")
+    message(FATAL_ERROR "set LVGL_DIR to an lvgl 9.6 checkout (no lvgl.h in '${LVGL_DIR}')")
 endif()
 
 set(HERE "${CMAKE_CURRENT_LIST_DIR}")

@@ -46,6 +46,20 @@ config ICLFORGE_SENDSPIN_OPUS
         stereo (37% of the core), 27,060 bytes of decoder state, about 16.4 KB of stack
         (docs/platforms/bare-metal/esp32-c6.md).
 
+# OBJECT RECONSTRUCTION - an E-AC-3 Atmos stream's objects, rebuilt from its bed and placed on a
+# layout with height speakers. On by default.
+config ICLFORGE_OBJECTS
+    bool "E-AC-3 object reconstruction"
+    default y
+    help
+        Builds JOC (ETSI TS 103 420) and its QMF bank, so that the player can place an Atmos
+        stream's objects on the layout. Off, the player plays such a stream's bed, whatever the
+        objects setting says, and the image is about 90 KB smaller.
+
+        Turn it off for a part that cannot reconstruct in real time: an ESP32-C6 takes 6.5 times
+        real time for four objects (docs/platforms/bare-metal/esp32-c6.md), so its Sendspin
+        profiles do.
+
 # THE AC-4 DECODER - libs/ac4, and the player's
 # reading of AC-4 streams (src/ac4_bridge.hpp). Off by
 # default: a firmware that plays AC-3 and E-AC-3 carries none of it, and its

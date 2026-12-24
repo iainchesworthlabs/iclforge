@@ -15,7 +15,7 @@ This guide tells you how to build, flash, connect, pair and group a board. The e
 
 - **An ESP32-S3 board with 8 MB of octal PSRAM.** We built and measured this firmware on the ESP32-S3-DevKitC-1-N16R8. The network build needs PSRAM, because Wi-Fi and the E-AC-3 decoder together need more than the internal RAM ([Memory](#memory)). For quad PSRAM, set `CONFIG_SPIRAM_MODE_QUAD` in place of the octal mode in `sdkconfig.psram`. There is no recorded test of such a board.
 - **A USB cable** to the USB connector of the S3 (the one with the label USB on a DevKitC-1). The flash, the console and the network setup use it.
-- **ESP-IDF v6.1** ([installation guide](https://docs.espressif.com/projects/esp-idf/en/v6.1/esp32s3/get-started/index.html)) and a checkout of this repository, if you build the firmware.
+- **ESP-IDF v6.1.1** ([installation guide](https://docs.espressif.com/projects/esp-idf/en/v6.1.1/esp32s3/get-started/index.html)) and a checkout of this repository, if you build the firmware.
 - **A 2.4 GHz Wi-Fi network** that passes mDNS between the board and the server. The S3 has no 5 GHz radio.
 - **For sound, a DAC** on the I2S pins ([Wiring](#wiring)). A board without a DAC also plays, and shows its levels.
 
@@ -23,10 +23,10 @@ This guide tells you how to build, flash, connect, pair and group a board. The e
 
 **To use a release image,** write `hearth-sink-esp32s3` with [the browser installer](sink-installer.md), which also gives the board its network. [Sink firmware](sink-firmware.md) tells you how to do this with `esptool`, and how to update the board through its network. Then continue at [The page](#the-page).
 
-**To build the firmware,** use an ESP-IDF v6.1 terminal in `firmware/hearth-sink`:
+**To build the firmware,** use an ESP-IDF v6.1.1 terminal in `firmware/hearth-sink`:
 
 ```bash
-export SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.hw;sdkconfig.psram;sdkconfig.psram-4k;sdkconfig.sendspin;sdkconfig.ac4;sdkconfig.s3-fast;sdkconfig.s3-dcache"
+export SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.hw;sdkconfig.psram;sdkconfig.psram-4k;sdkconfig.sendspin;sdkconfig.ac4;sdkconfig.truehd;sdkconfig.s3-fast;sdkconfig.s3-dcache"
 idf.py set-target esp32s3
 idf.py build
 idf.py -p PORT flash monitor
@@ -46,7 +46,7 @@ In PowerShell, write the first line as `$env:SDKCONFIG_DEFAULTS = "..."`. `PORT`
 
 The published image has all of these files since 2026-10-29. The bootloader sets the QIO mode. Thus a board gets it from a USB flash that includes the bootloader (`idf.py flash` does), but not from a network update. If the bootloader cannot set the quad-enable bit of the flash chip, the mode stays DIO.
 
-**Memory with all the files.** The board starts with 75 KB of free internal RAM (110 KB without the 64 KB data cache). At the end of a test, an E-AC-3 stream left 44 KB. An E-AC-3 JOC play at 7.1.4, 9.1.6 or 5.1.4 left 60 KB.
+**Memory with all the files.** The board starts with 75 KB of free internal RAM (110 KB without the 64 KB data cache). At the end of a test, an E-AC-3 stream left 44 KB. An E-AC-3 JOC play at 7.1.4, 9.1.6 or 5.1.4 left 60 KB. An E-AC-3 2.0 play from a server at 5.1.2 with 16-bit slots left 16.5 KB (2026-12-24), because the DMA queue is 49,152 bytes there and 24,576 at 2.0.
 
 **Decode time with all the files,** as a part of the duration of a frame (less than 1.00 is real time):
 

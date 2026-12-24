@@ -156,8 +156,8 @@ lv_color_t color(std::uint32_t rgb) { return lv_color_hex(rgb); }
 
 lv_obj_t* make_box(lv_obj_t* parent) {
     lv_obj_t* const box = lv_obj_create(parent);
-    lv_obj_remove_flag(box, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_remove_flag(box, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_scrollable(box, false);
+    lv_obj_set_clickable(box, false);
     lv_obj_set_style_bg_opa(box, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(box, 0, 0);
     lv_obj_set_style_outline_width(box, 0, 0);
@@ -230,7 +230,7 @@ bool ensure_fonts() {
 void hide_confirm() {
     g.confirming = false;
     if (g.confirm != nullptr) {
-        lv_obj_add_flag(g.confirm, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(g.confirm, true);
     }
 }
 
@@ -247,11 +247,11 @@ void fill_confirm(dv::Preference target) {
     lv_obj_set_style_text_color(g.confirm_detail, color(tone_rgb(text.tone == dv::Tone::text ? dv::Tone::muted : text.tone)), 0);
     // A change the board would refuse cannot be asked for: the button is there, dim, and does nothing.
     if (text.blocked) {
-        lv_obj_remove_flag(g.confirm_switch, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_set_clickable(g.confirm_switch, false);
         lv_obj_set_style_bg_color(g.confirm_switch, color(g.c.faint), 0);
         lv_obj_set_style_text_color(g.confirm_switch_text, color(g.c.muted), 0);
     } else {
-        lv_obj_add_flag(g.confirm_switch, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_set_clickable(g.confirm_switch, true);
         lv_obj_set_style_bg_color(g.confirm_switch, color(g.c.accent), 0);
         lv_obj_set_style_text_color(g.confirm_switch_text, color(g.c.bg), 0);
     }
@@ -262,7 +262,7 @@ void show_confirm(dv::Preference target) {
         return;
     }
     fill_confirm(target);
-    lv_obj_remove_flag(g.confirm, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(g.confirm, false);
     g.confirming = true;
     g.confirm_since_ms = now_ms();
 }
@@ -282,7 +282,7 @@ void on_root_clicked(lv_event_t* /*event*/) {
     }
     g.want_close = true;
     if (g.root != nullptr) {
-        lv_obj_add_flag(g.root, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(g.root, true);
     }
 }
 
@@ -315,7 +315,7 @@ void on_switch_clicked(lv_event_t* /*event*/) {
 lv_obj_t* make_button(lv_obj_t* parent, const char* text, int width, int height, std::uint32_t bg, std::uint32_t fg,
                       lv_event_cb_t callback, void* user_data, lv_obj_t** text_out) {
     lv_obj_t* const button = make_box(parent);
-    lv_obj_add_flag(button, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(button, true);
     lv_obj_set_size(button, width, height);
     lv_obj_set_style_bg_opa(button, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(button, color(bg), 0);
@@ -440,7 +440,7 @@ void rebuild_rows() {
         g.confirm = make_box(parent);
         lv_obj_set_size(g.confirm, kColumnWidth + 2 * 12, kConfirmHeight);
         lv_obj_set_pos(g.confirm, kLeftX - 12, box_y);
-        lv_obj_add_flag(g.confirm, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_set_clickable(g.confirm, true);
         lv_obj_set_style_bg_opa(g.confirm, LV_OPA_COVER, 0);
         lv_obj_set_style_bg_color(g.confirm, color(g.c.surface), 0);
         lv_obj_set_style_border_side(g.confirm, LV_BORDER_SIDE_TOP, 0);
@@ -456,7 +456,7 @@ void rebuild_rows() {
         g.confirm_switch = make_button(g.confirm, "Switch", kConfirmButtonWidth, kSegmentHeight, g.c.accent, g.c.bg,
                                        &on_switch_clicked, nullptr, &g.confirm_switch_text);
         lv_obj_set_pos(g.confirm_switch, 12 + kConfirmButtonWidth + 16, kConfirmHeight - kSegmentHeight - 12);
-        lv_obj_add_flag(g.confirm, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(g.confirm, true);
         g.rows_objects.push_back(g.confirm);
     }
 }
@@ -464,7 +464,7 @@ void rebuild_rows() {
 void build_view() {
     lv_obj_t* const root = lv_obj_create(lv_screen_active());
     g.root = root;
-    lv_obj_remove_flag(root, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scrollable(root, false);
     lv_obj_set_size(root, g.width, g.height);
     lv_obj_set_pos(root, 0, 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
@@ -474,7 +474,7 @@ void build_view() {
     lv_obj_set_style_shadow_width(root, 0, 0);
     lv_obj_set_style_radius(root, 0, 0);
     lv_obj_set_style_pad_all(root, 0, 0);
-    lv_obj_add_flag(root, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(root, true);
     lv_obj_add_event_cb(root, &on_root_clicked, LV_EVENT_CLICKED, nullptr);
 
     // Header.

@@ -1,0 +1,1 @@
+**The ESP32-P4 and ESP32-S3 sink images decode TrueHD.** A P4 takes up to 5.1 from a Sendspin group and an S3 takes 2.0. A server sends a wider stream as its 5.1 or 2.0 presentation, or as PCM. The C6 has no room for the decoder and gets PCM.

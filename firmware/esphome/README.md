@@ -1,16 +1,13 @@
 # ICL Forge for ESPHome
 
-This is an external component for ESPHome. It adds ICL Forge to an ESP-IDF build, with a decoder and a framer for streams.
+This is an external component for ESPHome. It has two parts:
 
-## What this is, and is not
+- **The media source `iclforge`** plays an AC-3 or E-AC-3 file from an HTTP address through the `speaker_source` media player of ESPHome. Home Assistant sees a usual player.
+- **The component `iclforge:`** is for other components. You give bytes to `IclForgeComponent`, and it gives you PCM in `float`, one access unit at a time, with one buffer for each channel.
 
-**It connects the library.** `IclForgeComponent` has an `iclforge::ac3::FrameDecoder` and an `iclforge::ac3::io::AccessUnitAccumulator`. You give it bytes, and it gives you PCM in `float`, with one buffer for each channel.
+The two parts decode AC-3 and E-AC-3. An Atmos stream plays as its bed. There is no AC-4 or TrueHD decoder.
 
-**It decodes only AC-3.** It frames an E-AC-3 stream (bsid above 8), but it does not decode it. `decode()` then returns null, and `failed()` is true. The same is true for Atmos. The component has no AC-4 decoder.
-
-**It is not a `media_player` or a `speaker` source.** The `speaker` platform of ESPHome also uses ESP-IDF, so such a component is possible later.
-
-## Using it
+## Playing a stream
 
 ```yaml
 external_components:
@@ -26,8 +23,47 @@ esp32:
   framework:
     type: esp-idf
 
+i2s_audio:
+  i2s_lrclk_pin: GPIO6
+  i2s_bclk_pin: GPIO5
+
+speaker:
+  - platform: i2s_audio
+    id: dac
+    dac_type: external
+    i2s_dout_pin: GPIO7
+    sample_rate: 48000
+    channel: stereo
+
+media_source:
+  - platform: iclforge
+    id: dolby
+
+media_player:
+  - platform: speaker_source
+    name: Player
+    media_pipeline:
+      speaker: dac
+      sources: [dolby]
+      format: NONE
+```
+
+Keep `format: NONE`. With a different format, Home Assistant converts the file before it sends it, and the board does not get the AC-3.
+
+| Option | Default | Description |
+|---|---|---|
+| `version` | `main` | The version of ICL Forge |
+| `buffer_size` | `32768` | The buffer between the network and the decoder. The default holds 0.57 s at 448 kbit/s |
+| `num_channels` | `2` | The output channels, 1 or 2 |
+| `task_stack_in_psram` | `false` | Puts the 32 KB stack of the decode task in PSRAM. It needs `psram:` |
+
+The source plays `http://` and `https://` addresses if the file name ends in `.ac3`, `.ec3` or `.eac3`. For other files, put `audio_http` of ESPHome after it in the `sources:` list. The decoder folds a wide stream to stereo. A pause keeps the connection open.
+
+## Using the decoder from another component
+
+```yaml
 iclforge:
-  version: main   # a git ref of iclforge itself that has firmware/esp-idf/iclforge
+  version: main
   buffer_size: 16384
 ```
 
@@ -46,7 +82,9 @@ The component gets the ESP-IDF component from `firmware/esp-idf/iclforge`. Relea
 
 ## Which chips
 
-**The only tested chip is the ESP32-S3.** CI examines the configuration for `esp32-s3-devkitc-1`, but it does not compile it. There is no recorded build of the component for a different chip.
+**The only tested chip is the ESP32-S3.** CI examines the configuration for `esp32-s3-devkitc-1`, but it does not compile it. It compiles for that chip with ESP-IDF 5.5.6, the default of ESPHome, and with 6.1.1. There is no recorded play on a board, and no recorded build for a different chip.
+
+The component compiles the project as C++23, because the library needs it. The default of ESPHome is C++20.
 
 The ESP-IDF component is for the ESP32-S3, ESP32-C3, ESP32-C6 and ESP32-P4. It decodes in `float` on the S3 and the P4, and in fixed point on the C3 and the C6 ([the S3 page](../../docs/platforms/bare-metal/esp32-s3.md#the-esp-idf-component)). The first ESP32 and the ESP32-S2 are not in its list.
 
@@ -64,6 +102,6 @@ ICL Forge is not in the ESP Component Registry. [`.github/workflows/esp-componen
 
 ## Validation
 
-CI runs `esphome config` on [`tests/iclforge-test.yaml`](tests/iclforge-test.yaml), with the component from the working tree. This examines the schema and `to_code`, which calls `add_idf_component`. CI also makes sure that ESPHome refuses a `buffer_size` that is too small.
+CI runs `esphome config` on the configurations in [`tests/`](tests/), with the component from the working tree. This examines the schema and `to_code`, which calls `add_idf_component`. CI also makes sure that ESPHome refuses a `buffer_size` that is too small.
 
 CI does not compile the firmware. Such a build would get ICL Forge from the configured version, and not from the change in review.

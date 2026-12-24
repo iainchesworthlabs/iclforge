@@ -82,13 +82,21 @@ TEST_CASE("the sink's slots follow sink_plan.hpp's ceiling at every setting", "[
     REQUIRE(p4.slots_most() == 32);
 }
 
+TEST_CASE("an ESP32-P4 below v3.0 has half the kit's TDM frame", "[board_caps]") {
+    const iclforge::SinkCaps rev1 = variants::p4_rev1().sink;
+    REQUIRE(rev1.tdm_usable);
+    REQUIRE(rev1.slots() == 8);
+    REQUIRE(rev1.slots_at(16, false) == 16);
+    REQUIRE(rev1.slots_most() == 16);
+}
+
 TEST_CASE("a chip that cannot open a TDM frame carries two channels at most, whatever the frame says",
           "[board_caps]") {
-    const iclforge::SinkCaps rev1 = variants::p4_rev1().sink;
-    REQUIRE_FALSE(rev1.tdm_usable);
-    REQUIRE(rev1.slots() == 2);
-    REQUIRE(rev1.slots_at(16, false) == 2);
-    REQUIRE(rev1.slots_most() == 2);
+    iclforge::SinkCaps blocked = variants::p4_rev3_kit().sink;
+    blocked.tdm_usable = false;
+    REQUIRE(blocked.slots() == 2);
+    REQUIRE(blocked.slots_at(16, false) == 2);
+    REQUIRE(blocked.slots_most() == 2);
 }
 
 TEST_CASE("a sink with no TDM frame carries its fixed slot count", "[board_caps]") {
@@ -105,8 +113,7 @@ TEST_CASE("an unknown slot width has no slots", "[board_caps]") {
 }
 
 TEST_CASE("the sink's most slots is the figure GET /hardware reports, on every board", "[board_caps]") {
-    // One truth: HardwareFacts::sink_max_slots comes from the sink, and so does this. A chip that cannot clock a wide
-    // frame reports the two it reaches, not the thirty-two the frame holds (the sink knows the revision).
+    // One truth: HardwareFacts::sink_max_slots comes from the sink, and so does this.
     for (const auto& variant : known_variants()) {
         INFO(variant.name);
         const BoardCaps& caps = variant.caps;
@@ -119,10 +126,6 @@ TEST_CASE("the sink's most slots is the figure GET /hardware reports, on every b
         }
         REQUIRE(caps.hardware.sink_max_slots_bits == 16);
         REQUIRE(caps.sink.slots_most() == caps.hardware.sink_max_slots);
-        if (!caps.sink.tdm_usable) {
-            REQUIRE(caps.hardware.revision_hard_limit_below > caps.hardware.revision_major * 100 + caps.hardware.revision_minor);
-            REQUIRE(caps.sink.slots_most() == 2);
-        }
         // The slots in force never exceed the best the hardware takes.
         REQUIRE(caps.sink.slots() <= caps.sink.slots_most());
         REQUIRE(caps.sink.slots() > 0);

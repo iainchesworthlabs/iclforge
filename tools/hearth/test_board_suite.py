@@ -89,6 +89,7 @@ class StandIn:
         # what PUT /layout says after the ok for a layout it takes with a limit on it
         self.layout_notes: dict[str, str] = {}
         self.restarts = 0
+        self.close_gets = 0  # the next GETs whose connection is closed with no answer
         self.log = bytearray(
             b"boot line\n"
             b"budget: when=boot net=1 internal_free=86231 largest=31744 ask_ring=0 "
@@ -114,6 +115,10 @@ class StandIn:
 
             def do_GET(self) -> None:
                 path, _, query = self.path.partition("?")
+                if stand_in.close_gets > 0:
+                    stand_in.close_gets -= 1
+                    self.close_connection = True
+                    return
                 if path == "/hardware":
                     self._send(200, json.dumps(stand_in.hardware).encode())
                 elif path == "/status":
@@ -158,7 +163,9 @@ class StandIn:
                     return
                 stand_in.layout = body
                 note = stand_in.layout_notes.get(body)
-                said = "ok; takes effect at the next play" + (f". Note: {note}" if note else "")
+                said = "ok; a server's stream takes it now, POST /play at the next play"
+                if note:
+                    said += f". Note: {note}"
                 self._send(200, (said + "\n").encode())
 
             def do_POST(self) -> None:
@@ -347,7 +354,10 @@ class Suite(unittest.TestCase):
             self.assertEqual(path.stem, profile, path.name)
             self.assertIn(profile, self.suite["profiles"], path.name)
             rows = {row["id"]: row for row in self.suite["profiles"][profile]["plays"]}
-            self.assertEqual(set(record["plays"]), set(rows), path.name)
+            # A row marked `unrecorded` was added since the last recording: the next recording
+            # takes it in, and the mark goes.
+            recorded = {row_id for row_id, row in rows.items() if not row.get("unrecorded")}
+            self.assertEqual(set(record["plays"]), recorded, path.name)
             self.assertEqual(record["findings"], {}, path.name)
             self.assertRegex(record["profile_hash"], r"^[0-9a-f]{12}$", path.name)
             self.assertTrue(record["version"], path.name)
@@ -695,6 +705,16 @@ class Run(unittest.TestCase):
         self.assertTrue(any(self.CHIP in n for n in results[0].notes))
         self.assertEqual(stand_in.layout_puts, [], "a skipped row does not touch the board")
         self.assertEqual(stand_in.plays, [])
+
+    def test_a_get_the_board_closes_is_asked_again_once(self) -> None:
+        stand_in = self.board("p4-rev3", {})
+        board = bs.Board("127.0.0.1", stand_in.port, 5.0)
+        stand_in.close_gets = 1
+        self.assertEqual(board.status()["state"], "stopped")
+        self.assertEqual(board.closed, 1)
+        stand_in.close_gets = 2
+        with self.assertRaises(bs.SuiteError):
+            board.status()
 
     def test_a_layout_carried_with_a_limit_is_played_and_the_limit_is_noted(self) -> None:
         stand_in = self.board("p4-rev3", {"ffmpeg.ac3": Behaviour(units=79)})
@@ -1638,13 +1658,21 @@ class CommandLine(unittest.TestCase):
         self.assertIn("8996e5", self.lock.read_text("utf-8"))
         self.assertEqual(self.stand_in.plays, [])
 
-    def test_a_board_that_is_not_stopped_is_refused_and_the_lock_is_released(self) -> None:
+    def test_a_board_that_plays_is_refused_and_the_lock_is_released(self) -> None:
         self.stand_in.state = "playing"
         code, _, err = self.run_cli(*self.run_args("--lock", str(self.lock), "--session", "16d036"))
         self.assertEqual(code, 2)
-        self.assertIn("not 'stopped'", err)
+        self.assertIn("it is not idle", err)
         self.assertFalse(self.lock.exists())
         self.assertEqual(self.stand_in.plays, [])
+
+    def test_a_board_whose_last_play_ended_is_run(self) -> None:
+        for state in ("finished", "failed"):
+            self.stand_in.state = state
+            code, out, err = self.run_cli(
+                *self.run_args("--lock", str(self.lock), "--session", "16d036")
+            )
+            self.assertEqual((code, err), (0, ""), out)
 
     def test_a_board_of_another_profile_is_refused(self) -> None:
         other = StandIn("p4-rev1", standard())

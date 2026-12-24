@@ -40,6 +40,12 @@ std::map<void*, fwhost::Allocation> g_live;
 std::map<std::uint32_t, std::size_t> g_held;
 std::map<std::uint32_t, std::size_t> g_peak;
 std::atomic<bool> g_psram{true};
+std::atomic<std::size_t> g_largest{0};
+
+[[nodiscard]] bool too_large(std::size_t bytes) {
+    const std::size_t largest = g_largest.load();
+    return largest != 0 && bytes > largest;
+}
 
 constexpr std::uint32_t kTracked[] = {MALLOC_CAP_SPIRAM, MALLOC_CAP_INTERNAL};
 
@@ -96,7 +102,7 @@ int64_t esp_timer_get_time() {
 }
 
 void* heap_caps_malloc(std::size_t size, std::uint32_t caps) {
-    void* memory = std::malloc(size);
+    void* memory = too_large(size) ? nullptr : std::malloc(size);
     if (memory != nullptr) {
         note(memory, size, caps);
     }
@@ -104,7 +110,7 @@ void* heap_caps_malloc(std::size_t size, std::uint32_t caps) {
 }
 
 void* heap_caps_calloc(std::size_t count, std::size_t size, std::uint32_t caps) {
-    void* memory = std::calloc(count, size);
+    void* memory = too_large(count * size) ? nullptr : std::calloc(count, size);
     if (memory != nullptr) {
         note(memory, count * size, caps);
     }
@@ -326,6 +332,10 @@ namespace fwhost {
 
 void set_psram_present(bool present) {
     g_psram.store(present);
+}
+
+void set_largest_allocation(std::size_t bytes) {
+    g_largest.store(bytes);
 }
 
 std::vector<Allocation> live_allocations() {

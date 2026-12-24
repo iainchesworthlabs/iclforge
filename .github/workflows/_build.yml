@@ -2240,7 +2240,7 @@ jobs:
     concurrency:
       group: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && !contains(needs.check-runners.outputs.linux_runner_6, 'self-hosted') && 'esp32s3-main' || format('esp32s3-run-{0}', github.run_id) }}
       cancel-in-progress: false
-    container: espressif/idf:v6.1
+    container: espressif/idf:v6.1.1
     permissions:
       contents: read
     steps:
@@ -2257,7 +2257,7 @@ jobs:
           persist-credentials: false
           fetch-depth: ${{ inputs.fetch_depth }}
 
-      # Normally a no-op: v6.1's image already carries qemu-xtensa, and this
+      # Normally a no-op: v6.1.1's image already carries qemu-xtensa, and this
       # reports "already installed". Kept anyway, because the alternative is
       # depending on an image's contents silently - if a future tag drops it,
       # this installs it rather than failing several steps later with a
@@ -3601,7 +3601,7 @@ jobs:
   # A job of its own rather than a step in build-esp32s3: the test server is a
   # host build with GCC 16 and vcpkg's hearth feature, made as hearth-validate
   # makes it, and Espressif's image carries neither. QEMU is Espressif's
-  # release that ESP-IDF v6.1's tools.json pins, checked against that file's
+  # release that ESP-IDF v6.1.1's tools.json pins, checked against that file's
   # SHA-256, and the second apt line is what it links.
   hearth-esp32s3:
     name: Hearth Sendspin sink (ESP32-S3, QEMU)
@@ -3764,7 +3764,7 @@ jobs:
     concurrency:
       group: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && !contains(needs.check-runners.outputs.linux_runner_7, 'self-hosted') && 'esp32c3-main' || format('esp32c3-run-{0}', github.run_id) }}
       cancel-in-progress: false
-    container: espressif/idf:v6.1
+    container: espressif/idf:v6.1.1
     permissions:
       contents: read
     steps:
@@ -4080,7 +4080,7 @@ jobs:
       group: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && !contains(needs.check-runners.outputs.linux_runner_6, 'self-hosted') && 'esp32-firmware-main' || format('esp32-firmware-run-{0}', github.run_id) }}
       cancel-in-progress: false
     # For its Python, which the two scripts need and nothing else.
-    container: espressif/idf:v6.1
+    container: espressif/idf:v6.1.1
     permissions:
       contents: read
     steps:

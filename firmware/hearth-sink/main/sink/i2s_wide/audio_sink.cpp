@@ -1,9 +1,8 @@
-// The real sink for a part with a WIDE I2S TDM frame - the ESP32-P4's one
+// The real sink for a part with a WIDE I2S TDM frame - the ESP32-P4, whose one
 // controller carries 512 bits a frame (I2S_LL_SLOT_FRAME_BIT_MAX), four
 // times the ESP32-S3/C6's 128, which is enough on its own to reach this
-// product's full sixteen-channel target - on
-// >=v3.0 silicon. See "TDM MODE IS NOT REACHABLE..." below for what this
-// means on the pre-production chip revision this was brought up on.
+// product's full sixteen-channel target. Silicon below v3.0 can clock half of
+// that frame, 256 bits: see "THE FRAME IS 256 BITS BELOW v3.0" below.
 //
 // See ../../audio_sink.hpp for why this is a directory CMake picks rather
 // than a branch in the player, and
@@ -24,38 +23,24 @@
 // asks sink_plan.hpp for a second line at all.
 //
 // 1-2 channels: standard I2S, mono or stereo slot mode. 3 or more: TDM, up to
-// this controller's own ceiling (16 slots at 32-bit, 32 at 16: a TDM frame
-// holds I2S_LL_SLOT_FRAME_BIT_MAX bits). CONFIG_ICLFORGE_EXAMPLE_I2S_FIXED_FRAME=1
+// the frame's own ceiling (kTdmFrameBits: 16 slots at 32-bit and 32 at 16 on
+// v3.x silicon, 8 and 16 below it). CONFIG_ICLFORGE_EXAMPLE_I2S_FIXED_FRAME=1
 // opens TDM at the full width for 1-2 channels too, for a TDM DAC set up for
 // one frame shape (an ES9080) - see sink_plan.hpp's header comment for why.
 //
-// TDM MODE IS NOT REACHABLE ON PRE-PRODUCTION (< v3.0) P4 SILICON AT ALL,
-// found on a board 2026-09-23, not specific to sixteen slots. TDM always
-// opens at the line's FULL width regardless of how many of those slots a
-// layout actually uses (total_slot below is "always the full width, not the
-// channel count" - see sink/i2s/audio_sink.cpp's own copy of that rule,
-// because a real TDM DAC is set up for one fixed frame shape and a play
-// cannot change it out from under it). The slot MASK is another matter: only
-// the layout's channels are enabled, so the DMA queue (internal RAM) holds
-// those and not sixteen slots a frame, and the controller sends zeros in the
-// rest - the frame on the wire is the same (dma_slots, below). That full width is
-// I2S_LL_SLOT_FRAME_BIT_MAX - 512 bits, fixed by the part, not by the
-// layout - and this chip revision's I2S peripheral has no PLL clock source
-// at all (components/esp_hal_i2s/esp32p4/include/hal/i2s_ll.h: "No PLL
-// clock source before version 3, use XTAL as default"). Of the two sources
-// that remain, XTAL is 40 MHz (nowhere close) and APLL's own hardware
-// ceiling is 125 MHz (CLK_LL_APLL_MAX_HZ) - enough for at most ~13 slots at
-// 32-bit (~434 bits/frame) at 48 kHz, short of the 16 this sink's TDM path
-// always asks for once ANY layout has 3 or more channels. A 7.1.4 (12
-// slots' worth of real channels) play still failed identically to a 9.1.6
-// one - same "adjust the mclk multiple to 1536" - because both open the
-// same 16-slot frame. Confirmed correct on the arithmetic and clock-source
-// choice below (I2S_CLK_SRC_APLL, itself needed - the DEFAULT source is
-// worse, not better); this is a real ceiling of this exact silicon
-// revision, not a bug here. A >=v3.0 chip's 160 MHz PLL
-// (I2S_CLK_SRC_PLL_160M) clears this with room to spare - see
-// docs/platforms/bare-metal/esp32-p4.md for this board's other
-// pre-production-only findings.
+// THE FRAME IS 256 BITS BELOW v3.0. TDM always opens at the line's full width
+// however many of its slots a layout uses, because a TDM DAC is set up for one
+// frame shape and a play cannot change it. (The slot MASK is another matter:
+// only the layout's channels are enabled, so the DMA queue holds those alone
+// and the controller sends zeros in the rest - dma_slots, below.) The driver
+// runs its master clock at 3 times the bit clock or more and needs a source of
+// at least twice that (esp_driver_i2s/i2s_tdm.c, i2s_common.c). At 48 kHz a
+// 512-bit frame therefore needs 147.456 MHz and a 256-bit one 73.728 MHz.
+// v3.x silicon has a 160 MHz PLL for I2S. v1.x silicon has none
+// (esp_hal_i2s/esp32p4/include/hal/i2s_ll.h: "No PLL clock source before
+// version 3"): its audio PLL stops at 125 MHz (CLK_LL_APLL_MAX_HZ), so a
+// 512-bit frame does not open there ("sample rate is too large", seen on a
+// v1.3 board, 2026-09-23) and a 256-bit one is inside it.
 //
 // Slot width and sample rate: CONFIG_ICLFORGE_EXAMPLE_I2S_SLOT_BITS, 32 by
 // default, reused unchanged from the narrow sink - the same Kconfig options
@@ -82,7 +67,6 @@
 #include "driver/i2s_std.h"
 #include "driver/i2s_tdm.h"
 #include "esp_attr.h"
-#include "esp_chip_info.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -111,22 +95,18 @@ constexpr iclforge::SinkFrame kFrame = CONFIG_ICLFORGE_EXAMPLE_I2S_FIXED_FRAME !
     return g_slot_bits == 32 ? I2S_DATA_BIT_WIDTH_32BIT : I2S_DATA_BIT_WIDTH_16BIT;
 }
 
-// Whether this chip can open a TDM frame: not an ESP32-P4 below v3.0 (see the top-of-file comment). The revision is
-// the silicon's own, read once.
-[[nodiscard]] bool tdm_usable() {
-    static const bool usable = [] {
-        esp_chip_info_t chip{};
-        esp_chip_info(&chip);
-        return chip.revision >= iclforge::kEsp32p4TdmClockRevision;
-    }();
-    return usable;
-}
+// The bits of the TDM frame this sink opens (see the top-of-file comment). Chosen at build time: an image for
+// silicon below v3.0 does not start on a v3.x chip, nor the other way round.
+#if CONFIG_IDF_TARGET_ESP32P4 && CONFIG_ESP32P4_SELECTS_REV_LESS_V3
+constexpr int kTdmFrameBits = iclforge::kEsp32p4OldTdmFrameBits;
+#else
+constexpr int kTdmFrameBits = I2S_LL_SLOT_FRAME_BIT_MAX;
+#endif
+static_assert(kTdmFrameBits <= I2S_LL_SLOT_FRAME_BIT_MAX);
 
-// What the sink carries at a slot width: this line's own ceiling, held to the two slots of standard I2S on a chip
-// that cannot clock a TDM frame. No second line, ever: see the top-of-file comment.
+// What the sink carries at a slot width: this line's own ceiling. No second line, ever: see the top-of-file comment.
 [[nodiscard]] std::size_t ceiling_at(int slot_bits) {
-    const std::size_t frame = iclforge::sink_ceiling(slot_bits, /*second_line=*/false, I2S_LL_SLOT_FRAME_BIT_MAX);
-    return tdm_usable() ? frame : std::min<std::size_t>(frame, 2);
+    return iclforge::sink_ceiling(slot_bits, /*second_line=*/false, kTdmFrameBits);
 }
 
 // ... at the width in force - what sink_slots() reports.
@@ -166,23 +146,20 @@ IRAM_ATTR bool on_sent(i2s_chan_handle_t /*handle*/, i2s_event_data_t* /*event*/
 }
 
 // One block of interleaved samples, in whichever width the sink is set to.
-// This controller's frame is I2S_LL_SLOT_FRAME_BIT_MAX bits however it
-// divides - sixteen 32-bit slots or thirty-two 16-bit ones on the ESP32-P4 -
-// so I2S_LL_SLOT_FRAME_BIT_MAX/8 bytes serves both, four times sink/i2s's
-// buffer at this part's 512-bit frame.
+// The frame is kTdmFrameBits bits however it divides - sixteen 32-bit slots or
+// thirty-two 16-bit ones at 512 - so kTdmFrameBits/8 bytes serves both.
 union LineBuffer {
-    std::array<std::int32_t, iclforge::ac3::kSamplesPerBlock*(I2S_LL_SLOT_FRAME_BIT_MAX / 32)> wide;
-    std::array<std::int16_t, iclforge::ac3::kSamplesPerBlock*(I2S_LL_SLOT_FRAME_BIT_MAX / 16)>
-        narrow;
+    std::array<std::int32_t, iclforge::ac3::kSamplesPerBlock*(kTdmFrameBits / 32)> wide;
+    std::array<std::int16_t, iclforge::ac3::kSamplesPerBlock*(kTdmFrameBits / 16)> narrow;
 };
-static_assert(sizeof(LineBuffer) ==
-                  iclforge::ac3::kSamplesPerBlock * (I2S_LL_SLOT_FRAME_BIT_MAX / 8),
-              "a line's block is I2S_LL_SLOT_FRAME_BIT_MAX/8 bytes a frame at either slot width");
+static_assert(sizeof(LineBuffer) == iclforge::ac3::kSamplesPerBlock * (kTdmFrameBits / 8),
+              "a line's block is kTdmFrameBits/8 bytes a frame at either slot width");
 LineBuffer g_buffer{};
 
 constexpr int kDmaDescriptors = CONFIG_ICLFORGE_EXAMPLE_I2S_DMA_DESCRIPTORS;
 constexpr int kDmaFrames = CONFIG_ICLFORGE_EXAMPLE_I2S_DMA_FRAMES;
-// I2S_LL_SLOT_FRAME_BIT_MAX/8 bytes a frame at either slot width, so the plan
+// The controller's widest frame whatever kTdmFrameBits is, so the plan is the
+// same on every chip revision, and at either slot width, so the plan
 // does not move when the width does - see sink/i2s/audio_sink.cpp's copy of
 // this constant for why that matters (dma_frame_num has to keep dividing
 // every write).
@@ -213,8 +190,8 @@ i2s_tdm_slot_mask_t slot_mask(std::size_t slots) {
 }
 
 // What one frame of the DMA queue holds, in slots (iclforge::dma_slots). A standard line carries
-// the slots it clocks. A TDM line clocks the layout's full frame (plan.slots: sixteen 32-bit slots,
-// 512 bits, whatever the layout) but only the first `channels` of them are enabled, and the
+// the slots it clocks. A TDM line clocks the layout's full frame (plan.slots: kTdmFrameBits
+// bits, whatever the layout) but only the first `channels` of them are enabled, and the
 // driver's DMA buffer holds those alone: with the skip mask off, the controller takes one sample
 // per enabled slot from the buffer, in order, and sends zeros in the others (i2s_ll.h: "Disable,
 // just output 0"; i2s_tdm.c sizes the buffer by popcount(slot_mask), `active_slot`). The queue is
@@ -315,35 +292,16 @@ bool configure_line(Line& line, const iclforge::SinkLinePlan& plan, const LineGp
     if (plan.tdm) {
         i2s_tdm_config_t tdm_cfg = {};
         tdm_cfg.clk_cfg = I2S_TDM_CLK_DEFAULT_CONFIG(sample_rate);
-        // I2S_CLK_SRC_DEFAULT resolves to a fixed clock (I2S_LL_DEFAULT_CLK_SRC) rather
-        // than one tuned to what is asked of it. At this controller's full sixteen
-        // 32-bit slots the required bit clock is high enough that
-        // I2S_TDM_CLK_DEFAULT_CONFIG's own 256x MCLK multiple is not just "not the
-        // fastest option" but flatly too small - i2s_tdm_calculate_clock corrects it
-        // to 1536x on its own (esp_driver_i2s/i2s_tdm.c) - and DEFAULT's fixed source
-        // clock does not have the headroom that correction then needs, failing
-        // "sample rate is too large" before a channel is even enabled. Found on a
-        // board 2026-09-23: the 1-2 channel case never hits this (standard mode's own,
-        // much narrower, clock math), which is why sink/i2s's TDM path - verified on
-        // the S3 and C6 already, both a different clock tree from this part's - was no
-        // guide here. APLL (SOC_I2S_SUPPORTS_APLL) is tuned to the mclk it is actually
-        // asked for (i2s_set_get_apll_freq) rather than fixed, and is the better of the
-        // two sources this pre-production chip revision actually has (see the
-        // top-of-file comment) - but APLL's own 125 MHz ceiling still falls short of
-        // what TDM's full sixteen-slot frame needs, so this line makes TDM mode
-        // reachable for NOTHING wider than about 13 slots at 32-bit on this exact
-        // revision, not the sixteen the arithmetic below plans for. Left in rather
-        // than reverted to DEFAULT: it is still strictly better here (DEFAULT cannot
-        // open TDM at ANY width past two channels on this revision, APLL can up to
-        // ~13), and it is exactly correct, with full headroom, on >=v3.0 silicon.
+        // Not I2S_CLK_SRC_DEFAULT: on silicon below v3.0 that is the 40 MHz crystal, too
+        // slow for any TDM frame ("sample rate is too large", found on a board
+        // 2026-09-23). The audio PLL is tuned to the clock that is asked of it
+        // (i2s_set_get_apll_freq) and reaches the 256-bit frame's 73.728 MHz. The driver
+        // raises I2S_TDM_CLK_DEFAULT_CONFIG's 256x MCLK multiple to three bit clocks on
+        // its own, with a warning.
 #if CONFIG_IDF_TARGET_ESP32P4 && !CONFIG_ESP32P4_SELECTS_REV_LESS_V3
-        // Chip revision v3.x (sdkconfig.p4-rev3): the controller has the 160 MHz PLL as a clock
-        // source, which clears what the line above this block says cannot be cleared. The sixteen
-        // 32-bit slots of the full frame are 512 bits, 24.576 MHz of bit clock at 48 kHz; the
-        // controller's mclk is three times the frame (73.728 MHz) and needs a source at least twice
-        // that, 147.456 MHz, so 160 MHz it is, divided by 2.17. Chosen at build time, not read from
-        // the chip, because the two revisions are two images.
-        // NOT RUN ON A v3.x BOARD YET: this is the line the kit's first TDM open checks.
+        // Chip revision v3.x (sdkconfig.p4-rev3): 512 bits a frame is a 24.576 MHz bit clock
+        // at 48 kHz and a 73.728 MHz master clock, which needs a source of 147.456 MHz or
+        // more: the 160 MHz PLL, divided by 2.17.
         tdm_cfg.clk_cfg.clk_src = I2S_CLK_SRC_PLL_160M;
 #else
         tdm_cfg.clk_cfg.clk_src = I2S_CLK_SRC_APLL;
@@ -410,7 +368,7 @@ bool sink_open(std::uint32_t sample_rate, int channels) {
         return false;
     }
     const auto plan = iclforge::plan_sink(static_cast<std::size_t>(channels), g_slot_bits,
-                                          /*second_line=*/false, kFrame, I2S_LL_SLOT_FRAME_BIT_MAX);
+                                          /*second_line=*/false, kFrame, kTdmFrameBits);
     if (!plan.has_value()) {
         std::printf("error: %d channels do not fit this sink's %u-slot ceiling (%d-bit slots)\n",
                     channels, static_cast<unsigned>(ceiling()), g_slot_bits);
@@ -488,12 +446,7 @@ int sink_max_slots() { return static_cast<int>(std::max(ceiling_at(16), ceiling_
 
 // sink_ceiling()'s own arithmetic (sink_plan.hpp: slots = frame_bit_max /
 // slot_bits) means the max above always comes from the narrower width - see
-// sink/i2s's own copy of this comment. On this exact part below chip revision
-// v3.0 the wide line reaches no TDM channel count above 2 (see
-// iclforge::HardwareFacts's revision_hard_limit_below, control.cpp), and
-// sink_max_slots() above says two for it: the sink reads the revision itself
-// (tdm_usable), so GET /hardware, /status, PUT /layout and the Sendspin hello
-// all report what the chip reaches and not the frame's thirty-two.
+// sink/i2s's own copy of this comment.
 int sink_max_slots_bit_width() { return 16; }
 
 // Never a second line on this sink - see the top-of-file comment on why
@@ -501,9 +454,9 @@ int sink_max_slots_bit_width() { return 16; }
 // sink/i2s's kSecondController.
 bool sink_second_line_possible() { return false; }
 
-int sink_frame_bit_max() { return I2S_LL_SLOT_FRAME_BIT_MAX; }
+int sink_frame_bit_max() { return kTdmFrameBits; }
 
-bool sink_tdm_usable() { return tdm_usable(); }
+bool sink_tdm_usable() { return true; }
 
 int sink_slot_bits() { return g_slot_bits; }
 

@@ -72,16 +72,15 @@ namespace variants {
     return caps;
 }
 
-// An ESP32-P4 of silicon below v3.0 (the FireBeetle 2): a wide TDM frame the chip cannot clock, Wi-Fi through
+// An ESP32-P4 of silicon below v3.0 (the FireBeetle 2): half the TDM frame of a v3.x chip, Wi-Fi through
 // the C6 beside it, no cable and no screen.
 [[nodiscard]] inline BoardCaps p4_rev1() {
     BoardCaps caps;
-    // The sink reports what the chip reaches (SinkCaps::slots_most): two, not the frame's thirty-two.
-    caps.hardware = chip("esp32p4", "ESP32-P4", 1, 3, 2, true, 360, 32U * 1024 * 1024, 2);
-    caps.hardware.revision_hard_limit_below = 300;
-    caps.hardware.revision_hard_limit_cost = "TDM output cannot open above 2 channels on this silicon.";
+    caps.hardware = chip("esp32p4", "ESP32-P4", 1, 3, 2, true, 360, 32U * 1024 * 1024, 16);
+    caps.hardware.revision_hard_limit_below = kEsp32p4FullTdmRevision;
+    caps.hardware.revision_hard_limit_cost = "The TDM frame is 256 bits on this silicon and not 512.";
     caps.profile = "p4-rev1";
-    caps.sink = {.frame_bit_max = 512, .second_line_possible = false, .tdm_usable = false, .slot_bits = 32};
+    caps.sink = {.frame_bit_max = kEsp32p4OldTdmFrameBits, .second_line_possible = false, .slot_bits = 32};
     caps.network = {.wifi = true};
     caps.wall_clock = true;
     caps.sendspin = true;

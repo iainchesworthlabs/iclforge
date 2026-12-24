@@ -144,13 +144,13 @@ namespace detail {
 }  // namespace detail
 
 // The ESP32-P4 chip revision (esp_chip_info_t's MXX: major * 100 + minor) from which its I2S has a PLL clock
-// source, and so can open a TDM frame at all. Below it only standard 1-2 channel I2S works
-// (docs/platforms/bare-metal/esp32-p4.md). One number for the two readers that must agree: the wide sink, which
-// reports the slots it can open, and GET /hardware's revision_hard_limit_below.
-inline constexpr int kEsp32p4TdmClockRevision = 300;  // v3.0
+// source, and so clocks the controller's full 512-bit TDM frame at 48 kHz.
+inline constexpr int kEsp32p4FullTdmRevision = 300;  // v3.0
+// The TDM frame of a chip below it: what its audio PLL reaches (docs/platforms/bare-metal/esp32-p4.md).
+inline constexpr int kEsp32p4OldTdmFrameBits = 256;
 
-// The chip below its hard limit (revision_hard_limit_below: today an ESP32-P4 under v3.0, whose I2S has
-// no clock for TDM) as one clause for layout_options.hpp to put its reason after: "This chip (v1.3)
+// For a sink whose part opens no TDM frame (SinkCaps::tdm_usable false; no board of today): the chip below its hard
+// limit (revision_hard_limit_below) as one clause for layout_options.hpp to put its reason after: "This chip (v1.3)
 // has no clock for multi-channel output". Empty when the chip clears the limit or the build states none.
 [[nodiscard]] inline std::string tdm_blocked_clause(const HardwareFacts& facts) {
     if (facts.revision_hard_limit_below == 0 || facts.revision_hard_limit_cost.empty()) {

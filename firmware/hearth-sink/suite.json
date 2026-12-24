@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "note": "The board suite's fixed play list (tools/hearth/board_suite.py). A stream is a file of the repository that the suite serves to the board and plays over POST /play; a profile's plays are the rows it is held to, in order. The figures a row is held to are recorded per profile in baselines/<profile>.json by `board_suite.py run --record`. A new feature is a new row here and a new figure there, in the same PR. A row that names a layout needs the board to carry it: the suite asks the board (GET /layout-options, the same verdict PUT /layout applies) and plays the row where it does; where the board cannot carry the layout the row is its refusal (PUT /layout answers 409 with the board's own reason, and that is the pass; the default, if_unavailable refuse) or is left out with the reason stated (if_unavailable skip). A layout carried with a limit is played and the limit is noted.",
+  "note": "The board suite's fixed play list (tools/hearth/board_suite.py). A stream is a file of the repository that the suite serves to the board and plays over POST /play; a profile's plays are the rows it is held to, in order. The figures a row is held to are recorded per profile in baselines/<profile>.json by `board_suite.py run --record`. A new feature is a new row here and a new figure there, in the same PR. A row marked `unrecorded` waits for a board to record it. A row that names a layout needs the board to carry it: the suite asks the board (GET /layout-options, the same verdict PUT /layout applies) and plays the row where it does; where the board cannot carry the layout the row is its refusal (PUT /layout answers 409 with the board's own reason, and that is the pass; the default, if_unavailable refuse) or is left out with the reason stated (if_unavailable skip). A layout carried with a limit is played and the limit is noted.",
   "frame_us": 32000,
   "tolerance": {
     "relative": 0.05,
@@ -65,6 +65,20 @@
       "what": "AC-4 2.0 from DEE, A-SPX with companding, 48 kbit/s, three frames",
       "sendspin_seconds": 20,
       "period_us": 42667
+    },
+    "truehd-2.0": {
+      "file": "testdata/truehd/truehd_st48_s24.thd",
+      "codec": "TrueHD",
+      "what": "TrueHD 2.0, 24-bit at 48 kHz (FFmpeg), 24 access units a burst",
+      "sendspin_seconds": 20,
+      "period_us": 20000
+    },
+    "truehd-5.1": {
+      "file": "testdata/truehd/truehd_m51_s24.thd",
+      "codec": "TrueHD",
+      "what": "TrueHD 5.1, 24-bit at 48 kHz (FFmpeg), 24 access units a burst",
+      "sendspin_seconds": 20,
+      "period_us": 20000
     }
   },
   "profiles": {
@@ -118,6 +132,11 @@
         {
           "id": "ac4-20-acpl-sendspin",
           "stream": "ac4-20-acpl",
+          "via": "sendspin"
+        },
+        {
+          "id": "truehd-2.0-sendspin",
+          "stream": "truehd-2.0",
           "via": "sendspin"
         }
       ]
@@ -182,6 +201,12 @@
           "stream": "eac3-2.0"
         },
         {
+          "id": "ac3-5.1-tdm8",
+          "stream": "ac3-5.1",
+          "layout": "7.1",
+          "slots": 8
+        },
+        {
           "id": "ac4-20-music",
           "stream": "ac4-20-music"
         },
@@ -216,11 +241,21 @@
           "id": "ac4-51-music-sendspin",
           "stream": "ac4-51-music",
           "via": "sendspin"
+        },
+        {
+          "id": "truehd-2.0-sendspin",
+          "stream": "truehd-2.0",
+          "via": "sendspin"
+        },
+        {
+          "id": "truehd-5.1-sendspin",
+          "stream": "truehd-5.1",
+          "via": "sendspin"
         }
       ]
     },
     "p4-rev3": {
-      "note": "The owner's kit (P4X, chip v3.2), first played and baselined 2026-10-20. Its HTTP rows are the release profiles' two 2.0 streams, plus the row only a v3.x chip can play: a 5.1 stream rendered onto 9.1.6, which is sixteen 32-bit TDM slots, the full 512-bit frame of the ES9080 pair (a 24.576 MHz bit clock, from the 160 MHz PLL the older silicon has no I2S source for). The row fails if the sink opens for fewer slots. The Sendspin rows wait for a test server on the bench.",
+      "note": "The owner's kit (P4X, chip v3.2), first played and baselined 2026-10-20. Its HTTP rows are the release profiles' two 2.0 streams, plus the row only a v3.x chip can play: a 5.1 stream rendered onto 9.1.6, which is sixteen 32-bit TDM slots, the full 512-bit frame of the ES9080 pair (a 24.576 MHz bit clock, from the 160 MHz PLL the older silicon has no I2S source for). The row fails if the sink opens for fewer slots. The Sendspin rows are p4-rev1's.",
       "plays": [
         {
           "id": "ac3-2.0",
@@ -251,6 +286,36 @@
         {
           "id": "ac4-20-companding",
           "stream": "ac4-20-companding"
+        },
+        {
+          "id": "ac3-2.0-sendspin",
+          "stream": "ac3-2.0",
+          "via": "sendspin"
+        },
+        {
+          "id": "eac3-2.0-sendspin",
+          "stream": "eac3-2.0",
+          "via": "sendspin"
+        },
+        {
+          "id": "ac4-20-music-sendspin",
+          "stream": "ac4-20-music",
+          "via": "sendspin"
+        },
+        {
+          "id": "ac4-51-music-sendspin",
+          "stream": "ac4-51-music",
+          "via": "sendspin"
+        },
+        {
+          "id": "truehd-2.0-sendspin",
+          "stream": "truehd-2.0",
+          "via": "sendspin"
+        },
+        {
+          "id": "truehd-5.1-sendspin",
+          "stream": "truehd-5.1",
+          "via": "sendspin"
         }
       ],
       "tolerance": {

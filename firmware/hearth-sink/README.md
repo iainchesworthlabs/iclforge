@@ -52,9 +52,9 @@ CI builds each profile (`python3 tools/hearth/sink_profile.py defaults <profile>
 |---|---|---|---|
 | `c6-16mb` | `hw`, `sendspin`, `c6`, `sendspin-c6`, `flash16mb` | `hearth-sink-esp32c6-16mb` | C6 |
 | `c6-4mb` | `hw`, `sendspin`, `c6`, `sendspin-c6` | `hearth-sink-esp32c6` | none |
-| `p4-rev1` | `hw`, `p4`, `sendspin`, `ac4` | `hearth-sink-esp32p4-rev1` | P4a, P4b |
-| `p4-rev3` | `hw`, `p4`, `p4-rev3`, `sendspin`, `ac4`, `panel`, `panel-dsi` | `hearth-sink-esp32p4-rev3` | P4X |
-| `s3-n16r8` | `hw`, `psram`, `psram-4k`, `sendspin`, `ac4`, `s3-fast`, `s3-dcache` | `hearth-sink-esp32s3` | S3a, S3b |
+| `p4-rev1` | `hw`, `p4`, `sendspin`, `ac4`, `truehd` | `hearth-sink-esp32p4-rev1` | P4a, P4b |
+| `p4-rev3` | `hw`, `p4`, `p4-rev3`, `sendspin`, `ac4`, `truehd`, `panel`, `panel-dsi` | `hearth-sink-esp32p4-rev3` | P4X |
+| `s3-n16r8` | `hw`, `psram`, `psram-4k`, `sendspin`, `ac4`, `truehd`, `s3-fast`, `s3-dcache` | `hearth-sink-esp32s3` | S3a, S3b |
 
 <!-- sink-profiles:end -->
 
@@ -280,7 +280,7 @@ These routes set the output:
 
 | Route | Function |
 | --- | --- |
-| `GET /layout`, `PUT /layout` | The output layout: a name (`5.1.4`) or a list (`L,R,C,LFE,Ls,Rs`). It applies to the next play. A layout with more slots than the sink gives `409`. |
+| `GET /layout`, `PUT /layout` | The output layout: a name (`5.1.4`) or a list (`L,R,C,LFE,Ls,Rs`). A stream from a server takes it at once, and `POST /play` takes it at the next play. A layout with more slots than the sink gives `409`. |
 | `GET /layout-options` | The layouts `1.0` to `9.1.6`, each `supported`, `limits` or `unavailable`, with the reason. See [Choosing the speaker layout](../../docs/hearth/sink-layouts.md). |
 | `GET /slot-width`, `PUT /slot-width` | `16` or `32` bits. It applies to the next play. A line has 128 bits in a frame on the S3 and the C6, so this also changes the maximum number of slots. |
 | `GET /wiring`, `PUT /wiring` | `1` if a second I2S line is connected, or `0`. The ESP32-C6, `i2s_wide`, `capture` and `null` have no second line. |
@@ -360,7 +360,7 @@ curl -X POST -d http://10.0.2.2:8000/demo.ec3 http://127.0.0.1:8080/play
 `sdkconfig.sendspin` makes the board a Sendspin player on Wi-Fi, with the web page on port 80:
 
 ```bash
-SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.hw;sdkconfig.psram;sdkconfig.psram-4k;sdkconfig.sendspin;sdkconfig.ac4;sdkconfig.s3-fast;sdkconfig.s3-dcache" idf.py build
+SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.hw;sdkconfig.psram;sdkconfig.psram-4k;sdkconfig.sendspin;sdkconfig.ac4;sdkconfig.truehd;sdkconfig.s3-fast;sdkconfig.s3-dcache" idf.py build
 ```
 
 | File | Function |
@@ -545,7 +545,7 @@ CI builds this configuration, but it cannot run it, because `idf.py qemu` does n
 |---|---|
 | Arrival times of clock answers from an lwIP hook (`iclforge/tcp_arrivals.hpp`) | The C6 has one core. A decode of 45 ms delays the server task, and the clock then moved by 13 ms to 31 ms. |
 | QIO flash (`sdkconfig.c6`) | A burst takes 20.7 ms, and not 22.4 ms. If the bootloader cannot set this mode, the board uses DIO. |
-| A Sendspin ring of 48 KB (`sdkconfig.sendspin-c6`) | The Wi-Fi link sometimes stops for almost one second. A ring of 32 KB lost more chunks. A ring of 64 KB left too little memory for Wi-Fi. |
+| A Sendspin ring of 64 KB, a TCP mailbox of 32 and a TCP window of 11,520 bytes (`sdkconfig.sendspin-c6`) | The Wi-Fi link sometimes stops, and PCM has only the time that the ring holds. See [PCM from a server](../../docs/platforms/bare-metal/esp32-c6.md#pcm-from-a-server). |
 | A maximum of 2 coded channels (`CONFIG_ICLFORGE_EXAMPLE_SENDSPIN_MAX_CODED_CHANNELS`) | AC-3 and E-AC-3 5.1 did not fit in the memory on 2026-09-22, and the board restarted. |
 
 The player reads the number of channels in the header of each syncframe. If it is more than the maximum, the player refuses the syncframe and prints the reason one time. It counts these bursts as invalid.
@@ -570,9 +570,9 @@ The default name is `hearth-` and the last six digits of the MAC address. This i
 
 The first board was a DFRobot FireBeetle 2 ESP32-P4, with chip revision v1.3. It paired with `hearth-testserver` and played 315 of 315 bursts of an E-AC-3 stream with objects to 2.0. There were no underruns, and the largest timing error was 419 µs. See [the P4 page](../../docs/platforms/bare-metal/esp32-p4.md).
 
-**TDM does not start on chip revision v1.x.** A layout with three channels or more gives the error `could not start I2S in TDM mode`. A frame of 512 bits at 48 kHz needs a clock of about 147 MHz. This revision has no such clock for I2S: its audio PLL has a maximum of 125 MHz. Chip revision v3.x has a PLL of 160 MHz, and TDM starts.
+**The TDM frame has 256 bits on chip revision v1.x.** A frame of 512 bits at 48 kHz needs a clock of about 147 MHz. This revision has no such clock for I2S: its audio PLL has a maximum of 125 MHz. Thus the sink opens eight 32-bit slots or sixteen 16-bit slots there. There is no recorded test of this on a board. Chip revision v3.x has a PLL of 160 MHz, and opens the 512-bit frame.
 
-**The DMA queue has only the channels of the layout.** The line always sends sixteen 32-bit slots. The controller sends zeros in the slots that the layout does not use. Thus the queue of 64 ms uses 4 bytes for each channel of a frame ([`sink_plan.hpp`](../../libs/device/include/iclforge/sink_plan.hpp)):
+**The DMA queue has only the channels of the layout.** The line always sends all the slots of the frame. The controller sends zeros in the slots that the layout does not use. Thus the queue of 64 ms uses 4 bytes for each channel of a frame ([`sink_plan.hpp`](../../libs/device/include/iclforge/sink_plan.hpp)):
 
 | Layout | Internal RAM |
 |---|---:|
@@ -627,7 +627,7 @@ The lengths of the names in the second test are 13 and 10 bytes. These are the c
 The Sendspin player lists `ac4` when `CONFIG_ICLFORGE_EXAMPLE_SENDSPIN_AC4` is 1. This is the default on a P4, and on an S3 with the 64 KB data cache. The board also gives its limits for channels and frame rate ([the P4](../../docs/platforms/bare-metal/esp32-p4.md#ac-4-from-a-server), [the S3](../../docs/platforms/bare-metal/esp32-s3.md#ac-4-from-a-server)). For an image without the decoder, the server decodes AC-4 and sends PCM.
 
 ```bash
-idf.py -DIDF_TARGET=esp32p4   "-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.hw;sdkconfig.p4;sdkconfig.sendspin;sdkconfig.ac4"   -DICLFORGE_STAGE_TIMERS=ON build
+idf.py -DIDF_TARGET=esp32p4   "-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.hw;sdkconfig.p4;sdkconfig.sendspin;sdkconfig.ac4;sdkconfig.truehd"   -DICLFORGE_STAGE_TIMERS=ON build
 ```
 
 `sdkconfig.ac4` sets a decode stack of 40 KB, and the decoder uses 19 KB to 30 KB of it. `sdkconfig.p4` sets two more important values:

@@ -552,8 +552,8 @@ bool begin_play(Session& session, const std::function<void()>& on_source_open = 
     return true;
 }
 
-// A layout for the next play, from the control surface: parsed here, on the
-// server's task, so a refusal is answered at once; applied by app_main.
+// A layout from the control surface: parsed here, on the server's task, so a refusal is answered at
+// once. The Sendspin player takes it at its next chunk, and app_main keeps it for the next POST /play.
 // The verdict is the one GET /layout-options and the Preferences list give (iclforge/layout_options.hpp, over
 // board_caps()): a layout they call available is one this takes, and one they refuse is refused here with the
 // same sentence. A layout with a limit on it is taken with the limit as the note. A refusal with no message is
@@ -1471,7 +1471,7 @@ extern "C" void app_main() {
                         xSemaphoreTake(g_player_mutex, portMAX_DELAY);
                         g_layout = *next;
                         xSemaphoreGive(g_player_mutex);
-                        std::printf("control: layout %s for the next play\n",
+                        std::printf("control: layout %s, for a server's stream now and for the next POST /play\n",
                                     g_layout.text().data());
                     }
                     break;

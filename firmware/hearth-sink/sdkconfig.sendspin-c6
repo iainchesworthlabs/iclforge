@@ -7,24 +7,22 @@
 # a C6 playing an AC-3 2.0 stream from hearth-testserver over WiFi, 2026-09-17.
 
 # The player's buffers. The S3's defaults (a 256 KB ring, 25 KB chunks, 20 ms delay
-# lines for 16 outputs) are about 426 KB here, more than the part has. Playing AC-3 2.0
-# over WiFi for 5 to 10 isolated minutes at a time on 2026-09-17/20, a 32 KB ring (about
-# 1.5 s of a 192 kbit/s stream, 1.1 s at the three quarters a server fills it to) saw 43
-# to 131 chunks come back marked late in one or two clusters a run, each following
-# roughly a second where this board's wifi and tcpip tasks' shares of the part fell by
-# half or more rather than rose - not a backlog to work through, an actual gap in the
-# link - after which the ring had run dry and the chunks behind the gap were already
-# too late to play. 48 KB (about 2.2 s / 1.65 s the same way) cut that to 41 chunks over
-# ten minutes with the internal heap never short an allocation, heap_least 35,668 bytes;
-# 64 KB (2.9 s / 2.2 s) played the same ten minutes with none late, but two 1,848-byte
-# WiFi receive allocations failed against an 1,824-byte largest block and heap_least fell
-# to 4,792 bytes - the fragmented-heap failure IRAM options being off was meant to avoid,
-# back once the ring leaves it this little room. 48 KB is the trade kept: a real
-# improvement with no allocation failure seen. See docs/platforms/bare-metal/esp32-c6.md.
-# 4 KB takes an AC-3 burst at 640 kbit/s. The decode task used 12.9 KB of its stack. No
+# lines for 16 outputs) are about 426 KB here, more than the part has.
+#
+# The ring is what the board plays from while the link gives nothing. A server never has more
+# unplayed audio with the board than the ring's size: at 48 KB that is 250 ms of 16-bit stereo PCM, less
+# than the 300 ms that min_buffer_ms asks for, and at 64 KB 336 ms. On 2026-12-24, with 48 KB
+# and the TCP settings below, 3 of 12 PCM plays of 15 s from aiosendspin 14 broke up, with no
+# ping over 60 ms: a stall was longer than the ring lasted.
+# 64 KB was too much in September 2026: Wi-Fi's receive allocations failed and heap_least fell to 4,792
+# bytes. Since then the block buffers follow the layout, which gives 26,624 bytes back at 2.0
+# (docs/platforms/bare-metal/esp32-c6.md, "The buffers of the player").
+# A chunk of 4,864 bytes takes an AC-3 burst at 640 kbit/s and the 25 ms of 16-bit stereo PCM that
+# aiosendspin sends (4,813 bytes with its header; at 4,096 the board refused every one). Two buffers
+# are this size. 24-bit PCM's 7,213 bytes do not fit, so the board does not list it. The decode task used 12.9 KB of its stack. No
 # delay lines: a server that sets a delay is refused.
-CONFIG_ICLFORGE_EXAMPLE_SENDSPIN_RING_BYTES=49152
-CONFIG_ICLFORGE_EXAMPLE_SENDSPIN_MAX_CHUNK_BYTES=4096
+CONFIG_ICLFORGE_EXAMPLE_SENDSPIN_RING_BYTES=65536
+CONFIG_ICLFORGE_EXAMPLE_SENDSPIN_MAX_CHUNK_BYTES=4864
 CONFIG_ICLFORGE_EXAMPLE_SENDSPIN_LYRICS_MAX_BYTES=0
 CONFIG_ICLFORGE_EXAMPLE_SENDSPIN_DECODE_STACK_BYTES=24576
 CONFIG_ICLFORGE_EXAMPLE_SENDSPIN_MAX_DELAY_MS=0
@@ -52,6 +50,11 @@ CONFIG_ICLFORGE_EXAMPLE_PLAY_MIN_FREE_BYTES=160796
 # heap no longer had room for. Past 2 coded channels a syncframe is refused before a
 # decoder opens for it - the console says why, once per stream - instead.
 CONFIG_ICLFORGE_EXAMPLE_SENDSPIN_MAX_CODED_CHANNELS=2
+
+# No object reconstruction: the part takes 6.5 times real time to reconstruct four objects
+# (docs/platforms/bare-metal/esp32-c6.md), states that it places none, and plays an Atmos stream's
+# bed. The code and its tables are about 90 KB of a 1.875 MiB slot.
+CONFIG_ICLFORGE_OBJECTS=n
 
 # Opus from a server, for a board on a link too poor for PCM: libopus's decoder in fixed point,
 # 7.5 ms to decode 20 ms of 128 kbit/s stereo (37% of the core), 27,060 bytes of state and about
@@ -86,3 +89,12 @@ CONFIG_ESP_PHY_IRAM_OPT=n
 CONFIG_IEEE802154_ENABLED=n
 CONFIG_ESP_WIFI_SOFTAP_SUPPORT=n
 CONFIG_ESP_WIFI_AMPDU_RX_ENABLED=n
+
+# The TCP receive mailbox and window, for the reasons sdkconfig.p4 gives. With the defaults (6 segments and
+# 5,760 bytes) a full mailbox refuses a segment, which comes again 250 ms or more later, and PCM at
+# 192 kB/s has no room for a round trip over 30 ms. Of 12 PCM plays each on 2026-12-24, the defaults had
+# 72 underruns, a mailbox of 32 had 7, and that with this window had 7 and the least audio left out
+# (0.7 s against 13 s). The two cost about 9 KB of heap during a PCM play. The P4's 23,040 is
+# not used: the round trip is 4 to 15 ms, where this window already passes several times PCM's rate.
+CONFIG_LWIP_TCP_RECVMBOX_SIZE=32
+CONFIG_LWIP_TCP_WND_DEFAULT=11520

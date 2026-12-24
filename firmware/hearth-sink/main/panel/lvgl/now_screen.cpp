@@ -130,8 +130,8 @@ void place(lv_obj_t* object, int cx, int cy, int w, int h) {
 
 lv_obj_t* make_shape(lv_obj_t* parent, const rp::PlanNode& node, int grow, int radius) {
     lv_obj_t* const object = lv_obj_create(parent);
-    lv_obj_remove_flag(object, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_remove_flag(object, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_scrollable(object, false);
+    lv_obj_set_clickable(object, false);
     lv_obj_set_style_bg_opa(object, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(object, 0, 0);
     lv_obj_set_style_outline_width(object, 0, 0);
@@ -401,8 +401,8 @@ bool now_build_clock(lv_obj_t* parent, int width, int height, const NowStyle& st
     g.style = style;
     // One column, centred on the stage: the time, the date under it, and the note under that.
     lv_obj_t* const block = lv_obj_create(parent);
-    lv_obj_remove_flag(block, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_remove_flag(block, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_scrollable(block, false);
+    lv_obj_set_clickable(block, false);
     lv_obj_set_style_bg_opa(block, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(block, 0, 0);
     lv_obj_set_style_outline_width(block, 0, 0);
@@ -429,8 +429,8 @@ bool now_build_clock(lv_obj_t* parent, int width, int height, const NowStyle& st
     // it floats at the right of the digits (placed in now_update_clock) and is hidden while there is nothing to say,
     // so that a clock with neither stays where it was, and a second that passes redraws this label alone.
     ck.suffix = make(style.date, style.muted, kClockTimeOpa);
-    lv_obj_add_flag(ck.suffix, LV_OBJ_FLAG_IGNORE_LAYOUT);
-    lv_obj_add_flag(ck.suffix, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_ignore_layout(ck.suffix, true);
+    lv_obj_set_hidden(ck.suffix, true);
     lv_obj_set_width(ck.suffix, kClockSuffixWidth);
     lv_obj_set_style_text_align(ck.suffix, LV_TEXT_ALIGN_LEFT, 0);
     ck.date = make(style.date, style.muted, kClockDateOpa);
@@ -473,7 +473,7 @@ void now_update_clock(const iclforge::wallclock::Reading& reading) {
     if (face.suffix != ck.face.suffix || (!face.suffix.empty() && face.time != ck.face.time)) {
         lv_label_set_text(ck.suffix, face.suffix.c_str());
         if (face.suffix.empty()) {
-            lv_obj_add_flag(ck.suffix, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(ck.suffix, true);
         } else {
             // At the right of the digits wherever their width puts that edge (the label is wider than they are, and
             // centres them), its bottom a little above the label's own.
@@ -481,7 +481,7 @@ void now_update_clock(const iclforge::wallclock::Reading& reading) {
             lv_text_get_size(&digits, face.time.c_str(), clock_font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
             lv_obj_align_to(ck.suffix, ck.time, LV_ALIGN_OUT_RIGHT_BOTTOM,
                             kClockSuffixGap - (lv_obj_get_width(ck.time) - digits.x) / 2, -kClockSuffixLift);
-            lv_obj_remove_flag(ck.suffix, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(ck.suffix, false);
         }
     }
     if (face.date != ck.face.date) {

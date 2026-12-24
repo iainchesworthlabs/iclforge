@@ -54,7 +54,7 @@ python -m unittest discover --start-directory tools/hearth --pattern 'test_*.py'
 
 ### QEMU: the S3 and the C3
 
-The `esp` lane runs two parts under QEMU, in the `espressif/idf:v6.1` image from Espressif.
+The `esp` lane runs two parts under QEMU, in the `espressif/idf:v6.1.1` image from Espressif.
 
 **ESP32-S3** (`build-esp32s3`, `qemu-system-xtensa`):
 

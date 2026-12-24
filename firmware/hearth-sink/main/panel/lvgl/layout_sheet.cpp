@@ -294,7 +294,7 @@ void build_view() {
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(root, color(ui.c->bg), 0);
     // A tap on the sheet is the sheet's: it never reaches the one under it.
-    lv_obj_add_flag(root, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(root, true);
 
     // The bar: the title and Cancel.
     lv_obj_t* const bar = prefs_box(root);
@@ -384,8 +384,8 @@ void build_view() {
     g.scroll = scroll;
     lv_obj_set_size(scroll, column_w, LV_SIZE_CONTENT);
     lv_obj_set_flex_grow(scroll, 1);
-    lv_obj_add_flag(scroll, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_add_flag(scroll, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_scrollable(scroll, true);
+    lv_obj_set_clickable(scroll, true);
     lv_obj_set_scroll_dir(scroll, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(scroll, LV_SCROLLBAR_MODE_AUTO);
     lv_obj_set_style_bg_opa(scroll, LV_OPA_COVER, LV_PART_SCROLLBAR);
@@ -529,11 +529,11 @@ void repaint() {
     prefs_style_button(g.tab_quick, !g.build_tab, true);
     prefs_style_button(g.tab_build, g.build_tab, true);
     if (g.build_tab) {
-        lv_obj_add_flag(g.quick_page, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_remove_flag(g.build_page, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(g.quick_page, true);
+        lv_obj_set_hidden(g.build_page, false);
     } else {
-        lv_obj_remove_flag(g.quick_page, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_flag(g.build_page, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(g.quick_page, false);
+        lv_obj_set_hidden(g.build_page, true);
     }
     lv_label_set_text(g.capacity, lb::capacity_line(caps).c_str());
 
@@ -550,9 +550,9 @@ void repaint() {
         }
     }
     if (g.pick.heights > 0) {
-        lv_obj_remove_flag(g.mount_note, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(g.mount_note, false);
     } else {
-        lv_obj_add_flag(g.mount_note, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(g.mount_note, true);
     }
 
     // The footer: the summary where it fits and the name where it does not; and whether it can be had.
@@ -599,10 +599,10 @@ void repaint() {
     }
     lv_obj_t* const shown = g.card_holder != nullptr ? g.card_holder : g.card;
     if (title.empty()) {
-        lv_obj_add_flag(shown, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(shown, true);
         g.card_said.clear();
     } else {
-        lv_obj_remove_flag(shown, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(shown, false);
         lv_label_set_text(g.card_title, title.c_str());
         lv_obj_set_style_text_color(g.card_title, color(title_rgb), 0);
         lv_label_set_text(g.card_text, text.c_str());
@@ -629,7 +629,7 @@ void say(const std::string& text, const char* title) {
 
 void close_confirm() {
     if (g.confirm != nullptr) {
-        lv_obj_add_flag(g.confirm, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(g.confirm, true);
     }
 }
 
@@ -648,7 +648,7 @@ void open_confirm() {
     g.confirm = cover;
     lv_obj_set_size(cover, m.width, m.height);
     lv_obj_set_pos(cover, 0, 0);
-    lv_obj_add_flag(cover, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(cover, true);
     lv_obj_set_style_bg_opa(cover, LV_OPA_80, 0);
     lv_obj_set_style_bg_color(cover, color(ui.c->bg), 0);
 
@@ -693,7 +693,7 @@ void commit() {
     prefs_changed();
     g.want_close = true;
     if (g.root != nullptr) {
-        lv_obj_add_flag(g.root, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(g.root, true);
     }
 }
 
@@ -765,7 +765,7 @@ void on_target(lv_event_t* event) {
         case Op::kCancel:
             g.want_close = true;
             if (g.root != nullptr) {
-                lv_obj_add_flag(g.root, LV_OBJ_FLAG_HIDDEN);
+                lv_obj_set_hidden(g.root, true);
             }
             break;
         case Op::kConfirm:

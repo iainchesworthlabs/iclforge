@@ -1,18 +1,19 @@
-# TrueHD in the Hearth sink: the component's TrueHD decoder on,
-# so that a Sendspin stream of the `truehd` data type (one to 24 whole access units a chunk) is
-# decoded and played as an AC-3, E-AC-3 or AC-4 stream is.
+# TrueHD in the Hearth sink, in the S3 and P4 profiles (profiles.json): a Sendspin stream of the
+# `truehd` data type (one to 24 whole access units a chunk) is decoded and played as an AC-3, E-AC-3
+# or AC-4 stream is.
 #
-#   $d = python tools/hearth/sink_profile.py defaults p4-rev1 --overlay truehd
-#   idf.py -DIDF_TARGET=esp32p4 "-DSDKCONFIG_DEFAULTS=$d" build
-#
-# It is an overlay (profiles.json), given after a profile's own fragments.
-#
-# A part with PSRAM or without, the board lists `truehd` only where CONFIG_ICLFORGE_EXAMPLE_SENDSPIN_TRUEHD
-# says (the P4 by default, 6 channels); an S3 or a C6 turns it on by hand once a play has been measured
-# there. The decoder holds 158 KB and the task that runs it needs the stack below.
+# The board lists `truehd` by CONFIG_ICLFORGE_EXAMPLE_SENDSPIN_TRUEHD, on by default on both parts: up
+# to 6 channels on the P4 and 2 on the S3. The decoder holds 158 KB, which the C6 does not have.
 CONFIG_ICLFORGE_TRUEHD=y
 
 # The decode task's stack: the decoder reached 60,944 bytes on the ESP32-C6, -S3 and -P4
 # (firmware/truehd-probe, results/), the owner's decision (question 22) is at least 64 KiB, and the
-# player's own frames above the decoder come on top of it.
+# player's own frames above the decoder come on top of it. After sdkconfig.ac4, whose 40,960 bytes
+# it replaces.
 CONFIG_ICLFORGE_EXAMPLE_SENDSPIN_DECODE_STACK_BYTES=73728
+
+# The ring between the session and the decode, in PSRAM. Hearth fills at most three quarters of it: of
+# the default 262,144 bytes that is 0.37 s of TrueHD 5.1 at 4,230 kbit/s, where E-AC-3 has the 1.5 s that
+# a server reads ahead. One of 10 such plays on a P4 v1.3 over Wi-Fi had 294 late chunks, 5.9 s of audio
+# (2026-12-24). At this size it is 1.5 s for TrueHD too.
+CONFIG_ICLFORGE_EXAMPLE_SENDSPIN_RING_BYTES=1048576

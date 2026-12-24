@@ -38,6 +38,13 @@ You can use only one of the two profiles in a build. The decoder, the AC-3 encod
 
 In the archive for the registry, `libs/ac3` and `cmake` are in this directory ([`tools/packaging/pack_esp_component.py`](../../../tools/packaging/pack_esp_component.py)). The CMake code of the component finds the library in the two cases.
 
+## Object reconstruction
+
+`CONFIG_ICLFORGE_OBJECTS` (on by default) builds the reconstruction of an E-AC-3 Atmos stream's
+objects. Turn it off on a part that cannot do it in real time, such as the
+[ESP32-C6](../../../docs/platforms/bare-metal/esp32-c6.md): the player then plays the stream's bed,
+with the same samples as `PlayerConfig::Objects::kNever`, and the image is about 90 KB smaller.
+
 ## AC-4
 
 `CONFIG_ICLFORGE_AC4` in `idf.py menuconfig` adds the AC-4 decoder. It is off by default. The player then recognises an AC-4 stream by its sync word. It uses the same ring, renderer and sinks, with `iclforge::ac4::SyncFrameSplitter` and `iclforge::ac4::Decoder`.
@@ -62,7 +69,7 @@ The Hearth sink also plays AC-4 from a Sendspin group on the P4 and the S3. An a
 | [`examples/i2s_player`](examples/i2s_player/README.md) | It decodes a fixture in the image and plays it on an I2S DAC. It prints the time of each pass, from the clock of the DAC. |
 | [`firmware/hearth-sink`](../../hearth-sink/README.md) | A full player, in its own project. It reads from flash, an SD card, a FAT volume, HTTP or a Sendspin server, and plays to an I2S or TDM DAC. It also gets updates through the network. |
 
-CI builds the two with `espressif/idf:v6.1`, in the `esp` lane of `ci.yml`. This lane runs each night, and after a merge to `main` that changes the ESP32 code ([the lane table](../../../docs/ci-lanes.md#lane-table)). CI also runs the Hearth sink on QEMU and compares the level of each slot. The times on QEMU are not the times of a board.
+CI builds the two with `espressif/idf:v6.1.1`, in the `esp` lane of `ci.yml`. This lane runs each night, and after a merge to `main` that changes the ESP32 code ([the lane table](../../../docs/ci-lanes.md#lane-table)). CI also runs the Hearth sink on QEMU and compares the level of each slot. The times on QEMU are not the times of a board.
 
 ## On a board
 

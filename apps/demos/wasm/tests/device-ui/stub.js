@@ -43,7 +43,7 @@ const REPLIES = {
         'POST /stop',
         'POST /volume        body: 0.0 to 1.0',
         'GET  /layout        the output layout',
-        'PUT  /layout        body: a name (5.1.4) or a speaker list; next play',
+        'PUT  /layout        body: a name (5.1.4) or a speaker list; now, or next POST /play',
         'GET  /layout-options  the layouts to choose from, each supported, with limits or unavailable on this board and why, as JSON',
         "GET  /name          this board's name; PUT one to change it",
         'GET  /slot-width    16 or 32; PUT one to change it at the next play',
@@ -99,8 +99,8 @@ const REPLIES = {
     layoutFixed: "this player's layout is fixed\n",
     layoutRefused:
         'not a layout this player can play: check the name or the list, and that it has no more slots than the sink\n',
-    layoutOk: 'ok; takes effect at the next play\n',
-    layoutNote: 'ok; takes effect at the next play. Note: ',
+    layoutOk: 'ok; a server\'s stream takes it now, POST /play at the next play\n',
+    layoutNote: 'ok; a server\'s stream takes it now, POST /play at the next play. Note: ',
     layoutOptionsNone: 'this player has no layout to choose\n',
     nameEmpty: 'PUT /name wants a name\n',
     nameRefused:

@@ -144,8 +144,8 @@ lv_font_t* font(int px) {
 
 lv_obj_t* plain(lv_obj_t* parent) {
     lv_obj_t* const object = lv_obj_create(parent);
-    lv_obj_remove_flag(object, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_remove_flag(object, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_scrollable(object, false);
+    lv_obj_set_clickable(object, false);
     lv_obj_set_style_bg_opa(object, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(object, 0, 0);
     lv_obj_set_style_outline_width(object, 0, 0);
@@ -659,7 +659,7 @@ Screen make_screen(const Size& size) {
     lv_obj_clean(root);
     lv_obj_set_style_bg_color(root, color(kBg), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
-    lv_obj_remove_flag(root, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scrollable(root, false);
     const int pad = size.w >= 800 ? 32 : size.w >= 400 ? 16 : 10;
     const int fpx = size.w >= 800 ? 28 : size.w >= 400 ? 18 : 14;
     screen.header = text(root, "", fpx, kText, pad, (size.header - fpx) / 2 - 3, size.w - 2 * pad);
