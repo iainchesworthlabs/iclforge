@@ -35,7 +35,9 @@ Hearth keeps the size and the position of the window, and whether it was maximis
 
 *The Play page, 9 seconds into an E-AC-3 stream with objects, on a stereo output.*
 
-**Queue.** Click **Add files…** or **Add folder…**, or drop files or a folder on the page. From a folder, Hearth adds the `.ac3`, `.ec3`, `.ac4`, `.thd`, `.mlp`, `.mp4`, `.mkv` and `.ts` files. Each row shows the codec, the number of channels, the sample rate, the bit rate and the length. The row of the current item also shows its progress. If Hearth cannot read a file, it marks it as not playable, with the reason, when it comes to it. The window has no control to remove an item.
+**Queue.** Click **Add files…** or **Add folder…**, or drop files or a folder on the page. From a folder, Hearth adds the `.ac3`, `.ec3`, `.ac4`, `.thd`, `.mlp`, `.mp4`, `.mkv` and `.ts` files. Each row shows the codec, the number of channels, the sample rate, the bit rate and the length. The row of the current item also shows its progress. The window has no control to remove an item.
+
+If Hearth cannot read a file, it marks it as not playable, with the reason, when it comes to it.
 
 You can also open a file from a command line, with `hearth song.ac3`. On Windows, after the installer runs, you can double-click an `.ac3` or `.ec3` file. If Hearth is already open, the file goes into its queue and starts ([Command line](index.md#command-line)).
 
@@ -179,7 +181,7 @@ The Network page lists the Sendspin players that Hearth finds on the network. A 
 To play to a sink:
 
 1. Find the sink in the list. If it is not there, click **Look again**.
-2. Select the sink and click **Pair with this computer**. The sink shows a code of six digits on its web page and on its serial console. Each attempt has a new code.
+2. Select the sink and click **Pair with this computer**. The sink shows a code of six digits on its web page and on its serial console. The code is new each time.
 3. Type the code. Hearth and the sink keep a key, and thus you do this one time only.
 4. Click **New group…**, or **Create a group** immediately after you pair. A group can have only one sink.
 5. Select the group in the [output picker](#where-it-plays).
