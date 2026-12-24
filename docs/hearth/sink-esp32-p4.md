@@ -616,7 +616,7 @@ All of these are in Kconfig (`ICLFORGE_EXAMPLE_PANEL_*`). The defaults are for t
 | Backlight (PWM), panel reset | GPIO26, GPIO27 | The user guide: J1 pins 31 and 38, to the LCD adapter |
 | Touch (GT911) | I2C SDA GPIO7, SCL GPIO8, address 0x5D, then 0x14, polled | The board header |
 | TDM BCLK, WS, DOUT | GPIO20, 21, 22, the FireBeetle defaults | On J1 (pins 13, 11, 12), which are free in the table of the user guide. **There is no recorded test.** |
-| Ethernet (`ICLFORGE_EXAMPLE_ETH_*`) | IP101GR on RMII. SMI: MDC 31, MDIO 52. PHY: reset 51, address 1. The 50 MHz reference clock comes in on 50. Data: TX_EN 49, TXD0 34, TXD1 35, CRS_DV 28, RXD0 29, RXD1 30. | `examples/ethernet/basic` of ESP-IDF v6.1 for the P4, and the devicetree of Zephyr for this board. **On the kit, the PHY answers at address 1 with ID 0243 0c54.** |
+| Ethernet (`ICLFORGE_EXAMPLE_ETH_*`) | IP101GR on RMII. SMI: MDC 31, MDIO 52. PHY: reset 51, address 1, and the 50 MHz reference clock comes in on 50. Data: TX_EN 49, TXD0 34, TXD1 35, CRS_DV 28, RXD0 29, RXD1 30. | `examples/ethernet/basic` of ESP-IDF v6.1 for the P4, and the devicetree of Zephyr for this board. **On the kit, the PHY answers at address 1 with ID 0243 0c54.** |
 
 The user guide is not clear about the driver IC of the screen, because it has a link to two datasheets (EK73217BCGA and EK79007AD). This image has the driver of the EK79007, and the kit shows a picture with it. **A v3.1 chip does not have Secure Download, and the image never sets it to on.**
 
