@@ -331,6 +331,10 @@ Before you upgrade: Hearth and its sinks need aiosendspin 14.0.0 or later, so up
 
 - **A Sendspin sink refuses a connection from a web page.** A WebSocket upgrade that carries an `Origin` header, which a browser always sends and a Sendspin server never does, is answered with 403, on the ESP32 sinks as well. Discovery also ignores a service that another host advertises at a loopback or unspecified address.
 
+### Known issues
+
+- **An ESP32-C6 sink that refuses a file from a URL can lose its Wi-Fi connection some minutes later.** This can occur when the board has too little memory for the file, because the connection to the file stays open. Restart the board to connect it again. The fault was found in later firmware; it was not tested in this version.
+
 ## [0.11.0-beta.1] - 2026-11-09
 
 Eleventh tagged release. TrueHD and MLP become a full programme: a lossless decoder and encoder, a TrueHD Atmos object layer that is written and read here (provisional until an outside decoder reads it), the main `forge` commands, the Forge window, and MAT playback to a receiver from Hearth and Crucible. AC-4 arrives complete: a decoder and encoder for channel-based, immersive and object streams, in `forge`, Hearth, the language bindings and the ESP32-P4 and S3, with content signing under the operator's own key. Annex C karaoke streams are reproduced by the decoder, shown with word-timed lyrics and scored against a singer's pitch in Hearth. Hearth grows into a Windows, macOS and Linux player with a Sendspin network and an Android sink app, and the ESP32 boards become Sendspin players that update their own firmware over the network, with the P4X panel drawing lyrics and the room. The project is now ICL Forge, with new names for every program and library.
