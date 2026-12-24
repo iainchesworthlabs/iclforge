@@ -393,7 +393,8 @@ The cost is 14 KB of image, and no internal RAM. An update over the network work
 
 - the inverse transform and the QMF analysis of each channel
 - the A-SPX elements
-- the A-CPL slots and the three decorrelators
+- the A-CPL modules (in mode 3 and for a channel pair, the slots and the decorrelators)
+- the gains of the immersive element after A-SPX
 - the downmix outputs
 - the QMF synthesis and the converter of each output.
 
