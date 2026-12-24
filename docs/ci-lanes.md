@@ -257,8 +257,8 @@ Each of these workflows also starts on a tag `v*`, to publish a release. `ci.yml
 Each `uses:` line has one commit, with its tag in a comment. `cmake/icl/SOURCE` has the same commit, and the static job fails if they are different. Dependabot does not change these lines. To use a new tag, run these commands:
 
 ```sh
-git clone --branch v0.1.48 https://github.com/iainchesworthlabs/icl-common-infra ../icl-common-infra
-python3 tools/ci/repin.py --infra ../icl-common-infra --version v0.1.48
+git clone --branch v0.1.49 https://github.com/iainchesworthlabs/icl-common-infra ../icl-common-infra
+python3 tools/ci/repin.py --infra ../icl-common-infra --version v0.1.49
 ```
 
 Do not edit `cmake/icl/` here. Change icl-common-infra, and then move to its new tag.

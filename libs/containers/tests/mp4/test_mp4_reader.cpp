@@ -2162,7 +2162,7 @@ TEST_CASE("MP4 fragmented reader across tfhd/trun flag combinations", "[mp4][rea
 // fragment of a moof counts its data offsets from the moof's start and each later one from the end
 // of the data of the one before it; and a run that states no data offset follows the run before it.
 // FFmpeg writes the first form with -movflags omit_tfhd_offset.
-TEST_CASE("MP4 fragments with no stated base offset are read from where §8.8.7 puts them",
+TEST_CASE("MP4 fragments with no stated base offset are read from the start of their moof",
           "[mp4][reader][fragment]") {
     constexpr std::uint32_t kAudio = 1;
     constexpr std::uint32_t kVideo = 2;
