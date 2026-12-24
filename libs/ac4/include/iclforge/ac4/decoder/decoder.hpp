@@ -169,6 +169,16 @@ class ICLFORGE_AC4_EXPORT Decoder {
     // shorter block, at the end of a stream; returns how many there were.
     std::size_t flush(BlockSink sink);
 
+    // At the end of a stream, what the decoder's delay still holds: a frame of output for a frame
+    // of silence the stream does not carry, in the last frame's presentation, layout and rate, its
+    // objects with the properties last in force. The first latency_samples() that call after call
+    // gives are the stream's last, which decode() has not handed over; what follows is silence.
+    // One call is enough at frame_rate_index 13, and a frame shorter than the delay takes more.
+    // Nothing where no frame has decoded since the decoder was made or reset. It needs no
+    // concealment policy. reset() comes before another stream; the same stream going on from here
+    // sounds as it does after a frame concealed by silence.
+    [[nodiscard]] std::optional<DecodedFrame> drain();
+
     // Why the last decode() failed, returned nothing or returned a concealed
     // frame, a string literal; empty after a decode() that decoded its frame.
     [[nodiscard]] std::string_view refusal_reason() const noexcept;

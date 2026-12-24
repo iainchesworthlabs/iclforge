@@ -98,9 +98,11 @@ struct StreamedTrack {
 struct StreamOptions {
     // How much of the file is held at once while the container is read.
     std::size_t window_bytes = 1U << 20;
+    // One audio track by its id, whatever `codecs` says (elementary_stream_from_bytes' `track`).
+    std::optional<std::uint64_t> track = std::nullopt;
 };
 
-// Finds the first track of a codec in `codecs` in `file`, as elementary_stream_from_bytes would take
+// Finds the first track of a codec in `codecs` in `file`, or the one `options` names, as elementary_stream_from_bytes would take
 // it from the same bytes, reading the file once from front to back in windows (an MP4 is read by
 // its sample table, wherever its moov lies). Memory is one window, the largest element the reader
 // holds and the runs of the track.

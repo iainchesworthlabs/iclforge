@@ -209,6 +209,7 @@ In `forge decode`, use `presentation=` (the position), `presentation-id=`, `lang
 - **`metadata()`** gives the metadata of the selected presentation. This is the loudness, the DRC modes and the one in use, the dialogue enhancement, and the downmix gains. The decoder keeps the values that come only in I-frames until the source changes.
 - **`parse()`** reads a frame and does not decode it. The `iclforge::ac4::FrameReport` has each substream, its type and its number of bits. If the decoder cannot read a substream to the end, it gives the error and the reason. The report also has the `oamd_common_data` and the `emdf_payloads` (the id and the bytes), which the decoder does not interpret.
 - **`latency_samples()`** gives the delay at the output rate. This is 1313 samples at `frame_rate_index` 13. At the others, the sample rate converter adds its own delay. `decode_by_block()` keeps a maximum of 255 samples more.
+- **`drain()`** gives the samples that the decoder still holds, at the end of a stream. To play items with no gap, discard `latency_samples()` samples at the start of each one, and call `drain()` at its end.
 
 `forge probe json=1` writes the same data ([Commands](../forge/cli/commands.md#ac-4)).
 
@@ -461,7 +462,7 @@ c++ -std=c++23 player.cpp $(pkg-config --cflags --libs iclforge-ac4)
 
 `ICLFORGE_BUILD_AC4` builds the library, and is on by default. In vcpkg and Conan, it is off by default. Use `vcpkg install iclforge[ac4]`, or `-o "iclforge/*:ac4=True"`.
 
-**Bindings.** The [C](c-api.md#ac-4), [Python](python-api.md#ac-4), [Rust](rust-api.md#ac-4) and [WebAssembly](../platforms/wasm.md#ac-4-module) bindings have the decoder and the encoder, also for objects.
+**Bindings.** The [C](c-api.md#ac-4), [Python](python-api.md#ac-4), [Rust](rust-api.md#ac-4) and [WebAssembly](../platforms/wasm.md#ac-4-module) bindings have the decoder and all the configuration of the encoder. That includes the objects, the substreams and the presentations.
 
 **Android.** The build of the Shield application compiles the library, but the application does not use it.
 

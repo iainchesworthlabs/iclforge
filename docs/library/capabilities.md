@@ -121,7 +121,7 @@ We compared it with the `-ac 2` output of FFmpeg.
 | A tag in the evolution frame | Available (`iclforge::truehd::signing`, and `sign-objects`, `verify-objects` and `gate-objects` in `forge`), with your own key. It is not the method of Dolby ([Object signing](../concepts/object-signing.md#sibling-truehd-evolution)). | A Python version that writes the same bytes |
 | The content signature of the specification | Not available | The specification does not confirm the layout ([Signing](signing.md#the-seam-for-other-codecs)) |
 | `mlpa` tracks with Common Encryption | Refused, with the code for the other codecs | No test |
-| Python, JavaScript (WebAssembly) and Rust | Probe, scan and decode. Only C++ and C have the encoder. | The tests of each binding |
+| Python, JavaScript (WebAssembly) and Rust | Probe, scan, decode and encode. Only C++ has the Atmos functions. | The tests of each binding |
 | Forge GUI | Plays, examines and encodes TrueHD. Plays and examines MLP. | The tests of the GUI |
 | Hearth | Plays TrueHD and MLP. Sends MAT to a receiver through ALSA and PipeWire, and access units to sinks. | One receiver, an Onkyo TX-RZ740, from a Raspberry Pi 4B |
 | Hearth for Android | Sends MAT to the receiver, and does not decode | One run, from a Shield Pro to an Onkyo TX-RZ740 |
@@ -160,7 +160,7 @@ In Python, use `ac3.verify.trace_to_csv` or `trace_to_json_lines`. For Parquet, 
 |---|---|
 | `iclforge::ac3::io::scan` | Finds the access units of a stream and describes it, for each programme. `iclforge::ac3::io::read_frame_header` does this for one syncframe. |
 | `iclforge::ac3::io::probe` | The description of the stream (`forge probe`), as a table or as JSON. |
-| `iclforge::ac3::io::strip_objects` | Removes the JOC and OAMD data without a decode. The audio of the bed stays the same, bit for bit. Use it for the 5.1 version of an Atmos stream (`forge strip-objects`). |
+| `iclforge::ac3::io::strip_objects` | Removes the JOC and OAMD data without a decode. The audio of the bed stays the same, bit for bit. It reads each E-AC-3 frame that the decoder can read, and also Blu-ray 7.1 streams with an AC-3 core. Use it for the 5.1 version of an Atmos stream (`forge strip-objects`). |
 | `iclforge::ac3::analysis` | Peak and RMS meters, and the energy vector of Gerzon on the ring of BS.775. |
 | `iclforge::ac3::meta::qc` | Loudness QC (`forge qc`). It decodes a stream and measures it with BS.1770-4 and EBU Tech 3342. Then it compares the result with the `dialnorm` and `compr` of the stream. It can also compare with a specification: EBU R 128 s2, ATSC A/85, Netflix or Apple Music Atmos. |
 
@@ -191,7 +191,7 @@ In Python, use `ac3.verify.trace_to_csv` or `trace_to_json_lines`. For Parquet, 
 | `iclforge::containers::matroska` | Writes and reads Matroska with one track. There is no codec ID for AC-4, or for an AC-3 core with E-AC-3 dependents, and the module refuses these. The reader refuses an encrypted track (`kEncryptedTrack`), and a track with compressed frames (`kCompressedTrack`). |
 | `iclforge::containers::mp4` | Writes and reads MP4. Refer to the list below. |
 | `iclforge::containers::mp4::fragment`, `hls.hpp`, `dash.hpp` | Fragmented MP4 (CMAF) with the manifests for HLS and DASH, with the correct codec strings and the Atmos data. A playlist can have an Atmos and a 5.1 version. AC-4 follows TS 103 190-2 Annex H. `forge fmp4` uses this. |
-| `iclforge::containers::mpegts` | Writes and reads an MPEG-2 transport stream with one programme, in the DVB or the ATSC profile. AC-4 is only in DVB. The reader gives the service data of the PMT, and refuses a scrambled stream (`kScrambled`). A multiplex with more services is [out of scope](https://github.com/iainchesworthlabs/iclforge/blob/main/ROADMAP.md#out-of-scope). |
+| `iclforge::containers::mpegts` | Writes and reads an MPEG-2 transport stream with one programme, in the DVB, the ATSC or the Blu-ray profile. The Blu-ray profile can write an `.m2ts` file, and an AC-3 core with TrueHD. AC-4 is only in DVB. The reader gives the service data of the PMT, and refuses a scrambled stream (`kScrambled`). A multiplex with more services is [out of scope](https://github.com/iainchesworthlabs/iclforge/blob/main/ROADMAP.md#out-of-scope). |
 | `iclforge::containers::iec61937` | Bursts for S/PDIF and HDMI. AC-3 is the same as FFmpeg, byte for byte. We compared E-AC-3 with FFmpeg and with the documentation of Microsoft. AC-4 is from IEC 61937-14, and no device that we have accepts it. |
 | `iclforge::containers`, TrueHD | MP4, Matroska, MPEG-TS and MAT, in the layouts of FFmpeg ([TrueHD in the containers](muxing-and-sinks.md#truehd-in-the-containers)). One receiver played MAT. No disc player read the files. |
 | `iclforge::containers::iamf` | Writes and reads IAMF v2.0.0. Refer to the list below. |

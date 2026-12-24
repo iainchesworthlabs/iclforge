@@ -45,7 +45,9 @@ FocusScope {
     Accessible.focusable: true
     Accessible.name: qsTr("Room")
     Accessible.description: keys.app
-        ? qsTr("%1 selected. Arrow keys move it, Page Up and Page Down change its height, Home recentres it, Enter places it, Delete returns it to the bed, plus and minus change its size.").arg(keys.app.name)
+        ? qsTr("%1 selected. Arrow keys move it, Page Up and Page Down change its height, and "
+               + "Home puts it in the centre. Enter places it, Delete returns it to the bed, and "
+               + "plus and minus change its size.").arg(keys.app.name)
         : qsTr("No application selected: choose one in the applications list.")
 
     implicitWidth: inner.implicitWidth

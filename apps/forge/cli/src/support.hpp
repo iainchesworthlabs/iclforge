@@ -118,9 +118,12 @@ struct DecodeLoss {
     std::size_t waiting =
         0;  // frames or units that waited for a sync point, after output had begun
     std::size_t concealed = 0;  // frames or units made in place of ones that failed (conceal=)
-    std::size_t dropped =
-        0;  // TrueHD: units a lenient decode could not read, or the reader skipped
-    [[nodiscard]] std::size_t total() const noexcept { return waiting + concealed + dropped; }
+    std::size_t dropped = 0;    // TrueHD: units a lenient decode could not read, or the reader
+                              // skipped; AC-4: what follows the point where the sync frames stop
+    std::size_t cut_off = 0;  // a last frame the file does not hold in full
+    [[nodiscard]] std::size_t total() const noexcept {
+        return waiting + concealed + dropped + cut_off;
+    }
 };
 
 // Everything a command accepts after its positional arguments, in any order.
@@ -188,6 +191,9 @@ struct Options {
         std::optional<std::array<double, 4>> downmix_gains;
     };
     TruehdEncode thdenc{};
+    // truehd-core= (an .m2ts output of ts, remux, truehd-encode and truehd-atmos): the AC-3 core of
+    // a Blu-ray TrueHD track, an AC-3 file's path or a bitrate in kbit/s to encode one at.
+    std::string thd_core;
     // 'truehd-atmos' only: truehd-bed= (the 7.1 bed as a WAV; empty: rendered from the objects) and
     // truehd-objects-lfe= (the first channel of the objects WAV is the LFE; the default).
     std::string thd_bed_path;
@@ -516,10 +522,13 @@ struct Options {
     bool hls_fallback_51 = false;
     // 'metadata' only: add a field the stream does not transmit instead of
     // refusing it. Off by default because it is not an in-place edit - the
-    // syncframes that gain a field get longer (E-AC-3 independent substreams
-    // only; see iclforge::ac3::io::insert_stream_metadata), and a stream that
-    // was a constant rate no longer is.
+    // syncframes that gain a field are re-packed, and E-AC-3 ones get longer
+    // (see iclforge::ac3::io::insert_stream_metadata), so a stream that was a
+    // constant rate no longer is.
     bool insert_missing = false;
+    // 'insert=next-rate': the same, and AC-3 frames go one bit rate up to make
+    // the room (iclforge::ac3::io::Ac3InsertSize).
+    bool insert_next_rate = false;
     // 'ts' only, both broadcast profiles: the identification values neither
     // registry's descriptor can read off the bitstream because they describe
     // how services in a multiplex RELATE, not what one elementary stream
@@ -1278,9 +1287,20 @@ std::vector<std::byte> read_all(std::string_view path);
 // refuse by name (refuse_truehd).
 //
 // HLS packed audio gives its frames, the ID3v2 tags set aside and said so on stderr.
+//
+// A bare or transport stream that starts in the middle of a frame, or ends in one, gives its whole
+// frames (iclforge::apps::keep_whole_frames), said so on stderr; `cut`, when given, receives what
+// was left out.
 [[nodiscard]] std::vector<std::byte> read_elementary_stream(std::string_view in_path,
                                                             bool reads_truehd = true,
-                                                            std::size_t* ac3_core_frames = nullptr);
+                                                            std::size_t* ac3_core_frames = nullptr,
+                                                            iclforge::apps::CutEnds* cut = nullptr);
+
+// The warning on stderr that a transport stream's programme map goes over to another codec, so that
+// what was read stops there (iclforge::containers::mpegts::ReadStream::codec_changed).
+void warn_codec_changed(std::string_view in_path, std::string_view codec);
+// The same for a map that goes over to other languages only (ReadStream::language_changed).
+void warn_language_changed(std::string_view in_path, std::string_view language);
 
 // The note on stderr that ID3v2 tags were set aside (read_elementary_stream, probe).
 void note_packed_audio(std::string_view in_path, const iclforge::apps::PackedAudio& packed);

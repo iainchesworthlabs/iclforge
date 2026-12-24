@@ -1,0 +1,1 @@
+**A damaged IAMF file can no longer make the reader ask for gigabytes of memory.** A file of a few kilobytes could state billions of samples in its sample table or in a movie fragment, and `read_isobmff()` made room for all of them. The samples of a track must now fit in the file.

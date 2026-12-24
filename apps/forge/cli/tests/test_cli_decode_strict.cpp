@@ -215,6 +215,32 @@ TEST_CASE("decode strict exits 2 when an AC-4 frame waits for an I-frame after t
     }
 }
 
+TEST_CASE("decode strict exits 2 when the last AC-4 frame is cut off",
+          "[forge-cli][decode-strict][ac4]") {
+    const fs::path dir = scratch_dir();
+    const fs::path log = dir / "strict_ac4_end.log";
+    const fs::path stream = dir / "strict_ac4_end.ac4";
+    const fs::path wav = dir / "strict_ac4_end.wav";
+    const std::vector<std::byte> bytes = read_bytes(ac4_tones());
+
+    write_bytes(stream, {bytes.begin(), bytes.end() - 20});
+    REQUIRE(run_cli("decode " + quoted(stream) + " " + quoted(wav), log) == 0);
+    CHECK(contains(read_text(log), "the sync frames stop at byte"));
+    CHECK(run_cli("decode " + quoted(stream) + " " + quoted(wav) + " strict", log) == kExitInput);
+    CHECK(contains(read_text(log), "(1 cut off at the end of the file)"));
+
+    // Padding after the last frame loses nothing; other bytes there may be frames.
+    std::vector<std::byte> longer = bytes;
+    longer.resize(bytes.size() + 64);
+    write_bytes(stream, longer);
+    CHECK(run_cli("decode " + quoted(stream) + " " + quoted(wav) + " strict", log) == 0);
+    std::ranges::fill(longer.begin() + static_cast<std::ptrdiff_t>(bytes.size()), longer.end(),
+                      std::byte{0x55});
+    write_bytes(stream, longer);
+    CHECK(run_cli("decode " + quoted(stream) + " " + quoted(wav) + " strict", log) == kExitInput);
+    CHECK(contains(read_text(log), "(1 unreadable or skipped)"));
+}
+
 TEST_CASE("decode strict exits 2 when an AC-3 or E-AC-3 frame was concealed",
           "[forge-cli][decode-strict][ac3]") {
     const fs::path dir = scratch_dir();

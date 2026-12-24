@@ -3933,7 +3933,28 @@ TEST_CASE("ts writes the profile it is asked for", "[cli][ts]") {
 
     CHECK(run_cli("ts \"" + source.string() + "\" \"" + (dir / "ts_bad.ts").string() + "\" pal",
                   log) != 0);
-    CHECK(read_log(log).find("dvb or atsc") != std::string::npos);
+    CHECK(read_log(log).find("dvb, atsc or bluray") != std::string::npos);
+
+    // Blu-ray: the profile alone in 188-byte packets, and an .m2ts name in 192-byte ones.
+    const auto bluray = ts_of("bluray", dir / "ts_bluray.ts");
+    CHECK(bluray.size() % 188 == 0);
+    CHECK(bluray != dvb);
+    const auto m2ts = ts_of("", dir / "ts_bluray.m2ts");
+    CHECK(m2ts.size() % 6144 == 0);
+    CHECK(m2ts == ts_of("bluray", dir / "ts_named.m2ts"));
+    CHECK(ts_of("dvb", dir / "ts_dvb.m2ts") == dvb);  // a profile that is named is kept
+    const auto back = dir / "ts_bluray_back.ac3";
+    for (const char* name : {"ts_bluray.ts", "ts_bluray.m2ts"}) {
+        CAPTURE(name);
+        REQUIRE(run_cli("demux \"" + (dir / name).string() + "\" \"" + back.string() + "\"", log) ==
+                0);
+        CHECK(read_all_bytes(back) == read_all_bytes(source));
+    }
+    // Its descriptors have no service association to put these in.
+    CHECK(run_cli("ts \"" + source.string() + "\" \"" + (dir / "ts_bad.m2ts").string() +
+                      "\" bluray mainid=1",
+                  log) != 0);
+    CHECK_FALSE(fs::exists(dir / "ts_bad.m2ts"));
 }
 
 TEST_CASE("mainid= and asvc= are range-checked", "[cli][ts]") {

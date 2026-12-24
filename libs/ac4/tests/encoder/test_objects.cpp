@@ -471,6 +471,49 @@ TEST_CASE("an object's metadata updates come out where their input samples do",
     }
 }
 
+TEST_CASE("an object that goes inactive comes back with its gain and priority",
+          "[ac4][encoder][objects]") {
+    // An inactive block leaves the object at Table 98's default, -infinity dB at priority 0, so
+    // the block that brings it back has to send its basic information again, changed or not.
+    for (const iclforge::ac4::ObjectCoding coding :
+         {iclforge::ac4::ObjectCoding::kAjoc, iclforge::ac4::ObjectCoding::kDirect}) {
+        CAPTURE(coding == iclforge::ac4::ObjectCoding::kAjoc);
+        Case c{.name = "reactivated", .objects = {}, .kbps = 128};
+        c.objects.objects = {dynamic_at(0.25)};
+        c.objects.objects[0].properties.gain_db = -6.0;
+        c.objects.objects[0].properties.priority = 10.0 / 31.0;
+        c.objects.coding = coding;
+        std::vector<iclforge::ac4::ObjectMetadataUpdate> updates;
+        for (const bool active : {false, true}) {
+            iclforge::ac4::ObjectMetadataUpdate u;
+            u.sample = active ? 9000 : 5000;
+            u.properties = c.objects.objects[0].properties;
+            u.properties.active = active;
+            updates.push_back(u);
+        }
+        iclforge::ac4::EncoderConfig config = config_of(c);
+        const Encoded encoded = encode(config, input_of(c, kSamples), updates);
+        check_frames_read_back(encoded);
+        const DecodedObjects full = decode(encoded, iclforge::ac4::DecodingMode::kFull);
+        const std::int64_t lag = encoded.delay + encoded.decoder_delay;
+        bool went = false;
+        bool returned = false;
+        for (const DecodedObjects::Update& d : full.updates) {
+            CAPTURE(d.sample - lag);
+            const bool off = d.sample > 5000 + lag - 32 && d.sample <= 9000 + lag - 32;
+            CHECK(d.properties.active == !off);
+            went = went || off;
+            if (!off) {
+                CHECK(d.properties.gain_db == -6.0);
+                CHECK(std::abs(d.properties.priority - 10.0 / 31.0) < 1e-12);
+                returned = returned || d.sample > 9000 + lag - 32;
+            }
+        }
+        CHECK(went);
+        CHECK(returned);
+    }
+}
+
 TEST_CASE("the object encoder's streams are the same from the same input",
           "[ac4][encoder][objects]") {
     for (const Case& c : {computed(), static_bed(), beds_and_decorrelation(), direct()}) {

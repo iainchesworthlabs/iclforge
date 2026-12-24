@@ -115,7 +115,7 @@ A decoder that cannot allocate memory calls `abort()`, which starts the board ag
 
 **An allocation that fails** prints `heap: <function> could not allocate N bytes (caps 0x...); internal free X, largest Y` before the abort. `tools/checks/check_esp_console.py` refuses a console record with this line.
 
-CI runs the S3 under QEMU. The set of streams and the Sendspin configuration must keep 20,480 bytes of internal RAM free, and the decode lane configuration must keep 12,288 ([ESP32-S3](esp32-s3.md#hearth-sink)).
+CI runs the S3 under QEMU. The set of streams and the Sendspin configuration must keep 20,480 bytes of internal RAM free, and the decode lane configuration must keep 204,800 ([ESP32-S3](esp32-s3.md#hearth-sink)).
 
 ## ESP32-S3 (N16R8)
 

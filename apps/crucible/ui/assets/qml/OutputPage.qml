@@ -46,7 +46,11 @@ Flickable {
         }
         Text {
             Layout.fillWidth: true
-            text: qsTr("Every application plays into the system default output. With the silent \"%1\" device as that default, nothing is heard from it; this app taps each application there, places it in the room, encodes the scene, and sends the result to the endpoint the pin and the hardware choose. That endpoint is the only thing you hear.").arg(CrucibleController.nullSinkName)
+            text: qsTr("Every application plays into the system default output. When that "
+                       + "default is the silent \"%1\" device, you hear nothing from it. This app "
+                       + "takes each application from there, places it in the room and encodes the "
+                       + "scene. It sends the result to the endpoint that the pin and the hardware "
+                       + "choose. That endpoint is the only thing you hear.").arg(CrucibleController.nullSinkName)
             color: Theme.textMuted
             font.pixelSize: Theme.fontSmall
             wrapMode: Text.WordWrap
@@ -163,7 +167,12 @@ Flickable {
         }
         Text {
             Layout.fillWidth: true
-            text: qsTr("What the probe found on each render endpoint. \"Hear it here\" chooses one: it gets the best mode it can carry, the pin when it can, and \"Automatic\" hands the choice back (the best endpoint for the best mode, a receiver first). \"Send applications here\" is the other stage, the system default: on a real device you would hear every application directly, so the silent device is the one to send them to.")
+            text: qsTr("What the probe found on each render endpoint. \"Hear it here\" chooses "
+                       + "one. It gets the pinned mode if it can carry it, or its best mode. "
+                       + "\"Automatic\" chooses the best endpoint for the best mode, a receiver "
+                       + "first. \"Send applications here\" sets the system default. Use the "
+                       + "silent device for that, because on a real device you hear every "
+                       + "application directly.")
             color: Theme.textMuted
             font.pixelSize: Theme.fontSmall
             wrapMode: Text.WordWrap
@@ -326,7 +335,10 @@ Flickable {
                             textFormat: Text.StyledText
                             text: CrucibleController.defaultIsNullSink
                                 ? qsTr("Applications play to <b>%1</b>, the system default output and the silent device: nothing is heard from it, and this app taps each application there.").arg(CrucibleController.defaultOutputName)
-                                : qsTr("Applications play to <b>%1</b>, the system default output, which is a real device: you hear each application directly as well as through this app, and a receiver on it cannot be opened exclusively while they do.").arg(CrucibleController.defaultOutputName.length ? CrucibleController.defaultOutputName : qsTr("nothing"))
+                                : qsTr("Applications play to <b>%1</b>, the system default "
+                                       + "output, which is a real device. You hear each "
+                                       + "application directly and also through this app. This app "
+                                       + "then cannot open a receiver on that device exclusively.").arg(CrucibleController.defaultOutputName.length ? CrucibleController.defaultOutputName : qsTr("nothing"))
                             color: Theme.text
                             font.pixelSize: Theme.fontBody
                             wrapMode: Text.WordWrap

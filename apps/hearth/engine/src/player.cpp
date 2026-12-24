@@ -234,10 +234,25 @@ std::optional<audio::BitstreamFormat> Player::sent_stream(const Session& session
             session.ac4_presentation(presentation_choice(settings_));
         return chosen == session.ac4_presentation({}) ? session.facts().stream : std::nullopt;
     }
-    return session.first_programme() ? session.facts().stream : std::nullopt;
+    // A receiver plays the programme alone, so one with a service mixed in is decoded here.
+    return session.first_programme() && !session.associated() ? session.facts().stream
+                                                              : std::nullopt;
 }
 
-std::expected<Session, std::string> Player::open_session(const std::string& path) const {
+std::expected<Session, std::string> Player::open_session(const QueueItem& item) const {
+    auto opened = open_track(item);
+    if (opened) {
+        opened->choose_associated(settings_.associated_service);
+    }
+    return opened;
+}
+
+std::expected<Session, std::string> Player::open_track(const QueueItem& item) const {
+    const std::string& path = item.path;
+    if (item.track) {
+        return Session::open(path, loader_, settings_.programme, presentation_choice(settings_),
+                             TrackPreference::kBest, item.track);
+    }
     const TrackPreference wanted = settings_.track;
     auto best = Session::open(path, loader_, settings_.programme, presentation_choice(settings_),
                               wanted == TrackPreference::kCompressed ? TrackPreference::kCompressed
@@ -250,6 +265,7 @@ std::expected<Session, std::string> Player::open_session(const std::string& path
     auto compressed = Session::open(path, loader_, settings_.programme,
                                     presentation_choice(settings_), TrackPreference::kCompressed);
     if (compressed && !compressed->truehd()) {
+        compressed->choose_associated(settings_.associated_service);
         const OutputMode mode = decide(*compressed).mode;
         if (mode == OutputMode::kBitstream || mode == OutputMode::kBitstreamAsAc3) {
             return compressed;
@@ -281,10 +297,18 @@ OutputChoice Player::decide(const Session& session) const {
         facts.stream = std::nullopt;
     }
     OutputChoice choice = choose_(facts, held_output());
+    if (choice.presentation) {
+        // Asked again with the speakers the decode is rendered to, which the chooser is not told.
+        choice.presentation =
+            truehd_fallback_presentation(choice.endpoint_channels, layout_.slots());
+    }
     if (other_programme && choice.mode == OutputMode::kLocalPcm) {
         choice.reason += session.ac4()
                              ? std::string{" A presentation is chosen that a sink would not choose "
                                            "itself."}
+                         : session.associated()
+                             ? std::string{" The associated service chosen is mixed in here; a "
+                                           "receiver would play the programme without it."}
                              : fmt::format(" Programme {} is chosen, and a receiver plays only a "
                                            "stream's first.",
                                            session.programme());
@@ -823,6 +847,28 @@ void Player::set_decoder_settings(const DecoderSettings& settings) {
             }
         }
     }
+    // An associated service chosen, or given up, for an item that carries it: the mix is made here,
+    // so what a receiver or a group's sinks were being sent changes, and the output may too. The
+    // next item was read with the old choice.
+    if (previous.associated_service != settings.associated_service) {
+        const auto playing = [this](std::optional<Session>& session) {
+            if (session) {
+                session->choose_associated(settings_.associated_service);
+            }
+        };
+        playing(prepared_);
+        prepared_choice_.reset();
+        if (session_) {
+            const bool mixed = session_->associated().has_value();
+            playing(session_);
+            if (choose_ && mixed != session_->associated().has_value()) {
+                const std::string moved = refollow();
+                if (!moved.empty()) {
+                    note(moved);
+                }
+            }
+        }
+    }
     if (!session_ || !decoder_) {
         // Nothing is being decoded: the next item to start builds its decoder
         // with these.
@@ -834,7 +880,7 @@ void Player::set_decoder_settings(const DecoderSettings& settings) {
         // reach.
         return;
     }
-    if (!transcoder_ && decoder_->apply(settings_)) {
+    if (!transcoder_ && decoder_->apply(decoding_settings())) {
         // AC-4's decoder takes them from its next frame, keeping what it has
         // read. A group whose sinks decode the bitstream themselves starts
         // again where the listener now wants a presentation they would not
@@ -858,17 +904,31 @@ void Player::set_decoder_settings(const DecoderSettings& settings) {
     build_decoder(decoder_rate_, transcoder_.has_value());
 }
 
+DecoderSettings Player::decoding_settings() const {
+    DecoderSettings settings = settings_;
+    if (!settings.truehd.presentation) {
+        settings.truehd.presentation = choice_.presentation;
+    }
+    if (!session_ || !session_->associated()) {
+        // Nothing to mix: the item plays as with no service asked for, its objects included.
+        settings.associated_service.reset();
+        settings.associated_service_db = 0.0;
+    }
+    return settings;
+}
+
 void Player::build_decoder(std::uint32_t rate, bool transcode) {
     if (transcode) {
         decoder_.emplace(transcode_layout(), rate, transcode_settings(settings_),
                          Substreams::kIndependent);
     } else {
-        decoder_.emplace(layout_, rate, settings_);
+        decoder_.emplace(layout_, rate, decoding_settings());
         // Not for a transcode: its output goes to Ac3Transcoder, not to
         // speakers, so the crossover, the trim/delay and the identify tone a
         // room's setup asks for do not apply to it - see take_block()'s own
         // guard.
         decoder_->set_crossover_hz(crossover_hz_);
+        decoder_->keep_ac4_delay(keep_ac4_delay_);
         reconfigure_trim_delay(rate);
         reconfigure_identify(rate);
     }
@@ -1079,7 +1139,7 @@ bool Player::decoder_fits(std::uint32_t rate, bool transcode) const {
     return transcode ? decoder_->substreams() == Substreams::kIndependent &&
                            decoder_->settings() == transcode_settings(settings_)
                      : decoder_->substreams() == Substreams::kAll &&
-                           decoder_->settings() == settings_;
+                           decoder_->settings() == decoding_settings();
 }
 
 void Player::after_edit() {
@@ -1171,6 +1231,28 @@ void Player::clear() {
     if (had_items && transport_.state() != TransportState::kStopped) {
         perform(transport_.current_item_removed(), nullptr);
     }
+}
+
+bool Player::set_track(std::size_t index, std::optional<std::uint64_t> track) {
+    if (!queue_.set_track(index, track)) {
+        return false;
+    }
+    if (prepared_index_ == index) {
+        drop_prepared();
+    }
+    if (failed_next_ == index) {
+        // It failed as the track it was; the new one is tried when its turn comes.
+        failed_next_ = Queue::kNone;
+        failed_next_why_.clear();
+    }
+    if (index == queue_.current_index() && session_) {
+        reopen_for_track_ = true;
+        const std::string moved = refollow();
+        if (!moved.empty()) {
+            note(moved);
+        }
+    }
+    return true;
 }
 
 TransportOutcome Player::play_item(std::size_t index) {
@@ -1275,21 +1357,11 @@ struct LyricItem {
     std::string album{};
 };
 
-[[nodiscard]] LyricItem lyric_item(const std::string& path, std::chrono::milliseconds duration) {
-    const std::optional<std::filesystem::path> file = lyrics::find_lyrics_file(path);
-    if (!file) {
-        return {};
-    }
-    const std::optional<std::int64_t> length =
-        duration.count() > 0 ? std::optional<std::int64_t>{duration.count()} : std::nullopt;
-    const auto read = lyrics::read_lyrics(*file, length);
-    if (!read) {
-        return {};
-    }
-    return LyricItem{.document = lyrics::write_lrc(*read),
-                     .title = read->title,
-                     .artist = read->artist,
-                     .album = read->album};
+[[nodiscard]] LyricItem lyric_item(const lyrics::Lyrics& read) {
+    return LyricItem{.document = lyrics::write_lrc(read),
+                     .title = read.title,
+                     .artist = read.artist,
+                     .album = read.album};
 }
 
 }  // namespace
@@ -1306,25 +1378,46 @@ void Player::follow_lyrics() {
         lyrics_queue_item_ = at.item;
         lyrics_opens_ = opens_;
         ++lyrics_serial_;
-        const QueueItem& item = queue_.items()[at.item];
-        const LyricItem lyric = lyric_item(item.path, at.duration);
-        group_->set_lyrics(lyrics_serial_, lyric.document);
-        // What is playing, for the members that show it (D7). The file's own name is what the engine
-        // shows for the item; a lyrics file that names the song, its artist or its album says it
-        // better, and nothing else is known, so nothing else is sent.
-        NowPlaying now;
-        now.title = lyric.title.empty() ? item.title : lyric.title;
-        if (!lyric.artist.empty()) {
-            now.artist = lyric.artist;
+        const std::string& path = queue_.items()[at.item].path;
+        const std::optional<std::int64_t> length =
+            at.duration.count() > 0 ? std::optional<std::int64_t>{at.duration.count()} : std::nullopt;
+        LyricItem lyric;
+        embedded_lyrics_.cancel();
+        if (const auto file = lyrics::find_lyrics_file(path)) {
+            if (const auto read = lyrics::read_lyrics(*file, length)) {
+                lyric = lyric_item(*read);
+            }
+        } else {
+            // They may be inside the file, which is read away from here: the sound does not wait.
+            embedded_lyrics_.start(path, length);
         }
-        if (!lyric.album.empty()) {
-            now.album = lyric.album;
-        }
-        now.duration_ms = at.duration.count();
-        group_->set_now_playing(lyrics_serial_, now);
+        send_lyrics(at, lyric.document, lyric.title, lyric.artist, lyric.album);
+    } else if (const auto inside = embedded_lyrics_.take(); inside && *inside) {
+        ++lyrics_serial_;  // A number is new with every document (NetworkGroup::set_lyrics()).
+        const LyricItem lyric = lyric_item(**inside);
+        send_lyrics(at, lyric.document, lyric.title, lyric.artist, lyric.album);
     }
     group_->follow_lyrics(lyrics_serial_, at.heard.count());
     group_->follow_now_playing(lyrics_serial_, at.heard.count());
+}
+
+void Player::send_lyrics(const PlayPosition& at, const std::string& document,
+                         const std::string& title, const std::string& artist,
+                         const std::string& album) {
+    group_->set_lyrics(lyrics_serial_, document);
+    // What is playing, for the members that show it (D7). The file's own name is what the engine
+    // shows for the item; lyrics that name the song, its artist or its album say it better, and
+    // nothing else is known, so nothing else is sent.
+    NowPlaying now;
+    now.title = title.empty() ? queue_.items()[at.item].title : title;
+    if (!artist.empty()) {
+        now.artist = artist;
+    }
+    if (!album.empty()) {
+        now.album = album;
+    }
+    now.duration_ms = at.duration.count();
+    group_->set_now_playing(lyrics_serial_, now);
 }
 
 TransportOutcome Player::play() {
@@ -1504,7 +1597,7 @@ std::string Player::refollow() {
     // one group the user has switched to from another already open.
     // And for a group, the bitstream: whether a presentation the listener has
     // chosen since still reaches the sinks that decode for themselves.
-    if (choice.mode == mode_ && choice.endpoint_id == choice_.endpoint_id &&
+    if (!reopen_for_track_ && choice.mode == mode_ && choice.endpoint_id == choice_.endpoint_id &&
         choice.group_name == choice_.group_name &&
         (mode_ != OutputMode::kNetworkGroup ||
          sent_stream(*session_) == transport_.open_format().stream)) {
@@ -1513,7 +1606,10 @@ std::string Player::refollow() {
         return {};
     }
     const bool paused = transport_.state() == TransportState::kPaused;
-    note(fmt::format("output changed: {}", choice.reason));
+    const bool for_track = reopen_for_track_;
+    if (!for_track) {
+        note(fmt::format("output changed: {}", choice.reason));
+    }
     close_output();
     session_.reset();
     seek_on_start_ = SeekOnStart{.item = item, .to = at.heard};
@@ -1526,17 +1622,20 @@ std::string Player::refollow() {
         if (paused && transport_.state() == TransportState::kPlaying) {
             perform(transport_.pause(), nullptr);
         }
-        return fmt::format("The output changed, and the item could not follow: {}", why);
+        return fmt::format("{}, and the item could not follow: {}",
+                           for_track ? "The track changed" : "The output changed", why);
     }
     if (paused && !pause_output()) {
         note("the output would not pause");
     }
-    return fmt::format("The output changed: {}", choice_.reason);
+    return for_track ? fmt::format("The track changed. {}", choice_.reason)
+                     : fmt::format("The output changed: {}", choice_.reason);
 }
 
 bool Player::start_session(std::size_t item) {
     // Whatever plays next has no tail to wait for yet.
     tail_waiting_ = false;
+    reopen_for_track_ = false;
     if (item >= queue_.size()) {
         drop_prepared();
         last_error_ = "That item is no longer in the queue.";
@@ -1544,16 +1643,17 @@ bool Player::start_session(std::size_t item) {
     }
     // The prepared session is only this item's if the queue has not been
     // edited under it since: an index names a place in the list, and the
-    // path is what says the same file is still there.
+    // path and the track are what say the same audio is still there.
     const bool prepared_here = prepared_ && prepared_index_ == item &&
-                               prepared_path_ == queue_.items()[item].path;
+                               prepared_path_ == queue_.items()[item].path &&
+                               prepared_track_ == queue_.items()[item].track;
     if (prepared_here) {
         session_ = std::move(prepared_);
         drop_prepared();
         return true;
     }
     drop_prepared();
-    auto opened = open_session(queue_.items()[item].path);
+    auto opened = open_session(queue_.items()[item]);
     if (!opened) {
         last_error_ = std::move(opened.error());
         return false;
@@ -1660,10 +1760,15 @@ Player::OpenFailure Player::open_chosen(std::size_t item, PumpReport* report) {
 
     const bool transcode = choice_.mode == OutputMode::kBitstreamAsAc3;
     const bool bitstream = choice_.mode == OutputMode::kBitstream || transcode;
+    // A group's sinks that decode an AC-4 bitstream themselves leave their decoder's delay in, so
+    // the PCM beside it keeps it too.
+    keep_ac4_delay_ = choice_.mode == OutputMode::kNetworkGroup && session_->ac4() &&
+                      sent_stream(*session_).has_value();
     if (!decoder_fits(rate, transcode)) {
         build_decoder(rate, transcode);
     } else {
         decoder_->reset();
+        decoder_->keep_ac4_delay(keep_ac4_delay_);
     }
     // What the link carries: the item's own stream, or the transcode's AC-3.
     const std::optional<audio::BitstreamFormat> link =
@@ -2167,17 +2272,19 @@ std::size_t Player::prepare_next(PumpReport& report) {
         if (next == Queue::kNone) {
             return Queue::kNone;
         }
-        const std::string path = queue_.items()[next].path;
-        if (prepared_ && prepared_index_ == next && prepared_path_ == path) {
+        const QueueItem& entry = queue_.items()[next];
+        if (prepared_ && prepared_index_ == next && prepared_path_ == entry.path &&
+            prepared_track_ == entry.track) {
             return Queue::kNone;
         }
         drop_prepared();
-        auto opened = open_session(path);
+        auto opened = open_session(entry);
         if (opened) {
             queue_.set_facts(next, opened->facts());
             prepared_ = std::move(*opened);
             prepared_index_ = next;
-            prepared_path_ = path;
+            prepared_path_ = entry.path;
+            prepared_track_ = entry.track;
             return Queue::kNone;
         }
         std::string why = std::move(opened.error());
@@ -2324,11 +2431,13 @@ void Player::item_ended(PumpReport& report, bool heard) {
                 item_ended(report, heard);
                 return;
             }
-            if (!decoder_fits(rate, transcode)) {
-                build_decoder(rate, transcode);
-            }
+            // Before the decoder is asked whether it fits: the choice carries the TrueHD
+            // presentation it is built with (decoding_settings()).
             if (next_choice) {
                 choice_ = *next_choice;
+            }
+            if (!decoder_fits(rate, transcode)) {
+                build_decoder(rate, transcode);
             }
             if (mode_ == OutputMode::kBitstream) {
                 session_->play_whole_units();

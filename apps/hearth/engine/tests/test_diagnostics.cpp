@@ -349,7 +349,7 @@ TEST_CASE("diagnostics: decoder settings and items read as the pages name them",
           "fast inverse transform, AC-4: the stream's presentation, dialogue to -31 dBFS, "
           "the DRC mode for the output level, dialogue enhancement 0 dB, dialogue +0.0 dB, "
           "no audio description, the stereo fold's downmix, the source's own immersive layout, "
-          "full decoding, TrueHD: the best presentation, strict checks, no dialogue "
+          "full decoding, TrueHD: the presentation the output takes, strict checks, no dialogue "
           "normalisation or range compression");
     DecoderSettings truehd;
     truehd.truehd.presentation = iclforge::truehd::Presentation::k6ch;
@@ -390,7 +390,7 @@ TEST_CASE("diagnostics: decoder settings and items read as the pages name them",
           "reference inverse transform, AC-4: presentation_id 7, dialogue to -20 dBFS, "
           "portable headphones DRC, dialogue enhancement 6 dB, dialogue -3.0 dB, "
           "audio description at -9.5 dB, the stream's preferred downmix, "
-          "the source's own immersive layout, full decoding, TrueHD: the best presentation, "
+          "the source's own immersive layout, full decoding, TrueHD: the presentation the output takes, "
           "strict checks, no dialogue normalisation or range compression");
     DecoderSettings rf;
     rf.mode = iclforge::ac3::OperatingMode::kRf;
@@ -409,8 +409,8 @@ TEST_CASE("diagnostics: decoder settings and items read as the pages name them",
           "objects reconstructed in the QMF domain, concealment: mute, "
           "fast inverse transform, AC-4: a presentation in fr, the coded level, no compression, "
           "dialogue enhancement 0 dB, dialogue +0.0 dB, no audio description, the stereo fold's "
-          "downmix, the source's own immersive layout, full decoding, TrueHD: the best "
-          "presentation, strict checks, no dialogue normalisation or range compression");
+          "downmix, the source's own immersive layout, full decoding, TrueHD: the "
+          "presentation the output takes, strict checks, no dialogue normalisation or range compression");
 
     CHECK(iclforge::hearth::describe_item(0, "First") == "item 1 \"First\"");
     CHECK(iclforge::hearth::describe_item(iclforge::hearth::Queue::kNone, "Gone") ==

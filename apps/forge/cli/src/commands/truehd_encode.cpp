@@ -71,6 +71,7 @@ EncodeOutput output_kind(std::string_view out_path) {
             case wrap::Container::kMp4:
                 return EncodeOutput::kMp4;
             case wrap::Container::kTransport:
+            case wrap::Container::kM2ts:
                 return EncodeOutput::kTransport;
         }
     }
@@ -148,16 +149,35 @@ bool write_raw_stream(std::string_view out_path, std::span<const std::byte> byte
 int run_truehd_encode(std::string_view in_path, std::string_view out_path, const Options& meta) {
     // The metadata, layout and multi-source options of the other encoders are not applied here:
     // refused by name, so that a second source or a dialnorm is not dropped from a run that exits 0.
-    if (const int refused = check_options_applied(
-            meta,
-            {"truehd-downmix=", "truehd-downmix-gains=", "truehd-restart=", "truehd-peak-rate=",
-             "truehd-rate-check=", "truehd-rate-mode=", "truehd-bitrate=",
-             "truehd-major-sync=", "truehd-fir-order=", "truehd-matrix=", "truehd-stereo-mode=",
-             "truehd-dialnorm-2ch=", "truehd-dialnorm-6ch=", "truehd-dialnorm-8ch=",
-             "truehd-mix-level-2ch=", "truehd-mix-level-6ch=", "truehd-mix-level-8ch=",
-             "truehd-source-format-6ch=", "truehd-source-format-8ch=", "truehd-control-2ch=",
-             "truehd-control-6ch=", "truehd-control-8ch=", "truehd-heavy-drc-start-up-gain=",
-             "truehd-drc-start-up-gain=", "verify", "src=", "map=", "offset="});
+    if (const int refused = check_options_applied(meta, {"truehd-downmix=",
+                                                         "truehd-downmix-gains=",
+                                                         "truehd-restart=",
+                                                         "truehd-peak-rate=",
+                                                         "truehd-rate-check=",
+                                                         "truehd-rate-mode=",
+                                                         "truehd-bitrate=",
+                                                         "truehd-major-sync=",
+                                                         "truehd-fir-order=",
+                                                         "truehd-matrix=",
+                                                         "truehd-stereo-mode=",
+                                                         "truehd-dialnorm-2ch=",
+                                                         "truehd-dialnorm-6ch=",
+                                                         "truehd-dialnorm-8ch=",
+                                                         "truehd-mix-level-2ch=",
+                                                         "truehd-mix-level-6ch=",
+                                                         "truehd-mix-level-8ch=",
+                                                         "truehd-source-format-6ch=",
+                                                         "truehd-source-format-8ch=",
+                                                         "truehd-control-2ch=",
+                                                         "truehd-control-6ch=",
+                                                         "truehd-control-8ch=",
+                                                         "truehd-heavy-drc-start-up-gain=",
+                                                         "truehd-drc-start-up-gain=",
+                                                         "truehd-core=",
+                                                         "verify",
+                                                         "src=",
+                                                         "map=",
+                                                         "offset="});
         refused != kExitOk) {
         return refused;
     }
@@ -167,10 +187,13 @@ int run_truehd_encode(std::string_view in_path, std::string_view out_path, const
         fmt::println(
             stderr,
             "error: truehd-encode writes a bare .thd, or Matroska (.mkv), MP4 (.mp4) or a "
-            "Blu-ray transport stream (.ts) - not '{}'{}",
+            "Blu-ray transport stream (.ts, .m2ts) - not '{}'{}",
             lower_extension(out_path),
             lower_extension(out_path) == ".mlp" ? " (the encoder writes TrueHD, not MLP)" : "");
         return kExitUsage;
+    }
+    if (const int refused = check_core_output(meta, out_path); refused != kExitOk) {
+        return refused;
     }
 
     // src= and offset= are about where each channel of each source goes, and a channel nobody
@@ -358,7 +381,7 @@ int run_truehd_encode(std::string_view in_path, std::string_view out_path, const
     if (kind == EncodeOutput::kMp4) {
         return run_mp4_truehd(stream, in_path, out_path);
     }
-    return run_ts_truehd(stream, in_path, out_path, "");
+    return run_ts_truehd(stream, in_path, out_path, "", meta);
 }
 
 }  // namespace forge_cli::commands

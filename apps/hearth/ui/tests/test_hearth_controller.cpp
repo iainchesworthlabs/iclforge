@@ -486,6 +486,8 @@ TEST_CASE("decoder settings: every control round-trips through the map", "[heart
     settings.mix_lfe = true;
     settings.dual_mono = iclforge::hearth::DualMonoChoice::kSecond;
     settings.objects = iclforge::ac3::render::ObjectsPolicy::kAlways;
+    settings.associated_service = 2;
+    settings.associated_service_db = -4.0;
     settings.joc_domain = iclforge::objects::oba::joc::Domain::kMdctBand;
     settings.concealment = iclforge::ac3::ConcealmentPolicy::kMute;
     settings.fast_inverse_transform = false;
@@ -502,9 +504,17 @@ TEST_CASE("decoder settings: every control round-trips through the map", "[heart
     CHECK(map.value(QStringLiteral("mixLfe")).toBool());
     CHECK(map.value(QStringLiteral("dualMono")).toString().toStdString() == "second");
     CHECK(map.value(QStringLiteral("objects")).toString().toStdString() == "always");
+    CHECK(map.value(QStringLiteral("associatedService")).toInt() == 2);
+    CHECK(map.value(QStringLiteral("associatedServiceDb")).toDouble() == Catch::Approx(-4.0));
     CHECK(map.value(QStringLiteral("jocDomain")).toString().toStdString() == "mdct");
     CHECK(map.value(QStringLiteral("concealment")).toString().toStdString() == "mute");
     CHECK_FALSE(map.value(QStringLiteral("fastInverseTransform")).toBool());
+
+    // No service is -1, and a map that says so clears one.
+    const QVariantMap none = iclforge::hearth::ui::decoder_settings_to_map(DecoderSettings{});
+    CHECK(none.value(QStringLiteral("associatedService")).toInt() == -1);
+    CHECK_FALSE(iclforge::hearth::ui::decoder_settings_from_map(none, settings)
+                    .associated_service.has_value());
 
     const DecoderSettings round_tripped = iclforge::hearth::ui::decoder_settings_from_map(map, DecoderSettings{});
     CHECK(round_tripped == settings);
@@ -568,6 +578,7 @@ TEST_CASE("decoder settings: AC-4's own controls round-trip through the map",
     settings.ac4.output_level_dbfs = -17.0;
     settings.ac4.drc = iclforge::ac4::DrcMode::kPortableSpeakers;
     settings.ac4.preferred_downmix = true;
+    settings.ac4.pro_logic_ii = true;
 
     const QVariantMap map = iclforge::hearth::ui::decoder_settings_to_map(settings);
     CHECK(map.value(QStringLiteral("ac4PresentationId")).toInt() == 7);
@@ -581,6 +592,7 @@ TEST_CASE("decoder settings: AC-4's own controls round-trip through the map",
     CHECK(map.value(QStringLiteral("ac4OutputLevelDbfs")).toDouble() == Catch::Approx(-17.0));
     CHECK(map.value(QStringLiteral("ac4Drc")).toString().toStdString() == "portableSpeakers");
     CHECK(map.value(QStringLiteral("ac4PreferredDownmix")).toBool());
+    CHECK(map.value(QStringLiteral("ac4ProLogicII")).toBool());
 
     const DecoderSettings round_tripped =
         iclforge::hearth::ui::decoder_settings_from_map(map, DecoderSettings{});
@@ -1516,13 +1528,16 @@ TEST_CASE("decoder settings: the TrueHD presentation and strictness round-trip, 
           "[hearth][hearth-controller][truehd]") {
     DecoderSettings settings;
     CHECK(iclforge::hearth::ui::decoder_settings_to_map(settings)
-              .value(QStringLiteral("truehdPresentation")).toString().toStdString() == "best");
+              .value(QStringLiteral("truehdPresentation")).toString().toStdString() == "automatic");
     CHECK_FALSE(iclforge::hearth::ui::decoder_settings_to_map(settings)
                     .value(QStringLiteral("truehdLenient")).toBool());
 
-    for (const auto presentation :
-         {iclforge::truehd::Presentation::k2ch, iclforge::truehd::Presentation::k6ch,
-          iclforge::truehd::Presentation::k8ch}) {
+    for (const std::optional<iclforge::truehd::Presentation> presentation :
+         {std::optional{iclforge::truehd::Presentation::kBest},
+          std::optional{iclforge::truehd::Presentation::k2ch},
+          std::optional{iclforge::truehd::Presentation::k6ch},
+          std::optional{iclforge::truehd::Presentation::k8ch},
+          std::optional<iclforge::truehd::Presentation>{}}) {
         settings.truehd.presentation = presentation;
         settings.truehd.lenient = true;
         const QVariantMap map = iclforge::hearth::ui::decoder_settings_to_map(settings);

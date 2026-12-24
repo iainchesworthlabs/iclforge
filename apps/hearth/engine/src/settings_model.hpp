@@ -138,7 +138,7 @@ void save_settings(const EngineSettings& settings, SettingsStore& store);
 
 // The queue kept for the next start.
 struct SavedQueue {
-    // Each item's path and title. What a probe found is not kept: the next
+    // Each item's path, title and chosen audio track. What a probe found is not kept: the next
     // start finds it again.
     std::vector<QueueItem> items{};
     std::size_t current = Queue::kNone;

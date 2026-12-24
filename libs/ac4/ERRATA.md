@@ -1058,6 +1058,24 @@ random payloads, reach the rest.
   writes `b_more_basic_metadata` 0 and no dialogue for object substreams, which both readings take alike.
   `test_frames.cpp` builds a pair and a single object with the fields that tell the two readings apart.
 
+#### A tools_metadata_size of 0
+
+- **Where:** Part 1 4.3.12.1.1: `tools_metadata_size` is the size in bits of the DRC and dialogue
+  enhancement metadata, `drc_frame()` and `dialog_enhancement()` in `metadata()`.
+- **Observed:** six short streams of FFmpeg's test suite (`fate-suite/ac4`: `clip-stereo`, `clip-stereo51`,
+  `clip-51-real`, `clip-impulse`, `clip-crc-bad` and `clip-gap-fail`, 23.44 fps, all from one encoder by
+  their frames) send neither, and a size of 0, though `b_de_data_present` 0 takes a bit. The metadata of
+  these streams is zeros throughout, and each audio substream has one more zero byte than its elements
+  take. The audio is sound: the tones of `clip-stereo` have the frequencies of its reference file.
+- **Reading:** 0 is taken where the only bits read are the flags that say there is no DRC and no dialogue
+  enhancement (`b_drc_present` for `sus_ver` 0, and `b_de_data_present`). Any other difference is refused:
+  it means that something before the size was misread, and it has found two such faults in this decoder.
+  `tools/references/ac4_syntax.py` still holds every stream to the exact size.
+- **What is still refused:** the second frame of each of those streams. Its table of contents names
+  substreams 0 and 1, and its `substream_index_table()` lists one substream. `forge decode` stops there;
+  with `conceal=repeat` or `conceal=mute` it makes that frame up and decodes the rest.
+- **Evidence:** Observation. `test_metadata.cpp` holds both readings.
+
 #### Prefix codes in the trace
 
 - **Where:** Part 2 §6.2.8.2 `oa_sample_offset_type` and `oa_sample_offset_code` ("1/2" bits), §6.2.8.6

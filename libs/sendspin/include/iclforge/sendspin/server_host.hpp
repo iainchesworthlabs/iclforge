@@ -323,7 +323,8 @@ class Group {
         std::vector<messages::AudioFormat> more_pcm{};
         // The coded stream push_burst() takes, for members playing _iclforge_player@v1.
         std::optional<player::StreamStart> bursts;
-        // A source that can be read ahead, which may start with more lead.
+        // A source that can be read ahead: it may start with more lead, and gains lead without a
+        // gap when a member comes to need more. Any other is live.
         bool buffered = false;
     };
     // Starts a programme. With both forms, frame n of the PCM is sample n of the stream as the
@@ -396,7 +397,9 @@ class Group {
     void set_visualizer(std::vector<visualizer::Type> types, std::int32_t rate_max, bool tracks_downbeats);
     void push_visualizer(const visualizer::Frame& frame);
 
-    // For tests and the engine: when the first frame plays, on the server clock, once started.
+    // When frame n of the programme plays, on the server clock, less n at the sample rate; nothing
+    // before the programme starts. It holds for the frames still to be sent: in a programme that is
+    // not `buffered` it moves later when a member comes to need more lead than the group has.
     [[nodiscard]] std::optional<std::int64_t> start_time() const;
     [[nodiscard]] std::size_t members_playing() const;
 

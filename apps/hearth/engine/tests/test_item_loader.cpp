@@ -400,6 +400,8 @@ TEST_CASE("item loader: a file with TrueHD first plays the TrueHD track, and say
             CHECK(loaded->container.kind == remux.kind);
             if (remux.kind == ContainerKind::kMpegTs) {
                 CHECK(loaded->container.stream_type == 0x83);
+                REQUIRE(loaded->container.other_tracks.size() == 1);
+                CHECK(loaded->container.other_tracks[0].id == 0x101);
             } else {
                 // The AC-3 or E-AC-3 track is the one passed over, and the file says so.
                 CHECK(loaded->container.track == 1);
@@ -545,13 +547,55 @@ TEST_CASE("item loader: a remux offers its compressed track, and a file without 
             load(folder.write(std::string{"alone-"} + remux.file_name, remux.build(truehd_only)));
         REQUIRE(alone.has_value());
         CHECK(alone->truehd);
-        // A transport stream does not say what else it holds until it is read, so it offers the
-        // lookup and the lookup fails; the item stays TrueHD.
-        if (remux.kind == ContainerKind::kMpegTs) {
-            REQUIRE(alone->compressed_track);
-            CHECK_FALSE(alone->compressed_track().has_value());
-        } else {
-            CHECK_FALSE(alone->compressed_track);
-        }
+        CHECK_FALSE(alone->compressed_track);
+    }
+}
+
+TEST_CASE("item loader: an audio track asked for by its id is the one read", "[hearth][item-loader]") {
+    const Folder folder;
+    const std::vector<std::byte> truehd_stream = truehd_fixture("truehd_m51_s24.thd");
+    const std::vector<std::byte> ac3 = ac3_stream(kFrames);
+    const std::vector<std::byte> eac3 = eac3_stream(kFrames);
+    const auto ac3_units = iclforge::ac3::io::scan(ac3);
+    const auto eac3_units = iclforge::ac3::io::scan(eac3);
+    REQUIRE(ac3_units.has_value());
+    REQUIRE(eac3_units.has_value());
+    const std::array<mt::Track, 3> tracks{
+        mt::Track{.codec = mt::Codec::kTruehd, .units = mt::split_truehd(truehd_stream)},
+        mt::Track{.codec = mt::Codec::kEac3, .units = eac3_units->access_units},
+        mt::Track{.codec = mt::Codec::kAc3, .units = ac3_units->access_units}};
+    const iclforge::hearth::ItemLoader loader = iclforge::hearth::ui::make_file_item_loader();
+
+    for (const Remux& remux : kRemuxes) {
+        const std::string path = folder.write(remux.file_name, remux.build(tracks));
+        CAPTURE(path);
+        // MP4 and Matroska number the tracks from 1 here, and MPEG-TS from PID 0x100.
+        const std::uint64_t first = remux.kind == ContainerKind::kMpegTs ? 0x100 : 1;
+
+        const auto truehd = loader(path, first);
+        REQUIRE(truehd.has_value());
+        CHECK(stream_of(*truehd) == truehd_stream);
+        // The track was asked for, so no other is offered in its place.
+        CHECK_FALSE(truehd->compressed_track);
+        const auto second = loader(path, first + 1);
+        REQUIRE(second.has_value());
+        CHECK(second->bytes == eac3);
+        CHECK(second->container.track == first + 1);
+        CHECK(second->container.other_tracks.size() == 2);
+        const auto third = loader(path, first + 2);
+        REQUIRE(third.has_value());
+        CHECK(third->bytes == ac3);
+
+        const auto absent = loader(path, first + 3);
+        REQUIRE_FALSE(absent.has_value());
+        CHECK(absent.error().find("no track") != std::string::npos);
+
+        // And a session plays it, whichever of the two the settings prefer.
+        auto session = iclforge::hearth::Session::open(
+            path, loader, std::nullopt, {}, iclforge::hearth::TrackPreference::kCompressed,
+            first + 2);
+        REQUIRE(session.has_value());
+        CHECK(session->facts().codec == iclforge::hearth::ItemCodec::kAc3);
+        CHECK_FALSE(session->has_compressed_track());
     }
 }

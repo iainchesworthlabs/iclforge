@@ -57,6 +57,9 @@ using m::kPlayerRole;
 constexpr std::int64_t kReadAhead = 1'500'000;
 // The lead every group adds for the network, above what its players ask for.
 constexpr std::int64_t kNetworkLead = 100'000;
+// The most of a player's required lead time, or of its minimum buffer, that a group gives it. The
+// lead is one member's word that every member waits by.
+constexpr std::int64_t kLongestLeadMs = 30'000;
 // A unit's longest play time, which a group counts each queued unit of a codec other than PCM
 // as lasting. A PCM unit is counted as lasting what its bytes make.
 constexpr std::int64_t kLongestUnit = 150'000;
@@ -1314,6 +1317,9 @@ struct Group::State {
             connection->show_alone(false);
             return;
         }
+        if (member.started) {
+            member.lead = lead_of(client, member.bursts).value_or(member.lead);
+        }
         connection->tell_group(playing() ? m::PlaybackState::kPlaying : m::PlaybackState::kStopped, id, name);
         const auto active = [&](std::string_view role) { return contains(client.active_roles, role); };
         const auto sent = [&](std::string_view role) {
@@ -1455,9 +1461,41 @@ struct Group::State {
     // buffered source its required lead time, beyond its output delay, and the network's.
     [[nodiscard]] std::int64_t lead_for(std::int64_t output_delay_ms, std::int64_t min_buffer_ms,
                                         std::int64_t required_lead_ms) const {
-        const std::int64_t minimum = min_buffer_ms + output_delay_ms;
-        const std::int64_t wanted = buffered ? required_lead_ms + output_delay_ms : 0;
-        return (std::max(minimum, wanted) * 1000) + kNetworkLead;
+        const std::int64_t wanted = std::max(min_buffer_ms, buffered ? required_lead_ms : 0);
+        return ((std::min(wanted, kLongestLeadMs) + output_delay_ms) * 1000) + kNetworkLead;
+    }
+
+    // The lead `client` asks for now, in the state of the role it plays; nothing before it has one.
+    [[nodiscard]] std::optional<std::int64_t> lead_of(const ClientView& client, bool plays_bursts) const {
+        if (plays_bursts && client.iclforge_state) {
+            const player::State& state = *client.iclforge_state;
+            return lead_for(state.output_delay_ms, state.min_buffer_ms, state.required_lead_time_ms);
+        }
+        if (!plays_bursts && client.player_state) {
+            const m::PlayerState& state = *client.player_state;
+            return lead_for(state.output_delay_ms, state.min_buffer_ms, state.required_lead_time_ms);
+        }
+        return std::nullopt;
+    }
+
+    // Brings the group's lead to the most its playing members need now, as members join, leave and
+    // change their timing (roles/player/v1.md, Server audio send constraints). A buffered source is
+    // read that far ahead and the timeline stays where it is. A live one has no more to send yet,
+    // so more lead moves the rest of the programme later, which is a gap in what every member
+    // plays; less lead would drop audio, so there the lead is kept.
+    void follow_lead() {
+        std::int64_t needed = 0;
+        for (const Member& member : members) {
+            if (member.started) {
+                needed = std::max(needed, member.lead);
+            }
+        }
+        if (buffered) {
+            lead = needed;
+        } else if (needed > lead) {
+            *start_time += needed - lead;
+            lead = needed;
+        }
     }
 
     // Starts `member`'s stream if its client can play the programme now. Of a member it does not
@@ -1508,8 +1546,7 @@ struct Group::State {
                      .has_value()) {
                 return;
             }
-            const player::State& state = *client.iclforge_state;
-            member.lead = lead_for(state.output_delay_ms, state.min_buffer_ms, state.required_lead_time_ms);
+            member.lead = lead_of(client, true).value_or(0);
             member.capacity = client.iclforge_support->buffer_capacity;
         } else {
             if (!pcm || !client.player_support || !client.player_state) {
@@ -1602,8 +1639,7 @@ struct Group::State {
                 member.moving = moved && begun.error() == Refusal::kNoPlayerState;
                 return;
             }
-            const m::PlayerState& state = *client.player_state;
-            member.lead = lead_for(state.output_delay_ms, state.min_buffer_ms, state.required_lead_time_ms);
+            member.lead = lead_of(client, false).value_or(0);
             member.format = *chosen;
             member.variant = chosen_variant;
             member.encoder = std::move(encoder);
@@ -1654,6 +1690,7 @@ struct Group::State {
             }
             start_time = now + lead;
         }
+        follow_lead();
         return now;
     }
 

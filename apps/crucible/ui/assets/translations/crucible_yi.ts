@@ -40,21 +40,21 @@
     </message>
     <message>
         <location filename="../qml/AboutDialog.qml" line="76"/>
-        <source>Crucible and the iclforge library are free software under the GNU General Public License, version 3 or later; the full text is LICENSE.txt in the package. Dolby, Dolby Atmos and Dolby Digital Plus are trademarks of Dolby Laboratories; this is a clean-room implementation of published standards and is not affiliated with Dolby.</source>
+        <source>Crucible and the iclforge library are free software under the GNU General Public License, version 3 or later. The full text is LICENSE.txt in the package. Dolby, Dolby Atmos and Dolby Digital Plus are trademarks of Dolby Laboratories. This is a clean-room implementation of published standards, and is not affiliated with Dolby.</source>
         <translation>Crucible און די ביבליאָטעק iclforge זײַנען פֿרײַע סאָפֿטווער אונטער דער GNU General Public License, ווערסיע 3 אָדער שפּעטער; דער פֿולער טעקסט איז LICENSE.txt אין דעם פּעקל. Dolby, Dolby Atmos און Dolby Digital Plus זײַנען האַנדלס־מאַרקן פֿון Dolby Laboratories; דאָס איז אַ ריין־צימער־אימפּלעמענטאַציע פֿון פּובליקירטע סטאַנדאַרטן און איז נישט פֿאַרבונדן מיט Dolby.</translation>
     </message>
     <message>
-        <location filename="../qml/AboutDialog.qml" line="82"/>
-        <source>What this build carries from others - Qt, the {fmt} library, the Archivo and Noto Sans typefaces, and what the silent device needs on this platform - is listed with each licence under Licences; the same text ships in the package as NOTICES.txt.</source>
+        <location filename="../qml/AboutDialog.qml" line="86"/>
+        <source>This build contains Qt, the {fmt} library, the Archivo and Noto Sans typefaces, and the parts that the silent device needs on this platform. Licences shows the licence of each one. The same text is in NOTICES.txt in the package.</source>
         <translation>וואָס דער דאָזיקער בוי טראָגט פֿון אַנדערע - Qt, די ביבליאָטעק {fmt}, די שריפֿטן Archivo און Noto Sans, און וואָס דער שטילער מכשיר דאַרף אויף דער דאָזיקער פּלאַטפֿאָרמע - איז אויסגערעכנט מיט יעדער ליצענץ אונטער ליצענצן; דער זעלביקער טעקסט קומט מיט אין דעם פּעקל ווי NOTICES.txt.</translation>
     </message>
     <message>
-        <location filename="../qml/AboutDialog.qml" line="93"/>
+        <location filename="../qml/AboutDialog.qml" line="100"/>
         <source>Licences…</source>
         <translation>ליצענצן…</translation>
     </message>
     <message>
-        <location filename="../qml/AboutDialog.qml" line="94"/>
+        <location filename="../qml/AboutDialog.qml" line="101"/>
         <source>Close</source>
         <translation>פֿאַרמאַכן</translation>
     </message>
@@ -264,51 +264,51 @@
     </message>
     <message>
         <location filename="../qml/FirstRunDialog.qml" line="161"/>
-        <source>Quitting from the tray restores %1. Closing the window only hides it while &quot;Keep running in the tray&quot; is on, so applications stay on the silent device until you quit or press Restore.</source>
+        <source>If you quit from the tray, %1 is the default again. If &quot;Keep running in the tray&quot; is on, the window only hides when you close it. Applications then stay on the silent device until you quit or press Restore.</source>
         <translation>אַרויסגיין פֿון דער טאַץ שטעלט צוריק %1. פֿאַרמאַכן דאָס פֿענצטער באַהאַלט עס בלויז, כּל־זמן &quot;בלײַב לויפֿן אין דער טאַץ&quot; איז אײַנגעשאַלטן, אַזוי אַז אַפּליקאַציעס בלײַבן אויף דעם שטילן מכשיר ביז איר גייט אַרויס אָדער דריקט צוריקשטעלן.</translation>
     </message>
     <message>
-        <location filename="../qml/FirstRunDialog.qml" line="162"/>
+        <location filename="../qml/FirstRunDialog.qml" line="164"/>
         <source>Closing the window quits Crucible and restores %1. There is no tray icon on this desktop, so there is nothing left running behind the window.</source>
         <translation>פֿאַרמאַכן דאָס פֿענצטער ענדיקט Crucible און שטעלט צוריק %1. עס איז נישטאָ קיין טאַץ־איקאָנע אויף דעם דאָזיקן דעסקטאָפּ, אַזוי אַז עס בלײַבט גאָרנישט לויפֿן הינטער דעם פֿענצטער.</translation>
     </message>
     <message>
-        <location filename="../qml/FirstRunDialog.qml" line="167"/>
+        <location filename="../qml/FirstRunDialog.qml" line="169"/>
         <source>Installing the silent device is a separate step in Settings that asks for administrator rights, and it stays installed until you remove it.</source>
         <translation>אינסטאַלירן דעם שטילן מכשיר איז אַ באַזונדערער טריט אין אײַנשטעלונגען וואָס בעט אַדמיניסטראַטאָר־רעכט, און ער בלײַבט אינסטאַלירט ביז איר נעמט אים אַראָפּ.</translation>
     </message>
     <message>
-        <location filename="../qml/FirstRunDialog.qml" line="174"/>
+        <location filename="../qml/FirstRunDialog.qml" line="176"/>
         <source>Your settings from the earlier demo were carried over.</source>
         <translation>אײַערע אײַנשטעלונגען פֿון דער פֿריִערדיקער דעמאָ זײַנען אַריבערגעטראָגן געוואָרן.</translation>
     </message>
     <message>
-        <location filename="../qml/FirstRunDialog.qml" line="183"/>
+        <location filename="../qml/FirstRunDialog.qml" line="185"/>
         <source>Do this every time Crucible starts</source>
         <translation>טוט דאָס יעדעס מאָל וואָס Crucible הייבט זיך אָן</translation>
     </message>
     <message>
-        <location filename="../qml/FirstRunDialog.qml" line="184"/>
+        <location filename="../qml/FirstRunDialog.qml" line="186"/>
         <source>Off: Crucible asks with the button on the Room page each time.</source>
         <translation>אויסגעשאַלטן: Crucible פֿרעגט מיט דעם קנעפּל אויף דעם בלאַט צימער יעדעס מאָל.</translation>
     </message>
     <message>
-        <location filename="../qml/FirstRunDialog.qml" line="195"/>
+        <location filename="../qml/FirstRunDialog.qml" line="197"/>
         <source>Open Settings</source>
         <translation>עפֿנט אײַנשטעלונגען</translation>
     </message>
     <message>
-        <location filename="../qml/FirstRunDialog.qml" line="201"/>
+        <location filename="../qml/FirstRunDialog.qml" line="203"/>
         <source>Not now</source>
         <translation>נישט איצט</translation>
     </message>
     <message>
-        <location filename="../qml/FirstRunDialog.qml" line="212"/>
+        <location filename="../qml/FirstRunDialog.qml" line="214"/>
         <source>Send applications to %1</source>
         <translation>שיק אַפּליקאַציעס צו %1</translation>
     </message>
     <message>
-        <location filename="../qml/FirstRunDialog.qml" line="212"/>
+        <location filename="../qml/FirstRunDialog.qml" line="214"/>
         <source>No silent device yet</source>
         <translation>נאָך קיין שטילער מכשיר נישטאָ</translation>
     </message>
@@ -345,121 +345,121 @@
     </message>
     <message>
         <location filename="../qml/LyricStrip.qml" line="118"/>
-        <source>This application has not published where it is in the song (a media session). Press Start to begin by hand, or follow one that is playing:</source>
+        <source>This application does not publish its position in the song (a media session). Press Start to begin by hand, or follow a different application:</source>
         <translation>די אפליקאציע האט נישט פארעפנטלעכט וואו זי געפינט זיך אין ליד (א מעדיע-סעסיע). דריקט אָנהייבן כדי אנצוהייבן מיט דער האנט, אדער פאלגט נאך איינעם וואס שפילט איצט:</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="120"/>
+        <location filename="../qml/LyricStrip.qml" line="121"/>
         <source>Waiting for this application to publish where it is in the song (a media session). Press Start to begin by hand.</source>
         <translation>ווארט אז די אפליקאציע זאל פארעפנטלעכן וואו זי געפינט זיך אין ליד (א מעדיע-סעסיע). דריקט אָנהייבן כדי אנצוהייבן מיט דער האנט.</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="123"/>
+        <location filename="../qml/LyricStrip.qml" line="124"/>
         <source>%1 does not publish where it is in the song. Press Start to begin by hand.</source>
         <translation>%1 פארעפנטלעכט נישט וואו עס געפינט זיך אין ליד. דריקט אָנהייבן כדי אנצוהייבן מיט דער האנט.</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="126"/>
+        <location filename="../qml/LyricStrip.qml" line="127"/>
         <source>Media sessions cannot be read here: %1 Press Start to begin by hand.</source>
         <translation>מעדיע-סעסיעס קען מען דא נישט לייענען: %1 דריקט אָנהייבן כדי אנצוהייבן מיט דער האנט.</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="129"/>
+        <location filename="../qml/LyricStrip.qml" line="130"/>
         <source>The track changed to “%1”, so these lyrics are not followed. Import the lyrics for it, or follow it anyway.</source>
         <translation>דער טראק האט זיך געביטן צו „%1“, דעריבער ווערן די ווערטער נישט נאכגעפאלגט. אימפארטירט די ווערטער דערפאר, אדער פאלגט נאך סײַ־ווי.</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="132"/>
+        <location filename="../qml/LyricStrip.qml" line="133"/>
         <source>The media session went away, so the words carry on by the clock from where they were.</source>
         <translation>די מעדיע-סעסיע איז פארשווונדן, דעריבער גייען די ווערטער ווײַטער לויט דער זייגער פון וואו זיי זענען געווען.</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="175"/>
+        <location filename="../qml/LyricStrip.qml" line="176"/>
         <source>Choose the lyrics</source>
         <translation>אויסקלייבן די ווערטער</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="176"/>
+        <location filename="../qml/LyricStrip.qml" line="177"/>
         <source>All files (*)</source>
         <translation>אַלע טעקעס (*)</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="176"/>
+        <location filename="../qml/LyricStrip.qml" line="177"/>
         <source>Lyrics and CD+G (*.lrc *.srt *.ass *.kar *.txt *.cdg)</source>
         <translation>ווערטער און CD+G (*.lrc *.srt *.ass *.kar *.txt *.cdg)</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="184"/>
+        <location filename="../qml/LyricStrip.qml" line="185"/>
         <source>Select an application to give it lyrics.</source>
         <translation>קלייבט אויס אן אפליקאציע כדי צו געבן איר ווערטער.</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="200"/>
+        <location filename="../qml/LyricStrip.qml" line="201"/>
         <source>Import lyrics…</source>
         <translation>אימפארטירן ווערטער…</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="205"/>
+        <location filename="../qml/LyricStrip.qml" line="206"/>
         <source>Clear</source>
         <translation>אויסמעקן</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="217"/>
+        <location filename="../qml/LyricStrip.qml" line="218"/>
         <source>%1 · %2 lines</source>
         <translation>%1 · %2 שורות</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="219"/>
+        <location filename="../qml/LyricStrip.qml" line="220"/>
         <source>%1 · a CD+G picture: its words are pixels, so none are read</source>
         <translation>%1 · א CD+G בילד: זײַנע ווערטער זענען פּיקסלען, דעריבער ווערט קיינע נישט געלייענט</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="220"/>
+        <location filename="../qml/LyricStrip.qml" line="221"/>
         <source>%1 · no times, so shown whole and not followed</source>
         <translation>%1 · קיין צייטן, דעריבער ווערן געוויזן גאנץ און נישט נאכגעפאלגט</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="237"/>
+        <location filename="../qml/LyricStrip.qml" line="238"/>
         <source>Start again</source>
         <translation>אנהייבן ווידער</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="237"/>
+        <location filename="../qml/LyricStrip.qml" line="238"/>
         <source>Start</source>
         <translation>אָנהייבן</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="242"/>
+        <location filename="../qml/LyricStrip.qml" line="243"/>
         <source>Stop</source>
         <translation>אָפּשטעלן</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="249"/>
+        <location filename="../qml/LyricStrip.qml" line="250"/>
         <source>Follow the media session</source>
         <translation>פאלגט נאך דער מעדיע-סעסיע</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="259"/>
+        <location filename="../qml/LyricStrip.qml" line="260"/>
         <source>Show the words earlier</source>
         <translation>ווייזן די ווערטער פריער</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="268"/>
+        <location filename="../qml/LyricStrip.qml" line="269"/>
         <source>Words shifted by %1</source>
         <translation>ווערטער פארשאבן מיט %1</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="273"/>
+        <location filename="../qml/LyricStrip.qml" line="274"/>
         <source>Show the words later</source>
         <translation>ווייזן די ווערטער שפעטער</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="409"/>
+        <location filename="../qml/LyricStrip.qml" line="410"/>
         <source>CD+G picture</source>
         <translation>CD+G בילד</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="134"/>
+        <location filename="../qml/LyricStrip.qml" line="135"/>
         <source>Press Start as the song begins. This application&apos;s position is not read, so a pause or a seek in it is not followed: press Start again, or nudge the words.</source>
         <translation>דריקט אָנהייבן ווען דאס ליד הייבט אן. די פאזיציע פון דער אפליקאציע ווערט נישט געלייענט, דעריבער ווערט אן אפשטעל אדער שפרינג נישט נאכגעפאלגט: דריקט ווידער אָנהייבן, אדער שיבט די ווערטער.</translation>
     </message>
@@ -742,320 +742,320 @@
         <translation>צוויי מכשירים, צוויי שטאַפּלען: אַפּליקאַציעס שפּילן אין איינעם, דעם רעזולטאַט הערט איר אויפֿן צווייטן</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="60"/>
+        <location filename="../qml/OutputPage.qml" line="64"/>
         <source>WHAT YOU HEAR IT AS</source>
         <translation>ווי איר הערט עס</translation>
     </message>
     <message>
         <location filename="../qml/OutputPage.qml" line="49"/>
-        <source>Every application plays into the system default output. With the silent &quot;%1&quot; device as that default, nothing is heard from it; this app taps each application there, places it in the room, encodes the scene, and sends the result to the endpoint the pin and the hardware choose. That endpoint is the only thing you hear.</source>
+        <source>Every application plays into the system default output. When that default is the silent &quot;%1&quot; device, you hear nothing from it. This app takes each application from there, places it in the room and encodes the scene. It sends the result to the endpoint that the pin and the hardware choose. That endpoint is the only thing you hear.</source>
         <translation>יעדע אַפּליקאַציע שפּילט אַרײַן אין דעם סיסטעם־דיפֿאָלט־אַרויסגאַנג. מיט דעם שטילן מכשיר &quot;%1&quot; ווי דעם דיפֿאָלט, הערט מען פֿון אים גאָרנישט; די דאָזיקע אַפּליקאַציע נעמט דאָרט אָפּ יעדע אַפּליקאַציע, שטעלט זי אין צימער, קאָדירט די סצענע, און שיקט דעם רעזולטאַט צו דעם ענדפּונקט וואָס דער פֿעסטשטעל און די האַרדווער קלײַבן אויס. יענער ענדפּונקט איז דאָס איינציקע וואָס איר הערט.</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="71"/>
+        <location filename="../qml/OutputPage.qml" line="75"/>
         <source>%1 · E-AC-3 JOC over HDMI</source>
         <translation>%1 · E-AC-3 JOC איבער HDMI</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="71"/>
+        <location filename="../qml/OutputPage.qml" line="75"/>
         <source>%1 · lossless bed in MAT over HDMI, no objects</source>
         <translation>%1 · בעט אָן פֿאַרלוסט אין MAT איבער HDMI, אָן אָביעקטן</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="72"/>
+        <location filename="../qml/OutputPage.qml" line="76"/>
         <source>%1 The endpoint follows the hardware: pull HDMI and it moves to the next best one below.</source>
         <translation>%1 דער ענדפּונקט גייט נאָך דער האַרדווער: ציט אַרויס HDMI און ער רוקט זיך צו דעם ווײַטער בעסטן אונטן.</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="80"/>
+        <location filename="../qml/OutputPage.qml" line="84"/>
         <source>PIN</source>
         <extracomment>Kicker over the pin control (the verb: pin the stream to this mode)</extracomment>
         <translation>פֿעסטשטעלן</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="86"/>
+        <location filename="../qml/OutputPage.qml" line="90"/>
         <source>Pin</source>
         <translation>פֿעסטשטעלן</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="103"/>
+        <location filename="../qml/OutputPage.qml" line="107"/>
         <source>Automatic · best the hardware can carry</source>
         <translation>אויטאָמאַטיש · דאָס בעסטע וואָס די האַרדוועיר קען טראָגן</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="104"/>
+        <location filename="../qml/OutputPage.qml" line="108"/>
         <source>Atmos</source>
         <translation>Atmos</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="105"/>
+        <location filename="../qml/OutputPage.qml" line="109"/>
         <source>Dolby Digital Plus 5.1</source>
         <translation>Dolby Digital Plus 5.1</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="106"/>
+        <location filename="../qml/OutputPage.qml" line="110"/>
         <source>Dolby Digital 5.1</source>
         <translation>Dolby Digital 5.1</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="107"/>
+        <location filename="../qml/OutputPage.qml" line="111"/>
         <source>TrueHD 5.1</source>
         <translation>TrueHD 5.1</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="108"/>
+        <location filename="../qml/OutputPage.qml" line="112"/>
         <source>PCM surround</source>
         <translation>PCM אַרום</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="109"/>
+        <location filename="../qml/OutputPage.qml" line="113"/>
         <source>Headphones · spatial sound</source>
         <translation>קאָפּהערער · רוימלעכער קלאַנג</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="166"/>
-        <source>What the probe found on each render endpoint. &quot;Hear it here&quot; chooses one: it gets the best mode it can carry, the pin when it can, and &quot;Automatic&quot; hands the choice back (the best endpoint for the best mode, a receiver first). &quot;Send applications here&quot; is the other stage, the system default: on a real device you would hear every application directly, so the silent device is the one to send them to.</source>
+        <location filename="../qml/OutputPage.qml" line="170"/>
+        <source>What the probe found on each render endpoint. &quot;Hear it here&quot; chooses one. It gets the pinned mode if it can carry it, or its best mode. &quot;Automatic&quot; chooses the best endpoint for the best mode, a receiver first. &quot;Send applications here&quot; sets the system default. Use the silent device for that, because on a real device you hear every application directly.</source>
         <translation>וואָס די פּראָבע האָט געפֿונען אויף יעדן רענדער־ענדפּונקט. &quot;הערט עס דאָ&quot; קלײַבט אויס איינעם: ער באַקומט דעם בעסטן מאָדוס וואָס ער קען טראָגן, דעם פֿעסטשטעל ווען ער קען, און &quot;אויטאָמאַטיש&quot; גיט די ברירה צוריק (דער בעסטער ענדפּונקט פֿאַרן בעסטן מאָדוס, אַ רעסיווער פֿריִער). &quot;שיקט אַפּליקאַציעס אַהער&quot; איז די אַנדערע סטאַדיע, דער סיסטעם־דיפֿאָלט: אויף אַן עכטן מכשיר וואָלט איר געהערט יעדע אַפּליקאַציע דירעקט, אַזוי אַז דער שטילער מכשיר איז דער וואָס מען דאַרף זיי צו אים שיקן.</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="178"/>
+        <location filename="../qml/OutputPage.qml" line="187"/>
         <source>Endpoints</source>
         <translation>ענדפּונקטן</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="193"/>
+        <location filename="../qml/OutputPage.qml" line="202"/>
         <source>TRUEHD</source>
         <translation>TRUEHD</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="215"/>
+        <location filename="../qml/OutputPage.qml" line="224"/>
         <source>no E-AC-3</source>
         <translation>אָן E-AC-3</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="216"/>
+        <location filename="../qml/OutputPage.qml" line="225"/>
         <source>no AC-3</source>
         <translation>אָן AC-3</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="217"/>
+        <location filename="../qml/OutputPage.qml" line="226"/>
         <source>TrueHD</source>
         <translation>TrueHD</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="217"/>
+        <location filename="../qml/OutputPage.qml" line="226"/>
         <source>no TrueHD</source>
         <translation>אָן TrueHD</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="218"/>
+        <location filename="../qml/OutputPage.qml" line="227"/>
         <source>%1 PCM channels</source>
         <translation>%1 PCM־קאַנאַלן</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="218"/>
+        <location filename="../qml/OutputPage.qml" line="227"/>
         <source>no PCM</source>
         <translation>אָן PCM</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="219"/>
+        <location filename="../qml/OutputPage.qml" line="228"/>
         <source>spatial</source>
         <translation>רוימלעך</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="281"/>
+        <location filename="../qml/OutputPage.qml" line="290"/>
         <source>the silent device · applications play here · never heard</source>
         <translation>דער שטילער מכשיר · אַפּליקאַציעס שפּילן דאָ · מען הערט עס קיין מאָל נישט</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="282"/>
+        <location filename="../qml/OutputPage.qml" line="291"/>
         <source>the silent device · never heard</source>
         <translation>דער שטילער מכשיר · מען הערט עס קיין מאָל נישט</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="328"/>
+        <location filename="../qml/OutputPage.qml" line="337"/>
         <source>Applications play to &lt;b&gt;%1&lt;/b&gt;, the system default output and the silent device: nothing is heard from it, and this app taps each application there.</source>
         <translation>אַפּליקאַציעס שפּילן צו &lt;b&gt;%1&lt;/b&gt;, דעם סיסטעם־דיפֿאָלט־אַרויסגאַנג און דעם שטילן מכשיר: מען הערט פֿון אים גאָרנישט, און די דאָזיקע אַפּליקאַציע נעמט דאָרט אָפּ יעדע אַפּליקאַציע.</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="110"/>
+        <location filename="../qml/OutputPage.qml" line="114"/>
         <source>Stereo</source>
         <translation>סטערעאָ</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="139"/>
+        <location filename="../qml/OutputPage.qml" line="143"/>
         <source>A pin holds as long as some endpoint can carry it, then falls back and says why.</source>
         <translation>אַ פֿעסטשטעלונג האַלט זיך כּל־זמן אַן ענדפּונקט קען זי טראָגן, דערנאָך פֿאַלט זי צוריק און זאָגט פֿאַר וואָס.</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="149"/>
+        <location filename="../qml/OutputPage.qml" line="153"/>
         <source>No headphones entry here — %1.</source>
         <translation>קיין קאָפּהערער־אײַנטראָג איז דאָ נישטאָ — %1.</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="160"/>
+        <location filename="../qml/OutputPage.qml" line="164"/>
         <source>ENDPOINTS · WHERE YOU CAN HEAR IT</source>
         <translation>ענדפּוינטס · וווּ איר קענט עס הערן</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="257"/>
+        <location filename="../qml/OutputPage.qml" line="266"/>
         <source>Automatic</source>
         <translation>אויטאָמאַטיש</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="257"/>
+        <location filename="../qml/OutputPage.qml" line="266"/>
         <source>Hear it here</source>
         <translation>הערן דאָ</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="267"/>
+        <location filename="../qml/OutputPage.qml" line="276"/>
         <source>Applications play here</source>
         <translation>אַפּליקאַציעס שפּילן דאָ</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="267"/>
+        <location filename="../qml/OutputPage.qml" line="276"/>
         <source>Send applications here</source>
         <translation>שיק אַפּליקאַציעס אַהער</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="279"/>
+        <location filename="../qml/OutputPage.qml" line="288"/>
         <source>your choice, but it cannot be used: see the reason above</source>
         <translation>אײַער ברירה, אָבער מען קען זי נישט נוצן: זעט די סיבה אויבן</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="283"/>
+        <location filename="../qml/OutputPage.qml" line="292"/>
         <source>applications play here · a real device, so heard directly</source>
         <translation>אַפּליקאַציעס שפּילן דאָ · אַן אמתער מכשיר, דעריבער געהערט דירעקט</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="320"/>
+        <location filename="../qml/OutputPage.qml" line="329"/>
         <source>WHERE APPLICATIONS PLAY</source>
         <translation>וווּ אַפּליקאַציעס שפּילן</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="329"/>
+        <location filename="../qml/OutputPage.qml" line="341"/>
         <source>nothing</source>
         <translation>גאָרנישט</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="329"/>
-        <source>Applications play to &lt;b&gt;%1&lt;/b&gt;, the system default output, which is a real device: you hear each application directly as well as through this app, and a receiver on it cannot be opened exclusively while they do.</source>
+        <location filename="../qml/OutputPage.qml" line="338"/>
+        <source>Applications play to &lt;b&gt;%1&lt;/b&gt;, the system default output, which is a real device. You hear each application directly and also through this app. This app then cannot open a receiver on that device exclusively.</source>
         <translation>אַפּליקאַציעס שפּילן צו &lt;b&gt;%1&lt;/b&gt;, דעם סיסטעם־דיפֿאָלט־אַרויסגאַנג, וואָס איז אַן עכטער מכשיר: איר הערט יעדע אַפּליקאַציע דירעקט אַזוי ווי אויך דורך דער דאָזיקער אַפּליקאַציע, און אַ רעסיווער אויף אים קען מען נישט עפֿענען עקסקלוסיוו בשעת זיי שפּילן.</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="338"/>
+        <location filename="../qml/OutputPage.qml" line="350"/>
         <source>Restore %1</source>
         <translation>צוריקשטעלן %1</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="338"/>
+        <location filename="../qml/OutputPage.qml" line="350"/>
         <source>the previous output</source>
         <translation>דעם פֿריִערדיקן אויסגאַנג</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="338"/>
+        <location filename="../qml/OutputPage.qml" line="350"/>
         <source>Send applications to %1</source>
         <translation>שיק אַפּליקאַציעס צו %1</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="162"/>
+        <location filename="../qml/OutputPage.qml" line="166"/>
         <source>re-probed on every device change</source>
         <translation>איבערגעפּרוּווט בײַ יעדער מיטל-ענדערונג</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="189"/>
+        <location filename="../qml/OutputPage.qml" line="198"/>
         <source>ENDPOINT</source>
         <translation>ענדפּונקט</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="190"/>
-        <location filename="../qml/OutputPage.qml" line="215"/>
+        <location filename="../qml/OutputPage.qml" line="199"/>
+        <location filename="../qml/OutputPage.qml" line="224"/>
         <source>E-AC-3</source>
         <translation>E-AC-3</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="191"/>
-        <location filename="../qml/OutputPage.qml" line="216"/>
+        <location filename="../qml/OutputPage.qml" line="200"/>
+        <location filename="../qml/OutputPage.qml" line="225"/>
         <source>AC-3</source>
         <translation>AC-3</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="195"/>
+        <location filename="../qml/OutputPage.qml" line="204"/>
         <source>PCM CH</source>
         <translation>PCM קאַנאַלן</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="197"/>
+        <location filename="../qml/OutputPage.qml" line="206"/>
         <source>SPATIAL</source>
         <translation>רוימלעך</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="198"/>
+        <location filename="../qml/OutputPage.qml" line="207"/>
         <source>NOTE</source>
         <translation>באַמערקונג</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="284"/>
+        <location filename="../qml/OutputPage.qml" line="293"/>
         <source>spatial sound on · headphones fallback</source>
         <translation>רוימלעכער קלאַנג אָן · קאָפּהערער-צוריקפֿאַל</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="285"/>
+        <location filename="../qml/OutputPage.qml" line="294"/>
         <source>surround PCM fallback</source>
         <translation>PCM-אַרום צוריקפֿאַל</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="285"/>
+        <location filename="../qml/OutputPage.qml" line="294"/>
         <source>stereo fallback</source>
         <translation>סטערעאָ צוריקפֿאַל</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="292"/>
+        <location filename="../qml/OutputPage.qml" line="301"/>
         <source>you hear it here · your choice · exclusive mode</source>
         <translation>איר הערט עס דאָ · אײַער ברירה · עקסקלוסיווער מאָדוס</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="293"/>
+        <location filename="../qml/OutputPage.qml" line="302"/>
         <source>you hear it here · your choice</source>
         <translation>איר הערט עס דאָ · אײַער ברירה</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="295"/>
+        <location filename="../qml/OutputPage.qml" line="304"/>
         <source>you hear it here · automatic · exclusive mode</source>
         <translation>איר הערט עס דאָ · אויטאָמאַטיש · עקסקלוסיווער מאָדוס</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="296"/>
+        <location filename="../qml/OutputPage.qml" line="305"/>
         <source>you hear it here · automatic</source>
         <translation>איר הערט עס דאָ · אויטאָמאַטיש</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="303"/>
+        <location filename="../qml/OutputPage.qml" line="312"/>
         <source>no render endpoints probed yet</source>
         <translation>נאָך קיין אַרויסגאַנג-ענדפּונקטן ניט געפּרוּווט</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="342"/>
+        <location filename="../qml/OutputPage.qml" line="354"/>
         <source>Open Sound settings</source>
         <translation>עפֿן די קלאַנג-אײַנשטעלונגען</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="343"/>
+        <location filename="../qml/OutputPage.qml" line="355"/>
         <source>Re-probe</source>
         <translation>איבערפּרוּוון</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="354"/>
+        <location filename="../qml/OutputPage.qml" line="366"/>
         <source>CODEC PATH</source>
         <translation>קאָדעק-וועג</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="359"/>
+        <location filename="../qml/OutputPage.qml" line="371"/>
         <source>Bypass the codec on headphones and PCM</source>
         <translation>אַרומגיין דעם קאָדעק אויף קאָפּהערער און PCM</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="360"/>
+        <location filename="../qml/OutputPage.qml" line="372"/>
         <source>Off: headphones, PCM and stereo play a decode of the E-AC-3 stream, so what you hear went through the codec. On: headphones render the engine&apos;s own objects and PCM and stereo take its 5.1 bed, codec out of the loop.</source>
         <translation>אָפּ: קאָפּהערער, PCM און סטערעאָ שפּילן אַ דעקאָדירונג פֿונעם E-AC-3 שטראָם, אַזוי אַז וואָס דו הערסט איז דורכגעגאַנגען דורכן קאָדעק. אָן: קאָפּהערער רענדערן די אייגענע אָביעקטן פֿונעם מאָטאָר און PCM און סטערעאָ נעמען זײַן 5.1 בעט, קאָדעק אַרויס פֿון דער שלייף.</translation>
     </message>
@@ -1155,48 +1155,48 @@
     </message>
     <message>
         <location filename="../qml/RoomKeys.qml" line="48"/>
-        <source>%1 selected. Arrow keys move it, Page Up and Page Down change its height, Home recentres it, Enter places it, Delete returns it to the bed, plus and minus change its size.</source>
+        <source>%1 selected. Arrow keys move it, Page Up and Page Down change its height, and Home puts it in the centre. Enter places it, Delete returns it to the bed, and plus and minus change its size.</source>
         <translation>%1 אויסגעקליבן. פֿײַל־קנעפּלעך רוקן זי, Page Up און Page Down בײַטן איר הייך, Home צענטרירט זי אויף ס&apos;נײַ, Enter שטעלט זי, Delete גיט זי צוריק אין בעט, פּלוס און מינוס בײַטן איר גרייס.</translation>
     </message>
     <message>
-        <location filename="../qml/RoomKeys.qml" line="49"/>
+        <location filename="../qml/RoomKeys.qml" line="51"/>
         <source>No application selected: choose one in the applications list.</source>
         <translation>קיין אַפּליקאַציע נישט אויסגעקליבן: קלײַבט אויס איינע אין דער אַפּליקאַציע־רשימה.</translation>
     </message>
     <message>
-        <location filename="../qml/RoomKeys.qml" line="89"/>
+        <location filename="../qml/RoomKeys.qml" line="91"/>
         <source>%1: %2, %3</source>
         <translation>%1: %2, %3</translation>
     </message>
     <message>
-        <location filename="../qml/RoomKeys.qml" line="96"/>
-        <location filename="../qml/RoomKeys.qml" line="138"/>
+        <location filename="../qml/RoomKeys.qml" line="98"/>
+        <location filename="../qml/RoomKeys.qml" line="140"/>
         <source>No application selected</source>
         <translation>קיין אַפּליקאַציע נישט אויסגעקליבן</translation>
     </message>
     <message>
-        <location filename="../qml/RoomKeys.qml" line="100"/>
-        <location filename="../qml/RoomKeys.qml" line="142"/>
+        <location filename="../qml/RoomKeys.qml" line="102"/>
+        <location filename="../qml/RoomKeys.qml" line="144"/>
         <source>%1 is full-screen and stays in the bed</source>
         <translation>%1 איז פֿול־עקראַן און בלײַבט אין בעט</translation>
     </message>
     <message>
-        <location filename="../qml/RoomKeys.qml" line="108"/>
+        <location filename="../qml/RoomKeys.qml" line="110"/>
         <source>height has no effect while the stream is bed only</source>
         <translation>די הייך האָט נישט קיין ווירקונג כּל־זמן דער סטרים איז נאָר בעט</translation>
     </message>
     <message>
-        <location filename="../qml/RoomKeys.qml" line="145"/>
+        <location filename="../qml/RoomKeys.qml" line="147"/>
         <source>%1 placed in the centre of the room</source>
         <translation>%1 געשטעלט אין מיטן צימער</translation>
     </message>
     <message>
-        <location filename="../qml/RoomKeys.qml" line="148"/>
+        <location filename="../qml/RoomKeys.qml" line="150"/>
         <source>%1: %2</source>
         <translation>%1: %2</translation>
     </message>
     <message>
-        <location filename="../qml/RoomKeys.qml" line="157"/>
+        <location filename="../qml/RoomKeys.qml" line="159"/>
         <source>%1 returned to the bed</source>
         <translation>%1 צוריקגעגעבן אין בעט</translation>
     </message>
@@ -1708,396 +1708,396 @@
     </message>
     <message>
         <location filename="../qml/SettingsPage.qml" line="188"/>
-        <source>No built driver package in the driver folder. No download carries the driver itself, only the scripts that install it: it is test-signed only, and shipping it waits on an EV certificate and attestation. Until then it has to be built from a source tree, with Advanced pointed at the folder holding the build.</source>
+        <source>No built driver package in the driver folder. The download has only the scripts that install the driver, not the driver. The driver has only a test signature, and a release needs an EV certificate and attestation. Until then, build it from the source and set Advanced to the folder of the build.</source>
         <translation>קיין געבויט דרײַווער־פּעקל אין דער דרײַווער־פּאַפּקע איז נישטאָ. קיין אַראָפּלאָדונג טראָגט נישט דעם דרײַווער אַליין, בלויז די סקריפּטן וואָס אינסטאַלירן אים: ער איז נאָר טעסט־סיגנירט, און זײַן פֿאַרשפּרייטונג וואַרט אויף אַן EV־צערטיפֿיקאַט און אויף אַטעסטאַציע. ביז דעמאָלט מוז מען אים בויען פֿון אַ מקור־בוים, מיט אַוואַנסירט אָנגעוויזן אויף דער פּאַפּקע וווּ עס ליגט דער בוי.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="193"/>
+        <location filename="../qml/SettingsPage.qml" line="198"/>
         <source>Create device</source>
         <translation>שאַפֿט מכשיר</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="194"/>
+        <location filename="../qml/SettingsPage.qml" line="199"/>
         <source>Check again</source>
         <translation>קאָנטראָלירט נאָך אַ מאָל</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="214"/>
-        <location filename="../qml/SettingsPage.qml" line="229"/>
+        <location filename="../qml/SettingsPage.qml" line="219"/>
+        <location filename="../qml/SettingsPage.qml" line="234"/>
         <source>Advanced</source>
         <translation>אַוואַנסירט</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="215"/>
+        <location filename="../qml/SettingsPage.qml" line="220"/>
         <source>expanded</source>
         <translation>אויסגעשפּרייט</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="215"/>
+        <location filename="../qml/SettingsPage.qml" line="220"/>
         <source>collapsed</source>
         <translation>צונויפֿגעלייגט</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="248"/>
+        <location filename="../qml/SettingsPage.qml" line="253"/>
         <source>A built package is there.</source>
         <translation>אַ געבויטע פּעקל ליגט דאָרט.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="248"/>
+        <location filename="../qml/SettingsPage.qml" line="253"/>
         <source>No built package is there.</source>
         <translation>קיין געבויטע פּעקל ליגט דאָרט נישט.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="253"/>
+        <location filename="../qml/SettingsPage.qml" line="258"/>
         <source>Remove device</source>
         <translation>נעמט אַראָפּ דעם מכשיר</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="255"/>
+        <location filename="../qml/SettingsPage.qml" line="260"/>
         <source>Removes the device and the driver package this folder&apos;s remove.ps1 knows about; an installed copy of the application removes its own on uninstall.</source>
         <translation>נעמט אַראָפּ דעם מכשיר און דעם דרייווער־פּעקל וואָס דער remove.ps1 פֿון דעם טעקע־פּאַפּקע קען; אַן אינסטאַלירטע קאָפּיע פֿון דער אַפּליקאַציע נעמט אַראָפּ איר אייגענע בײַם דעאינסטאַלירן.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="255"/>
+        <location filename="../qml/SettingsPage.qml" line="260"/>
         <source>Removes this application&apos;s own silent device; it also goes when the application does.</source>
         <translation>נעמט אַראָפּ דעם אייגענעם שטילן מכשיר פֿון דער דאָזיקער אַפּליקאַציע; ער גייט אויך אַוועק ווען די אַפּליקאַציע גייט אַוועק.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="266"/>
+        <location filename="../qml/SettingsPage.qml" line="271"/>
         <source>Any endpoint whose name contains this is treated as the silent device and is never chosen as an output.</source>
         <translation>יעדער ענדפּוינט וועמענס נאָמען אַנטהאַלט דאָס ווערט באַטראַכט ווי דאָס שטיל מיטל און ווערט קיין מאָל נישט אויסגעקליבן ווי אַרויסגאַנג.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="274"/>
+        <location filename="../qml/SettingsPage.qml" line="279"/>
         <source>Objects need a signing key; without one the stream is the 5.1 bed only and placement pans within it. Only the path is remembered; the key stays in its file.</source>
         <translation>אָביעקטן דאַרפֿן אַן אונטערשריפֿט־שליסל; אָן אים איז דער סטרים בלויז דאָס 5.1 בעט און די שטעלונג פֿאַרטיילט זיך דערין. בלויז דער וועג ווערט געדענקט; דער שליסל בלײַבט אין זײַן טעקע.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="290"/>
+        <location filename="../qml/SettingsPage.qml" line="295"/>
         <source>no key file chosen</source>
         <translation>קיין שליסל־טעקע נישט אויסגעקליבן</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="305"/>
+        <location filename="../qml/SettingsPage.qml" line="310"/>
         <source>An unsigned object container would be refused outright by a validating decoder, so without a key no objects are sent.</source>
         <translation>אַן אומאונטערגעשריבענער אָביעקט־קאָנטיינער וואָלט גלײַך אָפּגעוואָרפֿן געוואָרן פֿון אַ באַשטעטיקנדיקן דעקאָדער, דעריבער אָן אַ שליסל ווערן קיין אָביעקטן נישט געשיקט.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="306"/>
+        <location filename="../qml/SettingsPage.qml" line="311"/>
         <source>With no file chosen here, the environment is honoured: ICLFORGE_SIGNING_KEY_FILE names a key file and ICLFORGE_SIGNING_KEY carries the key itself.</source>
         <translation>ווען קיין טעקע איז דאָ נישט אויסגעקליבן, גילט די סבֿיבֿה: ICLFORGE_SIGNING_KEY_FILE נעמט אָן אַ שליסל־טעקע און ICLFORGE_SIGNING_KEY טראָגט דעם שליסל אַליין.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="320"/>
+        <location filename="../qml/SettingsPage.qml" line="325"/>
         <source>LATENCY</source>
         <translation>לאַטענץ</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="322"/>
+        <location filename="../qml/SettingsPage.qml" line="327"/>
         <source>Normal · 32 ms frames</source>
         <translation>נאָרמאַל · 32 ms ראַמען</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="322"/>
+        <location filename="../qml/SettingsPage.qml" line="327"/>
         <source>Low · 5.3 ms frames</source>
         <translation>נידעריק · 5.3 ms ראַמען</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="324"/>
+        <location filename="../qml/SettingsPage.qml" line="329"/>
         <source>Latency</source>
         <translation>לאַטענץ</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="327"/>
+        <location filename="../qml/SettingsPage.qml" line="332"/>
         <source>Low latency shortens the E-AC-3 frame to one block and raises the bitrate to about 1.5 Mb/s so fifteen objects&apos; metadata still fits. The receiver&apos;s own decode delay does not change. Changing this restarts the stream.</source>
         <translation>נידעריקע לאַטענץ פֿאַרקירצט די E-AC-3 ראַם צו איין בלאָק און הייבט דעם ביטרייט צו אַרום 1.5 Mb/s אַז די מעטאַדאַטן פֿון פֿופֿצן אָביעקטן זאָלן נאָך אַרײַנפּאַסן. דעם רעסיווערס אייגענע דעקאָדיר-פֿאַרשפּעטיקונג ענדערט זיך ניט. ענדערן דאָס הייבט דעם שטראָם אָן פֿון דאָס נײַ.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="328"/>
-        <source>Not applicable to TrueHD 5.1, which has no short-frame form: its encoder works in intervals of about a tenth of a second and the stream leaves in 20 ms bursts, so it adds that delay before the receiver&apos;s own. It has not been measured end to end.</source>
+        <location filename="../qml/SettingsPage.qml" line="333"/>
+        <source>Not applicable to TrueHD 5.1, which has no short frames. Its encoder works in intervals of about a tenth of a second, and the stream leaves in 20 ms bursts. This adds to the delay of the receiver. There is no measurement of the full delay.</source>
         <translation>דאָס גילט נישט פֿאַר TrueHD 5.1, וואָס האָט נישט קיין קורצע פֿריימען־פֿאָרעם: זײַן ענקאָדער אַרבעט אין אינטערוואַלן פֿון בערך אַ צענטל סעקונדע און דער שטראָם גייט אַרויס אין בערסץ פֿון 20 ms, אַזוי אַז ער לייגט צו דעם פֿאַרציִג פֿאַר דעם פֿון דעם ריסיווער אַליין. עס איז נישט געמאָסטן פֿון עק צו עק.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="334"/>
+        <location filename="../qml/SettingsPage.qml" line="344"/>
         <source>CODEC</source>
         <translation>קאָדעק</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="336"/>
-        <location filename="../qml/SettingsPage.qml" line="342"/>
+        <location filename="../qml/SettingsPage.qml" line="346"/>
+        <location filename="../qml/SettingsPage.qml" line="352"/>
         <source>Bitrate</source>
         <translation>ביטרייט</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="346"/>
+        <location filename="../qml/SettingsPage.qml" line="356"/>
         <source>automatic</source>
         <translation>אויטאָמאַטיש</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="346"/>
+        <location filename="../qml/SettingsPage.qml" line="356"/>
         <source>256 kb/s</source>
         <translation>256 kb/s</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="346"/>
+        <location filename="../qml/SettingsPage.qml" line="356"/>
         <source>384 kb/s</source>
         <translation>384 kb/s</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="347"/>
+        <location filename="../qml/SettingsPage.qml" line="357"/>
         <source>448 kb/s</source>
         <translation>448 kb/s</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="347"/>
+        <location filename="../qml/SettingsPage.qml" line="357"/>
         <source>640 kb/s</source>
         <translation>640 kb/s</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="347"/>
+        <location filename="../qml/SettingsPage.qml" line="357"/>
         <source>1024 kb/s</source>
         <translation>1024 kb/s</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="348"/>
+        <location filename="../qml/SettingsPage.qml" line="358"/>
         <source>1536 kb/s</source>
         <translation>1536 kb/s</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="348"/>
+        <location filename="../qml/SettingsPage.qml" line="358"/>
         <source>2048 kb/s</source>
         <translation>2048 kb/s</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="373"/>
+        <location filename="../qml/SettingsPage.qml" line="383"/>
         <source>E-AC-3 · 5.1 bed + up to 15 objects · automatic is 448 kb/s, or 1536 kb/s in low latency</source>
         <translation>E-AC-3 · 5.1 בעט + ביז 15 אָביעקטן · אויטאָמאַטיש איז 448 kb/s, אָדער 1536 kb/s אין נידעריקער לאַטענץ</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="375"/>
+        <location filename="../qml/SettingsPage.qml" line="385"/>
         <source>Not applicable to TrueHD 5.1. It is lossless from the 24-bit values the mix is rounded to, and its rate follows the music, so there is no bitrate to set.</source>
         <translation>דאָס גילט נישט פֿאַר TrueHD 5.1. עס איז אָן פֿאַרלוסט פֿון די 24־ביט ווערטן צו וועלכע דער מיקס ווערט אָפּגערונדעט, און זײַן ראַטע גייט נאָך דער מוזיק, אַזוי אַז עס איז נישטאָ קיין ביטראַטע צו שטעלן.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="376"/>
+        <location filename="../qml/SettingsPage.qml" line="386"/>
         <source>Split stereo applications into two objects</source>
         <translation>צעטיילן סטערעאָ אַפּליקאַציעס אין צוויי אָביעקטן</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="449"/>
-        <source>System follows the language the desktop is set to. The translations are machine-made and have not been read by a speaker.</source>
+        <location filename="../qml/SettingsPage.qml" line="464"/>
+        <source>System follows the language the desktop is set to. The translations are machine-made, and no speaker checked them.</source>
         <translation>סיסטעם גייט נאָך דער שפּראַך אויף וועלכער דער דעסקטאָפּ איז אײַנגעשטעלט. די איבערזעצונגען זײַנען מאַשין־געמאַכט און קיין רעדער האָט זיי נישט איבערגעלייענט.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="452"/>
-        <location filename="../qml/SettingsPage.qml" line="459"/>
+        <location filename="../qml/SettingsPage.qml" line="469"/>
+        <location filename="../qml/SettingsPage.qml" line="476"/>
         <source>Text size</source>
         <translation>טעקסט־גרייס</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="462"/>
-        <source>Every size in the window follows this; 100% is the size it is drawn at. System takes the text size the desktop reports and counts 9 pt as 100%, so on a desktop whose base size is larger the window starts larger too.</source>
+        <location filename="../qml/SettingsPage.qml" line="479"/>
+        <source>Every size in the window follows this. 100% is the size of the design. System takes the text size of the desktop, and counts 9 pt as 100%. If that size is larger, the window is also larger.</source>
         <translation>יעדע גרייס אין דעם פֿענצטער גייט נאָך דעם; 100% איז די גרייס אין וועלכער עס ווערט געצייכנט. סיסטעם נעמט די טעקסט־גרייס וואָס דער דעסקטאָפּ מעלדט און רעכנט 9 pt ווי 100%, אַזוי אַז אויף אַ דעסקטאָפּ מיט אַ גרעסערער יסוד־גרייס הייבט זיך דאָס פֿענצטער אויך אָן גרעסער.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="465"/>
-        <location filename="../qml/SettingsPage.qml" line="471"/>
+        <location filename="../qml/SettingsPage.qml" line="485"/>
+        <location filename="../qml/SettingsPage.qml" line="491"/>
         <source>Motion</source>
         <translation>באַוועגונג</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="468"/>
+        <location filename="../qml/SettingsPage.qml" line="488"/>
         <source>Reduced</source>
         <translation>פֿאַרמינערט</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="469"/>
+        <location filename="../qml/SettingsPage.qml" line="489"/>
         <source>Full</source>
         <translation>פֿול</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="474"/>
+        <location filename="../qml/SettingsPage.qml" line="494"/>
         <source>Reduced stops the room&apos;s markers and level bars easing between readings: each shows the latest one at once. System follows the desktop&apos;s own setting for animation.</source>
         <translation>פֿאַרמינערט שטעלט אָפּ דאָס גליטשן פֿון די מאַרקערס אינעם צימער און פֿון די ניוואָ־באַלקנס צווישן מעסונגען: יעדעס ווײַזט גלייך די לעצטע. סיסטעם גייט נאָך דער אַנימאַציע־אײַנשטעלונג פֿון דעם דעסקטאָפּ.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="514"/>
+        <location filename="../qml/SettingsPage.qml" line="534"/>
         <source>Show applications with no audio</source>
         <translation>ווײַזן אַפּליקאַציעס אָן קלאַנג</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="515"/>
+        <location filename="../qml/SettingsPage.qml" line="535"/>
         <source>Running applications with a window but no audio session, greyed until they play. Off hides them unless they are placed.</source>
         <translation>לויפֿנדיקע אַפּליקאַציעס מיט אַ פֿענצטער אָבער אָן אַ קלאַנג־סעסיע, גראָ ביז זיי שפּילן. אָפּ באַהאַלט זיי סײַדן זיי זענען געשטעלט.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="521"/>
+        <location filename="../qml/SettingsPage.qml" line="541"/>
         <source>Show background processes in the room</source>
         <translation>ווײַזן הינטערגרונט־פּראָצעסן אין צימער</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="522"/>
+        <location filename="../qml/SettingsPage.qml" line="542"/>
         <source>Processes with sound but no window of their own (a virtual machine&apos;s backend, the text-input host). They stay in the bed either way.</source>
         <translation>פּראָצעסן מיט קלאַנג אָבער אָן אַן אייגן פֿענצטער (דער בעקענד פֿון אַ ווירטועלער מאַשין, דער טעקסט־אַרײַנגאַנג האָסט). זיי בלײַבן סײַ ווי אין בעט.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="534"/>
+        <location filename="../qml/SettingsPage.qml" line="554"/>
         <source>DIAGNOSTICS</source>
         <translation>דיאַגנאָסטיק</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="535"/>
-        <source>A text file for a bug report: the version and platform, the engine&apos;s counters, the endpoints the probe found, the two devices of the signal path, this app&apos;s settings and its recent messages. It does not carry the signing key, the path to it, or any environment variable&apos;s value; it does name your audio devices and running applications, so read it before you attach it.</source>
+        <location filename="../qml/SettingsPage.qml" line="555"/>
+        <source>A text file for a bug report. It has the version, the platform, the engine counters, the endpoints and the two devices of the signal path. It also has the settings and the recent messages. It does not have the signing key, its path, or the value of an environment variable. It has the names of your audio devices and applications, so read it before you attach it.</source>
         <translation>אַ טעקסט־טעקע פֿאַר אַ באַג־באַריכט: די ווערסיע און די פּלאַטפֿאָרמע, די ציילער פֿון דעם מאָטאָר, די ענדפּונקטן וואָס די פּראָבע האָט געפֿונען, די צוויי מכשירים פֿון דעם סיגנאַל־וועג, די אײַנשטעלונגען פֿון דער דאָזיקער אַפּליקאַציע און אירע לעצטע מעלדונגען. עס טראָגט נישט דעם סיגנירונג־שליסל, נישט דעם וועג צו אים, און נישט דעם ווערט פֿון וועלכער עס איז סבֿיבֿה־וואַריאַבל; עס דערמאָנט יאָ אײַערע אַודיאָ־מכשירים און לויפֿנדיקע אַפּליקאַציעס, טאָ לייענט עס איבער איידער איר צוגיט עס.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="539"/>
+        <location filename="../qml/SettingsPage.qml" line="565"/>
         <source>Save diagnostics…</source>
         <translation>היט אָפּ די דיאַגנאָסטיק…</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="550"/>
+        <location filename="../qml/SettingsPage.qml" line="576"/>
         <source>LYRIC EVENTS OUT</source>
         <translation>ווערטער־געשעענישן (אַרויס)</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="554"/>
+        <location filename="../qml/SettingsPage.qml" line="580"/>
         <source>Send the lyric strip&apos;s events over OSC</source>
         <translation>שיקן די געשעענישן פון דער ווערטער־שטרײַף דורך OSC</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="555"/>
+        <location filename="../qml/SettingsPage.qml" line="581"/>
         <source>The line and the word being sung, as OSC messages over UDP, for a lighting or show-control rig that follows them. Off until you turn it on.</source>
         <translation>די שורה און דאס וואָרט וואָס ווערן געזונגען, אלס OSC־מעלדונגען איבער UDP, פֿאַר א ליכט־ אדער שאו־קאנטראל־סיסטעם וואָס פֿאָלגט זיי. אויס ביז איר שאלט עס אָן.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="562"/>
-        <location filename="../qml/SettingsPage.qml" line="565"/>
+        <location filename="../qml/SettingsPage.qml" line="588"/>
+        <location filename="../qml/SettingsPage.qml" line="591"/>
         <source>Send to</source>
         <translation>שיקן צו</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="573"/>
-        <location filename="../qml/SettingsPage.qml" line="576"/>
+        <location filename="../qml/SettingsPage.qml" line="599"/>
+        <location filename="../qml/SettingsPage.qml" line="602"/>
         <source>Port</source>
         <translation>פּאָרט</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="592"/>
+        <location filename="../qml/SettingsPage.qml" line="618"/>
         <source>Lines</source>
         <translation>שורות</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="600"/>
+        <location filename="../qml/SettingsPage.qml" line="626"/>
         <source>Words</source>
         <translation>ווערטער</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="608"/>
+        <location filename="../qml/SettingsPage.qml" line="634"/>
         <source>Position, ten times a second</source>
         <translation>פּאָזיציע, צען מאָל אין סעקונדע</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="614"/>
-        <source>Each message begins with the application&apos;s name. /crucible/lyrics/state says following, stopped or cleared; /line gives the line&apos;s number, text and times; /word the same for a word of a word-timed line; /position the song&apos;s place in milliseconds. Times are milliseconds from the start of the song.</source>
+        <location filename="../qml/SettingsPage.qml" line="640"/>
+        <source>Each message begins with the application&apos;s name. The message /crucible/lyrics/state says following, stopped or cleared. The message /line gives the number, text and times of the line. The message /word gives the same for a word, if the words have times. The message /position gives the position in the song. Times are milliseconds from the start of the song.</source>
         <translation>יעדע מעלדונג הייבט אן מיטן נאמען פון דער אפליקאציע. /crucible/lyrics/state זאגט following, stopped אדער cleared; /line גיט די נומער, דעם טעקסט און די צײַטן פון דער שורה; /word דאס זעלבע פֿאַר א וואָרט פון א וואָרט־געצײַטיקטער שורה; /position דעם אָרט פון דעם ליד אין מיליסעקונדעס. צײַטן זענען מיליסעקונדעס פון אָנהייב פון ליד.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="624"/>
+        <location filename="../qml/SettingsPage.qml" line="655"/>
         <source>ABOUT</source>
         <translation>וועגן</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="625"/>
+        <location filename="../qml/SettingsPage.qml" line="656"/>
         <source>What this is, the version and build it came from, and the licences it carries.</source>
         <translation>וואָס דאָס איז, די ווערסיע און דער בוי פֿון וואַנען עס איז געקומען, און די ליצענצן וואָס עס טראָגט.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="629"/>
+        <location filename="../qml/SettingsPage.qml" line="660"/>
         <source>About Crucible…</source>
         <translation>וועגן Crucible…</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="376"/>
-        <source>Costs two slots per application; the pair sits either side of the position you place, and an application that cannot get two free slots waits in the bed. Applies to applications the engine meets from now on; each application&apos;s row can override it.</source>
+        <location filename="../qml/SettingsPage.qml" line="386"/>
+        <source>Uses two slots for each application. The pair is on the two sides of the position that you set. If there are not two free slots, the application waits in the bed. This applies to applications that start from now on. The row of each application can override it.</source>
         <translation>קאָסט צוויי שטעלן פּער אַפּליקאַציע; דאָס פּאָר זיצט אויף ביידע זײַטן פֿון דער געשטעלטער פּאָזיציע, און אַן אַפּליקאַציע וואָס קען נישט קריגן צוויי פֿרײַע שטעלן וואַרט אין בעט. גילט פֿאַר אַפּליקאַציעס וואָס דער מאָטאָר טרעפֿט פֿון איצט אָן; די שורה פֿון יעדער אַפּליקאַציע קען דאָס איבערשרײַבן.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="273"/>
+        <location filename="../qml/SettingsPage.qml" line="278"/>
         <source>SIGNING KEY</source>
         <translation>אונטערשרײַב-שליסל</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="297"/>
+        <location filename="../qml/SettingsPage.qml" line="302"/>
         <source>Browse…</source>
         <translation>בלעטערן…</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="298"/>
+        <location filename="../qml/SettingsPage.qml" line="303"/>
         <source>Clear</source>
         <translation>אויסמעקן</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="193"/>
+        <location filename="../qml/SettingsPage.qml" line="198"/>
         <source>Install driver</source>
         <translation>אינסטאַלירן דרײַווער</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="253"/>
+        <location filename="../qml/SettingsPage.qml" line="258"/>
         <source>Remove driver</source>
         <translation>אַראָפּנעמען דרײַווער</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="240"/>
-        <location filename="../qml/SettingsPage.qml" line="243"/>
+        <location filename="../qml/SettingsPage.qml" line="245"/>
+        <location filename="../qml/SettingsPage.qml" line="248"/>
         <source>Driver folder</source>
         <translation>דרײַווער-פּאַפּקע</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="258"/>
-        <location filename="../qml/SettingsPage.qml" line="261"/>
+        <location filename="../qml/SettingsPage.qml" line="263"/>
+        <location filename="../qml/SettingsPage.qml" line="266"/>
         <source>Silent device</source>
         <translation>שטילער מיטל</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="382"/>
+        <location filename="../qml/SettingsPage.qml" line="397"/>
         <source>APPEARANCE</source>
         <translation>אויסזען</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="384"/>
-        <location filename="../qml/SettingsPage.qml" line="388"/>
+        <location filename="../qml/SettingsPage.qml" line="399"/>
+        <location filename="../qml/SettingsPage.qml" line="403"/>
         <source>Theme</source>
         <translation>טעמע</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="386"/>
-        <location filename="../qml/SettingsPage.qml" line="395"/>
-        <location filename="../qml/SettingsPage.qml" line="416"/>
-        <location filename="../qml/SettingsPage.qml" line="457"/>
-        <location filename="../qml/SettingsPage.qml" line="468"/>
+        <location filename="../qml/SettingsPage.qml" line="401"/>
+        <location filename="../qml/SettingsPage.qml" line="410"/>
+        <location filename="../qml/SettingsPage.qml" line="431"/>
+        <location filename="../qml/SettingsPage.qml" line="474"/>
+        <location filename="../qml/SettingsPage.qml" line="488"/>
         <source>System</source>
         <translation>סיסטעם</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="386"/>
+        <location filename="../qml/SettingsPage.qml" line="401"/>
         <source>Light</source>
         <translation>ליכטיק</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="386"/>
+        <location filename="../qml/SettingsPage.qml" line="401"/>
         <source>Dark</source>
         <translation>טונקל</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="408"/>
-        <location filename="../qml/SettingsPage.qml" line="412"/>
+        <location filename="../qml/SettingsPage.qml" line="423"/>
+        <location filename="../qml/SettingsPage.qml" line="427"/>
         <source>Language</source>
         <translation>שפּראַך</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="393"/>
-        <location filename="../qml/SettingsPage.qml" line="403"/>
+        <location filename="../qml/SettingsPage.qml" line="408"/>
+        <location filename="../qml/SettingsPage.qml" line="418"/>
         <source>Palette</source>
         <translation>פּאַלעטע</translation>
     </message>
@@ -2127,65 +2127,65 @@
         <translation>אַ געבויטע דרייווער־פּעקל ליגט אין דעם דרייווער־פּאַפּקע, גרייט צו אינסטאַלירן.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="248"/>
+        <location filename="../qml/SettingsPage.qml" line="253"/>
         <source>Where install.ps1, remove.ps1 and the built package live: beside this app by default, or apps/crucible/windows/driver in a source tree.</source>
         <translation>וווּ install.ps1, remove.ps1 און דאָס געבויטע פּעקל ליגן: לעבן דער אַפּ דיפֿאָלט, אָדער apps/crucible/windows/driver אין אַ מקור־בוים.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="397"/>
+        <location filename="../qml/SettingsPage.qml" line="412"/>
         <source>Signal</source>
         <extracomment>Palette name. A product name: leave it as it is unless the language has an established rendering of its own.</extracomment>
         <translation>סיגנאַל</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="399"/>
+        <location filename="../qml/SettingsPage.qml" line="414"/>
         <source>Ink</source>
         <extracomment>Palette name, as &quot;Signal&quot; above.</extracomment>
         <translation>טינט</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="401"/>
+        <location filename="../qml/SettingsPage.qml" line="416"/>
         <source>Console</source>
         <extracomment>Palette name, as &quot;Signal&quot; above.</extracomment>
         <translation>קאָנסאָל</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="477"/>
+        <location filename="../qml/SettingsPage.qml" line="497"/>
         <source>3D layout</source>
         <translation>3D אויסלייג</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="479"/>
+        <location filename="../qml/SettingsPage.qml" line="499"/>
         <source>Auto</source>
         <translation>אויטאָ</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="481"/>
+        <location filename="../qml/SettingsPage.qml" line="501"/>
         <source>3D reference layout</source>
         <translation>3D רעפֿערענץ אויסלייג</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="484"/>
+        <location filename="../qml/SettingsPage.qml" line="504"/>
         <source>The speakers the 3D room draws for reference. Auto shows 5.1 while the stream is bed only and 7.1.4 once objects are on.</source>
         <translation>די רעדנערס וואָס דער 3D צימער צייכנט פֿאַר רעפֿערענץ. אויטאָ ווײַזט 5.1 בשעת דער סטרים איז בלויז בעט און 7.1.4 ווען אָביעקטן זענען אָן.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="491"/>
+        <location filename="../qml/SettingsPage.qml" line="511"/>
         <source>BEHAVIOUR</source>
         <translation>אויפֿפֿירונג</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="494"/>
+        <location filename="../qml/SettingsPage.qml" line="514"/>
         <source>Move the default output to the silent device on launch</source>
         <translation>באַוועג דעם סטאַנדאַרט אַרויסגאַנג צום שטילן מיטל בײַם אָנהייב</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="495"/>
+        <location filename="../qml/SettingsPage.qml" line="515"/>
         <source>Restored to the previous device on quit.</source>
         <translation>צוריקגעשטעלט צום פֿריִערדיקן מיטל בײַם אַרויסגיין.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="502"/>
+        <location filename="../qml/SettingsPage.qml" line="522"/>
         <source>Keep running in the tray when the window is closed</source>
         <translation>ווײַטער לויפֿן אין טרעי ווען דער פֿענצטער ווערט פֿאַרמאַכט</translation>
     </message>

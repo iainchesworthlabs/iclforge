@@ -41,6 +41,7 @@ QString container_label(wrap::Container container) {
         case wrap::Container::kMp4:
             return QStringLiteral("MP4");
         case wrap::Container::kTransport:
+        case wrap::Container::kM2ts:
             return QStringLiteral("a Blu-ray transport stream");
     }
     return {};

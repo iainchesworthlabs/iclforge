@@ -12,8 +12,16 @@ import { fileURLToPath } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 
+// Files served as they are, so they have no declarations. The compiled modules under ./wasm/ come from
+// `npm run embed-wasm`, not the build: scripts/check-package.mjs checks that they are there and load.
+const plainFiles = { "./wasm/*": "./wasm/*", "./package.json": "./package.json" };
+
 test("every entry of exports names a file the build wrote, with types before default", () => {
   for (const [entry, conditions] of Object.entries(pkg.exports)) {
+    if (entry in plainFiles) {
+      assert.equal(conditions, plainFiles[entry]);
+      continue;
+    }
     assert.deepEqual(Object.keys(conditions), ["types", "default"], `${entry}: types must come first`);
     for (const [condition, path] of Object.entries(conditions)) {
       assert.ok(existsSync(join(root, path)), `${entry} ${condition}: ${path} is missing`);
@@ -30,6 +38,7 @@ test("./ac4 is exported, loads through the package's own name, and its declarati
     "Ac4Encoder",
     "loadAc4Module",
     "syncFrame",
+    "scanSyncFrames",
     "Ac4BedChannel",
     "Ac4ObjectCoding",
     "Ac4AjocDownmix",
@@ -49,6 +58,16 @@ test("./ac4 is exported, loads through the package's own name, and its declarati
     "Ac4ObjectProperties",
     "Ac4ObjectMetadataUpdate",
     "Ac4Experimental",
+    "Ac4FurtherLoudness",
+    "Ac4DrcConfig",
+    "Ac4DrcModeConfig",
+    "Ac4DownmixConfig",
+    "Ac4DialogueConfig",
+    "Ac4DialogueMix",
+    "Ac4EmdfPayload",
+    "Ac4SubstreamConfig",
+    "Ac4AssociatedMix",
+    "Ac4PresentationConfig",
     "RawAc4Object",
     "RawAc4ObjectUpdate",
     "RawAc4ObjectProperties",
@@ -63,6 +82,10 @@ test("./truehd is exported, loads through the package's own name, and its declar
   const truehd = await import("iclforge-wasm-decoder/truehd");
   const values = [
     "TruehdDecoder",
+    "TruehdEncoder",
+    "TruehdEncodeError",
+    "TruehdEncodeErrorKind",
+    "truehdDefaultChannelAssignment",
     "TruehdScannedStream",
     "TruehdError",
     "TruehdErrorKind",
@@ -78,6 +101,10 @@ test("./truehd is exported, loads through the package's own name, and its declar
   const declarations = readFileSync(join(root, "dist", "truehd.d.ts"), "utf8");
   const declared = [
     "TruehdDecoder",
+    "TruehdEncoder",
+    "TruehdEncodeError",
+    "TruehdEncodeErrorKind",
+    "truehdDefaultChannelAssignment",
     "TruehdScannedStream",
     "TruehdError",
     "TruehdErrorKind",
@@ -86,6 +113,10 @@ test("./truehd is exported, loads through the package's own name, and its declar
     "truehdProbe",
     "truehdScanUnits",
     "TruehdDecoderOptions",
+    "TruehdEncoderOptions",
+    "TruehdDownmixGains",
+    "TruehdEncodedUnit",
+    "TruehdEncoderStats",
     "TruehdStreamInfo",
     "TruehdUnits",
     "TruehdRestart",

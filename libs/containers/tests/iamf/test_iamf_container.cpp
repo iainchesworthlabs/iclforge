@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <initializer_list>
 #include <string>
 #include <vector>
 
@@ -419,6 +420,57 @@ TEST_CASE("IAMF reader rejects what is not an IAMF file", "[iamf][container]") {
         auto parsed = iamf::read_isobmff(copy);
         REQUIRE_FALSE(parsed.has_value());
         CHECK(parsed.error() == iamf::Error::kNotIamf);
+    }
+    SECTION("a sample table that states more than the file holds") {
+        const auto put = [](Bytes& data, std::size_t at, std::uint32_t value) {
+            for (std::size_t i = 0; i < 4; ++i) {
+                data[at + i] = static_cast<std::byte>(value >> (24 - 8 * i));
+            }
+        };
+        const auto body_of = [](const Bytes& data, std::size_t begin,
+                                std::initializer_list<const char*> path) {
+            std::size_t end = data.size();
+            for (const char* type : path) {
+                const auto boxes = boxes_in(data, begin, end);
+                const Box* next = find(boxes, type);
+                REQUIRE(next != nullptr);
+                begin = next->body;
+                end = next->end;
+            }
+            return begin;
+        };
+        const auto refused = [](const Bytes& data) {
+            const auto parsed = iamf::read_isobmff(data);
+            return !parsed.has_value() && parsed.error() == iamf::Error::kBadBox;
+        };
+
+        // A few changed bytes, each of which would ask for gigabytes.
+        Bytes copy = *file;
+        const std::size_t stsz = body_of(copy, 0, {"moov", "trak", "mdia", "minf", "stbl", "stsz"});
+        put(copy, stsz + 4, 1);            // sample_size
+        put(copy, stsz + 8, 0x7FFFFFFFU);  // sample_count
+        CHECK(refused(copy));
+
+        auto sequence = iamf::build_sequence(track, frames);
+        REQUIRE(sequence.has_value());
+        auto writer = iamf::FragmentedWriter::create(*sequence);
+        REQUIRE(writer.has_value());
+        Bytes fragmented = writer->initialization_segment();
+        const std::size_t moof_at = fragmented.size();
+        const auto fragment = writer->fragment(sequence->temporal_units);
+        REQUIRE(fragment.has_value());
+        fragmented.insert(fragmented.end(), fragment->begin(), fragment->end());
+        REQUIRE(iamf::read_isobmff(fragmented).has_value());
+
+        const std::size_t default_size = body_of(fragmented, 0, {"moov", "mvex", "trex"}) + 16;
+        const std::size_t trun = body_of(fragmented, moof_at, {"moof", "traf", "trun"});
+        put(fragmented, trun, 0x000001);         // only a data offset: every size is the default
+        put(fragmented, trun + 4, 0x7FFFFFFFU);  // sample_count
+        for (const std::uint32_t size : {0U, 1U}) {
+            CAPTURE(size);
+            put(fragmented, default_size, size);
+            CHECK(refused(fragmented));
+        }
     }
     SECTION("every truncation, and a thousand corruptions, are handled") {
         for (std::size_t length = 0; length < file->size(); length += 7) {

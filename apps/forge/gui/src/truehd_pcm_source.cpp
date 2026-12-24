@@ -22,6 +22,7 @@
 #include "iclforge/truehd/io/major_sync.hpp"
 #include "container_input.hpp"
 #include "container_stream.hpp"
+#include "truehd_wav_layout.hpp"
 
 namespace forge_gui {
 
@@ -296,49 +297,6 @@ std::size_t TruehdPcmSource::read(std::uint64_t at, std::size_t frames,
 
 namespace {
 
-// The WAVE_FORMAT_EXTENSIBLE speaker bit of a TrueHD channel, 0 for one the format has no bit for.
-std::uint32_t speaker_bit(th::Channel channel) {
-    switch (channel) {
-        case th::Channel::kL:
-            return 0x1;
-        case th::Channel::kR:
-            return 0x2;
-        case th::Channel::kC:
-            return 0x4;
-        case th::Channel::kLfe:
-            return 0x8;
-        case th::Channel::kLrs:
-            return 0x10;
-        case th::Channel::kRrs:
-            return 0x20;
-        case th::Channel::kLc:
-            return 0x40;
-        case th::Channel::kRc:
-            return 0x80;
-        case th::Channel::kCs:
-            return 0x100;
-        case th::Channel::kLs:
-            return 0x200;
-        case th::Channel::kRs:
-            return 0x400;
-        case th::Channel::kTs:
-            return 0x800;
-        case th::Channel::kLvh:
-            return 0x1000;
-        case th::Channel::kCvh:
-            return 0x2000;
-        case th::Channel::kRvh:
-            return 0x4000;
-        case th::Channel::kLsd:
-        case th::Channel::kRsd:
-        case th::Channel::kLw:
-        case th::Channel::kRw:
-        case th::Channel::kLfe2:
-            break;
-    }
-    return 0;
-}
-
 void put_le(std::vector<std::uint8_t>& out, std::uint32_t value, int bytes) {
     for (int i = 0; i < bytes; ++i) {
         out.push_back(static_cast<std::uint8_t>((value >> (8U * static_cast<unsigned>(i))) & 0xFFU));
@@ -346,23 +304,6 @@ void put_le(std::vector<std::uint8_t>& out, std::uint32_t value, int bytes) {
 }
 
 }  // namespace
-
-std::uint32_t truehd_wav_channel_mask(std::span<const th::Channel> layout, int channels) {
-    if (layout.size() != static_cast<std::size_t>(channels)) {
-        return 0;
-    }
-    std::uint32_t mask = 0;
-    std::uint32_t last = 0;
-    for (const th::Channel channel : layout) {
-        const std::uint32_t bit = speaker_bit(channel);
-        if (bit == 0 || bit <= last) {
-            return 0;
-        }
-        mask |= bit;
-        last = bit;
-    }
-    return mask;
-}
 
 std::string write_truehd_wav24(TruehdPcmSource& source, const std::filesystem::path& path) {
     const TruehdPcmInfo& info = source.info();
@@ -380,6 +321,7 @@ std::string write_truehd_wav24(TruehdPcmSource& source, const std::filesystem::p
         }
     };
     const std::uint32_t block = channels * kBits / 8;
+    const auto layout = iclforge::apps::truehd_wav_layout(info.layout, info.channels);
     tag("RIFF");
     put_le(header, 0xFFFFFFFFU, 4);
     tag("WAVE");
@@ -393,7 +335,7 @@ std::string write_truehd_wav24(TruehdPcmSource& source, const std::filesystem::p
     put_le(header, kBits, 2);
     put_le(header, 22, 2);
     put_le(header, kBits, 2);
-    put_le(header, truehd_wav_channel_mask(info.layout, info.channels), 4);
+    put_le(header, layout.mask, 4);
     constexpr std::array<std::uint8_t, 16> kPcm{0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x10, 0x00,
                                                 0x80, 0x00, 0x00, 0xAA, 0x00, 0x38, 0x9B, 0x71};
     header.insert(header.end(), kPcm.begin(), kPcm.end());
@@ -413,7 +355,7 @@ std::string write_truehd_wav24(TruehdPcmSource& source, const std::filesystem::p
         }
         bytes.clear();
         for (std::size_t s = 0; s < got; ++s) {
-            for (std::size_t c = 0; c < channels; ++c) {
+            for (const std::size_t c : layout.order) {
                 const auto value = static_cast<std::int32_t>(std::lround(static_cast<double>(planar[c][s]) * 8388608.0));
                 const auto bits = static_cast<std::uint32_t>(value);
                 bytes.push_back(static_cast<std::uint8_t>(bits & 0xFFU));

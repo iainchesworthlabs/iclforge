@@ -296,7 +296,7 @@ std::optional<std::string> own_layout(std::uint16_t channels) {
         case 6:
             return "L,R,C,LFE,Ls,Rs";
         case 8:
-            return "L,R,C,LFE,Ls,Rs,Lrs,Rrs";
+            return "L,R,C,LFE,Lrs,Rrs,Ls,Rs";
         default:
             return std::nullopt;
     }

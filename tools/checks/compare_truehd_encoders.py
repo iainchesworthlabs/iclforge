@@ -149,9 +149,6 @@ def ffmpeg_encode(wav, out):
     return out.stat().st_size if result.returncode == 0 and out.exists() else None
 
 
-SEVEN_ONE_MASK = 0x63F  # FL FR FC LFE BL BR SL SR, the order of a standard 7.1 WAV file
-
-
 def wav_channel_mask(path):
     """The channel mask of a WAVE_FORMAT_EXTENSIBLE file, or 0 (no mask: TrueHD's order)."""
     data = path.read_bytes()
@@ -164,13 +161,12 @@ def wav_channel_mask(path):
 def expected_channel_map(path, channels):
     """Where `forge decode` puts each channel of this source.
 
-    A file with no mask is read and written in TrueHD's order, so no channel moves. A 7.1 file with
-    the standard mask lists the rear surrounds before the side surrounds (BL BR SL SR), where TrueHD
-    has Ls Rs before Lrs Rrs: the encoder maps by the mask and `forge decode`, which writes no mask,
-    returns TrueHD's order, so the last four channels come back swapped in pairs. FFmpeg's strict
-    decode, which writes the mask's order, returns the source as it is and is held to that."""
-    if channels == 8 and wav_channel_mask(path) == SEVEN_ONE_MASK:
-        return list(interop.FFMPEG_ORDER[8])
+    `forge decode` writes the order of the WAV's mask bits, and so does FFmpeg: the back pair of 7.1
+    (Lrs Rrs) comes before its side pair (Ls Rs). A file with a mask is in that order already, so no
+    channel moves. A file with no mask is read in TrueHD's order (Ls Rs before Lrs Rrs), so the last
+    four channels of 7 or 8 come back swapped in pairs."""
+    if wav_channel_mask(path) == 0:
+        return list(interop.FFMPEG_ORDER.get(channels, range(channels)))
     return list(range(channels))
 
 
@@ -246,8 +242,8 @@ def row_for(args, scratch, name, wav, dee_stream, note):
     row["forge_encode_x_realtime"] = round(len(samples) / rate / seconds, 1) if seconds else None
     row["forge_decode_exact"] = forge_decode_exact(args.forge, stream, wav, scratch)
     if shutil.which("ffmpeg"):
-        # A standard 7.1 file is already in FFmpeg's decode order (see expected_channel_map).
-        in_order = expected_channel_map(wav, channels) != list(range(channels))
+        # A file with a mask is already in FFmpeg's decode order (see expected_channel_map).
+        in_order = wav_channel_mask(wav) != 0
         row["ffmpeg_decode_exact"] = ffmpeg_decode_exact(stream, samples, channels, bits, in_order)
         reference = scratch / f"{name}.ffmpeg.thd"
         row["ffmpeg_bytes"] = ffmpeg_encode(wav, reference)

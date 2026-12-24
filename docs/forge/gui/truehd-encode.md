@@ -8,7 +8,7 @@ This is a separate dialog, because a lossless encode has no bit rate, coding mod
 source in the workbench.
 
 1. Click **Choose WAV…** and select the source.
-2. Change the **Save as…** name if necessary. The extension selects the file type: `.thd`, `.mkv`, `.mp4`, or `.m2ts` and `.ts`.
+2. Change the **Save as…** name if necessary. The extension selects the file type: `.thd`, `.mkv`, `.mp4`, `.ts` or `.m2ts` (Blu-ray packets).
 3. Set the options that you want.
 4. Click **Encode**.
 
@@ -16,8 +16,8 @@ A progress bar and a **Stop** button appear. If you stop the run, Forge writes n
 the buttons shows the channels, the rate, the length, the access units and the restart intervals. It also compares the size with
 the 24-bit PCM.
 
-**The channels.** The channel mask of the WAV file gives the speakers. If the file has no mask, Forge uses the order that
-`forge decode` writes (L R C LFE Ls Rs). If the speakers are not a TrueHD channel assignment, Forge refuses the file and tells you
+**The channels.** The channel mask of the WAV file gives the speakers. If the file has no mask, Forge uses the order
+L R C LFE Ls Rs Lrs Rrs. If the speakers are not a TrueHD channel assignment, Forge refuses the file and tells you
 why.
 
 **The options:**

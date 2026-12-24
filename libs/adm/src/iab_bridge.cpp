@@ -278,19 +278,14 @@ void note(std::vector<std::string>& notes, std::string text) {
     }
 }
 
-// TS 103 420 §8.3.2.2's own 16-channel cap, the same constant and reasoning bridge.cpp's own
-// kMaxChannels documents for build() - reused by citation, not by symbol, since that one has
-// internal linkage in its own translation unit. As there, it counts the channels that become an
-// object, which leaves out the LFE bed channels: they are the encoder's implicit LFE.
-constexpr std::size_t kMaxChannels = 15;
-
 bool is_lfe_identity(const ChannelIdentity& identity) {
     return identity.key.is_bed && identity.bed_placement->lfe;
 }
 
 }  // namespace
 
-std::expected<IabBridgeResult, BridgeError> build_iab(std::span<const iclforge::iab::IABitstreamFrame> frames) {
+std::expected<IabBridgeResult, BridgeError> build_iab(
+    std::span<const iclforge::iab::IABitstreamFrame> frames, std::size_t max_objects) {
     if (frames.empty()) {
         return std::unexpected(BridgeError::kEmptyIabStream);
     }
@@ -303,7 +298,7 @@ std::expected<IabBridgeResult, BridgeError> build_iab(std::span<const iclforge::
         std::ranges::count_if(*identities, [](const ChannelIdentity& identity) {
             return !is_lfe_identity(identity);
         }));
-    if (object_slots > kMaxChannels) {
+    if (object_slots > std::min(max_objects, kMasterObjectSlots)) {
         return std::unexpected(BridgeError::kTooManyChannels);
     }
 

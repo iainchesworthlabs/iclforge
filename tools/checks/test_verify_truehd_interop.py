@@ -88,6 +88,25 @@ class HandbuiltOutcomes(unittest.TestCase):
         self.assertTrue(problems(fixture, (stream, "")))  # not permuted: the signal is not it
         self.assertEqual(V.in_stream_order(ffmpeg, 8, columns), stream)
 
+    def test_a_forge_wav_is_put_back_in_the_streams_order_by_its_mask(self):
+        def wav(mask, order):
+            samples = b"".join(bytes([c]) * 3 for c in order)
+            fmt = bytearray(40)
+            fmt[0:2] = (0xFFFE).to_bytes(2, "little")
+            fmt[2:4] = len(order).to_bytes(2, "little")
+            fmt[14:16] = (24).to_bytes(2, "little")
+            fmt[20:24] = mask.to_bytes(4, "little")
+            return (
+                b"RIFF" + bytes(4) + b"WAVEfmt " + (40).to_bytes(4, "little") + bytes(fmt)
+                + b"data" + len(samples).to_bytes(4, "little") + samples
+            )  # fmt: skip
+
+        stream = b"".join(b"\x00" + bytes([c]) * 3 for c in range(8))
+        self.assertEqual(V.wav_as_s32le(wav(0x63F, [0, 1, 2, 3, 6, 7, 4, 5])), stream)
+        self.assertEqual(V.wav_as_s32le(wav(0, range(8))), stream)  # no mask: the stream's order
+        self.assertEqual(V.stream_columns(0x60F), [0, 1, 2, 3, 4, 5])
+        self.assertEqual(V.stream_columns(0x70F), [0, 1, 2, 3, 6, 4, 5])  # L R C LFE Ls Rs Cs
+
     def test_an_unknown_outcome_is_a_problem(self):
         fixture = {"channels": 2, "ffmpeg": {"outcome": "maybe"}}
         self.assertTrue(problems(fixture, (PCM, "")))

@@ -9,6 +9,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <memory>
 #include <numbers>
 #include <optional>
 #include <span>
@@ -697,4 +698,155 @@ TEST_CASE("atmos-adm refuses a master of nothing but its LFE", "[cli][atmos-adm]
         CHECK(contains(text, "names only LFE channel(s)"));
         CHECK_FALSE(fs::exists(out));
     }
+}
+
+namespace {
+
+// An ADM master of `count` dynamic objects and an LFE. The objects are at four places, a tone each,
+// so that a reduction has an exact answer: object i is at place i modulo 4.
+constexpr std::array<iclforge::objects::oba::Position, 4> kFourPlaces{
+    {{.x = 0.0, .y = 0.0, .z = 0.0},
+     {.x = 1.0, .y = 0.0, .z = 0.0},
+     {.x = 0.0, .y = 1.0, .z = 0.0},
+     {.x = 1.0, .y = 1.0, .z = 0.0}}};
+
+double object_tone_hz(std::size_t object) {
+    return 250.0 + 125.0 * static_cast<double>(object);
+}
+
+fs::path write_object_master(const fs::path& path, std::size_t count) {
+    const auto frames = static_cast<std::size_t>(8 * iclforge::ac3::kSamplesPerFrame);
+    std::vector<std::vector<float>> pcm(count + 1, std::vector<float>(frames));
+    std::vector<iclforge::adm::WriteObjectUpdate> updates(count);
+    iclforge::adm::WriteInput input;
+    input.sample_rate = kLfeSampleRate;
+    for (std::size_t c = 0; c <= count; ++c) {
+        const double hz = c == count ? kLfeHz : object_tone_hz(c);
+        for (std::size_t n = 0; n < frames; ++n) {
+            pcm[c][n] = static_cast<float>(
+                0.05 * std::sin(2.0 * std::numbers::pi * hz * static_cast<double>(n) /
+                                static_cast<double>(kLfeSampleRate)));
+        }
+        if (c < count) {
+            updates[c].state.position = kFourPlaces[c % 4];
+            input.channels.push_back({.name = "object " + std::to_string(c),
+                                      .pcm = pcm[c],
+                                      .bed_label = std::nullopt,
+                                      .updates = std::span{&updates[c], 1}});
+        } else {
+            input.channels.push_back(
+                {.name = "LFE", .pcm = pcm[c], .bed_label = BedLabel::kLfe, .updates = {}});
+        }
+    }
+    const auto document = iclforge::adm::write(input);
+    REQUIRE(document.has_value());
+    REQUIRE(iclforge::adm::write_bw64(path.string(), *document).has_value());
+    return path;
+}
+
+// Decodes a stream to an ADM master and returns it bridged, with the document its audio borrows
+// from.
+struct BackToMaster {
+    iclforge::adm::AdmDocument document;
+    iclforge::adm::BridgeResult bridged;
+};
+
+std::unique_ptr<BackToMaster> back_to_master(const fs::path& dir, const fs::path& stream,
+                                             const std::string& name, const std::string& options) {
+    const auto master = dir / (name + "_back.wav");
+    const auto log = dir / (name + "_back.log");
+    const auto rc = run_cli("decode " + quoted(stream) + " " + quoted(dir / (name + "_pcm.wav")) +
+                                " \"\" " + quoted(master) + options,
+                            log);
+    INFO(read_log(log));
+    REQUIRE(rc == 0);
+    auto document = iclforge::adm::parse_bw64(master.string());
+    REQUIRE(document.has_value());
+    auto out = std::make_unique<BackToMaster>();
+    out->document = std::move(*document);
+    auto bridged = iclforge::adm::build(out->document, {}, iclforge::adm::kMasterObjectSlots);
+    REQUIRE(bridged.has_value());
+    out->bridged = std::move(*bridged);
+    return out;
+}
+
+// Every source of write_object_master is in a stream's objects, and the object that has most of it
+// is where the source was.
+void check_places(const BackToMaster& back, std::size_t count) {
+    const auto placed = iclforge::objects::oba::evaluate_placements(back.bridged.paths, 0.1);
+    for (std::size_t i = 0; i < count; ++i) {
+        std::size_t best = 0;
+        double loudest = 0.0;
+        for (std::size_t c = 0; c < back.bridged.channel_count(); ++c) {
+            const double level =
+                tone_magnitude(back.bridged.pcm[c], object_tone_hz(i), kLfeSampleRate) *
+                (back.bridged.is_lfe[c] ? 0.0 : placed[c].gain);
+            if (level > loudest) {
+                loudest = level;
+                best = c;
+            }
+        }
+        CAPTURE(i, best, loudest);
+        // Of 0.05: JOC cannot tell objects in one place apart, so they share what is there.
+        CHECK(loudest > 0.01);
+        const auto& want = kFourPlaces[i % 4];
+        CHECK(std::abs(placed[best].position.x - want.x) < 0.05);
+        CHECK(std::abs(placed[best].position.y - want.y) < 0.05);
+    }
+}
+
+}  // namespace
+
+// A master with more objects than a stream carries was refused. It is mixed down to the fifteen of
+// E-AC-3 Atmos (TS 103 420 8.3.2.2: sixteen with the LFE), and the run says so.
+TEST_CASE("atmos-adm mixes a master of 24 objects into the fifteen a stream carries",
+          "[cli][atmos-adm][reduce]") {
+    const auto dir = scratch_dir();
+    const auto master = write_object_master(dir / "reduce_24.wav", 24);
+    const auto stream = dir / "reduce_24.ec3";
+    const auto log = dir / "reduce_24.log";
+    const auto rc = run_cli("atmos-adm " + quoted(master) + " " + quoted(stream) + " 1024", log);
+    const auto text = read_log(log);
+    INFO(text);
+    REQUIRE(rc == 0);
+    CHECK(contains(text, "24 bed channels and objects are mixed into the 15 objects"));
+    CHECK(contains(text, "15 dynamic object(s) + the bed's LFE = 16 objects"));
+
+    const auto back = back_to_master(dir, stream, "reduce_24", "");
+    CHECK(back->bridged.object_slot_count() == 15);
+    CHECK(back->bridged.lfe_count() == 1);
+    check_places(*back, 24);
+}
+
+TEST_CASE("atmos-adm codec=ac4 carries 24 objects as they are", "[cli][atmos-adm][reduce][ac4]") {
+    // AC-4's object encoder takes 64, so nothing is mixed; the bridge used to refuse these too.
+    const auto dir = scratch_dir();
+    const auto master = write_object_master(dir / "reduce_ac4.wav", 24);
+    const auto stream = dir / "reduce_ac4.ac4";
+    const auto log = dir / "reduce_ac4.log";
+    const auto rc = run_cli(
+        "atmos-adm " + quoted(master) + " " + quoted(stream) + " 1536 \"\" codec=ac4 coding=direct",
+        log);
+    const auto text = read_log(log);
+    INFO(text);
+    REQUIRE(rc == 0);
+    CHECK_FALSE(contains(text, "are mixed into"));
+    CHECK(contains(text, "24 dynamic object(s) + the LFE object = 25 objects"));
+}
+
+TEST_CASE("truehd-atmos mixes a master of 24 objects into its sixteen channels",
+          "[cli][truehd][reduce]") {
+    const auto dir = scratch_dir();
+    const auto master = write_object_master(dir / "reduce_thd.wav", 24);
+    const auto stream = dir / "reduce_thd.thd";
+    const auto log = dir / "reduce_thd.log";
+    const auto rc = run_cli("truehd-atmos " + quoted(master) + " " + quoted(stream), log);
+    const auto text = read_log(log);
+    INFO(text);
+    REQUIRE(rc == 0);
+    CHECK(contains(text, "24 bed channels and objects are mixed into the 15 objects"));
+
+    const auto back = back_to_master(dir, stream, "reduce_thd", " truehd-presentation=all");
+    CHECK(back->bridged.object_slot_count() == 15);
+    check_places(*back, 24);
 }

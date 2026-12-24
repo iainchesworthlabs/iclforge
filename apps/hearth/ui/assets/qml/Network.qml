@@ -156,7 +156,7 @@ Item {
                     spacing: Theme.gap / 2
 
                     Text {
-                        text: qsTr("JUST PAIRED")
+                        text: qsTr("NEW PAIR")
                         color: Theme.accentInk
                         font.pixelSize: Theme.fontMicro
                         font.bold: true
@@ -165,7 +165,7 @@ Item {
                     Text {
                         Layout.fillWidth: true
                         Layout.minimumWidth: 0
-                        text: qsTr("%1 isn't playing anything yet").arg(NetworkController.selectedSink.name ?? "")
+                        text: qsTr("%1 plays nothing yet").arg(NetworkController.selectedSink.name ?? "")
                         color: Theme.text
                         font.bold: true
                         font.pixelSize: Theme.fontBody

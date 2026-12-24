@@ -162,7 +162,7 @@ jobs:
         # until C5) are outside the scope.
         #
         # libs/truehd joined it on 2026-10-31; it was left to CodeQL and Sonar before.
-        # clang-tidy 22.1.2 (the pin) over libs/truehd/src found nothing in the library's own
+        # clang-tidy 22.1.2 over libs/truehd/src found nothing in the library's own
         # files but one: libs/truehd/src/internal/avx2/coded_bits_avx2.cpp lacks <cstdint> and
         # <span> (misc-include-cleaner, four reports). It is the encoder's kernel and the
         # performance package's, so it is out of the scope here until that package adds the two

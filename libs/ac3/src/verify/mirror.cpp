@@ -234,7 +234,7 @@ std::string report(std::span<const Mismatch> mismatches, int fbw_channels, int c
     std::string out;
     for (const auto& mismatch : mismatches) {
         if (!out.empty()) {
-            out += "\n";
+            out += '\n';
         }
         out += describe(mismatch, fbw_channels, coded_channels);
     }

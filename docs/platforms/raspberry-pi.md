@@ -41,10 +41,10 @@ A 64-bit OS is necessary (`aarch64`, not `armhf` or `armv7`). The project has no
 
 ## Requirements
 
-The requirements are the same as for [Linux](linux.md#toolchains). But the package archive of Raspberry Pi OS (Debian 13 "Trixie") does not have the GCC 16 and Clang 22 versions that CI uses. The code does not need those exact versions. The toolchain files look for these compilers, in this order:
+The requirements are the same as for [Linux](linux.md#toolchains). But the package archive of Raspberry Pi OS (Debian 13 "Trixie") does not have the GCC 16 and Clang 23 versions that CI uses. The code does not need those exact versions. The toolchain files look for these compilers, in this order:
 
 - GCC: `gcc-16`, `gcc-15`, `gcc-14`, `gcc-13`, `gcc`
-- Clang: `clang-22`, `clang`, `clang-21`, `clang-20`.
+- Clang: `clang-23`, `clang`, `clang-22`, `clang-21`, `clang-20`.
 
 GCC 14 of Trixie is in the list. Clang 19 of Trixie is not in the list. The build finds it only if it has the name `clang`. [Verified configuration](#verified-configuration) shows the versions on the board.
 

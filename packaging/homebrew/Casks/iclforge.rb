@@ -49,7 +49,9 @@ cask "iclforge" do
   # (there via DERIVED_VERSION_OVERRIDE=v#{version}), just read the other
   # way here since the Cask consumes a prebuilt filename instead of naming
   # its own.
-  dmg_version = version.major_minor_patch
+  #
+  # Not version.major_minor_patch: that keeps the pre-release word and gives "0.11.0-beta".
+  dmg_version = version.to_s.split("-").first
 
   url "https://github.com/iainchesworthlabs/iclforge/releases/download/v#{version}/iclforge-#{dmg_version}-Darwin.dmg"
   name "forge-gui"
@@ -68,20 +70,17 @@ cask "iclforge" do
   # see that file's own comment. A cask can only name a macOS release, not a
   # point release, so 14.0-14.3 pass this check and then meet macOS's own
   # "requires macOS 14.4 or later" at launch.
-  depends_on macos: ">= :sonoma"
+  depends_on macos: :sonoma
 
   app "forge-gui.app"
 
   caveats <<~EOS
-    forge-gui is not Apple-notarized or code-signed. release.yml
-    (.github/workflows/release.yml) signs release artifacts with GPG (a detached
-    .asc) and attests build provenance via Sigstore/OIDC - neither is Apple code
-    signing. macOS Gatekeeper will very likely refuse to open the app on first
-    launch ("cannot be opened because the developer cannot be verified") until you
-    right-click forge-gui.app in Finder and choose Open, or run:
+    Apple did not sign or notarize forge-gui. The release files have a GPG
+    signature and Sigstore provenance, but macOS does not use these. macOS
+    blocks the app when you open it for the first time. To open it, go to
+    System Settings > Privacy & Security and select "Open Anyway", or run:
       xattr -dr com.apple.quarantine "#{appdir}/forge-gui.app"
-    This Cask itself is unverified on real hardware, same as every other macOS
-    claim in this project - see docs/platforms/macos.md, which documents each one
-    as CI-only until someone with a Mac checks it by hand.
+    CI builds this app, but there is no recorded test of this cask on a Mac.
+    See docs/platforms/macos.md in the iclforge repository.
   EOS
 end

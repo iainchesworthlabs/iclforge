@@ -18,6 +18,8 @@
 #include "../support.hpp"
 #include "encode.hpp"
 #include "iclforge/ac3/encoder/plan.hpp"
+#include "iclforge/base/wav.hpp"
+#include "iclforge/dsp/resampler.hpp"
 #include "iclforge/truehd/core/format.hpp"
 #include "iclforge/truehd/io/elementary.hpp"
 #include "iclforge/truehd/io/major_sync.hpp"
@@ -43,12 +45,24 @@ namespace {
 
 namespace fs = std::filesystem;
 
-// A name in the system's temporary directory that this process has not used.
-fs::path scratch_wav_path() {
-    static std::atomic<unsigned> counter{0};
-    const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
-    return fs::temp_directory_path() /
-           fmt::format("forge-transcode-{}-{}.wav", stamp, counter.fetch_add(1));
+// The WAV of a decode at twice or four times the family's rate, brought down to it in place.
+bool resample_wav(const fs::path& wav, std::uint32_t rate) {
+    const auto decoded = iclforge::base::read_wav(wav.string());
+    if (!decoded) {
+        fmt::println(stderr, "error: {}: {}", wav.string(),
+                     iclforge::base::describe(decoded.error()));
+        return false;
+    }
+    const auto channels =
+        iclforge::dsp::resample_planar(decoded->channels, decoded->sample_rate, rate);
+    const auto written =
+        iclforge::base::write_wav_f32(wav.string(), channels, rate, {}, decoded->channel_mask);
+    if (!written) {
+        fmt::println(stderr, "error: {}: {}", wav.string(),
+                     iclforge::base::describe(written.error()));
+        return false;
+    }
+    return true;
 }
 
 // The dialogue norm a TrueHD stream stores for the presentation a decode delivers, as an AC-3 or
@@ -58,6 +72,19 @@ fs::path scratch_wav_path() {
 // (libs/truehd/ERRATA.md, questions 51 to 55; one programme, not yet a second title). Nothing for a
 // stream that stores none (a field of 0, as FFmpeg's streams have) or for MLP.
 }  // namespace
+
+std::optional<fs::path> claim_scratch_file(std::string_view extension) {
+    static std::atomic<unsigned> counter{0};
+    const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
+    fs::path path = fs::temp_directory_path() /
+                    fmt::format("forge-transcode-{}-{}{}", stamp, counter.fetch_add(1), extension);
+    std::ofstream claim(path, std::ios::binary | std::ios::noreplace);
+    if (!claim) {
+        fmt::println(stderr, "error: could not claim the scratch file {}", path.string());
+        return std::nullopt;
+    }
+    return path;
+}
 
 std::optional<int> stored_dialnorm(std::span<const std::byte> stream, std::string_view presentation) {
     namespace th = iclforge::truehd;
@@ -140,16 +167,11 @@ int run_transcode_truehd(std::span<const std::byte> stream, std::string_view in_
 
     // The decode goes to a WAV that the encode command reads back; nothing of it is printed, since
     // the output may be stdout.
-    const fs::path wav = scratch_wav_path();
-    {
-        // Created here with noreplace, so that a link another user planted at the name in the shared
-        // temporary directory is refused and not written through (audio_io.cpp's claim_temp_path).
-        std::ofstream claim(wav, std::ios::binary | std::ios::noreplace);
-        if (!claim) {
-            fmt::println(stderr, "error: could not claim the scratch file {}", wav.string());
-            return kExitRuntime;
-        }
+    const auto claimed = claim_scratch_file(".wav");
+    if (!claimed) {
+        return kExitRuntime;
     }
+    const fs::path& wav = *claimed;
     const bool was_quiet = quiet_mode();
     const bool was_verbose = verbose_mode();
     set_verbosity(true, false);
@@ -163,6 +185,19 @@ int run_transcode_truehd(std::span<const std::byte> stream, std::string_view in_
     if (decoded != kExitOk) {
         remove_wav();
         return decoded;
+    }
+    // AC-3 and E-AC-3 stop at 48 kHz (A/52 Table 5.6), so 96 and 192 kHz become 48, and 88.2 and
+    // 176.4 kHz 44.1. AC-4's rates were seen to above.
+    if (!to_ac4 && info && info->sample_rate > 48000) {
+        const std::uint32_t rate = info->sample_rate % 44100 == 0 ? 44100 : 48000;
+        if (!quiet_mode()) {
+            fmt::println(stderr, "note: {} is at {} Hz; resampled to {} Hz for {}", in_path,
+                         info->sample_rate, rate, target == plan::Codec::kAc3 ? "AC-3" : "E-AC-3");
+        }
+        if (!resample_wav(wav, rate)) {
+            remove_wav();
+            return kExitRuntime;
+        }
     }
     // The dialogue norm the stream stores for the presentation decoded is carried across, as the
     // DD+ path carries its source's, unless dialnorm= says otherwise (dialnorm=auto measures).

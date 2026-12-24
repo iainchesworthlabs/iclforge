@@ -233,7 +233,7 @@ and do not test the name filters of the pickers (as for AC-4 above).
 | A container with no TrueHD track is reported as such, so the other readers take it | new | logic | [gui][truehd][container]: a container with no TrueHD track is left to the readers of the other codecs |
 | Open stream: a TrueHD `.mkv`, `.mp4` and `.m2ts` give the TrueHD summary line (naming the container), the speakers and the length | new | logic | TrueHd::test_aTrueHdTrackInAContainerOpensInThePlayer |
 | A file that is not a stream, or is missing, is refused with a sentence | new | logic | [gui][truehd]: a file that is not a TrueHD stream is refused with a sentence |
-| The exported WAV is the 24-bit WAV `forge decode` writes (header, mask 0x60F, samples) | new | logic | [gui][truehd]: the exported WAV is the 24-bit WAV forge decode writes |
+| The exported WAV is the 24-bit WAV `forge decode` writes (header, mask, channel order, samples) | new | logic | [gui][truehd]: the exported WAV is the 24-bit WAV forge decode writes |
 | Open stream: the summary line, the speakers, the length; MLP says so | new | logic | TrueHd::test_openingATrueHdStreamReportsItsFormatAndSpeakers, test_anMlpStreamSaysSo |
 | Seek while paused; Play (starts, or names the output it could not open) | new | logic (hardware) | TrueHd::test_seekWhilePausedMovesPositionOnATrueHdStream, test_playingATrueHdStreamStartsOrNamesTheOutputItCouldNotOpen |
 | Export decoded WAV from the player | new | logic | TrueHd::test_exportingAnTrueHdStreamWritesAWavWithoutError |

@@ -65,7 +65,7 @@ std::string build_hls_media_playlist(const AudioTrack& track,
     for (const auto& segment : segments) {
         out += fmt::format("#EXTINF:{:.5f},\n", segment_seconds(segment, timescale));
         out += apply_sequence_number(options.segment_uri_pattern, segment.sequence_number);
-        out += "\n";
+        out += '\n';
     }
     if (options.vod) {
         out += "#EXT-X-ENDLIST\n";

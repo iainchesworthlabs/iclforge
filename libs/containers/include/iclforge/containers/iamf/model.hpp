@@ -90,6 +90,10 @@ enum class ParamType : std::uint8_t {
 
 // ParamDefinition(). With param_definition_mode 1 the timing fields are carried by each
 // Parameter Block instead and `duration` and the sub block fields here are unused.
+//
+// Several definitions may name one parameter_id: they then refer to the same Parameter Substream
+// (3.6.1), and one Parameter Block serves them all. Such definitions have the same type and the
+// same fields here; the defaults beside them are each definition's own.
 struct ParamDefinition {
     std::uint32_t parameter_id = 0;
     std::uint32_t parameter_rate = 48000;       // ticks per second
@@ -97,6 +101,8 @@ struct ParamDefinition {
     std::uint32_t duration = 0;                 // in ticks
     std::uint32_t constant_subblock_duration = 0;
     std::vector<std::uint32_t> subblock_durations;  // when constant_subblock_duration is 0
+
+    [[nodiscard]] bool operator==(const ParamDefinition&) const = default;
 };
 
 // DemixingParamDefinition() with DefaultDemixingInfoParameterData(): the default dmixp_mode and default_w.

@@ -195,8 +195,8 @@ ScrollView {
                   ? qsTr("No output device chosen yet")
                   : (HearthController.outputFormat.mode === "bitstream"
                      || HearthController.outputFormat.mode === "bitstreamAsAc3")
-                    ? qsTr("%1 is sent a bitstream and renders it on its own speakers, so this "
-                           + "setup is not applied to what is playing.").arg(HearthController.deviceName)
+                    ? qsTr("%1 gets a bitstream and renders it on its own speakers, so this "
+                           + "setup does not apply to the current item.").arg(HearthController.deviceName)
                     : qsTr("Setup for %1 · %2 outputs").arg(HearthController.deviceName).arg(root.outputs)
             color: Theme.textMuted
             font.pixelSize: Theme.fontSmall
@@ -273,9 +273,10 @@ ScrollView {
             }
             Text {
                 Layout.fillWidth: true
-                text: qsTr("A name such as 7.1.4, or one token per output: a location, an angle such as "
-                          + "30/0, or a dash for an output with no speaker. A speaker marked small sends "
-                          + "its bass to the LFE output below the crossover instead of reproducing it.")
+                text: qsTr("A name such as 7.1.4, or one token for each output. A token is a "
+                           + "location, an angle such as 30/0, or a dash for an output with no "
+                           + "speaker. A small speaker sends its bass below the crossover to the "
+                           + "LFE output.")
                 color: Theme.textMuted
                 font.pixelSize: Theme.fontSmall
                 wrapMode: Text.WordWrap
@@ -500,11 +501,11 @@ ScrollView {
                     Text {
                         Layout.fillWidth: true
                         Layout.topMargin: Theme.gap / 2
-                        text: qsTr("Directions follow ITU-R BS.2051: L and R sit 30° either side of "
-                                  + "centre, Ls and Rs 110° back (90° with rear surrounds present), and "
-                                  + "each height speaker sits above its own compass point, closer to the "
-                                  + "centre. The LFE feed has no direction, so it is listed rather than "
-                                  + "placed.")
+                        text: qsTr("Directions follow ITU-R BS.2051. L and R are 30° from the "
+                                   + "centre. Ls and Rs are at 110°, or at 90° with rear "
+                                   + "surrounds. Each height speaker is above its own direction, "
+                                   + "nearer to the centre. The LFE feed has no direction, so it "
+                                   + "is only in the list.")
                         color: Theme.textMuted
                         font.pixelSize: Theme.fontSmall
                         wrapMode: Text.WordWrap

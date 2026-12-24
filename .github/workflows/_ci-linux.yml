@@ -78,12 +78,9 @@ jobs:
     # longer one (the ASan+UBSan leg does - see its entry).
     timeout-minutes: ${{ matrix.timeout_minutes || 90 }}
     # Ubuntu 26.04 for the Linux legs, where the distro archive carries
-    # gcc-16 (universe component - setup-gcc enables it) and LLVM 22
-    # outright. This is a pin, not a convenience: on ubuntu-latest (24.04 at
-    # the time of writing) the LLVM script has to fall back to apt.llvm.org,
-    # whose noble repo is missing clang-tidy-22, lld-22 and libc++-22-dev, so
-    # the install fails before a single file is compiled. Pinning the
-    # container also stops a runner-image bump silently changing the
+    # gcc-16 (universe component - setup-gcc enables it). LLVM 23 comes from
+    # apt.llvm.org, because the 26.04 archive stops at 22. Pinning the
+    # container stops a runner-image bump silently changing the
     # compiler under the matrix.
     container: ${{ matrix.container }}
     # A failing experimental leg would annotate the run but not fail it - the
@@ -202,8 +199,8 @@ jobs:
       # Toolchains
       # ---------------------------------------------------------------------
       # The majors come from .github/toolchain-versions.json. On the pinned 26.04
-      # container both actions take the distribution-archive path and neither
-      # fallback runs. Each asserts its own resulting version and fails on drift.
+      # container GCC comes from the distribution archive and LLVM from
+      # apt.llvm.org. Each asserts its own resulting version and fails on drift.
       # export-compiler is false in every workflow: the presets' toolchain files
       # name the compiler, and CC/CXX would also move vcpkg's host packages to it.
       - name: Install GCC

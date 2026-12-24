@@ -260,4 +260,47 @@ TestCase {
         removeAllWithPaths([path2]);
         tryVerify(function() { return HearthController.queue.length === startCount; }, 15000);
     }
+
+    // The row's own remove control, by the pointer and by the keyboard. The rows' own click
+    // area lies under it: a click on the control must take the item out, not play it.
+    function test_rowRemoveControlTakesTheItemOut_data() {
+        return [
+            { tag: "click", how: function(control) { mouseClick(control); } },
+            { tag: "Space", how: function(control) { control.forceActiveFocus(); keyClick(Qt.Key_Space); } },
+            { tag: "Return", how: function(control) { control.forceActiveFocus(); keyClick(Qt.Key_Return); } }
+        ];
+    }
+
+    function test_rowRemoveControlTakesTheItemOut(data) {
+        removeAllWithPaths(HearthController.queue.map(function(item) { return item.path; }));
+        tryVerify(function() { return HearthController.queue.length === 0; }, 15000);
+
+        const page = createTemporaryObject(playPageComponent, testCase.parent);
+        verify(page !== null);
+        waitForRendering(page);
+        const queueList = findChild(page, "queueList");
+        const paths = ["first", "second", "third"].map(function(name) {
+            return testCase.name + "-rowRemove-" + name + ".ec3";
+        });
+        HearthController.addFiles(paths);
+        tryVerify(function() { return queueListMatches(queueList, 3); }, 15000);
+        const playing = HearthController.currentIndex;
+
+        let control = null;
+        tryVerify(function() {
+            control = findChild(queueList, "queueRemove-1");
+            return control !== null && control.width > 0;
+        }, 5000, "the second row has no remove control");
+        waitForRendering(page);
+        data.how(control);
+
+        tryVerify(function() { return queueListMatches(queueList, 2); }, 15000,
+                  "the remove control did not take the item out");
+        compare(HearthController.queue[0].path, paths[0]);
+        compare(HearthController.queue[1].path, paths[2]);
+        compare(HearthController.currentIndex, playing, "removing a row changed the current item");
+
+        removeAllWithPaths(paths);
+        tryVerify(function() { return HearthController.queue.length === 0; }, 15000);
+    }
 }

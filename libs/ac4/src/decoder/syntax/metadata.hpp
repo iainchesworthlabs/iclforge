@@ -408,7 +408,8 @@ struct MetadataState {
 // with the group's num_obj_info_blocks; an A-JOC one (b_ajoc 1) never.
 //
 // Checks tools_metadata_size against the bits drc_frame() and
-// dialog_enhancement() took.
+// dialog_enhancement() took; 0 is also taken when those are only the flags that
+// say neither is present.
 [[nodiscard]] ParseResult parse_metadata(BitReader& r, const SubstreamContext& ctx,
                                          MetadataState& state, Metadata& out,
                                          const ObjectAudioContext* objects = nullptr);

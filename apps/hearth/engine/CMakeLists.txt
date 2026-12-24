@@ -12,6 +12,7 @@ add_library(hearth_engine STATIC
     src/diagnostic_log.cpp
     src/diagnostics_report.cpp
     src/engine_thread.cpp
+    src/item_lyrics.cpp
     src/media_info.cpp
     src/media_inspector.cpp
     src/microphone_input.cpp
@@ -19,8 +20,10 @@ add_library(hearth_engine STATIC
     src/network_view.cpp
     src/output_decision.cpp
     src/output_selector.cpp
+    src/output_watch.cpp
     src/passthrough_sink.cpp
     src/performance.cpp
+    src/performance_stream.cpp
     src/play_meters.cpp
     src/player.cpp
     src/queue.cpp
@@ -80,7 +83,9 @@ endif()
 # plays AC-4 objects through, compiled in here so the engine's AC-4 path can
 # take it up too.
 target_sources(hearth_engine PRIVATE
+    "${PROJECT_SOURCE_DIR}/apps/shared/media/src/associated_mix.cpp"
     "${PROJECT_SOURCE_DIR}/apps/shared/media/src/probe_json.cpp"
+    "${PROJECT_SOURCE_DIR}/apps/shared/media/src/stream_playback.cpp"
     "${PROJECT_SOURCE_DIR}/apps/shared/media/src/truehd_stream.cpp"
     "${PROJECT_SOURCE_DIR}/apps/shared/media/src/ac4_object_render.cpp")
 target_include_directories(hearth_engine PUBLIC "${PROJECT_SOURCE_DIR}/apps/shared/media/src")

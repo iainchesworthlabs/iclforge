@@ -1,6 +1,7 @@
 #pragma once
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <optional>
@@ -78,38 +79,47 @@
 //     source (see ObjectPlacement). docs/library/adm-bridge.md has the full account.
 namespace iclforge::adm {
 
+// The channels, the LFE ones not counted, that build() and build_iab() take by default: what one
+// AtmosEncoder carries. TS 103 420 §8.3.2.2 caps a programme at 16 objects, and the encoder's
+// implicit LFE is always one of them.
+inline constexpr std::size_t kAtmosObjectSlots = 15;
+// The most either takes when a caller asks for more: the 128 tracks a Dolby Atmos master has at
+// most. A caller that asks for more than its encoder carries reduces the result first
+// (iclforge/objects/reduce.hpp).
+inline constexpr std::size_t kMasterObjectSlots = 128;
+
 enum class BridgeError : std::uint8_t {
-    kNoProgramme,            // the document's ADM model has no audioProgramme at all
-    kProgrammeNotFound,      // an explicit programme_id was given but matches no audioProgramme
-    kUnresolvedReference,    // a content/object/pack/channel/track-UID/chna ID reference did not
-                             // resolve to an element that ac3adm actually parsed
-    kObjectReferenceCycle,   // nested audioObject references (object_refs) formed a loop -
-                             // BS.2076-2 §5.6.7: "An audioObject element should not reference
-                             // itself, nor can a loop of references be used"
-    kUnsupportedType,        // a resolved audioPackFormat's TypeDefinition is not DirectSpeakers or
-                             // Objects, an audioObject's own resolved packs disagree with each
-                             // other, or a pack itself nests further audioPackFormats (Matrix/HOA-
-                             // style pack nesting, out of this phase's scope) - see this header's
-                             // own top comment
-    kChannelTrackMismatch,   // an audioObject's audioTrackUIDRef count did not match the channel
-                             // count its resolved audioPackFormat(s) describe
-    kNoAudioForTrack,        // a resolved <chna> track_index has no corresponding PCM channel in
-                             // the document (out of range, or index 0 - BS.2088-1 §8.2's "unused"
-                             // marker)
-    kEmptyBlockSequence,     // an audioChannelFormat had zero audioBlockFormats - illegal per
-                             // BS.2076-2 §5.3.2's "1..*", but ac3adm's own parser does not itself
-                             // enforce this, so it is checked here rather than assumed
-    kTooManyChannels,        // more bed + dynamic-object channels than AtmosEncoder supports, the
-                             // LFE bed channels not counted (they are its implicit LFE, not objects) -
-                             // see build()'s own comment for the exact cap and its citation
-    kEmptyInput,             // write() only: WriteInput::channels was empty, or a dynamic-object
-                             // channel's `updates` was empty (every channel needs at least one
-                             // DynamicObject state to place it, even a static, never-moving one)
-    kEmptyIabStream,         // build_iab() only: the frame span passed to it was empty
-    kUnsupportedIabChannel,  // build_iab() only: a BedDefinition used a ChannelID Table 19 does
-                             // not define (0x18-0x7F are Reserved for D-Cinema, and 0x8A and above
-                             // are not in the table) - see iab_bridge.cpp's own comment on the
-                             // placement of each code it does define
+    kNoProgramme,           // the document's ADM model has no audioProgramme at all
+    kProgrammeNotFound,     // an explicit programme_id was given but matches no audioProgramme
+    kUnresolvedReference,   // a content/object/pack/channel/track-UID/chna ID reference did not
+                            // resolve to an element that ac3adm actually parsed
+    kObjectReferenceCycle,  // nested audioObject references (object_refs) formed a loop -
+                            // BS.2076-2 §5.6.7: "An audioObject element should not reference
+                            // itself, nor can a loop of references be used"
+    kUnsupportedType,       // a resolved audioPackFormat's TypeDefinition is not DirectSpeakers or
+                            // Objects, an audioObject's own resolved packs disagree with each
+                            // other, or a pack itself nests further audioPackFormats (Matrix/HOA-
+                            // style pack nesting, out of this phase's scope) - see this header's
+                            // own top comment
+    kChannelTrackMismatch,  // an audioObject's audioTrackUIDRef count did not match the channel
+                            // count its resolved audioPackFormat(s) describe
+    kNoAudioForTrack,       // a resolved <chna> track_index has no corresponding PCM channel in
+                            // the document (out of range, or index 0 - BS.2088-1 §8.2's "unused"
+                            // marker)
+    kEmptyBlockSequence,    // an audioChannelFormat had zero audioBlockFormats - illegal per
+                            // BS.2076-2 §5.3.2's "1..*", but ac3adm's own parser does not itself
+                            // enforce this, so it is checked here rather than assumed
+    kTooManyChannels,       // more bed + dynamic-object channels than the caller's `max_objects`,
+                       // the LFE bed channels not counted (they are the encoder's implicit LFE,
+                       // not objects) - see kAtmosObjectSlots
+    kEmptyInput,              // write() only: WriteInput::channels was empty, or a dynamic-object
+                              // channel's `updates` was empty (every channel needs at least one
+                              // DynamicObject state to place it, even a static, never-moving one)
+    kEmptyIabStream,          // build_iab() only: the frame span passed to it was empty
+    kUnsupportedIabChannel,   // build_iab() only: a BedDefinition used a ChannelID Table 19 does
+                              // not define (0x18-0x7F are Reserved for D-Cinema, and 0x8A and above
+                              // are not in the table) - see iab_bridge.cpp's own comment on the
+                              // placement of each code it does define
     kNoIabEssenceForChannel,  // build_iab() only: a channel's non-zero AudioDataID (§10.3.6/Table
                               // 8's own field) never resolved to an AudioDataPCM or AudioDataDLC
                               // element in any frame it was active in. AudioDataID == 0 is
@@ -203,7 +213,7 @@ struct BridgeResult {
         return static_cast<std::size_t>(std::ranges::count(is_lfe, true));
     }
     // How many need a slot in AtmosEncoder's object list: every channel but the LFE ones. This
-    // is the number build() holds to the 15-object cap and the one AtmosEncoder is constructed with.
+    // is the number build() holds to `max_objects` and the one AtmosEncoder is constructed with.
     [[nodiscard]] std::size_t object_slot_count() const { return channel_count() - lfe_count(); }
 };
 
@@ -228,13 +238,13 @@ struct BridgeResult {
 // iclforge::adm::AudioProgramme (ac3adm/model.hpp) carrying no start_s field of its own at all to
 // add.
 //
-// Channel count is capped at 15: AtmosEncoder's own constructor `objects` parameter is dynamic
-// objects only, with the bed's own LFE bookkeeping as an implicit, always-present 16th (TS 103
-// 420 §8.3.2.2 caps the total at 16) - the exact cap apps/forge/cli/src/main.cpp's
-// run_atmos_encode/ run_atmos_path already enforce for the same reason, reused here rather than
-// re-derived.
+// `max_objects` is the most channels, the LFE ones not counted, that the result may have. The
+// default is what one AtmosEncoder takes. A larger master is refused with kTooManyChannels unless
+// the caller passes more, up to kMasterObjectSlots; iclforge::objects::oba::reduce_objects() then
+// mixes the result down to what the encoder carries.
 [[nodiscard]] ICLFORGE_ADM_EXPORT std::expected<BridgeResult, BridgeError> build(
-    const iclforge::adm::AdmDocument& document, std::string_view programme_id = {});
+    const iclforge::adm::AdmDocument& document, std::string_view programme_id = {},
+    std::size_t max_objects = kAtmosObjectSlots);
 
 // --- Write direction: the JOC -> ADM BWF writer ---------------------------
 //

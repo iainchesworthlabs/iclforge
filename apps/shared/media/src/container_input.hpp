@@ -101,16 +101,23 @@ struct ProtectionFacts {
     bool has_clear_entry = false;
 };
 
+// An audio codec a container's track can be in, as far as choosing a track goes.
+enum class TrackCodec : std::uint8_t { kAc3, kEac3, kAc4, kTruehd };
+
 // A track the file declares and the reader did not read: a picture, a subtitle track, a second
 // audio track. What its container says of it and nothing of its content, so that a person can be
 // told what else a file carries (a karaoke video's picture, a text track that holds its words).
 struct OtherTrack {
-    // MP4's track_ID or Matroska's TrackNumber.
+    // MP4's track_ID, Matroska's TrackNumber or MPEG-TS's elementary PID.
     std::uint64_t id = 0;
     // "audio", "video", "text" or "other".
     std::string kind{};
-    // MP4's first sample entry ("avc1", "tx3g", "wvtt") or Matroska's CodecID ("S_TEXT/UTF8").
+    // MP4's first sample entry ("avc1", "tx3g", "wvtt") or Matroska's CodecID ("S_TEXT/UTF8");
+    // empty for MPEG-TS, which names a stream by its stream_type.
     std::string codec_id{};
+    // The codec, for an audio track in one of the four a caller can ask for by the track's id
+    // (elementary_stream_from_bytes, StreamOptions::track).
+    std::optional<TrackCodec> codec = std::nullopt;
     std::string language{};
     // Set when the track is protected: it is not read, whatever its codec.
     std::optional<ProtectionFacts> protection = std::nullopt;
@@ -125,8 +132,10 @@ struct ContainerFacts {
     std::string codec_id{};
     // MP4's track_ID, Matroska's TrackNumber or MPEG-TS's elementary PID.
     std::uint64_t track = 0;
-    // ISO 639-2, as stored ("und" when the file names none); empty for
-    // MPEG-TS, whose language descriptor is not read.
+    // The codec, when it is one of TrackCodec's.
+    std::optional<TrackCodec> track_codec = std::nullopt;
+    // ISO 639-2, as stored ("und" when an MP4 or Matroska file names none;
+    // empty when an MPEG-TS programme map does not).
     std::string language{};
     // What the track holds: MP4 samples, Matroska frames or MPEG-TS PES
     // payloads.
@@ -142,7 +151,7 @@ struct ContainerFacts {
     std::size_t edits = 0;
     std::optional<CodecBox> codec_box = std::nullopt;
     // MP4 and Matroska: the tracks the file declares besides the one above, in file order, up to
-    // 64. Empty for a file with none, and for MPEG-TS, whose other streams are not listed.
+    // 64. MPEG-TS: the programme's other audio streams in a codec of TrackCodec.
     std::vector<OtherTrack> other_tracks{};
     // MPEG-TS: the programme, its PMT's PID, the stream_type, how the PMT
     // named the codec ("atsc_stream_type", "dvb_descriptor",
@@ -153,6 +162,11 @@ struct ContainerFacts {
     std::uint8_t stream_type = 0;
     std::string signalling{};
     std::size_t packet_size = 0;
+    // MPEG-TS: a later PMT gave the programme another codec, or only other languages, so the bytes
+    // stop short of its end (iclforge::containers::mpegts::ReadStream::codec_changed and
+    // language_changed).
+    bool codec_changed = false;
+    bool language_changed = false;
     // MPEG-TS: the PMT's own AC-3/E-AC-3 audio descriptor, decoded (see
     // iclforge::containers::mpegts::parse_service_descriptor) rather than pulled in as
     // iclforge::containers::mpegts::ServiceInfo directly - plain values here, matching CodecBox
@@ -183,9 +197,6 @@ struct StreamTrim {
     std::uint64_t start = 0;
     std::optional<std::uint64_t> length = std::nullopt;
 };
-
-// An audio codec a container's track can be in, as far as choosing a track goes.
-enum class TrackCodec : std::uint8_t { kAc3, kEac3, kAc4, kTruehd };
 
 // The codecs a caller can use, which decides the track taken from a file that holds several
 // (a Blu-ray remux has TrueHD first and AC-3 or E-AC-3 after it): the first audio track whose
@@ -262,6 +273,14 @@ struct PackedAudioStrip {
 };
 [[nodiscard]] std::optional<PackedAudioStrip> strip_packed_audio(std::span<const std::byte> stream);
 
+// The bytes left out of a stream before its first whole frame, and after its last.
+struct CutEnds {
+    std::size_t skipped = 0;
+    std::size_t dropped = 0;
+    // What was dropped begins with a frame that is cut off, and is not padding.
+    bool frame_cut_off = false;
+};
+
 // `file`'s elementary stream: `file` itself, unchanged, if it does not sniff
 // as one of the three containers this build reads (packed audio's tags are
 // taken out), or the first track of a
@@ -282,6 +301,9 @@ struct ElementaryStreamResult {
     // it, so that a caller can say what the file holds ("TrueHD") in its own words. `container`
     // then describes that track, and `bytes` is empty.
     std::optional<TrackCodec> declined_codec = std::nullopt;
+    // Of a bare stream or an MPEG-TS stream whose ends are cut: the bytes left out of `bytes`
+    // before the first whole frame and after the last (keep_whole_frames).
+    CutEnds cut{};
     // From an MP4 track's edit list, when it has the shape an audio encoder
     // writes: any empty edits (a delay before the track, which is not audio),
     // then one edit at normal speed. Decoding does not apply it; a player
@@ -301,8 +323,21 @@ struct ElementaryStreamResult {
     std::optional<PackedAudio> packed_audio = std::nullopt;
 };
 
-[[nodiscard]] ElementaryStreamResult elementary_stream_from_bytes(std::span<const std::byte> file,
-                                                                  const CodecSet& codecs = {});
+// Cuts `stream` down to its whole frames: a recording may start in the middle of a frame, and a
+// copy may stop in one. AC-3 and E-AC-3 go by iclforge::ac3::io::whole_access_units. An AC-4 stream
+// loses only what is before its first frame, up to 64 KiB: its readers stop at a cut last frame by
+// themselves. Anything else, a WAV and TrueHD included, is left as it is.
+CutEnds keep_whole_frames(std::vector<std::byte>& stream);
+
+// What a person is told of it, in a sentence for each end; empty when both counts are 0.
+[[nodiscard]] std::string cut_ends_note(const CutEnds& cut);
+
+// `track` names one audio track by its id (ContainerFacts::track, OtherTrack::id), and is then the
+// one read, whatever `codecs` says; an id the file has no such track for is an error. It is not
+// looked at for a file that is no container.
+[[nodiscard]] ElementaryStreamResult elementary_stream_from_bytes(
+    std::span<const std::byte> file, const CodecSet& codecs = {},
+    std::optional<std::uint64_t> track = std::nullopt);
 
 // The trim an MP4 track's edit list describes, as elementary_stream_from_bytes
 // reads it: whole, with `note` empty, for a track with no edit list or only

@@ -16,6 +16,7 @@
 #include "iclforge/ac3/encoder/silent_frame.hpp"
 #include "iclforge/ac3/io/object_strip.hpp"
 #include "iclforge/ac3/oba/atmos.hpp"
+#include "iclforge/ac3/io/elementary.hpp"
 #include "iclforge/ac3/signing/emdf_atmos_signer.hpp"
 #include "iclforge/base/crypto/signing_key.hpp"
 #include "iclforge/objects/emdf.hpp"
@@ -613,11 +614,11 @@ TEST_CASE("gate_atmos_stream at its edges", "[signing][emdf][gate]") {
         CHECK(gated->summary.no_objects == 3);
     }
 
-    SECTION("an object layer in a shape that can be neither verified nor removed fails closed") {
+    SECTION("an object layer in a shape the verifier cannot read is removed") {
         // Stereo E-AC-3 carrying TS 103 420 §8.3.1's object marker: outside
         // what the frame walker maps, so its container (were there one) could
-        // not be authenticated and its layer cannot be rewritten out. Handing
-        // it on would play objects nothing vouched for.
+        // not be authenticated. Handing it on would play objects nothing
+        // vouched for.
         const iclforge::ac3::eac3::AccessUnitConfig config{
             .independent = {.bitrate_kbps = 192,
                             .acmod = iclforge::ac3::Acmod::k2_0,
@@ -625,8 +626,20 @@ TEST_CASE("gate_atmos_stream at its edges", "[signing][emdf][gate]") {
         const auto unit = iclforge::ac3::eac3::build_silent_access_unit(config);
         REQUIRE(unit.has_value());
         const auto gated = iclforge::ac3::signing::gate_atmos_stream(unit->bytes, keys);
-        REQUIRE_FALSE(gated.has_value());
-        CHECK(gated.error() == iclforge::ac3::io::StripError::kUnsupportedFrame);
+        REQUIRE(gated.has_value());
+        CHECK(gated->summary.gated == 1);
+        CHECK(gated->summary.passed == 0);
+        const auto scanned = iclforge::ac3::io::scan(gated->bytes);
+        REQUIRE(scanned.has_value());
+        CHECK_FALSE(scanned->oba_complexity_index.has_value());
+
+        // The same frame damaged can be neither verified nor removed, and that
+        // fails closed.
+        Bytes damaged = unit->bytes;
+        damaged[damaged.size() / 2] ^= std::byte{0x10};
+        const auto refused = iclforge::ac3::signing::gate_atmos_stream(damaged, keys);
+        REQUIRE_FALSE(refused.has_value());
+        CHECK(refused.error() == iclforge::ac3::io::StripError::kDamagedFrame);
     }
 
     SECTION("an empty stream, and one that does not start on a syncframe, are refused") {

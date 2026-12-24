@@ -250,6 +250,37 @@ struct FrameHeader {
 [[nodiscard]] ICLFORGE_AC3_EXPORT std::expected<FrameHeader, ScanError> read_frame_header(
     std::span<const std::byte> at);
 
+// The whole access units of a stream whose ends are cut: a recording that
+// starts in the middle of a frame, or a copy that stops in one.
+struct WholeAccessUnits {
+    // From the first whole access unit to the end of the last, in the caller's
+    // buffer. scan() and split_access_units() read it.
+    std::span<const std::byte> bytes{};
+    // The bytes left out before it, and after it.
+    std::size_t skipped = 0;
+    std::size_t dropped = 0;
+    // Whether what was dropped begins with a frame the stream does not hold in
+    // full: audio is missing, where dropped padding loses none.
+    bool frame_cut_off = false;
+};
+
+// scan() and split_frames() refuse such a stream, so that a muxer never
+// writes a short frame. A caller that wants what is there calls this first,
+// and says what it left out.
+//
+// - At the start, up to 64 KiB is skipped, to the first AC-3 frame or E-AC-3
+//   independent substream 0 that another frame follows. The frames of the
+//   access unit that lost its start are part of what is skipped.
+// - At the end, a frame that the stream does not hold in full is dropped, with
+//   the rest of its access unit and every other programme's part of the same
+//   period, so that the programmes stay the same length. Zero bytes after the
+//   last of several frames are dropped as padding.
+//
+// Damage anywhere else is left for scan() to report. A stream with whole ends,
+// and one in which no frame is found, comes back as it is.
+[[nodiscard]] ICLFORGE_AC3_EXPORT WholeAccessUnits
+whole_access_units(std::span<const std::byte> stream);
+
 struct ScannedStream {
     StreamKind kind = StreamKind::kAc3;
     SampleRate sample_rate = SampleRate::k48000;

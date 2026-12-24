@@ -565,6 +565,12 @@ int run_decode_ac4(std::span<const std::byte> stream, std::string_view in_path,
                 "warning: {}: the sync frames stop at byte {} ({}); decoding the {} before it",
                 in_path, scan.stopped_at_offset, iclforge::ac4::describe(*scan.stopped_at),
                 scan.frames.size());
+            if (*scan.stopped_at == iclforge::ac4::Error::kTruncated) {
+                loss.cut_off = 1;
+            } else if (!std::ranges::all_of(stream.subspan(scan.stopped_at_offset),
+                                            [](std::byte b) { return b == std::byte{0}; })) {
+                loss.dropped = 1;  // at least: nothing past here reads as a frame
+            }
         }
     }
     // syntax-trace=: every record the decoder reads, frame by frame, as
@@ -1576,10 +1582,13 @@ int run_decode_truehd_stream(std::span<const std::byte> stream, std::string_view
 int run_decode_counting(std::string_view in_path, std::string_view out_path,
                         const forge_cli::Options& requested, std::string_view objects_dir,
                         std::string_view adm_out, forge_cli::DecodeLoss& loss) {
-    const auto stream = read_elementary_stream(in_path);
+    iclforge::apps::CutEnds cut;
+    const auto stream = read_elementary_stream(in_path, /*reads_truehd=*/true,
+                                               /*ac3_core_frames=*/nullptr, &cut);
     if (stream.empty()) {
         return kExitInput;
     }
+    loss.cut_off = cut.frame_cut_off ? 1 : 0;
     // TrueHD and MLP have no sync word at the start: the first access unit's four header bytes come
     // before its major sync (0xF8726FBA, 0xF8726FBB).
     if (is_truehd_stream(stream)) {
@@ -1919,6 +1928,7 @@ int run_decode(std::string_view in_path, std::string_view out_path,
         "decoded");
     add(loss.concealed, "concealed");
     add(loss.dropped, "unreadable or skipped");
+    add(loss.cut_off, "cut off at the end of the file");
     fmt::println(stderr,
                  "error: strict: {} frame(s) or unit(s) lost after the first one decoded ({}); "
                  "what could be decoded is in {}",

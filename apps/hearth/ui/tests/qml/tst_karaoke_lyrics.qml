@@ -101,6 +101,44 @@ TestCase {
         return view;
     }
 
+    // The words of a file that has them inside it: a Matroska file of one WebVTT track with two cues,
+    // "Should <00:00:01.000>auld" from 1 s to 3 s and "acquaintance" from 4 s to 5 s.
+    function insideSong(name) {
+        return TestServices.writeBinaryFile(name,
+                "GkXfowEAAAAAAAASQoIBAAAAAAAACG1hdHJvc2thGFOAZwEAAAAAAAC8FlSuawEAAAAAAAAzrgEA" +
+                "AAAAAAAq1wEAAAAAAAABAYMBAAAAAAAAARGGAQAAAAAAAA1TX1RFWFQvV0VCVlRUH0O2dQEAAAAA" +
+                "AABx5wEAAAAAAAABAKABAAAAAAAAMaEBAAAAAAAAHYED6ABTaG91bGQgPDAwOjAwOjAxLjAwMD5h" +
+                "dWxkmwEAAAAAAAACB9CgAQAAAAAAACShAQAAAAAAABCBD6AAYWNxdWFpbnRhbmNlmwEAAAAAAAAC" +
+                "A+g=");
+    }
+
+    function test_the_words_inside_the_item_are_shown_and_a_file_beside_it_goes_first() {
+        const song = insideSong("inside.mka");
+        verify(song.length > 0, "the song could not be written");
+        const view = newView();
+        KaraokeController.load(song, 6000);
+        tryCompare(KaraokeController, "status", "timed", 5000);
+        compare(KaraokeController.fileName, "inside.mka");
+        compare(KaraokeController.lines.length, 2);
+        compare(KaraokeController.lines[0].text, "Should auld");
+        compare(KaraokeController.wordTimed, true);
+        view.positionMs = 2500;
+        tryCompare(view, "currentLine", 0, 2000);
+        compare(KaraokeController.cursor(2500).word, 1);
+
+        // Another item before the reading has ended: nothing of it is shown.
+        KaraokeController.load(song, 7000);
+        KaraokeController.load(TestServices.scratchPath("none.ac3"), 7000);
+        wait(200);
+        compare(KaraokeController.status, "none");
+
+        verify(TestServices.writeTextFile("inside.lrc", "[00:01.00]From beside it\n").length > 0);
+        KaraokeController.load(song, 8000);
+        compare(KaraokeController.status, "timed");
+        compare(KaraokeController.fileName, "inside.lrc");
+        compare(KaraokeController.lines[0].text, "From beside it");
+    }
+
     function newView() {
         // Under the test case's parent: the test case itself is not visible, and
         // nothing under it would be.
@@ -344,7 +382,7 @@ TestCase {
         verify(message.text.indexOf("no_such_song.lrc") >= 0, message.text);
         // Nothing playing is its own sentence.
         KaraokeController.load("", 0);
-        compare(message.text, qsTr("Nothing is playing."));
+        compare(message.text, qsTr("Nothing plays now."));
     }
 
     function test_aFileWithNoTimesIsShownWholeAndNotFollowed() {

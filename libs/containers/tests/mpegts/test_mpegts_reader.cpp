@@ -4,6 +4,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <span>
 #include <string>
 #include <utility>
@@ -117,7 +118,28 @@ struct EsSpec {
     Bytes descriptors;
 };
 
-Bytes pmt_section(std::uint16_t program_number, std::span<const EsSpec> streams) {
+Bytes registration(const std::string& format_identifier) {
+    Bytes descriptor;
+    put_u8(descriptor, 0x05);
+    put_u8(descriptor, static_cast<std::uint8_t>(format_identifier.size()));
+    for (const char c : format_identifier) {
+        put_u8(descriptor, static_cast<std::uint8_t>(c));
+    }
+    return descriptor;
+}
+
+// ISO_639_language_descriptor (ISO/IEC 13818-1 section 2.6.18), with audio_type 0.
+Bytes language(const std::string& code) {
+    Bytes out{std::byte{0x0A}, std::byte{4}};
+    for (const char c : code) {
+        out.push_back(static_cast<std::byte>(c));
+    }
+    out.push_back(std::byte{0});
+    return out;
+}
+
+Bytes pmt_section(std::uint16_t program_number, std::span<const EsSpec> streams,
+                  const Bytes& program_info = {}, std::uint8_t version = 0) {
     Bytes es_loop;
     for (const auto& es : streams) {
         put_u8(es_loop, es.stream_type);
@@ -129,11 +151,12 @@ Bytes pmt_section(std::uint16_t program_number, std::span<const EsSpec> streams)
 
     Bytes body;
     put_u16(body, program_number);
-    put_u8(body, 0xC1);
+    put_u8(body, static_cast<std::uint8_t>(0xC1U | (version << 1U)));
     put_u8(body, 0x00);
     put_u8(body, 0x00);
     put_u16(body, 0xE100);  // PCR_PID
-    put_u16(body, 0xF000);  // program_info_length 0
+    put_u16(body, static_cast<std::uint16_t>(0xF000U | program_info.size()));
+    put_bytes(body, program_info);
     put_bytes(body, es_loop);
 
     Bytes section;
@@ -1697,5 +1720,293 @@ TEST_CASE("MPEG-TS auto-selection passes over a codec that ReadOptions::auto_sel
                                                         .truehd = false}});
         REQUIRE_FALSE(nothing.has_value());
         CHECK(nothing.error() == iclforge::containers::mpegts::DemuxError::kNoAudioStream);
+    }
+}
+
+TEST_CASE("MPEG-TS lists the programme's other audio streams, and reads the one asked for by its PID",
+          "[mpegts][reader]") {
+    using iclforge::containers::mpegts::ReadOptions;
+    namespace mt = iclforge::test::multi_track;
+    const Bytes english = frame_of(120, 0x32);
+    const Bytes french = frame_of(130, 0x34);
+    const Bytes plain = frame_of(90, 0x36);
+    const std::array<mt::Track, 3> tracks{
+        mt::Track{.codec = mt::Codec::kEac3, .units = {english, english}, .language = "eng"},
+        mt::Track{.codec = mt::Codec::kAc3, .units = {french, french}, .language = "fra"},
+        mt::Track{.codec = mt::Codec::kAc3, .units = {plain}}};
+    const Bytes file = mt::mpegts_file(tracks);
+
+    const auto first = iclforge::containers::mpegts::demux(file);
+    REQUIRE(first.has_value());
+    CHECK(first->stream.elementary_pid == 0x100);
+    CHECK(first->stream.language == "eng");
+    REQUIRE(first->others.size() == 2);
+    CHECK(first->others[0].elementary_pid == 0x101);
+    CHECK(first->others[0].language == "fra");
+    CHECK_FALSE(first->others[0].eac3);
+    CHECK(first->others[1].elementary_pid == 0x102);
+    CHECK(first->others[1].language.empty());
+
+    // Whatever auto_select says, which is for the automatic choice.
+    const ReadOptions second{.auto_select = {.ac3 = false}, .elementary_pid = 0x101};
+    const auto chosen = iclforge::containers::mpegts::demux(file, second);
+    REQUIRE(chosen.has_value());
+    CHECK(chosen->stream.elementary_pid == 0x101);
+    CHECK(concat(chosen->payloads) == concat(std::vector<Bytes>{french, french}));
+    REQUIRE(chosen->others.size() == 2);
+    CHECK(chosen->others[0].elementary_pid == 0x100);
+
+    iclforge::containers::mpegts::Reader reader{second};
+    Bytes got;
+    const auto sink = [&got](std::span<const std::byte> payload) {
+        got.insert(got.end(), payload.begin(), payload.end());
+    };
+    REQUIRE(reader.push(file, sink).has_value());
+    REQUIRE(reader.finish(sink).has_value());
+    CHECK(got == concat(std::vector<Bytes>{french, french}));
+    CHECK(reader.others().size() == 2);
+
+    const auto absent =
+        iclforge::containers::mpegts::demux(file, ReadOptions{.elementary_pid = 0x222});
+    REQUIRE_FALSE(absent.has_value());
+    CHECK(absent.error() == iclforge::containers::mpegts::DemuxError::kNoAudioStream);
+}
+
+TEST_CASE("MPEG-TS reads the codec names of Blu-ray and of an AC-4 registration",
+          "[mpegts][reader][ac4]") {
+    using iclforge::containers::mpegts::CodecSignalling;
+    const std::vector<Bytes> frames{frame_of(300, 0x51), frame_of(300, 0x52)};
+    const auto stream = [&frames](const EsSpec& es, const Bytes& program_info) {
+        std::uint8_t cc = 0;
+        std::uint8_t es_cc = 0;
+        Bytes out = psi_packet(0x0000, cc, pat_section(1, 0x1000));
+        cc = 0;
+        put_bytes(out, psi_packet(0x1000, cc, pmt_section(1, std::array{es}, program_info)));
+        for (const auto& frame : frames) {
+            emit_pes(out, es.pid, es_cc, pes_packet(frame, false));
+        }
+        return out;
+    };
+
+    SECTION("0x84 and 0xA1 are E-AC-3 under the HDMV registration") {
+        for (const std::uint8_t type : {std::uint8_t{0x84}, std::uint8_t{0xA1}}) {
+            CAPTURE(type);
+            const EsSpec es{.stream_type = type, .pid = 0x1100, .descriptors = {}};
+            const auto out = iclforge::containers::mpegts::demux(stream(es, registration("HDMV")));
+            REQUIRE(out.has_value());
+            CHECK(out->stream.eac3);
+            CHECK(out->stream.signalling == CodecSignalling::kHdmvStreamType);
+            CHECK(concat(out->payloads) == concat(frames));
+
+            // Without it the values are anybody's.
+            CHECK_FALSE(iclforge::containers::mpegts::demux(stream(es, {})).has_value());
+        }
+    }
+
+    SECTION("an 'AC-4' registration with no AC-4_descriptor") {
+        const EsSpec es{.stream_type = 0x06, .pid = 0x0100, .descriptors = registration("AC-4")};
+        const auto out = iclforge::containers::mpegts::demux(stream(es, {}));
+        REQUIRE(out.has_value());
+        CHECK(out->stream.ac4);
+        CHECK_FALSE(out->stream.eac3);
+        CHECK(out->stream.signalling == CodecSignalling::kRegistrationDescriptor);
+        CHECK(concat(out->payloads) == concat(frames));
+    }
+}
+
+TEST_CASE("MPEG-TS follows a programme map that changes", "[mpegts][reader]") {
+    const EsSpec ac3{.stream_type = 0x81, .pid = 0x0100, .descriptors = {}};
+    const EsSpec ac3_moved{.stream_type = 0x81, .pid = 0x0200, .descriptors = {}};
+    const EsSpec eac3{.stream_type = 0x87, .pid = 0x0300, .descriptors = {}};
+    const Bytes a = frame_of(300, 0x51);
+    const Bytes b = frame_of(300, 0x52);
+    const Bytes c = frame_of(300, 0x53);
+    std::uint8_t pmt_cc = 0;
+    std::map<std::uint16_t, std::uint8_t> es_cc;
+    std::uint8_t pat_cc = 0;
+    Bytes file = psi_packet(0x0000, pat_cc, pat_section(1, 0x1000));
+    const auto pmt = [&](std::span<const EsSpec> streams, std::uint8_t version,
+                         std::uint16_t program = 1) {
+        put_bytes(file, psi_packet(0x1000, pmt_cc, pmt_section(program, streams, {}, version)));
+    };
+    const auto audio = [&](std::uint16_t pid, const Bytes& frame, bool unbounded = false) {
+        emit_pes(file, pid, es_cc[pid], pes_packet(frame, unbounded));
+    };
+
+    SECTION("the audio moves to another PID") {
+        for (const bool unbounded : {false, true}) {
+            CAPTURE(unbounded);
+            const std::size_t start = file.size();
+            pmt(std::array{ac3}, 0);
+            audio(0x0100, a, unbounded);
+            pmt(std::array{ac3_moved}, 1);
+            audio(0x0100, b, unbounded);  // what was still to come on the old PID
+            audio(0x0200, c, unbounded);
+            audio(0x0100, a);  // nobody's now
+            const auto out = iclforge::containers::mpegts::demux(file);
+            REQUIRE(out.has_value());
+            CHECK(concat(out->payloads) == concat(std::vector<Bytes>{a, b, c}));
+            CHECK(out->stream.elementary_pid == 0x0200);
+            CHECK_FALSE(out->stream.codec_changed);
+            CHECK(read_in_chunks(file, 61) == concat(std::vector<Bytes>{a, b, c}));
+            file.resize(start);
+            es_cc.clear();
+            pmt_cc = 0;
+        }
+    }
+
+    SECTION("the move waits for the start of a PES packet") {
+        pmt(std::array{ac3}, 0);
+        audio(0x0100, a);
+        pmt(std::array{ac3_moved}, 1);
+        // The new PID is met half-way through a PES packet, and the old one still has one.
+        Bytes cut;
+        emit_pes(cut, 0x0200, es_cc[0x0200], pes_packet(c, false));
+        REQUIRE(cut.size() > 188);
+        file.insert(file.end(), cut.begin() + 188, cut.end());
+        audio(0x0100, b);
+        audio(0x0200, c);
+        const auto out = iclforge::containers::mpegts::demux(file);
+        REQUIRE(out.has_value());
+        CHECK(concat(out->payloads) == concat(std::vector<Bytes>{a, b, c}));
+        CHECK(out->stream.elementary_pid == 0x0200);
+    }
+
+    SECTION("a stream listed ahead of the one being read does not take its place") {
+        pmt(std::array{ac3}, 0);
+        audio(0x0100, a);
+        pmt(std::array{ac3_moved, ac3}, 1);
+        audio(0x0200, c);
+        audio(0x0100, b);
+        const auto out = iclforge::containers::mpegts::demux(file);
+        REQUIRE(out.has_value());
+        CHECK(concat(out->payloads) == concat(std::vector<Bytes>{a, b}));
+        CHECK(out->stream.elementary_pid == 0x0100);
+    }
+
+    SECTION("a PID that the new map gives to another stream is not read on") {
+        // To another codec this reads, and to video, which it does not (H.264, stream_type 0x1B).
+        for (const std::uint8_t type : {std::uint8_t{0x87}, std::uint8_t{0x1B}}) {
+            for (const bool unbounded : {false, true}) {
+                CAPTURE(static_cast<int>(type), unbounded);
+                const std::size_t start = file.size();
+                const EsSpec other{.stream_type = type, .pid = 0x0100, .descriptors = {}};
+                pmt(std::array{ac3}, 0);
+                audio(0x0100, a, unbounded);
+                pmt(std::array{other, ac3_moved}, 1);
+                audio(0x0100, b, unbounded);
+                audio(0x0100, b, unbounded);
+                audio(0x0200, c);
+                const auto out = iclforge::containers::mpegts::demux(file);
+                REQUIRE(out.has_value());
+                CHECK(concat(out->payloads) == concat(std::vector<Bytes>{a, c}));
+                CHECK(out->stream.elementary_pid == 0x0200);
+                // And it is read again when a later map gives it back.
+                pmt(std::array{other}, 2);
+                audio(0x0200, b);
+                pmt(std::array{ac3}, 3);
+                audio(0x0100, a);
+                const auto back = iclforge::containers::mpegts::demux(file);
+                REQUIRE(back.has_value());
+                CHECK(concat(back->payloads) == concat(std::vector<Bytes>{a, c, b, a}));
+                file.resize(start);
+                es_cc.clear();
+                pmt_cc = 0;
+            }
+        }
+    }
+
+    SECTION("another codec is reported and not joined on") {
+        pmt(std::array{ac3}, 0);
+        audio(0x0100, a);
+        pmt(std::array{eac3}, 1);
+        audio(0x0300, b);
+        const auto out = iclforge::containers::mpegts::demux(file);
+        REQUIRE(out.has_value());
+        CHECK(concat(out->payloads) == a);
+        CHECK_FALSE(out->stream.eac3);
+        CHECK(out->stream.codec_changed);
+
+        // It comes back, on the PID it moved to.
+        pmt(std::array{ac3_moved}, 2);
+        audio(0x0200, c);
+        const auto back = iclforge::containers::mpegts::demux(file);
+        REQUIRE(back.has_value());
+        CHECK(concat(back->payloads) == concat(std::vector<Bytes>{a, c}));
+        CHECK_FALSE(back->stream.codec_changed);
+    }
+
+    SECTION("a stream in another language does not go on from this one") {
+        const EsSpec english{.stream_type = 0x81, .pid = 0x0100, .descriptors = language("eng")};
+        const EsSpec french{.stream_type = 0x81, .pid = 0x0200, .descriptors = language("fra")};
+        const EsSpec english_moved{
+            .stream_type = 0x81, .pid = 0x0300, .descriptors = language("eng")};
+        pmt(std::array{english}, 0);
+        audio(0x0100, a);
+        pmt(std::array{french}, 1);
+        audio(0x0200, b);
+        pmt(std::array{french, english_moved}, 2);
+        audio(0x0200, b);
+        audio(0x0300, c);
+        const auto out = iclforge::containers::mpegts::demux(file);
+        REQUIRE(out.has_value());
+        CHECK(concat(out->payloads) == concat(std::vector<Bytes>{a, c}));
+        CHECK(out->stream.elementary_pid == 0x0300);
+        CHECK_FALSE(out->stream.codec_changed);
+        CHECK_FALSE(out->stream.language_changed);
+
+        // While the new map has the other language alone, the audio has ended.
+        pmt(std::array{french}, 3);
+        audio(0x0200, b);
+        const auto ended = iclforge::containers::mpegts::demux(file);
+        REQUIRE(ended.has_value());
+        CHECK(concat(ended->payloads) == concat(std::vector<Bytes>{a, c}));
+        CHECK(ended->stream.language == "eng");
+        CHECK(ended->stream.language_changed);
+        CHECK_FALSE(ended->stream.codec_changed);
+    }
+
+    SECTION("the same language is taken before a stream that names none") {
+        const auto es = [](std::uint16_t pid, const std::string& code) {
+            return EsSpec{.stream_type = 0x81,
+                          .pid = pid,
+                          .descriptors = code.empty() ? Bytes{} : language(code)};
+        };
+        struct Case {
+            std::string before;
+            std::string first;
+            std::string second;
+            std::uint16_t taken;
+        };
+        for (const Case& map : {Case{"eng", "", "eng", 0x0300}, Case{"eng", "und", "ENG", 0x0300},
+                                Case{"eng", "fra", "", 0x0300}, Case{"eng", "fra", "und", 0x0300},
+                                Case{"und", "fra", "deu", 0x0200}, Case{"", "fra", "", 0x0300}}) {
+            CAPTURE(map.before, map.first, map.second);
+            const std::size_t start = file.size();
+            pmt(std::array{es(0x0100, map.before)}, 0);
+            audio(0x0100, a);
+            pmt(std::array{es(0x0200, map.first), es(0x0300, map.second)}, 1);
+            audio(0x0200, b);
+            audio(0x0300, b);
+            const auto out = iclforge::containers::mpegts::demux(file);
+            REQUIRE(out.has_value());
+            CHECK(concat(out->payloads) == concat(std::vector<Bytes>{a, b}));
+            CHECK(out->stream.elementary_pid == map.taken);
+            CHECK_FALSE(out->stream.language_changed);
+            file.resize(start);
+            es_cc.clear();
+            pmt_cc = 0;
+        }
+    }
+
+    SECTION("another programme's map on the same PID changes nothing") {
+        pmt(std::array{ac3}, 0);
+        audio(0x0100, a);
+        pmt(std::array{ac3_moved}, 0, 2);
+        audio(0x0200, c);
+        audio(0x0100, b);
+        const auto out = iclforge::containers::mpegts::demux(file);
+        REQUIRE(out.has_value());
+        CHECK(concat(out->payloads) == concat(std::vector<Bytes>{a, b}));
     }
 }

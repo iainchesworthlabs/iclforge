@@ -1,10 +1,12 @@
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <span>
 #include <vector>
 
 #include "iclforge/ac3/io/elementary.hpp"
 #include "iclforge/ac3/io/metadata_edit.hpp"
+#include "iclforge/ac3/io/object_strip.hpp"
 
 // iclforge::ac3::io::scan is the first thing that touches a stream nobody has looked at
 // yet: format-sniffing for AC-3 vs E-AC-3 vs garbage, called before any
@@ -24,9 +26,20 @@
 // What comes back is held to the one contract that does not depend on the
 // stream being valid: it must scan again, because an insert that produced a
 // stream the framing refuses has corrupted what it was given.
+//
+// The object strip rebuilds frames in the same way, around positions the decoder
+// reports, and so does the insert into an AC-3 frame.
 extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size) {
     const std::span<const std::byte> bytes{reinterpret_cast<const std::byte*>(data), size};
-    (void)iclforge::ac3::io::scan(bytes);
+    const bool scans = iclforge::ac3::io::scan(bytes).has_value();
+
+    // What whole_access_units leaves out and what it keeps are the stream, and a stream that scans
+    // is kept whole.
+    const auto whole = iclforge::ac3::io::whole_access_units(bytes);
+    if (whole.skipped + whole.bytes.size() + whole.dropped != size ||
+        (scans && whole.bytes.size() != size)) {
+        std::abort();
+    }
 
     if (size < 8) {
         return 0;
@@ -55,13 +68,19 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
         edit.dialnorm2 = 1 + (pick(7) % 31);
     }
 
-    if (const auto grown = iclforge::ac3::io::insert_stream_metadata(bytes, edit)) {
+    const auto ac3_size = (choose & 0x40U) != 0 ? iclforge::ac3::io::Ac3InsertSize::kNextBitRate
+                                                : iclforge::ac3::io::Ac3InsertSize::kKeep;
+    if (const auto grown = iclforge::ac3::io::insert_stream_metadata(bytes, edit, ac3_size)) {
         (void)iclforge::ac3::io::scan(grown->bytes);
         volatile std::byte sink{};
         for (const auto b : grown->bytes) {
             sink = b;
         }
         (void)sink;
+    }
+
+    if (const auto stripped = iclforge::ac3::io::strip_objects(bytes)) {
+        (void)iclforge::ac3::io::scan(stripped->bytes);
     }
 
     std::vector<std::byte> copy(bytes.begin(), bytes.end());

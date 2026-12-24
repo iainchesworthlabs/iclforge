@@ -18,13 +18,21 @@
 // already panned into it, which is precisely why an Atmos-unaware decoder can
 // play the stream at all.
 //
+// The bed is not always one 5.1 substream. A stream may code other channel modes,
+// fewer than six blocks a syncframe, or a wider bed as an independent substream
+// with dependents behind it - and on Blu-ray that independent substream is an
+// ordinary AC-3 frame (§E2.3.1.2), which holds no object layer and is copied.
+// Every E-AC-3 frame the decoder reads can be stripped.
+//
 // So the 5.1 rendition of a JOC stream does not need re-encoding: it needs the
 // container taken out. Everything that carries audio - exponents, mantissas,
 // bit allocation, coupling, spectral extension - is copied bit for bit, and
 // the result decodes to sample-identical PCM. What changes is the framing
 // around it: the skip fields go, the TS 103 420 §8.3.1 object-audio marker in
 // addbsi goes, frmsiz is re-derived for the shorter frame, the auxdata padding
-// is re-laid, and crc2 is re-stamped over the result.
+// is re-laid, and crc2 is re-stamped over the result. A frame that carries block
+// start information (blkstrtinfo, optional, in frames of fewer than six blocks)
+// loses that too: it is a list of bit offsets into the frame, and they move.
 //
 // Why "removed" and not "emptied": an EMDF container with no payloads still
 // signals an object layer to everything downstream - the dec3 box's Atmos
@@ -56,24 +64,22 @@
 namespace iclforge::ac3::io {
 
 enum class StripError : std::uint8_t {
-    kEmpty,       // nothing to read
-    kLostSync,    // expected 0x0B77 at a frame boundary
-    kTruncated,   // the stream ends mid-frame
-    kNotEac3,     // an AC-3 stream: no Annex E substreams, so no object layer to remove
+    kEmpty,      // nothing to read
+    kLostSync,   // expected 0x0B77 at a frame boundary
+    kTruncated,  // the stream ends mid-frame
+    kNotEac3,    // AC-3 frames only: no Annex E substream, so no object layer to remove
     // A frame that carries a skip field or the addbsi object-audio marker -
-    // so it MIGHT hold an object layer - but whose bit layout this project
-    // cannot map (ac3/emdf/frame_layout.hpp's SCOPE note). Refused rather
+    // so it MIGHT hold an object layer - but which the decoder cannot read to
+    // its end, so nothing says where the fields to remove are. Refused rather
     // than passed through: passing it through could hand back a stream still
-    // carrying the objects this function promises to remove, and "I could not
-    // confirm this frame is clean" is the honest answer. A skip field used as
-    // plain padding rather than for an EMDF container lands here too, since
-    // telling the two apart is exactly what the full map is for.
+    // carrying the objects this function promises to remove.
     kUnsupportedFrame,
-    // A frame whose blkstrtinfo field is present. Its own width is derived
-    // from frmsiz (§E2.3.3.2), and frmsiz necessarily changes here, so the
-    // field would have to be re-encoded rather than copied. iclforge never
-    // writes one (eac3_frame.cpp sends blkstrtinfoe = 0).
+    // No longer returned: blkstrtinfo is removed with the rest (see the top of
+    // this header). Kept so that code which names it still builds.
     kFrameSizeDependentField,
+    // As kUnsupportedFrame, for a frame that fails its CRC: its fields cannot
+    // be trusted to be where they appear to be.
+    kDamagedFrame,
 };
 
 [[nodiscard]] ICLFORGE_AC3_EXPORT std::string_view describe(StripError error);
@@ -88,10 +94,9 @@ struct StrippedStream {
 };
 
 // Strips every frame in `stream`, returning the new elementary stream.
-// Frames with no object layer are copied through untouched, byte for byte -
-// including frames of a shape this project cannot map, since a frame with
-// neither the addbsi object marker nor a skip field has nothing to strip
-// whatever its shape.
+// Frames with no object layer are copied through untouched, byte for byte:
+// AC-3 frames, and any E-AC-3 frame with neither the addbsi object marker nor a
+// skip field, whether or not it could have been decoded.
 [[nodiscard]] ICLFORGE_AC3_EXPORT std::expected<StrippedStream, StripError> strip_objects(
     std::span<const std::byte> stream);
 

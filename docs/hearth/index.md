@@ -23,7 +23,7 @@ Hearth has three parts:
 
     The output picker shows "TrueHD (MAT) ✓" for a platform with a recorded test, and "TrueHD (MAT) opens, not run" for one without. The receiver needs some seconds to find the first burst, and thus the start of an item is silent.
 
-    If an output cannot take TrueHD, the player decodes it. There is no transcode of TrueHD. The player calculates which presentation is the best for the width of the output, but does not use the result at this time.
+    If an output cannot take TrueHD, the player decodes it. There is no transcode of TrueHD. The player decodes the presentation that is the best for the width of the output, unless you select one on the Decoder page.
 
     For a network sink that lists `truehd`, Hearth sends the access units, 24 in each chunk, and the sink decodes them. There is a test of this with the Hearth test sink only. Other sinks get PCM or Opus. [Hearth for Android](android.md) sends TrueHD to the receiver if the output accepts it. An ESP32-P4 or ESP32-S3 decodes TrueHD only in a build with `CONFIG_ICLFORGE_TRUEHD`, which the released images do not have.
 
@@ -78,7 +78,7 @@ The window has seven pages. Select one in the header or with `Ctrl+1` to `Ctrl+7
 
 | Page | What it contains |
 |---|---|
-| **Play** | The queue, the transport bar and the signal path from the decoder to the output. For the current item, also the levels, the BS.1770-4 loudness, the frame metadata, and the Objects card (E-AC-3 with Atmos objects). |
+| **Play** | The queue, the transport bar and the signal path from the decoder to the output. For the current item, also the levels, the BS.1770-4 loudness, the frame metadata, and the Objects card (E-AC-3 with Atmos objects, and AC-4 with objects). |
 | **Media** | What the decoder reads from an item in the queue: the stream, the bitstream or presentation information, and the metadata, with **Copy** and **Export JSON…** |
 | **Speakers** | The speaker layout and the crossover of the bass management. For each speaker, the output of the device, the size, the trim, the delay and an identify tone. |
 | **Decoder** | The controls of the decoder, on an AC-3 and E-AC-3 tab, an AC-4 tab and a TrueHD and MLP tab |
@@ -188,6 +188,8 @@ Hearth looks for a lyrics file with the same name as the stream, in this sequenc
 2. `name.srt` (a SubRip file). It has times for lines, but not for words.
 3. `name.ass` (an Advanced SubStation Alpha script). Its karaoke tags give the time of each syllable.
 4. `name.kar` (a MIDI karaoke file). Its tempo map gives the time of each syllable.
+
+If there is no such file, Hearth reads the words from a text track in the item: SubRip, ASS or WebVTT in a Matroska file, and 3GPP timed text (`tx3g`) or WebVTT in an MP4 file. It uses the first track that has text. Karaoke tags, WebVTT timestamps and the karaoke box of `tx3g` give the times of the words. It does not read a track with compressed blocks, or a fragmented MP4 file.
 
 The extension can have capital or small letters. The Karaoke page shows the current line, and the lines before and after it:
 
@@ -307,7 +309,7 @@ The table shows the language, the number of channels, the content and the substr
 
 **Seeks and gapless playback.** For a seek, the decoder starts at an I-frame that is 6,144 samples or more before the position. It discards the audio before the position. If two items have the same sample rate and speaker layout, the output stays open between them. An AC-4 item can also follow an E-AC-3 item in this way.
 
-Hearth does not remove the delay of the AC-4 decoder at the start of an item. The delay is 1,313 samples at frame rate index 13 (27 ms at 48 kHz). Thus there is a gap of this length between two AC-4 items.
+Hearth removes the delay of the AC-4 decoder at the start of an item, and plays the samples that the decoder holds at its end. Thus there is no gap between two AC-4 items. The delay is 1,313 samples at frame rate index 13 (27 ms at 48 kHz). In a network group, the PCM keeps the delay, because the sinks that decode the stream also keep it.
 
 **On a network group,** a Hearth sink gets the stream as IEC 61937 bursts, and an ordinary Sendspin player gets PCM. If the next item goes to the members in a different form, the group starts again with a gap.
 
@@ -336,7 +338,7 @@ For such a board, set **Audio decoded here** to Opus on the Decoder tab of its p
 
 The window has English, German, Spanish, French, Arabic, Hebrew and Yiddish. Select one in Settings. The language changes the words of each page, the typeface and the direction of the layout (Arabic, Hebrew and Yiddish go from right to left).
 
-The catalogues are `apps/hearth/ui/assets/translations/hearth_<code>.ts`. Each has all 1161 strings of the window, with a translation for each one. If a catalogue does not have a string, Qt shows it in English. The English file, `hearth_en.ts`, contains only the messages with a count (see below).
+The catalogues are `apps/hearth/ui/assets/translations/hearth_<code>.ts`. Each has all 1191 strings of the window, with a translation for each one. If a catalogue does not have a string, Qt shows it in English. The English file, `hearth_en.ts`, contains only the messages with a count (see below).
 
 ![Hearth's Karaoke page in German](screenshots/karaoke-de.png)
 
@@ -541,14 +543,11 @@ Hearth for Android is a Sendspin sink for Android TV. It pairs with the desktop 
 ## What it does not do
 
 - **Send AC-4 to an ESP32-C6.** This board has no AC-4 decoder, and gets PCM. The P4 and the S3 get the stream (see [ESP32 sinks](#esp32-sinks)).
-- **Play all the tracks of a container.** Hearth plays the first track that it can read, or the track that the **Track** card selects. It does not remove the codec delay of a Matroska file.
+- **Remove the codec delay of a Matroska file.** The audio of the delay plays at the start of the item.
 - **Download lyrics, or find their times from the audio.** Hearth reads lyrics files, and you can set the times yourself ([Timing the lyrics](#timing-the-lyrics)).
-- **Show AC-4 objects on the Play page.** The Objects card shows E-AC-3 objects only. Hearth renders AC-4 objects to the speaker layout. The Media page tells you that an A-JOC stream has object metadata, but does not list it.
-- **Remove an item from the queue.** The window has no control for this.
-- **Remove the delay of the AC-4 decoder** at the start of an item (see [AC-4](#ac-4)).
-- **Play to a group immediately after the start.** Hearth starts its network after the window opens. Until the group is ready, Hearth does not play, and gives the reason. It does not play on this computer in place of the group.
+- **Play to a group immediately after the start.** Hearth starts its network after the window opens. If you click play before the group is ready, Hearth waits a maximum of 15 seconds for it, and then plays. If the group is not ready after that time, Hearth gives the reason. It does not play on this computer in place of the group.
 - **Send AC-4 or MLP to a receiver as a bitstream.** Hearth decodes them (see [Passthrough to a receiver](#passthrough-to-a-receiver)).
-- **See automatically that you set a receiver to on.** Hearth reads the formats of each output when playback first starts, and each time that you open the output picker. It does not read the current output while it plays. Thus, stop and start the playback after you set the receiver to on.
+- **See a new state of the output that plays PCM now.** Hearth sees automatically that you set a receiver to on or connect an output, but it does not ask an output that it holds. Stop the playback, and Hearth reads the output again. With ALSA, it sees a new sound card only when you open the output picker.
 
 ## Where to go next
 

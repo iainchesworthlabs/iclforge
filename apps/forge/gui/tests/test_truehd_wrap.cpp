@@ -49,9 +49,11 @@ TEST_CASE("each container hands back the TrueHD stream it was given", "[truehd][
         wrap::Container container;
         iclforge::apps::ContainerKind kind;
     };
-    for (const Case& c : {Case{wrap::Container::kMatroska, iclforge::apps::ContainerKind::kMatroska},
-                          Case{wrap::Container::kMp4, iclforge::apps::ContainerKind::kMp4},
-                          Case{wrap::Container::kTransport, iclforge::apps::ContainerKind::kMpegTs}}) {
+    for (const Case& c :
+         {Case{wrap::Container::kMatroska, iclforge::apps::ContainerKind::kMatroska},
+          Case{wrap::Container::kMp4, iclforge::apps::ContainerKind::kMp4},
+          Case{wrap::Container::kTransport, iclforge::apps::ContainerKind::kMpegTs},
+          Case{wrap::Container::kM2ts, iclforge::apps::ContainerKind::kMpegTs}}) {
         const auto file = wrap::mux(c.container, *scan);
         REQUIRE(file.has_value());
         CHECK(iclforge::apps::sniff_container(*file) == c.kind);
@@ -77,7 +79,8 @@ TEST_CASE("the extension of a name picks the container, in any case", "[truehd][
     CHECK(wrap::container_of("a.webm") == wrap::Container::kMatroska);
     CHECK(wrap::container_of("dir.mkv/a.Mp4") == wrap::Container::kMp4);
     CHECK(wrap::container_of("a.m4a") == wrap::Container::kMp4);
-    CHECK(wrap::container_of("a.m2ts") == wrap::Container::kTransport);
+    CHECK(wrap::container_of("a.m2ts") == wrap::Container::kM2ts);
+    CHECK(wrap::container_of("a.MTS") == wrap::Container::kM2ts);
     CHECK(wrap::container_of("a.TS") == wrap::Container::kTransport);
     CHECK_FALSE(wrap::container_of("a.thd").has_value());
     CHECK_FALSE(wrap::container_of("a.mlp").has_value());

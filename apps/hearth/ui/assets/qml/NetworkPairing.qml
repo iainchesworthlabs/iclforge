@@ -47,8 +47,9 @@ RowLayout {
                 // footer swallowed most of the page (its own comment there
                 // has the full story).
                 Layout.minimumWidth: 0
-                text: qsTr("%1 has not been paired with this computer. Pairing makes a key that "
-                          + "both keep; after it, the sink takes streams from Hearth without a code.")
+                text: qsTr("%1 is not paired with this computer. Pairing makes a key that both "
+                           + "keep. After that, the sink accepts streams from Hearth without a "
+                           + "code.")
                           .arg(root.sink.name ?? "")
                 color: Theme.text
                 wrapMode: Text.WordWrap
@@ -152,10 +153,10 @@ RowLayout {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
                 text: (root.sink.pageUrl ?? "").length > 0
-                      ? qsTr("The sink shows a new six-digit code for each attempt, on its own page "
-                            + "(%1) and on its serial console.").arg(root.sink.pageUrl)
-                      : qsTr("The sink shows a new six-digit code for each attempt, on its own page "
-                            + "and on its serial console.")
+                      ? qsTr("The sink shows a new six-digit code each time, on its own page "
+                             + "(%1) and on its serial console.").arg(root.sink.pageUrl)
+                      : qsTr("The sink shows a new six-digit code each time, on its own page and "
+                             + "on its serial console.")
                 color: Theme.textMuted
                 font.pixelSize: Theme.fontSmall
                 wrapMode: Text.WordWrap

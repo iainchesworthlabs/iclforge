@@ -3,6 +3,7 @@
 #include "iclforge/truehd/core/error.hpp"
 #include "iclforge/truehd/core/format.hpp"
 #include "iclforge/truehd/decoder/decoder.hpp"
+#include "iclforge/truehd/encoder/encoder.hpp"
 #include "iclforge/truehd/io/elementary.hpp"
 #include "iclforge/truehd/io/scan.hpp"
 
@@ -22,22 +23,26 @@
 
 // The variant of the `iclforge.truehd` submodule compiled when iclforge::truehd is in this build.
 //
-// pybind11-direct on iclforge::truehd's Decoder, ElementaryReader and scan_stream, the same policy
-// as the rest of this extension (see bindings.cpp's own header comment): no intermediate C API. The
-// surface is the one the C API has for TrueHD and MLP (docs/library/c-api.md) in Python's shape:
+// pybind11-direct on iclforge::truehd's Decoder, Encoder, ElementaryReader and scan_stream, the
+// same policy as the rest of this extension (see bindings.cpp's own header comment): no
+// intermediate C API. The surface is the one the C API has for TrueHD and MLP
+// (docs/library/c-api.md) in Python's shape:
 //
 //   probe(data)                 what the first major sync and the restart headers after it say
 //   access_units(data)          the units of a bare stream, as bytes, and what was skipped
 //   scan(data, restart_spacing) the stream's length, timing and the units a decoder can join at
 //   decode(data, ...)           a whole bare stream to PCM
 //   Decoder(...)                a unit at a time, for a caller that has the units already
+//   Encoder.create(config)      PCM to access units; the Atmos layer and the metadata of the major
+//                               sync are not bound
 //
 // The codec is lossless, so PCM is integers: int32 arrays of shape (samples, channels), each value
 // 24 bits wide and sign-extended (a 16-bit stream's values are multiples of 256). That is the
 // decoder's own interleaved order, and the channel order of the stream, which `speakers` names.
 //
 // Every failure raises TruehdError, a ValueError (as Ac4Error is), carrying the library's error
-// kind as `.kind`.
+// kind as `.kind`; the encoder's are its subclass TruehdEncodeError, whose `.kind` is an
+// EncodeErrorKind.
 //
 // See optional_modules.hpp for why this is a translation unit rather than an #ifdef, and
 // bindings/python/CMakeLists.txt for the selection that picks this file over the absent/ one
@@ -58,10 +63,27 @@ struct TruehdFailure : std::runtime_error {
     th::ErrorKind kind;
 };
 
+struct TruehdEncodeFailure : std::runtime_error {
+    explicit TruehdEncodeFailure(const th::EncodeError& error)
+        : std::runtime_error(
+              std::string(th::to_string(error.kind)) +
+              (error.detail.empty() ? std::string{} : ": " + std::string(error.detail))),
+          kind(error.kind) {}
+    th::EncodeErrorKind kind;
+};
+
 template <typename T>
 T value_or_throw(std::expected<T, th::Error> result) {
     if (!result) {
         throw TruehdFailure(result.error());
+    }
+    return std::move(*result);
+}
+
+template <typename T>
+T value_or_throw(std::expected<T, th::EncodeError> result) {
+    if (!result) {
+        throw TruehdEncodeFailure(result.error());
     }
     return std::move(*result);
 }
@@ -136,18 +158,47 @@ th::DecoderConfig make_config(th::Presentation presentation, bool lenient) {
     return config;
 }
 
+// The encoder and the channels it was made for: it takes interleaved values, so an array with
+// another channel count could pass as a different number of samples.
+struct BoundEncoder {
+    th::Encoder encoder;
+    int channels;
+};
+
+using Int32Array = py::array_t<std::int32_t, py::array::c_style | py::array::forcecast>;
+
+// The (samples, channels) array encode() takes. A lossless codec does not round, so an array whose
+// type is not an integer one that fits int32 is refused, not converted.
+Int32Array pcm_argument(const py::array& pcm, int channels) {
+    const char kind = pcm.dtype().kind();
+    const py::ssize_t width = pcm.dtype().itemsize();
+    if (!(kind == 'i' && width <= 4) && !(kind == 'u' && width <= 2)) {
+        throw py::type_error("pcm must be an integer array of at most 32 bits, such as int32");
+    }
+    if (pcm.ndim() != 2 || pcm.shape(1) != channels) {
+        throw py::value_error("pcm must have the shape (samples, " + std::to_string(channels) +
+                              ")");
+    }
+    return Int32Array(pcm);
+}
+
 }  // namespace
 
 namespace iclforge::python {
 
 void register_truehd(py::module_& parent) {
     py::module_ m = parent.def_submodule(
-        "truehd", "Dolby TrueHD and MLP: probe, scan, seek and lossless decode (iclforge::truehd).");
+        "truehd",
+        "Dolby TrueHD and MLP: probe, scan, seek and lossless decode, and TrueHD "
+        "encode (iclforge::truehd).");
 
     // Defined on the extension module itself, beside Ac3Error and Ac4Error (iclforge/__init__.py
     // re-exports it), and reachable as iclforge.truehd.TruehdError too.
     static py::exception<std::runtime_error> truehd_error(parent, "TruehdError", PyExc_ValueError);
     m.attr("TruehdError") = truehd_error;
+    static py::exception<std::runtime_error> encode_error(parent, "TruehdEncodeError",
+                                                          truehd_error.ptr());
+    m.attr("TruehdEncodeError") = encode_error;
     py::register_exception_translator([](std::exception_ptr p) {
         if (!p) {
             return;
@@ -159,6 +210,11 @@ void register_truehd(py::module_& parent) {
                 PyObject_CallFunction(truehd_error.ptr(), "s", e.what()));
             exc.attr("kind") = py::cast(e.kind);
             PyErr_SetObject(truehd_error.ptr(), exc.ptr());
+        } catch (const TruehdEncodeFailure& e) {
+            py::object exc = py::reinterpret_steal<py::object>(
+                PyObject_CallFunction(encode_error.ptr(), "s", e.what()));
+            exc.attr("kind") = py::cast(e.kind);
+            PyErr_SetObject(encode_error.ptr(), exc.ptr());
         }
     });
 
@@ -422,6 +478,164 @@ void register_truehd(py::module_& parent) {
         .def_property_readonly("lossless_check_failures", [](const th::Decoder& d) {
             return d.counters().lossless_check_failures;
         });
+
+    // --- encoder -------------------------------------------------------------------
+
+    py::enum_<th::EncodeErrorKind>(m, "EncodeErrorKind",
+                                   "Why an encoder stopped; TruehdEncodeError.kind.")
+        .value("kInvalidConfig", th::EncodeErrorKind::kInvalidConfig)
+        .value("kBadInput", th::EncodeErrorKind::kBadInput,
+               "a sample outside the range of EncoderConfig.bits")
+        .value("kUnsupported", th::EncodeErrorKind::kUnsupported)
+        .value("kRateExceeded", th::EncodeErrorKind::kRateExceeded,
+               "the stream cannot be sent within the peak data rate and 75 ms")
+        .value("kVerifyFailed", th::EncodeErrorKind::kVerifyFailed)
+        .value("kInternal", th::EncodeErrorKind::kInternal);
+
+    py::enum_<th::DownmixMode>(m, "DownmixMode",
+                               "How a multichannel stream's lower presentations are made.")
+        .value("kNone", th::DownmixMode::kNone,
+               "the first two channels, then the next four, as they are")
+        .value("kStandard", th::DownmixMode::kStandard,
+               "a stereo downmix, and a 5.1 downmix of 8 channels");
+
+    py::class_<th::DownmixGains>(m, "DownmixGains",
+                                 "What the standard downmix folds in, as linear factors.")
+        .def(py::init([](py::kwargs kwargs) {
+            return detail::KwargBinder<th::DownmixGains>(std::move(kwargs))
+                .field("centre", &th::DownmixGains::centre)
+                .field("surround", &th::DownmixGains::surround)
+                .field("lfe", &th::DownmixGains::lfe)
+                .field("rear_to_surround", &th::DownmixGains::rear_to_surround)
+                .finish();
+        }))
+        .def_readwrite("centre", &th::DownmixGains::centre, "C into L and R")
+        .def_readwrite("surround", &th::DownmixGains::surround, "Ls into L, Rs into R")
+        .def_readwrite("lfe", &th::DownmixGains::lfe, "the LFE into L and R")
+        .def_readwrite("rear_to_surround", &th::DownmixGains::rear_to_surround,
+                       "the rear pair into Ls and Rs");
+
+    py::class_<th::EncoderConfig>(
+        m, "EncoderConfig",
+        "An encoder's configuration: 1 to 8 channels of 16, 20 or 24 bits at 44.1, 48, 88.2, 96, "
+        "176.4 or 192 kHz.")
+        .def(py::init([](py::kwargs kwargs) {
+            return detail::KwargBinder<th::EncoderConfig>(std::move(kwargs))
+                .field("sample_rate", &th::EncoderConfig::sample_rate)
+                .field("channels", &th::EncoderConfig::channels)
+                .field("bits", &th::EncoderConfig::bits)
+                .field("channel_assignment", &th::EncoderConfig::channel_assignment)
+                .field("restart_interval_units", &th::EncoderConfig::restart_interval_units)
+                .field("peak_data_rate_bps", &th::EncoderConfig::peak_data_rate_bps)
+                .field("allow_rate_violations", &th::EncoderConfig::allow_rate_violations)
+                .field("downmix", &th::EncoderConfig::downmix)
+                .field("downmix_gains", &th::EncoderConfig::downmix_gains)
+                .field("stereo_mode", &th::EncoderConfig::stereo_mode)
+                .field("max_fir_order", &th::EncoderConfig::max_fir_order)
+                .field("matrix_search", &th::EncoderConfig::matrix_search)
+                .field("verify", &th::EncoderConfig::verify)
+                .finish();
+        }))
+        .def_readwrite("sample_rate", &th::EncoderConfig::sample_rate)
+        .def_readwrite("channels", &th::EncoderConfig::channels)
+        .def_readwrite("bits", &th::EncoderConfig::bits)
+        .def_readwrite(
+            "channel_assignment", &th::EncoderConfig::channel_assignment,
+            "the 13-bit speaker layout (TH spec 13.1); 0 takes default_channel_assignment()")
+        .def_readwrite("restart_interval_units", &th::EncoderConfig::restart_interval_units,
+                       "access units between restart headers: 1, or at least 8")
+        .def_readwrite("peak_data_rate_bps", &th::EncoderConfig::peak_data_rate_bps,
+                       "the rate the stream is declared not to exceed")
+        .def_readwrite("allow_rate_violations", &th::EncoderConfig::allow_rate_violations,
+                       "write a stream that cannot be sent in time, and count it in the stats")
+        .def_readwrite("downmix", &th::EncoderConfig::downmix)
+        .def_readwrite("downmix_gains", &th::EncoderConfig::downmix_gains)
+        .def_readwrite("stereo_mode", &th::EncoderConfig::stereo_mode,
+                       "0 stereo, 1 Lt/Rt matrix encoded, 2 headphone")
+        .def_readwrite("max_fir_order", &th::EncoderConfig::max_fir_order,
+                       "the largest prediction order tried, 0 to 8")
+        .def_readwrite("matrix_search", &th::EncoderConfig::matrix_search,
+                       "decorrelate channel pairs where that makes the stream smaller")
+        .def_readwrite("verify", &th::EncoderConfig::verify,
+                       "decode each unit as it is written and compare it with the input");
+
+    py::class_<th::EncodedAccessUnit>(m, "EncodedAccessUnit",
+                                      "One access unit, whole, as it goes into a file.")
+        .def_property_readonly("data",
+                               [](const th::EncodedAccessUnit& u) {
+                                   return py::bytes(reinterpret_cast<const char*>(u.bytes.data()),
+                                                    u.bytes.size());
+                               })
+        .def_readonly("samples", &th::EncodedAccessUnit::samples,
+                      "per channel, the padding included")
+        .def_readonly("padding_samples", &th::EncodedAccessUnit::padding_samples)
+        .def_readonly("has_major_sync", &th::EncodedAccessUnit::has_major_sync);
+
+    py::class_<th::EncoderStats>(m, "EncoderStats", "What an encoder has written so far.")
+        .def_readonly("access_units", &th::EncoderStats::access_units)
+        .def_readonly("restart_intervals", &th::EncoderStats::restart_intervals)
+        .def_readonly("input_samples", &th::EncoderStats::input_samples, "per channel")
+        .def_readonly("bytes", &th::EncoderStats::bytes)
+        .def_readonly("rate_violations", &th::EncoderStats::rate_violations)
+        .def_readonly("max_unit_bytes", &th::EncoderStats::max_unit_bytes)
+        .def_readonly("max_unit_rate_bps", &th::EncoderStats::max_unit_rate_bps,
+                      "the largest rate a unit would need to arrive at over its own duration")
+        .def_readonly("matrices_used", &th::EncoderStats::matrices_used)
+        .def_readonly("downmix_reduced_intervals", &th::EncoderStats::downmix_reduced_intervals,
+                      "intervals whose downmix gains were lowered to fit 24 bits")
+        .def_readonly("verified_units", &th::EncoderStats::verified_units);
+
+    py::class_<BoundEncoder>(
+        m, "Encoder",
+        "Writes PCM as a TrueHD stream. It holds one restart interval of input before it writes "
+        "it, so most calls to encode() return no unit. Constructed only through create().")
+        .def_static(
+            "create",
+            [](const th::EncoderConfig& config) {
+                return BoundEncoder{.encoder = value_or_throw(th::Encoder::create(config)),
+                                    .channels = config.channels};
+            },
+            py::arg("config"),
+            "An Encoder for `config`; raises TruehdEncodeError for one it does not write.")
+        .def_static(
+            "refusal_reason",
+            [](const th::EncoderConfig& config) {
+                return std::string(th::Encoder::refusal_reason(config));
+            },
+            py::arg("config"), "Why create() refuses `config`; empty where it does not.")
+        .def(
+            "encode",
+            [](BoundEncoder& self, const py::array& pcm) {
+                const Int32Array given = pcm_argument(pcm, self.channels);
+                const std::span<const std::int32_t> values(given.data(),
+                                                           static_cast<std::size_t>(given.size()));
+                const py::gil_scoped_release release;
+                return value_or_throw(self.encoder.encode(values));
+            },
+            py::arg("pcm"),
+            "Takes an integer array (samples, channels), each value a signed integer of "
+            "EncoderConfig.bits bits, and returns the access units it completes. A value outside "
+            "that range raises TruehdEncodeError (kind kBadInput) and leaves the encoder as it "
+            "was; after any other TruehdEncodeError, make another encoder.")
+        .def(
+            "flush",
+            [](BoundEncoder& self) {
+                const py::gil_scoped_release release;
+                return value_or_throw(self.encoder.flush());
+            },
+            "Codes what is held, the last unit padded with zero samples. Input after this starts "
+            "a new stream.")
+        .def_property_readonly("stats",
+                               [](const BoundEncoder& self) { return self.encoder.stats(); })
+        .def_property_readonly(
+            "samples_per_access_unit",
+            [](const BoundEncoder& self) { return self.encoder.samples_per_access_unit(); })
+        .def_property_readonly("substreams",
+                               [](const BoundEncoder& self) { return self.encoder.substreams(); });
+
+    m.def("default_channel_assignment", &th::default_channel_assignment, py::arg("channels"),
+          "The channel assignment EncoderConfig.channel_assignment 0 picks for a channel count; 0 "
+          "for a count with none.");
 }
 
 }  // namespace iclforge::python

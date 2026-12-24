@@ -115,6 +115,7 @@ jobs:
           bare_version="${VERSION%%-*}"
           dmg_name="iclforge-${bare_version}-Darwin.dmg"
           zip_name="iclforge-${bare_version}-win64.zip"
+          exe_name="iclforge-${bare_version}-win64.exe"
 
           assets="$(gh release view "$VERSION_TAG" --repo "$REPO" --json assets \
                      --jq '.assets[].name')"
@@ -164,6 +165,9 @@ jobs:
           if verify_asset "$zip_name" win64.zip; then
             echo "WINZIP_SHA256=$(sha256sum win64.zip | cut -d' ' -f1)" >> "$GITHUB_ENV"
           fi
+          if verify_asset "$exe_name" win64.exe; then
+            echo "WINEXE_SHA256=$(sha256sum win64.exe | cut -d' ' -f1)" >> "$GITHUB_ENV"
+          fi
 
       - name: Bump the staged manifests
         shell: bash
@@ -173,6 +177,7 @@ jobs:
                 --source-sha256 "$SOURCE_SHA256" --repo "$REPO")
           [ -n "${DMG_SHA256:-}" ] && args+=(--dmg-sha256 "$DMG_SHA256")
           [ -n "${WINZIP_SHA256:-}" ] && args+=(--winzip-sha256 "$WINZIP_SHA256")
+          [ -n "${WINEXE_SHA256:-}" ] && args+=(--winexe-sha256 "$WINEXE_SHA256")
           [ "$DRY_RUN" = "true" ] && args+=(--dry-run)
           python3 tools/release/bump_manifests.py "${args[@]}"
 

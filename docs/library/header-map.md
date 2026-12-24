@@ -40,6 +40,7 @@ Some of these types also have a name in `iclforge::ac3`. They are the same types
 |---|---|
 | `iclforge/objects/placement.hpp` | `ObjectPlacement`: one object in one frame (position, gain, LFE send, extent, snap and zones). `AtmosEncoder::encode_frame` takes one for each object. |
 | `iclforge/objects/motion.hpp` | `Keyframe`, `KeyframePath`, `OrbitPath`, `ObjectPath`, `evaluate_placements`: makes the placements from keyframes or an orbit. `forge atmos` and the `atmos` mode of `live` use it. |
+| `iclforge/objects/reduce.hpp` | `reduce_objects`, `ReduceOptions`, `ReducedObjects`: mixes the bed channels and objects of a large master into the number that a stream carries. |
 | `iclforge/objects/scene.hpp` | `ObjectScene`, `SceneObject`, `AutomationPoint`, `SceneCursor`: objects with names, automation and interpolation. A scene can be JSON (`to_json`, `scene_from_json`) or keyframe text. `SceneCursor` takes live changes. `forge atmos-path`, `atmos-encode` and the GUI use it. |
 | `iclforge/objects/scene_osc.hpp` | `parse_osc_packet`, `parse_osc_packet_into`, `apply`: reads OSC 1.0 datagrams and applies them to a `SceneCursor`. It has no socket. `forge live positions=osc:<port>` and the live room of the GUI use it. |
 | `iclforge/objects/oamd.hpp` | The Object Audio Metadata payload |
@@ -100,9 +101,9 @@ Some of these types also have a name in `iclforge::ac3`. They are the same types
 |---|---|
 | `iclforge/ac3/io/elementary.hpp` | `scan`, `ScannedStream`, and the time of each access unit (`access_unit_timing`, `access_unit_at_seconds`) |
 | `iclforge/ac3/io/stream_accumulator.hpp` | `AccessUnitAccumulator`: finds the access units in a stream that arrives in pieces. It uses your buffer and does not allocate ([Decoding](decoding.md#a-stream-that-arrives-in-pieces-iclforgeac3ioaccessunitaccumulator)). |
-| `iclforge/ac3/io/metadata_edit.hpp` | `edit_frame_metadata`, `edit_stream_metadata`: change `dialnorm`, `compr`, `bsmod` and `dsurmod` without a new encode, with correct CRCs. The `insert_` functions add a field to an E-AC-3 frame, which then becomes longer. |
+| `iclforge/ac3/io/metadata_edit.hpp` | `edit_frame_metadata`, `edit_stream_metadata`: change `dialnorm`, `compr`, `bsmod` and `dsurmod` without a new encode, with correct CRCs. The `insert_` functions add a missing field. An E-AC-3 frame then becomes longer, and an AC-3 frame uses its padding or moves to the next bit rate. |
 | `iclforge/ac3/io/probe.hpp` | `probe`, `Prober`, `ProbeReport`, `AccessUnitReader`: a description of a stream. `forge probe` uses it. |
-| `iclforge/ac3/io/object_strip.hpp` | `strip_objects`: removes the objects from a DD+ JOC stream. The 5.1 that stays decodes to the same samples ([Spatial & Atmos objects](spatial-and-atmos.md)). |
+| `iclforge/ac3/io/object_strip.hpp` | `strip_objects`: removes the objects from a DD+ JOC stream. It reads each E-AC-3 frame that the decoder can read, and copies an AC-3 core. The bed that stays decodes to the same samples ([Spatial & Atmos objects](spatial-and-atmos.md)). |
 | `iclforge/ac3/io/dec3.hpp` | `build_codec_config_box`: the `dac3` or `dec3` box for MP4 (TS 102 366 Annex F), with the Atmos extension |
 | `iclforge/ac3/io/wav.hpp` | `ac3_layout_for`, `wav_channel_order`: the channel sequence of WAV and of Table 5.8 |
 | `iclforge/ac3/meta/bsi.hpp`, `drc.hpp`, `loudness.hpp`, `mixing.hpp`, `qc.hpp` | The metadata: `dynrng`, `compr`, BS.1770, the downmix levels, the informational fields, the syntax of Annex D, and the named delivery limits for QC |
@@ -197,7 +198,7 @@ The package does not install this library. You can use these headers only in the
 | `iclforge/audio/passthrough.hpp` | `PassthroughSink`: sends a coded stream to a receiver, with WASAPI, ALSA, PipeWire, Core Audio, or `AudioTrack` on Android |
 | `iclforge/audio/monitor.hpp` | `MonitorSink`: plays PCM as an ordinary application, with WASAPI, ALSA, PipeWire, Core Audio or AAudio. `forge monitor` and `live` use it. |
 | `iclforge/audio/capture.hpp`, `ring_buffer.hpp` | Capture from an input or a loopback, with WASAPI, ALSA, PipeWire, or Core Audio (inputs only), and its ring buffer. `Capture::start_process_loopback` captures one process on Windows 10 build 20348 and later, and on PipeWire. On macOS, this function is off by default ([macOS](../platforms/macos.md#per-application-capture-the-core-audio-process-tap)). `process_loopback_available()` tells you if this computer has it. |
-| `iclforge/audio/device_watcher.hpp` | `DeviceWatcher`: tells you when a device appears, goes away or becomes the default, on Windows, PipeWire and macOS. Only Windows has `kStateChanged`. The other backends give `kNoBackend`. |
+| `iclforge/audio/device_watcher.hpp` | `DeviceWatcher`: tells you when a device appears, goes away or becomes the default, on Windows, PipeWire, ALSA and macOS. Only Windows has `kStateChanged`. The other backends give `kNoBackend`. |
 | `iclforge/audio/resampler.hpp` | `DriftResampler` and `ClockDriftEstimator`: correct the clock difference between two live devices |
 | `iclforge/audio/watchdog.hpp` | `SilenceWatchdog`: detects a capture device that stopped |
 

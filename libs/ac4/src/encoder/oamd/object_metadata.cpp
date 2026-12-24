@@ -337,7 +337,8 @@ PortionFrame PortionWriter::frame(std::span<const BlockPlan> plans, bool iframe)
             ObjectInfoBlockFields block;
             block.not_active = !codes.active;
             block.basic = codes.basic;
-            block.basic_reuse = !no_delta && known && same_basic(codes.basic, held.basic);
+            block.basic_reuse =
+                !no_delta && known && held.active && same_basic(codes.basic, held.basic);
             block.add_table = codes.add;
             if (codes.active && dynamic) {
                 ObjectRenderFields& r = block.render_fields;
@@ -365,10 +366,9 @@ PortionFrame PortionWriter::frame(std::span<const BlockPlan> plans, bool iframe)
                     standard = codes.standard();
                 }
             }
-            // What the decoder holds after the block: an inactive object's
-            // basic information as it was, and its render information
-            // replaced by the defaults, which the next active block sends
-            // anew.
+            // What the decoder holds after the block. An inactive object's
+            // information is replaced by the defaults of Tables 98 and 99, so
+            // the next active block sends all of it anew.
             if (codes.active) {
                 held.basic = codes.basic;
                 if (dynamic) {

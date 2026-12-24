@@ -41,7 +41,17 @@ set(ICLFORGE_FAST_FLOAT_MINIMUM_VERSION 8.0.0)
 option(ICLFORGE_FETCH_FAST_FLOAT
        "Fetch fast_float from source via FetchContent when no local copy is found" ON)
 
-find_package(FastFloat ${ICLFORGE_FAST_FLOAT_MINIMUM_VERSION} CONFIG QUIET)
+# fast_float's own package file accepts a request for its own major version only, thus one request
+# for each major version that the tests of parse_double passed with. The current vcpkg registry and
+# Homebrew both have 9.0.2: a build there must not go to the download below, because vcpkg stops it
+# (FETCHCONTENT_FULLY_DISCONNECTED) and Homebrew does too.
+foreach(_iclforge_fast_float_version IN ITEMS ${ICLFORGE_FAST_FLOAT_MINIMUM_VERSION} 9.0.0)
+    find_package(FastFloat ${_iclforge_fast_float_version} CONFIG QUIET)
+    if(FastFloat_FOUND)
+        break()
+    endif()
+endforeach()
+unset(_iclforge_fast_float_version)
 
 if(NOT FastFloat_FOUND)
     if(NOT ICLFORGE_FETCH_FAST_FLOAT)

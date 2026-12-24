@@ -23,12 +23,12 @@ This table shows x86_64 and aarch64, and the source of the evidence. The aarch64
 
 ## Toolchains
 
-CI uses **GCC 16** and **Clang 22.1** on **Ubuntu 26.04**. The local development environment is Ubuntu 26.04 on WSL2. The `gcc-16` package of Ubuntu 26.04 is a pre-release snapshot in the `universe` component, which the shared `setup-gcc` action enables.
+CI uses **GCC 16** and **Clang 23.1** on **Ubuntu 26.04**. The local development environment is Ubuntu 26.04 on WSL2. The `gcc-16` package of Ubuntu 26.04 is a pre-release snapshot in the `universe` component, which the shared `setup-gcc` action enables. The archive of Ubuntu 26.04 does not have Clang 23, so CI installs it from [apt.llvm.org](https://apt.llvm.org/).
 
 The code does not need those exact versions. The pinned versions make CI results repeatable. The toolchain files (`cmake/toolchains/linux.{gcc,llvm}.toolchain.cmake`) look for these compilers, in this order:
 
 - GCC: `gcc-16`, `gcc-15`, `gcc-14`, `gcc-13`, `gcc`
-- Clang: `clang-22`, `clang`, `clang-21`, `clang-20`.
+- Clang: `clang-23`, `clang`, `clang-22`, `clang-21`, `clang-20`.
 
 Thus the build finds an older compiler if it has one of those names. The [Raspberry Pi run](raspberry-pi.md#verified-configuration) passed the full suite with GCC 14.2 and Clang 19.1.7. At that time, `clang-19` was also in the list ([Raspberry Pi requirements](raspberry-pi.md#requirements)).
 
@@ -124,6 +124,12 @@ The automatic tests check the device names, the channel status, the codec list a
 `forge` and `forge-gui` use ALSA or PipeWire ([Forge](../forge/index.md)). [Crucible](../crucible/index.md) must have PipeWire to capture the sound of each application, and its build refuses an ALSA configuration.
 
 As a result, Crucible cannot use the `iec958` device names of ALSA. Its passthrough depends on the `iec958.codecs` property, which the session manager sets. See [the plan](../crucible/design/promotion.md#alsa-or-pipewire).
+
+### What a tap follows
+
+A tap takes each output stream of the process, and also the streams that the process opens later. The tap makes its own links. It does not ask the session manager for a target. If the target of a capture stream goes away, WirePlumber connects the stream to the default source, which is usually a microphone. While the application has no stream, the tap gives silence.
+
+The test used PipeWire 1.0.5 and WirePlumber 0.4.17 with software devices. There is no recorded test on a desktop with a sound card.
 
 ## Reading a sink's own EDID/ELD
 
