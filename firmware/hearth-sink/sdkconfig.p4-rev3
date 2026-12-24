@@ -44,6 +44,12 @@ CONFIG_BOOTLOADER_LOG_LEVEL_WARN=y
 # Wi-Fi when the cable is out. Only this profile has it: the FireBeetle boards have no PHY.
 CONFIG_ICLFORGE_EXAMPLE_NETWORK_ETHERNET=y
 
+# What the MAC can hold of a burst. A server may send the TCP window (23,040 bytes, 16 full frames, sdkconfig.p4)
+# at once, and ESP-IDF's 20 receive buffers of 512 bytes hold 6 frames. 30 is the most ESP-IDF allows (10 frames,
+# 5 KB more of internal RAM). Past the low mark, flow control asks the switch to wait, if the switch agreed to it.
+CONFIG_ETH_DMA_RX_BUFFER_NUM=30
+CONFIG_ETH_SOFT_FLOW_CONTROL=y
+
 # The decode task's stack of an HTTP play (POST /play) in PSRAM, as the S3's is. The kit's internal RAM is what the
 # screen, the 16-slot TDM queue and both networks leave it: 74 KB at the start of a play, and an AC-4 5.1 play leaves
 # 8 to 10 KB of it at its tightest. With the stack's place left to the largest internal block (the player's fallback)

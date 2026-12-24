@@ -196,6 +196,13 @@ bool make_driver() {
                     static_cast<unsigned>(id_low));
     }
 
+    // Pause frames, for a link partner that takes them (the driver asks at each negotiation). The driver reads
+    // the argument as a flag for the MAC and as a 32-bit number for the PHY.
+    std::uint32_t pause = 1;
+    if (const esp_err_t err = esp_eth_ioctl(g_eth, ETH_CMD_S_FLOW_CTRL, &pause); err != ESP_OK) {
+        std::printf("warning: ethernet: no flow control (%s)\n", esp_err_to_name(err));
+    }
+
     esp_netif_inherent_config_t inherent = ESP_NETIF_INHERENT_DEFAULT_ETH();
     inherent.route_prio = kRoutePriority;
     esp_netif_config_t netif_config = ESP_NETIF_DEFAULT_ETH();
