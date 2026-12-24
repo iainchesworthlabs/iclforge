@@ -4,6 +4,8 @@
 // answers for itself, and the encode with a dialogue stem. libs/ac4's own tests hold what the
 // fields mean.
 
+#include <cstdio>
+#include <cstring>
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
@@ -935,4 +937,28 @@ TEST_CASE("the AC-4 encoder configuration refuses what the C layer cannot read",
         config.experimental.objects = 1;
         CHECK(create_status(config) == ICLFORGE_ERROR_AC4_ENCODE_INVALID_CONFIG);
     }
+}
+
+extern "C" {
+void tmp_emdf_b(iclforge_ac4_emdf_payload_t*);
+void tmp_emdf_c(iclforge_ac4_emdf_payload_t*);
+void tmp_emdf_d(iclforge_ac4_emdf_payload_t*);
+}
+TEST_CASE("tmp emdf variants", "[tmp]") {
+    using F = void (*)(iclforge_ac4_emdf_payload_t*);
+    const F all[] = {iclforge_ac4_emdf_payload_init, tmp_emdf_b, tmp_emdf_c, tmp_emdf_d};
+    for (F f : all) {
+        for (const int fill : {0, 0xAA}) {
+            iclforge_ac4_emdf_payload_t p;
+            std::memset(&p, fill, sizeof p);
+            f(&p);
+            int w[sizeof p / sizeof(int)];
+            std::memcpy(w, &p, sizeof p);
+            for (const int v : w) {
+                std::printf(" %x", static_cast<unsigned>(v));
+            }
+            std::printf(" | discard %d\n", p.discard_unknown);
+        }
+    }
+    CHECK(true);
 }

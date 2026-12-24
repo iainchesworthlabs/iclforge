@@ -1,0 +1,82 @@
+name: Temporary release corrections test
+on:
+  push:
+    branches: [chore/macos-intel-toolchain]
+permissions:
+  contents: read
+jobs:
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: macos-latest, preset: macos-llvm}
+          - {os: macos-15-intel, preset: macos-llvm-x64}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    env:
+      PRESET: ${{ matrix.preset }}
+    steps:
+      - uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
+        with:
+          version: 6.12.0
+          aqtsource: git+https://github.com/miurahr/aqtinstall.git@076e1659807d0b362a3ed684d54c2e9c775eb9c7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: LLVM
+        run: |
+          if [ "$PRESET" = macos-llvm-x64 ]; then tools/ci/install_macos_intel_tools.sh; else brew install llvm ninja; echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"; fi
+      - name: Program with Qt and the macOS frameworks
+        run: |
+          set -euxo pipefail
+          cmake -S tmp-static -B b -G Ninja -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchains/macos.llvm.toolchain.cmake" -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$QT_ROOT_DIR"
+          cmake --build b -v
+          otool -L b/q
+          QT_QPA_PLATFORM=offscreen b/q
+          b/q || true
+          echo "visible operator new:"; nm -mu b/q | grep "__Znw" || true; nm -m b/q | grep "__Znw" || true
+      - uses: iainchesworthlabs/icl-common-infra/actions/setup-vcpkg@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
+        with:
+          vcpkg-commit: 386d7c478221b7ee0c97bfe6ea61dcf65121d564
+      - name: Tests
+        run: |
+          set -euxo pipefail
+          cmake --preset config-$PRESET -DICLFORGE_BUILD_HEARTH=OFF -DVCPKG_MANIFEST_FEATURES= -DCMAKE_DISABLE_FIND_PACKAGE_Qt6=ON
+          cmake --build build/config-$PRESET --target iclforge-audio-tests iclforge-containers-tests iclforge-capi-tests forge 2>&1 | tee build.log | grep -v "was built for newer" | tail -40
+          grep "was built for newer" build.log | grep -o "[^/]*\.a" | sort | uniq -c || true
+          B=build/config-$PRESET/bin
+          $B/iclforge-containers-tests | tail -5
+          $B/iclforge-capi-tests | tail -5
+          $B/iclforge-audio-tests --list-tests | tail -2
+          $B/forge --version
+          otool -L $B/forge
+          find build/config-$PRESET -name "*.dylib" | head
+  arm:
+    runs-on: windows-11-vs2026-arm
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: iainchesworthlabs/icl-common-infra/actions/setup-msvc-env@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
+        with:
+          arch: arm64
+      - shell: bash
+        run: choco install ninja -y --no-progress --requirechecksums
+      - uses: iainchesworthlabs/icl-common-infra/actions/setup-vcpkg@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
+        with:
+          vcpkg-commit: 386d7c478221b7ee0c97bfe6ea61dcf65121d564
+      - shell: bash
+        run: |
+          set -euxo pipefail
+          P=windows-msvc-arm64
+          cmake --preset config-$P -DICLFORGE_BUILD_HEARTH=OFF -DVCPKG_MANIFEST_FEATURES=
+          cmake --build build/config-$P --target iclforge-capi-tests 2>&1 | tail -15
+          T=build/config-$P/bin/iclforge-capi-tests.exe
+          $T "tmp emdf variants" || true
+          $T "the AC-4 encoder configuration's defaults are the C++ encoder's" || true
+          o=$(find build/config-$P -name "ac4_encoder.cpp.obj" | grep -i capi | head -1)
+          grep -o '"command": "[^"]*ac4_encoder.cpp[^"]*' build/config-$P/compile_commands.json | head -2 || true
+          MSYS_NO_PATHCONV=1 dumpbin /disasm "$o" > dis.txt
+          for f in iclforge_ac4_emdf_payload_init tmp_emdf_b tmp_emdf_c tmp_emdf_d; do grep -n "^$f:" -A40 dis.txt | head -42; done

@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.28)
+project(t CXX)
+set(CMAKE_CXX_STANDARD 23)
+find_package(Qt6 REQUIRED COMPONENTS Gui)
+add_executable(q q.cpp)
+target_link_libraries(q PRIVATE Qt6::Gui "-framework CoreAudio" "-framework AudioToolbox" "-framework AppKit" "-framework AVFoundation")

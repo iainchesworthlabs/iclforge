@@ -2,6 +2,7 @@
 // iclforge.h's AC-4 section, iclforge::ac4::Encoder
 // (libs/ac4/include/iclforge/ac4/encoder/encoder.hpp) and ac4/ac4.hpp's carriage section.
 
+#include <cstring>
 #include <algorithm>
 #include <cstdint>
 #include <expected>
@@ -912,3 +913,19 @@ iclforge_status_t iclforge_ac4_sync_frame(const uint8_t* raw_frame, size_t raw_f
 }
 
 }  // extern "C"
+
+extern "C" {
+void tmp_emdf_b(iclforge_ac4_emdf_payload_t* payload) {
+    constexpr iclforge::ac4::EmdfPayload d{};
+    *payload = iclforge_ac4_emdf_payload_t{.id = d.id, .discard_unknown = d.discard_unknown ? 1 : 0};
+}
+void tmp_emdf_c(iclforge_ac4_emdf_payload_t* payload) {
+    static constexpr iclforge_ac4_emdf_payload_t kDefaults{.id = 1, .discard_unknown = 1};
+    *payload = kDefaults;
+}
+void tmp_emdf_d(iclforge_ac4_emdf_payload_t* payload) {
+    std::memset(payload, 0, sizeof *payload);
+    payload->id = 1;
+    payload->discard_unknown = 1;
+}
+}
