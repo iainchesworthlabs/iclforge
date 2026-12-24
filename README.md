@@ -193,7 +193,7 @@ compares the platforms and gives the evidence for each result.
 You must have these tools:
 
 - CMake 3.28 or newer, and Ninja
-- a compiler: Visual Studio 2026 (MSVC) or clang-cl 22 on Windows, GCC 16 or Clang 22 on Linux
+- a compiler: Visual Studio 2026 (MSVC) or clang-cl 23 on Windows, GCC 16 or Clang 23 on Linux
 - [vcpkg](https://github.com/microsoft/vcpkg), for the desktop presets
 - a prebuilt Qt, only for the applications with a window: 6.5+ for the Forge GUI, 6.8+ for Hearth and
   Crucible. Do not use Qt from vcpkg.

@@ -368,7 +368,7 @@ The three scripts run for 120 seconds each in the `ffmpeg-validate` job of `_ci-
 ## Running locally
 
 ```bash
-# One-time: Clang 22 with libFuzzer; CI installs it the way ci.yml's linux-llvm leg
+# One-time: Clang 23 with libFuzzer; CI installs it the way ci.yml's linux-llvm leg
 # does (icl-common-infra's setup-llvm action).
 tools/fuzz/run.sh                    # build, then run every default-list harness for 60s each
 tools/fuzz/run.sh fuzz_scan          # just one harness
@@ -432,7 +432,7 @@ git ignores `fuzz/corpus/`, the larger set of inputs that a run makes.
 
 ## CI
 
-`.github/workflows/fuzz.yml` uses Ubuntu 26.04 and LLVM 22. It has these jobs:
+`.github/workflows/fuzz.yml` uses Ubuntu 26.04 and LLVM 23. It has these jobs:
 
 | Job | When | What it does |
 |---|---|---|

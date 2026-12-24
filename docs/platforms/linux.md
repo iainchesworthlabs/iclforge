@@ -23,12 +23,12 @@ This table shows x86_64 and aarch64, and the source of the evidence. The aarch64
 
 ## Toolchains
 
-CI uses **GCC 16** and **Clang 22.1** on **Ubuntu 26.04**. The local development environment is Ubuntu 26.04 on WSL2. The `gcc-16` package of Ubuntu 26.04 is a pre-release snapshot in the `universe` component, which the shared `setup-gcc` action enables.
+CI uses **GCC 16** and **Clang 23.1** on **Ubuntu 26.04**. The local development environment is Ubuntu 26.04 on WSL2. The `gcc-16` package of Ubuntu 26.04 is a pre-release snapshot in the `universe` component, which the shared `setup-gcc` action enables. The archive of Ubuntu 26.04 does not have Clang 23, so CI installs it from [apt.llvm.org](https://apt.llvm.org/).
 
 The code does not need those exact versions. The pinned versions make CI results repeatable. The toolchain files (`cmake/toolchains/linux.{gcc,llvm}.toolchain.cmake`) look for these compilers, in this order:
 
 - GCC: `gcc-16`, `gcc-15`, `gcc-14`, `gcc-13`, `gcc`
-- Clang: `clang-22`, `clang`, `clang-21`, `clang-20`.
+- Clang: `clang-23`, `clang`, `clang-22`, `clang-21`, `clang-20`.
 
 Thus the build finds an older compiler if it has one of those names. The [Raspberry Pi run](raspberry-pi.md#verified-configuration) passed the full suite with GCC 14.2 and Clang 19.1.7. At that time, `clang-19` was also in the list ([Raspberry Pi requirements](raspberry-pi.md#requirements)).
 

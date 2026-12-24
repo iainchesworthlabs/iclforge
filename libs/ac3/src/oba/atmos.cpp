@@ -10,6 +10,7 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <utility>
 #include <vector>
 
 #include "iclforge/ac3/core/mdct.hpp"
@@ -753,8 +754,8 @@ std::expected<eac3::AccessUnit, FrameError> AtmosEncoder::encode_frame(
         return std::unexpected(unit.error());
     }
 
-    impl_->gains_ = target;
-    impl_->lfe_gains_ = target_lfe;
+    impl_->gains_ = std::move(target);
+    impl_->lfe_gains_ = std::move(target_lfe);
     ++impl_->frames_;
     return unit;
 }
@@ -842,7 +843,7 @@ std::expected<eac3::AccessUnit, FrameError> AtmosEncoder::encode_bed_frame(
         return std::unexpected(unit.error());
     }
 
-    impl_->gains_ = target;
+    impl_->gains_ = std::move(target);
     impl_->lfe_gains_ = target_lfe;
     ++impl_->frames_;
     return unit;

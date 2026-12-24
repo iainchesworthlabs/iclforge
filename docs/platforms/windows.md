@@ -25,7 +25,7 @@ This table shows x64 and ARM64. The package status and the runtime evidence are 
 
 ## Toolchains
 
-CI uses **MSVC 14.51** (the Visual Studio 2026 Build Tools) and **clang-cl 22.1**. The development workstation has Windows 11 (build 26200).
+CI uses **MSVC 14.51** (the Visual Studio 2026 Build Tools) and **clang-cl 23.1**. The development workstation has Windows 11 (build 26200).
 
 Each Windows preset uses a toolchain file that finds `cl.exe` or `clang-cl.exe`, and `link.exe`. It uses `vswhere` and `vcvarsall.bat` for this. Thus you can configure from any shell, and a Developer Command Prompt is not necessary. See [The compiler is pinned, not PATH-found](../building.md#the-compiler-is-pinned-not-path-found).
 

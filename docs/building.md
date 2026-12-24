@@ -6,7 +6,7 @@ This page describes how to build, test and package the project. [Verified config
 
 | Tool | Version | Notes |
 |---|---|---|
-| Compiler | MSVC (Visual Studio 2026, toolset 14.5x), clang-cl 22, GCC 16, Clang 22, or the LLVM of Homebrew on macOS | The code is C++23. CI uses GCC 16, LLVM 22 and MSVC 14.5. The Linux toolchain files also accept GCC 15. |
+| Compiler | MSVC (Visual Studio 2026, toolset 14.5x), clang-cl 23, GCC 16, Clang 23, or the LLVM of Homebrew on macOS | The code is C++23. CI uses GCC 16, LLVM 23 and MSVC 14.5. The Linux toolchain files also accept GCC 15. |
 | CMake | ≥ 3.28 | `cmake_minimum_required(VERSION 3.28...4.3)` |
 | Ninja | A recent version | All the presets use it. |
 | vcpkg | A checkout that contains the commit in `builtin-baseline` of `vcpkg.json` | It supplies fmt, Catch2, fast-float and nlohmann-json. The feature `hearth` adds cpp-httplib, mbedTLS, libFLAC, Opus and mdns, and is on in each desktop preset. The features `adm` (Boost) and `profiling` (Tracy) are optional. See [Which vcpkg a configure uses](#which-vcpkg-a-configure-uses). |
@@ -100,9 +100,9 @@ Each platform has a configure, a build and a test preset, for Release and Debug:
 | Windows (arm64) | MSVC | `config-windows-msvc-arm64[-debug]` | `build-windows-msvc-arm64[-debug]` | `test-windows-msvc-arm64[-debug]` |
 | Windows | clang-cl | `config-windows-llvm[-debug]` | `build-windows-llvm[-debug]` | `test-windows-llvm[-debug]` |
 | Linux | GCC 16 | `config-linux-gcc[-debug]` | `build-linux-gcc[-debug]` | `test-linux-gcc[-debug]` |
-| Linux | Clang 22 | `config-linux-llvm[-debug]` | `build-linux-llvm[-debug]` | `test-linux-llvm[-debug]` |
+| Linux | Clang 23 | `config-linux-llvm[-debug]` | `build-linux-llvm[-debug]` | `test-linux-llvm[-debug]` |
 | Linux (arm64) | GCC 16 | `config-linux-gcc-arm64[-debug]` | `build-linux-gcc-arm64[-debug]` | `test-linux-gcc-arm64[-debug]` |
-| Linux (arm64) | Clang 22 | `config-linux-llvm-arm64[-debug]` | `build-linux-llvm-arm64[-debug]` | `test-linux-llvm-arm64[-debug]` |
+| Linux (arm64) | Clang 23 | `config-linux-llvm-arm64[-debug]` | `build-linux-llvm-arm64[-debug]` | `test-linux-llvm-arm64[-debug]` |
 | macOS | Homebrew LLVM | `config-macos-llvm[-debug]` | `build-macos-llvm[-debug]` | `test-macos-llvm[-debug]` |
 | macOS (x64) | Homebrew LLVM | `config-macos-llvm-x64[-debug]` | `build-macos-llvm-x64[-debug]` | `test-macos-llvm-x64[-debug]` |
 
@@ -467,7 +467,7 @@ With `fixed`, no channel of thirteen external streams was below 111 dB. Each nig
 
 ## Building on Linux
 
-`config-linux-gcc` uses GCC 16, and `config-linux-llvm` uses Clang 22. The two have a `-debug` form.
+`config-linux-gcc` uses GCC 16, and `config-linux-llvm` uses Clang 23. The two have a `-debug` form.
 
 ```bash
 export ICL_VCPKG_STORE=$HOME/.cache/icl/vcpkg   # once; see "Which vcpkg a configure uses"

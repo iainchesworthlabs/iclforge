@@ -19,7 +19,7 @@ help with problems.
 
 | | Version | Notes |
 |---|---|---|
-| A compiler | MSVC (VS 2026), clang-cl 22, GCC 16, or Clang 22 | The code is C++23. Each compiler has its own preset. |
+| A compiler | MSVC (VS 2026), clang-cl 23, GCC 16, or Clang 23 | The code is C++23. Each compiler has its own preset. |
 | CMake | ≥ 3.28 | |
 | Ninja | any recent | The presets always use the Ninja generator. |
 | [vcpkg](https://github.com/microsoft/vcpkg) | any recent | Set `ICL_VCPKG_STORE`, and the first configure step makes a copy of vcpkg. As an alternative, set `VCPKG_ROOT` ([details](building.md#which-vcpkg-a-configure-uses)). vcpkg supplies fmt, Catch2 and the libraries of the default Hearth build. It supplies Boost and Tracy only for the optional `adm` and `profiling` features. |
