@@ -461,6 +461,8 @@ TestCase {
     // The card tells the controller of a new song a turn of the event loop after the queue moves to
     // it. A click that comes first still makes a take of the song that plays.
     function test_a_take_begun_as_the_song_changes_is_of_that_song() {
+        // Into the suite's own folder, not the person's.
+        writeTakes(1);
         const song = TestServices.writeAc3Stream("just begun.ac3", "karaoke-3/2");
         verify(song.length > 0, "the song could not be written");
         const card = createTemporaryObject(cardComponent, testCase,
