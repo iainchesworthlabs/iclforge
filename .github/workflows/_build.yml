@@ -3162,15 +3162,12 @@ jobs:
             sleep 1
           done
           [ -n "$settled" ] || fail "/status did not report the play as ended"
-          # The lane's stack (16 KB) and its enhanced coupling scratch (23 KB) are in PSRAM. The
-          # figure is the least heap_free of the plays' progress and lap lines, which the player
-          # samples while the decoder may still hold its working set, and 714-tpn's holds a second
-          # full PCM set at 7.1.4 (a stream the set's step cannot play): its lap line read 47,507
-          # locally on 2026-10-11 and 20,103 in CI's first run, and every other stream's 63,000 or
-          # more. So this is not a margin to the byte. 12,288 is under the worst sample seen, and
-          # a lane that moved its stack or scratch back into internal RAM would fail a play on a
-          # failed allocation long before it reached the floor.
-          python3 "$console" --title "ESP32-S3 decode lane" --min-heap-free 12288 qemu-lane.txt
+          # The lane's stack (16 KB), its enhanced coupling scratch (23 KB) and the decoder's PCM
+          # sets are in PSRAM. The figure is the least heap_free of the plays' progress and lap
+          # lines. The player samples it while the fetch task and received packets may still hold
+          # memory, so one build reads 245,000 to 254,000 bytes from run to run. The floor leaves
+          # 40 KB under that, and a second PCM set in internal RAM (90 KB) does not fit in it.
+          python3 "$console" --title "ESP32-S3 decode lane" --min-heap-free 204800 qemu-lane.txt
           kill "$qemu" 2>/dev/null || true
 
       # BUILD ONLY, for the four combinations no step above runs: i2s, sd,
