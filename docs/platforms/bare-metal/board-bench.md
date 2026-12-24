@@ -63,7 +63,7 @@ SHA-256, a partition table, `flash_args`) for the packaging, installer and updat
 
 ### QEMU: the S3 and the C3
 
-The `esp` lane runs two parts under QEMU, in Espressif's `espressif/idf:v6.1` image.
+The `esp` lane runs two parts under QEMU, in Espressif's `espressif/idf:v6.1.1` image.
 
 **ESP32-S3** (`build-esp32s3`, `qemu-system-xtensa`):
 

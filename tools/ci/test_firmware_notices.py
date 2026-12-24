@@ -24,7 +24,7 @@ NOTICES_FILE = ROOT / "notices" / "licences" / "ESP-IDF-components.txt"
 FRAGMENT = ROOT / "notices" / "fragments" / "hearth-firmware.txt"
 COMMAND = (
     "python tools/generators/gen_esp_idf_notices.py --idf <ESP-IDF checkout> "
-    "--lvgl firmware/hearth-sink/managed_components/lvgl__lvgl "
+    "--lvgl <LVGL checkout> "
     "--out notices/licences/ESP-IDF-components.txt"
 )
 
@@ -70,7 +70,7 @@ class FirmwareNotices(unittest.TestCase):
         text = NOTICES_FILE.read_text(encoding="utf-8")
         for heading in (
             "ESP-IDF and the Espressif components it links",
-            "Mbed TLS 4.1.0 and TF-PSA-Crypto 1.1.0",
+            "Mbed TLS 4.1.1 and TF-PSA-Crypto 1.1.1",
             "FreeRTOS kernel 10.5.1",
             "lwIP 2.2.0",
             "wpa_supplicant 2.10",

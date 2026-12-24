@@ -31,8 +31,8 @@ contain implementation details and measurements. For the stereo ESP32-C6 player,
   board has run it.
 - **A USB cable** to the S3's own USB connector (the one marked USB on a DevKitC-1). It carries
   the flashing, the console and the network setup.
-- **ESP-IDF v6.1**, installed as
-  [Espressif's guide](https://docs.espressif.com/projects/esp-idf/en/v6.1/esp32s3/get-started/index.html)
+- **ESP-IDF v6.1.1**, installed as
+  [Espressif's guide](https://docs.espressif.com/projects/esp-idf/en/v6.1.1/esp32s3/get-started/index.html)
   describes, and a checkout of this repository.
 - **A 2.4 GHz Wi-Fi network** that passes mDNS between the board and the server. The S3 has no
   5 GHz radio.
@@ -46,7 +46,7 @@ contain implementation details and measurements. For the stereo ESP32-C6 player,
 network. [Sink firmware](sink-firmware.md) covers the same with `esptool`, and updating the board
 over its network afterwards. Then continue at [The page](#the-page).
 
-**To build it yourself,** in an ESP-IDF v6.1 terminal, from `firmware/hearth-sink`:
+**To build it yourself,** in an ESP-IDF v6.1.1 terminal, from `firmware/hearth-sink`:
 
 ```bash
 export SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.hw;sdkconfig.psram;sdkconfig.psram-4k;sdkconfig.sendspin;sdkconfig.ac4;sdkconfig.s3-fast;sdkconfig.s3-dcache"

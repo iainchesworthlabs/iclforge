@@ -17,7 +17,7 @@ Every command here has been run on the configuration described under
 | libxcb (`libxcb1-dev`) | any recent | Optional; used by Crucible for X11 full-screen detection. |
 | Python 3 + numpy | 3.10+ | Only for `tools/`; not part of the build. `ruff.toml` targets 3.10, the floor of the Python package; CI's dependency locks use 3.14. |
 | FFmpeg CLI | 8.x | Only for validation scripts; not part of the build. |
-| Other targets | see the platform pages | WebAssembly needs Emscripten (`config-wasm-emscripten`), the ESP32 builds ESP-IDF v6.1, the bare-metal probe an `arm-none-eabi` GCC and QEMU, and the Android app the NDK: [WebAssembly](platforms/wasm.md), [Bare metal](platforms/bare-metal/index.md), [Android](platforms/android.md). |
+| Other targets | see the platform pages | WebAssembly needs Emscripten (`config-wasm-emscripten`), the ESP32 builds ESP-IDF v6.1.1, the bare-metal probe an `arm-none-eabi` GCC and QEMU, and the Android app the NDK: [WebAssembly](platforms/wasm.md), [Bare metal](platforms/bare-metal/index.md), [Android](platforms/android.md). |
 
 ## The short version
 

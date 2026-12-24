@@ -1,4 +1,4 @@
-ESP-IDF version: v6.1
+ESP-IDF version: v6.1.1
 Made by tools/generators/gen_esp_idf_notices.py from the files named under each
 heading.
 
@@ -212,7 +212,7 @@ Text copied from: ESP-IDF's LICENSE, which is also the licence file of component
    limitations under the License.
 
 ==============================================================================
-Mbed TLS 4.1.0 and TF-PSA-Crypto 1.1.0
+Mbed TLS 4.1.1 and TF-PSA-Crypto 1.1.1
 ==============================================================================
 Used by: TLS and the cryptography under Sendspin's encryption and OTA in the sink images
 Licence: Apache-2.0 OR GPL-2.0-or-later; used under Apache-2.0, whose text is the first section
@@ -605,9 +605,9 @@ Used by: the C library of every sink image
 Licence: BSD-style licences of many holders (below)
 Text copied from: components/esp_libc/COPYING.picolibc, without its lists of files
 
-picolibc 1.8.10 (the C library of ESP-IDF v6.1) is a set of files from many sources: the
-copyright holders and licence of each follow, as picolibc's COPYING.picolibc states them,
-without the lists of files. A licence's name is only a label here.
+picolibc 1.8.10 (the C library of ESP-IDF v6.1.1) is a set of files from many sources:
+the copyright holders and licence of each follow, as picolibc's COPYING.picolibc
+states them, without the lists of files. A licence's name is only a label here.
 
 --- Licence BSD2-1 ---
 Copyright holders (as picolibc lists them):
@@ -2998,7 +2998,7 @@ Montserrat, in LVGL's built-in font
 ==============================================================================
 Used by: the ESP32-P4 sink image: LVGL's default font (lv_font_montserrat_14) is linked in
 Licence: SIL Open Font License 1.1, Copyright 2011 The Montserrat Project Authors
-Text copied from: lvgl/scripts/built_in_font/font_license/Montserrat/OFL.txt
+Text copied from: lvgl/scripts/generators/built_in_font/font_license/Montserrat/OFL.txt
 
 Copyright 2011 The Montserrat Project Authors (https://github.com/JulietaUla/Montserrat)
 
@@ -3099,7 +3099,7 @@ Font Awesome 5 Free, the symbols in LVGL's built-in font
 ==============================================================================
 Used by: the ESP32-P4 sink image: lv_font_montserrat_14 carries LVGL's symbol glyphs
 Licence: icons CC BY 4.0, fonts SIL OFL 1.1, code MIT (Fonticons, Inc.)
-Text copied from: lvgl/scripts/built_in_font/font_license/FontAwesome5/LICENSE.txt
+Text copied from: lvgl/scripts/generators/built_in_font/font_license/FontAwesome5/LICENSE.txt
 
 Fonticons, Inc. (https://fontawesome.com)
 
