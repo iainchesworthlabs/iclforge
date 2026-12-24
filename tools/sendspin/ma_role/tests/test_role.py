@@ -1,6 +1,6 @@
 """The role's parsing, stream messages and send path, against a stand-in client.
 
-Needs aiosendspin 10.2.1; skipped without it. The sink-side check is ../../ma_role_harness.py.
+Needs aiosendspin 14.0.0; skipped without it. The sink-side check is ../../ma_role_harness.py.
 """
 
 from __future__ import annotations

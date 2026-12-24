@@ -94,7 +94,7 @@ class Events final : public ss::ServerHostEvents {
 
 }  // namespace
 
-TEST_CASE("aiosendspin: a host pairs with the scripted aiosendspin 9.1.1 player and plays it a programme",
+TEST_CASE("aiosendspin: a host pairs with the scripted aiosendspin player and plays it a programme",
           "[.][aiosendspin]") {
     const std::optional<std::string> url = environment("ICLFORGE_AIOSENDSPIN_URL");
     const std::optional<std::string> token = environment("ICLFORGE_AIOSENDSPIN_TOKEN");

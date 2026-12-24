@@ -1,4 +1,4 @@
-# ma_role: `_iclforge_player@v1` for an aiosendspin 10.2.1 server
+# ma_role: `_iclforge_player@v1` for an aiosendspin 14.0.0 server
 
 A self-contained package (no imports from the rest of the repository) that lets a Sendspin server
 send an E-AC-3 stream, undecoded, to a sink that decodes it itself. Written for a Music Assistant
@@ -8,17 +8,17 @@ holds the proof that it works.
 | File | What |
 |---|---|
 | `eac3.py` | No dependency. Splits E-AC-3 into syncframes and access units, groups them to six blocks, writes the burst chunk (`[192][int64 ts][uint32 send_ahead][uint16 Pc=0x0015][uint16 Pd][payload]`). Byte-identical to the C++ `Eac3BurstPacker` minus its stuffing |
-| `role.py` | `IclforgePlayerRole`, `parse_support`, `register()`, and the one-role-per-connection policy (`select_roles`, `set_mode`). Needs aiosendspin 10.2.1 |
+| `role.py` | `IclforgePlayerRole`, `parse_support`, `register()`, and the one-role-per-connection policy (`select_roles`, `set_mode`). Needs aiosendspin 14.0.0 |
 | `tests/` | pytest, no sink needed: `test_burst_builder.py` (against `golden/eac3_bursts.txt`), `test_role.py` (stand-in client) |
 | `../ma_role_harness.py` | Slice 0: a server plays `demo.ec3` to `hearth-testsink` through the role |
 
 ## Run
 
-From the repository root, with aiosendspin 10.2.1 and numpy installed (a venv at
-`D:\ma-atmos-e2e\venv-as10` has them) and a built `hearth-testsink`:
+From the repository root, with `tools/sendspin/requirements.txt` installed and a built
+`hearth-testsink`:
 
 ```bash
-python tools/sendspin/ma_role_harness.py --testsink D:/ac3bld/ma-role/bin/hearth-testsink.exe
+python tools/sendspin/ma_role_harness.py --testsink build/config-linux-gcc/bin/hearth-testsink
 python -m pytest tools/sendspin/ma_role/tests
 ```
 
@@ -42,7 +42,7 @@ unnoticed from either side.
 
 ## What the package patches, and the aiosendspin change that would remove it
 
-aiosendspin 10.2.1 has no hook for either, so `role.py` marks both `PATCH`:
+aiosendspin 14.0.0 has no hook for either, so `role.py` marks both `PATCH`:
 
 1. **send_ahead for id 192 (B4).** `SendspinConnection._send_binary_data` stamps `send_ahead` at
    transmit time only for id 4 (`pack_player_audio_frame` hard-codes it). The role writes its own
