@@ -1,7 +1,7 @@
 // When a board decides that its WiFi link is dead although the driver has not said
 // so, tested on the host: after the full quiet time and not before, never against a
-// gateway that does not answer, and with a restart of the station only after a
-// reconnect did not help.
+// gateway that does not answer, and with a restart of the station, and then of the
+// board, only after the step before it did not help.
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -70,17 +70,22 @@ TEST_CASE("link watch: restarts the station when the driver ignored the reconnec
     REQUIRE(watch.tick(false, false) == Action::kReconnect);
     stay_quiet(watch);
     CHECK(watch.tick(false, false) == Action::kRestart);
+    stay_quiet(watch);
+    CHECK(watch.tick(false, false) == Action::kReboot);
 }
 
-TEST_CASE("link watch: restarts the station once when the reconnect brings no address", "[io][link_watch]") {
+TEST_CASE("link watch: restarts the station and then the board, once, when no address comes",
+          "[io][link_watch]") {
     LinkWatch watch = proven();
     stay_quiet(watch);
     REQUIRE(watch.tick(false, false) == Action::kReconnect);
-    watch.dropped();
-    for (unsigned i = 1; i < LinkWatch::kAwayTicks; ++i) {
-        REQUIRE(watch.tick(false, false) == Action::kNone);
+    for (const Action step : {Action::kRestart, Action::kReboot}) {
+        watch.dropped();
+        for (unsigned i = 1; i < LinkWatch::kAwayTicks; ++i) {
+            REQUIRE(watch.tick(false, false) == Action::kNone);
+        }
+        CHECK(watch.tick(false, false) == step);
     }
-    CHECK(watch.tick(false, false) == Action::kRestart);
     for (unsigned i = 0; i < 100; ++i) {
         REQUIRE(watch.tick(false, false) == Action::kNone);
     }

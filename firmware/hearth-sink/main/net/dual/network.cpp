@@ -248,6 +248,10 @@ bool network_ready() {
     return active() != Active::none;
 }
 
+bool network_wants_reboot() {
+    return !network_ready() && net::station_wants_reboot();
+}
+
 std::string network_address() {
     switch (active()) {
         case Active::ethernet:

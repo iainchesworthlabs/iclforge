@@ -46,6 +46,11 @@ void station_stop();
 
 // Holds an address now.
 [[nodiscard]] bool station_ready();
+
+// The link went dead without a word from the driver, and neither a reconnect nor a restart of
+// the station brought an address (libs/device's link_watch.hpp). Only a restart of the board is
+// left. Cleared when an address comes or the station is switched off.
+[[nodiscard]] bool station_wants_reboot();
 [[nodiscard]] std::string station_address();
 [[nodiscard]] StationInfo station_info();
 

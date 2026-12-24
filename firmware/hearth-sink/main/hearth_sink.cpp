@@ -1509,6 +1509,13 @@ extern "C" void app_main() {
         iclforge::Player* const current = g_player.get();
         xSemaphoreGive(g_player_mutex);
         if (current == nullptr) {
+            // Nothing plays: a Sendspin stream needs the network that is gone.
+            if (player::network_wants_reboot()) {
+                const auto activity = g_firmware.activity();
+                if (!activity.on_trial && !activity.busy && !activity.flash_mode) {
+                    g_firmware.restart("because the network did not come back");
+                }
+            }
             vTaskDelay(pdMS_TO_TICKS(100));
             continue;
         }

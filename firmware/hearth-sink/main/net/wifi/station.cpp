@@ -119,6 +119,11 @@ std::int64_t g_dropped_us = 0;
 // has not been done.
 iclforge::LinkWatch g_watch;
 bool g_restart_due = false;
+// The STA_STOP to come is that restart's, not somebody switching the station off.
+bool g_restarting = false;
+// The last thing the check asks for, a restart of the board: read by app_main's
+// loop (station_wants_reboot).
+std::atomic<bool> g_reboot_wanted{false};
 // The network the station last associated with, for the console.
 std::array<char, 33> g_ssid{};
 // Why the driver refused a connect on the spot, after which no disconnect
@@ -148,6 +153,28 @@ std::atomic<std::uint32_t> g_gateway{0};
 // lwIP's own entry for the station's frames, which on_frame hands on to.
 netif_input_fn g_input = nullptr;
 
+// Frames up to this many bytes go to lwIP as a copy of their own size.
+constexpr std::size_t kCopyUpTo = 1024;
+
+// lwIP keeps a frame until a program reads it, and with it one of the driver's
+// receive buffers: 1,848 bytes, of which the driver has 32 for all it receives.
+// A sender whose peer has stopped reading asks again and again with a one-byte
+// packet, and each of those kept a buffer until the board could receive nothing.
+// The copy gives the buffer back at once. What stays a whole buffer is a frame
+// near full size, and the TCP window bounds how many of those can wait.
+pbuf* smaller(pbuf* frame) {
+    if (frame->next != nullptr || frame->len > kCopyUpTo) {
+        return frame;
+    }
+    pbuf* const copy = pbuf_alloc(PBUF_RAW, frame->len, PBUF_RAM);
+    if (copy == nullptr) {
+        return frame;
+    }
+    std::memcpy(copy->payload, frame->payload, frame->len);
+    pbuf_free(frame);
+    return copy;
+}
+
 // Notes what arrives on the way into lwIP. Broadcasts do not count: an access
 // point sends those to everyone, also when it has forgotten this board.
 err_t on_frame(pbuf* frame, netif* interface) {
@@ -166,7 +193,14 @@ err_t on_frame(pbuf* frame, netif* interface) {
             }
         }
     }
-    return g_input(frame, interface);
+    pbuf* const handed_on = smaller(frame);
+    const err_t result = g_input(handed_on, interface);
+    if (result != ERR_OK && handed_on != frame) {
+        // The caller frees its own frame when this fails, and that one is gone.
+        pbuf_free(handed_on);
+        return ERR_OK;
+    }
+    return result;
 }
 
 // On lwIP's task, by esp_netif_tcpip_exec. ESP-IDF adds the interface to lwIP
@@ -211,7 +245,7 @@ void restart_station() {
         return;
     }
     std::printf("network: restarting the wifi station\n");
-    (void)esp_wifi_stop();
+    g_restarting = esp_wifi_stop() == ESP_OK;
     if (const esp_err_t err = esp_wifi_start(); err != ESP_OK) {
         std::printf("error: could not start the wifi station (%s); trying again\n",
                     esp_err_to_name(err));
@@ -242,6 +276,9 @@ void check_link() {
             break;
         case Action::kRestart:
             g_restart_due = true;
+            break;
+        case Action::kReboot:
+            g_reboot_wanted = true;
             break;
     }
     if (g_restart_due) {
@@ -333,7 +370,13 @@ void on_event(void*, esp_event_base_t base, std::int32_t id, void* data) {
         g_trying = false;
         g_retry_due = false;
         (void)esp_timer_stop(g_retry_timer);
-        g_watch.stopped();
+        if (g_restarting) {
+            g_restarting = false;
+            g_watch.dropped();
+        } else {
+            g_watch.stopped();
+            g_reboot_wanted = false;
+        }
         g_joined = false;
         g_associated = false;
         xEventGroupSetBits(g_events, kStoppedBit);
@@ -386,6 +429,7 @@ void on_event(void*, esp_event_base_t base, std::int32_t id, void* data) {
         g_gateway = event->ip_info.gw.addr;
         (void)esp_netif_tcpip_exec(&watch_frames, nullptr);
         g_watch.joined();
+        g_reboot_wanted = false;
         // station_up() says where the board is when it is waiting; this says
         // so for an address that came without it.
         if (g_dropped) {
@@ -620,6 +664,8 @@ void station_stop() {
 }
 
 bool station_ready() { return g_joined; }
+
+bool station_wants_reboot() { return g_reboot_wanted; }
 
 std::string station_address() {
     if (!g_joined || g_netif == nullptr) {
