@@ -695,9 +695,8 @@ ApplicationWindow {
     // EncoderController::openLiveOutputWriters's own comment), and the two
     // forge's own `live` accepts. A live session with MP4 selected falls
     // through to a plain elementary stream below, exactly like S/PDIF and
-    // MPEG-TS do — the GUI records those two in their own containers, but
-    // `forge live` has no token for them, so the command bar cannot claim
-    // one it would refuse.
+    // MPEG-TS do. An AC-4 session is the exception: it writes S/PDIF and
+    // MPEG-TS as it runs, as `forge live codec=ac4` does, so it names them.
     readonly property string cliLine: {
         // Object mode is E-AC-3's, or AC-4's where that is the codec.
         const eac3Stream = (EncoderController.atmosEnabled && !EncoderController.ac4Objects)
@@ -708,8 +707,14 @@ ApplicationWindow {
             // EncoderController.outputIsFolder() distinction the save dialog
             // makes, carried into the copyable command.
             const liveFmp4 = EncoderController.containerIndex === 4;
+            const liveAc4 = window.ac4Selected && !EncoderController.ac4Objects;
+            const liveSpdif = liveAc4 && EncoderController.containerIndex === 2;
+            const liveTs = liveAc4 && EncoderController.containerIndex === 5;
             const liveOut = liveMkv ? "out.mkv"
                           : liveFmp4 ? "out_dir"
+                          : liveSpdif ? "out.wav"
+                          : liveTs ? "out.ts"
+                          : liveAc4 ? "out.ac4"
                           : "out." + (eac3Stream ? "ec3" : "ac3");
             const liveCmd = ["forge", "live", liveOut,
                              String(Math.max(window.liveMasterCaptureIndex, 0)), "10",
@@ -728,6 +733,13 @@ ApplicationWindow {
                 liveCmd.push("container=mkv");
             } else if (liveFmp4) {
                 liveCmd.push("container=fmp4");
+            } else if (liveSpdif) {
+                liveCmd.push("container=spdif");
+            } else if (liveTs) {
+                liveCmd.push("container=ts");
+            }
+            if (liveAc4) {
+                liveCmd.push(EncoderController.ac4TakeTokens);
             }
             return liveCmd.join(" ");
         }
@@ -7055,8 +7067,9 @@ ApplicationWindow {
                                                 : qsTr("The encode is a 5.1 bed with %1 objects; the receiver leg is that Dolby Digital Plus 5.1 bed. Every object move is visible on the meters and the soundfield, but a consumer decoder gates object decoding — the amplifier plays the bed, not the motion.")
                                                       .arg(EncoderController.objectCount);
                                         }
-                                        return qsTr("The encode is %1; the receiver leg is a Dolby Digital 5.1 downmix — everything past it is visible on the meters, not audible on the amplifier.")
-                                              .arg(EncoderController.channelShapeName);
+                                        return qsTr("The encode is %1; the receiver leg is a Dolby Digital %2 downmix — everything past it is visible on the meters, not audible on the amplifier.")
+                                              .arg(EncoderController.channelShapeName)
+                                              .arg(EncoderController.liveLegShapeName);
                                     }
                                     color: Theme.accent800
                                     font.pixelSize: Theme.fontSmall
@@ -7502,6 +7515,8 @@ ApplicationWindow {
                                                         EncoderController.liveReconnecting
                                                         || EncoderController.liveWritingToDisk
                                                         || !EncoderController.liveActive
+                                                        // AC-4 is written up to 5.1.
+                                                        || (window.ac4Selected && modelData !== "5.1")
 
                                                     objectName: "liveLayout-" + modelData
                                                     Layout.fillWidth: true
@@ -7540,6 +7555,7 @@ ApplicationWindow {
 
                                         RowLayout {
                                             visible: !EncoderController.atmosEnabled
+                                                     && !window.ac4Selected
                                                      && EncoderController.livePassthrough
                                                      && !EncoderController.liveReceiverEac3
                                             Layout.fillWidth: true
@@ -7566,8 +7582,21 @@ ApplicationWindow {
                                             }
                                         }
                                         Text {
+                                            objectName: "liveLayoutLegendAc4"
+                                            visible: window.ac4Selected
+                                                     && EncoderController.livePassthrough
+                                            Layout.fillWidth: true
+                                            text: qsTr("Receivers do not take AC-4 over this link yet, so %1 gets the same channels as Dolby Digital.")
+                                                  .arg(EncoderController.liveReceiverName)
+                                            color: Theme.textMuted
+                                            font.pixelSize: Theme.fontMicro
+                                            font.family: Theme.monoFamily
+                                            wrapMode: Text.WordWrap
+                                        }
+                                        Text {
                                             objectName: "liveLayoutLegendFull"
                                             visible: !EncoderController.atmosEnabled
+                                                     && !window.ac4Selected
                                                      && EncoderController.livePassthrough
                                                      && EncoderController.liveReceiverEac3
                                             Layout.fillWidth: true
@@ -7631,7 +7660,8 @@ ApplicationWindow {
                                                 text: !EncoderController.livePassthrough ? "—"
                                                       : (EncoderController.atmosEnabled
                                                          || EncoderController.liveDownmixLeg)
-                                                        ? qsTr("5.1") : EncoderController.channelShapeName
+                                                        ? EncoderController.liveLegShapeName
+                                                        : EncoderController.channelShapeName
                                                 color: Theme.text
                                                 font.pixelSize: Theme.fontNormal
                                                 font.family: Theme.monoFamily

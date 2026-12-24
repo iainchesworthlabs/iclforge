@@ -2154,6 +2154,20 @@ TEST_CASE(
         CHECK(failing.find("ebu-r128-s2") != std::string::npos);
         CHECK(failing.find("verdict: FAIL") != std::string::npos);
         CHECK(failing.find("integrity verdict: PASS") != std::string::npos);
+        // The report of a run whose gate failed is written all the same.
+        const fs::path json = tone.dir / "qc_report.json";
+        const fs::path html = tone.dir / "qc_report.html";
+        CHECK(run_cli("qc " + cli_arg(tone.thd) + "preset=ebu-r128-s2 \"report=" + json.string() +
+                          "\" \"report=" + html.string() + "\"",
+                      log) == 6);
+        const std::string report = read_text(json);
+        CHECK(report.find("\"codec\": \"TrueHD\"") != std::string::npos);
+        CHECK(report.find("\"result\": \"fail\"") != std::string::npos);
+        CHECK(report.find("\"check\": \"Lossless check\"") != std::string::npos);
+        CHECK(report.find("\"preset\": \"ebu-r128-s2\"") != std::string::npos);
+        // Judged on one presentation: the other's gates are an empty list.
+        CHECK(report.find("\"gates\": []") != std::string::npos);
+        CHECK(read_text(html).find("Measured only") != std::string::npos);
         // Scaled to -23.0 LKFS and clear of -1 dBTP, the 6 channel presentation passes.
         const fs::path wav = tone.dir / "qc_minus23.wav";
         const fs::path thd = tone.dir / "qc_minus23.thd";
@@ -2366,7 +2380,7 @@ TEST_CASE("qc of a TrueHD stream holds the word that ends it to the rules of the
     }
 }
 
-TEST_CASE("fmp4 and transcode to AC-4 refuse a TrueHD stream by name", "[forge-cli][truehd][refusals]") {
+TEST_CASE("fmp4 and transcode refuse by name what they do not do with a TrueHD stream", "[forge-cli][truehd][refusals]") {
     const ToneFiles& tone = tone_files();
     const fs::path log = tone.dir / "refusals.log";
     const fs::path out = tone.dir / "refused_out";
@@ -2377,10 +2391,11 @@ TEST_CASE("fmp4 and transcode to AC-4 refuse a TrueHD stream by name", "[forge-c
         CHECK(text.find("CMAF, HLS or DASH") != std::string::npos);
         CHECK(text.find("lost sync") == std::string::npos);
     }
-    SECTION("transcode to AC-4") {
+    SECTION("transcode to an AC-4 layout no presentation has") {
         const fs::path ac4 = tone.dir / "refused_out.ac4";
-        CHECK(run_cli("transcode " + cli_arg(tone.thd) + cli_arg(ac4), log) == kExitUsage);
-        CHECK(read_text(log).find("no TrueHD to AC-4") != std::string::npos);
+        CHECK(run_cli("transcode " + cli_arg(tone.thd) + cli_arg(ac4) + "192 714", log) ==
+              kExitUsage);
+        CHECK(read_text(log).find("714") != std::string::npos);
         CHECK_FALSE(fs::exists(ac4));
     }
     SECTION("transcode applies few options, and says which") {
@@ -2451,14 +2466,14 @@ double channel_rms(const fs::path& wav_path, std::uint32_t channel, std::uint32_
 
 }  // namespace
 
-TEST_CASE("transcode of a TrueHD stream to AC-3 and E-AC-3 keeps the programme",
+TEST_CASE("transcode of a TrueHD stream to AC-3, E-AC-3 and AC-4 keeps the programme",
           "[forge-cli][truehd][transcode]") {
     const ToneFiles& tone = tone_files();
     const fs::path log = tone.dir / "transcode.log";
     const std::string in = cli_arg(tone.thd);
     // The tone's channels are sines of known size (kToneShare); a lossy encode keeps each within a
     // dB or so of its RMS, and the channel they are in.
-    for (const std::string suffix : {"ac3", "ec3"}) {
+    for (const std::string suffix : {"ac3", "ec3", "ac4"}) {
         DYNAMIC_SECTION(suffix) {
             const fs::path coded = tone.dir / ("transcoded." + suffix);
             const fs::path decoded = tone.dir / ("transcoded_" + suffix + ".wav");
@@ -2491,6 +2506,16 @@ TEST_CASE("transcode of a TrueHD stream to AC-3 and E-AC-3 keeps the programme",
         CHECK(channels == 2);
         CHECK(std::abs(20.0 * std::log10(left / (kToneShare[0] / std::sqrt(2.0)))) < 1.5);
     }
+    SECTION("a stereo AC-4 is the 2ch presentation") {
+        const fs::path coded = tone.dir / "transcoded_2ch.ac4";
+        const fs::path decoded = tone.dir / "transcoded_2ch_ac4.wav";
+        REQUIRE(run_cli("transcode " + in + cli_arg(coded) + "128 stereo", log) == 0);
+        REQUIRE(run_cli("decode " + cli_arg(coded) + cli_arg(decoded), log) == 0);
+        std::uint32_t channels = 0;
+        const double left = channel_rms(decoded, 0, channels);
+        CHECK(channels == 2);
+        CHECK(std::abs(20.0 * std::log10(left / (kToneShare[0] / std::sqrt(2.0)))) < 1.5);
+    }
     SECTION("the dialogue norm the stream stores is carried as the dialnorm") {
         // The 6 channel field is the dialnorm; the 2 channel field is the dialnorm plus 6.
         const fs::path coded = tone.dir / "stored_dialnorm.thd";
@@ -2511,6 +2536,11 @@ TEST_CASE("transcode of a TrueHD stream to AC-3 and E-AC-3 keeps the programme",
               std::string::npos);
         CHECK(dialnorm_of("truehd-presentation=2ch").find("metadata: dialnorm 27 ") !=
               std::string::npos);
+        // AC-4's dialnorm is the same level, in dBFS.
+        const fs::path ac4 = tone.dir / "stored_dialnorm.ac4";
+        REQUIRE(run_cli("transcode " + cli_arg(coded) + cli_arg(ac4) + "192", log) == 0);
+        REQUIRE(run_cli("probe " + cli_arg(ac4), log) == 0);
+        CHECK(read_text(log).find("-27") != std::string::npos);
         // The operator's word beats the stream's.
         CHECK(dialnorm_of("dialnorm=20").find("metadata: dialnorm 20 ") != std::string::npos);
     }

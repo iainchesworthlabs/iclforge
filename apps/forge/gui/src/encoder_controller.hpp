@@ -36,6 +36,7 @@
 #include "iclforge/audio/monitor.hpp"
 #include "iclforge/audio/passthrough.hpp"
 
+#include "recording_sink.hpp"
 #include "ac4_encode_settings.hpp"
 #include "ac4_objects_core.hpp"
 #include "background_jobs.hpp"
@@ -345,6 +346,10 @@ class EncoderController : public QObject {
     // tokens of the `forge atmos-encode ... codec=ac4` line instead (without
     // the codec=ac4): coding=direct, a dialnorm off 31, crc=off.
     Q_PROPERTY(QString ac4Tokens READ ac4Tokens NOTIFY planChanged)
+    // The same for a take: `forge live`'s codec=ac4, layout=, dialnorm= and drc=.
+    Q_PROPERTY(QString ac4TakeTokens READ ac4TakeTokens NOTIFY planChanged)
+    // The layout of a live session's AC-3 receiver leg: the bed's own.
+    Q_PROPERTY(QString liveLegShapeName READ liveLegShapeName NOTIFY planChanged)
 
     // ---- AC-4 objects -------------------------------------------------------
     // Object mode under the AC-4 codec: the objects the assignments make, written
@@ -839,6 +844,8 @@ public:
     [[nodiscard]] int ac4IframeInterval() const { return ac4_.iframe_interval; }
     [[nodiscard]] bool ac4Crc() const { return ac4_.crc; }
     [[nodiscard]] QString ac4Tokens() const;
+    [[nodiscard]] QString ac4TakeTokens() const;
+    [[nodiscard]] QString liveLegShapeName() const;
     [[nodiscard]] bool ac4Objects() const {
         return atmos_enabled_ && codec_ == iclforge::ac3::plan::Codec::kAc4;
     }
@@ -1497,6 +1504,11 @@ private:
 
     // Everything the user has chosen, as the one value forge also builds.
     [[nodiscard]] iclforge::ac3::plan::Plan currentPlan() const;
+    // The same for a take from a capture device at the device's rate, where AC-4's
+    // metadata is the AC-4 page's.
+    [[nodiscard]] iclforge::ac3::plan::Plan takePlan(iclforge::ac3::SampleRate rate) const;
+    // The AC-3 receiver leg carries the bed alone: whether the plan has more than that.
+    [[nodiscard]] bool liveLegIsNarrower() const;
     // The bed's own acmod/lfeon plus every selected extra's bits, OR'd
     // together - what a request to chanmap::allocate() looks like from here.
     // Object mode overrides this entirely (see currentPlan()), so this never
@@ -1577,6 +1589,9 @@ private:
     // Why an AC-4 encode of the current source is refused before it starts;
     // empty where it is not.
     [[nodiscard]] QString ac4Refusal() const;
+    // Why the AC-4 page's choices cannot be a take from a capture device, live or
+    // recorded; empty where they can.
+    [[nodiscard]] QString ac4TakeRefusal(bool live) const;
     [[nodiscard]] static int optional_index(const std::optional<std::size_t>& value) {
         return value ? static_cast<int>(*value) + 1 : 0;
     }
@@ -1682,7 +1697,8 @@ private:
     // business in this header), and unique_ptr is the one smart pointer that
     // tolerates an incomplete type at the declaration site.
     [[nodiscard]] std::unique_ptr<LiveOutputWriters> openLiveOutputWriters(
-        const QString& path, bool write_to_disk, const iclforge::audio::DeviceInfo& device);
+        const QString& path, bool write_to_disk, const iclforge::audio::DeviceInfo& device,
+        const std::optional<RecordingSink::Ac4Carriage>& ac4);
     // The live session worker. One function for both channel and object mode
     // (mirrors forge's own `live` command, which combines them the same way)
     // rather than split like encodeChannels/encodeObjects: almost everything

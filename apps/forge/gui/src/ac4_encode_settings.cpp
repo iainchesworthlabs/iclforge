@@ -1,4 +1,5 @@
 #include "ac4_encode_settings.hpp"
+#include "iclforge/ac3/meta/drc.hpp"
 #include "iclforge/ac4/io/carriage.hpp"
 #include "iclforge/base/number_parse.hpp"
 
@@ -72,6 +73,67 @@ bool ac4_downmix_named(const Ac4EncodeSettings& settings) {
 
 bool ac4_dialogue_named(const Ac4EncodeSettings& settings) {
     return settings.dialogue_left || settings.dialogue_right || settings.dialogue_centre;
+}
+
+std::optional<std::string> ac4_take_refusal(const Ac4EncodeSettings& s) {
+    if (s.measure_dialnorm) {
+        return "a measured dialnorm, which needs the whole programme before its first frame";
+    }
+    if (s.loudness) {
+        return "loudness information, which is measured from the whole programme";
+    }
+    if (!ac4_object_dialnorm(s)) {
+        return "a dialnorm that is not a whole number of dB from 1 to 31";
+    }
+    const Ac4EncodeSettings defaults;
+    if (s.frame_rate != defaults.frame_rate) {
+        return "a frame rate other than the native one";
+    }
+    if (s.rate_mode != defaults.rate_mode) {
+        return "a rate mode other than constant";
+    }
+    if (s.codec_mode != defaults.codec_mode) {
+        return "a chosen codec mode";
+    }
+    if (ac4_downmix_named(s)) {
+        return "stereo downmix levels";
+    }
+    if (ac4_dialogue_named(s)) {
+        return "dialogue enhancement";
+    }
+    if (s.iframe_interval != defaults.iframe_interval) {
+        return "an I-frame interval";
+    }
+    if (!s.crc) {
+        return "frames without a CRC";
+    }
+    return std::nullopt;
+}
+
+iclforge::ac3::plan::Metadata ac4_take_metadata(const Ac4EncodeSettings& s) {
+    // kAc4DrcProfiles' order.
+    constexpr std::array<iclforge::ac3::meta::ProfileId, kAc4DrcProfiles.size()> kTakeProfiles{
+        iclforge::ac3::meta::ProfileId::kFilmStandard, iclforge::ac3::meta::ProfileId::kFilmLight,
+        iclforge::ac3::meta::ProfileId::kMusicStandard, iclforge::ac3::meta::ProfileId::kMusicLight,
+        iclforge::ac3::meta::ProfileId::kSpeech};
+    iclforge::ac3::plan::Metadata meta;
+    meta.dialnorm = ac4_object_dialnorm(s).value_or(31);
+    if (s.drc) {
+        meta.drc = iclforge::ac3::meta::profile(kTakeProfiles[within(*s.drc, kTakeProfiles.size())]);
+    }
+    return meta;
+}
+
+std::vector<std::string> ac4_take_cli_tokens(const Ac4EncodeSettings& s) {
+    std::vector<std::string> out;
+    if (const int dialnorm = ac4_object_dialnorm(s).value_or(31); dialnorm != 31) {
+        out.push_back(fmt::format("dialnorm={}", dialnorm));
+    }
+    if (s.drc) {
+        out.push_back(
+            fmt::format("drc={}", kAc4DrcProfiles[within(*s.drc, kAc4DrcProfiles.size())].token));
+    }
+    return out;
 }
 
 std::optional<iclforge::ac4::LoudnessPractice> ac4_loudness_practice(

@@ -45,6 +45,8 @@
 #include "iclforge/truehd/io/metadata_edit.hpp"
 #include "recording_sink.hpp"
 #include "associated_mix.hpp"
+#include "container_input.hpp"
+#include "take_encoder.hpp"
 #include "stream_playback.hpp"
 
 // The CLI-wide support layer: option/metadata parsing, path/stdio conventions, frame and WAV I/O,
@@ -430,6 +432,9 @@ struct Options {
     // Unset (measure-only, no gate) is the default - a plain
     // 'forge qc <file>' just reports the numbers, no pass/fail verdict.
     std::optional<std::string> qc_preset;
+    // 'qc' only: the report files to write, each .json or .html by its name (qc_report.hpp).
+    // Repeatable, so that one measurement can leave both forms.
+    std::vector<std::string> qc_reports;
     iclforge::ac3::plan::Metadata p{};
     // Atmos object signing (atmos/atmos-path/atmos-encode). Off unless the
     // operator both asks (sign-objects) and provides a key - either
@@ -1273,9 +1278,14 @@ std::vector<std::byte> read_all(std::string_view path);
 // gets the first track of another codec, so that a Blu-ray remux with its TrueHD track first is
 // read as its AC-3 or E-AC-3 one. A file with TrueHD alone is returned whole for the command to
 // refuse by name (refuse_truehd).
+//
+// HLS packed audio gives its frames, the ID3v2 tags set aside and said so on stderr.
 [[nodiscard]] std::vector<std::byte> read_elementary_stream(std::string_view in_path,
                                                             bool reads_truehd = true,
                                                             std::size_t* ac3_core_frames = nullptr);
+
+// The note on stderr that ID3v2 tags were set aside (read_elementary_stream, probe).
+void note_packed_audio(std::string_view in_path, const iclforge::apps::PackedAudio& packed);
 
 // Wraps iclforge::ac3::io::read_wav to honor the "-" stdin convention (is_stdio_path
 // above): "-" reads the WAV from stdin, binary mode set first, instead of
@@ -1462,8 +1472,6 @@ struct TakePlan {
 std::optional<TakePlan> resolve_take_plan(const Options& meta, std::uint32_t bitrate,
                                           iclforge::ac3::SampleRate rate);
 
-class TakeEncoder;
-
 // The RecordingSink::Config a resolved take implies, so 'record' and 'live'
 // cannot describe the same take differently to the container. An AC-4 take's
 // container is described from its encoder's table of contents (`encoder`,
@@ -1472,82 +1480,14 @@ class TakeEncoder;
 // Annexes E, G and H.
 RecordingSink::Config take_sink_config(const Options& meta, const TakePlan& take,
                                        std::uint32_t sample_rate_hz,
-                                       const TakeEncoder* encoder = nullptr);
+                                       const iclforge::apps::TakeEncoder* encoder = nullptr);
 
-// Which of Table 162's profiles a drc= curve is: plan::Metadata keeps the
-// curve (meta::profile()), where AC-4 names the profile (drc_eac3_profile).
-[[nodiscard]] std::optional<iclforge::ac3::meta::ProfileId> profile_id_of(
-    const iclforge::ac3::meta::Profile& profile);
-[[nodiscard]] iclforge::ac4::DrcProfile ac4_profile_of(iclforge::ac3::meta::ProfileId id);
-
-// The AC-4 encoder configuration a plan asks for: its coded channels, rate
-// and bitrate, its dialnorm in whole dB, and the DRC profile drc= names as
-// drc_eac3_profile; AC-4's defaults for the rest (frame rate index 13, an
-// I-frame every 24 frames, the codec mode the rate selects).
-[[nodiscard]] iclforge::ac4::EncoderConfig ac4_config_for(const iclforge::ac3::plan::Plan& plan);
-
-// The encode half of a record or live take, and of a transcode: the plan's
-// encoder, AC-3, E-AC-3 or AC-4, a frame of its coded channels in, what that
-// frame completes out. AC-4's encoder takes the channels in its own order (L
-// R C, the LFE, Ls Rs) and holds frames back for its delay, so a frame in can
-// complete none or two, and flush() ends the stream; its frames leave as sync
-// frames with TS 103 190-2 Annex G's CRC.
-class TakeEncoder {
-   public:
-    struct Unit {
-        // An AC-3 frame, an E-AC-3 access unit or an AC-4 sync frame.
-        std::vector<std::byte> bytes{};
-        // AC-4: whether it is an I-frame (b_iframe_global); every AC-3 and
-        // E-AC-3 unit starts afresh.
-        bool sync = true;
-    };
-
-    TakeEncoder();
-    ~TakeEncoder();
-    TakeEncoder(const TakeEncoder&) = delete;
-    TakeEncoder& operator=(const TakeEncoder&) = delete;
-    TakeEncoder(TakeEncoder&&) noexcept;
-    TakeEncoder& operator=(TakeEncoder&&) noexcept;
-
-    // The encoder `plan` asks for, and for AC-4 `ac4` in place of
-    // ac4_config_for(plan) where given (its channels, rate and bitrate taken
-    // from the plan all the same). Empty where it opens, else why not.
-    [[nodiscard]] std::string open(
-        const iclforge::ac3::plan::Plan& plan,
-        const std::optional<iclforge::ac4::EncoderConfig>& ac4 = std::nullopt);
-    [[nodiscard]] std::size_t coded_channels() const { return coded_channels_; }
-
-    // A frame of the plan's coded channels (plan::coded_channels' order),
-    // each iclforge::ac3::kSamplesPerFrame long, `samples` of them the programme's: AC-4
-    // codes those alone, AC-3 and E-AC-3 the frame whole. The units it
-    // completes, or why the encoder refused it.
-    [[nodiscard]] std::expected<std::vector<Unit>, std::string> encode(
-        std::span<const std::span<const float>> coded, std::size_t samples = 1536);
-    // What AC-4's encoder still holds, to the end of its last frame; nothing
-    // for AC-3 and E-AC-3.
-    [[nodiscard]] std::expected<std::vector<Unit>, std::string> flush();
-
-    // AC-4's table of contents, which describes the stream to a container;
-    // null for AC-3 and E-AC-3.
-    [[nodiscard]] const iclforge::ac4::Toc* ac4_toc() const;
-    // The largest sync frame the AC-4 encoder writes at its rate, 0 for AC-3
-    // and E-AC-3.
-    [[nodiscard]] std::size_t ac4_max_frame_bytes() const { return ac4_max_frame_bytes_; }
-
-   private:
-    [[nodiscard]] std::vector<Unit> ac4_units(
-        const std::vector<iclforge::ac4::EncodedFrame>& frames) const;
-
-    std::unique_ptr<iclforge::ac3::FrameEncoder> ac3_;
-    std::unique_ptr<iclforge::ac3::eac3::AccessUnitEncoder> eac3_;
-    std::unique_ptr<iclforge::ac4::Encoder> ac4_;
-    // The coded channel each of the AC-4 encoder's inputs takes, and the
-    // views handed to it.
-    std::vector<std::size_t> ac4_order_{};
-    std::vector<std::span<const float>> ac4_views_{};
-    std::size_t ac4_max_frame_bytes_ = 0;
-    std::size_t coded_channels_ = 0;
-};
+// The encode half of a take, and what the AC-4 of one is configured from, are the GUI's too
+// (apps/shared/media/src/take_encoder.hpp).
+using iclforge::apps::ac4_config_for;
+using iclforge::apps::ac4_profile_of;
+using iclforge::apps::profile_id_of;
+using iclforge::apps::TakeEncoder;
 
 // One dynamic object's source taps and the object slots a map= assignment
 // describes: shared by `atmos-encode`, `live mode=atmos` and the AC-4 objects,

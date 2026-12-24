@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "ac4_objects_core.hpp"
+#include "iclforge/ac3/encoder/plan.hpp"
 #include "iclforge/ac4/io/carriage.hpp"
 #include "iclforge/ac4/encoder/encoder.hpp"
 
@@ -170,6 +171,23 @@ enum class Ac4OptionResult : std::uint8_t { kApplied, kNotHeld, kBadValue };
 [[nodiscard]] iclforge::ac4::EncoderConfig ac4_encoder_config(const Ac4EncodeSettings& settings,
                                                     int channels, int sample_rate_hz,
                                                     int bitrate_kbps);
+
+// --- A take from a capture device -----------------------------------------------
+//
+// `forge record` and `forge live` with codec=ac4 take the layout, the rate, a
+// dialnorm in whole dB (1 to 31) and drc=, and write AC-4's defaults for the rest: a
+// take has no whole programme to measure either. The page's take does the same.
+
+// The page's setting that a take has no option for, in a sentence's middle; nothing
+// where the settings are a take's.
+[[nodiscard]] std::optional<std::string> ac4_take_refusal(const Ac4EncodeSettings& settings);
+
+// The settings as the metadata a take's plan carries: its dialnorm and DRC profile.
+// The settings are a take's (ac4_take_refusal says nothing).
+[[nodiscard]] iclforge::ac3::plan::Metadata ac4_take_metadata(const Ac4EncodeSettings& settings);
+
+// The same as `forge live`'s and `forge record`'s tokens; empty at the defaults.
+[[nodiscard]] std::vector<std::string> ac4_take_cli_tokens(const Ac4EncodeSettings& settings);
 
 // The practice loudness= names, where it names one.
 [[nodiscard]] std::optional<iclforge::ac4::LoudnessPractice> ac4_loudness_practice(

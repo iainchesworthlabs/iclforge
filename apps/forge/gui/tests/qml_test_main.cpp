@@ -21,6 +21,7 @@
 #include <cstdint>
 #include <numbers>
 #include <optional>
+#include <vector>
 
 #include "../../../shared/preferences/src/language_manager.hpp"
 #include "iclforge/ac3/io/wav.hpp"
@@ -163,6 +164,29 @@ public:
         return QUrl::fromLocalFile(path);
     }
 
+    // The same tones as the raw 32-bit float file the software capture device replays
+    // (live_null.conf.in), whose path ICLFORGE_GUI_TEST_CAPTURE holds. False without one.
+    [[nodiscard]] Q_INVOKABLE bool writeCapture(double seconds, const QVariantList& tones) const {
+        constexpr double kRate = 48000.0;
+        const QString path = qEnvironmentVariable("ICLFORGE_GUI_TEST_CAPTURE");
+        QFile file(path);
+        if (path.isEmpty() || !file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+            return false;
+        }
+        const auto frames = static_cast<std::size_t>(seconds * kRate);
+        std::vector<float> samples;
+        samples.reserve(frames * static_cast<std::size_t>(tones.size()));
+        for (std::size_t f = 0; f < frames; ++f) {
+            for (const QVariant& hz : tones) {
+                samples.push_back(static_cast<float>(
+                    0.1 * std::sin(2.0 * std::numbers::pi * hz.toDouble() *
+                                   static_cast<double>(f) / kRate)));
+            }
+        }
+        const auto bytes = static_cast<qint64>(samples.size() * sizeof(float));
+        return file.write(reinterpret_cast<const char*>(samples.data()), bytes) == bytes;
+    }
+
     // The peak magnitude of one channel of a WAV file (any the library reads: the player's own
     // export is 32-bit float), so that a suite can say what a stream put in a channel and
     // not only that it decoded. -1 where the file or the channel is not there.
@@ -207,6 +231,12 @@ public:
             return {};
         }
         return QUrl::fromLocalFile(path);
+    }
+
+    // A text file's content; empty where there is none.
+    [[nodiscard]] Q_INVOKABLE QString readText(const QUrl& url) const {
+        QFile file(url.toLocalFile());
+        return file.open(QIODevice::ReadOnly) ? QString::fromUtf8(file.readAll()) : QString();
     }
 
     // The folder the generated files go in, as a URL: a project written there refers to the

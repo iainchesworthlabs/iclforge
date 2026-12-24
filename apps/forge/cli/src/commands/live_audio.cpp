@@ -62,6 +62,7 @@
 #include "sink_wait.hpp"
 #include "stream_playback.hpp"
 #include "truehd.hpp"
+#include "truehd_play_route.hpp"
 
 namespace forge_cli::commands {
 
@@ -283,6 +284,21 @@ int monitor_truehd(std::span<const std::byte> stream, std::string_view in_path,
         config.presentation = th::Presentation::k8ch;
     } else if (meta.truehd_presentation == "all") {
         config.presentation = th::Presentation::kAll;
+    } else if (meta.truehd_presentation.empty()) {
+        // No presentation named: the stream's own downmix is played where the largest is wider than
+        // the output, rather than leaving the fold to the output's mixer.
+        if (const auto info = th::probe_stream(stream)) {
+            const int fitting = iclforge::apps::truehd_presentation_for_output(
+                info->channels[0], info->channels[1], info->channels[2], target.channels);
+            if (fitting != 0) {
+                config.presentation =
+                    fitting == 6 ? th::Presentation::k6ch : th::Presentation::k2ch;
+                status_println(status_stream(),
+                               "  the output renders {} channels: playing the stream's {}ch "
+                               "presentation (truehd-presentation=best plays the largest)",
+                               target.channels, fitting);
+            }
+        }
     }
     config.strictness = meta.truehd_lenient ? th::Strictness::kLenient : th::Strictness::kStrict;
     th::Decoder decoder(config);

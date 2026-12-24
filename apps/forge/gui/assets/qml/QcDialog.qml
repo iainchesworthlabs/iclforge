@@ -48,6 +48,17 @@ Dialog {
         onAccepted: QcController.measureFile(selectedFile)
     }
 
+    // The report `forge qc report=` writes: a page to read or hand over, or JSON for a script.
+    FileDialog {
+        id: qcReportDialog
+        objectName: "qcReportDialog"
+        title: qsTr("Save the QC report")
+        fileMode: FileDialog.SaveFile
+        defaultSuffix: "html"
+        nameFilters: [qsTr("Web page (*.html)"), qsTr("JSON (*.json)")]
+        onAccepted: QcController.saveReport(selectedFile)
+    }
+
     contentItem: ColumnLayout {
         spacing: Theme.space4
 
@@ -69,6 +80,12 @@ Dialog {
                 font.weight: Font.ExtraBold
                 font.family: Theme.headingFamily
                 color: Theme.text
+            }
+            Button {
+                objectName: "qcSaveReportButton"
+                text: qsTr("Save report…")
+                enabled: QcController.hasResult && !QcController.busy
+                onClicked: qcReportDialog.open()
             }
             Button {
                 objectName: "qcCloseButton"
@@ -185,6 +202,16 @@ Dialog {
             wrapMode: Text.WordWrap
             text: QcController.error
             color: Theme.bad
+            font.pixelSize: Theme.fontSmall
+        }
+
+        Text {
+            objectName: "qcReportText"
+            Layout.fillWidth: true
+            visible: QcController.reportText.length > 0
+            wrapMode: Text.WrapAnywhere
+            text: QcController.reportText
+            color: QcController.reportFailed ? Theme.bad : Theme.neutral700
             font.pixelSize: Theme.fontSmall
         }
 

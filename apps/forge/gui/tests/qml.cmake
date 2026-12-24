@@ -61,6 +61,10 @@ qt_add_executable(forge_gui_qmltests
     ../../shared/media/src/fmp4_folder_writer.hpp
     ../../shared/media/src/recording_sink.cpp
     ../../shared/media/src/recording_sink.hpp
+    ../../shared/media/src/take_encoder.cpp
+    ../../shared/media/src/take_encoder.hpp
+    ../../shared/media/src/qc_report.cpp
+    ../../shared/media/src/qc_report.hpp
     ../../shared/media/src/container_input.cpp
     ../../shared/media/src/container_input.hpp
     ../../shared/media/src/stream_playback.cpp
@@ -336,6 +340,23 @@ foreach(ICLFORGE_GUI_QML_TEST_FILE IN LISTS ICLFORGE_GUI_QML_TEST_FILES)
         TIMEOUT 300
         LABELS "gui")
 endforeach()
+
+# The live-session suites, which need a capture device: ALSA's software ones, which a file of
+# ALSA_CONFIG_PATH's defines, so they run on a machine with no sound card and only where the
+# build has the ALSA backend. Out of tests/qml, so the loop above does not take them.
+if(ICLFORGE_AUDIO_BACKEND STREQUAL "alsa" AND TARGET forge)
+    set(ICLFORGE_GUI_LIVE_CAPTURE "${CMAKE_CURRENT_BINARY_DIR}/tests/live_capture.f32")
+    configure_file("${CMAKE_CURRENT_SOURCE_DIR}/tests/live_null.conf.in"
+        "${CMAKE_CURRENT_BINARY_DIR}/tests/live_null.conf" @ONLY)
+    add_test(NAME forge_gui_qml_tests_live_ac4
+        COMMAND forge_gui_qmltests
+            -input "${CMAKE_CURRENT_SOURCE_DIR}/tests/qml-live/tst_live_ac4.qml"
+            -platform offscreen)
+    set_tests_properties(forge_gui_qml_tests_live_ac4 PROPERTIES
+        ENVIRONMENT "${ICLFORGE_GUI_QMLTESTS_ENV};ALSA_CONFIG_PATH=${CMAKE_CURRENT_BINARY_DIR}/tests/live_null.conf;ICLFORGE_GUI_TEST_CAPTURE=${ICLFORGE_GUI_LIVE_CAPTURE}"
+        TIMEOUT 300
+        LABELS "gui")
+endif()
 
 # ---------------------------------------------------------------------------
 # Windows-only Qt runtime deployment, identical in spirit to ../CMakeLists.txt's

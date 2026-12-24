@@ -41,7 +41,7 @@ struct OptionToken {
     std::string_view summary;
 };
 
-constexpr std::array<OptionToken, 166> kOptionTokens{{
+constexpr std::array<OptionToken, 167> kOptionTokens{{
     {"couple", "enable channel coupling wherever this command encodes"},
     {"heavy", "§7.7.2 heavy compression"},
     {"heavy2", "Ch2's own heavy compression (layout 1+1)"},
@@ -218,6 +218,8 @@ constexpr std::array<OptionToken, 166> kOptionTokens{{
     {"follow=", "play: off refuses a sink that rejects the source format instead of "
                "transcoding to AC-3 or falling back to decoded PCM"},
     {"preset=", "qc: gate the measurement against a named delivery spec"},
+    {"report=", "qc: also write the measurement and its verdicts to a .json or .html file; repeat "
+                "it for both"},
     {"json=", "probe: emit the JSON document instead of the human table"},
     {"detail=", "probe: frames or blocks - add per-access-unit/per-block detail; TrueHD: evolution, structure, format or rate"},
     {"fallback-51", "fmp4: also write the object-stripped 5.1 companion rendition"},
@@ -595,8 +597,10 @@ void print_truehd_topic() {
     fmt::println("       fails. monitor plays the decode of the presentation truehd-presentation=");
     fmt::println("       names. cut starts at the first access unit with a major sync at or after");
     fmt::println("       the time asked and says the time it used; cat joins streams of one shape,");
-    fmt::println("       each opening with a major sync, and no byte is changed. fmp4 and play do");
-    fmt::println("       not read TrueHD or MLP and say so.");
+    fmt::println("       each opening with a major sync, and no byte is changed. play sends the");
+    fmt::println("       stream in MAT bursts to a receiver that takes TrueHD, and plays the");
+    fmt::println("       decode, or AC-3 made from it, on any other output. fmp4 does not read");
+    fmt::println("       TrueHD or MLP and says so.");
 }
 
 void print_ac4_decode_topic() {
@@ -1125,6 +1129,9 @@ void print_option_blocks(std::uint32_t mask) {
         fmt::println("                    {}", iclforge::ac3::meta::kQcPresetNames);
         fmt::println("  preset=all        gate against every preset above");
         fmt::println("                    omitted: measure and report only, no gate");
+        fmt::println("  report=<file>     also write the measurement and its verdicts to a file:");
+        fmt::println("                    .json for a script, .html for a person; repeat it for");
+        fmt::println("                    both. Written when a gate fails too");
         fmt::println("  layout=bed        the default - meter the independent substream's own");
         fmt::println("                    Table 5.8 bed (BS.1770 Annex 1's basic algorithm)");
         fmt::println("  layout=rendered   meter the whole assembled program instead, every");

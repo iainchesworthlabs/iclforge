@@ -262,4 +262,52 @@ TestCase {
         verify(failMeter.Accessible.description.indexOf("outside limit") >= 0,
                failMeter.Accessible.description);
     }
+
+    // The report file forge qc report= writes, saved from the dialog: the button opens the
+    // picker, and the name's suffix chooses the page or the JSON.
+    function test_saveReportWritesThePageAndTheJson() {
+        const win = createTemporaryObject(mainWindowComponent, testCase);
+        verify(win !== null);
+        QcController.measureFile(realStreamUrl);
+        tryCompare(QcController, "busy", false, 15000);
+        win.qcDialogRef.open();
+        tryCompare(win.qcDialogRef, "opened", true, 5000);
+
+        const button = findChild(win.qcDialogRef.contentItem, "qcSaveReportButton");
+        verify(button !== null);
+        compare(button.enabled, true);
+        const picker = findChild(win.qcDialogRef, "qcReportDialog");
+        verify(picker !== null);
+        const save = (name) => {
+            mouseClick(button);
+            tryCompare(picker, "visible", true, 5000);
+            const url = audioFixtures.folder() + "/" + name;
+            verify(audioFixtures.remove(url));
+            // Not accept(): see tst_e2e_encode.qml's pickFile.
+            picker.selectedFile = url;
+            picker.accepted();
+            picker.close();
+            tryCompare(picker, "visible", false, 5000);
+            tryCompare(QcController, "busy", false, 15000);
+            return url;
+        };
+
+        const page = audioFixtures.readText(save("qc-report.html"));
+        compare(QcController.reportFailed, false, QcController.reportText);
+        verify(page.toLowerCase().indexOf("<!doctype html>") === 0, QcController.reportText + page.slice(0, 80));
+        verify(page.indexOf("roundtrip-stereo.ac3") > 0);
+
+        const report = JSON.parse(audioFixtures.readText(save("qc-report.json")));
+        compare(QcController.reportFailed, false, QcController.reportText);
+        compare(report.schema, "iclforge.qc-report/1");
+        fuzzyCompare(report.programmes[0].measured.integrated_lkfs,
+                     QcController.programmes[0].integratedLkfs, 0.001);
+
+        // A name that is neither is refused, and says what is taken.
+        const other = save("qc-report.txt");
+        compare(QcController.reportFailed, true);
+        verify(QcController.reportText.indexOf("html") > 0, QcController.reportText);
+        compare(audioFixtures.readText(other), "");
+        win.qcDialogRef.close();
+    }
 }

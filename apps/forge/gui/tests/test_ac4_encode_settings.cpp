@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "iclforge/ac3/meta/drc.hpp"
 #include "iclforge/ac4/io/carriage.hpp"
 #include "iclforge/ac4/io/elementary.hpp"
 #include "ac4_encode_core.hpp"
@@ -337,4 +338,48 @@ TEST_CASE("an output path names an MP4 file by its suffix, as remux does", "[gui
         CAPTURE(name);
         CHECK_FALSE(iclforge::apps::ac4_output_names_mp4(name));
     }
+}
+
+TEST_CASE("a take in AC-4 carries the page's dialnorm and DRC profile", "[gui]") {
+    Ac4EncodeSettings s;
+    CHECK_FALSE(forge_gui::ac4_take_refusal(s).has_value());
+    CHECK(forge_gui::ac4_take_cli_tokens(s).empty());
+    CHECK(forge_gui::ac4_take_metadata(s).dialnorm == 31);
+    CHECK_FALSE(forge_gui::ac4_take_metadata(s).drc.has_value());
+
+    s.dialnorm_db = 24.0;
+    // Each profile in the page's order is the A/52 profile of the same name, which a take's
+    // plan holds (take_encoder.hpp).
+    for (std::size_t i = 0; i < forge_gui::kAc4DrcProfiles.size(); ++i) {
+        s.drc = i;
+        const std::string token{forge_gui::kAc4DrcProfiles[i].token};
+        CHECK(joined(forge_gui::ac4_take_cli_tokens(s)) == "dialnorm=24 drc=" + token);
+        iclforge::ac3::meta::ProfileId named{};
+        REQUIRE(iclforge::ac3::meta::parse_profile(token, named));
+        const auto meta = forge_gui::ac4_take_metadata(s);
+        CHECK(meta.dialnorm == 24);
+        REQUIRE(meta.drc.has_value());
+        CHECK(meta.drc->boost_ratio == iclforge::ac3::meta::profile(named).boost_ratio);
+        CHECK(meta.drc->max_boost_db == iclforge::ac3::meta::profile(named).max_boost_db);
+        CHECK(meta.drc->null_low_db == iclforge::ac3::meta::profile(named).null_low_db);
+        CHECK(meta.drc->null_high_db == iclforge::ac3::meta::profile(named).null_high_db);
+    }
+}
+
+TEST_CASE("a take in AC-4 refuses each page choice it has no option for", "[gui]") {
+    const auto refused = [](auto change) {
+        Ac4EncodeSettings s;
+        change(s);
+        return forge_gui::ac4_take_refusal(s).has_value();
+    };
+    CHECK(refused([](auto& s) { s.measure_dialnorm = true; }));
+    CHECK(refused([](auto& s) { s.loudness = 0; }));
+    CHECK(refused([](auto& s) { s.dialnorm_db = 24.5; }));
+    CHECK(refused([](auto& s) { s.frame_rate = 2; }));
+    CHECK(refused([](auto& s) { s.rate_mode = 1; }));
+    CHECK(refused([](auto& s) { s.codec_mode = 2; }));
+    CHECK(refused([](auto& s) { s.iframe_interval = 12; }));
+    CHECK(refused([](auto& s) { s.dialogue_left = true; }));
+    CHECK(refused([](auto& s) { s.crc = false; }));
+    CHECK_FALSE(refused([](auto& s) { s.dialnorm_db = 1.0; }));
 }

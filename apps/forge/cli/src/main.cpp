@@ -487,7 +487,8 @@ constexpr std::array<Command, 50> kCommands{{
      "E-AC-3 either way: an AC-4 presentation, chosen as decode chooses one, becomes the "
      "programme, decoded without DRC and re-encoded with its drc_eac3_profile, dialnorm and "
      "downmix values; an AC-3 or E-AC-3 source's dialnorm and downmix values go to AC-4, "
-     "and drc= names its DRC profile. The output codec comes from the output name's suffix, "
+     "and drc= names its DRC profile. TrueHD and MLP are decoded and encoded as any of the three, "
+     "their dialogue norm carried. The output codec comes from the output name's suffix, "
      "or from codec=; the bitrate defaults to 448 kbps, or 192 for AC-4",
      topic::kLayout | topic::kStreamTools | topic::kAc4Decode,
      Needs::kNothing,
@@ -544,7 +545,7 @@ constexpr std::array<Command, 50> kCommands{{
      [](const Args& x) { return run_loudness(x.str(1), x.meta); }},
     {"qc", 2,
      "<in.ac3|in.ec3|in.ac4|in.thd|in.mlp|in.mkv|in.mp4|in.ts> [preset=<name>|all] "
-     "[layout=bed|rendered] [objects=<71|512|514|714>]",
+     "[layout=bed|rendered] [objects=<71|512|514|714>] [report=<out.json|out.html>]",
      "bitstream-aware loudness QC: measured loudness vs. embedded dialnorm/compr, optional "
      "preset gate, optional BS.1770-5 Annex 4 object re-render; an AC-4 presentation as coded, "
      "against its dialnorm and the loudness it states; a TrueHD or MLP stream's integrity gate "
@@ -639,17 +640,18 @@ constexpr std::array<Command, 50> kCommands{{
          return run_identify(x.i32(1, -1), x.str(2, "-"), x.u32(3, 2), x.str(4, "-"),
                              static_cast<double>(x.i32(5, -20)));
      }},
-    {"play", 2, "<in.ac3|in.ec3|in.ac4|in.mkv|in.mp4|in.ts> [device_index]",
+    {"play", 2, "<in.ac3|in.ec3|in.ac4|in.thd|in.mlp|in.mkv|in.mp4|in.ts> [device_index]",
      "exclusive-mode IEC 61937 passthrough, following the sink (bsid decides the source "
      "format; a named device that rejects it gets an automatic AC-3/PCM fallback - follow=off "
-     "for the plain refusal). AC-4, which no receiver takes over IEC 61937 yet, is decoded and "
+     "for the plain refusal). TrueHD goes as MAT to an output that opens that link and is played "
+     "decoded, or as AC-3 where the output's PCM is stereo, on any other. AC-4, which no receiver takes over IEC 61937 yet, is decoded and "
      "played as PCM, as 'monitor' plays it",
      topic::kPlay | topic::kAc4Decode,
      Needs::kPassthrough,
      // -1, not 0: run_play reads a negative index as "the default endpoint",
      // where 0 names the first one 'outputs' lists and demands passthrough of it.
      [](const Args& x) { return run_play(x.str(1), x.i32(2, -1), x.meta); }},
-    {"monitor", 2, "<in.ac3|in.ec3|in.ac4|in.mkv|in.mp4|in.ts> [device_index]",
+    {"monitor", 2, "<in.ac3|in.ec3|in.ac4|in.thd|in.mlp|in.mkv|in.mp4|in.ts> [device_index]",
      "decode and play on an ordinary (non-bitstreamed) output",
      topic::kDecode | topic::kAc4Decode | topic::kObjects,
      Needs::kMonitor,

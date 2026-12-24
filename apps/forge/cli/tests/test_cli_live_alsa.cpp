@@ -124,6 +124,8 @@ std::vector<std::byte> read_bytes(const fs::path& path) {
     return bytes;
 }
 
+std::string quoted(const fs::path& path) { return "\"" + path.string() + "\""; }
+
 bool contains(const std::string& text, std::string_view needle) {
     return text.find(needle) != std::string::npos;
 }
@@ -951,6 +953,41 @@ TEST_CASE("monitor decodes and plays an AC-4 stream to the end on the default ou
 // output from the first one's 5.1, so the mono unit after it read channels
 // that were not there.
 // ---------------------------------------------------------------------------
+
+TEST_CASE("play and monitor play a TrueHD stream to the end on the default output",
+          "[cli][live][alsa][truehd][concurrency]") {
+    const auto dir = scratch_dir();
+    const auto log = dir / "truehd_play.log";
+    const auto ac3 = dir / "truehd_play.ac3";
+    const auto wav = dir / "truehd_play.wav";
+    const auto thd = dir / "truehd_play.thd";
+    REQUIRE(run_cli(null_config(), "sine " + quoted(ac3) + " 1 192", log) == 0);
+    REQUIRE(run_cli(null_config(), "decode " + quoted(ac3) + " " + quoted(wav), log) ==
+            0);
+    REQUIRE(run_cli(null_config(), "truehd-encode " + quoted(wav) + " " + quoted(thd), log) == 0);
+    for (const std::string command : {"play", "monitor"}) {
+        CAPTURE(command);
+        const int code = run_cli_bounded(null_config(), command + " " + quoted(thd), log, 60);
+        const auto text = read_text(log);
+        CAPTURE(text);
+        CHECK(code == 0);
+        CHECK(contains(text, "TrueHD"));
+        check_clean(text);
+    }
+    SECTION("follow=off is passthrough or nothing") {
+        const int code =
+            run_cli_bounded(null_config(), "play " + quoted(thd) + " follow=off", log, 60);
+        const auto text = read_text(log);
+        CAPTURE(text);
+        CHECK(code != 0);
+        CHECK(code != kTimedOut);
+        CHECK(contains(text, "error:"));
+    }
+    SECTION("an option play does not apply is refused by name") {
+        CHECK(run_cli_bounded(null_config(), "play " + quoted(thd) + " programme=1", log, 60) == 1);
+        CHECK(contains(read_text(log), "programme=1"));
+    }
+}
 
 TEST_CASE("monitor plays one programme of a stream that carries two, whichever is asked for",
           "[cli][audio-io][alsa-null][concurrency][programme]") {

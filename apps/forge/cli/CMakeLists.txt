@@ -57,6 +57,13 @@ endif()
 # in the same way as the apps/shared/media/src files above.
 target_sources(forge PRIVATE ../../shared/media/src/probe_json.cpp)
 
+# ../../shared/media/src/qc_report.cpp: the report files of `qc report=`, which the Forge GUI's QC
+# panel writes with the same code.
+target_sources(forge PRIVATE ../../shared/media/src/qc_report.cpp)
+# ../../shared/media/src/take_encoder.cpp: the encoder of a take from a capture device, which the
+# Forge GUI's live sessions and recordings compile too.
+target_sources(forge PRIVATE ../../shared/media/src/take_encoder.cpp)
+
 # src/main.cpp's 'atmos-adm' command (ADM BWF reader phase 3) needs iclforge::adm - this
 # project's one optional, non-default library dependency (ICLFORGE_BUILD_ADM, default OFF - see
 # the root CMakeLists.txt's own option() for why: libadm's Boost dependency). Unlike

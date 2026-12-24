@@ -356,6 +356,106 @@ TEST_CASE("qc preset=all runs every gate and fails the exit code when any gate f
     CHECK(text.find("verdict: PASS") == std::string::npos);
 }
 
+TEST_CASE("qc report= writes the measurement and its verdicts to a file", "[cli][analysis][qc]") {
+    const auto dir = scratch_dir();
+    const auto log = dir / "qc_report.log";
+    const auto ac3_path = dir / "qc_report.ac3";
+    const auto json_path = dir / "qc_report.json";
+    const auto html_path = dir / "qc_report.html";
+    REQUIRE(run_cli("sine " + quoted(ac3_path) + " 1 192", log) == 0);
+    const std::string reports =
+        " " + quoted(fs::path{"report=" + json_path.string()}) + " " + quoted(fs::path{"report=" + html_path.string()});
+
+    SECTION("both forms, with the figures the command prints") {
+        REQUIRE(run_cli("qc " + quoted(ac3_path) + reports, log) == 0);
+        const std::string printed = read_log(log);
+        CHECK(printed.find("report -> ") != std::string::npos);
+        const std::string json = read_log(json_path);
+        CHECK(json.find("\"schema\": \"iclforge.qc-report/1\"") != std::string::npos);
+        CHECK(json.find("\"result\": \"not-gated\"") != std::string::npos);
+        CHECK(json.find("\"name\": \"qc_report.ac3\"") != std::string::npos);
+        CHECK(json.find("\"bytes\": " + std::to_string(fs::file_size(ac3_path))) !=
+              std::string::npos);
+        const std::string html = read_log(html_path);
+        CHECK(html.find("<h1>QC report: qc_report.ac3</h1>") != std::string::npos);
+        // The one figure both print the same way.
+        const std::string label = "integrated loudness  ";
+        const auto at = printed.find(label);
+        REQUIRE(at != std::string::npos);
+        const auto from = printed.find_first_not_of(' ', at + label.size());
+        const std::string figure = printed.substr(from, printed.find(' ', from) - from);
+        CHECK(html.find("<td>" + figure + " LKFS</td>") != std::string::npos);
+    }
+    SECTION("a failed gate still leaves its report") {
+        fs::remove(json_path);
+        CHECK_FALSE(run_failing("qc " + quoted(ac3_path) + " preset=netflix" + reports, log, 6)
+                        .empty());
+        CHECK(read_log(json_path).find("\"result\": \"fail\"") != std::string::npos);
+    }
+    SECTION("a name that says no format is refused before anything is measured") {
+        CHECK(run_failing("qc " + quoted(ac3_path) + " report=out.pdf", log, 1)
+                  .find("ending in .json or .html (got 'out.pdf')") != std::string::npos);
+    }
+    SECTION("no other command takes it") {
+        CHECK(run_failing("levels " + quoted(ac3_path) + reports, log, 1)
+                  .find("error: report= is a 'qc' option") != std::string::npos);
+    }
+    SECTION("a report that cannot be written is a failure") {
+        const auto nowhere = dir / "no_such_directory" / "r.json";
+        CHECK_FALSE(run_failing("qc " + quoted(ac3_path) + " " +
+                                    quoted(fs::path{"report=" + nowhere.string()}),
+                                log, 3)
+                        .empty());
+    }
+}
+
+TEST_CASE("decode, probe and qc read HLS packed audio of every codec as its frames",
+          "[cli][analysis][packed-audio]") {
+    const auto dir = scratch_dir();
+    const auto log = dir / "packed.log";
+    // An ID3v2.4 tag of one PRIV frame: HLS's segment timestamp, 90000 ticks.
+    std::string tag{"ID3\x04\x00\x00\x00\x00\x00\x3F"
+                    "PRIV\x00\x00\x00\x35\x00\x00",
+                    20};
+    tag += "com.apple.streaming.transportStreamTimestamp";
+    tag += std::string{"\x00\x00\x00\x00\x00\x00\x01\x5F\x90", 9};
+    REQUIRE(tag.size() == 73);
+
+    const auto wav = dir / "packed_source.wav";
+    REQUIRE(run_cli("sine " + quoted(dir / "packed.ac3") + " 1 192", log) == 0);
+    REQUIRE(run_cli("eac3-sine " + quoted(dir / "packed.ec3") + " 1 192", log) == 0);
+    REQUIRE(run_cli("decode " + quoted(dir / "packed.ac3") + " " + quoted(wav), log) == 0);
+    REQUIRE(run_cli("ac4-encode " + quoted(wav) + " " + quoted(dir / "packed.ac4"), log) == 0);
+    for (const std::string suffix : {"ac3", "ec3", "ac4"}) {
+        DYNAMIC_SECTION(suffix) {
+            const auto bare = dir / ("packed." + suffix);
+            const auto packed = dir / ("packed_hls." + suffix);
+            const auto frames = read_raw(bare);
+            std::vector<char> file(tag.begin(), tag.end());
+            file.insert(file.end(), frames.begin(), frames.end());
+            // The next segment.
+            file.insert(file.end(), tag.begin(), tag.end());
+            file.insert(file.end(), frames.begin(), frames.end());
+            std::vector<char> joined = frames;
+            joined.insert(joined.end(), frames.begin(), frames.end());
+            write_raw(packed, file);
+            const auto joined_path = dir / ("packed_joined." + suffix);
+            write_raw(joined_path, joined);
+
+            REQUIRE(run_cli("probe " + quoted(packed), log) == 0);
+            CHECK(read_log(log).find("ID3v2") != std::string::npos);
+            REQUIRE(run_cli("qc " + quoted(packed), log) == 0);
+            const auto from_packed = dir / ("packed_" + suffix + ".wav");
+            const auto from_bare = dir / ("bare_" + suffix + ".wav");
+            REQUIRE(run_cli("decode " + quoted(packed) + " " + quoted(from_packed), log) == 0);
+            REQUIRE(run_cli("decode " + quoted(joined_path) + " " +
+                                quoted(from_bare),
+                            log) == 0);
+            CHECK(read_raw(from_packed) == read_raw(from_bare));
+        }
+    }
+}
+
 TEST_CASE("spdif refuses an unreadable input, a non-AC-3 one and an unwritable output",
           "[cli][analysis][spdif]") {
     const auto dir = scratch_dir();
