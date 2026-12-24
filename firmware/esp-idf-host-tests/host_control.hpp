@@ -19,6 +19,9 @@ struct Allocation {
 // Whether the part has PSRAM (heap_caps_get_total_size(MALLOC_CAP_SPIRAM) > 0). On by default.
 void set_psram_present(bool present);
 
+// heap_caps_malloc() and heap_caps_calloc() of more than `bytes` fail; 0, the default, is no limit.
+void set_largest_allocation(std::size_t bytes);
+
 [[nodiscard]] std::vector<Allocation> live_allocations();
 // The most bytes held at once by allocations with `caps` among theirs, since the last reset.
 [[nodiscard]] std::size_t peak_bytes(std::uint32_t caps);

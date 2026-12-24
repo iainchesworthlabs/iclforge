@@ -163,6 +163,23 @@ This is the peak heap for each fixture. It is the same with and without the netw
 
 A host sent 1,536 kbit/s, the rate of 48 kHz 16-bit stereo PCM. The part received 1,500 to 1,537 kbit/s during the decode. The longest gap was 81 to 114 ms. The link was 802.11n on channel 1 at -61 dBm, not Wi-Fi 6.
 
+### The buffers of the player
+
+These are the buffers of the Hearth sink for a 2.0 layout. All are in internal RAM:
+
+| Buffer | Bytes |
+|---|---:|
+| Ring | 49,152 |
+| Two chunk buffers | 9,824 |
+| Stack of the decode task | 24,576 |
+| Block buffers for 2 slots and 2 outputs | 8,192 |
+| I2S DMA queue | 12,672 |
+| E-AC-3 decoder, 2/0 (host, fixed point, 64-bit pointers) | 46,738 |
+
+The decoder uses the same memory for each frame. Thus the changes in the free heap during a play come from Wi-Fi and the network stack.
+
+**The block buffers have the size of the layout in use.** Before, they had the size of the largest layout (16 slots and 8 outputs), which is 34,816 bytes. With that size, the lowest free heap in 12 E-AC-3 plays was 5.8 KB, and the median was 23.7 KB. The new size gives 26,624 bytes back. There is no recorded measurement on a board with the new size. If there is no memory for a new layout, the board keeps the layout that it has.
+
 ### PCM from a server
 
 If the board cannot decode a stream, Hearth sends PCM (`player@v1`). The player fills three quarters of its 48 KB ring. That is 36,864 bytes, or **192 ms** of 16-bit stereo. The same ring holds 1.65 s of AC-3 at 192 kbit/s. Thus a gap of more than 192 ms in the PCM stream is audible.

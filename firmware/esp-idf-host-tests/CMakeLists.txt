@@ -51,7 +51,7 @@ endfunction()
 
 iclforge_fw_host_player(iclforge_fw_host_player "${CMAKE_CURRENT_LIST_DIR}/../esp-idf/iclforge")
 
-iclforge_add_test_binary(iclforge-fw-host-tests PROJECT firmware SOURCES test_truehd_block_path.cpp)
+iclforge_add_test_binary(iclforge-fw-host-tests PROJECT firmware SOURCES test_block_buffers.cpp test_truehd_block_path.cpp)
 target_link_libraries(iclforge-fw-host-tests PRIVATE iclforge_fw_host_player)
 target_compile_definitions(iclforge-fw-host-tests PRIVATE "ICLFORGE_TESTDATA_DIR=\"${CMAKE_SOURCE_DIR}/testdata\"")
 
@@ -72,7 +72,7 @@ endif()
 
 if(ICLFORGE_FW_HOST_ALT_ROOT)
     iclforge_fw_host_player(iclforge_fw_host_player_alt "${ICLFORGE_FW_HOST_ALT_ROOT}")
-    iclforge_add_test_binary(iclforge-fw-host-tests-alt PROJECT firmware SOURCES test_truehd_block_path.cpp)
+    iclforge_add_test_binary(iclforge-fw-host-tests-alt PROJECT firmware SOURCES test_block_buffers.cpp test_truehd_block_path.cpp)
     target_link_libraries(iclforge-fw-host-tests-alt PRIVATE iclforge_fw_host_player_alt)
     target_compile_definitions(iclforge-fw-host-tests-alt PRIVATE "ICLFORGE_TESTDATA_DIR=\"${CMAKE_SOURCE_DIR}/testdata\"")
 endif()

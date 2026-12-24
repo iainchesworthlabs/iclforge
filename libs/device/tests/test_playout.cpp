@@ -1006,3 +1006,51 @@ TEST_CASE("a silent output named beyond the sink's outputs is ignored", "[io][pl
     CHECK(sink.blocks.back()[0] == std::bit_cast<std::uint32_t>(0.75F));
     CHECK(sink.blocks.back()[kBlock] == std::bit_cast<std::uint32_t>(0.75F));
 }
+
+namespace {
+
+// Keeps what each output of each block was given.
+class KeepingSink final : public PlayoutSink {
+   public:
+    std::optional<PlayoutWrite> write(std::span<const std::span<const float>> outputs) override {
+        blocks.emplace_back();
+        for (const std::span<const float> output : outputs) {
+            blocks.back().emplace_back(output.begin(), output.end());
+        }
+        return std::nullopt;
+    }
+    std::vector<std::vector<std::vector<float>>> blocks;
+};
+
+}  // namespace
+
+TEST_CASE("the playout stages in the storage it was given last", "[io][playout]") {
+    std::vector<float> narrow(kBlock);
+    std::vector<float> wide(2 * kBlock);
+    KeepingSink sink;
+    Playout playout(narrow, 1);
+    const std::vector<float> ones(3 * kBlock, 1.0F);
+    const std::vector<float> twos(3 * kBlock, 2.0F);
+    const std::array<std::span<const float>, 2> frames{ones, twos};
+    playout.push(std::span(frames).first(1), kBlock / 2, 0, 0, 0, sink);
+
+    // What is staged is dropped, and the width stays until set_outputs().
+    playout.set_storage(wide, 2);
+    CHECK(playout.outputs() == 1);
+    CHECK(playout.stats().skipped_frames > 0);
+    playout.set_outputs(2);
+    playout.realign();
+    std::ranges::fill(narrow, -1.0F);
+    sink.blocks.clear();
+    playout.push(frames, 3 * kBlock, 0, 0, kBlock / 2, sink);
+    REQUIRE_FALSE(sink.blocks.empty());
+    const std::vector<std::vector<float>> full{std::vector<float>(kBlock, 1.0F), std::vector<float>(kBlock, 2.0F)};
+    CHECK(sink.blocks.back() == full);
+    CHECK(std::ranges::all_of(narrow, [](float v) { return v == -1.0F; }));
+
+    // No more outputs than the new storage has room for.
+    playout.set_storage(narrow, 1);
+    CHECK(playout.outputs() == 1);
+    playout.set_outputs(2);
+    CHECK(playout.outputs() == 1);
+}
