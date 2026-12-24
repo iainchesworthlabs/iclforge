@@ -5,7 +5,7 @@ layout for any of them. This page records what the TrueHD code in `libs/containe
 comes from, and what is not known. "TH spec" is the owner's *Dolby TrueHD (MLP) Reference Specification*, v3.5.
 Entries are cited from the code as "ERRATA C1" and so on.
 
-The oracle for everything below is FFmpeg 6.1.1, used as a program: its muxers write the layouts, its demuxers read
+The oracle for everything below is FFmpeg 6.1.1 (and 9.1 for the MAT layout), used as a program: its muxers write the layouts, its demuxers read
 ours, and `tools/checks/verify_truehd_containers.py` compares both, bit for bit, over the committed fixtures
 (`testdata/truehd/`, FFmpeg-made). FFmpeg's source is not read. **Every layout here therefore has one oracle.** No
 document was found for the MP4 and MAT layouts, and no receiver or Blu-ray player was available to read either.
@@ -23,13 +23,13 @@ repeats the comparisons against whatever FFmpeg is installed, and the `[truehd]`
    layout in `build_dmlp_payload`, whether `btrt` is required, whether the sample entry carries a channel layout, and
    whether samples carry the AU header and the major sync (C4).
 2. **The MAT layout (M1 to M7).** TH spec §21.3 gives the frame size and 24 access units and nothing else. The start,
-   middle and end code words, the 2,560-byte slots, the meaning of Pd and the constant `0x9711` in the end code are
+   middle and end code words, where an access unit starts, the meaning of Pd and the constant `0x9711` in the end code are
    FFmpeg's `spdif` output, byte for byte, at 44.1, 48, 96 and 192 kHz. Nothing here has been played into a receiver.
    Is there a MAT specification, or a receiver to try, before this is called HDMI-ready? The `0x9711` word is the same
    in every frame of every fixture; whether it is a constant or a field that these streams happen not to move is not
    known.
-3. **A last MAT frame that is not full (M5).** FFmpeg drops it. The packer pads the unused slots with zeros and
-   `MatPacker::flush()` writes it, so no audio is lost; a receiver should read an empty slot as no access unit, but
+3. **A last MAT frame that is not full (M5).** FFmpeg drops it. The packer pads the rest of it with zeros and
+   `MatPacker::flush()` writes it, so no audio is lost; a receiver should read the zeros as no access unit, but
    no receiver was tried. Pad, or follow FFmpeg?
 4. **Blu-ray transport streams (C8).** The writer produces a 188-byte transport stream with stream_type 0x83 and a
    program-level `HDMV` registration descriptor, which FFmpeg's demuxer needs. A disc's own PMT carries more
@@ -152,13 +152,31 @@ file. `unwrap_mat_stream` takes either order, found from Pa and Pb.
     preamble positions [0, 61440, 122880, ...]   deltas [61440, ...]
     Pa=0xf872 Pb=0x4e1f Pc=0x0016 (data_type=22) Pd=61424
 
-**M2. 24 access units to a burst,** at every rate: 40-sample units at 44.1 and 48 kHz, 80 at 96, 160 at 192. TH spec
-§21.3 says 24; the layouts of the four rates show it (`matlayout.py`).
+**M2. A burst lasts 24 access units,** at every rate: 40-sample units at 44.1 and 48 kHz, 80 at 96, 160 at 192. TH spec
+§21.3 says 24; the layouts of the four rates show it (`matlayout.py`). When the units' timing is uneven, more or fewer
+than 24 start in one burst.
 
-**M3. Slots.** Access unit k opens at payload offset 2,560 k, except access unit 0, which opens at 20, after the start
-code. The unit is followed by zeros to the end of its slot. Slot 11 ends at 30,708 (the middle code) and slot 23 at
-61,408 (the end code), so a unit may be 2,540, 2,560, 2,548 and 2,528 bytes long in slots 0, 1, 11 and 23. At 18 Mbps a
-unit is about 1,900 bytes, so every slot holds one.
+**M3. A unit's place is its time.** The carrier moves 2,560 bytes in the time one unit lasts. A unit starts as many bytes
+after the start of the one before it as their `input_timing` fields (TH spec §3.1) are samples apart, at 2,560 bytes to a
+unit's samples. The first unit opens at payload offset 20, after the start code, and counts as starting at burst offset 0. A
+unit whose place is not free, because the one before it is long or a code word is there, starts at the next free byte. A
+code word can fall inside a unit, which goes on after it, and a unit can end in the burst after the one it starts in.
+Everything between units is zero.
+
+In a stream of even timing that is unit k at 2,560 k. Until 2026-12-24 this entry gave that as the rule, with fixed slots,
+because every fixture had even timing. A rate near a stream's peak does not:
+
+    testdata/truehd/uneven/truehd_m51_s24_192k_uneven.thd   144 units, 2 to 248 samples apart, up to 2,904 bytes
+    FFmpeg 6.1.1 and 9.1                                    the same 5 whole bursts, and MatPacker's are equal to them
+    fixed slots                                             refused: a unit of more than 2,560 bytes has no slot
+
+The same holds for streams that are not committed: a Dolby Encoding Engine stream (124 bursts), FATE's Atmos sample (5
+bursts) and 192 kHz noise bursts (100 bursts). Of the 128 units in FFmpeg's bursts of the Atmos sample, the fixed slots
+read back one.
+
+Two units that their timing puts half a burst apart or more do not follow on, as where two streams are joined; they are
+placed one unit's time apart. FFmpeg 9.1 does the same on `truehd_cat_st48_s24.thd`. FFmpeg 6.1.1 places the units after
+that join elsewhere.
 
 **M4. Code words** (payload byte order), the same in every burst of every fixture:
 
@@ -170,6 +188,12 @@ unit is about 1,900 bytes, so every slot holds one.
 **M5. A last frame that is not full.** FFmpeg wrote 12 bursts for 300 units (12 x 24 = 288) and 11 for the 276 units
 of the 44.1 kHz fixture (11 x 24 = 264): the trailing units are dropped. The packer pads instead (open question 3).
 The script compares the whole frames only.
+
+A burst is known to be whole when a unit reaches its end, so `MatPacker::push` returns it with the first unit of the next
+burst, or with the unit that crosses into it.
+
+A carrier that was cut from a longer one opens with the rest of a unit. `unwrap_mat_stream` drops what comes before the
+first major sync, where a decoder has to start in any case, and leaves out a unit that the end cuts.
 
 **M6. The code words are not in TH spec §21.3.** They are read off the bytes above. What the start code means, and
 whether a receiver tests it, is not known.

@@ -97,8 +97,9 @@ every whole frame before the cut rather than an error — that is how a live rec
 An audio track whose `TrackEntry` carries a `ContentEncodings` with a `ContentEncryption` is
 encrypted with Matroska's own scheme. Nothing else in the entry marks its frames as ciphertext, so
 the reader never selects it and returns `kEncryptedTrack` when it was the only candidate; it does
-not decrypt. (A `ContentEncodings` that holds only compression is not applied either, and is read
-as before.)
+not decrypt. A track whose `ContentEncodings` compresses the frames (zlib, or header stripping, which
+leaves the syncword out of every frame) is refused in the same way, with `kCompressedTrack`; write
+the file again without compression (`mkvmerge --compression -1:none`) to read it.
 
 **Untrusted input.** Every length in an EBML file is self-declared, and a container arrives from
 a rip, a capture or a download rather than from this project's own writer. `ReadOptions` bounds
@@ -692,9 +693,9 @@ records each layout, the evidence and the questions that are open.
 | MP4 | `mp4::mux` and `mp4::fragment` with `AudioTrack::codec_id` `kCodecTruehd` (`mlpa`), the `dmlp` payload from `mp4::build_dmlp_payload` and `sync_samples` set on the units with a major sync | One access unit to a sample. The sample entry's rate field is a plain integer, not 16.16, so 96 and 192 kHz fit. An `Edit` drops the padding samples the last unit's end-of-stream marker counts. `mp4::demux` and `mp4::Reader` return the `dmlp` fields in `ReadTrack::codec_config`. |
 | Matroska | `matroska::mux` and `matroska::Writer` with `kCodecTruehd` (`A_TRUEHD`), no CodecPrivate, `MuxOptions::key_frames` (or `Writer::push(frame, keyframe)`) set on the units with a major sync, and `AudioTrack::bit_depth` if the caller knows it | `matroska::demux` selects an `A_TRUEHD` track as it does `A_AC3` and `A_EAC3`. |
 | MPEG-TS | `mpegts::mux` and `mpegts::Writer` with `AudioCodec::kTruehd` and `BroadcastProfile::kBluray`: stream_type 0x83 and a program-level `HDMV` registration descriptor | `mpegts::demux` takes 0x83 with or without the registration (`ReadStream::signalling` says which) and reads 188- and 192-byte packets. There is no M2TS writer. The payloads concatenated are the elementary stream. |
-| MAT | `iec61937::MatPacker`, `wrap_mat_stream` and `unwrap_mat_stream` (`iclforge/containers/iec61937/mat.hpp`) | 24 access units to a 61,440-byte IEC 61937 burst of data type 22, written as 16-bit little-endian words. The last frame is padded; FFmpeg drops it. |
+| MAT | `iec61937::MatPacker`, `wrap_mat_stream` and `unwrap_mat_stream` (`iclforge/containers/iec61937/mat.hpp`) | A 61,440-byte IEC 61937 burst of data type 22 lasts 24 access units and is written as 16-bit little-endian words. Each unit starts where its `input_timing` puts it, so in a stream of uneven timing a unit can start in one burst and end in the next. `push` returns a burst when a later unit reaches its end. `flush` returns the last one, padded; FFmpeg drops it. `unwrap_mat_stream` starts at the first major sync. |
 
-The checks are `tools/checks/verify_truehd_containers.py` (FFmpeg, over the committed fixtures: 120 legs, 8 skipped
+The checks are `tools/checks/verify_truehd_containers.py` (FFmpeg, over the committed fixtures; FFmpeg reading our MAT is skipped
 because FFmpeg's `spdif` demuxer reads no stream from its own MAT) and the cases tagged `[truehd]` in
 `iclforge-containers-tests`, which hold the MAT bytes to FFmpeg's by SHA-256.
 
@@ -717,7 +718,7 @@ its own `describe()` overload beside `MuxError`'s:
 | Enum | Values |
 |---|---|
 | `iclforge::containers::mp4::DemuxError` | `kNotIsobmff`; `kTruncated`; `kMalformed` (a box, sample table or fragment layout that cannot be parsed); `kNoAudioTrack`; `kLimitExceeded`; `kMoovAfterMdat` (`Reader` only — the sample table follows the data it indexes; use `demux`); `kProtectedTrack` (the audio track has a protected sample entry, see above). |
-| `iclforge::containers::matroska::DemuxError` | `kNotMatroska` (no EBML header where one has to be); `kTruncated` (the input ends before any track was described — a cut *after* one is not an error, see above); `kMalformed` (a vint, element or block layout that cannot be parsed, including a lace whose declared sizes overrun its block); `kNoAudioTrack` (Tracks held nothing selectable, or the requested `track_number` is absent); `kLimitExceeded` (an element size or nesting depth beyond `ReadOptions`); `kEncryptedTrack` (the audio track declares `ContentEncryption`; see its demuxing section). |
+| `iclforge::containers::matroska::DemuxError` | `kNotMatroska` (no EBML header where one has to be); `kTruncated` (the input ends before any track was described — a cut *after* one is not an error, see above); `kMalformed` (a vint, element or block layout that cannot be parsed, including a lace whose declared sizes overrun its block); `kNoAudioTrack` (Tracks held nothing selectable, or the requested `track_number` is absent); `kLimitExceeded` (an element size or nesting depth beyond `ReadOptions`); `kEncryptedTrack` (the audio track declares `ContentEncryption`; see its demuxing section); `kCompressedTrack` (it declares `ContentCompression` over its frames). |
 | `iclforge::containers::mpegts::DemuxError` | `kNotTransportStream` (no 188/192/204-byte sync grid found within `ReadOptions::max_sync_search_bytes`); `kNoProgramme` (no PAT, or no PMT for the programme it named — including one whose CRC failed); `kNoAudioStream` (the PMT held no AC-3, E-AC-3 or AC-4 elementary stream under any of the four signalling forms); `kMalformed` (a PES or section layout that cannot be parsed); `kLimitExceeded` (a PES packet or PSI section beyond `ReadOptions`); `kScrambled` (a packet of the audio PID has `transport_scrambling_control` set). |
 
 ## Bitstream sinks (`iclforge::audio`)

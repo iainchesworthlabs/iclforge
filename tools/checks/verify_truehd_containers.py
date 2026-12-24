@@ -11,7 +11,8 @@ the oracle, in both directions and bit-exactly, over the committed fixtures
                   gives back is the raw stream, byte for byte
   round trip      mux then demux with the tool alone gives the raw stream back
   MAT             the tool's MAT bursts equal the bursts of FFmpeg's `spdif` muxer for every
-                  whole frame
+                  whole frame; also over the streams in testdata/truehd/uneven/, whose access
+                  units are not evenly spaced in time
 
 A leg whose container FFmpeg cannot write or read is reported as SKIP with the reason, never as a
 pass. The MLP fixtures are not carried (FFmpeg's muxers take TrueHD only for these containers).
@@ -350,6 +351,9 @@ def main() -> int:
                 if name in wanted:
                     check_format(report, args.tool, args.ffmpeg, name, raw, work_root)
             if "mat" in wanted:
+                check_mat(report, args.tool, args.ffmpeg, raw, work_root)
+        if "mat" in wanted:
+            for raw in sorted((fixtures / "uneven").glob("*.thd")):
                 check_mat(report, args.tool, args.ffmpeg, raw, work_root)
     finally:
         if not args.keep:

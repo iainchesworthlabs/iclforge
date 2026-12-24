@@ -1395,12 +1395,113 @@ TEST_CASE("MP4 dec3 reads less common encodings", "[mp4][reader]") {
         CHECK_FALSE(out->track.codec_config.oba_complexity_index.has_value());
     }
 
+    SECTION("the Atmos extension follows every independent substream's record") {
+        // data_rate 448, num_ind_sub 1 (two substreams). The first record is atmos_dec3()'s; the
+        // second is fscod 0, bsid 16, reserved, asvc, bsmod 0, acmod 2, lfeon 0, reserved(3),
+        // num_dep_sub 1 and a chan_loc of 9 bits, so one byte longer than one without.
+        const Bytes payload{std::byte{0x0E}, std::byte{0x01},                   // 448, 1
+                            std::byte{0x20}, std::byte{0x0F}, std::byte{0x00},  // record 0
+                            std::byte{0x20}, std::byte{0x04}, std::byte{0x03},  // record 1
+                            std::byte{0xFF},                                    // its chan_loc
+                            std::byte{0x01}, std::byte{0x0C}};                  // JOC, 12
+        const auto out = iclforge::containers::mp4::demux(with_dec3(payload));
+        REQUIRE(out.has_value());
+        CHECK(out->track.codec_config.num_ind_sub == 1);
+        CHECK(out->track.codec_config.acmod == 7);
+        CHECK(out->track.codec_config.oba_complexity_index == 12);
+
+        // Without the extension there is nothing to report: the second record is not taken for it.
+        const Bytes plain(payload.begin(), payload.end() - 2);
+        const auto without = iclforge::containers::mp4::demux(with_dec3(plain));
+        REQUIRE(without.has_value());
+        CHECK_FALSE(without->track.codec_config.oba_complexity_index.has_value());
+    }
+
     SECTION("flag_ec3_extension_type_a set but the box ends before the complexity byte") {
         const auto full = atmos_dec3();
         const Bytes no_complexity(full.begin(), full.begin() + 6);
         const auto out = iclforge::containers::mp4::demux(with_dec3(no_complexity));
         REQUIRE(out.has_value());
         CHECK_FALSE(out->track.codec_config.oba_complexity_index.has_value());
+    }
+}
+
+// QuickTime File Format, "Sound Sample Descriptions": FFmpeg's .mov muxer writes AC-3 in a version
+// 1 entry, with the 'dac3' in a 'wave' atom.
+TEST_CASE("MP4 reads QuickTime's version 1 and version 2 sound entries", "[mp4][reader]") {
+    const Bytes dac3{std::byte{0x10}, std::byte{0x3D}, std::byte{0xE0}};  // 5.1, fscod 0, bsid 8
+    const auto entry = [](std::uint16_t version, const Bytes& extra, const Bytes& children) {
+        Bytes body;
+        put_u32(body, 0);
+        put_u16(body, 0);
+        put_u16(body, 1);        // data_reference_index
+        put_u16(body, version);  // ISO's reserved[2] opens with it
+        put_u16(body, 0);
+        put_u32(body, 0);
+        put_u16(body, version == 2 ? 3 : 2);  // version 2 fixes this at 3
+        put_u16(body, 16);
+        put_u16(body, version == 2 ? 0xFFFE : 0);
+        put_u16(body, 0);
+        put_u32(body, version == 2 ? 0x00010000U : 48000U << 16U);
+        put_bytes(body, extra);
+        put_bytes(body, children);
+        return box("ac-3", body);
+    };
+    const auto file_with = [](std::uint8_t stsd_version, const Bytes& one_entry) {
+        Bytes stsd;
+        put_u32(stsd, 1);
+        put_bytes(stsd, one_entry);
+        MoovSpec spec{.sizes = {32}, .entry = "ac-3"};
+        spec.stsd = fullbox("stsd", stsd_version, 0, stsd);
+        spec.mdat_data_offset = ftyp().size() + build_moov(spec).size() + 8;
+        Bytes file = ftyp();
+        put_bytes(file, build_moov(spec));
+        put_bytes(file, box("mdat", frame_of(32, 0xAA)));
+        return file;
+    };
+    Bytes wave;
+    Bytes frma;
+    put_fourcc(frma, "ac-3");
+    put_bytes(wave, box("frma", frma));
+    put_bytes(wave, box("dac3", dac3));
+    put_bytes(wave, box(std::string_view("\0\0\0\0", 4), {}));  // the atom that ends a 'wave'
+
+    SECTION("version 1, the codec's box in a 'wave'") {
+        const auto file = file_with(0, entry(1, Bytes(16), box("wave", wave)));
+        const auto out = iclforge::containers::mp4::demux(file);
+        REQUIRE(out.has_value());
+        CHECK(owned(out->samples) == std::vector<Bytes>{frame_of(32, 0xAA)});
+        CHECK(out->track.sample_rate == 48000);
+        CHECK(out->track.codec_config.payload == dac3);
+        CHECK(out->track.codec_config.acmod == 7);
+        CHECK(out->track.codec_config.lfeon);
+    }
+
+    SECTION("version 2 states the rate and the channels again") {
+        Bytes extra;
+        put_u32(extra, 72);                     // sizeOfStructOnly
+        put_u64(extra, 0x40E5888000000000ULL);  // 44100.0
+        put_u32(extra, 6);                      // numAudioChannels
+        extra.resize(36);
+        const auto file = file_with(0, entry(2, extra, box("dac3", dac3)));
+        const auto out = iclforge::containers::mp4::demux(file);
+        REQUIRE(out.has_value());
+        CHECK(out->track.sample_rate == 44100);
+        CHECK(out->track.channels == 6);
+        CHECK(out->track.codec_config.payload == dac3);
+    }
+
+    SECTION("a version 2 entry too short for its own fields is malformed") {
+        const auto out = iclforge::containers::mp4::demux(file_with(0, entry(2, Bytes(20), {})));
+        REQUIRE_FALSE(out.has_value());
+        CHECK(out.error() == iclforge::containers::mp4::DemuxError::kMalformed);
+    }
+
+    SECTION("ISO's AudioSampleEntryV1, in an 'stsd' of version 1, adds nothing") {
+        const auto file = file_with(1, entry(1, {}, box("dac3", dac3)));
+        const auto out = iclforge::containers::mp4::demux(file);
+        REQUIRE(out.has_value());
+        CHECK(out->track.codec_config.payload == dac3);
     }
 }
 
@@ -2052,6 +2153,102 @@ TEST_CASE("MP4 fragmented reader across tfhd/trun flag combinations", "[mp4][rea
         const auto moof = build_moof_with(1, tfhd, trun);
         const auto out =
             iclforge::containers::mp4::demux(assemble(1536, 0, moof, frame_of(40, 0x63)));
+        REQUIRE_FALSE(out.has_value());
+        CHECK(out.error() == iclforge::containers::mp4::DemuxError::kMalformed);
+    }
+}
+
+// §8.8.7 and §8.8.8: with neither base-data-offset-present nor default-base-is-moof, the first
+// fragment of a moof counts its data offsets from the moof's start and each later one from the end
+// of the data of the one before it; and a run that states no data offset follows the run before it.
+// FFmpeg writes the first form with -movflags omit_tfhd_offset.
+TEST_CASE("MP4 fragments with no stated base offset are read from where §8.8.7 puts them",
+          "[mp4][reader][fragment]") {
+    constexpr std::uint32_t kAudio = 1;
+    constexpr std::uint32_t kVideo = 2;
+    const MoovSpec spec{.sizes = {}, .track_id = kAudio};
+
+    // The other track's 'trex' comes last and has its own default size, which must not stand in for
+    // the audio track's.
+    const auto moov = [&] {
+        const Bytes audio = build_moov(spec);
+        Bytes mvex;
+        for (const auto& [track, size] :
+             {std::pair{kAudio, std::uint32_t{40}}, std::pair{kVideo, std::uint32_t{100}}}) {
+            Bytes trex;
+            put_u32(trex, track);
+            put_u32(trex, 1);
+            put_u32(trex, 1536);
+            put_u32(trex, size);
+            put_u32(trex, 0);
+            put_bytes(mvex, fullbox("trex", 0, 0, trex));
+        }
+        Bytes body;
+        put_bytes(body, std::span<const std::byte>{audio}.subspan(8));
+        put_bytes(body, box("mvex", mvex));
+        return box("moov", body);
+    }();
+
+    const auto traf = [](std::uint32_t track, const std::vector<Bytes>& truns) {
+        Bytes body = build_tfhd_flagged(0, track);
+        for (const auto& trun : truns) {
+            put_bytes(body, trun);
+        }
+        return box("traf", body);
+    };
+    const auto moof = [](const std::vector<Bytes>& trafs) {
+        Bytes body;
+        for (const auto& one : trafs) {
+            put_bytes(body, one);
+        }
+        return box("moof", body);
+    };
+
+    // Two fragments, video first. Each holds three video samples of the default size (100), then
+    // two runs of audio: one that gives its sizes, and one that states no offset and takes the
+    // default (40).
+    const auto fragment = [&](std::uint8_t fill) {
+        const auto build = [&](std::int32_t data_offset) {
+            return moof(
+                {traf(kVideo, {build_trun_flagged(0x000001U, data_offset, std::nullopt,
+                                                  std::vector<TrunSample>(3))}),
+                 traf(kAudio, {build_trun_flagged(0x000201U, 0, std::nullopt,
+                                                  {TrunSample{.size = 24}, TrunSample{.size = 32}}),
+                               build_trun_flagged(0, std::nullopt, std::nullopt,
+                                                  std::vector<TrunSample>(2))})});
+        };
+        Bytes out = build(static_cast<std::int32_t>(build(0).size() + 8));
+        Bytes payload = frame_of(300, 0x99);
+        put_bytes(payload, frame_of(24, fill));
+        put_bytes(payload, frame_of(32, static_cast<std::uint8_t>(fill + 1)));
+        put_bytes(payload, frame_of(40, static_cast<std::uint8_t>(fill + 2)));
+        put_bytes(payload, frame_of(40, static_cast<std::uint8_t>(fill + 3)));
+        put_bytes(out, box("mdat", payload));
+        return out;
+    };
+    Bytes file = ftyp();
+    put_bytes(file, moov);
+    put_bytes(file, fragment(0x10));
+    put_bytes(file, fragment(0x20));
+
+    const std::vector<Bytes> expect{frame_of(24, 0x10), frame_of(32, 0x11), frame_of(40, 0x12),
+                                    frame_of(40, 0x13), frame_of(24, 0x20), frame_of(32, 0x21),
+                                    frame_of(40, 0x22), frame_of(40, 0x23)};
+    const auto out = iclforge::containers::mp4::demux(file);
+    REQUIRE(out.has_value());
+    CHECK(owned(out->samples) == expect);
+    CHECK(read_in_chunks(file, 7) == expect);
+}
+
+TEST_CASE("MP4 refuses a fragment whose offsets leave the range of a file", "[mp4][reader]") {
+    const MoovSpec spec{.sizes = {}, .track_id = 1};
+    const auto trun =
+        build_trun_flagged(0x000201U, 0x7FFFFFFF, std::nullopt, {TrunSample{.size = 40}});
+    for (const std::uint64_t base : {std::uint64_t{0x7FFFFFFFFFFFFFFF}, UINT64_MAX}) {
+        Bytes file = ftyp();
+        put_bytes(file, build_fragmented_moov(spec, 1, 0, 0));
+        put_bytes(file, build_moof_with(1, build_tfhd_flagged(0x000001U, 1, base), trun));
+        const auto out = iclforge::containers::mp4::demux(file);
         REQUIRE_FALSE(out.has_value());
         CHECK(out.error() == iclforge::containers::mp4::DemuxError::kMalformed);
     }
