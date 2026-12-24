@@ -2156,11 +2156,337 @@ typedef struct iclforge_ac4_objects_config {
 
 ICLFORGE_C_EXPORT void iclforge_ac4_objects_config_init(iclforge_ac4_objects_config_t* config);
 
+/* --- metadata: loudness, DRC, downmix and dialogue --------------------- *
+ *
+ * What the presentation substream (Part 2 clause 6.2.2.3) and the audio
+ * substream's metadata() (clause 6.2.7) carry beside the audio, each written
+ * only where the configuration points to it; the semantics are Part 1 clauses
+ * 4.3.12 to 4.3.14. In every struct below a has_* field of 0 leaves the value
+ * beside it unset, and each _init() function gives the C++ struct's defaults:
+ * call it first. The encoder refuses a value its table has no code for, and
+ * iclforge_ac4_encoder_refusal_reason() names the rule. */
+
+/* Mirrors iclforge::ac4::LoudnessPractice (Part 1 Table 156): the practice the
+ * programme loudness was measured by. */
+typedef enum iclforge_ac4_loudness_practice {
+    ICLFORGE_AC4_LOUDNESS_PRACTICE_NOT_INDICATED = 0,
+    ICLFORGE_AC4_LOUDNESS_PRACTICE_ATSC_A85 = 1,
+    ICLFORGE_AC4_LOUDNESS_PRACTICE_EBU_R128 = 2,
+    ICLFORGE_AC4_LOUDNESS_PRACTICE_ARIB_TR_B32 = 3,
+    ICLFORGE_AC4_LOUDNESS_PRACTICE_FREETV_OP59 = 4,
+    ICLFORGE_AC4_LOUDNESS_PRACTICE_MANUAL = 14,
+    ICLFORGE_AC4_LOUDNESS_PRACTICE_CONSUMER_LEVELLER = 15
+} iclforge_ac4_loudness_practice_t;
+
+/* Mirrors iclforge::ac4::DialogueGating (Part 1 Table 157): how dialogue was gated. */
+typedef enum iclforge_ac4_dialogue_gating {
+    ICLFORGE_AC4_GATING_NOT_INDICATED = 0,
+    ICLFORGE_AC4_GATING_CENTRE_OR_LEFT_RIGHT =
+        1,                                     /* automated, on C or on the power sum of L and R */
+    ICLFORGE_AC4_GATING_LEFT_CENTRE_RIGHT = 2, /* automated, on each front channel */
+    ICLFORGE_AC4_GATING_MANUAL = 3
+} iclforge_ac4_dialogue_gating_t;
+
+/* Mirrors iclforge::ac4::FurtherLoudness (further_loudness_info(), Part 1 clause
+ * 4.3.12.3): the programme's loudness as the caller measured it, without
+ * dialogue normalisation or DRC applied, in steps of 0.1 dB. */
+typedef struct iclforge_ac4_further_loudness {
+    iclforge_ac4_loudness_practice_t practice;
+    /* With a practice: the dialogue gating the loudness was corrected with,
+     * and whether the correction ran in real time rather than over the file. */
+    int has_corrected_with_gating;
+    iclforge_ac4_dialogue_gating_t corrected_with_gating;
+    int corrected_in_real_time;
+    int has_integrated_lkfs; /* BS.1770, relative gated */
+    double integrated_lkfs;
+    int has_speech_gated_lkfs; /* gated as speech_gating says */
+    double speech_gated_lkfs;
+    iclforge_ac4_dialogue_gating_t speech_gating;
+    int has_max_short_term_lufs; /* the loudest 3 s */
+    double max_short_term_lufs;
+    int has_max_true_peak_dbtp;
+    double max_true_peak_dbtp;
+    int has_loudness_range_lu; /* EBU Tech 3342, v2 or v1 as loudness_range_v2 says */
+    double loudness_range_lu;
+    int loudness_range_v2;
+    int has_max_momentary_lufs;
+    double max_momentary_lufs;
+} iclforge_ac4_further_loudness_t;
+
+ICLFORGE_C_EXPORT void iclforge_ac4_further_loudness_init(
+    iclforge_ac4_further_loudness_t* loudness);
+
+/* Mirrors iclforge::ac4::DrcProfile (Part 1 Table 160). */
+typedef enum iclforge_ac4_drc_profile {
+    ICLFORGE_AC4_DRC_PROFILE_NONE = 0,
+    ICLFORGE_AC4_DRC_PROFILE_FILM_STANDARD = 1,
+    ICLFORGE_AC4_DRC_PROFILE_FILM_LIGHT = 2,
+    ICLFORGE_AC4_DRC_PROFILE_MUSIC_STANDARD = 3,
+    ICLFORGE_AC4_DRC_PROFILE_MUSIC_LIGHT = 4,
+    ICLFORGE_AC4_DRC_PROFILE_SPEECH = 5
+} iclforge_ac4_drc_profile_t;
+
+/* Mirrors iclforge::ac4::DrcModeConfig: one DRC decoder mode (Part 1 clause 4.3.13.3). */
+typedef struct iclforge_ac4_drc_mode_config {
+    /* Table 161: 0 home theatre, 1 flat panel TV, 2 portable speakers, 3
+     * portable headphones; 4 to 7 for the output levels from
+     * output_level_from_db down to output_level_to_db, 0 to -31 dBFS. */
+    int id;
+    int output_level_from_db;
+    int output_level_to_db;
+    /* What the mode compresses with: this profile, or the configuration of the
+     * mode whose id repeat_of is, or with neither the stream's default. */
+    int has_profile;
+    iclforge_ac4_drc_profile_t profile;
+    int has_repeat_of;
+    int repeat_of;
+    /* With experimental.drc_gains: the profile's gains, computed and sent in
+     * every frame, as Table 163's drc_gains_config 0 to 3. */
+    int has_gains_config;
+    int gains_config;
+} iclforge_ac4_drc_mode_config_t;
+
+ICLFORGE_C_EXPORT void iclforge_ac4_drc_mode_config_init(iclforge_ac4_drc_mode_config_t* mode);
+
+/* Mirrors iclforge::ac4::DrcConfig (Part 1 clause 4.3.13). */
+typedef struct iclforge_ac4_drc_config {
+    /* The profile the modes without their own take, and the one a transcoder
+     * to E-AC-3 applies. */
+    iclforge_ac4_drc_profile_t profile;
+    /* `mode_count` modes; none sends the four of Table 161 on the default
+     * profile. */
+    const iclforge_ac4_drc_mode_config_t* modes;
+    size_t mode_count;
+} iclforge_ac4_drc_config_t;
+
+ICLFORGE_C_EXPORT void iclforge_ac4_drc_config_init(iclforge_ac4_drc_config_t* drc);
+
+/* Mirrors iclforge::ac4::PreferredDownmix (Part 1 Table 150). */
+typedef enum iclforge_ac4_preferred_downmix {
+    ICLFORGE_AC4_PREFERRED_DOWNMIX_NOT_INDICATED = 0,
+    ICLFORGE_AC4_PREFERRED_DOWNMIX_LORO = 1,
+    ICLFORGE_AC4_PREFERRED_DOWNMIX_LTRT = 2,
+    ICLFORGE_AC4_PREFERRED_DOWNMIX_LTRT_PLII = 3
+} iclforge_ac4_preferred_downmix_t;
+
+/* Mirrors iclforge::ac4::HeightDownmix: where a downmix to 5.X takes an immersive
+ * layout's top channels (Part 2 clause 6.3.10.3). */
+typedef enum iclforge_ac4_height_downmix {
+    ICLFORGE_AC4_HEIGHT_DOWNMIX_FRONT = 0,    /* both pairs into L and R */
+    ICLFORGE_AC4_HEIGHT_DOWNMIX_SURROUND = 1, /* both pairs into Ls and Rs */
+    ICLFORGE_AC4_HEIGHT_DOWNMIX_FRONT_AND_SURROUND =
+        2 /* top front into L and R, top back into Ls and Rs */
+} iclforge_ac4_height_downmix_t;
+
+/* Mirrors iclforge::ac4::DownmixConfig: the downmix values of a presentation of 5.X, 7.X
+ * or an immersive layout. Gains in dB, each one of the values its table gives;
+ * -INFINITY where the table has it. */
+typedef struct iclforge_ac4_downmix_config {
+    double loro_centre_db;   /* Part 1 Table 149: +3, +1.5, 0, -1.5, -3, -4.5, -6 or -INFINITY */
+    double loro_surround_db; /* Table 149a: 0, -1.5, -3, -4.5, -6 or -INFINITY */
+    int has_ltrt_centre_db;  /* Lt/Rt's, where they differ from Lo/Ro's */
+    double ltrt_centre_db;
+    int has_ltrt_surround_db;
+    double ltrt_surround_db;
+    int has_lfe_db; /* the LFE into the stereo downmix, +5.5 to -25.5 in steps of 1 */
+    double lfe_db;
+    iclforge_ac4_preferred_downmix_t preferred;
+    /* The loudness correction of each downmix, in dB2: -7.5 to +7.5 in steps of 0.5. */
+    int has_loro_correction_db2;
+    double loro_correction_db2;
+    int has_ltrt_correction_db2;
+    double ltrt_correction_db2;
+    /* An immersive layout's downmix to 5.X: where the top channels go, their
+     * gain there and the back pair's into the surrounds, each 0, -1.5, -3, -4.5,
+     * -6, -9, -12 dB or -INFINITY. The gains are read where has_height is set. */
+    int has_height;
+    iclforge_ac4_height_downmix_t height;
+    double height_db;
+    double back_db;
+} iclforge_ac4_downmix_config_t;
+
+ICLFORGE_C_EXPORT void iclforge_ac4_downmix_config_init(iclforge_ac4_downmix_config_t* downmix);
+
+/* Mirrors iclforge::ac4::DialogueSource: where dialogue enhancement's parameters come from. */
+typedef enum iclforge_ac4_dialogue_source {
+    /* The channels marked carry dialogue alone. */
+    ICLFORGE_AC4_DIALOGUE_SOURCE_MARKED_CHANNELS = 0,
+    /* A dialogue stem, given to iclforge_ac4_encoder_encode_dialogue(). */
+    ICLFORGE_AC4_DIALOGUE_SOURCE_STEM = 1
+} iclforge_ac4_dialogue_source_t;
+
+/* Mirrors iclforge::ac4::DialogueMethod (Part 1 Table 170, clause 5.7.8). */
+typedef enum iclforge_ac4_dialogue_method {
+    ICLFORGE_AC4_DIALOGUE_METHOD_CHANNEL_INDEPENDENT = 0, /* each channel by its own parameter */
+    ICLFORGE_AC4_DIALOGUE_METHOD_MID = 1,                 /* the Mid of L and R */
+    ICLFORGE_AC4_DIALOGUE_METHOD_CROSS_CHANNEL = 2 /* from a stem, over two or three channels */
+} iclforge_ac4_dialogue_method_t;
+
+/* Mirrors iclforge::ac4::DialogueConfig: dialogue enhancement (Part 1 clauses 4.3.14 and
+ * 5.7.8), which lets a decoder raise the dialogue. */
+typedef struct iclforge_ac4_dialogue_config {
+    iclforge_ac4_dialogue_method_t method;
+    iclforge_ac4_dialogue_source_t source;
+    /* Which of L, R and C carry dialogue; a mono programme has only C, a
+     * stereo one L and R. */
+    int left;
+    int right;
+    int centre;
+    int max_gain_db; /* the most a decoder may raise it: 3, 6, 9 or 12 */
+    /* The hybrid methods: the dialogue itself as a waveform beside the
+     * parameters, in a substream whose `enhances` names this one, and the
+     * waveform's share of the enhancement, 0 to 1 in steps of 1/31. */
+    int hybrid;
+    double waveform_share;
+} iclforge_ac4_dialogue_config_t;
+
+ICLFORGE_C_EXPORT void iclforge_ac4_dialogue_config_init(iclforge_ac4_dialogue_config_t* dialogue);
+
+/* --- substreams and presentations (Part 2 clause 4.5.1) ---------------- *
+ *
+ * A stream of several substreams: each codes input channels of its own, in a
+ * substream group of its own, and each presentation names the substreams it
+ * plays together. */
+
+/* Mirrors iclforge::ac4::DialogueMix: how a dialogue substream is mixed. */
+typedef struct iclforge_ac4_dialogue_mix {
+    int has_max_gain_db; /* the most a listener may raise it: 3, 6, 9 or 12; unset for 0 dB */
+    int max_gain_db;
+    /* `pan_count` angles, one a channel of mono or stereo dialogue: degrees
+     * clockwise from the front, 0 to 358.5 in steps of 1.5. NULL for none. */
+    const double* pan_degrees;
+    size_t pan_count;
+} iclforge_ac4_dialogue_mix_t;
+
+ICLFORGE_C_EXPORT void iclforge_ac4_dialogue_mix_init(iclforge_ac4_dialogue_mix_t* mix);
+
+/* Mirrors iclforge::ac4::ContentClassifier (Part 1 Table 91). */
+typedef enum iclforge_ac4_content_classifier {
+    ICLFORGE_AC4_CONTENT_COMPLETE_MAIN = 0,
+    ICLFORGE_AC4_CONTENT_MUSIC_AND_EFFECTS = 1,
+    ICLFORGE_AC4_CONTENT_VISUALLY_IMPAIRED = 2,
+    ICLFORGE_AC4_CONTENT_HEARING_IMPAIRED = 3,
+    ICLFORGE_AC4_CONTENT_DIALOGUE = 4,
+    ICLFORGE_AC4_CONTENT_COMMENTARY = 5,
+    ICLFORGE_AC4_CONTENT_EMERGENCY = 6,
+    ICLFORGE_AC4_CONTENT_VOICE_OVER = 7
+} iclforge_ac4_content_classifier_t;
+
+/* Mirrors iclforge::ac4::EmdfPayload: one EMDF payload (Part 1 clause 4.2.4.4), written
+ * as given in every frame. */
+typedef struct iclforge_ac4_emdf_payload {
+    int id; /* 1 and up */
+    const uint8_t* bytes;
+    size_t byte_count;
+    int has_sample_offset;
+    int sample_offset;
+    int has_duration;
+    int duration;
+    int has_group_id;
+    int group_id;
+    int has_codec_data; /* 0 to 255 */
+    int codec_data;
+    int discard_unknown;
+    /* Read where discard_unknown is 0 (emdf_payload_config()). */
+    int frame_aligned;
+    int create_duplicate;
+    int remove_duplicate;
+    int priority;           /* 0 to 31 */
+    int processing_allowed; /* 0 to 3 */
+} iclforge_ac4_emdf_payload_t;
+
+ICLFORGE_C_EXPORT void iclforge_ac4_emdf_payload_init(iclforge_ac4_emdf_payload_t* payload);
+
+/* Mirrors iclforge::ac4::SubstreamConfig, less its objects: an object substream is the
+ * stream's only one, and iclforge_ac4_encoder_config_t's `objects` is it. */
+typedef struct iclforge_ac4_substream_config {
+    /* Its input channels, as iclforge_ac4_encoder_config_t's `channels`; also 3,
+     * L R C, with experimental.three_zero, for the dialogue of a music and
+     * effects presentation. Ignored with `enhances`. */
+    int channels;
+    /* Its share of the stream's rate; unset shares what the set ones leave. */
+    int has_bitrate_kbps;
+    int bitrate_kbps;
+    iclforge_ac4_codec_mode_t codec_mode;
+    /* What it carries, and an IETF BCP 47 language tag of at most 63 bytes,
+     * which needs a classifier; NULL or "" for none. */
+    int has_content;
+    iclforge_ac4_content_classifier_t content;
+    const char* language;
+    const iclforge_ac4_dialogue_config_t* dialogue;  /* dialogue enhancement; NULL for none */
+    const iclforge_ac4_dialogue_mix_t* dialogue_mix; /* a dialogue substream's; NULL for none */
+    /* A dialogue enhancement substream: the waveform of substream `enhances`'
+     * hybrid dialogue enhancement, which takes no input channels. */
+    int has_enhances;
+    int enhances;
+    const iclforge_ac4_emdf_payload_t* emdf;
+    size_t emdf_count;
+} iclforge_ac4_substream_config_t;
+
+ICLFORGE_C_EXPORT void iclforge_ac4_substream_config_init(
+    iclforge_ac4_substream_config_t* substream);
+
+/* Mirrors iclforge::ac4::AssociatedMix: what associated audio does to the main audio it
+ * plays with. 0 to -76.2 dB in steps of 0.3, or -INFINITY. */
+typedef struct iclforge_ac4_associated_mix {
+    int has_main_db; /* every channel */
+    double main_db;
+    int has_main_centre_db; /* C */
+    double main_centre_db;
+    int has_main_front_db; /* L and R */
+    double main_front_db;
+    int has_pan_degrees; /* where a mono associated substream sits */
+    double pan_degrees;
+} iclforge_ac4_associated_mix_t;
+
+ICLFORGE_C_EXPORT void iclforge_ac4_associated_mix_init(iclforge_ac4_associated_mix_t* mix);
+
+/* Mirrors iclforge::ac4::PresentationConfig. */
+typedef struct iclforge_ac4_presentation_config {
+    /* Part 2 Table 53: 0 music and effects with dialogue, 1 main with dialogue
+     * enhancement, 2 main with associated audio, 3 music and effects with
+     * dialogue and associated audio, 4 main with dialogue enhancement and
+     * associated audio, 5 roles by content classifier, 6 EMDF payloads alone;
+     * unset for one substream alone. */
+    int has_config;
+    int config;
+    /* The substreams it plays, indices into the encoder's `substreams`, in
+     * Table 53's order. */
+    const int* substreams;
+    size_t substream_count;
+    /* Unset: the least no other presentation takes. */
+    int has_presentation_id;
+    int presentation_id;
+    /* Part 2 Table 55; unset takes the least its tracks allow. */
+    int has_md_compat;
+    int md_compat;
+    /* b_enable_presentation, sent where has_enabled is set. */
+    int has_enabled;
+    int enabled;
+    int pre_virtualized;
+    /* An alternative presentation's name, UTF-8, at most 31 bytes; NULL or ""
+     * for a presentation that is not one. */
+    const char* name;
+    /* Its values where they are not the stream's; NULL takes the stream's. */
+    int has_dialnorm_db;
+    double dialnorm_db;
+    const iclforge_ac4_further_loudness_t* loudness;
+    const iclforge_ac4_drc_config_t* drc;
+    const iclforge_ac4_downmix_config_t* downmix;
+    /* A gain for each of `substreams`: 0 to -15.5 dB in steps of 0.25, or
+     * -INFINITY. NULL for 0 dB throughout. */
+    const double* gains_db;
+    size_t gain_count;
+    const iclforge_ac4_associated_mix_t* associated;
+    const iclforge_ac4_emdf_payload_t* emdf;
+    size_t emdf_count;
+} iclforge_ac4_presentation_config_t;
+
+ICLFORGE_C_EXPORT void iclforge_ac4_presentation_config_init(
+    iclforge_ac4_presentation_config_t* presentation);
+
 /* Mirrors iclforge::ac4::EncoderConfig::Experimental: syntax only this project's readers
- * have read from this encoder, off unless asked for. Not mirrored: drc_gains and three_zero,
- * which need the DRC modes and the substream list this struct does not
- * carry, noise_fill, frame_rate_fraction, nine_x_4 (9.0.4 and 9.1.4: 13 or 14 input channels), and
- * twenty_two_two (the 22.2 element, 24 input channels). */
+ * have read from this encoder, off unless asked for. */
 typedef struct iclforge_ac4_experimental {
     int aspx_balance;    /* the ASPX mode's pairs as sum and balance where that is fewer bits */
     int aspx_varvar;     /* the ASPX mode's VARVAR framing */
@@ -2172,28 +2498,33 @@ typedef struct iclforge_ac4_experimental {
     int back_pair; /* 7.0.4 and 7.1.4 with the back pair: 11 or 12 input channels */
     int ajcc;      /* the immersive element's ASPX_AJCC */
     int objects;   /* object audio: required by a non-NULL objects configuration */
+    int nine_x_4;  /* 9.0.4 and 9.1.4 with the screen pair: 13 or 14 input channels */
+    int drc_gains; /* DRC modes that send gains (iclforge_ac4_drc_mode_config_t::gains_config) */
+    int three_zero;          /* a 3.0 substream, L R C */
+    int noise_fill;          /* spectral noise fill (Part 1 clause 5.1.4) */
+    int frame_rate_fraction; /* the efficient high frame rate mode: 2 or 4; 0 or 1 is off */
+    int twenty_two_two;      /* the 22.2 channel element: 24 input channels */
 } iclforge_ac4_experimental_t;
 
-/* Mirrors iclforge::ac4::EncoderConfig: one substream in one presentation, channel-based
- * or channel-based-immersive input, or - with `objects` - one object
- * substream. Not mirrored here, as iclforge_eac3_frame_config_t's own comment
- * leaves its broader metadata surface for the same reason: the loudness, DRC,
- * downmix and dialogue-enhancement metadata groups (EncoderConfig::loudness,
- * drc, downmix, dialogue), several substreams and presentations
- * (EncoderConfig::substreams, presentations), EMDF payloads and the syntax
- * trace. A config left at these defaults writes DEE's own shape for the
- * channel count given. Call iclforge_ac4_encoder_config_init() first so every field this
- * struct doesn't set explicitly carries the same default EncoderConfig{}
- * does. The struct and the arrays it points to are read only while
- * iclforge_ac4_encoder_create() and iclforge_ac4_encoder_refusal_reason()
- * run. */
+/* Mirrors iclforge::ac4::EncoderConfig, less its syntax trace. With no substreams, no
+ * objects and no presentations, the stream is one substream of `channels` in
+ * one presentation, and a config left at these defaults writes DEE's own shape
+ * for the channel count given. Call iclforge_ac4_encoder_config_init() first so
+ * every field a caller does not set carries the default EncoderConfig{} does.
+ * The struct and everything it points to are read only while
+ * iclforge_ac4_encoder_create() and iclforge_ac4_encoder_refusal_reason() run;
+ * a pointer that is NULL beside a count that is not 0 is
+ * ICLFORGE_ERROR_INVALID_ARGUMENT. */
 typedef struct iclforge_ac4_encoder_config {
-    int channels; /* 1, 2, 5, 6, 9 or 10 - see EncoderConfig::channels; ignored with `objects` */
+    /* 1, 2, 5, 6, 9 or 10, and the counts `experimental` adds - see
+     * EncoderConfig::channels; ignored with `objects` or `substreams`. */
+    int channels;
     int sample_rate_hz; /* 48000, or 44100 (frame_rate_index 13 only) */
     int frame_rate_index; /* Part 1 Table 83/84; default 13, the 2048-sample frame */
     int bitrate_kbps;
     iclforge_ac4_rate_mode_t rate_mode;
-    iclforge_ac4_codec_mode_t codec_mode; /* with `objects`, the object substream's */
+    iclforge_ac4_codec_mode_t
+        codec_mode; /* with `objects`, the object substream's; ignored with `substreams` */
     int iframe_interval;
     double dialnorm_db;
     /* `iframe_count` frames, counted from 0, that must be I-frames besides
@@ -2208,8 +2539,24 @@ typedef struct iclforge_ac4_encoder_config {
     size_t fragment_start_count;
     iclforge_ac4_experimental_t experimental;
     /* NULL for channel-based content; otherwise the stream is one object
-     * substream of these objects, and requires experimental.objects. */
+     * substream of these objects, and requires experimental.objects. The
+     * encoder refuses it beside `substreams`. */
     const iclforge_ac4_objects_config_t* objects;
+    /* The metadata, each written where it is not NULL. dialnorm_db, loudness,
+     * drc and downmix are every presentation's but where one sets its own;
+     * `dialogue` is ignored with `substreams`, which have their own. */
+    const iclforge_ac4_further_loudness_t* loudness;
+    const iclforge_ac4_drc_config_t* drc;
+    const iclforge_ac4_downmix_config_t* downmix;
+    const iclforge_ac4_dialogue_config_t* dialogue;
+    /* Several substreams, and the presentations made of them, which several
+     * substreams need. encode() then takes every substream's input channels,
+     * one substream after the other. Presentations alone are of the one
+     * substream above, index 0. */
+    const iclforge_ac4_substream_config_t* substreams;
+    size_t substream_count;
+    const iclforge_ac4_presentation_config_t* presentations;
+    size_t presentation_count;
 } iclforge_ac4_encoder_config_t;
 
 ICLFORGE_C_EXPORT void iclforge_ac4_encoder_config_init(iclforge_ac4_encoder_config_t* config);
@@ -2299,6 +2646,16 @@ typedef struct iclforge_ac4_object_metadata_update {
  * iclforge_ac4_object_properties_init() gives. */
 ICLFORGE_C_EXPORT void iclforge_ac4_object_metadata_update_init(
     iclforge_ac4_object_metadata_update_t* update);
+
+/* iclforge_ac4_encoder_encode() for an encoder whose dialogue enhancement has
+ * ICLFORGE_AC4_DIALOGUE_SOURCE_STEM: `dialogue` is, sample for sample, the
+ * dialogue in the programme, `channel_count` channels as `channels` is. With
+ * several substreams it has every input channel, and a substream without a
+ * stem ignores its own. */
+ICLFORGE_C_EXPORT iclforge_status_t iclforge_ac4_encoder_encode_dialogue(
+    iclforge_ac4_encoder_t* encoder, const float* const* channels, const float* const* dialogue,
+    size_t channel_count, size_t samples_per_channel, iclforge_ac4_encoded_frame_t*** out_frames,
+    size_t* out_count);
 
 /* iclforge_ac4_encoder_encode() for an encoder with an objects configuration,
  * and the changes to the objects' metadata within this input or after it, in

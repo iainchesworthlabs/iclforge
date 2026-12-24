@@ -7,9 +7,11 @@
 #include <expected>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "internal.hpp"
 #include "internal_ac4.hpp"
@@ -86,6 +88,259 @@ std::vector<std::int64_t> copy_of(const std::int64_t* array, std::size_t count) 
     return out;
 }
 
+// Whether an enumeration the caller stored holds one of the values 0 to `last` names.
+template <typename E>
+bool within(const E& value, E last) {
+    const int code = iclforge_c::stored_value(value);
+    return code >= 0 && code <= static_cast<int>(last);
+}
+
+// Whether a list is one: `count` entries behind a pointer, or none.
+template <typename T>
+bool is_list(const T* array, std::size_t count) {
+    return count == 0 || array != nullptr;
+}
+
+template <typename T>
+std::span<const T> list_of(const T* array, std::size_t count) {
+    return count == 0 ? std::span<const T>{} : std::span<const T>(array, count);
+}
+
+template <typename T>
+std::optional<T> optional_of(int has, T value) {
+    return has != 0 ? std::optional<T>(value) : std::nullopt;
+}
+
+// What a conversion of one struct gives: the C++ struct, or that the C one is
+// not a valid argument.
+template <typename T>
+using Converted = std::expected<T, iclforge_status_t>;
+
+std::unexpected<iclforge_status_t> not_an_argument() {
+    return std::unexpected(ICLFORGE_ERROR_INVALID_ARGUMENT);
+}
+
+// `convert` of what `pointer` points to into `out`, which NULL leaves unset;
+// false where the struct is not a valid argument.
+template <typename C, typename T, typename F>
+bool convert_into(const C* pointer, std::optional<T>& out, F convert) {
+    if (pointer == nullptr) {
+        return true;
+    }
+    Converted<T> converted = convert(*pointer);
+    if (!converted.has_value()) {
+        return false;
+    }
+    out = std::move(*converted);
+    return true;
+}
+
+// `convert` of every entry of an array into `out`; false where one is not a
+// valid argument, or the array is not one.
+template <typename C, typename T, typename F>
+bool convert_list(const C* array, std::size_t count, std::vector<T>& out, F convert) {
+    if (!is_list(array, count)) {
+        return false;
+    }
+    for (const C& entry : list_of(array, count)) {
+        Converted<T> converted = convert(entry);
+        if (!converted.has_value()) {
+            return false;
+        }
+        out.push_back(std::move(*converted));
+    }
+    return true;
+}
+
+Converted<iclforge::ac4::FurtherLoudness> loudness_to_cpp(
+    const iclforge_ac4_further_loudness_t& in) {
+    // Table 156's codes: 5 to 13 name no practice.
+    const int practice = iclforge_c::stored_value(in.practice);
+    const bool known_practice =
+        within(in.practice, ICLFORGE_AC4_LOUDNESS_PRACTICE_FREETV_OP59) ||
+        practice == static_cast<int>(ICLFORGE_AC4_LOUDNESS_PRACTICE_MANUAL) ||
+        practice == static_cast<int>(ICLFORGE_AC4_LOUDNESS_PRACTICE_CONSUMER_LEVELLER);
+    if (!known_practice || !within(in.speech_gating, ICLFORGE_AC4_GATING_MANUAL) ||
+        (in.has_corrected_with_gating != 0 &&
+         !within(in.corrected_with_gating, ICLFORGE_AC4_GATING_MANUAL))) {
+        return not_an_argument();
+    }
+    iclforge::ac4::FurtherLoudness out;
+    out.practice = static_cast<iclforge::ac4::LoudnessPractice>(practice);
+    if (in.has_corrected_with_gating != 0) {
+        out.corrected_with_gating =
+            static_cast<iclforge::ac4::DialogueGating>(in.corrected_with_gating);
+    }
+    out.corrected_in_real_time = in.corrected_in_real_time != 0;
+    out.integrated_lkfs = optional_of(in.has_integrated_lkfs, in.integrated_lkfs);
+    out.speech_gated_lkfs = optional_of(in.has_speech_gated_lkfs, in.speech_gated_lkfs);
+    out.speech_gating = static_cast<iclforge::ac4::DialogueGating>(in.speech_gating);
+    out.max_short_term_lufs = optional_of(in.has_max_short_term_lufs, in.max_short_term_lufs);
+    out.max_true_peak_dbtp = optional_of(in.has_max_true_peak_dbtp, in.max_true_peak_dbtp);
+    out.loudness_range_lu = optional_of(in.has_loudness_range_lu, in.loudness_range_lu);
+    out.loudness_range_v2 = in.loudness_range_v2 != 0;
+    out.max_momentary_lufs = optional_of(in.has_max_momentary_lufs, in.max_momentary_lufs);
+    return out;
+}
+
+Converted<iclforge::ac4::DrcModeConfig> drc_mode_to_cpp(const iclforge_ac4_drc_mode_config_t& in) {
+    if (in.has_profile != 0 && !within(in.profile, ICLFORGE_AC4_DRC_PROFILE_SPEECH)) {
+        return not_an_argument();
+    }
+    iclforge::ac4::DrcModeConfig out;
+    out.id = in.id;
+    out.output_level_from_db = in.output_level_from_db;
+    out.output_level_to_db = in.output_level_to_db;
+    if (in.has_profile != 0) {
+        out.profile = static_cast<iclforge::ac4::DrcProfile>(in.profile);
+    }
+    out.repeat_of = optional_of(in.has_repeat_of, in.repeat_of);
+    out.gains_config = optional_of(in.has_gains_config, in.gains_config);
+    return out;
+}
+
+Converted<iclforge::ac4::DrcConfig> drc_to_cpp(const iclforge_ac4_drc_config_t& in) {
+    iclforge::ac4::DrcConfig out;
+    if (!within(in.profile, ICLFORGE_AC4_DRC_PROFILE_SPEECH) ||
+        !convert_list(in.modes, in.mode_count, out.modes, drc_mode_to_cpp)) {
+        return not_an_argument();
+    }
+    out.profile = static_cast<iclforge::ac4::DrcProfile>(in.profile);
+    return out;
+}
+
+Converted<iclforge::ac4::DownmixConfig> downmix_to_cpp(const iclforge_ac4_downmix_config_t& in) {
+    if (!within(in.preferred, ICLFORGE_AC4_PREFERRED_DOWNMIX_LTRT_PLII) ||
+        (in.has_height != 0 &&
+         !within(in.height, ICLFORGE_AC4_HEIGHT_DOWNMIX_FRONT_AND_SURROUND))) {
+        return not_an_argument();
+    }
+    iclforge::ac4::DownmixConfig out;
+    out.loro_centre_db = in.loro_centre_db;
+    out.loro_surround_db = in.loro_surround_db;
+    out.ltrt_centre_db = optional_of(in.has_ltrt_centre_db, in.ltrt_centre_db);
+    out.ltrt_surround_db = optional_of(in.has_ltrt_surround_db, in.ltrt_surround_db);
+    out.lfe_db = optional_of(in.has_lfe_db, in.lfe_db);
+    out.preferred = static_cast<iclforge::ac4::PreferredDownmix>(in.preferred);
+    out.loro_correction_db2 = optional_of(in.has_loro_correction_db2, in.loro_correction_db2);
+    out.ltrt_correction_db2 = optional_of(in.has_ltrt_correction_db2, in.ltrt_correction_db2);
+    if (in.has_height != 0) {
+        out.height = static_cast<iclforge::ac4::HeightDownmix>(in.height);
+        out.height_db = in.height_db;
+        out.back_db = in.back_db;
+    }
+    return out;
+}
+
+Converted<iclforge::ac4::DialogueConfig> dialogue_to_cpp(const iclforge_ac4_dialogue_config_t& in) {
+    if (!within(in.method, ICLFORGE_AC4_DIALOGUE_METHOD_CROSS_CHANNEL) ||
+        !within(in.source, ICLFORGE_AC4_DIALOGUE_SOURCE_STEM)) {
+        return not_an_argument();
+    }
+    return iclforge::ac4::DialogueConfig{
+        .method = static_cast<iclforge::ac4::DialogueMethod>(in.method),
+        .source = static_cast<iclforge::ac4::DialogueSource>(in.source),
+        .left = in.left != 0,
+        .right = in.right != 0,
+        .centre = in.centre != 0,
+        .max_gain_db = in.max_gain_db,
+        .hybrid = in.hybrid != 0,
+        .waveform_share = in.waveform_share};
+}
+
+Converted<iclforge::ac4::DialogueMix> dialogue_mix_to_cpp(const iclforge_ac4_dialogue_mix_t& in) {
+    if (!is_list(in.pan_degrees, in.pan_count)) {
+        return not_an_argument();
+    }
+    iclforge::ac4::DialogueMix out;
+    out.max_gain_db = optional_of(in.has_max_gain_db, in.max_gain_db);
+    const std::span<const double> pans = list_of(in.pan_degrees, in.pan_count);
+    out.pan_degrees.assign(pans.begin(), pans.end());
+    return out;
+}
+
+Converted<iclforge::ac4::EmdfPayload> emdf_to_cpp(const iclforge_ac4_emdf_payload_t& in) {
+    if (!is_list(in.bytes, in.byte_count)) {
+        return not_an_argument();
+    }
+    iclforge::ac4::EmdfPayload out;
+    out.id = in.id;
+    const std::span<const std::uint8_t> bytes = list_of(in.bytes, in.byte_count);
+    out.bytes.assign(bytes.begin(), bytes.end());
+    out.sample_offset = optional_of(in.has_sample_offset, in.sample_offset);
+    out.duration = optional_of(in.has_duration, in.duration);
+    out.group_id = optional_of(in.has_group_id, in.group_id);
+    out.codec_data = optional_of(in.has_codec_data, in.codec_data);
+    out.discard_unknown = in.discard_unknown != 0;
+    out.frame_aligned = in.frame_aligned != 0;
+    out.create_duplicate = in.create_duplicate != 0;
+    out.remove_duplicate = in.remove_duplicate != 0;
+    out.priority = in.priority;
+    out.processing_allowed = in.processing_allowed;
+    return out;
+}
+
+Converted<iclforge::ac4::SubstreamConfig> substream_to_cpp(
+    const iclforge_ac4_substream_config_t& in) {
+    iclforge::ac4::SubstreamConfig out;
+    if (!within(in.codec_mode, ICLFORGE_AC4_CODEC_ASPX_AJCC) ||
+        (in.has_content != 0 && !within(in.content, ICLFORGE_AC4_CONTENT_VOICE_OVER)) ||
+        !convert_into(in.dialogue, out.dialogue, dialogue_to_cpp) ||
+        !convert_into(in.dialogue_mix, out.dialogue_mix, dialogue_mix_to_cpp) ||
+        !convert_list(in.emdf, in.emdf_count, out.emdf, emdf_to_cpp)) {
+        return not_an_argument();
+    }
+    out.channels = in.channels;
+    out.bitrate_kbps = optional_of(in.has_bitrate_kbps, in.bitrate_kbps);
+    out.codec_mode = to_cpp(in.codec_mode);
+    if (in.has_content != 0) {
+        out.content = static_cast<iclforge::ac4::ContentClassifier>(in.content);
+    }
+    if (in.language != nullptr) {
+        out.language = in.language;
+    }
+    out.enhances = optional_of(in.has_enhances, in.enhances);
+    return out;
+}
+
+iclforge::ac4::AssociatedMix associated_to_cpp(const iclforge_ac4_associated_mix_t& in) {
+    iclforge::ac4::AssociatedMix out;
+    out.main_db = optional_of(in.has_main_db, in.main_db);
+    out.main_centre_db = optional_of(in.has_main_centre_db, in.main_centre_db);
+    out.main_front_db = optional_of(in.has_main_front_db, in.main_front_db);
+    out.pan_degrees = optional_of(in.has_pan_degrees, in.pan_degrees);
+    return out;
+}
+
+Converted<iclforge::ac4::PresentationConfig> presentation_to_cpp(
+    const iclforge_ac4_presentation_config_t& in) {
+    iclforge::ac4::PresentationConfig out;
+    if (!is_list(in.substreams, in.substream_count) || !is_list(in.gains_db, in.gain_count) ||
+        !convert_into(in.loudness, out.loudness, loudness_to_cpp) ||
+        !convert_into(in.drc, out.drc, drc_to_cpp) ||
+        !convert_into(in.downmix, out.downmix, downmix_to_cpp) ||
+        !convert_list(in.emdf, in.emdf_count, out.emdf, emdf_to_cpp)) {
+        return not_an_argument();
+    }
+    out.config = optional_of(in.has_config, in.config);
+    const std::span<const int> substreams = list_of(in.substreams, in.substream_count);
+    out.substreams.assign(substreams.begin(), substreams.end());
+    out.presentation_id = optional_of(in.has_presentation_id, in.presentation_id);
+    out.md_compat = optional_of(in.has_md_compat, in.md_compat);
+    out.enabled = optional_of(in.has_enabled, in.enabled != 0);
+    out.pre_virtualized = in.pre_virtualized != 0;
+    if (in.name != nullptr) {
+        out.name = in.name;
+    }
+    out.dialnorm_db = optional_of(in.has_dialnorm_db, in.dialnorm_db);
+    const std::span<const double> gains = list_of(in.gains_db, in.gain_count);
+    out.gains_db.assign(gains.begin(), gains.end());
+    if (in.associated != nullptr) {
+        out.associated = associated_to_cpp(*in.associated);
+    }
+    return out;
+}
+
 std::expected<iclforge::ac4::EncoderConfig, iclforge_status_t> encoder_config_to_cpp(
     const iclforge_ac4_encoder_config_t& config) {
     if ((config.iframe_count > 0 && config.iframes == nullptr) ||
@@ -114,18 +369,39 @@ std::expected<iclforge::ac4::EncoderConfig, iclforge_status_t> encoder_config_to
     out.experimental.back_pair = experimental.back_pair != 0;
     out.experimental.ajcc = experimental.ajcc != 0;
     out.experimental.objects = experimental.objects != 0;
+    out.experimental.nine_x_4 = experimental.nine_x_4 != 0;
+    out.experimental.drc_gains = experimental.drc_gains != 0;
+    out.experimental.three_zero = experimental.three_zero != 0;
+    out.experimental.noise_fill = experimental.noise_fill != 0;
+    // 0, which a struct filled without _init() holds, is the mode off as 1 is.
+    out.experimental.frame_rate_fraction =
+        experimental.frame_rate_fraction == 0 ? 1 : experimental.frame_rate_fraction;
+    out.experimental.twenty_two_two = experimental.twenty_two_two != 0;
+    if (!convert_into(config.loudness, out.loudness, loudness_to_cpp) ||
+        !convert_into(config.drc, out.drc, drc_to_cpp) ||
+        !convert_into(config.downmix, out.downmix, downmix_to_cpp) ||
+        !convert_into(config.dialogue, out.dialogue, dialogue_to_cpp) ||
+        !convert_list(config.substreams, config.substream_count, out.substreams,
+                      substream_to_cpp) ||
+        !convert_list(config.presentations, config.presentation_count, out.presentations,
+                      presentation_to_cpp)) {
+        return std::unexpected(ICLFORGE_ERROR_INVALID_ARGUMENT);
+    }
     if (config.objects != nullptr) {
         auto objects = objects_config_to_cpp(*config.objects);
         if (!objects.has_value()) {
             return std::unexpected(objects.error());
         }
-        // With substreams set, the substreams' own codec_mode is the one in
-        // force (iclforge::ac4::EncoderConfig::substreams), and the object substream is
-        // the stream's only one: the codec mode given is its, and the
-        // stream's own stays at kAuto, as forge's ac4-encode objects= leaves it.
+        // With substreams set, the substreams' own codec_mode and dialogue are
+        // the ones in force (iclforge::ac4::EncoderConfig::substreams), and the object
+        // substream is the stream's only one: the codec mode given is its, and
+        // the stream's own stays at kAuto, as forge's ac4-encode objects=
+        // leaves it. Dialogue enhancement goes with it for the encoder to
+        // refuse by name, as it refuses substreams beside this one.
         iclforge::ac4::SubstreamConfig substream;
         substream.codec_mode = out.codec_mode;
         out.codec_mode = iclforge::ac4::CodecMode::kAuto;
+        substream.dialogue = std::exchange(out.dialogue, std::nullopt);
         substream.objects = std::move(*objects);
         out.substreams.push_back(std::move(substream));
     }
@@ -219,6 +495,103 @@ void iclforge_ac4_object_metadata_update_init(iclforge_ac4_object_metadata_updat
         .properties = iclforge_c::from_cpp(defaults.properties)};
 }
 
+void iclforge_ac4_further_loudness_init(iclforge_ac4_further_loudness_t* loudness) {
+    if (loudness == nullptr) {
+        return;
+    }
+    const iclforge::ac4::FurtherLoudness defaults{};
+    *loudness = iclforge_ac4_further_loudness_t{};
+    loudness->practice = static_cast<iclforge_ac4_loudness_practice_t>(defaults.practice);
+    loudness->speech_gating = static_cast<iclforge_ac4_dialogue_gating_t>(defaults.speech_gating);
+    loudness->loudness_range_v2 = defaults.loudness_range_v2 ? 1 : 0;
+}
+
+void iclforge_ac4_drc_mode_config_init(iclforge_ac4_drc_mode_config_t* mode) {
+    if (mode == nullptr) {
+        return;
+    }
+    const iclforge::ac4::DrcModeConfig defaults{};
+    *mode = iclforge_ac4_drc_mode_config_t{};
+    mode->id = defaults.id;
+    mode->output_level_from_db = defaults.output_level_from_db;
+    mode->output_level_to_db = defaults.output_level_to_db;
+}
+
+void iclforge_ac4_drc_config_init(iclforge_ac4_drc_config_t* drc) {
+    if (drc == nullptr) {
+        return;
+    }
+    *drc = iclforge_ac4_drc_config_t{};
+    drc->profile = static_cast<iclforge_ac4_drc_profile_t>(iclforge::ac4::DrcConfig{}.profile);
+}
+
+void iclforge_ac4_downmix_config_init(iclforge_ac4_downmix_config_t* downmix) {
+    if (downmix == nullptr) {
+        return;
+    }
+    const iclforge::ac4::DownmixConfig defaults{};
+    *downmix = iclforge_ac4_downmix_config_t{};
+    downmix->loro_centre_db = defaults.loro_centre_db;
+    downmix->loro_surround_db = defaults.loro_surround_db;
+    downmix->preferred = static_cast<iclforge_ac4_preferred_downmix_t>(defaults.preferred);
+    downmix->height_db = defaults.height_db;
+    downmix->back_db = defaults.back_db;
+}
+
+void iclforge_ac4_dialogue_config_init(iclforge_ac4_dialogue_config_t* dialogue) {
+    if (dialogue == nullptr) {
+        return;
+    }
+    const iclforge::ac4::DialogueConfig defaults{};
+    *dialogue = iclforge_ac4_dialogue_config_t{
+        .method = static_cast<iclforge_ac4_dialogue_method_t>(defaults.method),
+        .source = static_cast<iclforge_ac4_dialogue_source_t>(defaults.source),
+        .left = defaults.left ? 1 : 0,
+        .right = defaults.right ? 1 : 0,
+        .centre = defaults.centre ? 1 : 0,
+        .max_gain_db = defaults.max_gain_db,
+        .hybrid = defaults.hybrid ? 1 : 0,
+        .waveform_share = defaults.waveform_share};
+}
+
+void iclforge_ac4_dialogue_mix_init(iclforge_ac4_dialogue_mix_t* mix) {
+    if (mix != nullptr) {
+        *mix = iclforge_ac4_dialogue_mix_t{};
+    }
+}
+
+void iclforge_ac4_emdf_payload_init(iclforge_ac4_emdf_payload_t* payload) {
+    if (payload == nullptr) {
+        return;
+    }
+    const iclforge::ac4::EmdfPayload defaults{};
+    *payload = iclforge_ac4_emdf_payload_t{};
+    payload->id = defaults.id;
+    payload->discard_unknown = defaults.discard_unknown ? 1 : 0;
+}
+
+void iclforge_ac4_substream_config_init(iclforge_ac4_substream_config_t* substream) {
+    if (substream == nullptr) {
+        return;
+    }
+    const iclforge::ac4::SubstreamConfig defaults{};
+    *substream = iclforge_ac4_substream_config_t{};
+    substream->channels = defaults.channels;
+    substream->codec_mode = iclforge_c::from_cpp(defaults.codec_mode);
+}
+
+void iclforge_ac4_associated_mix_init(iclforge_ac4_associated_mix_t* mix) {
+    if (mix != nullptr) {
+        *mix = iclforge_ac4_associated_mix_t{};
+    }
+}
+
+void iclforge_ac4_presentation_config_init(iclforge_ac4_presentation_config_t* presentation) {
+    if (presentation != nullptr) {
+        *presentation = iclforge_ac4_presentation_config_t{};
+    }
+}
+
 void iclforge_ac4_encoder_config_init(iclforge_ac4_encoder_config_t* config) {
     if (config == nullptr) {
         return;
@@ -247,8 +620,22 @@ void iclforge_ac4_encoder_config_init(iclforge_ac4_encoder_config_t* config) {
                                         .acpl = experimental.acpl ? 1 : 0,
                                         .back_pair = experimental.back_pair ? 1 : 0,
                                         .ajcc = experimental.ajcc ? 1 : 0,
-                                        .objects = experimental.objects ? 1 : 0},
-        .objects = nullptr};
+                                        .objects = experimental.objects ? 1 : 0,
+                                        .nine_x_4 = experimental.nine_x_4 ? 1 : 0,
+                                        .drc_gains = experimental.drc_gains ? 1 : 0,
+                                        .three_zero = experimental.three_zero ? 1 : 0,
+                                        .noise_fill = experimental.noise_fill ? 1 : 0,
+                                        .frame_rate_fraction = experimental.frame_rate_fraction,
+                                        .twenty_two_two = experimental.twenty_two_two ? 1 : 0},
+        .objects = nullptr,
+        .loudness = nullptr,
+        .drc = nullptr,
+        .downmix = nullptr,
+        .dialogue = nullptr,
+        .substreams = nullptr,
+        .substream_count = 0,
+        .presentations = nullptr,
+        .presentation_count = 0};
 }
 
 const char* iclforge_ac4_encoder_refusal_reason(const iclforge_ac4_encoder_config_t* config) {
@@ -351,6 +738,29 @@ iclforge_status_t iclforge_ac4_encoder_encode(iclforge_ac4_encoder_t* encoder,
             return spans.error();
         }
         auto result = encoder->impl.encode(*spans);
+        if (!result.has_value()) {
+            return iclforge_c::from_cpp(result.error());
+        }
+        return build_encoded_frame_array(std::move(*result), out_frames, out_count);
+    });
+}
+
+iclforge_status_t iclforge_ac4_encoder_encode_dialogue(
+    iclforge_ac4_encoder_t* encoder, const float* const* channels, const float* const* dialogue,
+    size_t channel_count, size_t samples_per_channel, iclforge_ac4_encoded_frame_t*** out_frames,
+    size_t* out_count) {
+    if (encoder == nullptr || channels == nullptr || dialogue == nullptr || out_frames == nullptr ||
+        out_count == nullptr) {
+        return ICLFORGE_ERROR_INVALID_ARGUMENT;
+    }
+    return guard([&encoder, &channels, &dialogue, &channel_count, &samples_per_channel, &out_frames,
+                  &out_count]() -> iclforge_status_t {
+        const auto spans = spans_of(channels, channel_count, samples_per_channel);
+        const auto stem = spans_of(dialogue, channel_count, samples_per_channel);
+        if (!spans.has_value() || !stem.has_value()) {
+            return ICLFORGE_ERROR_INVALID_ARGUMENT;
+        }
+        auto result = encoder->impl.encode(*spans, *stem);
         if (!result.has_value()) {
             return iclforge_c::from_cpp(result.error());
         }

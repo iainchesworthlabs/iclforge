@@ -211,6 +211,87 @@ static_assert(static_cast<int>(iclforge::ac4::AdditionalPair::kWide) == ICLFORGE
 static_assert(static_cast<int>(iclforge::ac4::AdditionalPair::kTopFront) ==
               ICLFORGE_AC4_PAIR_TOP_FRONT);
 
+static_assert(static_cast<int>(iclforge::ac4::LoudnessPractice::kNotIndicated) ==
+              ICLFORGE_AC4_LOUDNESS_PRACTICE_NOT_INDICATED);
+static_assert(static_cast<int>(iclforge::ac4::LoudnessPractice::kAtscA85) ==
+              ICLFORGE_AC4_LOUDNESS_PRACTICE_ATSC_A85);
+static_assert(static_cast<int>(iclforge::ac4::LoudnessPractice::kEbuR128) ==
+              ICLFORGE_AC4_LOUDNESS_PRACTICE_EBU_R128);
+static_assert(static_cast<int>(iclforge::ac4::LoudnessPractice::kAribTrB32) ==
+              ICLFORGE_AC4_LOUDNESS_PRACTICE_ARIB_TR_B32);
+static_assert(static_cast<int>(iclforge::ac4::LoudnessPractice::kFreeTvOp59) ==
+              ICLFORGE_AC4_LOUDNESS_PRACTICE_FREETV_OP59);
+static_assert(static_cast<int>(iclforge::ac4::LoudnessPractice::kManual) ==
+              ICLFORGE_AC4_LOUDNESS_PRACTICE_MANUAL);
+static_assert(static_cast<int>(iclforge::ac4::LoudnessPractice::kConsumerLeveller) ==
+              ICLFORGE_AC4_LOUDNESS_PRACTICE_CONSUMER_LEVELLER);
+
+static_assert(static_cast<int>(iclforge::ac4::DialogueGating::kNotIndicated) ==
+              ICLFORGE_AC4_GATING_NOT_INDICATED);
+static_assert(static_cast<int>(iclforge::ac4::DialogueGating::kCentreOrLeftRight) ==
+              ICLFORGE_AC4_GATING_CENTRE_OR_LEFT_RIGHT);
+static_assert(static_cast<int>(iclforge::ac4::DialogueGating::kLeftCentreRight) ==
+              ICLFORGE_AC4_GATING_LEFT_CENTRE_RIGHT);
+static_assert(static_cast<int>(iclforge::ac4::DialogueGating::kManual) ==
+              ICLFORGE_AC4_GATING_MANUAL);
+
+static_assert(static_cast<int>(iclforge::ac4::DrcProfile::kNone) == ICLFORGE_AC4_DRC_PROFILE_NONE);
+static_assert(static_cast<int>(iclforge::ac4::DrcProfile::kFilmStandard) ==
+              ICLFORGE_AC4_DRC_PROFILE_FILM_STANDARD);
+static_assert(static_cast<int>(iclforge::ac4::DrcProfile::kFilmLight) ==
+              ICLFORGE_AC4_DRC_PROFILE_FILM_LIGHT);
+static_assert(static_cast<int>(iclforge::ac4::DrcProfile::kMusicStandard) ==
+              ICLFORGE_AC4_DRC_PROFILE_MUSIC_STANDARD);
+static_assert(static_cast<int>(iclforge::ac4::DrcProfile::kMusicLight) ==
+              ICLFORGE_AC4_DRC_PROFILE_MUSIC_LIGHT);
+static_assert(static_cast<int>(iclforge::ac4::DrcProfile::kSpeech) ==
+              ICLFORGE_AC4_DRC_PROFILE_SPEECH);
+
+static_assert(static_cast<int>(iclforge::ac4::PreferredDownmix::kNotIndicated) ==
+              ICLFORGE_AC4_PREFERRED_DOWNMIX_NOT_INDICATED);
+static_assert(static_cast<int>(iclforge::ac4::PreferredDownmix::kLoRo) ==
+              ICLFORGE_AC4_PREFERRED_DOWNMIX_LORO);
+static_assert(static_cast<int>(iclforge::ac4::PreferredDownmix::kLtRt) ==
+              ICLFORGE_AC4_PREFERRED_DOWNMIX_LTRT);
+static_assert(static_cast<int>(iclforge::ac4::PreferredDownmix::kLtRtProLogicII) ==
+              ICLFORGE_AC4_PREFERRED_DOWNMIX_LTRT_PLII);
+
+static_assert(static_cast<int>(iclforge::ac4::HeightDownmix::kFront) ==
+              ICLFORGE_AC4_HEIGHT_DOWNMIX_FRONT);
+static_assert(static_cast<int>(iclforge::ac4::HeightDownmix::kSurround) ==
+              ICLFORGE_AC4_HEIGHT_DOWNMIX_SURROUND);
+static_assert(static_cast<int>(iclforge::ac4::HeightDownmix::kFrontAndSurround) ==
+              ICLFORGE_AC4_HEIGHT_DOWNMIX_FRONT_AND_SURROUND);
+
+static_assert(static_cast<int>(iclforge::ac4::DialogueSource::kMarkedChannels) ==
+              ICLFORGE_AC4_DIALOGUE_SOURCE_MARKED_CHANNELS);
+static_assert(static_cast<int>(iclforge::ac4::DialogueSource::kStem) ==
+              ICLFORGE_AC4_DIALOGUE_SOURCE_STEM);
+
+static_assert(static_cast<int>(iclforge::ac4::DialogueMethod::kChannelIndependent) ==
+              ICLFORGE_AC4_DIALOGUE_METHOD_CHANNEL_INDEPENDENT);
+static_assert(static_cast<int>(iclforge::ac4::DialogueMethod::kMid) ==
+              ICLFORGE_AC4_DIALOGUE_METHOD_MID);
+static_assert(static_cast<int>(iclforge::ac4::DialogueMethod::kCrossChannel) ==
+              ICLFORGE_AC4_DIALOGUE_METHOD_CROSS_CHANNEL);
+
+static_assert(static_cast<int>(iclforge::ac4::ContentClassifier::kCompleteMain) ==
+              ICLFORGE_AC4_CONTENT_COMPLETE_MAIN);
+static_assert(static_cast<int>(iclforge::ac4::ContentClassifier::kMusicAndEffects) ==
+              ICLFORGE_AC4_CONTENT_MUSIC_AND_EFFECTS);
+static_assert(static_cast<int>(iclforge::ac4::ContentClassifier::kVisuallyImpaired) ==
+              ICLFORGE_AC4_CONTENT_VISUALLY_IMPAIRED);
+static_assert(static_cast<int>(iclforge::ac4::ContentClassifier::kHearingImpaired) ==
+              ICLFORGE_AC4_CONTENT_HEARING_IMPAIRED);
+static_assert(static_cast<int>(iclforge::ac4::ContentClassifier::kDialogue) ==
+              ICLFORGE_AC4_CONTENT_DIALOGUE);
+static_assert(static_cast<int>(iclforge::ac4::ContentClassifier::kCommentary) ==
+              ICLFORGE_AC4_CONTENT_COMMENTARY);
+static_assert(static_cast<int>(iclforge::ac4::ContentClassifier::kEmergency) ==
+              ICLFORGE_AC4_CONTENT_EMERGENCY);
+static_assert(static_cast<int>(iclforge::ac4::ContentClassifier::kVoiceOver) ==
+              ICLFORGE_AC4_CONTENT_VOICE_OVER);
+
 // --- opaque handle definitions (global scope, matching internal.hpp's own
 // non-AC-4 ones - iclforge_ac4_decoder_t and its neighbours are forward-
 // declared at global scope in iclforge.h, so what completes them lives there
