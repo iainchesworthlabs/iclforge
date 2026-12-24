@@ -51,3 +51,8 @@ CONFIG_ICLFORGE_EXAMPLE_NETWORK_ETHERNET=y
 # stack no block. In PSRAM the stack costs the decoders nothing measurable here (AC-3 2.0 56 permille of a frame
 # against 55 with it internal, E-AC-3 42 and 42, the 5.1 TDM row 143 and 142, on the kit, 2026-10-29).
 CONFIG_ICLFORGE_EXAMPLE_DECODE_STACK_IN_PSRAM=1
+
+# The decode task's stack of a Sendspin stream in PSRAM too. The player makes it at boot and keeps it, and TrueHD
+# needs 73,728 bytes (sdkconfig.truehd). With it internal, the kit had 54,371 bytes free at boot and no block for
+# the fetch task's stack at 9.1.6, so every play of AC-3 or E-AC-3 from a URL failed (2026-12-25).
+CONFIG_ICLFORGE_EXAMPLE_SENDSPIN_DECODE_STACK_IN_PSRAM=1

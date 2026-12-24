@@ -67,7 +67,7 @@ idf.py -DIDF_TARGET=esp32p4 "-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.h
 | `sdkconfig.panel` | The LVGL heap in PSRAM, TrueType fonts and right-to-left text |
 | `sdkconfig.panel-null` / `sdkconfig.panel-dsi` | The frame buffer with no panel, or the 7-inch MIPI DSI panel |
 
-The released images of the two revisions decode AC-3, E-AC-3 and AC-4 (`p4-rev3` since 2026-10-29). In the v3.x image, the stack of the decode task for an HTTP play is in PSRAM. The screen leaves only 74 KB of internal RAM at the start of a play. An AC-4 5.1 play then leaves a minimum of 8 to 10 KB ([ESP32-P4 platform page](../platforms/bare-metal/esp32-p4.md#ac-4)).
+The released images of the two revisions decode AC-3, E-AC-3 and AC-4 (`p4-rev3` since 2026-10-29). In the v3.x image, the stacks of the two decode tasks (an HTTP play and a Sendspin stream) are in PSRAM. The screen leaves only 74 KB of internal RAM at the start of a play. An AC-4 5.1 play then leaves a minimum of 8 to 10 KB ([ESP32-P4 platform page](../platforms/bare-metal/esp32-p4.md#ac-4)).
 
 ## On the v1.x board
 
