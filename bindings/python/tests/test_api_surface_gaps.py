@@ -101,6 +101,7 @@ def test_profile_names_are_distinct_and_profiles_are_sane():
             "early_cut_ratio",
             "early_cut_end_db",
             "cut_ratio",
+            "max_cut_db",
             "attack_ms",
             "release_ms",
         ):

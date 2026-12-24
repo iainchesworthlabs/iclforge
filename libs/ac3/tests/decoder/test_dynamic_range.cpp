@@ -313,7 +313,7 @@ TEST_CASE("dynamic range: late night narrows an AC-3 stream's loudest-to-quietes
 
     // Standard is line mode: the dynrng words, in full. Late night is the compr words, bare.
     CHECK(standard.levels.range() < coded.levels.range() - 5.0);
-    CHECK(late.levels.range() < standard.levels.range() - 5.0);
+    CHECK(late.levels.range() < standard.levels.range() - 4.0);
     CHECK(late.levels.loud == Catch::Approx(coded.levels.loud + word_db(kLoudCutDb)).margin(0.05));
     CHECK(late.levels.quiet == Catch::Approx(coded.levels.quiet + word_db(kQuietLiftDb)).margin(0.05));
 
@@ -350,7 +350,7 @@ TEST_CASE("dynamic range: late night narrows an E-AC-3 stream the same way", "[d
     const Decode late = decode_eac3(frames, late_night_config());
     const Decode rf = decode_eac3(frames, kRfMode);
 
-    CHECK(late.levels.range() < standard.levels.range() - 5.0);
+    CHECK(late.levels.range() < standard.levels.range() - 4.0);
     CHECK(late.levels.loud == Catch::Approx(coded.levels.loud + word_db(kLoudCutDb)).margin(0.05));
     CHECK(late.levels.quiet == Catch::Approx(coded.levels.quiet + word_db(kQuietLiftDb)).margin(0.05));
     CHECK(gain_db(late.pcm, rf.pcm) == Catch::Approx(iclforge::ac3::meta::kRfModeGainDb).margin(1e-3));

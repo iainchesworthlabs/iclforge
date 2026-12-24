@@ -102,7 +102,7 @@ presentation metadata is under [AC-4](ac4.md#what-the-decoder-reports) and, for 
 
 | Field | Section | What it does here |
 |---|---|---|
-| `dynrng` | §7.7.1 | Per-block dynamic range control from an RMS-detected compressor on a piecewise-linear curve. Five profiles: `film-standard`, `film-light`, `music-standard`, `music-light`, `speech`. A/52 fixes the wire format and the intent but not the curve, so the profiles are this project's, not the standard's. |
+| `dynrng` | §7.7.1 | Per-block dynamic range control from an RMS-detected compressor on a piecewise-linear curve. Five profiles: `film-standard`, `film-light`, `music-standard`, `music-light`, `speech`. A/52 fixes the wire format and the intent but not the curve. The profiles are the ones ETSI TS 103 190-1 Table 162 prints, corner by corner; how fast the gain follows the level is this project's. |
 | `compr` | §7.7.2 | Heavy compression as a limiter guaranteeing a peak ceiling in the §7.8 mono downmix. Rounds down, because nearest-code rounding can overshoot a ceiling by half a step. Its peak detector includes the previous frame's MDCT overlap. |
 | `dialnorm` | §5.4.2.8 | Measured with ITU-R BS.1770-4 gated loudness and negated, or set directly. A/52 predates BS.1770 and leaves the measurement open. |
 | Downmix levels | Tables 5.9/5.10, E1.2, D2.2–D2.6 | `cmixlev`/`surmixlev` in AC-3's own bsi; separate Lt/Rt and Lo/Ro levels plus a preferred-downmix indication in E-AC-3's `mixmdate` and in AC-3's Annex D `xbsi1`. |

@@ -5277,8 +5277,8 @@ std::optional<iclforge::ac3::meta::ProfileId> profile_id_of(const iclforge::ac3:
         if (p.null_low_db == q.null_low_db && p.null_high_db == q.null_high_db &&
             p.boost_ratio == q.boost_ratio && p.max_boost_db == q.max_boost_db &&
             p.early_cut_ratio == q.early_cut_ratio && p.early_cut_end_db == q.early_cut_end_db &&
-            p.cut_ratio == q.cut_ratio && p.attack_ms == q.attack_ms &&
-            p.release_ms == q.release_ms) {
+            p.cut_ratio == q.cut_ratio && p.max_cut_db == q.max_cut_db &&
+            p.attack_ms == q.attack_ms && p.release_ms == q.release_ms) {
             return id;
         }
     }

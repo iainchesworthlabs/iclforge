@@ -123,7 +123,9 @@ static_assert(compr_gain(0x80) == 1.0 / 256.0);  // X = −8, Y = 0: −48.16 dB
 // A/52 fixes the wire format and the intent, never the curve: §7.7.1.1 leaves
 // the compression characteristic to the program provider. These are the
 // conventional Dolby DRC profiles, written as one continuous piecewise-linear
-// static curve.
+// static curve. ETSI TS 103 190-1 Table 162 prints them by the levels and gains
+// of their corners, and libs/ac4 has them in that form; the Dolby DP569 manual
+// prints the same corners with the ratios used here.
 //
 // Levels are dBFS on a programme normalised so dialogue sits at −31 dBFS,
 // which is why every null band starts at −31 or below. The encoder performs
@@ -131,18 +133,24 @@ static_assert(compr_gain(0x80) == 1.0 / 256.0);  // X = −8, Y = 0: −48.16 dB
 // level the source was mastered at — that is the whole point of anchoring
 // compression to dialogue rather than to full scale.
 //
-// The boost region is stated as a ratio plus a ceiling rather than as an
-// explicit lower edge: the published tables give the edge too, but deriving
-// it (edge = null_low − max_boost × boost_ratio) is the only way to keep the
-// curve continuous there, and a step in a gain curve is audible.
+// Every ratio is n:1, n dB of input change to 1 dB of output change, so the
+// gain moves by 1 − 1/n dB for each dB of input (gain_slope below). At 2:1 that
+// is the same number as 1/n; at 5:1 and 20:1 it is not.
+//
+// The boost and the cut are stated as ratios plus a ceiling rather than as an
+// explicit outer edge: the published tables give the edges too, but deriving
+// them (boost edge = null_low − max_boost / gain_slope(boost_ratio)) is the
+// only way to keep the curve continuous there, and a step in a gain curve is
+// audible.
 struct Profile {
     double null_low_db = -31.0;       // unity band, low edge
     double null_high_db = -26.0;      // unity band, high edge
-    double boost_ratio = 2.0;         // n:1 upward expansion below the null band
+    double boost_ratio = 2.0;         // n:1 below the null band
     double max_boost_db = 6.0;        // ceiling on the boost
     double early_cut_ratio = 2.0;     // n:1 immediately above the null band
     double early_cut_end_db = -16.0;  // where the early cut hands over
     double cut_ratio = 20.0;          // n:1 above that — effectively a limiter
+    double max_cut_db = 24.0;         // ceiling on the cut
     // A/52 says nothing about timing either. 10 ms is short enough to catch a
     // transient inside two 5.3 ms blocks; a release near a second is what
     // keeps the gain from pumping on speech gaps.
@@ -158,9 +166,15 @@ enum class ProfileId : std::uint8_t {
     kSpeech,
 };
 
-// Derived boost edges, for checking against the published tables:
-//   film standard  −31 − 6×2  = −43     music standard −31 − 12×2 = −55
-//   film light     −41 − 6×2  = −53     music light    −41 − 12×2 = −65
+// Derived edges, for checking against the published tables, which round to
+// whole decibels (dBFS, with dialogue at −31):
+//                    boost ends at               cut ends at
+//   film standard    −31 − 6/0.5   = −43         −16 + 19/0.95 = +4
+//   film light       −41 − 6/0.5   = −53         −11 + 19/0.95 = +9
+//   music standard   −31 − 12/0.5  = −55         −16 + 19/0.95 = +4
+//   music light      −41 − 12/0.5  = −65         −21 + 15/0.5  = +9
+//   speech           −31 − 15/0.8  = −49.75      −16 + 19/0.95 = +4
+//                    (published: −50)
 [[nodiscard]] constexpr Profile profile(ProfileId id) {
     switch (id) {
         case ProfileId::kFilmStandard:
@@ -170,12 +184,15 @@ enum class ProfileId : std::uint8_t {
         case ProfileId::kMusicStandard:
             return {.max_boost_db = 12.0};
         case ProfileId::kMusicLight:
+            // One 2:1 cut up to a lower ceiling, and no 20:1 region above it.
             return {.null_low_db = -41.0,
                     .null_high_db = -21.0,
                     .max_boost_db = 12.0,
-                    .early_cut_end_db = -11.0};
+                    .early_cut_end_db = 9.0,
+                    .cut_ratio = 2.0,
+                    .max_cut_db = 15.0};
         case ProfileId::kSpeech:
-            // The gentler 5:1 boost and higher ceiling suit a source whose
+            // The steeper 5:1 boost and higher ceiling suit a source whose
             // quiet passages are still meant to be intelligible.
             return {.boost_ratio = 5.0, .max_boost_db = 15.0};
     }
@@ -204,22 +221,24 @@ inline constexpr std::string_view kProfileNames =
 
 [[nodiscard]] ICLFORGE_AC3_EXPORT bool parse_profile(std::string_view name, ProfileId& out);
 
+// Decibels of gain change for each decibel of input change in an n:1 region.
+[[nodiscard]] constexpr double gain_slope(double ratio) { return 1.0 - 1.0 / ratio; }
+
 // The static curve: gain in dB for a dialogue-referenced level in dBFS.
 // Monotonically non-increasing, continuous, and exactly zero across the null
 // band — a signal at dialogue level is left alone (§7.7.1.1).
 [[nodiscard]] constexpr double static_gain_db(const Profile& p, double level_db) {
     if (level_db < p.null_low_db) {
-        const double boost = (p.null_low_db - level_db) / p.boost_ratio;
+        const double boost = (p.null_low_db - level_db) * gain_slope(p.boost_ratio);
         return boost < p.max_boost_db ? boost : p.max_boost_db;
     }
     if (level_db <= p.null_high_db) {
         return 0.0;
     }
-    if (level_db <= p.early_cut_end_db) {
-        return -(level_db - p.null_high_db) / p.early_cut_ratio;
-    }
-    const double early = (p.early_cut_end_db - p.null_high_db) / p.early_cut_ratio;
-    return -early - (level_db - p.early_cut_end_db) / p.cut_ratio;
+    const double early_end = level_db < p.early_cut_end_db ? level_db : p.early_cut_end_db;
+    const double cut = (early_end - p.null_high_db) * gain_slope(p.early_cut_ratio) +
+                       (level_db - early_end) * gain_slope(p.cut_ratio);
+    return cut < p.max_cut_db ? -cut : -p.max_cut_db;
 }
 
 // --- the generators --------------------------------------------------------
