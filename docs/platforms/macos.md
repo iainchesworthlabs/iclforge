@@ -323,7 +323,7 @@ presets select, and Boost and Tracy only if you opt into the `adm`/`profiling` f
 
 `config-macos-llvm`/`config-macos-llvm-x64` both default `ICLFORGE_BUILD_GUI` to `OFF` for the
 same reason the Linux presets do (see [GUI on Linux](../building.md#gui-on-linux)): a Qt kit
-isn't assumed present on every Mac, not because `forge-gui` cannot be built here. `cmake/FindQt6.cmake`
+isn't assumed present on every Mac, not because `forge-gui` cannot be built here. `cmake/icl/FindQt6.cmake`
 already searches both Homebrew prefixes (`/opt/homebrew/opt/qt`/`/opt/homebrew/opt/qt6` on Apple
 Silicon, `/usr/local/opt/qt`/`/usr/local/opt/qt6` on Intel), and `apps/forge/gui/CMakeLists.txt`'s
 `APPLE` branch — `MACOSX_BUNDLE`, the `.icns` bundle icon, and `qt_generate_deploy_qml_app_script()`

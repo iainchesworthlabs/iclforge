@@ -46,7 +46,7 @@ class BuildRelevant(unittest.TestCase):
             "apps/crucible/src/engine.cpp",
             "apps/shared/media/src/settings.cpp",
             "apps/hearth/engine/tests/test_engine.cpp",
-            "cmake/FindQt6.cmake",
+            "cmake/icl/FindQt6.cmake",
         ):
             with self.subTest(path=path):
                 got = plan(path)
@@ -138,7 +138,7 @@ class GateMachinery(unittest.TestCase):
             ".github/workflows/_static.yml",
             ".github/workflows/_toolchain-versions.yml",
             ".github/actions/build-leg/action.yml",
-            ".github/actions/setup-vcpkg/action.yml",
+            ".github/actions/opus-tarball/action.yml",
             ".github/toolchain/02-gcc-toolchain.sh",
             ".github/toolchain-versions.json",
         ):

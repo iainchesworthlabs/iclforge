@@ -341,7 +341,7 @@ saved to disk. `carrier_from_capture` is the conversion back to PCM16 words, exa
 
 ## Qt (the windows: GUI, Hearth, Crucible)
 
-`forge-gui` needs a **prebuilt Qt 6.5+ kit**, discovered by `cmake/FindQt6.cmake` — never from
+`forge-gui` needs a **prebuilt Qt 6.5+ kit**, discovered by `cmake/icl/FindQt6.cmake` — never from
 vcpkg. Hearth's and Crucible's windows need Qt 6.8 or later; on an older kit each is skipped with
 a warning and its engine still builds. CI installs Qt 6.10.3. `ICLFORGE_BUILD_GUI` defaults **ON**
 on Windows. `FindQt6.cmake` widens
@@ -457,7 +457,7 @@ more than one candidate directory: `bin/Hostarm64/arm64` (a native ARM64-hosted 
 falling back to `bin/Hostx64/arm64` (the x64-hosted cross toolset, which also produces ARM64
 binaries, via x64 tools running under Windows' x64 emulation).
 `cmake/toolchains/windows.msvc.environment.cmake`'s `vcvarsall.bat` bootstrap and
-`.github/actions/setup-msvc-env`'s CI-side environment loader probe the same pair of
+icl-common-infra's `setup-msvc-env` CI-side environment loader probe the same pair of
 `vcvarsall.bat` arguments (`arm64` native, then `amd64_arm64` cross), since the target
 architecture's CRT/Windows SDK library directories have to match whichever compiler actually got
 picked, or linking fails outright with a machine-type mismatch.

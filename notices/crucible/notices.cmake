@@ -49,7 +49,7 @@ if(NOT Qt6_FOUND)
     list(REMOVE_ITEM ICLFORGE_CRUCIBLE_NOTICE_FRAGMENTS qt-bundled qt-system qt-quick3d fonts crucible-windows-runtime)
 endif()
 
-# The versions, from what CMake already holds: the kit's (cmake/FindQt6.cmake),
+# The versions, from what CMake already holds: the kit's (cmake/icl/FindQt6.cmake),
 # {fmt}'s from its package or the pinned fallback (cmake/Fmt.cmake), PipeWire's
 # from pkg-config (../../apps/crucible/CMakeLists.txt), Tracy's from its package (cmake/Tracy.cmake).
 if(fmt_VERSION)

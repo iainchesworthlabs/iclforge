@@ -228,7 +228,7 @@ look once multi-port hardware is available to test against.
 ## GUI: opt-in, not on by default
 
 Unlike Windows, where `ICLFORGE_BUILD_GUI` defaults **ON**, both Linux presets default it
-**OFF** — not because the GUI can't be built on Linux (`cmake/FindQt6.cmake` resolves a Linux Qt
+**OFF** — not because the GUI can't be built on Linux (`cmake/icl/FindQt6.cmake` resolves a Linux Qt
 kit the same way it resolves a Windows one, and `forge-gui` builds clean and passes its headless
 `--smoke` run under both Linux presets in CI), but because a Qt kit isn't assumed to be present
 on every Linux machine that builds this project. Opt in explicitly once Qt 6.5+ is installed:

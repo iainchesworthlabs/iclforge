@@ -2,7 +2,7 @@
 # forge-gui - the Qt6 Quick front end over iclforge::ac3. Presentation and platform
 # glue only: every codec decision lives in the library.
 #
-# Qt is a PREBUILT dependency discovered by cmake/FindQt6.cmake (which widens
+# Qt is a PREBUILT dependency discovered by cmake/icl/FindQt6.cmake (which widens
 # CMAKE_PREFIX_PATH to the standard install roots on Windows, Linux and
 # macOS), never a vcpkg port. Machines with no Qt kit build the rest of the
 # project with -DICLFORGE_BUILD_GUI=OFF.

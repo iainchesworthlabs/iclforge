@@ -273,7 +273,7 @@ set_target_properties(crucible-probe PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAK
 # ---------------------------------------------------------------------------
 # The window: crucible, Qt Quick, module Crucible (Phase 3).
 #
-# Qt is a prebuilt kit found the way apps/forge/gui finds it (cmake/FindQt6.cmake).
+# Qt is a prebuilt kit found the way apps/forge/gui finds it (cmake/icl/FindQt6.cmake).
 # It is optional here so that a build with the engine/src and runner but no Qt
 # kit still configures: the UI is simply skipped, with a warning.
 #
