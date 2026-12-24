@@ -1126,6 +1126,8 @@
       
         
       
+        
+      
     
     
     
@@ -1662,6 +1664,34 @@
     
   
     Object signing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../library/api-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
   
 
     
@@ -4217,6 +4247,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4333,6 +4367,62 @@
     
   
     Encode demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wasm-ac4-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AC-4 demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wasm-truehd-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TrueHD demo
   
 
     
@@ -4763,6 +4853,8 @@
       
         
       
+        
+      
     
     
     
@@ -4935,6 +5027,34 @@
     
   
     Releasing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../versions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Versions of this documentation
   
 
     
@@ -5385,6 +5505,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Make a karaoke stream with your voice in it">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#in-the-forge" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        In the Forge
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
         
           <li class="md-nav__item">
@@ -5832,6 +5969,15 @@
 <li><strong>Your takes</strong> lists the five newest takes in the folder, and how many more there are. <strong>Delete</strong> asks you again (<strong>Delete for good</strong> or <strong>Keep</strong>), because you cannot get a take back. The list has only the takes that Hearth made, which have a data file.</li>
 </ul>
 <h3 id="make-a-karaoke-stream-with-your-voice-in-it">Make a karaoke stream with your voice in it<a class="headerlink" href="#make-a-karaoke-stream-with-your-voice-in-it" title="Permanent link">&para;</a></h3>
+<p>Click <strong>Save as a karaoke stream</strong> for a take. Hearth makes an AC-3 karaoke stream in the takes folder, with the name of the take. It puts the lyrics of the song adjacent to it. <strong>Play it</strong> plays the result. Hearth does this:</p>
+<ul>
+<li>It puts your voice at the position where you sang it, and adds silence before and after it.</li>
+<li>It replaces the vocal that you were scored against: vocal 2, or vocal 1 for all other parts. The other vocal, the backing and the melody guide stay.</li>
+<li>If the song is not an AC-3 karaoke stream, it mixes the song to stereo for the backing. Your voice is then vocal 1. The vocals of an E-AC-3 karaoke stream are not in the mix.</li>
+<li>It changes the level of your voice to the level of the vocal that it replaces, with a maximum of 24 dB more. If there is no vocal, the level is 3 dB below the backing.</li>
+</ul>
+<p>The song must be at the same location as when you sang. The take must have its data file, with the position. The backing gets a second generation of AC-3. If you have the initial files, or if you want to set the levels yourself, use the Forge.</p>
+<h4 id="in-the-forge">In the Forge<a class="headerlink" href="#in-the-forge" title="Permanent link">&para;</a></h4>
 <p>A take is a vocal part. The <a href="../forge/gui/karaoke/">Karaoke flow</a> of the Forge accepts a mono file as <strong>Vocal 1</strong> or <strong>Vocal 2</strong>. First, correct these four points:</p>
 <table>
 <thead>
@@ -5877,7 +6023,7 @@
 <li>The take is source 1 and goes to the surround. One vocal makes a 3/1 stream (<code>L,C,R,Cs</code>, 320 kbit/s).</li>
 <li>If the stream has one vocal, it has no channel 4. Then remove <code>0.4:none</code>.</li>
 </ul>
-<p>This decodes the stream and encodes it again, and thus the backing gets a second generation of AC-3. If you have the initial files, use them in the Karaoke flow. Hearth has no control to save a performance as a karaoke stream.</p>
+<p>This decodes the stream and encodes it again, and thus the backing gets a second generation of AC-3. If you have the initial files, use them in the Karaoke flow.</p>
 <p>A take through speakers also contains the backing, which is the work of a different person. Keep it for yourself.</p>
 <h3 id="what-it-does-not-do">What it does not do<a class="headerlink" href="#what-it-does-not-do" title="Permanent link">&para;</a></h3>
 <ul>

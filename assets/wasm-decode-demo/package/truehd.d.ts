@@ -50,6 +50,91 @@ export declare class TruehdError extends Error {
     readonly detail: string;
     constructor(kind: TruehdErrorKind, message: string, detail: string);
 }
+/** iclforge::truehd::EncodeErrorKind's own numeric order (encoder.hpp) - kept in sync by hand. */
+export declare enum TruehdEncodeErrorKind {
+    /** A configuration the encoder does not write; the detail says why. */
+    InvalidConfig = 0,
+    /** PCM that is not whole frames, or has a sample outside {@link TruehdEncoderOptions.bits}. */
+    BadInput = 1,
+    /** Asked for something this version does not write. */
+    Unsupported = 2,
+    /** The stream cannot be sent within the peak data rate and the 75 ms of latency. */
+    RateExceeded = 3,
+    /** {@link TruehdEncoderOptions.verify}: the decoder did not give back the input. */
+    VerifyFailed = 4,
+    Internal = 5
+}
+/** What the encoder refused, as the library says it. */
+export declare class TruehdEncodeError extends Error {
+    readonly kind: TruehdEncodeErrorKind;
+    readonly detail: string;
+    constructor(kind: TruehdEncodeErrorKind, message: string, detail: string);
+}
+/** The gains of {@link TruehdEncoderOptions.downmix}, as linear factors. */
+export interface TruehdDownmixGains {
+    /** Centre into left and right. Default 0.7071. */
+    centre?: number;
+    /** Each surround into its front channel. Default 0.7071. */
+    surround?: number;
+    /** LFE into left and right. Default 0. */
+    lfe?: number;
+    /** 7.1 to 5.1: each rear surround into its surround. Default 0.7071. */
+    rearToSurround?: number;
+}
+/** iclforge::truehd::EncoderConfig, less the Atmos layer. A field left out keeps the C++ default. */
+export interface TruehdEncoderOptions {
+    /** 44100, 48000 (the default), 88200, 96000, 176400 or 192000. */
+    sampleRate?: number;
+    /** 1 to 8. Default 2. */
+    channels?: number;
+    /** 16, 20 or 24 (the default). */
+    bits?: number;
+    /** The 13-bit speaker layout (TH spec §13.1); 0, the default, takes {@link truehdDefaultChannelAssignment}. */
+    channelAssignment?: number;
+    /** Access units between restart headers, the places a decoder can join: 1, or 8 and up. Default 128. */
+    restartIntervalUnits?: number;
+    /** The rate the stream is declared not to exceed. Default 18000000. */
+    peakDataRateBps?: number;
+    /** Writes a stream that breaks the peak rate, and counts the units, in place of an error. */
+    allowRateViolations?: boolean;
+    /** Writes the 2.0 and 5.1 substreams as downmixes of the full layout, and not as its first channels. */
+    downmix?: boolean;
+    downmixGains?: TruehdDownmixGains;
+    /** What the 2-channel presentation is said to be (TH spec §5.4): 0 stereo (the default), 1 Lt/Rt, 2 headphone. */
+    stereoMode?: number;
+    /** Longest prediction filter tried, 0 to 8 (the default). */
+    maxFirOrder?: number;
+    /** Tries inter-channel matrices. Default `true`. */
+    matrixSearch?: boolean;
+    /** Decodes every unit as it is written and compares it with the input. */
+    verify?: boolean;
+}
+/** One access unit the encoder wrote. */
+export interface TruehdEncodedUnit {
+    data: Uint8Array;
+    /** Samples a channel, padding included. */
+    samples: number;
+    /** The zero samples the last unit was filled up with. */
+    paddingSamples: number;
+    hasMajorSync: boolean;
+}
+/** What an encoder has written so far. */
+export interface TruehdEncoderStats {
+    accessUnits: number;
+    restartIntervals: number;
+    /** Samples a channel. */
+    inputSamples: number;
+    bytes: number;
+    /** Units over the peak rate, with {@link TruehdEncoderOptions.allowRateViolations}. */
+    rateViolations: number;
+    maxUnitBytes: number;
+    maxUnitRateBps: number;
+    matricesUsed: number;
+    /** Restart intervals whose downmix had its gains lowered, or dropped, to stay within 24 bits. */
+    downmixReducedIntervals: number;
+    /** Units {@link TruehdEncoderOptions.verify} decoded and compared. */
+    verifiedUnits: number;
+}
 export interface TruehdDecoderOptions {
     /** Which substreams to decode. Default {@link TruehdPresentation.Best}. */
     presentation?: TruehdPresentation;
@@ -176,6 +261,18 @@ export interface NativeTruehdDecoder {
     counters(): TruehdCounters;
     delete(): void;
 }
+/** The Embind class truehd_bindings.cpp's `TruehdEncoder` builds. */
+export interface NativeTruehdEncoder {
+    errorKind(): number;
+    message(): string;
+    detail(): string;
+    encode(pcm: Int32Array): TruehdEncodedUnit[] | RawFailure;
+    flush(): TruehdEncodedUnit[] | RawFailure;
+    stats(): TruehdEncoderStats;
+    samplesPerAccessUnit(): number;
+    substreams(): number;
+    delete(): void;
+}
 /** The Embind module `apps/demos/wasm/truehd_bindings.cpp` builds - what `createIclForgeTruehdModule()` resolves to. */
 export interface TruehdEmbindModule {
     probe(data: Uint8Array): TruehdStreamInfo | RawFailure;
@@ -188,6 +285,8 @@ export interface TruehdEmbindModule {
     } | RawFailure;
     TruehdScan: new (data: Uint8Array, restartSpacing: number) => NativeTruehdScan;
     TruehdDecoder: new (presentation: number, lenient: boolean) => NativeTruehdDecoder;
+    TruehdEncoder: new (options: TruehdEncoderOptions) => NativeTruehdEncoder;
+    defaultChannelAssignment(channels: number): number;
 }
 /** The MODULARIZE factory Emscripten attaches as `createIclForgeTruehdModule` - see apps/demos/wasm/CMakeLists.txt's link options. */
 export type TruehdModuleFactory = (moduleOverrides?: Record<string, unknown>) => Promise<TruehdEmbindModule>;
@@ -258,6 +357,40 @@ export declare class TruehdDecoder {
     reset(): void;
     /** What the decoder has seen so far. */
     counters(): TruehdCounters;
+    /** Releases the underlying WASM object. Call when done - Embind instances are not garbage collected. */
+    close(): void;
+}
+/** The channel assignment an encoder writes for `channels` channels when none is given (iclforge::truehd::default_channel_assignment()). */
+export declare function truehdDefaultChannelAssignment(module: TruehdEmbindModule, channels: number): number;
+/**
+ * Writes integer PCM as a lossless TrueHD stream: the `data` of the units, joined, is a bare
+ * `.thd` stream, and each is an MP4 sample.
+ *
+ * ```ts
+ * const encoder = new TruehdEncoder(module, { channels: 2, bits: 24 });
+ * const units = [...encoder.encode(pcm), ...encoder.flush()];
+ * encoder.close();
+ * ```
+ */
+export declare class TruehdEncoder {
+    #private;
+    /** Throws {@link TruehdEncodeError} for a configuration the encoder does not write; its `detail` names the rule. */
+    constructor(module: TruehdEmbindModule, options?: TruehdEncoderOptions);
+    /**
+     * Interleaved samples, any whole number of frames, each an integer within
+     * {@link TruehdEncoderOptions.bits} (-32768 to 32767 for 16 bits). Returns the access units they
+     * complete, in order. The encoder holds samples back until a restart interval is full. Throws
+     * {@link TruehdEncodeError} for input it cannot write.
+     */
+    encode(pcm: Int32Array): TruehdEncodedUnit[];
+    /** Ends the stream: returns the last units, the final one filled up with padding. Takes no input after this. */
+    flush(): TruehdEncodedUnit[];
+    /** What the encoder has written so far. */
+    stats(): TruehdEncoderStats;
+    /** Samples a channel in each access unit, from the sample rate. */
+    get samplesPerAccessUnit(): number;
+    /** The substreams the stream has: 1, 2 or 3 by the channel count. */
+    get substreams(): number;
     /** Releases the underlying WASM object. Call when done - Embind instances are not garbage collected. */
     close(): void;
 }

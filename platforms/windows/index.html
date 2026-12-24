@@ -1126,6 +1126,8 @@
       
         
       
+        
+      
     
     
     
@@ -1662,6 +1664,34 @@
     
   
     Object signing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../library/api-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
   
 
     
@@ -4430,6 +4460,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4549,6 +4583,62 @@
     
   
     Encode demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../wasm-ac4-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AC-4 demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../wasm-truehd-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TrueHD demo
   
 
     
@@ -4982,6 +5072,8 @@
       
         
       
+        
+      
     
     
     
@@ -5154,6 +5246,34 @@
     
   
     Releasing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../versions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Versions of this documentation
   
 
     
@@ -5661,7 +5781,7 @@
 </tbody>
 </table>
 <h2 id="toolchains">Toolchains<a class="headerlink" href="#toolchains" title="Permanent link">&para;</a></h2>
-<p>CI uses <strong>MSVC 14.51</strong> (the Visual Studio 2026 Build Tools) and <strong>clang-cl 22.1</strong>. The development workstation has Windows 11 (build 26200).</p>
+<p>CI uses <strong>MSVC 14.51</strong> (the Visual Studio 2026 Build Tools) and <strong>clang-cl 23.1</strong>. The development workstation has Windows 11 (build 26200).</p>
 <p>Each Windows preset uses a toolchain file that finds <code>cl.exe</code> or <code>clang-cl.exe</code>, and <code>link.exe</code>. It uses <code>vswhere</code> and <code>vcvarsall.bat</code> for this. Thus you can configure from any shell, and a Developer Command Prompt is not necessary. See <a href="../../building/#the-compiler-is-pinned-not-path-found">The compiler is pinned, not PATH-found</a>.</p>
 <p>clang-cl has the same ABI as MSVC, so it links the same vcpkg packages and the same Qt kit.</p>
 <h2 id="audio-backend-wasapi">Audio backend: WASAPI<a class="headerlink" href="#audio-backend-wasapi" title="Permanent link">&para;</a></h2>
@@ -5882,6 +6002,7 @@
 </code></pre></div>
 <p>This makes a ZIP. If <code>makensis</code> is on <code>PATH</code>, it also makes an NSIS installer. If not, <code>cpack</code> gives a warning. For clang-cl, use <code>pack-windows-llvm</code>. For ARM64, use <code>pack-windows-msvc-arm64</code>.</p>
 <p>CI packages <code>windows-msvc</code> in each run that builds it, as a test of the packaging. That leg installs NSIS, and fails if there is no installer. A release packages all <code>release_package</code> legs: Windows x64 and ARM64, Linux x64 and arm64, and macOS. See <a href="../../building/#packaging">Packaging</a> and <a href="../../releasing/#winget-manifest">the winget manifest</a>.</p>
+<p><strong>The Visual C++ runtime.</strong> Each package has the DLLs of the runtime beside its programs, so the computer does not need the Visual C++ Redistributable. <code>cmake/WindowsRuntime.cmake</code> copies them from Visual Studio. <code>tools/ci/check_windows_runtime.py packages/*.zip</code> finds a package without them.</p>
 <p><strong>The x64 installer</strong> (<code>iclforge-&lt;version&gt;-win64.exe</code>) contains <code>forge</code>, <code>forge-gui</code> and <code>hearth</code>. The Start Menu folder has an entry for <code>forge-gui</code>, an entry for <code>hearth</code>, and a "forge command prompt" with the <code>bin</code> folder on <code>PATH</code>. Crucible is not in the installer, because its driver has a test signature only (<code>cmake/CPackProjectConfig.cmake</code>).</p>
 <p><strong>The ZIP archives</strong> are one for each component: the runtime, <code>iclforge-dev-*</code> (the library), <code>iclforge-hearth-*</code> and <code>iclforge-crucible-*</code>. v0.11.0-beta.1 has all four for x64.</p>
 <p><strong>File types.</strong> The installer registers <code>.ac3</code> and <code>.ec3</code> as <code>IclForge.Stream</code>, and opens them with <code>hearth.exe</code>. In a build without Hearth, it uses <code>forge-gui.exe</code>. The uninstaller removes the two keys. The commands are in <code>cmake/Packaging.cmake</code>. Nothing registers <code>.ac4</code>.</p>

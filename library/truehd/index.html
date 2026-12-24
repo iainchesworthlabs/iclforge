@@ -1133,6 +1133,8 @@
       
         
       
+        
+      
     
     
     
@@ -1841,6 +1843,34 @@
     
   
     Object signing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
   
 
     
@@ -4394,6 +4424,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4510,6 +4544,62 @@
     
   
     Encode demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../wasm-ac4-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AC-4 demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../wasm-truehd-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TrueHD demo
   
 
     
@@ -4940,6 +5030,8 @@
       
         
       
+        
+      
     
     
     
@@ -5112,6 +5204,34 @@
     
   
     Releasing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../versions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Versions of this documentation
   
 
     
@@ -5637,7 +5757,7 @@
 </code></pre></div>
 <p>The last line shows commands that read a TrueHD or MLP stream in the same way as AC-3. The <a href="../../forge/cli/commands/#truehd-and-mlp">command reference</a> has each command and option, and the commands that refuse TrueHD.</p>
 <ul>
-<li><code>decode</code> writes a 24-bit PCM WAV file, with the channels in the sequence of the stream. If that is also the WAV sequence (as for 5.1), the file has a channel mask.</li>
+<li><code>decode</code> writes a 24-bit PCM WAV file with a channel mask, and the channels are in the WAV sequence. For 7.1, this sequence has the back pair (Lrs Rrs) before the side pair (Ls Rs), and the stream has the side pair first. A layout with a speaker that has no WAV mask bit stays in the sequence of the stream, without a mask.</li>
 <li>A strict decode stops with exit status 2 at a failed check, or if the reader must look for the next unit. <code>truehd-check=lenient</code> counts these and continues.</li>
 <li><code>probe</code> describes the stream and examines the header, the directory, the parity and the CRC of each unit. If one fails, the exit status is 1.</li>
 </ul>

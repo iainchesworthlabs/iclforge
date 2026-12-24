@@ -1558,6 +1558,8 @@
       
         
       
+        
+      
     
     
     
@@ -2094,6 +2096,34 @@
     
   
     Object signing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../library/api-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
   
 
     
@@ -4644,6 +4674,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4760,6 +4794,62 @@
     
   
     Encode demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wasm-ac4-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AC-4 demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wasm-truehd-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TrueHD demo
   
 
     
@@ -5190,6 +5280,8 @@
       
         
       
+        
+      
     
     
     
@@ -5362,6 +5454,34 @@
     
   
     Releasing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../versions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Versions of this documentation
   
 
     
@@ -5959,8 +6079,8 @@
 <tbody>
 <tr>
 <td>Compiler</td>
-<td>MSVC (Visual Studio 2026, toolset 14.5x), clang-cl 22, GCC 16, Clang 22, or the LLVM of Homebrew on macOS</td>
-<td>The code is C++23. CI uses GCC 16, LLVM 22 and MSVC 14.5. The Linux toolchain files also accept GCC 15.</td>
+<td>MSVC (Visual Studio 2026, toolset 14.5x), clang-cl 23, GCC 16, Clang 23, or the LLVM of Homebrew on macOS</td>
+<td>The code is C++23. CI uses GCC 16, LLVM 23 and MSVC 14.5. The Linux toolchain files also accept GCC 15.</td>
 </tr>
 <tr>
 <td>CMake</td>
@@ -6122,7 +6242,7 @@
 </tr>
 <tr>
 <td>Linux</td>
-<td>Clang 22</td>
+<td>Clang 23</td>
 <td><code>config-linux-llvm[-debug]</code></td>
 <td><code>build-linux-llvm[-debug]</code></td>
 <td><code>test-linux-llvm[-debug]</code></td>
@@ -6136,7 +6256,7 @@
 </tr>
 <tr>
 <td>Linux (arm64)</td>
-<td>Clang 22</td>
+<td>Clang 23</td>
 <td><code>config-linux-llvm-arm64[-debug]</code></td>
 <td><code>build-linux-llvm-arm64[-debug]</code></td>
 <td><code>test-linux-llvm-arm64[-debug]</code></td>
@@ -6437,7 +6557,7 @@
 <tr>
 <td><code>ICLFORGE_FETCH_FAST_FLOAT</code></td>
 <td><code>ON</code></td>
-<td>If there is no fast_float 8.0.0 or later, CMake downloads v8.2.10.</td>
+<td>If there is no fast_float 8 or 9, CMake downloads v8.2.10.</td>
 </tr>
 <tr>
 <td><code>ICLFORGE_FETCH_NLOHMANN_JSON</code></td>
@@ -6920,7 +7040,7 @@
 <p><strong>The arithmetic of the encoder</strong> (<code>ICLFORGE_ENCODE_SCALAR</code>) is a separate option. With <code>float</code>, almost all the analysis of the AC-3 and E-AC-3 encoders is in single precision. The adaptive hybrid transform and the masking model stay in <code>double</code>. The <code>log2</code> and <code>exp</code> functions are our own (<code>scalar_math.hpp</code>), because the C libraries give different last bits.</p>
 <p><code>tools/checks/check_encode_scalar_quality.py</code> compares the <code>float</code> encoder with the <code>double</code> encoder. The limit is 0.5 dB on the worst channel, and the measured difference is less than 0.01 dB. <code>testdata/bitstream-hashes.json</code> has the hashes of its streams, with the name <code>encfloat</code>. The <a href="../platforms/bare-metal/esp32-s3/#encoding">ESP32-S3 page</a> has the times.</p>
 <h2 id="building-on-linux">Building on Linux<a class="headerlink" href="#building-on-linux" title="Permanent link">&para;</a></h2>
-<p><code>config-linux-gcc</code> uses GCC 16, and <code>config-linux-llvm</code> uses Clang 22. The two have a <code>-debug</code> form.</p>
+<p><code>config-linux-gcc</code> uses GCC 16, and <code>config-linux-llvm</code> uses Clang 23. The two have a <code>-debug</code> form.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">ICL_VCPKG_STORE</span><span class="o">=</span><span class="nv">$HOME</span>/.cache/icl/vcpkg<span class="w">   </span><span class="c1"># once; see &quot;Which vcpkg a configure uses&quot;</span>
 <a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>cmake<span class="w"> </span>--preset<span class="w"> </span>config-linux-gcc-debug
 <a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a>cmake<span class="w"> </span>--build<span class="w"> </span>--preset<span class="w"> </span>build-linux-gcc-debug

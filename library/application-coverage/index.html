@@ -1141,6 +1141,8 @@
       
         
       
+        
+      
     
     
     
@@ -1680,6 +1682,34 @@
     
   
     Object signing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
   
 
     
@@ -4233,6 +4263,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4349,6 +4383,62 @@
     
   
     Encode demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../wasm-ac4-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AC-4 demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../wasm-truehd-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TrueHD demo
   
 
     
@@ -4779,6 +4869,8 @@
       
         
       
+        
+      
     
     
     
@@ -4951,6 +5043,34 @@
     
   
     Releasing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../versions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Versions of this documentation
   
 
     
@@ -5184,15 +5304,15 @@
 <tr>
 <td>AC-4 encode</td>
 <td>Public API</td>
-<td>File: mono to 5.1, and 5.0.4 and 5.1.4 (3.0, 7.X and 7.X.4 experimental), several substreams and presentations, objects from a scene file, a WAV file's channels, or an ADM or IAB master (experimental), every encoder option; record and live capture in mono, stereo, 5.0 or 5.1</td>
-<td>File: mono to 5.1, and 5.0.4 and 5.1.4 (3.0, 7.X, 7.X.4, 9.X.4 and 22.2 experimental), several substreams and presentations, and objects (A-JOC or direct-coded), raw or MP4, the forge line echoed; record and live capture in mono, stereo, 5.0 or 5.1</td>
+<td>File: mono to 5.1, and 5.0.4 and 5.1.4 (3.0, 7.X and 7.X.4 experimental), with all encoder options. It can have more than one substream and presentation. Objects come from a scene file, the channels of a WAV file, or an ADM or IAB master (experimental). Record and live: mono, stereo, 5.0 or 5.1.</td>
+<td>File, raw or MP4: mono to 5.1, and 5.0.4 and 5.1.4 (3.0, 7.X, 7.X.4, 9.X.4 and 22.2 experimental). It can have more than one substream and presentation, and objects (A-JOC or direct-coded). The window shows the equivalent <code>forge</code> command. Record and live: mono, stereo, 5.0 or 5.1.</td>
 <td>No</td>
 <td>No</td>
 </tr>
 <tr>
 <td>AC-3 / E-AC-3 decode</td>
 <td>Public API</td>
-<td>File and playback; a main with an associated service mixed by decode and monitor</td>
+<td>File and playback; a main with an associated service mixed by decode, monitor and Hearth</td>
 <td>File and monitor</td>
 <td>Output adaptation</td>
 <td>Desktop and ESP32</td>
@@ -5209,40 +5329,40 @@
 <td>AC-3 karaoke (Annex C)</td>
 <td>Public API: <code>OutputConfig::karaoke</code> and <code>karaoke_vocals</code>, <code>output_mode()</code></td>
 <td>Encode <code>bsmod=voiceover</code> at 3/0 to 3/2; probe; decode as an aware decoder (<code>karaoke</code>) or a capable one (<code>karaoke=none&amp;#124;v1&amp;#124;v2&amp;#124;v1+v2</code>)</td>
-<td>A Karaoke flow builds a stream from a backing, a guide melody and one or two vocals, and plays it under each reproduction before saving</td>
+<td>The Karaoke flow makes a stream from a backing, a guide melody and one or two vocals. It can play each reproduction before you save.</td>
 <td>No</td>
-<td>Desktop: the Karaoke page with the listener's choice of vocals, word-timed lyrics, a full-screen singer view, and a microphone with a pitch score and takes; the Android TV sink shows the lyrics</td>
+<td>Desktop: the Karaoke page has a selection of vocals, lyrics with word times, and a full-screen singer view. It also has a microphone, with a pitch score and takes. The Android TV sink shows the lyrics.</td>
 </tr>
 <tr>
 <td>AC-4 decode</td>
 <td>Public API</td>
-<td>File, play and monitor: channel-based to 7.1.4 and objects (A-JOC, direct-coded), one presentation of several mixed, every output and presentation control</td>
+<td>File, play and monitor: channels to 7.1.4, and objects (A-JOC, direct-coded). It plays one presentation, with all output and presentation controls.</td>
 <td>File: QC and playback of a chosen presentation; objects shown and exported</td>
 <td>No</td>
-<td>Desktop, channel-based and immersive to 7.1.4, full or core decoding; objects rendered to speakers; an ESP32-P4 or ESP32-S3 sink built with the AC-4 option decodes it in a group (to 5.1, and at 2.0), and any other sink is sent PCM</td>
+<td>Desktop: channels and immersive to 7.1.4, full or core decoding, and objects on speakers. In a group, an ESP32 sink with the AC-4 option decodes it (P4 to 5.1, S3 at 2.0). All other sinks get PCM.</td>
 </tr>
 <tr>
 <td>TrueHD encode</td>
-<td>Public API (C++ and C): 1 to 8 channels, 44.1 to 192 kHz, 16, 20 and 24 bits; MLP is not written. C++: with 1 to 16 object channels, a 7.1 bed and an Atmos substream (provisional)</td>
-<td>File: <code>truehd-encode</code> to a bare stream, MP4, Matroska or MPEG-TS (Blu-ray profile); <code>truehd-atmos</code> writes a 7.1 bed and up to 16 object channels with their metadata (provisional)</td>
+<td>Public API (C++ and C): 1 to 8 channels, 44.1 to 192 kHz, 16, 20 and 24 bits. It does not write MLP. C++: also 1 to 16 object channels, a 7.1 bed and an Atmos substream (provisional).</td>
+<td>File: <code>truehd-encode</code> to a bare stream, MP4, Matroska, MPEG-TS or <code>.m2ts</code> (with an AC-3 core if you want it). <code>truehd-atmos</code> writes a 7.1 bed and up to 16 object channels with their metadata (provisional).</td>
 <td>File: 1 to 8 channels from WAV files, to a bare stream, Matroska, MP4 or MPEG-TS</td>
 <td>Pinned mode: the 5.1 bed rounded to 24 bits, tested over scripted devices only</td>
 <td>No</td>
 </tr>
 <tr>
 <td>TrueHD and MLP decode</td>
-<td>Public API (C++, C, Python, Rust and JavaScript): substreams 0 to 2 and a 16-channel substream; the objects' metadata is parsed by the caller (<code>forge</code>)</td>
-<td>File: <code>decode</code>, <code>probe</code>, <code>levels</code>, <code>loudness</code>, <code>qc</code>, <code>monitor</code>, <code>play</code> and <code>transcode</code> (to AC-3, E-AC-3 or AC-4), bare or from MP4, Matroska or MPEG-TS; <code>decode</code> also writes an Atmos stream's objects, an ADM master of them and the objects placed on a speaker layout (provisional)</td>
+<td>Public API (C++, C, Python, Rust and JavaScript): substreams 0 to 2 and a 16-channel substream. The caller (<code>forge</code>) reads the metadata of the objects.</td>
+<td>File: <code>decode</code>, <code>probe</code>, <code>levels</code>, <code>loudness</code>, <code>qc</code>, <code>monitor</code>, <code>play</code> and <code>transcode</code> (to AC-3, E-AC-3 or AC-4), bare or from MP4, Matroska or MPEG-TS. <code>decode</code> also writes the objects of an Atmos stream, as WAV files, as an ADM master or on a speaker layout (provisional).</td>
 <td>File: playback, WAV export, QC and the integrity gate</td>
 <td>No</td>
-<td>Desktop: up to 8 channels; a sink that lists <code>truehd</code> decodes the stream itself, and any other sink is sent PCM</td>
+<td>Desktop: up to 8 channels. A sink that lists <code>truehd</code> decodes the stream, and all other sinks get PCM.</td>
 </tr>
 <tr>
 <td>TrueHD IEC 61937 (MAT)</td>
 <td>Public API: <code>MatPacker</code>, <code>wrap_mat_stream</code> and <code>unwrap_mat_stream</code></td>
 <td><code>spdif</code> to a WAV or raw bursts and <code>unspdif</code> back; <code>play</code> to an output that opens the eight-channel link, with no recorded receiver test</td>
 <td>No</td>
-<td>Pinned mode builds the bursts; the audio library's MAT link sends them, and no receiver has been played one</td>
+<td>Pinned mode makes the bursts, and the MAT link of the audio library sends them. There is no recorded receiver test.</td>
 <td>Desktop: to a receiver through ALSA and PipeWire; other outputs have no recorded receiver test</td>
 </tr>
 <tr>

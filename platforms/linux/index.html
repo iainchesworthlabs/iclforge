@@ -1126,6 +1126,8 @@
       
         
       
+        
+      
     
     
     
@@ -1662,6 +1664,34 @@
     
   
     Object signing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../library/api-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
   
 
     
@@ -4265,6 +4295,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Crucible requires PipeWire">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-a-tap-follows" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What a tap follows
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -4480,6 +4527,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4599,6 +4650,62 @@
     
   
     Encode demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../wasm-ac4-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AC-4 demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../wasm-truehd-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TrueHD demo
   
 
     
@@ -5032,6 +5139,8 @@
       
         
       
+        
+      
     
     
     
@@ -5204,6 +5313,34 @@
     
   
     Releasing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../versions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Versions of this documentation
   
 
     
@@ -5499,6 +5636,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Crucible requires PipeWire">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-a-tap-follows" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What a tap follows
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -5748,11 +5902,11 @@
 </tbody>
 </table>
 <h2 id="toolchains">Toolchains<a class="headerlink" href="#toolchains" title="Permanent link">&para;</a></h2>
-<p>CI uses <strong>GCC 16</strong> and <strong>Clang 22.1</strong> on <strong>Ubuntu 26.04</strong>. The local development environment is Ubuntu 26.04 on WSL2. The <code>gcc-16</code> package of Ubuntu 26.04 is a pre-release snapshot in the <code>universe</code> component, which the shared <code>setup-gcc</code> action enables.</p>
+<p>CI uses <strong>GCC 16</strong> and <strong>Clang 23.1</strong> on <strong>Ubuntu 26.04</strong>. The local development environment is Ubuntu 26.04 on WSL2. The <code>gcc-16</code> package of Ubuntu 26.04 is a pre-release snapshot in the <code>universe</code> component, which the shared <code>setup-gcc</code> action enables. The archive of Ubuntu 26.04 does not have Clang 23, so CI installs it from <a href="https://apt.llvm.org/">apt.llvm.org</a>.</p>
 <p>The code does not need those exact versions. The pinned versions make CI results repeatable. The toolchain files (<code>cmake/toolchains/linux.{gcc,llvm}.toolchain.cmake</code>) look for these compilers, in this order:</p>
 <ul>
 <li>GCC: <code>gcc-16</code>, <code>gcc-15</code>, <code>gcc-14</code>, <code>gcc-13</code>, <code>gcc</code></li>
-<li>Clang: <code>clang-22</code>, <code>clang</code>, <code>clang-21</code>, <code>clang-20</code>.</li>
+<li>Clang: <code>clang-23</code>, <code>clang</code>, <code>clang-22</code>, <code>clang-21</code>, <code>clang-20</code>.</li>
 </ul>
 <p>Thus the build finds an older compiler if it has one of those names. The <a href="../raspberry-pi/#verified-configuration">Raspberry Pi run</a> passed the full suite with GCC 14.2 and Clang 19.1.7. At that time, <code>clang-19</code> was also in the list (<a href="../raspberry-pi/#requirements">Raspberry Pi requirements</a>).</p>
 <p>The presets <code>config-linux-gcc</code> and <code>config-linux-llvm</code>, and their <code>-debug</code> versions, use this list. They do not use the first compiler on <code>PATH</code>.</p>
@@ -5837,6 +5991,9 @@
 <h2 id="crucible-requires-pipewire">Crucible requires PipeWire<a class="headerlink" href="#crucible-requires-pipewire" title="Permanent link">&para;</a></h2>
 <p><code>forge</code> and <code>forge-gui</code> use ALSA or PipeWire (<a href="../../forge/">Forge</a>). <a href="../../crucible/">Crucible</a> must have PipeWire to capture the sound of each application, and its build refuses an ALSA configuration.</p>
 <p>As a result, Crucible cannot use the <code>iec958</code> device names of ALSA. Its passthrough depends on the <code>iec958.codecs</code> property, which the session manager sets. See <a href="../../crucible/design/promotion/#alsa-or-pipewire">the plan</a>.</p>
+<h3 id="what-a-tap-follows">What a tap follows<a class="headerlink" href="#what-a-tap-follows" title="Permanent link">&para;</a></h3>
+<p>A tap takes each output stream of the process, and also the streams that the process opens later. The tap makes its own links. It does not ask the session manager for a target. If the target of a capture stream goes away, WirePlumber connects the stream to the default source, which is usually a microphone. While the application has no stream, the tap gives silence.</p>
+<p>The test used PipeWire 1.0.5 and WirePlumber 0.4.17 with software devices. There is no recorded test on a desktop with a sound card.</p>
 <h2 id="reading-a-sinks-own-edideld">Reading a sink's own EDID/ELD<a class="headerlink" href="#reading-a-sinks-own-edideld" title="Permanent link">&para;</a></h2>
 <p>If you give <code>forge play</code> a <code>device_index</code>, it reads which formats the sink accepts before it selects a format (<a href="../../forge/cli/commands/#following-the-sink">Following the sink</a>). <code>iclforge::audio::read_sink_capabilities()</code> does this:</p>
 <ul>

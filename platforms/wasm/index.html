@@ -1126,6 +1126,8 @@
       
         
       
+        
+      
     
     
     
@@ -1662,6 +1664,34 @@
     
   
     Object signing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../library/api-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
   
 
     
@@ -4219,6 +4249,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4523,6 +4557,62 @@
     
   
     Encode demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../wasm-ac4-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AC-4 demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../wasm-truehd-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TrueHD demo
   
 
     
@@ -4956,6 +5046,8 @@
       
         
       
+        
+      
     
     
     
@@ -5128,6 +5220,34 @@
     
   
     Releasing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../versions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Versions of this documentation
   
 
     
@@ -5473,7 +5593,7 @@
 
 
 <h1 id="webassembly-browser-demos-and-package">WebAssembly (browser demos and package)<a class="headerlink" href="#webassembly-browser-demos-and-package" title="Permanent link">&para;</a></h1>
-<p>ICL Forge compiles to WebAssembly (WASM) and runs in a browser. There are five parts:</p>
+<p>ICL Forge compiles to WebAssembly (WASM) and runs in a browser. There are six parts:</p>
 <table>
 <thead>
 <tr>
@@ -5504,9 +5624,14 @@
 <td><code>iclforge-wasm-decoder</code>: a frame API, a real-time AudioWorklet pipeline and an hls.js/MSE bridge. It is <strong>not published</strong> (<a href="#publishing">Publishing</a>)</td>
 </tr>
 <tr>
-<td>AC-4 and TrueHD modules</td>
-<td><code>ac4_bindings.cpp</code>, <code>truehd_bindings.cpp</code></td>
-<td>Two modules with no demo page. The package exports them as <code>./ac4</code> and <code>./truehd</code> (<a href="#ac-4-module">AC-4 module</a>, <a href="#truehd-module">TrueHD module</a>)</td>
+<td>AC-4 demo</td>
+<td><code>apps/demos/wasm/ac4/</code></td>
+<td>A static page that encodes a <code>.wav</code> file or an example as AC-4, and plays the presentation that you select. <a href="../../wasm-ac4-demo/">Live AC-4 demo</a></td>
+</tr>
+<tr>
+<td>TrueHD demo</td>
+<td><code>apps/demos/wasm/truehd/</code></td>
+<td>A static page that encodes a <code>.wav</code> file as TrueHD and compares each sample. It also plays TrueHD and MLP. <a href="../../wasm-truehd-demo/">Live TrueHD demo</a></td>
 </tr>
 </tbody>
 </table>
@@ -5530,16 +5655,24 @@
 <td><a href="../../wasm-encode-demo/">Published</a></td>
 </tr>
 <tr>
+<td>AC-4 demo</td>
+<td><a href="../../wasm-ac4-demo/">Published</a></td>
+</tr>
+<tr>
+<td>TrueHD demo</td>
+<td><a href="../../wasm-truehd-demo/">Published</a></td>
+</tr>
+<tr>
 <td><code>iclforge-wasm-decoder</code> npm package</td>
-<td><strong>Not in npm.</strong> Build it from <code>bindings/js/</code></td>
+<td><strong>Not in npm.</strong> It is ready to publish, and contains the compiled modules. Build it from <code>bindings/js/</code></td>
 </tr>
 <tr>
 <td>AC-4 module</td>
-<td>Decodes and encodes AC-4, with objects. CI builds it. The Node tests use a test double for the module, so no test runs the compiled module</td>
+<td>Decodes and encodes AC-4, with objects, substreams and presentations. CI runs the compiled module in Node and in Chromium</td>
 </tr>
 <tr>
 <td>TrueHD module</td>
-<td>Decodes, probes and scans TrueHD and MLP. It has no encoder. CI runs the compiled module in Node, and compares the output with FFmpeg</td>
+<td>Decodes, probes and scans TrueHD and MLP, and encodes TrueHD. CI runs the compiled module in Node and in Chromium, and compares the decoded samples with FFmpeg</td>
 </tr>
 <tr>
 <td>Correctness</td>
@@ -5580,11 +5713,11 @@
 </tr>
 <tr>
 <td>AC-4 WebAssembly module</td>
-<td><strong>Source</strong><br>built and tested in CI<br>decode and encode, objects included; no demo page</td>
+<td><strong>Live</strong><br>built and tested in CI<br>decode and encode, objects and presentations included, with a demo page</td>
 </tr>
 <tr>
 <td>TrueHD WebAssembly module</td>
-<td><strong>Source</strong><br>built and tested in CI<br>decode, probe and scan; no demo page</td>
+<td><strong>Live</strong><br>built and tested in CI<br>decode, probe, scan and encode, with a demo page</td>
 </tr>
 <tr>
 <td>Forge, Crucible and Hearth apps</td>
@@ -5717,29 +5850,38 @@
 <p>The page reads the tune on its main thread, in parts of two seconds.</p>
 <h2 id="ac-4-module">AC-4 module<a class="headerlink" href="#ac-4-module" title="Permanent link">&para;</a></h2>
 <p><code>apps/demos/wasm/ac4_bindings.cpp</code> makes the module <code>iclforge_wasm_ac4</code> (<code>iclforge_ac4.js</code> and <code>.wasm</code>, <code>createIclForgeAc4Module</code>). It contains <code>iclforge::ac4::Decoder</code> and <code>iclforge::ac4::Encoder</code> in one module, because the two share most of their code.</p>
-<p><strong>Encoder.</strong> It writes mono, stereo, 5.0, 5.1, 5.0.4 and 5.1.4 channels, and one object substream (A-JOC or direct-coded objects).</p>
+<p><strong>Encoder.</strong> It has all the configuration of the C++ encoder (<a href="../../library/ac4/#encoding-a-stream">Encoding a stream</a>): the channels, the metadata, the substreams, the presentations and one object substream.</p>
 <ul>
-<li>The constructor of <code>Ac4Encoder</code> takes one JS object with the options, and an <code>objects</code> group for the object substream. If a field is missing, the C++ default applies.</li>
+<li>The constructor of <code>Ac4Encoder</code> takes one JS object with the options. The names are those of the C++ fields in camel case. If a field is missing, the C++ default applies.</li>
 <li>If the configuration is not permitted, there is no encoder, and <code>constructionError</code> gives the rule. The limits are 1 to 64 objects, a maximum of one LFE object, <code>frameRateIndex</code> 13, and 1 to 11 signals in an A-JOC downmix.</li>
 <li><code>encode()</code> takes the PCM and the changes to the object metadata (<code>{object, sample, rampSamples, properties}</code>).</li>
+<li><code>encodeDialogue()</code> takes the PCM and the dialogue in it, if the dialogue enhancement uses a separate signal.</li>
 </ul>
 <p><strong>Decoder.</strong> It gives the properties of each object, with the updates in the frame. The order is the LFE first, then the bed objects, and then the dynamic objects.</p>
-<p><strong>The JS wrapper</strong> is <code>bindings/js/src/ac4.ts</code>, with the classes <code>Ac4Decoder</code> and <code>Ac4Encoder</code>. The package exports it as <code>./ac4</code> (<code>import { Ac4Encoder } from "iclforge-wasm-decoder/ac4"</code>). It does not use a Worker.</p>
-<p><strong>Build and tests.</strong> <code>ICLFORGE_BUILD_AC4</code> controls the module, and is on by default. The <code>build-wasm</code> job builds it into <code>bin/wasm_ac4_demo/</code>. <code>bindings/js/tests/ac4.test.js</code> tests the wrapper in Node with a test double for the module. The tests of the C API, Rust and Python check the codec itself. <strong>No test runs the compiled AC-4 module.</strong></p>
+<p><strong>Files.</strong> <code>syncFrame()</code> puts a raw frame into a sync frame, and <code>scanSyncFrames()</code> finds the frames of an <code>.ac4</code> file.</p>
+<p><strong>The JS wrapper</strong> is <code>bindings/js/src/ac4.ts</code>, with the classes <code>Ac4Decoder</code> and <code>Ac4Encoder</code>. The package exports it as <code>./ac4</code> (<code>import { Ac4Encoder } from "iclforge-wasm-decoder/ac4"</code>). It does not use a Worker. The module also runs in Node.</p>
+<p><strong>Build and tests.</strong> <code>ICLFORGE_BUILD_AC4</code> controls the module, and is on by default. The <code>build-wasm</code> job builds it into <code>bin/wasm_ac4_demo/</code>. There are three tests:</p>
+<ul>
+<li><code>bindings/js/tests/ac4.test.js</code> tests the wrapper in Node with a test double for the module.</li>
+<li><code>bindings/js/tests/ac4-wasm.test.js</code> runs the compiled module, if <code>ICLFORGE_AC4_WASM</code> gives its path. It encodes the metadata, the substreams, the presentations and a separate dialogue signal, and decodes the result.</li>
+<li><code>apps/demos/wasm/tests/ac4.spec.js</code> uses the demo page in Chromium.</li>
+</ul>
 <h2 id="truehd-module">TrueHD module<a class="headerlink" href="#truehd-module" title="Permanent link">&para;</a></h2>
-<p><code>apps/demos/wasm/truehd_bindings.cpp</code> makes the module <code>iclforge_wasm_truehd</code> (<code>iclforge_truehd.js</code> and <code>.wasm</code>, <code>createIclForgeTruehdModule</code>). It contains the decode functions of <code>iclforge::truehd</code>:</p>
+<p><code>apps/demos/wasm/truehd_bindings.cpp</code> makes the module <code>iclforge_wasm_truehd</code> (<code>iclforge_truehd.js</code> and <code>.wasm</code>, <code>createIclForgeTruehdModule</code>). It contains these functions of <code>iclforge::truehd</code>:</p>
 <ul>
 <li><code>probe_stream</code></li>
 <li><code>ElementaryReader</code>, which divides a stream into access units</li>
 <li><code>scan_stream</code>, which gives the length of a stream and the points where a decoder can start</li>
-<li><code>Decoder</code>.</li>
+<li><code>Decoder</code></li>
+<li><code>Encoder</code>, with the same options as the <a href="../../library/c-api/#truehd-encoding">C API</a>.</li>
 </ul>
-<p>It does not contain the encoder, the Atmos layer or the metadata functions. It is a separate module, so a page that plays AC-3 does not load it. The Python and Rust bindings have the same decode functions.</p>
-<p>The module also runs in Node (<code>-sENVIRONMENT=web,node</code>), so that a test can run it. If a call fails, it returns <code>{ error, message, detail }</code>, and <code>bindings/js/src/truehd.ts</code> changes that into a <code>TruehdError</code> with the <code>ErrorKind</code> of the library. All results are copies, so a decoded unit stays valid after the next call.</p>
-<p>The package exports the wrapper as <code>./truehd</code>. <code>ICLFORGE_BUILD_TRUEHD</code> controls the module, and is on by default. The <code>build-wasm</code> job builds it into <code>bin/wasm_truehd_demo/</code>. There are two tests:</p>
+<p>It does not contain the Atmos layer or the metadata functions. It is a separate module, so a page that plays AC-3 does not load it. The Python and Rust bindings have the same functions.</p>
+<p>The module also runs in Node (<code>-sENVIRONMENT=web,node</code>), so that a test can run it. If a call fails, it returns <code>{ error, message, detail }</code>, and <code>bindings/js/src/truehd.ts</code> changes that into a <code>TruehdError</code> or a <code>TruehdEncodeError</code> with the error type of the library. All results are copies, so a decoded unit stays valid after the next call.</p>
+<p>The package exports the wrapper as <code>./truehd</code>. <code>ICLFORGE_BUILD_TRUEHD</code> controls the module, and is on by default. The <code>build-wasm</code> job builds it into <code>bin/wasm_truehd_demo/</code>. There are three tests:</p>
 <ul>
 <li><code>bindings/js/tests/truehd.test.js</code> tests the wrapper with a test double.</li>
-<li><code>bindings/js/tests/truehd-wasm.test.js</code> runs the compiled module, if <code>ICLFORGE_TRUEHD_WASM</code> gives its path. Each file in <code>testdata/truehd</code> must decode to the SHA-256 of the strict FFmpeg decode. The test also checks the probe, the scan, a start in the middle of a stream, and a damaged unit.</li>
+<li><code>bindings/js/tests/truehd-wasm.test.js</code> runs the compiled module, if <code>ICLFORGE_TRUEHD_WASM</code> gives its path. Each file in <code>testdata/truehd</code> must decode to the SHA-256 of the strict FFmpeg decode. The test also checks the probe, the scan, a start in the middle of a stream, and a damaged unit. It encodes the fixtures again, and the decoded samples must be equal to the source.</li>
+<li><code>apps/demos/wasm/tests/truehd.spec.js</code> uses the demo page in Chromium.</li>
 </ul>
 <h2 id="build-and-run">Build and run<a class="headerlink" href="#build-and-run" title="Permanent link">&para;</a></h2>
 <p>There are two builds. Emscripten makes the modules, and npm makes the JS and TS files that the pages import.</p>
@@ -5751,16 +5893,18 @@
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>cmake<span class="w"> </span>--build<span class="w"> </span>build/config-wasm-emscripten
 </code></pre></div>
 <ol>
-<li>Build <code>bindings/js/</code>, and copy it to the output of the first build. The <code>build-wasm</code> job in <code>.github/workflows/_build.yml</code> does the same:</li>
+<li>Build <code>bindings/js/</code>, and copy it to the demos that use it. The <code>build-wasm</code> job in <code>.github/workflows/_build.yml</code> does the same:</li>
 </ol>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nb">cd</span><span class="w"> </span>bindings/js<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>npm<span class="w"> </span>ci<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>npm<span class="w"> </span>run<span class="w"> </span>build<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>../..
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>mkdir<span class="w"> </span>-p<span class="w"> </span>build/config-wasm-emscripten/bin/wasm_decode_demo/package
-<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>cp<span class="w"> </span>-r<span class="w"> </span>bindings/js/dist/.<span class="w"> </span>build/config-wasm-emscripten/bin/wasm_decode_demo/package/
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="k">for</span><span class="w"> </span>demo<span class="w"> </span><span class="k">in</span><span class="w"> </span>decode<span class="w"> </span>ac4<span class="w"> </span>truehd<span class="p">;</span><span class="w"> </span><span class="k">do</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">  </span>mkdir<span class="w"> </span>-p<span class="w"> </span>build/config-wasm-emscripten/bin/wasm_<span class="si">${</span><span class="nv">demo</span><span class="si">}</span>_demo/package
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">  </span>cp<span class="w"> </span>-r<span class="w"> </span>bindings/js/dist/.<span class="w"> </span>build/config-wasm-emscripten/bin/wasm_<span class="si">${</span><span class="nv">demo</span><span class="si">}</span>_demo/package/
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="k">done</span>
 </code></pre></div>
 <ol>
 <li>Start a web server:</li>
 </ol>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nb">cd</span><span class="w"> </span>build/config-wasm-emscripten/bin/wasm_decode_demo<span class="w">   </span><span class="c1"># or .../wasm_encode_demo</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nb">cd</span><span class="w"> </span>build/config-wasm-emscripten/bin/wasm_decode_demo<span class="w">   </span><span class="c1"># or .../wasm_encode_demo, wasm_ac4_demo, wasm_truehd_demo</span>
 <a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>python3<span class="w"> </span>-m<span class="w"> </span>http.server<span class="w"> </span><span class="m">8000</span><span class="w">   </span><span class="c1"># fetch()/WASM streaming need http(s), not file://</span>
 </code></pre></div>
 <ol>
@@ -5809,7 +5953,7 @@
 </tr>
 </tbody>
 </table>
-<p>The package contains no <code>.wasm</code> file. Each API takes the <code>createIclForgeModule</code> function, or a URL to it, so the user decides where to host the module.</p>
+<p>The package also contains the compiled decode, AC-4 and TrueHD modules, in <code>wasm/</code>, with the licences of the parts in them. <code>npm run embed-wasm</code> copies them from a build. The repository does not contain them. Each API takes the factory function of a module, or a URL to it, so the user decides where to host the module.</p>
 <p><strong>The decode page</strong> (<code>index.html</code>, <code>demo.js</code>) uses the package, and has no decode code of its own. Its room view shows each JOC output, as <code>iclforge::objects::oba::describe_objects()</code> describes it. A dynamic object has its own position, size and gain. A bed channel has the position of its speaker, and its label is on the button that plays it alone.</p>
 <p><strong>The encode page</strong> (<code>encode/index.html</code>, <code>encode/app.js</code>) works in this sequence:</p>
 <ol>
@@ -5819,14 +5963,16 @@
 <li>It encodes the programme with that <code>dialnorm</code>.</li>
 </ol>
 <p>For the microphone, the page first measures about 1.5 s of sound to get the <code>dialnorm</code>. It then encodes that sound also, so nothing is lost.</p>
+<p><strong>The AC-4 and TrueHD pages</strong> (<code>ac4/</code>, <code>truehd/</code>) use the package, as the decode page does. They share <code>common/page.css</code> and <code>common/page.js</code>, which have the file selection, the playback and the WAV files.</p>
 <p><strong>The Atmos page</strong> (<code>apps/demos/wasm/atmos/</code>) is in a directory of the encode demo, and uses the same modules. It sends one set of object positions to <code>AtmosBedEncoder</code> for each frame of 1,536 samples, in real time.</p>
-<p><strong>Committed copies.</strong> <code>docs/assets/wasm-decode-demo/</code> and <code>docs/assets/wasm-encode-demo/</code> contain committed copies of the modules and the package. Only the docs deployment builds them again, so a local <code>mkdocs serve</code> can show older modules. When you refresh one of the copies, refresh all of them at the same time.</p>
+<p><strong>Committed copies.</strong> <code>docs/assets/wasm-decode-demo/</code> and <code>docs/assets/wasm-encode-demo/</code> contain committed copies of the modules and the package. Only the docs deployment builds them again, so a local <code>mkdocs serve</code> can show older modules. When you refresh one of the copies, refresh all of them at the same time. The AC-4 and TrueHD demos have no committed copy.</p>
 <h2 id="toolchain">Toolchain<a class="headerlink" href="#toolchain" title="Permanent link">&para;</a></h2>
 <p>This preset does not use vcpkg. The three third-party libraries are {fmt}, nlohmann/json and fast_float. They are header-only, and CMake gets their source with <code>FetchContent</code> (<code>cmake/Fmt.cmake</code>, <code>cmake/NlohmannJson.cmake</code>, <code>cmake/FastFloat.cmake</code>). The toolchain file <code>cmake/toolchains/wasm.emscripten.toolchain.cmake</code> uses the <code>Emscripten.cmake</code> file of the SDK.</p>
 <p>The tests used <strong>Emscripten 6.0.6</strong>. The toolchain file does not pin a version, and uses the SDK in <code>$EMSDK</code>. CI uses the default version of the <code>setup-emscripten</code> action from icl-common-infra.</p>
 <h2 id="publishing">Publishing<a class="headerlink" href="#publishing" title="Permanent link">&para;</a></h2>
 <p><code>iclforge-wasm-decoder</code> is <strong>not in npm</strong>. CI builds and tests the package, runs <code>npm pack</code>, and uploads the result as an Actions artefact. It does this each night, and after a merge to <code>main</code> that changes <code>bindings/js/</code>.</p>
-<p>To use the package now, build it from source: <code>cd bindings/js &amp;&amp; npm ci &amp;&amp; npm run build</code>. Then use the <code>bindings/js/dist/</code> directory. You also need the decoder module from <code>apps/demos/wasm/</code> (<a href="#build-and-run">Build and run</a>). If you only want to see the decoder, use the <a href="../../wasm-demo/">live decode demo</a>.</p>
+<p>The package is ready to publish. <code>npm run check-package</code> packs it, installs it in an empty project and runs its modules there. CI does this in the <code>build-wasm</code> job, and <code>npm publish</code> does it first.</p>
+<p>To use the package now, build it from source (<a href="https://github.com/iainchesworthlabs/iclforge/blob/main/bindings/js/README.md#install">Install</a>). If you only want to see the decoder, use the <a href="../../wasm-demo/">live decode demo</a>.</p>
 <p>These two items must be complete before a release can publish the package:</p>
 <ol>
 <li>A person must set up the trusted publisher on npmjs.com (<a href="../../releasing/#publishing-to-npm">Publishing to npm</a>).</li>
@@ -5835,14 +5981,14 @@
 <p>The package gets its version from the release tag, the same as the <code>iclforge</code> package on PyPI. <code>package.json</code> has the placeholder <code>0.0.0-dev</code>, and <code>npm.yml</code> replaces it.</p>
 <h2 id="release-ci">Release / CI<a class="headerlink" href="#release-ci" title="Permanent link">&para;</a></h2>
 <p><strong>The <code>build-wasm</code> job</strong> (<code>.github/workflows/_build.yml</code>) runs each night, and after a merge that changes <code>apps/demos/wasm/</code> or <code>bindings/js/</code>. First it builds and tests <code>bindings/js/</code>. Then it builds the modules and runs the browser tests.</p>
-<p><strong>The published demos come from current source.</strong> The <code>deploy</code> job of <code>.github/workflows/docs.yml</code> runs on a push to <code>main</code>. It builds <code>apps/demos/wasm/</code>, and replaces the two directories in <code>docs/assets/</code> before it publishes the site. The two jobs use the same Emscripten version.</p>
-<p><strong>The committed copies</strong> let you build the site without Emscripten. The <code>build</code> job of <code>docs.yml</code> runs for each pull request that changes the docs or the WASM source. It compares the page files with their originals in <code>apps/demos/wasm/</code>:</p>
+<p><strong>The published demos come from current source.</strong> The <code>deploy</code> job of <code>.github/workflows/docs.yml</code> runs on a push to <code>main</code>. It builds <code>apps/demos/wasm/</code>, and puts the four demos in <code>docs/assets/</code> before it publishes the site. The two jobs use the same Emscripten version.</p>
+<p><strong>The committed copies</strong> of the decode and encode demos let you build the site without Emscripten. The <code>build</code> job of <code>docs.yml</code> runs for each pull request that changes the docs or the WASM source. It compares the page files with their originals in <code>apps/demos/wasm/</code>:</p>
 <ul>
 <li><code>index.html</code>, <code>demo.js</code>, the favicon files and <code>assets/demo.ec3</code> of the decode demo</li>
 <li><code>encode/index.html</code>, <code>encode/app.js</code> and the favicon files of the encode demo</li>
 <li><code>index.html</code> and <code>app.js</code> of the Atmos page.</li>
 </ul>
-<p>It does not compare the <code>.js</code> and <code>.wasm</code> files that Emscripten makes. There is no committed copy of the AC-4 module.</p>
+<p>It does not compare the <code>.js</code> and <code>.wasm</code> files that Emscripten makes. There is no committed copy of the AC-4 and TrueHD demos.</p>
 <p><code>docs.yml</code> also starts on a change of <code>apps/demos/wasm/**</code>, <code>CMakeLists.txt</code>, <code>CMakePresets.json</code>, the WASM toolchain file or <code>docs.yml</code>.</p>
 <h2 id="what-has-and-has-not-been-verified">What has and has not been verified<a class="headerlink" href="#what-has-and-has-not-been-verified" title="Permanent link">&para;</a></h2>
 <p><strong>Automatic tests in CI.</strong> <code>apps/demos/wasm/tests/</code> has browser tests for headless Chromium (Playwright). <code>build-wasm</code> runs them:</p>
@@ -5861,6 +6007,14 @@
 <tr>
 <td><code>encode.spec.js</code></td>
 <td>The encode of a 997 Hz tone. The true peak and each loudness result agree with the known signal, and the decode module reads the stream</td>
+</tr>
+<tr>
+<td><code>ac4.spec.js</code></td>
+<td>The encode of the example and of a 5.1 file. Each presentation has the tones of its own parts, and no others</td>
+</tr>
+<tr>
+<td><code>truehd.spec.js</code></td>
+<td>The encode of the example and of a file, with the same samples after the decode. The committed TrueHD and MLP streams, and a damaged one</td>
 </tr>
 <tr>
 <td><code>microphone.spec.js</code></td>

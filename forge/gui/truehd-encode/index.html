@@ -1126,6 +1126,8 @@
       
         
       
+        
+      
     
     
     
@@ -1662,6 +1664,34 @@
     
   
     Object signing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../library/api-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
   
 
     
@@ -4235,6 +4265,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4351,6 +4385,62 @@
     
   
     Encode demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../wasm-ac4-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AC-4 demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../wasm-truehd-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TrueHD demo
   
 
     
@@ -4781,6 +4871,8 @@
       
         
       
+        
+      
     
     
     
@@ -4953,6 +5045,34 @@
     
   
     Releasing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../versions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Versions of this documentation
   
 
     
@@ -5159,15 +5279,15 @@ bottom.</p>
 source in the workbench.</p>
 <ol>
 <li>Click <strong>Choose WAV…</strong> and select the source.</li>
-<li>Change the <strong>Save as…</strong> name if necessary. The extension selects the file type: <code>.thd</code>, <code>.mkv</code>, <code>.mp4</code>, or <code>.m2ts</code> and <code>.ts</code>.</li>
+<li>Change the <strong>Save as…</strong> name if necessary. The extension selects the file type: <code>.thd</code>, <code>.mkv</code>, <code>.mp4</code>, <code>.ts</code> or <code>.m2ts</code> (Blu-ray packets).</li>
 <li>Set the options that you want.</li>
 <li>Click <strong>Encode</strong>.</li>
 </ol>
 <p>A progress bar and a <strong>Stop</strong> button appear. If you stop the run, Forge writes no file. When the run is complete, the line below
 the buttons shows the channels, the rate, the length, the access units and the restart intervals. It also compares the size with
 the 24-bit PCM.</p>
-<p><strong>The channels.</strong> The channel mask of the WAV file gives the speakers. If the file has no mask, Forge uses the order that
-<code>forge decode</code> writes (L R C LFE Ls Rs). If the speakers are not a TrueHD channel assignment, Forge refuses the file and tells you
+<p><strong>The channels.</strong> The channel mask of the WAV file gives the speakers. If the file has no mask, Forge uses the order
+L R C LFE Ls Rs Lrs Rrs. If the speakers are not a TrueHD channel assignment, Forge refuses the file and tells you
 why.</p>
 <p><strong>The options:</strong></p>
 <table>

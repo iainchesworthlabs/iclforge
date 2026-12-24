@@ -1124,6 +1124,8 @@
       
         
       
+        
+      
     
     
     
@@ -1660,6 +1662,34 @@
     
   
     Object signing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../library/api-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
   
 
     
@@ -4210,6 +4240,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4326,6 +4360,62 @@
     
   
     Encode demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wasm-ac4-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AC-4 demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wasm-truehd-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TrueHD demo
   
 
     
@@ -4758,6 +4848,8 @@
       
         
       
+        
+      
     
     
     
@@ -4933,6 +5025,34 @@
     
   
     Releasing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../versions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Versions of this documentation
   
 
     
@@ -5559,7 +5679,7 @@
 <tbody>
 <tr>
 <td>Desktop player</td>
-<td>The queue, gapless playback, passthrough, the seven pages, and the packages for Windows, macOS and Linux. The <code>.dmg</code> of a macOS release does not contain Hearth.</td>
+<td>The queue, gapless playback, passthrough, the seven pages, and the packages for Windows, macOS and Linux. On macOS, Hearth has its own zip from the next release.</td>
 <td>See the list below.</td>
 <td><a href="https://github.com/iainchesworthlabs/iclforge/blob/main/docs/hearth/index.md">Hearth</a>, <a href="https://github.com/iainchesworthlabs/iclforge/blob/main/docs/hearth/desktop-player.md">user guide</a></td>
 </tr>
@@ -5592,12 +5712,7 @@
 <p>These parts of the desktop player are not complete:</p>
 <ul>
 <li>A recorded run of the passthrough from the window to a real receiver. CI uses a test link, and <code>forge play</code> uses the same code with real receivers.</li>
-<li>Playback to the last network group before the network finds it. Hearth refuses the item until the group is ready.</li>
 <li>The pictures of a paired sink and of a group on the Network page.</li>
-<li>The other tracks of a container.</li>
-<li>A function to remove an item from the queue.</li>
-<li>The AC-4 objects on the Play page, and a Pro Logic II control on the Decoder page.</li>
-<li>The removal of the decoder delay at the start of an AC-4 item. There is a gap of about 27 ms between two items.</li>
 <li>A review of the six machine translations by native speakers.</li>
 </ul>
 <p>These parts of karaoke are not complete:</p>
@@ -5605,9 +5720,7 @@
 <li>Karaoke in AC-4. The specification has no karaoke mode.</li>
 <li>The decode of a karaoke stream on Android (phase 4). Hearth for Android sends the stream to the receiver.</li>
 <li>A recorded run on a Mac of the function that follows the media of a different application. Developers report that Apple blocks this function from macOS 15.4.</li>
-<li>Lyrics in an MP4 or Matroska file.</li>
 <li>A microphone on a board (M8 to M10 of the microphone plan), which waits for decision D3.</li>
-<li>A function that saves a performance as a karaoke stream in one step.</li>
 </ul>
 <p><strong>These are the levels of the sink hardware</strong>, for one PCB with a pair of ES9080 DACs:</p>
 <table>
@@ -5678,14 +5791,6 @@
 <td>AC-4 objects in a live session. Dialogue stems, EMDF payloads, and the gains of a presentation.</td>
 </tr>
 <tr>
-<td>Hearth</td>
-<td>Pro Logic II on the Decoder page, and the gap of about 27 ms between two AC-4 items</td>
-</tr>
-<tr>
-<td>Bindings</td>
-<td>The substreams, presentations, loudness, DRC, downmix and dialogue groups of the encoder. The WebAssembly module has no demonstration page.</td>
-</tr>
-<tr>
 <td>ESP32-P4</td>
 <td>5.1.4 with A-SPX in real time. It uses 0.94 to 1.15 of the time of a frame.</td>
 </tr>
@@ -5707,9 +5812,10 @@
 <h3 id="library-api-freeze-v100-was-ap1-l">Library — API freeze → v1.0.0 (was AP1, L)<a class="headerlink" href="#library-api-freeze-v100-was-ap1-l" title="Permanent link">&para;</a></h3>
 <p>The rules for versions are in <a href="https://github.com/iainchesworthlabs/iclforge/blob/main/docs/library/api-stability.md"><code>docs/library/api-stability.md</code></a>, with the conditions for the release. These steps wait for v1.0.0:</p>
 <ul>
-<li>Change <code>SOVERSION</code> to the major version only.</li>
-<li>Add <code>inline namespace v1</code>.</li>
-<li>Make the ABI gate mandatory (<code>ABI_ENFORCE</code> in <code>_ci-core.yml</code>). It only gives a notice today.</li>
+<li>Run <code>tools/release/freeze_abi.py --apply</code>. It adds <code>inline namespace v1</code> and makes the ABI gate mandatory. <code>SOVERSION</code> follows the major version automatically.</li>
+<li>Make the lists of exported symbols again, because six of them are not up to date.</li>
+<li>Change the package name <code>libiclforge0</code> to <code>libiclforge1</code>.</li>
+<li>Publish the npm package for the first time, after the release.</li>
 </ul>
 <h3 id="library-truehd-module-was-im5-partial">Library — TrueHD module (was IM5, Partial)<a class="headerlink" href="#library-truehd-module-was-im5-partial" title="Permanent link">&para;</a></h3>
 <p><code>libs/truehd</code> decodes and encodes TrueHD and MLP. We compare it with FFmpeg and with Dolby's tools. We wrote it from the TrueHD (MLP) Reference Specification, which the owner has and the repository does not. <a href="https://github.com/iainchesworthlabs/iclforge/blob/main/libs/truehd/ERRATA.md"><code>libs/truehd/ERRATA.md</code></a> has the places where the specification and the streams do not agree. <a href="https://github.com/iainchesworthlabs/iclforge/blob/main/docs/library/truehd.md">TrueHD and MLP in the library</a> describes the functions.</p>
@@ -5736,7 +5842,7 @@
 </tr>
 <tr>
 <td>Containers</td>
-<td>An M2TS writer, and the combination of TrueHD with an AC-3 core on a disc (<a href="https://github.com/iainchesworthlabs/iclforge/blob/main/libs/containers/ERRATA.md"><code>libs/containers/ERRATA.md</code></a>). There is no external oracle for the MAT reader.</td>
+<td>A test of an <code>.m2ts</code> file with a disc player, and the PES headers of a disc's AC-3 core (<a href="https://github.com/iainchesworthlabs/iclforge/blob/main/libs/containers/ERRATA.md"><code>libs/containers/ERRATA.md</code></a>). There is no external oracle for the MAT reader.</td>
 </tr>
 <tr>
 <td>Forge</td>
@@ -5756,7 +5862,7 @@
 </tr>
 <tr>
 <td>Bindings</td>
-<td>The encoder, the Atmos layer and the edits of metadata</td>
+<td>The Atmos layer and the edits of metadata</td>
 </tr>
 <tr>
 <td>Comparison with Dolby Encoding Engine</td>
@@ -5790,7 +5896,11 @@
 </tr>
 <tr>
 <td>Linux, PipeWire</td>
-<td><strong>Confirmed</strong> on a Raspberry Pi, also with the live path of Crucible</td>
+<td><strong>Confirmed</strong> on a Raspberry Pi, also with the live path of Crucible. The capture that follows the streams of an application operated only with PipeWire 1.0.5 and software devices</td>
+</tr>
+<tr>
+<td>Linux, ALSA device events</td>
+<td><strong>Not confirmed</strong> with a real sound card. The tests use a copy of <code>/dev/snd</code></td>
 </tr>
 <tr>
 <td>Windows, WASAPI exclusive mode</td>
@@ -5838,10 +5948,6 @@
 <td>See the list below.</td>
 </tr>
 <tr>
-<td><strong>E-AC-3 with more than one programme</strong></td>
-<td>The live mix of an associated service in Hearth. <code>forge monitor associated=</code> has it. See <a href="https://github.com/iainchesworthlabs/iclforge/blob/main/docs/library/capabilities.md">capabilities</a>.</td>
-</tr>
-<tr>
 <td><strong>The same output from each compiler</strong> (was VX12)</td>
 <td>The expected hashes of the float32 encoder, which do not agree with a new GCC build. A fixed-point version of the transient detector is optional.</td>
 </tr>
@@ -5876,11 +5982,6 @@
 </thead>
 <tbody>
 <tr>
-<td>API reference from the source code, and a documentation version for each release</td>
-<td>Doxygen in MkDocs, with <code>latest</code> and <code>dev</code></td>
-<td>AP8</td>
-</tr>
-<tr>
 <td>A GStreamer element, or an external encoder for FFmpeg, for more than 5.1 and for JOC</td>
 <td>It would use the C API, and be in a different repository.</td>
 <td>AP10</td>
@@ -5912,7 +6013,7 @@
 </tr>
 <tr>
 <td>A vcpkg git registry</td>
-<td>For <code>vcpkg install iclforge</code></td>
+<td><code>tools/release/update_vcpkg_registry.py</code> makes its content. The repository remains.</td>
 <td>DR3</td>
 </tr>
 <tr>

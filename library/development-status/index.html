@@ -1404,6 +1404,8 @@
       
         
       
+        
+      
     
     
     
@@ -1943,6 +1945,34 @@
     
   
     Object signing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
   
 
     
@@ -4496,6 +4526,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4612,6 +4646,62 @@
     
   
     Encode demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../wasm-ac4-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AC-4 demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../wasm-truehd-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TrueHD demo
   
 
     
@@ -5042,6 +5132,8 @@
       
         
       
+        
+      
     
     
     
@@ -5214,6 +5306,34 @@
     
   
     Releasing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../versions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Versions of this documentation
   
 
     
@@ -6104,7 +6224,7 @@
 <td>🟢</td>
 <td>Medium</td>
 <td>Important</td>
-<td><code>AssociatedServiceMixer</code>, <code>forge decode associated=</code> and <code>forge monitor associated=</code> (§E3.10), with the gains, the scales and the pan of Tables E3.15 to E3.17. Not used, because Annex E gives no method: <code>premixcmp*</code>, speech enhancement and <code>blkmixcfginfo</code>. There is no external reference. <code>play</code> sends a coded programme and mixes nothing. Hearth does not mix</td>
+<td><code>AssociatedServiceMixer</code>, <code>forge decode associated=</code> and <code>forge monitor associated=</code> (§E3.10), with the gains, the scales and the pan of Tables E3.15 to E3.17. Not used, because Annex E gives no method: <code>premixcmp*</code>, speech enhancement and <code>blkmixcfginfo</code>. There is no external reference. <code>play</code> sends a coded programme and mixes nothing. Hearth mixes the service that you select on its Decoder page</td>
 </tr>
 <tr>
 <td></td>
@@ -7049,7 +7169,7 @@
 <td>🟡</td>
 <td>Medium</td>
 <td>Important</td>
-<td>Probe, scan and decode. The encoder, the Atmos data and the metadata edits are not available</td>
+<td>Probe, scan, decode and encode. The Atmos data and the metadata edits are not available</td>
 </tr>
 <tr>
 <td><strong>Carriage</strong></td>
@@ -7073,7 +7193,7 @@
 <td>🟢</td>
 <td>Medium</td>
 <td>Important</td>
-<td>Written with the <code>HDMV</code> registration. Read with or without it, in packets of 188 and 192 bytes. DVB and ATSC are refused</td>
+<td>Written with the <code>HDMV</code> registration, as a transport stream or an <code>.m2ts</code> file. An <code>.m2ts</code> file can have an AC-3 core, and FFmpeg reads the two streams bit for bit. No disc player read a file. Read with or without it, in packets of 188 and 192 bytes. DVB and ATSC are refused</td>
 </tr>
 <tr>
 <td></td>
@@ -7086,10 +7206,10 @@
 <tr>
 <td></td>
 <td>Fragmented MP4 / CMAF, HLS, DASH</td>
-<td>🔴</td>
+<td>🔴🔵</td>
 <td>Low</td>
 <td>Optional</td>
-<td>The library can make fragments, but there is no codec string or manifest data, and <code>forge fmp4</code> refuses</td>
+<td>The library can make fragments, but no published document gives a codec string or manifest data (we looked again on 2026-12-24), and <code>forge fmp4</code> refuses. Accepted until a document does</td>
 </tr>
 <tr>
 <td></td>
@@ -7214,10 +7334,10 @@
 <tr>
 <td></td>
 <td>More than 15 bed channels and objects besides the LFE</td>
-<td>🔴</td>
+<td>🟢</td>
 <td>High</td>
 <td>Important</td>
-<td><code>build_iab</code> returns <code>kTooManyChannels</code>. TS 103 420 §8.3.2.2 has a limit of 16 with the LFE, and nothing joins objects to decrease the number. The ADM bridge has the same limit</td>
+<td><code>reduce_objects</code> (<code>iclforge/objects/reduce.hpp</code>) mixes a maximum of 128 into the 15 that TS 103 420 §8.3.2.2 permits with the LFE. <code>forge atmos-iab</code>, <code>atmos-adm</code> and <code>truehd-atmos</code> use it, also for ADM. We did not compare it with the reduction of a different tool</td>
 </tr>
 <tr>
 <td><strong>Writer</strong></td>
@@ -7565,7 +7685,7 @@
 </tr>
 <tr>
 <td></td>
-<td>MPEG-TS (DVB + ATSC for AC-3/E-AC-3; Blu-ray for TrueHD)</td>
+<td>MPEG-TS (DVB and ATSC for AC-3/E-AC-3; Blu-ray and M2TS for these and TrueHD)</td>
 <td>🟢</td>
 <td>High</td>
 <td>Essential</td>
@@ -7654,10 +7774,10 @@
 <tr>
 <td></td>
 <td>Metadata insert (AC-3)</td>
-<td>🔴🔵</td>
+<td>🟢</td>
 <td>Medium</td>
 <td>Optional</td>
-<td>Use <code>encode</code> or <code>transcode</code> with the field on. Accepted: the bit rate sets the size of an AC-3 frame, and thus there is no space for more bits</td>
+<td>Adds <code>compr</code> and <code>compr2</code> (AC-3 always has the other fields). The bit rate sets the size of a frame, and thus each byte comes from its padding. If a frame has none, the stream is refused, unless <code>insert=next-rate</code> moves each frame up one bit rate. FFmpeg 6.1.1 gives the same samples for the two forms</td>
 </tr>
 <tr>
 <td></td>
@@ -7721,7 +7841,7 @@
 <td>🟢</td>
 <td>Medium</td>
 <td>Important</td>
-<td>Small and stable; also AC-4 with objects, and TrueHD</td>
+<td>Small and stable; also TrueHD, and AC-4 with objects, substreams and presentations</td>
 </tr>
 <tr>
 <td></td>
@@ -7729,7 +7849,7 @@
 <td>🟢</td>
 <td>Medium</td>
 <td>Important</td>
-<td>Also AC-4 with objects. The wheels on PyPI (0.10.0b1 and older) do not have the AC-4 module, and the WASM package is not on npm</td>
+<td>Also TrueHD, and AC-4 with objects, substreams and presentations. The wheels on PyPI (0.10.0b1 and older) do not have the AC-4 module. The npm package contains the compiled modules, but is not published</td>
 </tr>
 <tr>
 <td><strong>Verify</strong></td>

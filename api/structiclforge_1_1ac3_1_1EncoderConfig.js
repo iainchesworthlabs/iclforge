@@ -1,0 +1,27 @@
+var structiclforge_1_1ac3_1_1EncoderConfig =
+[
+    [ "sample_rate", "structiclforge_1_1ac3_1_1EncoderConfig.html#a879c2ea928256be31f06a45bed2fe4cc", null ],
+    [ "bitrate_kbps", "structiclforge_1_1ac3_1_1EncoderConfig.html#aa80f7ca450ae4084bba31d1f134f78a9", null ],
+    [ "dialnorm", "structiclforge_1_1ac3_1_1EncoderConfig.html#a76e347626e72de87b96688e4aaa24ed4", null ],
+    [ "dialnorm2", "structiclforge_1_1ac3_1_1EncoderConfig.html#a3480c34cb4e0f41efcf1f4951dae0f0d", null ],
+    [ "chbwcod", "structiclforge_1_1ac3_1_1EncoderConfig.html#a21fd4d2f005e7026ad6fefe2d208b600", null ],
+    [ "fgaincod", "structiclforge_1_1ac3_1_1EncoderConfig.html#afdd83511899547a90f7386bd0ceb9ee6", null ],
+    [ "acmod", "structiclforge_1_1ac3_1_1EncoderConfig.html#a4786270b13ce218a973ea81bfc826638", null ],
+    [ "lfe", "structiclforge_1_1ac3_1_1EncoderConfig.html#ac2fbfb898cd3e908491135d45358f9f9", null ],
+    [ "coupling", "structiclforge_1_1ac3_1_1EncoderConfig.html#ad61af5e31f5a6e2dbdd6d29ae0fb55fd", null ],
+    [ "cplbegf", "structiclforge_1_1ac3_1_1EncoderConfig.html#a36c04cf2f65c588a378ff34f1d698080", null ],
+    [ "cplendf", "structiclforge_1_1ac3_1_1EncoderConfig.html#ae1f38f29474264f7ee0178e5cfa83835", null ],
+    [ "fast_mdct", "structiclforge_1_1ac3_1_1EncoderConfig.html#ad88b7c47f223dd0550ac5f8c36436644", null ],
+    [ "dither", "structiclforge_1_1ac3_1_1EncoderConfig.html#ab27723c3ae826e0ce47218828c38b7f8", null ],
+    [ "delta_allocation", "structiclforge_1_1ac3_1_1EncoderConfig.html#aba1c6a1c2fd12b5b796ffff910a6538f", null ],
+    [ "drc", "structiclforge_1_1ac3_1_1EncoderConfig.html#a9c4c64ae22c7826ee6917e583e8a829a", null ],
+    [ "heavy", "structiclforge_1_1ac3_1_1EncoderConfig.html#a6fef870a53a6293523395c24a8fa5f78", null ],
+    [ "drc2", "structiclforge_1_1ac3_1_1EncoderConfig.html#ad6ae846e357e0b466d379de5adc7f28c", null ],
+    [ "heavy2", "structiclforge_1_1ac3_1_1EncoderConfig.html#a044e95ec8acd0292c7fa9fa722fdc0ae", null ],
+    [ "cmixlev", "structiclforge_1_1ac3_1_1EncoderConfig.html#ae08debd2f4542d7c07cfb15c82a7d8c1", null ],
+    [ "surmixlev", "structiclforge_1_1ac3_1_1EncoderConfig.html#a317ba5d876346067c3070f52adf966c3", null ],
+    [ "info", "structiclforge_1_1ac3_1_1EncoderConfig.html#a86eb15fd768fcca8dc2ab7a6c848fdce", null ],
+    [ "alternate_bsi", "structiclforge_1_1ac3_1_1EncoderConfig.html#a4290eab04430fd82762e303baac3379f", null ],
+    [ "search", "structiclforge_1_1ac3_1_1EncoderConfig.html#a05ccea6c2b4ee04136b445b78a0664b2", null ],
+    [ "trace", "structiclforge_1_1ac3_1_1EncoderConfig.html#ad5feff43bb7239ff5f70de986ea0d025", null ]
+];

@@ -150,6 +150,79 @@ export var Ac4AdditionalPair;
     /** 3/2/2: Tfl and Tfr. */
     Ac4AdditionalPair[Ac4AdditionalPair["TopFront"] = 3] = "TopFront";
 })(Ac4AdditionalPair || (Ac4AdditionalPair = {}));
+/** iclforge::ac4::LoudnessPractice's own codes, Part 1 Table 156 (encoder.hpp) - kept in sync by hand. */
+export var Ac4LoudnessPractice;
+(function (Ac4LoudnessPractice) {
+    Ac4LoudnessPractice[Ac4LoudnessPractice["NotIndicated"] = 0] = "NotIndicated";
+    Ac4LoudnessPractice[Ac4LoudnessPractice["AtscA85"] = 1] = "AtscA85";
+    Ac4LoudnessPractice[Ac4LoudnessPractice["EbuR128"] = 2] = "EbuR128";
+    Ac4LoudnessPractice[Ac4LoudnessPractice["AribTrB32"] = 3] = "AribTrB32";
+    Ac4LoudnessPractice[Ac4LoudnessPractice["FreeTvOp59"] = 4] = "FreeTvOp59";
+    Ac4LoudnessPractice[Ac4LoudnessPractice["Manual"] = 14] = "Manual";
+    Ac4LoudnessPractice[Ac4LoudnessPractice["ConsumerLeveller"] = 15] = "ConsumerLeveller";
+})(Ac4LoudnessPractice || (Ac4LoudnessPractice = {}));
+/** iclforge::ac4::DialogueGating's own numeric order (encoder.hpp) - kept in sync by hand. */
+export var Ac4DialogueGating;
+(function (Ac4DialogueGating) {
+    Ac4DialogueGating[Ac4DialogueGating["NotIndicated"] = 0] = "NotIndicated";
+    /** Automated, on the centre or on the power sum of left and right. */
+    Ac4DialogueGating[Ac4DialogueGating["CentreOrLeftRight"] = 1] = "CentreOrLeftRight";
+    /** Automated, on each front channel. */
+    Ac4DialogueGating[Ac4DialogueGating["LeftCentreRight"] = 2] = "LeftCentreRight";
+    Ac4DialogueGating[Ac4DialogueGating["Manual"] = 3] = "Manual";
+})(Ac4DialogueGating || (Ac4DialogueGating = {}));
+/** iclforge::ac4::DrcProfile's own numeric order (encoder.hpp) - kept in sync by hand. */
+export var Ac4DrcProfile;
+(function (Ac4DrcProfile) {
+    Ac4DrcProfile[Ac4DrcProfile["None"] = 0] = "None";
+    Ac4DrcProfile[Ac4DrcProfile["FilmStandard"] = 1] = "FilmStandard";
+    Ac4DrcProfile[Ac4DrcProfile["FilmLight"] = 2] = "FilmLight";
+    Ac4DrcProfile[Ac4DrcProfile["MusicStandard"] = 3] = "MusicStandard";
+    Ac4DrcProfile[Ac4DrcProfile["MusicLight"] = 4] = "MusicLight";
+    Ac4DrcProfile[Ac4DrcProfile["Speech"] = 5] = "Speech";
+})(Ac4DrcProfile || (Ac4DrcProfile = {}));
+/** iclforge::ac4::PreferredDownmix's own numeric order (encoder.hpp) - kept in sync by hand. */
+export var Ac4PreferredDownmix;
+(function (Ac4PreferredDownmix) {
+    Ac4PreferredDownmix[Ac4PreferredDownmix["NotIndicated"] = 0] = "NotIndicated";
+    Ac4PreferredDownmix[Ac4PreferredDownmix["LoRo"] = 1] = "LoRo";
+    Ac4PreferredDownmix[Ac4PreferredDownmix["LtRt"] = 2] = "LtRt";
+    Ac4PreferredDownmix[Ac4PreferredDownmix["LtRtProLogicII"] = 3] = "LtRtProLogicII";
+})(Ac4PreferredDownmix || (Ac4PreferredDownmix = {}));
+/** iclforge::ac4::HeightDownmix's own numeric order (encoder.hpp) - kept in sync by hand. */
+export var Ac4HeightDownmix;
+(function (Ac4HeightDownmix) {
+    Ac4HeightDownmix[Ac4HeightDownmix["Front"] = 0] = "Front";
+    Ac4HeightDownmix[Ac4HeightDownmix["Surround"] = 1] = "Surround";
+    Ac4HeightDownmix[Ac4HeightDownmix["FrontAndSurround"] = 2] = "FrontAndSurround";
+})(Ac4HeightDownmix || (Ac4HeightDownmix = {}));
+/** iclforge::ac4::DialogueSource's own numeric order (encoder.hpp) - kept in sync by hand. */
+export var Ac4DialogueSource;
+(function (Ac4DialogueSource) {
+    /** The channels {@link Ac4DialogueConfig} marks hold the dialogue. */
+    Ac4DialogueSource[Ac4DialogueSource["MarkedChannels"] = 0] = "MarkedChannels";
+    /** The dialogue on its own, given to {@link Ac4Encoder.encodeDialogue}. */
+    Ac4DialogueSource[Ac4DialogueSource["Stem"] = 1] = "Stem";
+})(Ac4DialogueSource || (Ac4DialogueSource = {}));
+/** iclforge::ac4::DialogueMethod's own numeric order (encoder.hpp) - kept in sync by hand. */
+export var Ac4DialogueMethod;
+(function (Ac4DialogueMethod) {
+    Ac4DialogueMethod[Ac4DialogueMethod["ChannelIndependent"] = 0] = "ChannelIndependent";
+    Ac4DialogueMethod[Ac4DialogueMethod["Mid"] = 1] = "Mid";
+    Ac4DialogueMethod[Ac4DialogueMethod["CrossChannel"] = 2] = "CrossChannel";
+})(Ac4DialogueMethod || (Ac4DialogueMethod = {}));
+/** iclforge::ac4::ContentClassifier's own numeric order (encoder.hpp) - kept in sync by hand. */
+export var Ac4ContentClassifier;
+(function (Ac4ContentClassifier) {
+    Ac4ContentClassifier[Ac4ContentClassifier["CompleteMain"] = 0] = "CompleteMain";
+    Ac4ContentClassifier[Ac4ContentClassifier["MusicAndEffects"] = 1] = "MusicAndEffects";
+    Ac4ContentClassifier[Ac4ContentClassifier["VisuallyImpaired"] = 2] = "VisuallyImpaired";
+    Ac4ContentClassifier[Ac4ContentClassifier["HearingImpaired"] = 3] = "HearingImpaired";
+    Ac4ContentClassifier[Ac4ContentClassifier["Dialogue"] = 4] = "Dialogue";
+    Ac4ContentClassifier[Ac4ContentClassifier["Commentary"] = 5] = "Commentary";
+    Ac4ContentClassifier[Ac4ContentClassifier["Emergency"] = 6] = "Emergency";
+    Ac4ContentClassifier[Ac4ContentClassifier["VoiceOver"] = 7] = "VoiceOver";
+})(Ac4ContentClassifier || (Ac4ContentClassifier = {}));
 async function loadEmscriptenGlue(glueUrl) {
     const source = await (await fetch(glueUrl)).text();
     // createIclForgeAc4Module is the MODULARIZE+EXPORT_NAME global the glue
@@ -260,6 +333,16 @@ export class Ac4Encoder {
     encode(channels, updates = []) {
         return this.#native.encode(channels, updates);
     }
+    /**
+     * {@link encode} for an encoder whose dialogue enhancement comes from a stem
+     * ({@link Ac4DialogueSource.Stem}), which takes no other call: the programme
+     * and, sample for sample, the dialogue in it, in the programme's channels
+     * (every input channel, with several substreams; one without a stem ignores
+     * its own).
+     */
+    encodeDialogue(channels, dialogue) {
+        return this.#native.encodeDialogue(channels, dialogue);
+    }
     /** Ends the stream: returns the frames the delay still held. Takes no input after this. */
     flush() {
         return this.#native.flush();
@@ -303,5 +386,17 @@ export class Ac4Encoder {
 /** iclforge::ac4::sync_frame(): wraps `rawFrame` with the sync word, optional CRC and frame_size, for a raw .ac4 file or MPEG-2 TS. */
 export function syncFrame(module, rawFrame, crc) {
     return module.syncFrame(rawFrame, crc);
+}
+/**
+ * iclforge::ac4::scan(): the frames of a raw .ac4 stream held in memory, front to back. `stoppedAt` is
+ * the offset the walk stopped at where the data is not a whole number of sync
+ * frames to its end, and null where it is.
+ */
+export function scanSyncFrames(module, data) {
+    const { frames, stoppedAt } = module.scanSyncFrames(data);
+    return {
+        frames: frames.map(({ offset, size, crcOk }) => ({ rawFrame: data.subarray(offset, offset + size), crcOk })),
+        stoppedAt,
+    };
 }
 //# sourceMappingURL=ac4.js.map

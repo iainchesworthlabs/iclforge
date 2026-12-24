@@ -1126,6 +1126,8 @@
       
         
       
+        
+      
     
     
     
@@ -1662,6 +1664,34 @@
     
   
     Object signing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../library/api-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
   
 
     
@@ -4319,6 +4349,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4435,6 +4469,62 @@
     
   
     Encode demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wasm-ac4-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AC-4 demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wasm-truehd-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TrueHD demo
   
 
     
@@ -4865,6 +4955,8 @@
       
         
       
+        
+      
     
     
     
@@ -5037,6 +5129,34 @@
     
   
     Releasing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../versions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Versions of this documentation
   
 
     
@@ -6076,7 +6196,7 @@
 </tr>
 </tbody>
 </table>
-<p>A 7.1 file with the standard channel mask has BL and BR before SL and SR. TrueHD has Ls and Rs before Lrs and Rrs. <code>forge decode</code> writes no mask, so the last four channels of its output are in a different order. The script knows this order.</p>
+<p>A 7.1 file with the standard channel mask has BL and BR before SL and SR. TrueHD has Ls and Rs before Lrs and Rrs. <code>forge decode</code> writes the order of the mask, as FFmpeg does, so its output has the order of the source. If a source has no mask, forge reads it in the TrueHD order. Then the last four channels of the output are in a different order. The script knows this order.</p>
 <p><strong>What it shows.</strong></p>
 <table>
 <thead>

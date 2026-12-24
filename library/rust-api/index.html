@@ -1131,6 +1131,8 @@
       
         
       
+        
+      
     
     
     
@@ -1690,6 +1692,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../api-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../header-map/" class="md-nav__link">
         
   
@@ -1978,6 +2008,17 @@
   
     <nav class="md-nav" aria-label="AC-4">
       <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#substreams-and-presentations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Substreams and presentations
+      
+    </span>
+  </a>
+  
+</li>
         
           <li class="md-nav__item">
   <a href="#encoding-objects" class="md-nav__link">
@@ -4377,6 +4418,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4493,6 +4538,62 @@
     
   
     Encode demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../wasm-ac4-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AC-4 demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../wasm-truehd-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TrueHD demo
   
 
     
@@ -4923,6 +5024,8 @@
       
         
       
+        
+      
     
     
     
@@ -5095,6 +5198,34 @@
     
   
     Releasing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../versions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Versions of this documentation
   
 
     
@@ -5327,6 +5458,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#substreams-and-presentations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Substreams and presentations
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#encoding-objects" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5426,7 +5568,7 @@
 </tr>
 </tbody>
 </table>
-<p>The safe crate has AC-3, E-AC-3, Atmos (OAMD and JOC), AC-4, and the decode of TrueHD and MLP. It does not have all the functions of the C API (<a href="#what-is-not-wrapped">What is not wrapped</a>).</p>
+<p>The safe crate has AC-3, E-AC-3, Atmos (OAMD and JOC), AC-4, and TrueHD and MLP. It does not have all the functions of the C API (<a href="#what-is-not-wrapped">What is not wrapped</a>).</p>
 <p><strong>The build.</strong> Cargo is not part of the CMake build. The job <code>build-rust</code> in <code>.github/workflows/_build.yml</code> builds and tests the crates on Linux, Windows and macOS. It uses the toolchain in <code>bindings/rust/rust-toolchain.toml</code>. You need CMake, a C++23 compiler and libclang. <a href="https://github.com/iainchesworthlabs/iclforge/blob/main/bindings/rust/README.md"><code>bindings/rust/README.md</code></a> gives the details, and tells you how a program finds the shared library.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">[dependencies]</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="n">iclforge</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">path</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;path/to/iclforge/bindings/rust/iclforge&quot;</span><span class="w"> </span><span class="p">}</span>
@@ -5538,6 +5680,34 @@
 <li><code>Ac4DecodeTruncated</code>, <code>Ac4DecodeInvalidToc</code>, <code>Ac4DecodeInvalidStream</code>, <code>Ac4DecodeUnsupported</code>, <code>Ac4DecodeMissingIFrame</code></li>
 <li><code>Ac4EncodeInvalidConfig</code>, <code>Ac4EncodeInvalidInput</code>. <code>Encoder::refusal_reason(&amp;config)</code> gives the reason for the first.</li>
 </ul>
+<h3 id="substreams-and-presentations">Substreams and presentations<a class="headerlink" href="#substreams-and-presentations" title="Permanent link">&para;</a></h3>
+<p><code>EncoderConfig::substreams</code> lists the parts of the programme, and <code>presentations</code> lists the mixes that a player can select. This stream has a dialogue in two languages:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="k">use</span><span class="w"> </span><span class="n">iclforge</span><span class="p">::</span><span class="n">ac4</span><span class="p">::{</span><span class="n">ContentClassifier</span><span class="p">,</span><span class="w"> </span><span class="n">EncoderConfig</span><span class="p">,</span><span class="w"> </span><span class="n">PresentationConfig</span><span class="p">,</span><span class="w"> </span><span class="n">SubstreamConfig</span><span class="p">};</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="kd">let</span><span class="w"> </span><span class="n">part</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">|</span><span class="n">channels</span><span class="p">,</span><span class="w"> </span><span class="n">content</span><span class="p">,</span><span class="w"> </span><span class="n">language</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="kt">str</span><span class="o">|</span><span class="w"> </span><span class="n">SubstreamConfig</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">    </span><span class="n">channels</span><span class="p">,</span>
+<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="w">    </span><span class="n">content</span><span class="p">:</span><span class="w"> </span><span class="nb">Some</span><span class="p">(</span><span class="n">content</span><span class="p">),</span>
+<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="w">    </span><span class="n">language</span><span class="p">:</span><span class="w"> </span><span class="nc">language</span><span class="p">.</span><span class="n">into</span><span class="p">(),</span>
+<a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="w">    </span><span class="o">..</span><span class="nb">Default</span><span class="p">::</span><span class="n">default</span><span class="p">()</span>
+<a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="p">};</span>
+<a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="kd">let</span><span class="w"> </span><span class="n">mix</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">|</span><span class="n">substreams</span><span class="p">:</span><span class="w"> </span><span class="kp">&amp;</span><span class="p">[</span><span class="kt">i32</span><span class="p">]</span><span class="o">|</span><span class="w"> </span><span class="n">PresentationConfig</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a><span class="w">    </span><span class="n">config</span><span class="p">:</span><span class="w"> </span><span class="nb">Some</span><span class="p">(</span><span class="mi">0</span><span class="p">),</span><span class="w"> </span><span class="c1">// music and effects with dialogue</span>
+<a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a><span class="w">    </span><span class="n">substreams</span><span class="p">:</span><span class="w"> </span><span class="nc">substreams</span><span class="p">.</span><span class="n">to_vec</span><span class="p">(),</span>
+<a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a><span class="w">    </span><span class="o">..</span><span class="nb">Default</span><span class="p">::</span><span class="n">default</span><span class="p">()</span>
+<a id="__codelineno-5-13" name="__codelineno-5-13" href="#__codelineno-5-13"></a><span class="p">};</span>
+<a id="__codelineno-5-14" name="__codelineno-5-14" href="#__codelineno-5-14"></a><span class="kd">let</span><span class="w"> </span><span class="n">config</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">EncoderConfig</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-5-15" name="__codelineno-5-15" href="#__codelineno-5-15"></a><span class="w">    </span><span class="n">bitrate_kbps</span><span class="p">:</span><span class="w"> </span><span class="mi">384</span><span class="p">,</span>
+<a id="__codelineno-5-16" name="__codelineno-5-16" href="#__codelineno-5-16"></a><span class="w">    </span><span class="n">substreams</span><span class="p">:</span><span class="w"> </span><span class="nc">vec</span><span class="o">!</span><span class="p">[</span>
+<a id="__codelineno-5-17" name="__codelineno-5-17" href="#__codelineno-5-17"></a><span class="w">        </span><span class="n">part</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="n">ContentClassifier</span><span class="p">::</span><span class="n">MusicAndEffects</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;&quot;</span><span class="p">),</span>
+<a id="__codelineno-5-18" name="__codelineno-5-18" href="#__codelineno-5-18"></a><span class="w">        </span><span class="n">part</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="n">ContentClassifier</span><span class="p">::</span><span class="n">Dialogue</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;en&quot;</span><span class="p">),</span>
+<a id="__codelineno-5-19" name="__codelineno-5-19" href="#__codelineno-5-19"></a><span class="w">        </span><span class="n">part</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="n">ContentClassifier</span><span class="p">::</span><span class="n">Dialogue</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;de&quot;</span><span class="p">),</span>
+<a id="__codelineno-5-20" name="__codelineno-5-20" href="#__codelineno-5-20"></a><span class="w">    </span><span class="p">],</span>
+<a id="__codelineno-5-21" name="__codelineno-5-21" href="#__codelineno-5-21"></a><span class="w">    </span><span class="n">presentations</span><span class="p">:</span><span class="w"> </span><span class="nc">vec</span><span class="o">!</span><span class="p">[</span><span class="n">mix</span><span class="p">(</span><span class="o">&amp;</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">]),</span><span class="w"> </span><span class="n">mix</span><span class="p">(</span><span class="o">&amp;</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">])],</span>
+<a id="__codelineno-5-22" name="__codelineno-5-22" href="#__codelineno-5-22"></a><span class="w">    </span><span class="o">..</span><span class="n">EncoderConfig</span><span class="p">::</span><span class="n">default</span><span class="p">()</span>
+<a id="__codelineno-5-23" name="__codelineno-5-23" href="#__codelineno-5-23"></a><span class="p">};</span>
+<a id="__codelineno-5-24" name="__codelineno-5-24" href="#__codelineno-5-24"></a><span class="c1">// Encoder::encode() now takes four channels: L, R, English, German.</span>
+</code></pre></div>
+<p><code>loudness</code>, <code>drc</code>, <code>downmix</code> and <code>dialogue</code> are the metadata groups of the stream. For a dialogue in a separate signal (<code>DialogueSource::Stem</code>), call <code>encode_dialogue()</code>. <a href="../ac4/#encoding-a-stream">AC-4</a> describes the same fields in C++.</p>
 <h3 id="encoding-objects">Encoding objects<a class="headerlink" href="#encoding-objects" title="Permanent link">&para;</a></h3>
 <p>The object substream is experimental. Set <code>EncoderConfig::objects</code> to an <code>ObjectsConfig</code>, and set <code>experimental.objects</code>:</p>
 <ul>
@@ -5546,39 +5716,39 @@
 <li>The encoder and the decoder use the same <code>ObjectProperties</code>. The comment on each field gives its range and its steps. The defaults are those of C++ (priority 1, depth exponent 1, the centre of the room).</li>
 <li><code>EncoderConfig</code> is <code>Clone</code> and not <code>Copy</code>, because it contains vectors.</li>
 </ul>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="k">use</span><span class="w"> </span><span class="n">iclforge</span><span class="p">::</span><span class="n">ac4</span><span class="p">::{</span>
-<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">    </span><span class="n">BedChannel</span><span class="p">,</span><span class="w"> </span><span class="n">Encoder</span><span class="p">,</span><span class="w"> </span><span class="n">EncoderConfig</span><span class="p">,</span><span class="w"> </span><span class="n">Experimental</span><span class="p">,</span><span class="w"> </span><span class="n">ObjectConfig</span><span class="p">,</span><span class="w"> </span><span class="n">ObjectMetadataUpdate</span><span class="p">,</span>
-<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">    </span><span class="n">ObjectProperties</span><span class="p">,</span><span class="w"> </span><span class="n">ObjectsConfig</span><span class="p">,</span>
-<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="p">};</span>
-<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a>
-<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="kd">let</span><span class="w"> </span><span class="n">config</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">EncoderConfig</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="w">    </span><span class="n">bitrate_kbps</span><span class="p">:</span><span class="w"> </span><span class="mi">256</span><span class="p">,</span>
-<a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="w">    </span><span class="n">experimental</span><span class="p">:</span><span class="w"> </span><span class="nc">Experimental</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">objects</span><span class="p">:</span><span class="w"> </span><span class="nc">true</span><span class="p">,</span><span class="w"> </span><span class="o">..</span><span class="nb">Default</span><span class="p">::</span><span class="n">default</span><span class="p">()</span><span class="w"> </span><span class="p">},</span>
-<a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="w">    </span><span class="n">objects</span><span class="p">:</span><span class="w"> </span><span class="nb">Some</span><span class="p">(</span><span class="n">ObjectsConfig</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a><span class="w">        </span><span class="n">objects</span><span class="p">:</span><span class="w"> </span><span class="nc">vec</span><span class="o">!</span><span class="p">[</span>
-<a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a><span class="w">            </span><span class="n">ObjectConfig</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a><span class="w">                </span><span class="n">properties</span><span class="p">:</span><span class="w"> </span><span class="nc">ObjectProperties</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">position</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="mf">0.1</span><span class="p">,</span><span class="w"> </span><span class="mf">0.2</span><span class="p">,</span><span class="w"> </span><span class="mf">0.0</span><span class="p">],</span><span class="w"> </span><span class="n">gain_db</span><span class="p">:</span><span class="w"> </span><span class="o">-</span><span class="mf">3.0</span><span class="p">,</span><span class="w"> </span><span class="o">..</span><span class="nb">Default</span><span class="p">::</span><span class="n">default</span><span class="p">()</span><span class="w"> </span><span class="p">},</span>
-<a id="__codelineno-5-13" name="__codelineno-5-13" href="#__codelineno-5-13"></a><span class="w">                </span><span class="o">..</span><span class="nb">Default</span><span class="p">::</span><span class="n">default</span><span class="p">()</span>
-<a id="__codelineno-5-14" name="__codelineno-5-14" href="#__codelineno-5-14"></a><span class="w">            </span><span class="p">},</span>
-<a id="__codelineno-5-15" name="__codelineno-5-15" href="#__codelineno-5-15"></a><span class="w">            </span><span class="n">ObjectConfig</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">lfe</span><span class="p">:</span><span class="w"> </span><span class="nc">true</span><span class="p">,</span><span class="w"> </span><span class="o">..</span><span class="nb">Default</span><span class="p">::</span><span class="n">default</span><span class="p">()</span><span class="w"> </span><span class="p">},</span>
-<a id="__codelineno-5-16" name="__codelineno-5-16" href="#__codelineno-5-16"></a><span class="w">            </span><span class="n">ObjectConfig</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">bed</span><span class="p">:</span><span class="w"> </span><span class="nb">Some</span><span class="p">(</span><span class="n">BedChannel</span><span class="p">::</span><span class="n">Left</span><span class="p">),</span><span class="w"> </span><span class="o">..</span><span class="nb">Default</span><span class="p">::</span><span class="n">default</span><span class="p">()</span><span class="w"> </span><span class="p">},</span>
-<a id="__codelineno-5-17" name="__codelineno-5-17" href="#__codelineno-5-17"></a><span class="w">        </span><span class="p">],</span>
-<a id="__codelineno-5-18" name="__codelineno-5-18" href="#__codelineno-5-18"></a><span class="w">        </span><span class="o">..</span><span class="nb">Default</span><span class="p">::</span><span class="n">default</span><span class="p">()</span>
-<a id="__codelineno-5-19" name="__codelineno-5-19" href="#__codelineno-5-19"></a><span class="w">    </span><span class="p">}),</span>
-<a id="__codelineno-5-20" name="__codelineno-5-20" href="#__codelineno-5-20"></a><span class="w">    </span><span class="o">..</span><span class="nb">Default</span><span class="p">::</span><span class="n">default</span><span class="p">()</span>
-<a id="__codelineno-5-21" name="__codelineno-5-21" href="#__codelineno-5-21"></a><span class="p">};</span>
-<a id="__codelineno-5-22" name="__codelineno-5-22" href="#__codelineno-5-22"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">encoder</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Encoder</span><span class="p">::</span><span class="n">new</span><span class="p">(</span><span class="o">&amp;</span><span class="n">config</span><span class="p">)</span>
-<a id="__codelineno-5-23" name="__codelineno-5-23" href="#__codelineno-5-23"></a><span class="w">    </span><span class="p">.</span><span class="n">unwrap_or_else</span><span class="p">(</span><span class="o">|</span><span class="n">_</span><span class="o">|</span><span class="w"> </span><span class="fm">panic!</span><span class="p">(</span><span class="s">&quot;{}&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">Encoder</span><span class="p">::</span><span class="n">refusal_reason</span><span class="p">(</span><span class="o">&amp;</span><span class="n">config</span><span class="p">)));</span>
-<a id="__codelineno-5-24" name="__codelineno-5-24" href="#__codelineno-5-24"></a>
-<a id="__codelineno-5-25" name="__codelineno-5-25" href="#__codelineno-5-25"></a><span class="c1">// One slice of PCM per object, and the changes to the objects&#39; metadata with the input they</span>
-<a id="__codelineno-5-26" name="__codelineno-5-26" href="#__codelineno-5-26"></a><span class="c1">// belong to: from input sample 5000 of this call, object 0 moves over 1024 samples.</span>
-<a id="__codelineno-5-27" name="__codelineno-5-27" href="#__codelineno-5-27"></a><span class="kd">let</span><span class="w"> </span><span class="n">moves</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="n">ObjectMetadataUpdate</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-5-28" name="__codelineno-5-28" href="#__codelineno-5-28"></a><span class="w">    </span><span class="n">object</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
-<a id="__codelineno-5-29" name="__codelineno-5-29" href="#__codelineno-5-29"></a><span class="w">    </span><span class="n">sample</span><span class="p">:</span><span class="w"> </span><span class="mi">5000</span><span class="p">,</span>
-<a id="__codelineno-5-30" name="__codelineno-5-30" href="#__codelineno-5-30"></a><span class="w">    </span><span class="n">ramp_samples</span><span class="p">:</span><span class="w"> </span><span class="mi">1024</span><span class="p">,</span>
-<a id="__codelineno-5-31" name="__codelineno-5-31" href="#__codelineno-5-31"></a><span class="w">    </span><span class="n">properties</span><span class="p">:</span><span class="w"> </span><span class="nc">ObjectProperties</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">position</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="mf">0.75</span><span class="p">,</span><span class="w"> </span><span class="mf">0.25</span><span class="p">,</span><span class="w"> </span><span class="mf">0.4</span><span class="p">],</span><span class="w"> </span><span class="n">gain_db</span><span class="p">:</span><span class="w"> </span><span class="o">-</span><span class="mf">12.0</span><span class="p">,</span><span class="w"> </span><span class="o">..</span><span class="nb">Default</span><span class="p">::</span><span class="n">default</span><span class="p">()</span><span class="w"> </span><span class="p">},</span>
-<a id="__codelineno-5-32" name="__codelineno-5-32" href="#__codelineno-5-32"></a><span class="p">}];</span>
-<a id="__codelineno-5-33" name="__codelineno-5-33" href="#__codelineno-5-33"></a><span class="kd">let</span><span class="w"> </span><span class="n">frames</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">encoder</span><span class="p">.</span><span class="n">encode_objects</span><span class="p">(</span><span class="o">&amp;</span><span class="n">pcm</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">moves</span><span class="p">).</span><span class="n">unwrap</span><span class="p">();</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="k">use</span><span class="w"> </span><span class="n">iclforge</span><span class="p">::</span><span class="n">ac4</span><span class="p">::{</span>
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="w">    </span><span class="n">BedChannel</span><span class="p">,</span><span class="w"> </span><span class="n">Encoder</span><span class="p">,</span><span class="w"> </span><span class="n">EncoderConfig</span><span class="p">,</span><span class="w"> </span><span class="n">Experimental</span><span class="p">,</span><span class="w"> </span><span class="n">ObjectConfig</span><span class="p">,</span><span class="w"> </span><span class="n">ObjectMetadataUpdate</span><span class="p">,</span>
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="w">    </span><span class="n">ObjectProperties</span><span class="p">,</span><span class="w"> </span><span class="n">ObjectsConfig</span><span class="p">,</span>
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="p">};</span>
+<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a>
+<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="kd">let</span><span class="w"> </span><span class="n">config</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">EncoderConfig</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="w">    </span><span class="n">bitrate_kbps</span><span class="p">:</span><span class="w"> </span><span class="mi">256</span><span class="p">,</span>
+<a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="w">    </span><span class="n">experimental</span><span class="p">:</span><span class="w"> </span><span class="nc">Experimental</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">objects</span><span class="p">:</span><span class="w"> </span><span class="nc">true</span><span class="p">,</span><span class="w"> </span><span class="o">..</span><span class="nb">Default</span><span class="p">::</span><span class="n">default</span><span class="p">()</span><span class="w"> </span><span class="p">},</span>
+<a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a><span class="w">    </span><span class="n">objects</span><span class="p">:</span><span class="w"> </span><span class="nb">Some</span><span class="p">(</span><span class="n">ObjectsConfig</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a><span class="w">        </span><span class="n">objects</span><span class="p">:</span><span class="w"> </span><span class="nc">vec</span><span class="o">!</span><span class="p">[</span>
+<a id="__codelineno-6-11" name="__codelineno-6-11" href="#__codelineno-6-11"></a><span class="w">            </span><span class="n">ObjectConfig</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-6-12" name="__codelineno-6-12" href="#__codelineno-6-12"></a><span class="w">                </span><span class="n">properties</span><span class="p">:</span><span class="w"> </span><span class="nc">ObjectProperties</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">position</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="mf">0.1</span><span class="p">,</span><span class="w"> </span><span class="mf">0.2</span><span class="p">,</span><span class="w"> </span><span class="mf">0.0</span><span class="p">],</span><span class="w"> </span><span class="n">gain_db</span><span class="p">:</span><span class="w"> </span><span class="o">-</span><span class="mf">3.0</span><span class="p">,</span><span class="w"> </span><span class="o">..</span><span class="nb">Default</span><span class="p">::</span><span class="n">default</span><span class="p">()</span><span class="w"> </span><span class="p">},</span>
+<a id="__codelineno-6-13" name="__codelineno-6-13" href="#__codelineno-6-13"></a><span class="w">                </span><span class="o">..</span><span class="nb">Default</span><span class="p">::</span><span class="n">default</span><span class="p">()</span>
+<a id="__codelineno-6-14" name="__codelineno-6-14" href="#__codelineno-6-14"></a><span class="w">            </span><span class="p">},</span>
+<a id="__codelineno-6-15" name="__codelineno-6-15" href="#__codelineno-6-15"></a><span class="w">            </span><span class="n">ObjectConfig</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">lfe</span><span class="p">:</span><span class="w"> </span><span class="nc">true</span><span class="p">,</span><span class="w"> </span><span class="o">..</span><span class="nb">Default</span><span class="p">::</span><span class="n">default</span><span class="p">()</span><span class="w"> </span><span class="p">},</span>
+<a id="__codelineno-6-16" name="__codelineno-6-16" href="#__codelineno-6-16"></a><span class="w">            </span><span class="n">ObjectConfig</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">bed</span><span class="p">:</span><span class="w"> </span><span class="nb">Some</span><span class="p">(</span><span class="n">BedChannel</span><span class="p">::</span><span class="n">Left</span><span class="p">),</span><span class="w"> </span><span class="o">..</span><span class="nb">Default</span><span class="p">::</span><span class="n">default</span><span class="p">()</span><span class="w"> </span><span class="p">},</span>
+<a id="__codelineno-6-17" name="__codelineno-6-17" href="#__codelineno-6-17"></a><span class="w">        </span><span class="p">],</span>
+<a id="__codelineno-6-18" name="__codelineno-6-18" href="#__codelineno-6-18"></a><span class="w">        </span><span class="o">..</span><span class="nb">Default</span><span class="p">::</span><span class="n">default</span><span class="p">()</span>
+<a id="__codelineno-6-19" name="__codelineno-6-19" href="#__codelineno-6-19"></a><span class="w">    </span><span class="p">}),</span>
+<a id="__codelineno-6-20" name="__codelineno-6-20" href="#__codelineno-6-20"></a><span class="w">    </span><span class="o">..</span><span class="nb">Default</span><span class="p">::</span><span class="n">default</span><span class="p">()</span>
+<a id="__codelineno-6-21" name="__codelineno-6-21" href="#__codelineno-6-21"></a><span class="p">};</span>
+<a id="__codelineno-6-22" name="__codelineno-6-22" href="#__codelineno-6-22"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">encoder</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Encoder</span><span class="p">::</span><span class="n">new</span><span class="p">(</span><span class="o">&amp;</span><span class="n">config</span><span class="p">)</span>
+<a id="__codelineno-6-23" name="__codelineno-6-23" href="#__codelineno-6-23"></a><span class="w">    </span><span class="p">.</span><span class="n">unwrap_or_else</span><span class="p">(</span><span class="o">|</span><span class="n">_</span><span class="o">|</span><span class="w"> </span><span class="fm">panic!</span><span class="p">(</span><span class="s">&quot;{}&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">Encoder</span><span class="p">::</span><span class="n">refusal_reason</span><span class="p">(</span><span class="o">&amp;</span><span class="n">config</span><span class="p">)));</span>
+<a id="__codelineno-6-24" name="__codelineno-6-24" href="#__codelineno-6-24"></a>
+<a id="__codelineno-6-25" name="__codelineno-6-25" href="#__codelineno-6-25"></a><span class="c1">// One slice of PCM per object, and the changes to the objects&#39; metadata with the input they</span>
+<a id="__codelineno-6-26" name="__codelineno-6-26" href="#__codelineno-6-26"></a><span class="c1">// belong to: from input sample 5000 of this call, object 0 moves over 1024 samples.</span>
+<a id="__codelineno-6-27" name="__codelineno-6-27" href="#__codelineno-6-27"></a><span class="kd">let</span><span class="w"> </span><span class="n">moves</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="n">ObjectMetadataUpdate</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-6-28" name="__codelineno-6-28" href="#__codelineno-6-28"></a><span class="w">    </span><span class="n">object</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
+<a id="__codelineno-6-29" name="__codelineno-6-29" href="#__codelineno-6-29"></a><span class="w">    </span><span class="n">sample</span><span class="p">:</span><span class="w"> </span><span class="mi">5000</span><span class="p">,</span>
+<a id="__codelineno-6-30" name="__codelineno-6-30" href="#__codelineno-6-30"></a><span class="w">    </span><span class="n">ramp_samples</span><span class="p">:</span><span class="w"> </span><span class="mi">1024</span><span class="p">,</span>
+<a id="__codelineno-6-31" name="__codelineno-6-31" href="#__codelineno-6-31"></a><span class="w">    </span><span class="n">properties</span><span class="p">:</span><span class="w"> </span><span class="nc">ObjectProperties</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">position</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="mf">0.75</span><span class="p">,</span><span class="w"> </span><span class="mf">0.25</span><span class="p">,</span><span class="w"> </span><span class="mf">0.4</span><span class="p">],</span><span class="w"> </span><span class="n">gain_db</span><span class="p">:</span><span class="w"> </span><span class="o">-</span><span class="mf">12.0</span><span class="p">,</span><span class="w"> </span><span class="o">..</span><span class="nb">Default</span><span class="p">::</span><span class="n">default</span><span class="p">()</span><span class="w"> </span><span class="p">},</span>
+<a id="__codelineno-6-32" name="__codelineno-6-32" href="#__codelineno-6-32"></a><span class="p">}];</span>
+<a id="__codelineno-6-33" name="__codelineno-6-33" href="#__codelineno-6-33"></a><span class="kd">let</span><span class="w"> </span><span class="n">frames</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">encoder</span><span class="p">.</span><span class="n">encode_objects</span><span class="p">(</span><span class="o">&amp;</span><span class="n">pcm</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">moves</span><span class="p">).</span><span class="n">unwrap</span><span class="p">();</span>
 </code></pre></div>
 <p><strong>The limits:</strong></p>
 <ul>
@@ -5589,13 +5759,14 @@
 </ul>
 <p>The error is <code>Ac4EncodeInvalidInput</code> if an update names an unknown object, is before the first sample, or has a property out of its range.</p>
 <p>The decoder has its own sequence: first the LFE, then the bed objects, then the dynamic objects. In each group, the sequence is that of the configuration.</p>
-<p><strong>Tests.</strong> The files are <a href="https://github.com/iainchesworthlabs/iclforge/blob/main/bindings/rust/iclforge/tests/ac4_roundtrip.rs"><code>ac4_roundtrip.rs</code></a> and <a href="https://github.com/iainchesworthlabs/iclforge/blob/main/bindings/rust/iclforge/tests/ac4_objects.rs"><code>ac4_objects.rs</code></a>:</p>
+<p><strong>Tests.</strong> The files are <a href="https://github.com/iainchesworthlabs/iclforge/blob/main/bindings/rust/iclforge/tests/ac4_roundtrip.rs"><code>ac4_roundtrip.rs</code></a>, <a href="https://github.com/iainchesworthlabs/iclforge/blob/main/bindings/rust/iclforge/tests/ac4_objects.rs"><code>ac4_objects.rs</code></a> and <a href="https://github.com/iainchesworthlabs/iclforge/blob/main/bindings/rust/iclforge/tests/ac4_presentations.rs"><code>ac4_presentations.rs</code></a>:</p>
 <ul>
 <li>The first encodes and decodes stereo and 5.1 tones. It examines the level, the speakers, a damaged frame, the <code>Toc</code>, the sync frame and the refusals.</li>
 <li>The second encodes an A-JOC scene and a direct-coded scene, with the crate and with the raw C calls. The bytes must be the same. It also decodes them, and compares the objects and the time of an update.</li>
+<li>The third encodes the metadata, the substreams, the presentations and a dialogue signal. It decodes each presentation.</li>
 </ul>
 <h2 id="truehd-and-mlp">TrueHD and MLP<a class="headerlink" href="#truehd-and-mlp" title="Permanent link">&para;</a></h2>
-<p><code>iclforge::truehd</code> decodes TrueHD and MLP. It does not have the encoder, the Atmos functions or the metadata edit of the C++ library (<a href="../truehd/">TrueHD and MLP</a>).</p>
+<p><code>iclforge::truehd</code> decodes TrueHD and MLP, and encodes TrueHD. It does not have the Atmos functions or the metadata edit of the C++ library (<a href="../truehd/">TrueHD and MLP</a>).</p>
 <table>
 <thead>
 <tr>
@@ -5624,9 +5795,24 @@
 <td><code>Decoded</code></td>
 <td>The samples as 24 bits in an <code>i32</code>, and the name of each channel</td>
 </tr>
+<tr>
+<td><code>Encoder</code>, <code>EncoderConfig</code></td>
+<td>Encodes interleaved integers of 16, 20 or 24 bits. <code>flush</code> ends the stream, and <code>stats</code> gives its numbers.</td>
+</tr>
+<tr>
+<td><code>EncodedUnit</code></td>
+<td>One access unit, and <code>has_major_sync</code> for a container</td>
+</tr>
 </tbody>
 </table>
-<p>A failure is <code>Error::Truehd(truehd::ErrorKind)</code>. The test <code>truehd_api.rs</code> compares each fixture in <code>testdata/truehd</code> with the strict decode of FFmpeg.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="k">use</span><span class="w"> </span><span class="n">iclforge</span><span class="p">::</span><span class="n">truehd</span><span class="p">::{</span><span class="n">Downmix</span><span class="p">,</span><span class="w"> </span><span class="n">Encoder</span><span class="p">,</span><span class="w"> </span><span class="n">EncoderConfig</span><span class="p">};</span>
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>
+<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="kd">let</span><span class="w"> </span><span class="n">config</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">EncoderConfig</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">channels</span><span class="p">:</span><span class="w"> </span><span class="mi">6</span><span class="p">,</span><span class="w"> </span><span class="n">downmix</span><span class="p">:</span><span class="w"> </span><span class="nc">Downmix</span><span class="p">::</span><span class="n">Standard</span><span class="p">,</span><span class="w"> </span><span class="o">..</span><span class="nb">Default</span><span class="p">::</span><span class="n">default</span><span class="p">()</span><span class="w"> </span><span class="p">};</span>
+<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">encoder</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Encoder</span><span class="p">::</span><span class="n">new</span><span class="p">(</span><span class="o">&amp;</span><span class="n">config</span><span class="p">)</span><span class="o">?</span><span class="p">;</span>
+<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">units</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">encoder</span><span class="p">.</span><span class="n">encode</span><span class="p">(</span><span class="o">&amp;</span><span class="n">pcm</span><span class="p">)</span><span class="o">?</span><span class="p">;</span><span class="w"> </span><span class="c1">// empty until a restart interval is full</span>
+<a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a><span class="n">units</span><span class="p">.</span><span class="n">extend</span><span class="p">(</span><span class="n">encoder</span><span class="p">.</span><span class="n">flush</span><span class="p">()</span><span class="o">?</span><span class="p">);</span>
+</code></pre></div>
+<p>A failure of a read or a decode is <code>Error::Truehd(truehd::ErrorKind)</code>, and a failure of an encode is <code>Error::TruehdEncode(truehd::EncodeErrorKind)</code>. The test <code>truehd_api.rs</code> compares each fixture in <code>testdata/truehd</code> with the strict decode of FFmpeg. It also encodes and decodes at each width.</p>
 <h2 id="what-is-covered">What is covered<a class="headerlink" href="#what-is-covered" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -5650,11 +5836,11 @@
 </tr>
 <tr>
 <td><code>iclforge::ac4</code></td>
-<td>The encoder, the decoder, their configurations, the objects, <code>PresentationInfo</code>, <code>LoudnessInfo</code>, <code>Toc</code> and <code>sync_frame</code> (<a href="#ac-4">AC-4</a>)</td>
+<td>The encoder, the decoder, their configurations, the substreams and presentations, the objects, <code>PresentationInfo</code>, <code>LoudnessInfo</code>, <code>Toc</code> and <code>sync_frame</code> (<a href="#ac-4">AC-4</a>)</td>
 </tr>
 <tr>
 <td><code>iclforge::truehd</code></td>
-<td>The decoder, <code>probe</code> and <code>scan</code> (<a href="#truehd-and-mlp">TrueHD and MLP</a>)</td>
+<td>The decoder, the encoder, <code>probe</code> and <code>scan</code> (<a href="#truehd-and-mlp">TrueHD and MLP</a>)</td>
 </tr>
 <tr>
 <td><code>iclforge::lyrics</code></td>
@@ -5674,13 +5860,12 @@
 </tr>
 </tbody>
 </table>
-<p><strong>Errors.</strong> <code>iclforge::Error</code> is the same as <code>iclforge_status_t</code>, with <code>Error::Other(u32)</code> for a value that the crate does not know. Thus a newer library cannot cause a panic or an incorrect error. The scan errors of AC-3 (<code>ICLFORGE_ERROR_SCAN_*</code>) and the errors of the TrueHD encoder are also <code>Error::Other</code>.</p>
+<p><strong>Errors.</strong> <code>iclforge::Error</code> is the same as <code>iclforge_status_t</code>, with <code>Error::Other(u32)</code> for a value that the crate does not know. Thus a newer library cannot cause a panic or an incorrect error. The scan errors of AC-3 (<code>ICLFORGE_ERROR_SCAN_*</code>) are also <code>Error::Other</code>.</p>
 <p><strong>Tests.</strong> The tests are in <code>bindings/rust/iclforge/tests/</code>. They encode and decode each <code>acmod</code> with and without the LFE, a 5.1.2 layout, and Atmos objects with their positions and audio.</p>
 <h2 id="what-is-not-wrapped">What is not wrapped<a class="headerlink" href="#what-is-not-wrapped" title="Permanent link">&para;</a></h2>
 <p><code>iclforge-sys</code> declares each C function. The safe crate does not have these functions. To use them, call <code>iclforge_sys</code> directly:</p>
 <ul>
 <li>the decode into your own buffer (<code>iclforge_decoder_decode_frame_into</code>, <code>iclforge_eac3_decoder_decode_access_unit_into</code>)</li>
-<li>the TrueHD encoder</li>
 <li>the level meter (<code>iclforge_level_meter_*</code>) and the QC limits (<code>iclforge_qc_*</code>, <code>iclforge_evaluate_qc_gate</code>)</li>
 <li>the programmes, the timing and the DVB and ATSC descriptors of a scanned stream, and its raw <code>bsmod</code>, <code>dsurmod</code> and <code>channel_map</code></li>
 <li>the metadata of a decoded frame (<code>compr</code>, <code>dynrng</code>, <code>dialnorm2</code>), the <code>chanmap</code> of a substream, and the layout of an access unit</li>

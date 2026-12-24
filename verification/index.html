@@ -1126,6 +1126,8 @@
       
         
       
+        
+      
     
     
     
@@ -1662,6 +1664,34 @@
     
   
     Object signing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../library/api-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
   
 
     
@@ -4679,6 +4709,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4795,6 +4829,62 @@
     
   
     Encode demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wasm-ac4-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AC-4 demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wasm-truehd-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TrueHD demo
   
 
     
@@ -5225,6 +5315,8 @@
       
         
       
+        
+      
     
     
     
@@ -5397,6 +5489,34 @@
     
   
     Releasing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../versions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Versions of this documentation
   
 
     
@@ -6623,7 +6743,7 @@
 </tbody>
 </table>
 <p><strong>AC-4</strong> is not in the table, because FFmpeg has no AC-4 decoder (<a href="#ac-4">AC-4</a>).</p>
-<p><strong>The TrueHD containers.</strong> <code>tools/checks/verify_truehd_containers.py</code> compares them with FFmpeg in the two directions, bit for bit. FFmpeg is the only reference, and cannot read MAT. One receiver played MAT, and no disc player read the files (<a href="https://github.com/iainchesworthlabs/iclforge/blob/main/libs/containers/ERRATA.md"><code>libs/containers/ERRATA.md</code></a>).</p>
+<p><strong>The TrueHD containers.</strong> <code>tools/checks/verify_truehd_containers.py</code> compares them with FFmpeg in the two directions, bit for bit. This includes <code>.m2ts</code> files with an AC-3 core. FFmpeg is the only reference, and cannot read MAT. One receiver played MAT, and no disc player read the files (<a href="https://github.com/iainchesworthlabs/iclforge/blob/main/libs/containers/ERRATA.md"><code>libs/containers/ERRATA.md</code></a>).</p>
 <p><strong>The AC-4 content signature.</strong> OpenSSL examines the certificates, the chain and the ECDSA signature, and refuses a change of one bit (<code>tools/checks/check_content_signature_openssl.py</code>). We use a signature from <code>forge</code> and one sample, which is not in the repository (<code>ICLFORGE_CONTENT_SIGNATURE_SAMPLE</code>). The library tests examine the other rules of CS spec v2.5 and v2.6. These limits stay:</p>
 <ul>
 <li>We do not know if a verifier of Dolby accepts our signature (<a href="https://github.com/iainchesworthlabs/iclforge/blob/main/libs/ac4/ERRATA.md">open questions</a>).</li>

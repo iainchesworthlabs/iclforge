@@ -1126,6 +1126,8 @@
       
         
       
+        
+      
     
     
     
@@ -1662,6 +1664,34 @@
     
   
     Object signing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../library/api-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
   
 
     
@@ -3189,6 +3219,23 @@
       
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="mkv, mp4 and remux">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#blu-ray-files" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Blu-ray files
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
         
@@ -5014,6 +5061,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -5130,6 +5181,62 @@
     
   
     Encode demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../wasm-ac4-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AC-4 demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../wasm-truehd-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TrueHD demo
   
 
     
@@ -5560,6 +5667,8 @@
       
         
       
+        
+      
     
     
     
@@ -5732,6 +5841,34 @@
     
   
     Releasing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../versions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Versions of this documentation
   
 
     
@@ -6466,6 +6603,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="mkv, mp4 and remux">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#blu-ray-files" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Blu-ray files
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
         
           <li class="md-nav__item">
@@ -6685,58 +6839,58 @@
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>Forge — the ICL Forge encoder tools: clean-room AC-3 / E-AC-3 (ATSC A/52) and AC-4 (ETSI TS 103 190) encoder/decoder, and a TrueHD / MLP lossless encoder/decoder
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>Usage:
-<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>  forge --version    print version and git provenance, then exit
-<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>  forge help [&lt;command&gt;|exit-codes]   this list, or one command&#39;s own help
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>  forge --version    print the version and the git commit
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>  forge help [&lt;command&gt;|exit-codes]   this list, or the help of one command
 <a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>  forge silence       &lt;out.ac3|out.thd&gt; [seconds] [bitrate_kbps]
 <a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>  forge sine          &lt;out.ac3|out.thd&gt; [seconds] [bitrate_kbps] [freq_hz] [amp_pct] [layout]
 <a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>  forge orbit         &lt;out.ac3&gt; [seconds] [bitrate_kbps] [orbit_seconds]
 <a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>  forge atmos         &lt;out.ec3&gt; [seconds] [bitrate_kbps] [objects] [orbit_seconds] [mode]
-<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>  forge atmos-path    &lt;out.ec3&gt; &lt;paths.txt&gt; [seconds] [bitrate_kbps] [objects] (objects driven by an authored scene file instead of the built-in orbit)
-<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>  forge atmos-encode  &lt;in.wav&gt; &lt;out.ec3|out.ac4|out.mp4&gt; [bitrate_kbps] [objects] [paths.txt] (every source channel as an object; optional: authored per-object motion from a scene file (same formats as atmos-path), objects it doesn&#39;t mention keep their default placement; with codec=ac4, AC-4 objects (A-JOC, or coding=direct) in a raw stream or an MP4 file)
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>  forge atmos-path    &lt;out.ec3&gt; &lt;paths.txt&gt; [seconds] [bitrate_kbps] [objects] (makes objects that follow a scene file that you write, and not the built-in orbit)
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>  forge atmos-encode  &lt;in.wav&gt; &lt;out.ec3|out.ac4|out.mp4&gt; [bitrate_kbps] [objects] [paths.txt] (Makes each source channel an object. A scene file is optional, in the same formats as for atmos-path. It moves the objects that it names, and the others keep their default positions. With codec=ac4, the output is AC-4 objects (A-JOC, or coding=direct) in a raw stream or an MP4 file.)
 <a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>  forge atmos-adm     &lt;in.adm.wav&gt; &lt;out.ec3|out.ac4&gt; [bitrate_kbps] [programme_id] (UNAVAILABLE HERE)
 <a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>  forge atmos-iab     &lt;in.iab|in.mxf&gt; &lt;out.ec3|out.ac4&gt; [bitrate_kbps] (UNAVAILABLE HERE)
-<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>  forge atmos-cbi     &lt;in.wav&gt; &lt;out.ec3&gt; [bitrate_kbps] [layout] (a channel-based-immersive bed (Dolby&#39;s dee_ddpjoc_encoder --input-format cbi_wav shape) straight to DD+ JOC E-AC-3 with program.bed != 0 and 0 dynamic objects; layout is one of 5.1.4, 7.1.4, 9.1.6 (default: inferred from the file&#39;s channel count))
-<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>  forge lyrics-to-lrc &lt;in.lrc|in.srt|in.ass|in.kar&gt; &lt;out.lrc&gt; (write a lyrics file as the UTF-8 LRC every player reads, whatever its format, with a duet&#39;s singers, word times and the gaps between cues; lyrics-encoding=&lt;page&gt; reads a file in a code page (windows-1252, shift-jis, gbk, ...). Never over the file it reads, and over another file only with overwrite=1)
-<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a>  forge strip-objects &lt;in.ec3&gt; &lt;out.ec3&gt;                      (remove the JOC/OAMD object layer from a DD+ stream, leaving a bit-identical 5.1 bed)
-<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a>  forge record        &lt;out.ac3|out.ec3|out.ac4&gt; [seconds] [bitrate_kbps] [device_index] (capture straight to a file; layout=/codec=/container= decide its shape, codec=ac4 encoding AC-4)
-<a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a>  forge live          &lt;out.ac3|out.ec3|out.ac4&gt; &lt;capture_device&gt; [seconds] [bitrate_kbps] [monitor_device] [passthrough_device] [mode] (capture -&gt; encode -&gt; live monitor and/or passthrough; codec=ac4 encodes AC-4, which its monitor decodes and a receiver gets as a 5.1 AC-3 leg)
-<a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a>  forge encode        &lt;in.wav&gt; &lt;out.ac3&gt; [bitrate_kbps] [layout] [in2.wav] (in2.wav: layout 1+1&#39;s Ch2, when Ch1 is a separate mono file; or use src=/map= for more than one source)
+<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>  forge atmos-cbi     &lt;in.wav&gt; &lt;out.ec3&gt; [bitrate_kbps] [layout] (Encodes a channel-based immersive bed to E-AC-3 with JOC, with no dynamic objects (program.bed != 0). This is the shape of --input-format cbi_wav of Dolby&#39;s dee_ddpjoc_encoder. The layout is 5.1.4, 7.1.4 or 9.1.6 (default: from the number of channels in the file).)
+<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>  forge lyrics-to-lrc &lt;in.lrc|in.srt|in.ass|in.kar&gt; &lt;out.lrc&gt; (Writes a lyrics file as UTF-8 LRC, which each player can read. It keeps the singers of a duet, the word times and the gaps between cues. lyrics-encoding=&lt;page&gt; reads a file in a code page (windows-1252, shift-jis, gbk, ...). It never replaces the file that it reads, and it replaces a different file only with overwrite=1.)
+<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a>  forge strip-objects &lt;in.ec3&gt; &lt;out.ec3&gt;                      (removes the JOC and OAMD object data from an E-AC-3 stream, and keeps a bit-identical bed)
+<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a>  forge record        &lt;out.ac3|out.ec3|out.ac4&gt; [seconds] [bitrate_kbps] [device_index] (Captures audio directly to a file. layout=, codec= and container= set its shape, and codec=ac4 encodes AC-4.)
+<a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a>  forge live          &lt;out.ac3|out.ec3|out.ac4&gt; &lt;capture_device&gt; [seconds] [bitrate_kbps] [monitor_device] [passthrough_device] [mode] (Captures, encodes, and plays the result on a monitor device, a passthrough device or the two. codec=ac4 encodes AC-4. Its monitor decodes that stream, and a receiver gets a 5.1 AC-3 version.)
+<a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a>  forge encode        &lt;in.wav&gt; &lt;out.ac3&gt; [bitrate_kbps] [layout] [in2.wav] (in2.wav: the Ch2 of layout 1+1, if Ch1 is a different mono file. For more than one source, you can also use src= and map=.)
 <a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a>  forge eac3-silence  &lt;out.ec3&gt; [seconds] [bitrate_kbps] [layout]
 <a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a>  forge eac3-sine     &lt;out.ec3&gt; [seconds] [bitrate_kbps] [freq_hz] [amp_pct] [layout]
-<a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a>  forge eac3-encode   &lt;in.wav&gt; &lt;out.ec3&gt; [bitrate_kbps] [tools] [layout] [vbr] [in2.wav] (in2.wav: layout 1+1&#39;s Ch2, when Ch1 is a separate mono file; or use src=/map= for more than one source. programme2= (up to programme8=) is a different thing entirely - another independent E-AC-3 substream (its own layout/bitrate/dialnorm and metadata via programmeN-layout=/-bitrate=/-&lt;field&gt;=), not another channel of this one)
-<a id="__codelineno-0-23" name="__codelineno-0-23" href="#__codelineno-0-23"></a>  forge ac4-encode    &lt;in.wav&gt; &lt;out.ac4|out.mp4&gt; [bitrate_kbps] (mono, stereo, 5.0, 5.1, 5.0.4 or 5.1.4 at 48 or 44.1 kHz, in the WAV order decode writes, to AC-4: raw sync frames with CRC, or an MP4 with the &#39;ac-4&#39; sample entry when the output is .mp4/.m4a/.mov. In 5.X, ASPX_ACPL_3 (a Lo/Ro downmix and A-CPL) below 22.4 kbps a channel and ASPX_ACPL_2 (downmixes of each side and C, and A-CPL) below 33.6; the ASPX codec mode (A-SPX above a crossover, with companding at the lower rates in mono and stereo) below 96 kbps a channel, 76.8 in 5.X, and SIMPLE from there. 5.1.4 takes the immersive element in ASPX_ACPL_2 below 480 kbps, ASPX_SCPL below 640 and SCPL from there, as DEE&#39;s 5.1.4 streams do. The options below set the codec mode, the frame rate, the rate mode, the I-frames, the CRC, and the loudness, DRC, downmix and dialogue enhancement metadata; substreamN= and presentationN= add substreams, each an input of its own, and the presentations that play them; syntax-trace=&lt;file&gt; writes what the encoder writes)
-<a id="__codelineno-0-24" name="__codelineno-0-24" href="#__codelineno-0-24"></a>  forge truehd-encode &lt;in.wav&gt; &lt;out.thd|out.mkv|out.mp4|out.ts&gt; (1 to 8 channels of 16 or 24 bit PCM at 44.1, 48, 88.2, 96, 176.4 or 192 kHz, with the speakers the WAV&#39;s channel mask names, or in the order decode writes them (L R C LFE Ls Rs Lrs Rrs) when it has none, to a lossless TrueHD stream (src=, map= and offset= place the channels of several WAVs by TrueHD channel name: map=0.0:L,0.1:R,1.0:C,2.0:LFE,2.1:Ls,2.2:Rs): bare, or in Matroska, MP4 or a Blu-ray transport stream when the output is .mkv, .mp4 or .ts. Decoding it gives the samples back, bit for bit, and so does FFmpeg&#39;s strict decode. Each restart interval (truehd-restart=, 128 access units by default) is coded whole, with FIR prediction (truehd-fir-order=), a pair matrix where it helps (truehd-matrix=) and the shortest of three codebooks or raw residuals; the 2, 6 and 8 channel presentations are a stereo and 5.1 downmix of the source with truehd-downmix=standard (truehd-downmix-gains=), and the first two channels and so on as they are with none. The stream is kept within truehd-peak-rate= (18000 kbit/s, Blu-ray&#39;s) and TH spec section 18&#39;s 75 ms, or truehd-rate-check=lenient writes it anyway and counts the violations; verify decodes every access unit as it is coded and compares it with the input. 24 bit input is coded as 24 bit and 16 bit input as the same samples with their clear low bits sent as an output shift)
-<a id="__codelineno-0-25" name="__codelineno-0-25" href="#__codelineno-0-25"></a>  forge truehd-atmos  &lt;objects.wav|master.adm.wav&gt; &lt;out.thd|out.mkv|out.mp4|out.ts&gt; [paths.txt] (2 to 16 channels of 24 bit PCM at 48, 96 or 192 kHz (the two higher rates are provisional: no Dolby tool has been shown to read the object metadata there, the bed is 7.1 at all three, and the metadata frame stays 1536 samples), or an ADM master (BW64; needs -DICLFORGE_BUILD_ADM=ON, its LFE first and then its beds and objects, on the paths it gives them), as the object channels of a TrueHD Atmos stream: substream 3 (restart sync 0x31EC), the first channel the LFE (truehd-objects-lfe=off: all objects), beside a 7.1 bed in substreams 0 to 2 (truehd-bed=&lt;7.1 WAV&gt;, or the objects placed on 7.1 by the renderer from the same metadata) and the objects&#39; positions in the evolution frames of the access units, one frame every 1536 samples. paths.txt is atmos-path&#39;s scene file for the objects after the LFE; the others stand in an even fan around the room. Decoding it with truehd-presentation=all gives the object channels back, bit for bit, and the best presentation the bed. Nothing outside this project reads substream 3, so the stream is provisional and unsigned, and a licensed decoder may not accept it (libs/truehd/ERRATA.md entries 61 to 64). The other truehd-* options are truehd-encode&#39;s)
-<a id="__codelineno-0-26" name="__codelineno-0-26" href="#__codelineno-0-26"></a>  forge ac4-sign      &lt;in.ac4&gt; &lt;out.ac4&gt; content-key=&lt;path&gt; content-chain=&lt;path&gt; [publisher-uuid=&lt;uuid&gt;] (append a content signature (ECDSA P-256, Thrift-serialised, with the certificate chain) after the last sync frame of a raw AC-4 stream, making a signed copy. The key and chain are the operator&#39;s own; none is built in. The sync frames are not touched, so a signed file plays as the unsigned one. An MP4 is refused: CS spec v2.6 puts signing one out of scope. publisher-uuid= (your publisher account&#39;s UUID), publisher-name=, product-id=, product-name=, wrapper-name=, os-name=, os-version= and os-description= say who signed and where; leaf-title= and signed-date= adjust what is written and checked)
-<a id="__codelineno-0-27" name="__codelineno-0-27" href="#__codelineno-0-27"></a>  forge ac4-verify    &lt;in.ac4&gt; [trust-anchor=&lt;path&gt;] [pin=&lt;fingerprint&gt;] (check a raw AC-4 stream&#39;s content signature: the digests, the ECDSA signature, the chain and its validity, and the leaf&#39;s title. Exit 0 only when it is valid and a trust-anchor= or pin= vouches for its certificates (unanchored-ok accepts one that checks but has no anchor); check-content prints the checks and exits 0 whatever they find, judging the certificates at the signed date unless verify-time= says otherwise; verify-content also refuses a signature whose signer nonce or publisher UUID is not as CS spec v2.6 section 5.3 asks (expect-publisher-uuid= names the publisher accounts to accept; the UUID is not in the certificate))
-<a id="__codelineno-0-28" name="__codelineno-0-28" href="#__codelineno-0-28"></a>  forge decode        &lt;in.ac3|in.ec3|in.ac4|in.thd|in.mlp|in.mkv|in.mp4|in.ts&gt; &lt;out.wav&gt; [objects_dir] [adm_out] (AC-3, E-AC-3 or AC-4, bare or inside a container; the stream decides. AC-4: every layout up to 7.1.4 and the immersive element in every codec mode; a presentation with A-JOC or direct-coded objects renders them to the output&#39;s speakers as coded (7.1.4 by default), and syntax-trace=&lt;file&gt; writes what the decoder reads. objects_dir: export each object&#39;s own PCM as its own object_NN.wav there - JOC-reconstructed for E-AC-3 Atmos, D10&#39;s decoded objects for AC-4. adm_out (needs -DICLFORGE_BUILD_ADM=ON): write a Dolby Atmos Master ADM Profile BW64 there (for E-AC-3 its objects; for AC-4, every bed and dynamic object with its own decoded Annex F properties) - bed/LFE channels pinned to their speaker, dynamic objects positioned by their own timeline. For TrueHD, truehd-presentation=all gives objects_dir each channel of substream 3 and adm_out its beds and objects (provisional, libs/truehd/ERRATA.md entry 61), and another presentation gives adm_out its bed alone)
-<a id="__codelineno-0-29" name="__codelineno-0-29" href="#__codelineno-0-29"></a>  forge probe         &lt;in.ac3|in.ec3|in.ac4|in.thd|in.mlp|in.mkv|in.mp4|in.ts&gt; [json=1] [detail=frames|blocks] (inspect AC-3/E-AC-3 layout, substreams, metadata, objects, tools and CRC, or AC-4 TOC/presentations/substream groups, or a TrueHD/MLP stream&#39;s substreams, rate and parity and CRC checks (detail= is not read for it), bare or inside a container, and what the container says of its track; table or documented JSON)
-<a id="__codelineno-0-30" name="__codelineno-0-30" href="#__codelineno-0-30"></a>  forge transcode     &lt;in.ac3|in.ec3|in.ac4|in.thd|in.mlp&gt; &lt;out.ac3|out.ec3|out.ac4&gt; [bitrate_kbps] [layout] (decode and re-encode, carrying dialnorm, compr and the mix metadata across - the DD+-to-DD path for optical and AC-3-only HDMI sinks - or between AC-4 and AC-3 or E-AC-3 either way: an AC-4 presentation, chosen as decode chooses one, becomes the programme, decoded without DRC and re-encoded with its drc_eac3_profile, dialnorm and downmix values; an AC-3 or E-AC-3 source&#39;s dialnorm and downmix values go to AC-4, and drc= names its DRC profile. The output codec comes from the output name&#39;s suffix, or from codec=; the bitrate defaults to 448 kbps, or 192 for AC-4)
-<a id="__codelineno-0-31" name="__codelineno-0-31" href="#__codelineno-0-31"></a>  forge metadata      &lt;in.ac3|in.ec3|in.thd&gt; &lt;out.ac3|out.ec3|out.thd&gt;       (rewrite dialnorm/compr/bsmod/dsurmod on an existing stream and re-stamp its CRCs; the audio is copied through untouched, not re-encoded. A TrueHD stream&#39;s channel meaning (TH spec section 14: dialogue norm, mix level, source format and control bit per presentation, and the two DRC start-up gains) is set in every major sync, with its CRC, from truehd-dialnorm-6ch= and the options like it; provisional, no oracle until the DEE set)
-<a id="__codelineno-0-32" name="__codelineno-0-32" href="#__codelineno-0-32"></a>  forge normalize     &lt;in.ac3|in.ec3|in.thd&gt; &lt;out.ac3|out.ec3|out.thd&gt;       (measure BS.1770-4 loudness and write the dialnorm it implies (ATSC A/85 §8), audio untouched. A TrueHD stream: each presentation&#39;s loudness (BS.1770-5 Annex 3) sets that presentation&#39;s dialogue norm in every major sync; no gain is applied, since the stream is lossless; provisional, no oracle until the DEE set)
-<a id="__codelineno-0-33" name="__codelineno-0-33" href="#__codelineno-0-33"></a>  forge cut           &lt;in.ac3|in.ec3&gt; &lt;out.ac3|out.ec3&gt; [start_seconds] [duration_seconds] (extract on access-unit boundaries; nothing is re-encoded)
-<a id="__codelineno-0-34" name="__codelineno-0-34" href="#__codelineno-0-34"></a>  forge cat           &lt;out.ac3|out.ec3&gt; &lt;in1&gt; &lt;in2&gt; [in3...]  (join streams end to end (output FIRST, since the input list is variadic); refuses inputs whose codec, rate, layout or substream shape differ)
-<a id="__codelineno-0-35" name="__codelineno-0-35" href="#__codelineno-0-35"></a>  forge levels        &lt;in.wav|in.ac3|in.ec3|in.ac4|in.thd|in.mlp|in.mkv|in.mp4|in.ts&gt; (per-channel peak/RMS report; an AC-4 presentation as coded; TrueHD and MLP as decoded (truehd-presentation=, truehd-check=))
-<a id="__codelineno-0-36" name="__codelineno-0-36" href="#__codelineno-0-36"></a>  forge loudness      &lt;in.wav|in.ac3|in.ec3|in.ac4|in.thd|in.mlp|in.mkv|in.mp4|in.ts&gt; (BS.1770-4 loudness -&gt; dialnorm, beside a stream&#39;s own: an AC-3 or E-AC-3 stream&#39;s first programme, or an AC-4 presentation as coded, in AC-4&#39;s steps of 0.25 dB; a TrueHD or MLP stream&#39;s integrated loudness and true peak (BS.1770-5 Annex 3 weights; truehd-presentation=, truehd-check=))
-<a id="__codelineno-0-37" name="__codelineno-0-37" href="#__codelineno-0-37"></a>  forge qc            &lt;in.ac3|in.ec3|in.ac4|in.thd|in.mlp|in.mkv|in.mp4|in.ts&gt; [preset=&lt;name&gt;|all] [layout=bed|rendered] [objects=&lt;71|512|514|714&gt;] (bitstream-aware loudness QC: measured loudness vs. embedded dialnorm/compr, optional preset gate, optional BS.1770-5 Annex 4 object re-render; an AC-4 presentation as coded, against its dialnorm and the loudness it states; a TrueHD or MLP stream&#39;s integrity gate (lossless check, CRCs and parity, TH spec section 18&#39;s data rate) and the loudness of each presentation beside its dialogue norm, the preset judged on truehd-presentation= (the largest by default); exit 6 when a gate fails)
-<a id="__codelineno-0-38" name="__codelineno-0-38" href="#__codelineno-0-38"></a>  forge spdif         &lt;in.ac3|in.ec3|in.ac4|in.thd&gt; &lt;out.wav&gt; (IEC 61937 wrap as playable PCM16 WAV, one programme of a multi-programme E-AC-3 stream (programme=); AC-4 in IEC 61937-14&#39;s bursts; TrueHD in MAT bursts (an eight-channel WAV, or the raw bursts when the output is not .wav))
-<a id="__codelineno-0-39" name="__codelineno-0-39" href="#__codelineno-0-39"></a>  forge unspdif       &lt;in.wav|in.raw|-&gt; &lt;out.ac3|out.ec3|out.ac4|out.thd|-&gt; (the inverse: recover the elementary stream from IEC 61937 bursts, as captured from an S/PDIF or HDMI input or written by &#39;spdif&#39;. &#39;-&#39; pipes either end)
-<a id="__codelineno-0-40" name="__codelineno-0-40" href="#__codelineno-0-40"></a>  forge project       &lt;project.forgeproj&gt; [out] [print]       (encode what a Forge project file says, by running the commands it stands for: the line the Forge GUI&#39;s command bar shows for the same settings. out is where the result goes (beside the project, named for it, by default); print shows the commands and runs none of them)
-<a id="__codelineno-0-41" name="__codelineno-0-41" href="#__codelineno-0-41"></a>  forge mkv           &lt;in.ac3|in.ec3|in.thd|in.mlp&gt; &lt;out.mkv&gt; (wrap as a playable Matroska file (A_AC3, A_EAC3 or A_TRUEHD); AC-4 is refused, Matroska registering no codec ID for it)
-<a id="__codelineno-0-42" name="__codelineno-0-42" href="#__codelineno-0-42"></a>  forge mp4           &lt;in.ac3|in.ec3|in.ac4|in.thd|in.mlp&gt; &lt;out.mp4&gt; (wrap as playable MP4 with dac3/dec3 for AC-3/E-AC-3, dac4 for AC-4 or &#39;mlpa&#39;/&#39;dmlp&#39; for TrueHD and MLP)
-<a id="__codelineno-0-43" name="__codelineno-0-43" href="#__codelineno-0-43"></a>  forge fmp4          &lt;in.ac3|in.ec3|in.ac4|in.mkv|in.mp4|in.ts&gt; &lt;out_dir&gt; [frames_per_fragment] (fragmented MP4/CMAF + HLS/DASH manifests, ready for a packager; fallback-51 also writes an object-stripped 5.1 companion rendition. AC-4 as TS 103 190-2 Annex H has it: each fragment starting at an I-frame, the timescale Table E.1 gives, the ca4m and ca4s brands and the DASH descriptors of Annex G)
-<a id="__codelineno-0-44" name="__codelineno-0-44" href="#__codelineno-0-44"></a>  forge ts            &lt;in.ac3|in.ec3|in.ac4|in.thd|in.mlp&gt; &lt;out.ts&gt; [dvb|atsc|bluray] (wrap as MPEG-2 TS; AC-4 supports DVB only; TrueHD and MLP are Blu-ray&#39;s stream_type 0x83 (profile bluray, the default for them))
-<a id="__codelineno-0-45" name="__codelineno-0-45" href="#__codelineno-0-45"></a>  forge demux         &lt;in.mkv|in.mp4|in.ts&gt; &lt;out.ac3|out.ec3|out.ac4|out.thd&gt; (the inverse of &#39;mkv&#39;: unwrap the elementary stream a container carries. The container is identified by its own magic bytes, not by the file name. From a transport stream, an output named .thd or .mlp takes its TrueHD track, whatever other audio tracks come first in the programme; any other name takes the first track it can read)
-<a id="__codelineno-0-46" name="__codelineno-0-46" href="#__codelineno-0-46"></a>  forge remux         &lt;in.mkv|in.mp4|in.ts&gt; &lt;out.mkv|out.mp4|out.ts&gt; [dvb|atsc|bluray] (container-to-container: the input is identified by its magic bytes, the output by its extension, and everything either declares is re-derived from the bitstream - the dec3-repair case. A .ts output without a profile is DVB for AC-3, E-AC-3 and AC-4, and Blu-ray for TrueHD and MLP, which only bluray carries)
-<a id="__codelineno-0-47" name="__codelineno-0-47" href="#__codelineno-0-47"></a>  forge devices                                               (input and loopback capture endpoints)
-<a id="__codelineno-0-48" name="__codelineno-0-48" href="#__codelineno-0-48"></a>  forge outputs                                               (render endpoints + AC-3/E-AC-3 passthrough support)
-<a id="__codelineno-0-49" name="__codelineno-0-49" href="#__codelineno-0-49"></a>  forge identify      [device_index] [layout] [seconds] [routing] [level_db] (walk the identify tone across an output&#39;s speakers - pink noise on one rendered channel at a time, placed by the routing patch, so a room&#39;s wiring can be heard (layout &quot;-&quot; is the device&#39;s own speakers; routing 1,0,2,3,4,5 swaps the front pair))
-<a id="__codelineno-0-50" name="__codelineno-0-50" href="#__codelineno-0-50"></a>  forge play          &lt;in.ac3|in.ec3|in.ac4|in.mkv|in.mp4|in.ts&gt; [device_index] (exclusive-mode IEC 61937 passthrough, following the sink (bsid decides the source format; a named device that rejects it gets an automatic AC-3/PCM fallback - follow=off for the plain refusal). AC-4, which no receiver takes over IEC 61937 yet, is decoded and played as PCM, as &#39;monitor&#39; plays it)
-<a id="__codelineno-0-51" name="__codelineno-0-51" href="#__codelineno-0-51"></a>  forge monitor       &lt;in.ac3|in.ec3|in.ac4|in.mkv|in.mp4|in.ts&gt; [device_index] (decode and play on an ordinary (non-bitstreamed) output; a TrueHD or MLP stream too, with truehd-presentation=, its channels sent in the output&#39;s speaker order when each has a speaker of its own - a 7.1 stream&#39;s side surrounds and rears are swapped to the 7.1 mask&#39;s order - and as the stream carries them when one has none)
-<a id="__codelineno-0-52" name="__codelineno-0-52" href="#__codelineno-0-52"></a>  forge spatial       &lt;in.ec3&gt; [device_index]                 (decode the object layer onto Windows Spatial Sound - dynamic objects at their OAMD positions, the bed&#39;s LFE static (Windows spatial object renderer))
-<a id="__codelineno-0-53" name="__codelineno-0-53" href="#__codelineno-0-53"></a>  forge help          [&lt;command&gt;|exit-codes]                  (one command&#39;s own arguments and grammars, not the whole manual)
-<a id="__codelineno-0-54" name="__codelineno-0-54" href="#__codelineno-0-54"></a>  forge man                                                   (the generated groff man page, on stdout)
-<a id="__codelineno-0-55" name="__codelineno-0-55" href="#__codelineno-0-55"></a>  forge completions   &lt;bash|zsh|fish|powershell&gt;              (the generated completion script for that shell, on stdout)
+<a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a>  forge eac3-encode   &lt;in.wav&gt; &lt;out.ec3&gt; [bitrate_kbps] [tools] [layout] [vbr] [in2.wav] (in2.wav: the Ch2 of layout 1+1, if Ch1 is a different mono file. For more than one source, you can also use src= and map=. programme2= (up to programme8=) is different. It adds one more independent E-AC-3 substream, not a channel of this one. That substream has its own layout, bit rate, dialnorm and metadata (programmeN-layout=, -bitrate= and -&lt;field&gt;=).)
+<a id="__codelineno-0-23" name="__codelineno-0-23" href="#__codelineno-0-23"></a>  forge ac4-encode    &lt;in.wav&gt; &lt;out.ac4|out.mp4&gt; [bitrate_kbps] (Encodes mono, stereo, 5.0, 5.1, 5.0.4 or 5.1.4 at 48 or 44.1 kHz to AC-4. The WAV order is that of decode. The output is raw sync frames with CRC, or an MP4 with the &#39;ac-4&#39; sample entry for a .mp4, .m4a or .mov name. The codec mode comes from the bit rate for each channel. In mono and stereo, it is ASPX (A-SPX above a crossover, with companding at the lower rates) below 96 kbps, and SIMPLE from there. In 5.X, it is ASPX_ACPL_3 (a Lo/Ro downmix and A-CPL) below 22.4 kbps. It is ASPX_ACPL_2 (downmixes of each side and C, and A-CPL) below 33.6, ASPX below 76.8, and SIMPLE from there. 5.1.4 uses the immersive element, as the 5.1.4 streams of DEE do. It is in ASPX_ACPL_2 below 480 kbps in total, ASPX_SCPL below 640, and SCPL from there. The options below set the codec mode, the frame rate, the rate mode, the I-frames, the CRC and the metadata. substreamN= adds a substream with its own input, and presentationN= adds a presentation that plays substreams. syntax-trace=&lt;file&gt; writes what the encoder writes.)
+<a id="__codelineno-0-24" name="__codelineno-0-24" href="#__codelineno-0-24"></a>  forge truehd-encode &lt;in.wav&gt; &lt;out.thd|out.mkv|out.mp4|out.ts|out.m2ts&gt; (Encodes 1 to 8 channels of 16 or 24 bit PCM to a lossless TrueHD stream. The rate is 44.1, 48, 88.2, 96, 176.4 or 192 kHz. The speakers come from the channel mask of the WAV. Without a mask, the order is that of TrueHD (L R C LFE Ls Rs Lrs Rrs). src=, map= and offset= put the channels of more than one WAV at TrueHD channels. The output is a bare stream, or Matroska, MP4 or a Blu-ray transport stream for a .mkv, .mp4, .ts or .m2ts name. A decode gives the same samples, bit for bit, and the strict decode of FFmpeg does too. Each restart interval (truehd-restart=, default 128 access units) has FIR prediction (truehd-fir-order=) and a pair matrix where it helps (truehd-matrix=). The encoder uses the shortest of three codebooks or raw residuals. With truehd-downmix=standard, the 2 and 6 channel presentations are a stereo and a 5.1 downmix of the source (truehd-downmix-gains=). With none, they are the first channels of the source. The stream stays in truehd-peak-rate= (18000 kbit/s, the maximum of Blu-ray) and in the 75 ms of TH spec section 18. truehd-rate-check=lenient writes a stream that does not, and counts the errors. verify decodes each access unit after its encode, and compares it with the input. 24 bit input stays 24 bit. 16 bit input gives the same samples, and the stream has its empty low bits as an output shift. truehd-dialnorm-6ch= and the options with similar names set the channel meaning (TH spec section 14) in each major sync. Without them, it is zero. This is provisional, with no reference until the DEE set.)
+<a id="__codelineno-0-25" name="__codelineno-0-25" href="#__codelineno-0-25"></a>  forge truehd-atmos  &lt;objects.wav|master.adm.wav&gt; &lt;out.thd|out.mkv|out.mp4|out.ts|out.m2ts&gt; [paths.txt] (Encodes the object channels of a TrueHD Atmos stream. The input is 2 to 16 channels of 24 bit PCM at 48, 96 or 192 kHz, or an ADM master (BW64; needs -DICLFORGE_BUILD_ADM=ON). An ADM master gives its LFE first, then its beds and objects, on their own paths. If there are more than fit, the command mixes the nearest ones together. The two higher rates are provisional: there is no record that a Dolby tool read the object metadata there. At all three rates, the bed is 7.1 and the metadata frame is 1536 samples. The objects go in substream 3 (restart sync 0x31EC). The first channel is the LFE (truehd-objects-lfe=off: all are objects). A 7.1 bed goes in substreams 0 to 2. It is truehd-bed=&lt;7.1 WAV&gt;, or the renderer puts the objects on 7.1 from the same metadata. The positions of the objects go in the evolution frames of the access units, one frame each 1536 samples. paths.txt is the scene file of atmos-path, for the objects after the LFE. The others stay in an even fan around the room. A decode with truehd-presentation=all gives the object channels back, bit for bit, and the best presentation gives the bed. No program outside this project reads substream 3. Thus the stream is provisional and has no signature, and a licensed decoder can refuse it (libs/truehd/ERRATA.md entries 61 to 64). The other truehd-* options are the same as for truehd-encode.)
+<a id="__codelineno-0-26" name="__codelineno-0-26" href="#__codelineno-0-26"></a>  forge ac4-sign      &lt;in.ac4&gt; &lt;out.ac4&gt; content-key=&lt;path&gt; content-chain=&lt;path&gt; [publisher-uuid=&lt;uuid&gt;] (Makes a signed copy of a raw AC-4 stream. It adds a content signature after the last sync frame (ECDSA P-256, in Thrift, with the certificate chain). The key and the chain are your own, and the program has none. The sync frames do not change, so a signed file plays the same as the original. It refuses an MP4, because CS spec v2.6 does not include one. publisher-uuid= (the UUID of your publisher account), publisher-name=, product-id=, product-name=, wrapper-name=, os-name=, os-version= and os-description= tell who signed, and where. leaf-title= and signed-date= change what it writes and checks.)
+<a id="__codelineno-0-27" name="__codelineno-0-27" href="#__codelineno-0-27"></a>  forge ac4-verify    &lt;in.ac4&gt; [trust-anchor=&lt;path&gt;] [pin=&lt;fingerprint&gt;] (Checks the content signature of a raw AC-4 stream. It checks the digests, the ECDSA signature, the chain and its dates, and the title of the signing certificate. It exits 0 only if the signature is correct and a trust-anchor= or pin= agrees with its certificates. unanchored-ok also accepts a correct signature without an anchor. check-content prints the checks and always exits 0. It checks the certificates at the signed date, unless verify-time= gives a different time. verify-content also refuses a signer nonce or a publisher UUID that is not as CS spec v2.6 section 5.3 asks. expect-publisher-uuid= gives the publisher accounts to accept, because the UUID is not in the certificate.)
+<a id="__codelineno-0-28" name="__codelineno-0-28" href="#__codelineno-0-28"></a>  forge decode        &lt;in.ac3|in.ec3|in.ac4|in.thd|in.mlp|in.mkv|in.mp4|in.ts&gt; &lt;out.wav&gt; [objects_dir] [adm_out] (Decodes AC-3, E-AC-3, AC-4, TrueHD or MLP, bare or in a container. The stream sets the codec. AC-4: all layouts up to 7.1.4, and the immersive element in all codec modes. A presentation with objects (A-JOC or direct-coded) renders them to the speakers of the output (default 7.1.4). syntax-trace=&lt;file&gt; writes what the decoder reads. objects_dir: writes the PCM of each object there, as object_NN.wav. For E-AC-3 Atmos, these are the objects from JOC. adm_out (needs -DICLFORGE_BUILD_ADM=ON): writes a Dolby Atmos Master ADM Profile BW64 there. Bed and LFE channels stay at their speakers, and dynamic objects move on their own timeline. TrueHD: truehd-presentation=all gives objects_dir each channel of substream 3, and gives adm_out its beds and objects (provisional, libs/truehd/ERRATA.md entry 61). A different presentation gives adm_out only its bed. strict: exits 2 if a frame or unit was lost after the first one that decoded, and the output still has all that decoded. A lost unit is an AC-4 frame that waits for an I-frame, a concealed frame, or a TrueHD unit that a lenient decode dropped. Without strict, such a decode exits 0 with a warning.)
+<a id="__codelineno-0-29" name="__codelineno-0-29" href="#__codelineno-0-29"></a>  forge probe         &lt;in.ac3|in.ec3|in.ac4|in.thd|in.mlp|in.mkv|in.mp4|in.ts&gt; [json=1] [detail=frames|blocks] (Shows what is in a stream, bare or in a container, as a table or as JSON. AC-3 and E-AC-3: layout, substreams, metadata, objects, tools and CRC. AC-4: the TOC, presentations and substream groups. TrueHD and MLP: substreams, rate, and the parity and CRC checks. For TrueHD, it also shows the channel meaning of TH spec section 14 (provisional, with no reference until the DEE set). In a container, it also shows what the container tells about its track.)
+<a id="__codelineno-0-30" name="__codelineno-0-30" href="#__codelineno-0-30"></a>  forge transcode     &lt;in.ac3|in.ec3|in.ac4|in.thd|in.mlp&gt; &lt;out.ac3|out.ec3|out.ac4&gt; [bitrate_kbps] [layout] (Decodes a stream and encodes it again, and keeps dialnorm, compr and the mix metadata. Use it to send E-AC-3 as AC-3 to an optical output, or to an HDMI device that accepts only AC-3. It also goes between AC-4 and AC-3 or E-AC-3, in the two directions. From AC-4, the programme is one presentation, which it selects as decode does. It decodes that without DRC, and keeps its drc_eac3_profile, dialnorm and downmix values. To AC-4, it keeps the dialnorm and downmix values of the source, and drc= gives the DRC profile. It can encode TrueHD and MLP to each of the three codecs, and keeps their dialogue norm. The output codec comes from the end of the output name, or from codec=. The default bit rate is 448 kbps, or 192 for AC-4.)
+<a id="__codelineno-0-31" name="__codelineno-0-31" href="#__codelineno-0-31"></a>  forge metadata      &lt;in.ac3|in.ec3|in.thd&gt; &lt;out.ac3|out.ec3|out.thd&gt; (Changes dialnorm, compr, bsmod and dsurmod in a stream, and writes its CRCs again. It copies the audio with no change and no new encode. For TrueHD, it sets the channel meaning of TH spec section 14 in each major sync, with its CRC. truehd-dialnorm-6ch= and the options with similar names give the values. This is provisional, with no reference until the DEE set.)
+<a id="__codelineno-0-32" name="__codelineno-0-32" href="#__codelineno-0-32"></a>  forge normalize     &lt;in.ac3|in.ec3|in.thd&gt; &lt;out.ac3|out.ec3|out.thd&gt; (Measures the BS.1770-4 loudness, and writes the dialnorm for it (ATSC A/85 §8). The audio does not change. For TrueHD, the integrated loudness of each presentation (BS.1770-5 Annex 3) sets its dialogue norm in each major sync. The stream is lossless, so only the field changes, and there is no gain. This is provisional, with no reference until the DEE set.)
+<a id="__codelineno-0-33" name="__codelineno-0-33" href="#__codelineno-0-33"></a>  forge cut           &lt;in.ac3|in.ec3|in.thd|in.mlp&gt; &lt;out&gt; [start_seconds] [duration_seconds] (Copies a part of a stream, from one access unit to another, with no new encode. For TrueHD and MLP, the part starts at the first access unit with a major sync at or after the start time. The command prints the time that it used.)
+<a id="__codelineno-0-34" name="__codelineno-0-34" href="#__codelineno-0-34"></a>  forge cat           &lt;out&gt; &lt;in1&gt; &lt;in2&gt; [in3...]              (Joins streams, one after the other. The output comes first, because the list of inputs can have any length. It refuses inputs with a different codec, rate, layout or substream shape. For TrueHD and MLP, it also refuses an input that does not start with a major sync.)
+<a id="__codelineno-0-35" name="__codelineno-0-35" href="#__codelineno-0-35"></a>  forge levels        &lt;in.wav|in.ac3|in.ec3|in.ac4|in.thd|in.mlp|in.mkv|in.mp4|in.ts&gt; (Shows the peak and RMS of each channel. AC-4: a presentation as coded. TrueHD and MLP: as decoded (truehd-presentation=, truehd-check=).)
+<a id="__codelineno-0-36" name="__codelineno-0-36" href="#__codelineno-0-36"></a>  forge loudness      &lt;in.wav|in.ac3|in.ec3|in.ac4|in.thd|in.mlp|in.mkv|in.mp4|in.ts&gt; (Measures the BS.1770-4 loudness, and shows the dialnorm for it adjacent to the value in the stream. AC-3 and E-AC-3: the first programme. AC-4: a presentation as coded, in the AC-4 steps of 0.25 dB. TrueHD and MLP: the integrated loudness and true peak (BS.1770-5 Annex 3 weights; truehd-presentation=, truehd-check=).)
+<a id="__codelineno-0-37" name="__codelineno-0-37" href="#__codelineno-0-37"></a>  forge qc            &lt;in.ac3|in.ec3|in.ac4|in.thd|in.mlp|in.mkv|in.mp4|in.ts&gt; [preset=&lt;name&gt;|all] [layout=bed|rendered] [objects=&lt;71|512|514|714&gt;] [report=&lt;out.json|out.html&gt;] (Compares the measured loudness with the dialnorm and compr in the stream. It can also apply a preset gate, and render the objects again (BS.1770-5 Annex 4). AC-4: a presentation as coded, against its dialnorm and the loudness that it states. TrueHD and MLP: an integrity gate (lossless check, CRCs, parity and the data rate of TH spec section 18). It also shows the loudness of each presentation and its dialogue norm. The preset applies to truehd-presentation= (default: the largest). It exits 6 if a gate fails.)
+<a id="__codelineno-0-38" name="__codelineno-0-38" href="#__codelineno-0-38"></a>  forge spdif         &lt;in.ac3|in.ec3|in.ac4|in.thd&gt; &lt;out.wav&gt; (Writes IEC 61937 bursts as a PCM16 WAV that you can play. From an E-AC-3 stream with more than one programme, it uses one (programme=). AC-4 uses the bursts of IEC 61937-14. TrueHD uses MAT bursts, in a WAV with eight channels, or as raw bursts for an output name without .wav.)
+<a id="__codelineno-0-39" name="__codelineno-0-39" href="#__codelineno-0-39"></a>  forge unspdif       &lt;in.wav|in.raw|-&gt; &lt;out.ac3|out.ec3|out.ac4|out.thd|-&gt; (Gets the elementary stream back from IEC 61937 bursts, the opposite of &#39;spdif&#39;. The bursts can come from an S/PDIF or HDMI capture, or from &#39;spdif&#39;. &#39;-&#39; is a pipe, for the input or the output.)
+<a id="__codelineno-0-40" name="__codelineno-0-40" href="#__codelineno-0-40"></a>  forge project       &lt;project.forgeproj&gt; [out] [print]       (Encodes what a Forge project file tells it to, with the same commands that the command bar of the Forge window shows. out is the location of the result (default: adjacent to the project, with the same name). print shows the commands, and does not run them.)
+<a id="__codelineno-0-41" name="__codelineno-0-41" href="#__codelineno-0-41"></a>  forge mkv           &lt;in.ac3|in.ec3|in.thd|in.mlp&gt; &lt;out.mkv&gt; (Puts a stream in a Matroska file (A_AC3, A_EAC3 or A_TRUEHD). It refuses AC-4, because Matroska has no codec ID for it.)
+<a id="__codelineno-0-42" name="__codelineno-0-42" href="#__codelineno-0-42"></a>  forge mp4           &lt;in.ac3|in.ec3|in.ac4|in.thd|in.mlp&gt; &lt;out.mp4&gt; (Puts a stream in an MP4 file: dac3 or dec3 for AC-3 and E-AC-3, dac4 for AC-4, and &#39;mlpa&#39; and &#39;dmlp&#39; for TrueHD and MLP.)
+<a id="__codelineno-0-43" name="__codelineno-0-43" href="#__codelineno-0-43"></a>  forge fmp4          &lt;in.ac3|in.ec3|in.ac4|in.mkv|in.mp4|in.ts&gt; &lt;out_dir&gt; [frames_per_fragment] (Writes fragmented MP4 (CMAF) with HLS and DASH manifests, ready for a packager. fallback-51 also writes a 5.1 version without objects. AC-4 follows TS 103 190-2 Annex H. Each fragment starts at an I-frame, and the timescale is that of Table E.1. The brands are ca4m and ca4s, and the DASH descriptors are those of Annex G.)
+<a id="__codelineno-0-44" name="__codelineno-0-44" href="#__codelineno-0-44"></a>  forge ts            &lt;in.ac3|in.ec3|in.ac4|in.thd|in.mlp&gt; &lt;out.ts|out.m2ts&gt; [dvb|atsc|bluray] (Puts a stream in an MPEG-2 transport stream. AC-4 is for DVB only. TrueHD and MLP use stream_type 0x83 of Blu-ray (profile bluray, their default). bluray is also the default for an output with the name .m2ts, which has the 192-byte packets of Blu-ray.)
+<a id="__codelineno-0-45" name="__codelineno-0-45" href="#__codelineno-0-45"></a>  forge demux         &lt;in.mkv|in.mp4|in.ts&gt; &lt;out.ac3|out.ec3|out.ac4|out.thd&gt; (Gets the elementary stream out of a container, the opposite of &#39;mkv&#39;. The first bytes of the file identify the container, not the file name. From a transport stream, an output name with .thd or .mlp takes the TrueHD track. A different name takes the first track that the command can read.)
+<a id="__codelineno-0-46" name="__codelineno-0-46" href="#__codelineno-0-46"></a>  forge remux         &lt;in.mkv|in.mp4|in.ts&gt; &lt;out.mkv|out.mp4|out.ts|out.m2ts&gt; [dvb|atsc|bluray] (Copies a stream from one container to another. The first bytes of the input identify it, and the extension of the output sets its type. All that the two containers declare comes from the bitstream again, so this can repair a bad dec3. A .ts output without a profile is DVB for AC-3, E-AC-3 and AC-4. It is Blu-ray for TrueHD and MLP, which only bluray can carry. An .m2ts output is Blu-ray.)
+<a id="__codelineno-0-47" name="__codelineno-0-47" href="#__codelineno-0-47"></a>  forge devices                                               (shows the input devices and the loopback capture devices)
+<a id="__codelineno-0-48" name="__codelineno-0-48" href="#__codelineno-0-48"></a>  forge outputs                                               (shows the output devices, and if they accept AC-3 and E-AC-3 passthrough)
+<a id="__codelineno-0-49" name="__codelineno-0-49" href="#__codelineno-0-49"></a>  forge identify      [device_index] [layout] [seconds] [routing] [level_db] (Plays pink noise on one speaker of an output at a time, through the routing patch, so that you can hear how the room is connected. layout &quot;-&quot; is the layout of the device. routing 1,0,2,3,4,5 exchanges the front pair.)
+<a id="__codelineno-0-50" name="__codelineno-0-50" href="#__codelineno-0-50"></a>  forge play          &lt;in.ac3|in.ec3|in.ac4|in.thd|in.mlp|in.mkv|in.mp4|in.ts&gt; [device_index] (Sends the stream to a receiver as IEC 61937, in exclusive mode. bsid gives the source format. If a named device refuses it, the command sends AC-3 or PCM (follow=off: it stops). TrueHD goes as MAT to an output that opens that link. On all other outputs, it plays the decode, or AC-3 if the PCM of the output is stereo. No receiver accepts AC-4 on IEC 61937 at this time, so AC-4 plays as decoded PCM, as &#39;monitor&#39; plays it.)
+<a id="__codelineno-0-51" name="__codelineno-0-51" href="#__codelineno-0-51"></a>  forge monitor       &lt;in.ac3|in.ec3|in.ac4|in.thd|in.mlp|in.mkv|in.mp4|in.ts&gt; [device_index] (Decodes a stream, and plays it as PCM on a usual output. For TrueHD and MLP, truehd-presentation= selects the presentation.)
+<a id="__codelineno-0-52" name="__codelineno-0-52" href="#__codelineno-0-52"></a>  forge spatial       &lt;in.ec3&gt; [device_index]                 (Plays the objects of a stream on Windows Spatial Sound. The dynamic objects go to their OAMD positions, and the LFE of the bed stays static.)
+<a id="__codelineno-0-53" name="__codelineno-0-53" href="#__codelineno-0-53"></a>  forge help          [&lt;command&gt;|exit-codes]                  (shows the arguments of one command, not the full manual)
+<a id="__codelineno-0-54" name="__codelineno-0-54" href="#__codelineno-0-54"></a>  forge man                                                   (writes the generated groff man page to standard output)
+<a id="__codelineno-0-55" name="__codelineno-0-55" href="#__codelineno-0-55"></a>  forge completions   &lt;bash|zsh|fish|powershell&gt;              (writes the generated completion script for that shell to standard output)
 </code></pre></div>
 <h2 id="by-category">By category<a class="headerlink" href="#by-category" title="Permanent link">&para;</a></h2>
 <h3 id="synthesis-generate-a-stream-from-nothing">Synthesis — generate a stream from nothing<a class="headerlink" href="#synthesis-generate-a-stream-from-nothing" title="Permanent link">&para;</a></h3>
@@ -7662,6 +7816,7 @@
 <p><strong>The LFE.</strong> <code>atmos-adm</code> and <code>atmos-iab</code> do not make an object from the LFE of the master. The stream has its own LFE, and the LFE of the master goes to it with no change of level. Thus the LFE does not use one of the fifteen object slots.</p>
 <p>A 9.1.6 master has fifteen speaker feeds and an LFE, and thus it fits. The status line counts the LFE one time (<code>15 bed speaker feed(s) + 0 dynamic object(s) + the bed's LFE = 16 objects</code>).</p>
 <p>A stream has only one LFE. If a master has two (LFE and LFE2), the command adds them together and gives a warning. The command refuses a master that contains only an LFE, because an Atmos stream needs a speaker feed or an object.</p>
+<p><strong>More objects than the stream carries.</strong> An E-AC-3 Atmos stream carries 15 bed channels and objects, and the LFE. The limit of <code>truehd-atmos</code> is the same. AC-4 carries 64 with the LFE. A master can have a maximum of 128. From a larger master than the stream carries, the commands mix the sources that are nearest to each other into shared objects. A warning gives the two numbers and the average distance that a source moved. <code>codec=ac4</code> keeps the most separation.</p>
 <h4 id="ac-4-objects-from-a-wav">AC-4 objects from a WAV<a class="headerlink" href="#ac-4-objects-from-a-wav" title="Permanent link">&para;</a></h4>
 <p><code>atmos-encode</code> with <code>codec=ac4</code> writes AC-4 objects from the channels of a WAV file, or from <code>src=</code>, <code>map=</code> and <code>offset=</code>. The coding is A-JOC by default, or direct with <code>coding=direct</code>. The output is a raw stream with the CRC of Part 2 Annex G (or without it, <code>crc=off</code>). For an <code>.mp4</code>, <code>.m4a</code> or <code>.mov</code> output, it is an MP4 file. <a href="../../gui/objects-and-motion/#ac-4-objects">GUI → Objects &amp; motion</a> shows this command, and the two write the same bytes.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>forge<span class="w"> </span>atmos-encode<span class="w"> </span>stems.wav<span class="w"> </span>out.ac4<span class="w"> </span><span class="m">256</span><span class="w"> </span><span class="nv">codec</span><span class="o">=</span>ac4
@@ -7704,7 +7859,8 @@
 <p>If there is an error, the command prints the cause. The cause can be a bit stream or MXF error (<code>iclforge::iab::IabError</code>). It can also be an error in the conversion (<code>iclforge::adm::BridgeError</code>), such as a reserved <code>ChannelID</code> of Table 19, or missing audio essence.</p>
 <p>For the parser and the conversion, see <a href="../../../library/iab/">IAB reading</a> and <a href="../../../library/adm-bridge/#bridging-iab">ADM → Atmos bridging</a>. For a small example program that does the same, see <a href="https://github.com/iainchesworthlabs/iclforge/blob/main/examples/encode_iab.cpp"><code>examples/encode_iab.cpp</code></a>.</p>
 <h3 id="object-layer-strip">Object-layer strip<a class="headerlink" href="#object-layer-strip" title="Permanent link">&para;</a></h3>
-<p><code>strip-objects</code> removes the JOC and OAMD object layer from a Dolby Digital Plus stream, and does not decode it. The result is a plain DD+ 5.1 stream, and the audio of its bed has the same bits.</p>
+<p><code>strip-objects</code> removes the JOC and OAMD object layer from a Dolby Digital Plus stream, and does not decode it. The result is a plain DD+ stream, and the audio of its bed has the same bits.</p>
+<p>The bed can have any layout, and a frame can have any number of blocks. In a Blu-ray 7.1 stream, each access unit starts with an AC-3 frame. The command copies that frame, and removes the objects from the E-AC-3 frames after it.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a>forge<span class="w"> </span>strip-objects<span class="w"> </span>atmos.ec3<span class="w"> </span>bed51.ec3
 </code></pre></div>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a>stripped 63 of 63 frame(s) in atmos.ec3 -&gt; bed51.ec3 (7032 bytes removed, 105864 left)
@@ -7752,6 +7908,7 @@
 </tbody>
 </table>
 <p>The input of these commands can be an elementary stream, or a Matroska, MP4 or MPEG-TS container. The program finds the type from the content and not from the name. <code>demux</code> uses the same readers.</p>
+<p>An AC-3, E-AC-3 or AC-4 elementary stream can start or stop in the middle of a frame, for example when a recording was cut. The commands that read an encoded stream use the complete frames, and show on stderr the number of bytes that they left out at each end.</p>
 <p><strong><code>decode</code>.</strong> The stream selects the decoder. If an AC-3 or E-AC-3 stream has three channels or more, the WAV file has its speaker mask. Thus <code>encode</code> can read the file and use the same coding mode again. For AC-4, <code>decode</code> can read these layouts:</p>
 <table>
 <thead>
@@ -8179,7 +8336,7 @@
 <p><code>live</code> does not encode TrueHD. <code>fmp4</code> and <code>play</code> do not read it, and tell you so (exit status 1).</p>
 <p>Many parts of the TrueHD support are <strong>provisional</strong>, because no other tool can show that they are correct. <a href="https://github.com/iainchesworthlabs/iclforge/blob/main/libs/truehd/ERRATA.md"><code>libs/truehd/ERRATA.md</code></a> lists the open questions with their numbers. The numbers on this page refer to that file.</p>
 <h4 id="decode-levels-and-loudness"><code>decode</code>, <code>levels</code> and <code>loudness</code><a class="headerlink" href="#decode-levels-and-loudness" title="Permanent link">&para;</a></h4>
-<p><code>decode</code> writes the channels in the order of the stream. If that order is also the WAV order, the file has a channel mask. This is so for 5.1, but not for 7.1. The status line shows the names of the channels.</p>
+<p><code>decode</code> writes the channels in the WAV order, and the file has a channel mask that names the speakers. For 7.1, this order is L R C LFE Lrs Rrs Ls Rs: the back pair comes before the side pair. In the stream, the side pair comes first. If a WAV mask has no bit for one of the speakers (for example Lw), the channels stay in the order of the stream and the file has no mask. The status line shows the names of the channels in the order of the file.</p>
 <table>
 <thead>
 <tr>
@@ -8360,7 +8517,7 @@
 </tr>
 <tr>
 <td><code>ts</code></td>
-<td>A Blu-ray transport stream (<code>stream_type</code> <code>0x83</code>, <code>HDMV</code> registration). The third argument is <code>bluray</code> or nothing. <code>dvb</code> and <code>atsc</code> are usage errors. For the other codecs, <code>bluray</code> is a usage error.</td>
+<td>A Blu-ray transport stream (<code>stream_type</code> <code>0x83</code>, <code>HDMV</code> registration). The third argument is <code>bluray</code> or nothing. <code>dvb</code> and <code>atsc</code> are usage errors.</td>
 </tr>
 <tr>
 <td><code>remux</code> to <code>.ts</code></td>
@@ -8398,13 +8555,13 @@
 </ul>
 <p><code>transcode</code> cannot write AC-4 with eight channels. For an 8 channel presentation, it uses the 6 channel presentation of the stream. No command transcodes to TrueHD. <code>fmp4</code> does not read TrueHD, and tells you so (exit status 1).</p>
 <h4 id="truehd-encode"><code>truehd-encode</code><a class="headerlink" href="#truehd-encode" title="Permanent link">&para;</a></h4>
-<p><code>truehd-encode &lt;in.wav&gt; &lt;out.thd|out.mkv|out.mp4|out.ts&gt;</code> encodes PCM with no loss. A TrueHD decoder gives back the same samples, bit for bit. The tests compare them with the strict decode of FFmpeg and with <code>forge decode</code>.</p>
+<p><code>truehd-encode &lt;in.wav&gt; &lt;out.thd|out.mkv|out.mp4|out.ts|out.m2ts&gt;</code> encodes PCM with no loss. A TrueHD decoder gives back the same samples, bit for bit. The tests compare them with the strict decode of FFmpeg and with <code>forge decode</code>.</p>
 <p>The channel mask of the WAV file gives the speakers:</p>
 <ul>
 <li>FL FR FC LFE SL SR becomes L R C LFE Ls Rs.</li>
 <li>A back pair becomes the surround pair. If the file also has side speakers, the back pair becomes Lrs Rrs.</li>
 <li>The encoder refuses a speaker that TrueHD does not have.</li>
-<li>A file without a mask must have the order that <code>decode</code> writes: L R C LFE Ls Rs Lrs Rrs.</li>
+<li>A file without a mask must have the TrueHD order: L R C LFE Ls Rs Lrs Rrs.</li>
 </ul>
 <p>The encoder reads the input as 24-bit integers. Files with 16 and 24 bits are exact, and a file with more bits is rounded. For a 16-bit source, the low bits are zero, and the encoder sends them as an output shift. The status line shows the access units, the restart intervals, the bytes, the percentage of the PCM and the substreams.</p>
 <p><code>truehd-encode</code> has these options. <code>truehd-atmos</code> also has them, except the options for more than one source:</p>
@@ -8455,6 +8612,10 @@
 <tr>
 <td><code>truehd-major-sync=N</code></td>
 <td>The access units between major syncs. 0 (the default) puts one at each restart header. Other values must be a multiple of <code>truehd-restart=</code>. A restart header between two major syncs has no major sync.</td>
+</tr>
+<tr>
+<td><code>truehd-core=&lt;in.ac3&gt;\|&lt;kbit/s&gt;</code></td>
+<td>An AC-3 core for an <code>.m2ts</code> output (<a href="#blu-ray-files">Blu-ray files</a>)</td>
 </tr>
 <tr>
 <td><code>verify</code></td>
@@ -8542,7 +8703,7 @@
 <ul>
 <li>The first channel of the WAV file is the LFE. With <code>truehd-objects-lfe=off</code>, each channel is an object.</li>
 <li><code>paths.txt</code> is the scene file of <code>atmos-path</code>, for the objects after the LFE. An object that is not in the file has a default position. An ADM master has its own movements and does not use a scene file.</li>
-<li><code>truehd-bed=&lt;7.1 WAV&gt;</code> gives the bed (L R C LFE Ls Rs Lrs Rrs), with the length and the rate of the objects. Without it, the renderer puts the objects on 7.1, with the metadata of the stream. Thus a decoder that plays the bed and a decoder that renders the objects play the same programme.</li>
+<li><code>truehd-bed=&lt;7.1 WAV&gt;</code> gives the bed, with the length and the rate of the objects. The channel mask of the file gives the speakers. A file without a mask must have the order L R C LFE Ls Rs Lrs Rrs. Without it, the renderer puts the objects on 7.1, with the metadata of the stream. Thus a decoder that plays the bed and a decoder that renders the objects play the same programme.</li>
 <li>The metadata is one evolution frame in each 1536 samples. The status line shows this, and tells you that the stream is provisional and not signed.</li>
 </ul>
 <p><strong>To decode it,</strong> use <code>decode ... truehd-presentation=all</code>. It writes the 12 to 16 channels of substream 3 in the order of the stream, with no channel mask. These arguments add more output:</p>
@@ -8811,6 +8972,7 @@
 <li>For AC-4, the frames that wait for an I-frame: "N frames waiting for an I-frame produced no output, of T in the stream; the output holds the other M"</li>
 <li>With <code>conceal=</code>, the line <code>concealed N of T</code></li>
 <li>For TrueHD, the number of units that a lenient decode did not use.</li>
+<li>For AC-3, E-AC-3 and AC-4, the byte where the last whole frame ends, if the file stops in the middle of a frame.</li>
 </ul>
 <p><code>strict</code> makes this an exit status:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-41-1" name="__codelineno-41-1" href="#__codelineno-41-1"></a>forge<span class="w"> </span>decode<span class="w"> </span>programme.ac4<span class="w"> </span>out.wav<span class="w"> </span>strict<span class="w">            </span><span class="c1"># exit 2 if any frame was lost after the first one decoded</span>
@@ -8822,8 +8984,9 @@
 <li>An AC-4 frame waited for an I-frame.</li>
 <li>A frame or unit was concealed (AC-3, E-AC-3 or AC-4).</li>
 <li>A TrueHD decode with <code>truehd-check=lenient</code> ignored bytes, could not read a unit, or had units that waited for a restart header.</li>
+<li>The last frame of an AC-3, E-AC-3 or AC-4 file was cut off, or bytes that are not a frame followed the last AC-4 frame.</li>
 </ul>
-<p>The message shows the count and the cause. <strong>Frames that wait before the first good frame are not a loss.</strong> A stream that was cut between two I-frames always starts with such frames.</p>
+<p>The message shows the count and the cause. <strong>Frames that wait before the first good frame are not a loss.</strong> A stream that was cut between two I-frames always starts with such frames. Also, the part of a frame at the start of a file is not a loss.</p>
 <p>A TrueHD decode with the default <code>truehd-check=strict</code> already exits with 2 at a failed check. Only <code>decode</code> has the <code>strict</code> option, and the other commands refuse it.</p>
 <h4 id="probe-what-the-stream-says-about-itself"><code>probe</code> — what the stream says about itself<a class="headerlink" href="#probe-what-the-stream-says-about-itself" title="Permanent link">&para;</a></h4>
 <p><code>levels</code>, <code>qc</code> and <code>decode</code> use the audio of a stream. <code>probe</code> shows what the bit stream <em>declares</em>, and does not render a sample:</p>
@@ -9566,15 +9729,11 @@
 </ul>
 <p><code>cat</code> refuses an input that is different from the first.</p>
 <p><strong>Convertible substreams (<code>strmtyp 2</code>).</strong> A substream of this type was AC-3 before (§E2.3.1.1). The five commands use it as an independent substream. <code>metadata</code> and <code>normalize</code> keep its <code>blkid</code> and <code>frmsizecod</code>, and <code>probe</code> shows the AC-3 frame size code. No command converts to or from AC-3 with this type, because the standard does not specify the process.</p>
-<p><strong>AC-4.</strong> <code>metadata</code>, <code>normalize</code>, <code>cut</code> and <code>cat</code> do not read AC-4. They stop with exit <code>2</code> (<code>lost sync: expected 0x0B77</code>). <code>strip-objects</code> refuses AC-4 and AC-3 (exit <code>2</code>), because only Annex E frames can have an object layer.</p>
+<p><strong>AC-4.</strong> <code>metadata</code>, <code>normalize</code>, <code>cut</code> and <code>cat</code> do not read AC-4. They stop with exit <code>2</code> (<code>lost sync: expected 0x0B77</code>). <code>strip-objects</code> also refuses AC-4, and a stream of only AC-3 frames (exit <code>2</code>), because only Annex E frames can have an object layer.</p>
 <h4 id="fields-that-metadata-can-change">Fields that <code>metadata</code> can change<a class="headerlink" href="#fields-that-metadata-can-change" title="Permanent link">&para;</a></h4>
 <p><code>metadata</code> changes only the fields that are in the stream. The flag <code>compre</code> controls <code>compr</code>, and <code>infomdate</code> controls <code>bsmod</code> and <code>dsurmod</code> of E-AC-3. If the stream does not have a field, <code>metadata</code> refuses the change and tells you about <code>insert</code>.</p>
-<p>With <code>insert</code>, an E-AC-3 stream gets the field in each independent substream. Each changed syncframe becomes one or two words longer, and thus the bit rate increases by a maximum of 16 bits for each frame. <code>insert</code> does not operate with these:</p>
-<ul>
-<li>an AC-3 stream</li>
-<li>a frame with block start information</li>
-<li>a frame with auxiliary data.</li>
-</ul>
+<p>With <code>insert</code>, an E-AC-3 stream gets the field in each independent substream. Each changed syncframe becomes one or two words longer, and thus the bit rate increases by a maximum of 16 bits for each frame. <code>insert</code> refuses an E-AC-3 frame with block start information or auxiliary data.</p>
+<p>An AC-3 frame has a fixed size. With <code>insert</code>, it uses a byte of its own padding for <code>compr=</code> or <code>compr2=</code>. AC-3 always has the other fields. In most AC-3 streams, some frames have no byte that is free, and the command refuses the stream. For these, use <code>insert=next-rate</code>. It moves each frame up one bit rate, for example from 448 to 512 kbit/s, and the audio keeps the same bits. A stream at 640 kbit/s has no higher rate.</p>
 <p><code>dsurmod</code> is only for coding mode 2/0 (§5.4.2.7). To write <code>bsmod</code> and <code>dsurmod</code> during an E-AC-3 encode, use <code>infomdat</code> (see <a href="../metadata-options/#bit-stream-information-annexd-infomdat-and-the-service-fields">Options &amp; grammars</a>).</p>
 <h3 id="projects-a-forge-project-file-run">Projects — a Forge project file, run<a class="headerlink" href="#projects-a-forge-project-file-run" title="Permanent link">&para;</a></h3>
 <p><code>project</code> encodes a Forge project file (<code>.forgeproj</code>, see <a href="../../gui/projects/">the format</a>). The file contains the sources, the channel plan, the assignments and the encode settings. <code>project</code> runs the commands for them.</p>
@@ -9748,7 +9907,15 @@
 </tr>
 </tbody>
 </table>
-<p><code>remux</code> uses <code>mkv</code>, <code>mp4</code> or <code>ts</code>. The extension of the output selects the command: <code>.mkv</code> or <code>.webm</code>, <code>.mp4</code>, <code>.m4a</code> or <code>.mov</code>, and <code>.ts</code> or <code>.m2ts</code>. <code>[dvb|atsc|bluray]</code> applies only to a Transport Stream. The default is DVB for AC-3, E-AC-3 and AC-4, and Blu-ray for TrueHD and MLP.</p>
+<p><code>remux</code> uses <code>mkv</code>, <code>mp4</code> or <code>ts</code>. The extension of the output selects the command: <code>.mkv</code> or <code>.webm</code>, <code>.mp4</code>, <code>.m4a</code> or <code>.mov</code>, and <code>.ts</code>, <code>.m2ts</code> or <code>.mts</code>. <code>[dvb|atsc|bluray]</code> applies only to a Transport Stream. The default is DVB for AC-3, E-AC-3 and AC-4, and Blu-ray for TrueHD and MLP.</p>
+<p>For an <code>.m2ts</code> output, the default is Blu-ray for all the codecs. Blu-ray does not carry AC-4.</p>
+<h5 id="blu-ray-files">Blu-ray files<a class="headerlink" href="#blu-ray-files" title="Permanent link">&para;</a></h5>
+<p><code>ts</code>, <code>remux</code>, <code>truehd-encode</code> and <code>truehd-atmos</code> write an output with the name <code>.m2ts</code> in the 192-byte packets of Blu-ray. Such a file is not a disc, because it has no playlist.</p>
+<p>A TrueHD track on a disc also has an AC-3 "core", for a player without a TrueHD decoder. <code>truehd-core=</code> adds one:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-63-1" name="__codelineno-63-1" href="#__codelineno-63-1"></a>forge<span class="w"> </span>truehd-encode<span class="w"> </span><span class="k">in</span>.wav<span class="w"> </span>out.m2ts<span class="w"> </span>truehd-core<span class="o">=</span><span class="m">640</span><span class="w">       </span><span class="c1"># encode the core from the stream, at 640 kbit/s</span>
+<a id="__codelineno-63-2" name="__codelineno-63-2" href="#__codelineno-63-2"></a>forge<span class="w"> </span>ts<span class="w"> </span><span class="k">in</span>.thd<span class="w"> </span>out.m2ts<span class="w"> </span>truehd-core<span class="o">=</span>downmix.ac3<span class="w">          </span><span class="c1"># use an AC-3 file at 48 kHz</span>
+</code></pre></div>
+<p>The TrueHD must be at 48, 96 or 192 kHz. An encoded core has the 5.1 or smaller presentation of the stream, resampled to 48 kHz.</p>
 <h4 id="demux"><code>demux</code><a class="headerlink" href="#demux" title="Permanent link">&para;</a></h4>
 <p><code>demux</code> reads a container and writes the elementary stream. An AC-4 track becomes sync frames. It finds the type of the container from <strong>its first bytes</strong>, and never from the name. It reads these containers:</p>
 <ul>
@@ -9785,8 +9952,9 @@
 <p>If Annex H.1.2 does not permit the stream in a CMAF track, <code>fmp4</code> refuses it and names the rule.</p>
 <h4 id="ts-broadcast-profiles"><code>ts</code> broadcast profiles<a class="headerlink" href="#ts-broadcast-profiles" title="Permanent link">&para;</a></h4>
 <p>ATSC and DVB have different signals for AC-3 and E-AC-3 in MPEG-TS, and the two are not compatible. The output has a PAT, a PMT and one audio PID with PES packets. The third argument selects the profile. AC-4 has the DVB profile only (EN 300 468 Annex D.7), and <code>ts</code> refuses <code>atsc</code> for it.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-63-1" name="__codelineno-63-1" href="#__codelineno-63-1"></a>forge<span class="w"> </span>ts<span class="w"> </span>programme.ec3<span class="w"> </span>programme.ts<span class="w"> </span>atsc
+<div class="highlight"><pre><span></span><code><a id="__codelineno-64-1" name="__codelineno-64-1" href="#__codelineno-64-1"></a>forge<span class="w"> </span>ts<span class="w"> </span>programme.ec3<span class="w"> </span>programme.ts<span class="w"> </span>atsc
 </code></pre></div>
+<p>There is also a third profile, <code>bluray</code>. It writes <code>stream_type</code> <code>0x81</code> for AC-3, <code>0x84</code> for E-AC-3 and <code>0x83</code> for TrueHD, with an <code>HDMV</code> registration descriptor. It has no service data, so <code>mainid=</code> and <code>asvc=</code> are refused (<a href="#blu-ray-files">Blu-ray files</a>).</p>
 <table>
 <thead>
 <tr>
@@ -9845,7 +10013,7 @@
 </tbody>
 </table>
 <p><code>ts</code> compares them with the <code>bsmod</code> of the stream (Table 5.7). <code>asvc=</code> for a main service, or <code>mainid=</code> for an associated service, is a usage error.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-64-1" name="__codelineno-64-1" href="#__codelineno-64-1"></a>forge<span class="w"> </span>ts<span class="w"> </span>commentary.ac3<span class="w"> </span>commentary.ts<span class="w"> </span>atsc<span class="w"> </span><span class="nv">asvc</span><span class="o">=</span><span class="m">0</span>,2
+<div class="highlight"><pre><span></span><code><a id="__codelineno-65-1" name="__codelineno-65-1" href="#__codelineno-65-1"></a>forge<span class="w"> </span>ts<span class="w"> </span>commentary.ac3<span class="w"> </span>commentary.ts<span class="w"> </span>atsc<span class="w"> </span><span class="nv">asvc</span><span class="o">=</span><span class="m">0</span>,2
 </code></pre></div>
 <p>When you read a <code>.ts</code> file (<code>iclforge::containers::mpegts::demux</code> or <code>Reader</code>), the same descriptor goes into <code>ReadStream::service</code>. For the data that you get back, see <a href="../../../library/muxing-and-sinks/#demuxing-iclforgecontainersmpegtsdemux-iclforgecontainersmpegtsreader">Muxing and sinks</a>.</p>
 <h3 id="live-hardware">Live &amp; hardware<a class="headerlink" href="#live-hardware" title="Permanent link">&para;</a></h3>
@@ -9986,9 +10154,9 @@
 </tbody>
 </table>
 <p>A host name is not permitted, because the program does no DNS lookup. <code>&lt;port&gt;</code> is 1 to 65535.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-65-1" name="__codelineno-65-1" href="#__codelineno-65-1"></a>positions=osc:9000                 # loopback, port 9000 (the default bind)
-<a id="__codelineno-65-2" name="__codelineno-65-2" href="#__codelineno-65-2"></a>positions=osc:any:9000             # every interface
-<a id="__codelineno-65-3" name="__codelineno-65-3" href="#__codelineno-65-3"></a>positions=osc:192.168.1.50:9000    # bind to one specific local address
+<div class="highlight"><pre><span></span><code><a id="__codelineno-66-1" name="__codelineno-66-1" href="#__codelineno-66-1"></a>positions=osc:9000                 # loopback, port 9000 (the default bind)
+<a id="__codelineno-66-2" name="__codelineno-66-2" href="#__codelineno-66-2"></a>positions=osc:any:9000             # every interface
+<a id="__codelineno-66-3" name="__codelineno-66-3" href="#__codelineno-66-3"></a>positions=osc:192.168.1.50:9000    # bind to one specific local address
 </code></pre></div>
 <p>These are the OSC addresses. <code>&lt;n&gt;</code> is the number of the object, and the first object is 0:</p>
 <table>
@@ -10030,23 +10198,23 @@
 <li>An object without a message stays at its start position, with the usual gain (<code>0.7 / sqrt(N)</code>). The start positions are apart from each other, because JOC cannot separate objects in the same direction.</li>
 </ul>
 <p>The status lines at the start and the end show what occurred:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-66-1" name="__codelineno-66-1" href="#__codelineno-66-1"></a>positions: OSC on 127.0.0.1:9000, objects 0-3 (/object/&lt;n&gt;/xyz|gain|lfe|release)
-<a id="__codelineno-66-2" name="__codelineno-66-2" href="#__codelineno-66-2"></a>...
-<a id="__codelineno-66-3" name="__codelineno-66-3" href="#__codelineno-66-3"></a>positions: 812 datagrams, 796 updates applied, 12 dropped
+<div class="highlight"><pre><span></span><code><a id="__codelineno-67-1" name="__codelineno-67-1" href="#__codelineno-67-1"></a>positions: OSC on 127.0.0.1:9000, objects 0-3 (/object/&lt;n&gt;/xyz|gain|lfe|release)
+<a id="__codelineno-67-2" name="__codelineno-67-2" href="#__codelineno-67-2"></a>...
+<a id="__codelineno-67-3" name="__codelineno-67-3" href="#__codelineno-67-3"></a>positions: 812 datagrams, 796 updates applied, 12 dropped
 </code></pre></div>
 <p><strong>To test it,</strong> use an OSC 1.0 sender such as TouchOSC or a DAW, or this Python code:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-67-1" name="__codelineno-67-1" href="#__codelineno-67-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">socket</span><span class="o">,</span><span class="w"> </span><span class="nn">struct</span>
-<a id="__codelineno-67-2" name="__codelineno-67-2" href="#__codelineno-67-2"></a>
-<a id="__codelineno-67-3" name="__codelineno-67-3" href="#__codelineno-67-3"></a><span class="k">def</span><span class="w"> </span><span class="nf">osc_xyz</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">z</span><span class="p">):</span>
-<a id="__codelineno-67-4" name="__codelineno-67-4" href="#__codelineno-67-4"></a>    <span class="n">addr</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;/object/</span><span class="si">{</span><span class="n">obj</span><span class="si">}</span><span class="s2">/xyz&quot;</span><span class="o">.</span><span class="n">encode</span><span class="p">()</span> <span class="o">+</span> <span class="sa">b</span><span class="s2">&quot;</span><span class="se">\0</span><span class="s2">&quot;</span>
-<a id="__codelineno-67-5" name="__codelineno-67-5" href="#__codelineno-67-5"></a>    <span class="n">addr</span> <span class="o">+=</span> <span class="sa">b</span><span class="s2">&quot;</span><span class="se">\0</span><span class="s2">&quot;</span> <span class="o">*</span> <span class="p">(</span><span class="o">-</span><span class="nb">len</span><span class="p">(</span><span class="n">addr</span><span class="p">)</span> <span class="o">%</span> <span class="mi">4</span><span class="p">)</span>          <span class="c1"># pad to a 4-byte boundary</span>
-<a id="__codelineno-67-6" name="__codelineno-67-6" href="#__codelineno-67-6"></a>    <span class="n">tags</span> <span class="o">=</span> <span class="sa">b</span><span class="s2">&quot;,fff</span><span class="se">\0\0\0\0</span><span class="s2">&quot;</span>                    <span class="c1"># &quot;,fff&quot; padded the same way</span>
-<a id="__codelineno-67-7" name="__codelineno-67-7" href="#__codelineno-67-7"></a>    <span class="k">return</span> <span class="n">addr</span> <span class="o">+</span> <span class="n">tags</span> <span class="o">+</span> <span class="n">struct</span><span class="o">.</span><span class="n">pack</span><span class="p">(</span><span class="s2">&quot;&gt;fff&quot;</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">z</span><span class="p">)</span>
-<a id="__codelineno-67-8" name="__codelineno-67-8" href="#__codelineno-67-8"></a>
-<a id="__codelineno-67-9" name="__codelineno-67-9" href="#__codelineno-67-9"></a><span class="n">sock</span> <span class="o">=</span> <span class="n">socket</span><span class="o">.</span><span class="n">socket</span><span class="p">(</span><span class="n">socket</span><span class="o">.</span><span class="n">AF_INET</span><span class="p">,</span> <span class="n">socket</span><span class="o">.</span><span class="n">SOCK_DGRAM</span><span class="p">)</span>
-<a id="__codelineno-67-10" name="__codelineno-67-10" href="#__codelineno-67-10"></a><span class="n">sock</span><span class="o">.</span><span class="n">sendto</span><span class="p">(</span><span class="n">osc_xyz</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mf">0.8</span><span class="p">,</span> <span class="mf">0.2</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">),</span> <span class="p">(</span><span class="s2">&quot;127.0.0.1&quot;</span><span class="p">,</span> <span class="mi">9000</span><span class="p">))</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-68-1" name="__codelineno-68-1" href="#__codelineno-68-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">socket</span><span class="o">,</span><span class="w"> </span><span class="nn">struct</span>
+<a id="__codelineno-68-2" name="__codelineno-68-2" href="#__codelineno-68-2"></a>
+<a id="__codelineno-68-3" name="__codelineno-68-3" href="#__codelineno-68-3"></a><span class="k">def</span><span class="w"> </span><span class="nf">osc_xyz</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">z</span><span class="p">):</span>
+<a id="__codelineno-68-4" name="__codelineno-68-4" href="#__codelineno-68-4"></a>    <span class="n">addr</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;/object/</span><span class="si">{</span><span class="n">obj</span><span class="si">}</span><span class="s2">/xyz&quot;</span><span class="o">.</span><span class="n">encode</span><span class="p">()</span> <span class="o">+</span> <span class="sa">b</span><span class="s2">&quot;</span><span class="se">\0</span><span class="s2">&quot;</span>
+<a id="__codelineno-68-5" name="__codelineno-68-5" href="#__codelineno-68-5"></a>    <span class="n">addr</span> <span class="o">+=</span> <span class="sa">b</span><span class="s2">&quot;</span><span class="se">\0</span><span class="s2">&quot;</span> <span class="o">*</span> <span class="p">(</span><span class="o">-</span><span class="nb">len</span><span class="p">(</span><span class="n">addr</span><span class="p">)</span> <span class="o">%</span> <span class="mi">4</span><span class="p">)</span>          <span class="c1"># pad to a 4-byte boundary</span>
+<a id="__codelineno-68-6" name="__codelineno-68-6" href="#__codelineno-68-6"></a>    <span class="n">tags</span> <span class="o">=</span> <span class="sa">b</span><span class="s2">&quot;,fff</span><span class="se">\0\0\0\0</span><span class="s2">&quot;</span>                    <span class="c1"># &quot;,fff&quot; padded the same way</span>
+<a id="__codelineno-68-7" name="__codelineno-68-7" href="#__codelineno-68-7"></a>    <span class="k">return</span> <span class="n">addr</span> <span class="o">+</span> <span class="n">tags</span> <span class="o">+</span> <span class="n">struct</span><span class="o">.</span><span class="n">pack</span><span class="p">(</span><span class="s2">&quot;&gt;fff&quot;</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">z</span><span class="p">)</span>
+<a id="__codelineno-68-8" name="__codelineno-68-8" href="#__codelineno-68-8"></a>
+<a id="__codelineno-68-9" name="__codelineno-68-9" href="#__codelineno-68-9"></a><span class="n">sock</span> <span class="o">=</span> <span class="n">socket</span><span class="o">.</span><span class="n">socket</span><span class="p">(</span><span class="n">socket</span><span class="o">.</span><span class="n">AF_INET</span><span class="p">,</span> <span class="n">socket</span><span class="o">.</span><span class="n">SOCK_DGRAM</span><span class="p">)</span>
+<a id="__codelineno-68-10" name="__codelineno-68-10" href="#__codelineno-68-10"></a><span class="n">sock</span><span class="o">.</span><span class="n">sendto</span><span class="p">(</span><span class="n">osc_xyz</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mf">0.8</span><span class="p">,</span> <span class="mf">0.2</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">),</span> <span class="p">(</span><span class="s2">&quot;127.0.0.1&quot;</span><span class="p">,</span> <span class="mi">9000</span><span class="p">))</span>
 </code></pre></div>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-68-1" name="__codelineno-68-1" href="#__codelineno-68-1"></a>forge<span class="w"> </span>live<span class="w"> </span>out.ec3<span class="w"> </span><span class="m">0</span><span class="w"> </span><span class="m">60</span><span class="w"> </span><span class="m">192</span><span class="w"> </span>-2<span class="w"> </span>-2<span class="w"> </span>atmos<span class="w"> </span><span class="nv">positions</span><span class="o">=</span>osc:9000
+<div class="highlight"><pre><span></span><code><a id="__codelineno-69-1" name="__codelineno-69-1" href="#__codelineno-69-1"></a>forge<span class="w"> </span>live<span class="w"> </span>out.ec3<span class="w"> </span><span class="m">0</span><span class="w"> </span><span class="m">60</span><span class="w"> </span><span class="m">192</span><span class="w"> </span>-2<span class="w"> </span>-2<span class="w"> </span>atmos<span class="w"> </span><span class="nv">positions</span><span class="o">=</span>osc:9000
 </code></pre></div>
 <p>The command starts a session of 60 seconds that listens on port 9000. The Python code moves object 0 to <code>x=0.8, y=0.2, z=0.0</code>, which is at the front right, at the height of the listener.</p>
 <h4 id="positions-from-midi">Positions from MIDI<a class="headerlink" href="#positions-from-midi" title="Permanent link">&para;</a></h4>
@@ -10082,9 +10250,9 @@
 </tbody>
 </table>
 <p>The program ignores and counts all other controllers, and a channel without an object. An axis without a message stays at its start position.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-69-1" name="__codelineno-69-1" href="#__codelineno-69-1"></a>forge<span class="w"> </span>devices<span class="w">                                              </span><span class="c1"># MIDI inputs (live mode=atmos positions=midi:&lt;idx&gt;)</span>
-<a id="__codelineno-69-2" name="__codelineno-69-2" href="#__codelineno-69-2"></a>forge<span class="w"> </span>live<span class="w"> </span>out.ec3<span class="w"> </span><span class="m">0</span><span class="w"> </span><span class="m">60</span><span class="w"> </span><span class="m">384</span><span class="w"> </span>-2<span class="w"> </span>-2<span class="w"> </span>atmos<span class="w"> </span><span class="nv">positions</span><span class="o">=</span>midi:0
-<a id="__codelineno-69-3" name="__codelineno-69-3" href="#__codelineno-69-3"></a>forge<span class="w"> </span>live<span class="w"> </span>out.ec3<span class="w"> </span><span class="m">0</span><span class="w"> </span><span class="m">60</span><span class="w"> </span><span class="m">384</span><span class="w"> </span>-2<span class="w"> </span>-2<span class="w"> </span>atmos<span class="w"> </span><span class="nv">positions</span><span class="o">=</span>midi:nanokontrol
+<div class="highlight"><pre><span></span><code><a id="__codelineno-70-1" name="__codelineno-70-1" href="#__codelineno-70-1"></a>forge<span class="w"> </span>devices<span class="w">                                              </span><span class="c1"># MIDI inputs (live mode=atmos positions=midi:&lt;idx&gt;)</span>
+<a id="__codelineno-70-2" name="__codelineno-70-2" href="#__codelineno-70-2"></a>forge<span class="w"> </span>live<span class="w"> </span>out.ec3<span class="w"> </span><span class="m">0</span><span class="w"> </span><span class="m">60</span><span class="w"> </span><span class="m">384</span><span class="w"> </span>-2<span class="w"> </span>-2<span class="w"> </span>atmos<span class="w"> </span><span class="nv">positions</span><span class="o">=</span>midi:0
+<a id="__codelineno-70-3" name="__codelineno-70-3" href="#__codelineno-70-3"></a>forge<span class="w"> </span>live<span class="w"> </span>out.ec3<span class="w"> </span><span class="m">0</span><span class="w"> </span><span class="m">60</span><span class="w"> </span><span class="m">384</span><span class="w"> </span>-2<span class="w"> </span>-2<span class="w"> </span>atmos<span class="w"> </span><span class="nv">positions</span><span class="o">=</span>midi:nanokontrol
 </code></pre></div>
 <ul>
 <li><strong>Linux:</strong> the program reads the raw MIDI node of the kernel. It does not need the ALSA library. Only one program at a time can use the port. If a DAW has only a sequencer port, use the <code>snd-virmidi</code> module.</li>
@@ -10132,18 +10300,18 @@
 <p>There is no recorded test with a MIDI device or a game controller. The tests write to a stand-in for the device node on Linux. For Windows and macOS, CI only compiles the code.</p>
 <h3 id="identify-hearing-which-speaker-a-channel-reaches"><code>identify</code> — hearing which speaker a channel reaches<a class="headerlink" href="#identify-hearing-which-speaker-a-channel-reaches" title="Permanent link">&para;</a></h3>
 <p><code>identify</code> tests if each channel goes to the correct speaker. It plays pink noise on one channel at a time, at the level of the test tone of an AVR. For the LFE, the noise is from 30 to 80 Hz. The command prints the channel and the output of each burst:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-70-1" name="__codelineno-70-1" href="#__codelineno-70-1"></a>forge<span class="w"> </span>identify<span class="w">                       </span><span class="c1"># the default endpoint, its own speakers, 2 s each</span>
-<a id="__codelineno-70-2" name="__codelineno-70-2" href="#__codelineno-70-2"></a>forge<span class="w"> </span>identify<span class="w"> </span><span class="m">0</span><span class="w"> </span><span class="m">7</span>.1.4<span class="w"> </span><span class="m">3</span><span class="w">             </span><span class="c1"># endpoint 0 from &#39;outputs&#39;, a 7.1.4 layout, 3 s each</span>
-<a id="__codelineno-70-3" name="__codelineno-70-3" href="#__codelineno-70-3"></a>forge<span class="w"> </span>identify<span class="w"> </span><span class="m">0</span><span class="w"> </span>-<span class="w"> </span><span class="m">2</span><span class="w"> </span><span class="m">1</span>,0,2,3,4,5<span class="w">     </span><span class="c1"># the same, with the front pair swapped</span>
-<a id="__codelineno-70-4" name="__codelineno-70-4" href="#__codelineno-70-4"></a>forge<span class="w"> </span>identify<span class="w"> </span><span class="m">0</span><span class="w"> </span><span class="m">5</span>.1<span class="w"> </span><span class="m">2</span><span class="w"> </span>-<span class="w"> </span>-30<span class="w">         </span><span class="c1"># quieter: -30 dB RMS instead of -20</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-71-1" name="__codelineno-71-1" href="#__codelineno-71-1"></a>forge<span class="w"> </span>identify<span class="w">                       </span><span class="c1"># the default endpoint, its own speakers, 2 s each</span>
+<a id="__codelineno-71-2" name="__codelineno-71-2" href="#__codelineno-71-2"></a>forge<span class="w"> </span>identify<span class="w"> </span><span class="m">0</span><span class="w"> </span><span class="m">7</span>.1.4<span class="w"> </span><span class="m">3</span><span class="w">             </span><span class="c1"># endpoint 0 from &#39;outputs&#39;, a 7.1.4 layout, 3 s each</span>
+<a id="__codelineno-71-3" name="__codelineno-71-3" href="#__codelineno-71-3"></a>forge<span class="w"> </span>identify<span class="w"> </span><span class="m">0</span><span class="w"> </span>-<span class="w"> </span><span class="m">2</span><span class="w"> </span><span class="m">1</span>,0,2,3,4,5<span class="w">     </span><span class="c1"># the same, with the front pair swapped</span>
+<a id="__codelineno-71-4" name="__codelineno-71-4" href="#__codelineno-71-4"></a>forge<span class="w"> </span>identify<span class="w"> </span><span class="m">0</span><span class="w"> </span><span class="m">5</span>.1<span class="w"> </span><span class="m">2</span><span class="w"> </span>-<span class="w"> </span>-30<span class="w">         </span><span class="c1"># quieter: -30 dB RMS instead of -20</span>
 </code></pre></div>
 <p>The command opens the stream with the number of channels of the <strong>device</strong>, and not of the programme. A routing patch gives the output of each channel (<code>iclforge::audio::PcmOutput</code>, <code>iclforge::render::Routing</code>). Thus an HDMI device with eight channels gets eight outputs, and no mixer changes them. If a channel has no output, the report shows <code>not patched</code>.</p>
 <p>If the backend gives the speaker mask of the device, the command makes the patch from it. For example, a 5.1 programme on a 7.1 device goes to the front, centre, LFE and <strong>side</strong> outputs, and the rear pair is silent. <code>layout</code> with the value <code>-</code> uses the speakers of the device. A named layout shows which channels the device cannot play.</p>
 <p>If you hear a tone from a different speaker than the line shows, the room does not agree with the patch. Give your own patch, with one value for each channel: the number of an output, or <code>-</code>.</p>
 <h3 id="spatial-objects-on-the-platform-renderer"><code>spatial</code> — objects on the platform renderer<a class="headerlink" href="#spatial-objects-on-the-platform-renderer" title="Permanent link">&para;</a></h3>
 <p><code>spatial</code> decodes the object layer of an E-AC-3 stream. It sends each object with its OAMD position to the spatial renderer of the operating system. On Windows, this is <code>ISpatialAudioObjectRenderStream</code>, through <code>iclforge::audio::SpatialObjectSink</code>. Linux, macOS and Android have no such backend, and there the command shows that it is not available.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-71-1" name="__codelineno-71-1" href="#__codelineno-71-1"></a>forge<span class="w"> </span>spatial<span class="w"> </span>programme.ec3<span class="w">       </span><span class="c1"># the default endpoint</span>
-<a id="__codelineno-71-2" name="__codelineno-71-2" href="#__codelineno-71-2"></a>forge<span class="w"> </span>spatial<span class="w"> </span>programme.ec3<span class="w"> </span><span class="m">2</span><span class="w">     </span><span class="c1"># an index from &#39;forge outputs&#39;</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-72-1" name="__codelineno-72-1" href="#__codelineno-72-1"></a>forge<span class="w"> </span>spatial<span class="w"> </span>programme.ec3<span class="w">       </span><span class="c1"># the default endpoint</span>
+<a id="__codelineno-72-2" name="__codelineno-72-2" href="#__codelineno-72-2"></a>forge<span class="w"> </span>spatial<span class="w"> </span>programme.ec3<span class="w"> </span><span class="m">2</span><span class="w">     </span><span class="c1"># an index from &#39;forge outputs&#39;</span>
 </code></pre></div>
 <p>The command refuses these before it decodes:</p>
 <ul>
@@ -10168,7 +10336,7 @@
 <p><code>follow=off</code> stops these changes, and <code>play</code> refuses the stream. Use it for a script that must get an error. Without a <code>device_index</code>, <code>play</code> does not examine the default device, and <code>follow=</code> has no effect.</p>
 <p><strong>TrueHD.</strong> If the device does not accept MAT, <code>play</code> plays the decode, or AC-3 for a device whose PCM is stereo. <code>follow=off</code> refuses the stream.</p>
 <p>AC-4 does not use these rules. <code>play</code> always decodes it to PCM on an ordinary output, and refuses it with <code>follow=off</code> (exit <code>4</code>).</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-72-1" name="__codelineno-72-1" href="#__codelineno-72-1"></a>forge<span class="w"> </span>play<span class="w"> </span>programme.ec3<span class="w"> </span><span class="m">2</span><span class="w"> </span><span class="nv">follow</span><span class="o">=</span>off<span class="w">   </span><span class="c1"># refuse instead of adapting</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-73-1" name="__codelineno-73-1" href="#__codelineno-73-1"></a>forge<span class="w"> </span>play<span class="w"> </span>programme.ec3<span class="w"> </span><span class="m">2</span><span class="w"> </span><span class="nv">follow</span><span class="o">=</span>off<span class="w">   </span><span class="c1"># refuse instead of adapting</span>
 </code></pre></div>
 <h3 id="passthrough-capture">Passthrough capture<a class="headerlink" href="#passthrough-capture" title="Permanent link">&para;</a></h3>
 <p>If a device receives IEC 61937, it supplies the bursts as ordinary PCM. No capture API shows that the data is Dolby Digital. An encode of these samples would give noise. Thus <code>record</code> and <code>live</code> look for the bursts in the first quarter of a second. A burst has a <code>Pa</code> and <code>Pb</code> preamble in each period, with a <code>0x0B77</code> syncframe after it.</p>

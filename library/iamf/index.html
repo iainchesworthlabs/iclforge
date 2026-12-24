@@ -1133,6 +1133,8 @@
       
         
       
+        
+      
     
     
     
@@ -1807,6 +1809,34 @@
     
   
     Object signing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
   
 
     
@@ -4360,6 +4390,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4476,6 +4510,62 @@
     
   
     Encode demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../wasm-ac4-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AC-4 demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../wasm-truehd-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TrueHD demo
   
 
     
@@ -4906,6 +4996,8 @@
       
         
       
+        
+      
     
     
     
@@ -5078,6 +5170,34 @@
     
   
     Releasing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../versions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Versions of this documentation
   
 
     
@@ -5517,6 +5637,7 @@
 </table>
 <ul>
 <li><strong>Loudness.</strong> The library does not measure it. You supply the values in <code>AudioTrack::stereo_loudness</code> and <code>layout_714_loudness</code>.</li>
+<li><strong>Shared parameters.</strong> Two or more definitions can use one <code>parameter_id</code> if they have the same type and the same <code>ParamDefinition</code>. One Parameter Block then applies to all of them. If the definitions are not the same, <code>write_descriptors()</code> gives <code>kBadDescriptor</code>. Each recon gain definition must have its own <code>parameter_id</code>.</li>
 <li><strong>Unknown parameters.</strong> The reader ignores a block with an unknown <code>parameter_id</code> or animation type, as the specification tells it to do.</li>
 <li><strong>Trim.</strong> <code>AudioTrack::trim_start_samples</code> and <code>trim_end_samples</code> become the trim of the Audio Frames, shorter IA Samples, and an <code>edts</code>/<code>elst</code> box. If a programme does not fill its last frame, the writer adds samples and trims them.</li>
 </ul>

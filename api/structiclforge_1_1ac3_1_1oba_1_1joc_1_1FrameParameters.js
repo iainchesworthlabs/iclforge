@@ -1,0 +1,25 @@
+var structiclforge_1_1ac3_1_1oba_1_1joc_1_1FrameParameters =
+[
+    [ "ObjectMatrixView", "structiclforge_1_1ac3_1_1oba_1_1joc_1_1FrameParameters_1_1ObjectMatrixView.html", "structiclforge_1_1ac3_1_1oba_1_1joc_1_1FrameParameters_1_1ObjectMatrixView" ],
+    [ "MutableObjectMatrixView", "structiclforge_1_1ac3_1_1oba_1_1joc_1_1FrameParameters_1_1MutableObjectMatrixView.html", "structiclforge_1_1ac3_1_1oba_1_1joc_1_1FrameParameters_1_1MutableObjectMatrixView" ],
+    [ "bands", "structiclforge_1_1ac3_1_1oba_1_1joc_1_1FrameParameters.html#a43f63e10a2237f2fe5955c0565ec4bf9", null ],
+    [ "shape", "structiclforge_1_1ac3_1_1oba_1_1joc_1_1FrameParameters.html#ad728c9870e0c64612e00e2215129758b", null ],
+    [ "object_offset", "structiclforge_1_1ac3_1_1oba_1_1joc_1_1FrameParameters.html#a033e3d4b033685da8a0c197a99cb134c", null ],
+    [ "coefficient_count", "structiclforge_1_1ac3_1_1oba_1_1joc_1_1FrameParameters.html#a426104980daf0eb2dc0c616b63d556b7", null ],
+    [ "object_view", "structiclforge_1_1ac3_1_1oba_1_1joc_1_1FrameParameters.html#a275e6eec0f408473cef1547d1fde863f", null ],
+    [ "object_view_mut", "structiclforge_1_1ac3_1_1oba_1_1joc_1_1FrameParameters.html#a7d620503e547f67043dd180ee6e449ee", null ],
+    [ "index_of", "structiclforge_1_1ac3_1_1oba_1_1joc_1_1FrameParameters.html#a080c93ef364ef06d2256572ce9f5552c", null ],
+    [ "at", "structiclforge_1_1ac3_1_1oba_1_1joc_1_1FrameParameters.html#adea4f7f4264b7760f3f840ef1445366d", null ],
+    [ "at", "structiclforge_1_1ac3_1_1oba_1_1joc_1_1FrameParameters.html#a02c4b2b5e48b1d9ca2fd172e9a1720aa", null ],
+    [ "at", "structiclforge_1_1ac3_1_1oba_1_1joc_1_1FrameParameters.html#a4cb4318dadaf8ab9873b0830261fc585", null ],
+    [ "at", "structiclforge_1_1ac3_1_1oba_1_1joc_1_1FrameParameters.html#a795e5c3441bc244e3ea2aa2019f3801f", null ],
+    [ "objects", "structiclforge_1_1ac3_1_1oba_1_1joc_1_1FrameParameters.html#abab1081c0cf2550f67a52015d5ebd844", null ],
+    [ "channels", "structiclforge_1_1ac3_1_1oba_1_1joc_1_1FrameParameters.html#a492aac9a8709fb9527173f1252b3d8f4", null ],
+    [ "num_bands_idx", "structiclforge_1_1ac3_1_1oba_1_1joc_1_1FrameParameters.html#a64368e85683bb0669f2ee64114395e4d", null ],
+    [ "fine_quant", "structiclforge_1_1ac3_1_1oba_1_1joc_1_1FrameParameters.html#a9721f5a1de8fb05d0f48c58eb7787324", null ],
+    [ "seq_count", "structiclforge_1_1ac3_1_1oba_1_1joc_1_1FrameParameters.html#af5a355e235f3931166db6abf00318cc0", null ],
+    [ "dmx_config_idx", "structiclforge_1_1ac3_1_1oba_1_1joc_1_1FrameParameters.html#a9c1c831b87d2ef5ff087a1baba8ce565", null ],
+    [ "clip_gain", "structiclforge_1_1ac3_1_1oba_1_1joc_1_1FrameParameters.html#a308163e6ebaf415a2414926270f3a9ac", null ],
+    [ "shapes", "structiclforge_1_1ac3_1_1oba_1_1joc_1_1FrameParameters.html#a7ca7c3565c4748cfd6681025bb5cf8a0", null ],
+    [ "matrix", "structiclforge_1_1ac3_1_1oba_1_1joc_1_1FrameParameters.html#a17826f19473162feae2498ec659a8f86", null ]
+];

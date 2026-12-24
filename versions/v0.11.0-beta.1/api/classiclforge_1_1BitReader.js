@@ -1,0 +1,25 @@
+var classiclforge_1_1BitReader =
+[
+    [ "BitReader", "classiclforge_1_1BitReader.html#a5a16098b2ab3f1d5f9138377986e4fe8", null ],
+    [ "BitReader", "classiclforge_1_1BitReader.html#ad3bb44a485e749c4acabb1c8024adbc9", null ],
+    [ "read", "classiclforge_1_1BitReader.html#aa212d0e4f20aa4526dd245f7b8f64036", null ],
+    [ "read_bit", "classiclforge_1_1BitReader.html#a61accba3772a569567959218c6a75673", null ],
+    [ "read", "classiclforge_1_1BitReader.html#a25a8e6cafa10cdd55543447241c4c5d2", null ],
+    [ "read_flag", "classiclforge_1_1BitReader.html#aedfd6bd4c527b585dde0901138b46d6d", null ],
+    [ "variable_bits", "classiclforge_1_1BitReader.html#aa0bb3a945bc43022a79a76f3b513d912", null ],
+    [ "read_run", "classiclforge_1_1BitReader.html#aa170b7aabb37fab2a6c4febe1f2d7423", null ],
+    [ "skip", "classiclforge_1_1BitReader.html#a7c938faafcfc93ae2cd3541839fd5a42", null ],
+    [ "align", "classiclforge_1_1BitReader.html#a4402a50293f1860a52cccf5c02556f68", null ],
+    [ "peek", "classiclforge_1_1BitReader.html#a7010b7d0a0b87df6166cce8ffb3405ed", null ],
+    [ "consume", "classiclforge_1_1BitReader.html#ae04d7f04950b10340581fdbc64da00fb", null ],
+    [ "record", "classiclforge_1_1BitReader.html#a6591323615e4675f2c919f0c8270ebdc", null ],
+    [ "record_element", "classiclforge_1_1BitReader.html#afec945a1b5bcd474f54227524ab9de3b", null ],
+    [ "bit", "classiclforge_1_1BitReader.html#a80a792554c2f6fe5f1424d4a14a7e2da", null ],
+    [ "bit_position", "classiclforge_1_1BitReader.html#a09edb5364949ad1c08dedd8af3d660fe", null ],
+    [ "size_bits", "classiclforge_1_1BitReader.html#a7b48e9a339d3a43098c58e6a288a8d1a", null ],
+    [ "remaining_bits", "classiclforge_1_1BitReader.html#af89fc4b3b97201288f9b27cb171c4b1f", null ],
+    [ "overflowed", "classiclforge_1_1BitReader.html#a7fce7665bd9f96fba653f609545c9586", null ],
+    [ "substream", "classiclforge_1_1BitReader.html#a6641eba6560bc180147f74bed49f222a", null ],
+    [ "sink", "classiclforge_1_1BitReader.html#aef074ffacc09fcd87157b0e45ab8d0b1", null ],
+    [ "seek", "classiclforge_1_1BitReader.html#a265fdbf55ab25719fdba6c79e992766d", null ]
+];

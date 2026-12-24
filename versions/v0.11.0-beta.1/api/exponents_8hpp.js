@@ -1,0 +1,26 @@
+var exponents_8hpp =
+[
+    [ "iclforge::ac3::EncodedExponents", "structiclforge_1_1ac3_1_1EncodedExponents.html", "structiclforge_1_1ac3_1_1EncodedExponents" ],
+    [ "iclforge::ac3::EncodedCouplingExponents", "structiclforge_1_1ac3_1_1EncodedCouplingExponents.html", "structiclforge_1_1ac3_1_1EncodedCouplingExponents" ],
+    [ "iclforge::ac3::exponent_scale", "namespaceiclforge_1_1ac3.html#a760b1e7ef5f5da9bdbc118211f3482b6", null ],
+    [ "iclforge::ac3::exponent_group_size", "namespaceiclforge_1_1ac3.html#a39ddddcc25055fb5c07140c858588de8", null ],
+    [ "iclforge::ac3::strategy_for_span", "namespaceiclforge_1_1ac3.html#a37726e851b71a9c89560e483a9548103", null ],
+    [ "iclforge::ac3::exponent_group_count", "namespaceiclforge_1_1ac3.html#a3ccca1555ad31f5412ee92b394708cdc", null ],
+    [ "iclforge::ac3::to_fixed25", "namespaceiclforge_1_1ac3.html#a1ed7efc29567e283425f7bbd07bb4648", null ],
+    [ "iclforge::ac3::to_fixed25_block", "namespaceiclforge_1_1ac3.html#a3e53d37217d8feb390701ac2b546c36e", null ],
+    [ "iclforge::ac3::to_fixed25_block", "namespaceiclforge_1_1ac3.html#a0433f502af25cf7b65eb957bfcf2106e", null ],
+    [ "iclforge::ac3::exponent_from_fixed", "namespaceiclforge_1_1ac3.html#a9d49eb298bcc0cc120870263c34d05bb", null ],
+    [ "iclforge::ac3::extract_exponents", "namespaceiclforge_1_1ac3.html#ab6da0b6ccf6f26b1a61ebf619f82cabb", null ],
+    [ "iclforge::ac3::internal::to_fixed25_block_over", "namespaceiclforge_1_1ac3_1_1internal.html#ab08a2dbd3ca26458f13a14fa369afd2e", null ],
+    [ "iclforge::ac3::to_fixed25_block", "namespaceiclforge_1_1ac3.html#a674ea093c535364245e72fbfcc7d28be", null ],
+    [ "iclforge::ac3::to_fixed25_block", "namespaceiclforge_1_1ac3.html#abc2676cec2ce212bb7d06005e799928d", null ],
+    [ "iclforge::ac3::encode_exponents", "namespaceiclforge_1_1ac3.html#a88935bae475876ee1119937add9b3068", null ],
+    [ "iclforge::ac3::encode_exponents_into", "namespaceiclforge_1_1ac3.html#a81364603f806ad22db41bb2a6f9cbb19", null ],
+    [ "iclforge::ac3::decode_exponents", "namespaceiclforge_1_1ac3.html#a68f6e0eb66733c5e444f202edb51c920", null ],
+    [ "iclforge::ac3::encode_coupling_exponents", "namespaceiclforge_1_1ac3.html#a458eb2b0243668e45f4e57d8c2510c50", null ],
+    [ "iclforge::ac3::encode_coupling_exponents_into", "namespaceiclforge_1_1ac3.html#a49f29127bfe73ad674da4356c8d9052b", null ],
+    [ "iclforge::ac3::decode_coupling_exponents", "namespaceiclforge_1_1ac3.html#a6530fb7cd3351008e6017fc441266455", null ],
+    [ "iclforge::ac3::kPow2Negative", "namespaceiclforge_1_1ac3.html#abb76debeb722f1f3d020703825241e6f", null ],
+    [ "iclforge::ac3::kMaxExponent", "namespaceiclforge_1_1ac3.html#ac032ef8167088d9d3c5090ecd3ed9fb9", null ],
+    [ "iclforge::ac3::kMaxAbsoluteExponent", "namespaceiclforge_1_1ac3.html#a252c69ae52ab195a44b6db0ecf1cd57d", null ]
+];

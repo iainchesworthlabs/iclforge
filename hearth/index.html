@@ -1126,6 +1126,8 @@
       
         
       
+        
+      
     
     
     
@@ -1662,6 +1664,34 @@
     
   
     Object signing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../library/api-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
   
 
     
@@ -4217,6 +4247,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4333,6 +4367,62 @@
     
   
     Encode demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wasm-ac4-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AC-4 demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wasm-truehd-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TrueHD demo
   
 
     
@@ -4763,6 +4853,8 @@
       
         
       
+        
+      
     
     
     
@@ -4935,6 +5027,34 @@
     
   
     Releasing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../versions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Versions of this documentation
   
 
     
@@ -5398,7 +5518,7 @@
 </tbody>
 </table>
 <p>The output picker shows "TrueHD (MAT) ✓" for a platform with a recorded test, and "TrueHD (MAT) opens, not run" for one without. The receiver needs some seconds to find the first burst, and thus the start of an item is silent.</p>
-<p>If an output cannot take TrueHD, the player decodes it. There is no transcode of TrueHD. The player calculates which presentation is the best for the width of the output, but does not use the result at this time.</p>
+<p>If an output cannot take TrueHD, the player decodes it. There is no transcode of TrueHD. The player decodes the presentation that is the best for the width of the output, unless you select one on the Decoder page.</p>
 <p>For a network sink that lists <code>truehd</code>, Hearth sends the access units, 24 in each chunk, and the sink decodes them. There is a test of this with the Hearth test sink only. Other sinks get PCM or Opus. <a href="android/">Hearth for Android</a> sends TrueHD to the receiver if the output accepts it. An ESP32-P4 or ESP32-S3 decodes TrueHD only in a build with <code>CONFIG_ICLFORGE_TRUEHD</code>, which the released images do not have.</p>
 <p>For the library, see <a href="../library/truehd/">TrueHD and MLP</a>. For the plan, see the <a href="https://github.com/iainchesworthlabs/iclforge/blob/main/ROADMAP.md#library--truehd-module-was-im5-partial">roadmap</a>.</p>
 </div>
@@ -5480,7 +5600,7 @@
 <tbody>
 <tr>
 <td><strong>Play</strong></td>
-<td>The queue, the transport bar and the signal path from the decoder to the output. For the current item, also the levels, the BS.1770-4 loudness, the frame metadata, and the Objects card (E-AC-3 with Atmos objects).</td>
+<td>The queue, the transport bar and the signal path from the decoder to the output. For the current item, also the levels, the BS.1770-4 loudness, the frame metadata, and the Objects card (E-AC-3 with Atmos objects, and AC-4 with objects).</td>
 </tr>
 <tr>
 <td><strong>Media</strong></td>
@@ -5623,6 +5743,7 @@
 <li><code>name.ass</code> (an Advanced SubStation Alpha script). Its karaoke tags give the time of each syllable.</li>
 <li><code>name.kar</code> (a MIDI karaoke file). Its tempo map gives the time of each syllable.</li>
 </ol>
+<p>If there is no such file, Hearth reads the words from a text track in the item: SubRip, ASS or WebVTT in a Matroska file, and 3GPP timed text (<code>tx3g</code>) or WebVTT in an MP4 file. It uses the first track that has text. Karaoke tags, WebVTT timestamps and the karaoke box of <code>tx3g</code> give the times of the words. It does not read a track with compressed blocks, or a fragmented MP4 file.</p>
 <p>The extension can have capital or small letters. The Karaoke page shows the current line, and the lines before and after it:</p>
 <ul>
 <li><strong>If the file has times for words:</strong> a word that is complete has the accent colour, and a subsequent word is muted. The current word is underlined and fills with the accent colour from left to right.</li>
@@ -5763,7 +5884,7 @@
 <li>the metadata of the default presentation: the dialogue level, the loudness, the dynamic range, the dialogue enhancement and the downmix.</li>
 </ul>
 <p><strong>Seeks and gapless playback.</strong> For a seek, the decoder starts at an I-frame that is 6,144 samples or more before the position. It discards the audio before the position. If two items have the same sample rate and speaker layout, the output stays open between them. An AC-4 item can also follow an E-AC-3 item in this way.</p>
-<p>Hearth does not remove the delay of the AC-4 decoder at the start of an item. The delay is 1,313 samples at frame rate index 13 (27 ms at 48 kHz). Thus there is a gap of this length between two AC-4 items.</p>
+<p>Hearth removes the delay of the AC-4 decoder at the start of an item, and plays the samples that the decoder holds at its end. Thus there is no gap between two AC-4 items. The delay is 1,313 samples at frame rate index 13 (27 ms at 48 kHz). In a network group, the PCM keeps the delay, because the sinks that decode the stream also keep it.</p>
 <p><strong>On a network group,</strong> a Hearth sink gets the stream as IEC 61937 bursts, and an ordinary Sendspin player gets PCM. If the next item goes to the members in a different form, the group starts again with a gap.</p>
 <p>A Hearth sink gets an AC-4 item as IEC 61937-14 bursts only if it lists <code>ac4</code>:</p>
 <table>
@@ -5793,7 +5914,7 @@
 <p><strong>Objects.</strong> A sink can give the number of objects that it can place (<code>max_objects</code>). If an item has more, Hearth places the objects and sends PCM at the layout of the sink. For AC-4, Hearth reads the number of objects from the first I-frame, without the LFE. An AC-4 presentation with objects only has no channels for the sink to use, and thus the limit always applies. If the presentation also has channels, the sink plays them as the bed, the same as for E-AC-3.</p>
 <h3 id="languages">Languages<a class="headerlink" href="#languages" title="Permanent link">&para;</a></h3>
 <p>The window has English, German, Spanish, French, Arabic, Hebrew and Yiddish. Select one in Settings. The language changes the words of each page, the typeface and the direction of the layout (Arabic, Hebrew and Yiddish go from right to left).</p>
-<p>The catalogues are <code>apps/hearth/ui/assets/translations/hearth_&lt;code&gt;.ts</code>. Each has all 1161 strings of the window, with a translation for each one. If a catalogue does not have a string, Qt shows it in English. The English file, <code>hearth_en.ts</code>, contains only the messages with a count (see below).</p>
+<p>The catalogues are <code>apps/hearth/ui/assets/translations/hearth_&lt;code&gt;.ts</code>. Each has all 1191 strings of the window, with a translation for each one. If a catalogue does not have a string, Qt shows it in English. The English file, <code>hearth_en.ts</code>, contains only the messages with a count (see below).</p>
 <p><img alt="Hearth's Karaoke page in German" src="screenshots/karaoke-de.png" /></p>
 <p><em>The Karaoke page in German, 6.3 s into the duet example: <code>ICLFORGE_GUI_LOCALE=de hearth --smoke-shot de.png --page karaoke --open examples/karaoke/leave-her-johnny/leave-her-johnny.ac3 --seek 6300</code>. The lyrics and the file name come from the file. The picture is older than the other translations, and thus the page names in its header are English.</em></p>
 <p><img alt="Hearth's Karaoke page in Arabic, mirrored" src="screenshots/karaoke-ar.png" /></p>
@@ -6266,14 +6387,11 @@
 <h2 id="what-it-does-not-do">What it does not do<a class="headerlink" href="#what-it-does-not-do" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>Send AC-4 to an ESP32-C6.</strong> This board has no AC-4 decoder, and gets PCM. The P4 and the S3 get the stream (see <a href="#esp32-sinks">ESP32 sinks</a>).</li>
-<li><strong>Play all the tracks of a container.</strong> Hearth plays the first track that it can read, or the track that the <strong>Track</strong> card selects. It does not remove the codec delay of a Matroska file.</li>
+<li><strong>Remove the codec delay of a Matroska file.</strong> The audio of the delay plays at the start of the item.</li>
 <li><strong>Download lyrics, or find their times from the audio.</strong> Hearth reads lyrics files, and you can set the times yourself (<a href="#timing-the-lyrics">Timing the lyrics</a>).</li>
-<li><strong>Show AC-4 objects on the Play page.</strong> The Objects card shows E-AC-3 objects only. Hearth renders AC-4 objects to the speaker layout. The Media page tells you that an A-JOC stream has object metadata, but does not list it.</li>
-<li><strong>Remove an item from the queue.</strong> The window has no control for this.</li>
-<li><strong>Remove the delay of the AC-4 decoder</strong> at the start of an item (see <a href="#ac-4">AC-4</a>).</li>
-<li><strong>Play to a group immediately after the start.</strong> Hearth starts its network after the window opens. Until the group is ready, Hearth does not play, and gives the reason. It does not play on this computer in place of the group.</li>
+<li><strong>Play to a group immediately after the start.</strong> Hearth starts its network after the window opens. If you click play before the group is ready, Hearth waits a maximum of 15 seconds for it, and then plays. If the group is not ready after that time, Hearth gives the reason. It does not play on this computer in place of the group.</li>
 <li><strong>Send AC-4 or MLP to a receiver as a bitstream.</strong> Hearth decodes them (see <a href="#passthrough-to-a-receiver">Passthrough to a receiver</a>).</li>
-<li><strong>See automatically that you set a receiver to on.</strong> Hearth reads the formats of each output when playback first starts, and each time that you open the output picker. It does not read the current output while it plays. Thus, stop and start the playback after you set the receiver to on.</li>
+<li><strong>See a new state of the output that plays PCM now.</strong> Hearth sees automatically that you set a receiver to on or connect an output, but it does not ask an output that it holds. Stop the playback, and Hearth reads the output again. With ALSA, it sees a new sound card only when you open the output picker.</li>
 </ul>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>

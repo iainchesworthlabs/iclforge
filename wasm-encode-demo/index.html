@@ -16,7 +16,7 @@
         <link rel="prev" href="../wasm-demo/">
       
       
-        <link rel="next" href="../platforms/bare-metal/">
+        <link rel="next" href="../wasm-ac4-demo/">
       
       
         
@@ -1126,6 +1126,8 @@
       
         
       
+        
+      
     
     
     
@@ -1662,6 +1664,34 @@
     
   
     Object signing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../library/api-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
   
 
     
@@ -4219,6 +4249,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4426,6 +4460,62 @@
   
 </nav>
       
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wasm-ac4-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AC-4 demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wasm-truehd-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TrueHD demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -4851,6 +4941,8 @@
       
         
       
+        
+      
     
     
     
@@ -5023,6 +5115,34 @@
     
   
     Releasing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../versions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Versions of this documentation
   
 
     
@@ -5291,7 +5411,7 @@
 <p><strong>Channels.</strong> Mono, stereo and 5.1 files encode as AC-3 or E-AC-3. The 7.1, 5.1.4 and 7.1.4 layouts (8, 10 and 12 channels) need E-AC-3, which codes them as a 5.1 bed and dependent substreams.</p>
 <p><strong>Microphone.</strong> "Record from microphone" uses the same encoder live. It first measures about 1.5 seconds of sound to get the dialnorm.</p>
 <p><strong>Preview.</strong> The page decodes the new stream with the module of the <a href="../wasm-demo/">decode demo</a> and plays it. Thus you can listen to the encoded stream.</p>
-<p>The page encodes AC-3 and E-AC-3 only. The AC-4 encoder is in a separate module, <code>iclforge_wasm_ac4</code>, and has no demo page (<a href="../platforms/wasm/#ac-4-module">AC-4 module</a>).</p>
+<p>The page encodes AC-3 and E-AC-3 only. AC-4 and TrueHD have their own pages: the <a href="../wasm-ac4-demo/">AC-4 demo</a> and the <a href="../wasm-truehd-demo/">TrueHD demo</a>.</p>
 <h2 id="third-party-notices">Third-party notices<a class="headerlink" href="#third-party-notices" title="Permanent link">&para;</a></h2>
 <p>This page loads the encode module and the decode module. Each contains <strong>{fmt}</strong> (version 12.2.0, from <code>cmake/Fmt.cmake</code>), which has the MIT licence. The text is in <a href="https://github.com/iainchesworthlabs/iclforge/blob/main/notices/licences/MIT-fmt.txt"><code>notices/licences/MIT-fmt.txt</code></a>. Each module also contains the Emscripten runtime and its C++ standard library, each with its own licence.</p>
 <p>The demo directory has no <code>NOTICES.txt</code> file, so this section gives the notices.</p>

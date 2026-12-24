@@ -1133,6 +1133,8 @@
       
         
       
+        
+      
     
     
     
@@ -1958,6 +1960,34 @@
     
   
     Object signing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
   
 
     
@@ -4511,6 +4541,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4627,6 +4661,62 @@
     
   
     Encode demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../wasm-ac4-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AC-4 demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../wasm-truehd-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TrueHD demo
   
 
     
@@ -5057,6 +5147,8 @@
       
         
       
+        
+      
     
     
     
@@ -5229,6 +5321,34 @@
     
   
     Releasing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../versions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Versions of this documentation
   
 
     
@@ -5699,6 +5819,7 @@
 <li><strong><code>ScannedStream::channels</code></strong> is the number of channels that the stream <strong>renders</strong>. For E-AC-3, this includes the <code>chanmap</code> of each dependent substream, and is not only the bed.</li>
 <li><strong><code>access_units</code></strong> has one span for each AC-3 syncframe. For E-AC-3, a span is an independent substream with its dependents.</li>
 <li><strong><code>iclforge::ac3::stream_bsid</code></strong> reads only the <code>bsid</code>, which is at bit 40 in the two formats. It tells you which format the frame has.</li>
+<li><strong><code>whole_access_units</code></strong> is for a file with cut ends. <code>scan</code> refuses a stream that starts or stops in the middle of a frame. Call <code>whole_access_units(stream)</code> first, and give its <code>bytes</code> to <code>scan</code>. The result also has the number of bytes that it left out at the start (<code>skipped</code>) and at the end (<code>dropped</code>). If the last frame was not complete, <code>frame_cut_off</code> is true.</li>
 </ul>
 <h2 id="a-stream-that-arrives-in-pieces-iclforgeac3ioaccessunitaccumulator">A stream that arrives in pieces: <code>iclforge::ac3::io::AccessUnitAccumulator</code><a class="headerlink" href="#a-stream-that-arrives-in-pieces-iclforgeac3ioaccessunitaccumulator" title="Permanent link">&para;</a></h2>
 <p><code>scan</code>, <code>split_frames</code> and <code>split_access_units</code> need the full stream. <code>AccessUnitAccumulator</code> (<code>iclforge/ac3/io/stream_accumulator.hpp</code>) finds the same access units in a stream that arrives in parts, for example from HTTP or a flash memory. You supply the memory, and it allocates nothing. Add data through <code>writable()</code> and <code>commit()</code>, and get each access unit from <code>next()</code>.</p>
@@ -5767,17 +5888,22 @@
 <a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="c1">// summary-&gt;syncframes visited, summary-&gt;changed actually different afterwards</span>
 </code></pre></div>
 <p><code>read_frame_metadata</code> gives the metadata of one syncframe, and tells you which of these fields it has. This includes the <code>mixmdate</code> group of E-AC-3 and the two downmix levels of AC-3.</p>
-<p><strong>A field that is not in the stream.</strong> <code>edit_stream_metadata</code> only replaces a value. For a missing field, it returns <code>kFieldAbsent</code>. <code>compr</code> is there only if <code>compre</code> is set, and <code>bsmod</code> and <code>dsurmod</code> of E-AC-3 only with <code>infomdate</code>. <code>insert_stream_metadata</code> adds such a field to E-AC-3:</p>
+<p><strong>A field that is not in the stream.</strong> <code>edit_stream_metadata</code> only replaces a value. For a missing field, it returns <code>kFieldAbsent</code>. <code>compr</code> is there only if <code>compre</code> is set, and <code>bsmod</code> and <code>dsurmod</code> of E-AC-3 only with <code>infomdate</code>. <code>insert_stream_metadata</code> adds such a field:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">grown</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">io</span><span class="o">::</span><span class="n">insert_stream_metadata</span><span class="p">(</span><span class="n">stream</span><span class="p">,</span><span class="w"> </span><span class="p">{.</span><span class="n">compr</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mh">0x40</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">bsmod</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">2</span><span class="p">});</span>
 <a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="c1">// grown-&gt;bytes is a new stream; grown-&gt;grown syncframes got longer, by grown-&gt;added_bytes</span>
 </code></pre></div>
-<p>The frames then become one or two words longer (<code>frmsiz</code>). The library copies the audio blocks bit for bit and calculates a new CRC. Thus the decoded samples are the same. It refuses (<code>kCannotInsert</code>) a frame with one of these:</p>
+<p>The E-AC-3 frames then become one or two words longer (<code>frmsiz</code>). The library copies the audio blocks bit for bit and calculates a new CRC. Thus the decoded samples are the same. It refuses (<code>kCannotInsert</code>) a frame with one of these:</p>
 <ul>
 <li>block start information (<code>blkstrtinfo</code>), because each position would be incorrect</li>
 <li>auxiliary data, because a decoder finds it from the end of the frame</li>
 <li>a substream that is not independent.</li>
 </ul>
-<p>You cannot add a field to AC-3, because <code>frmsizecod</code> sets the size of the frame. Encode the stream again with the field. In the E-AC-3 encoder of this project, <code>eac3::FrameConfig::info</code> writes <code>infomdate</code>.</p>
+<p><strong>AC-3.</strong> <code>frmsizecod</code> sets the size of an AC-3 frame, and thus the frame cannot become longer. <code>compr</code> and <code>compr2</code> use one byte each of its padding: the zero bytes of a skip field, or the <code>auxbits</code> after the last block. AC-3 always has <code>bsmod</code> and <code>dsurmod</code>. About one frame in ten has less than one free byte, and the error is then <code>kNoSpareBits</code>. The library changes all of a stream or nothing, and thus it refuses most streams. For these, use the third argument:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">moved</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">io</span><span class="o">::</span><span class="n">insert_stream_metadata</span><span class="p">(</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">    </span><span class="n">stream</span><span class="p">,</span><span class="w"> </span><span class="p">{.</span><span class="n">compr</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mh">0x40</span><span class="p">},</span><span class="w"> </span><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">io</span><span class="o">::</span><span class="n">Ac3InsertSize</span><span class="o">::</span><span class="n">kNextBitRate</span><span class="p">);</span>
+</code></pre></div>
+<p>This moves each AC-3 frame to the next bit rate of Table 5.18, for example from 448 to 512 kbit/s, and fills the new space with padding. The audio is the same, bit for bit. The library refuses a stream at 640 kbit/s, which has no next rate. Blocks 0 and 1 always stay in the first 5/8 of the frame (A/52 §5.3). A frame with an incorrect CRC gives <code>kCannotInsert</code>.</p>
+<p>As an alternative, encode the stream again with the field. In the E-AC-3 encoder of this project, <code>eac3::FrameConfig::info</code> writes <code>infomdate</code>.</p>
 <p><strong>The CRCs.</strong> <code>crc2</code> is a usual CRC at the end. <code>crc1</code> of AC-3 is <strong>before</strong> the data that it protects (A/52 §7.10.1). <code>iclforge::ac3::solve_leading_crc</code> (<code>iclforge/ac3/core/crc16.hpp</code>) calculates it, also for the encoder. If you change the metadata with your own code, use <code>restamp_crc</code>.</p>
 <p><strong>More rules:</strong></p>
 <ul>
@@ -5788,11 +5914,11 @@
 <p><strong>For a container,</strong> <code>ScannedStream</code> also has <code>bsid</code>, <code>bsmod</code> (with <code>bsmod_present</code>), <code>bit_rate_code</code>, <code>dsurmod</code>, <code>mix_metadata</code> and <code>oba_complexity_index</code>. For E-AC-3, it has <code>independent_substreams</code>, and a <code>SubstreamService</code> for the substreams 1 to 3. <code>iclforge::ac3::io::build_codec_config_box</code> and the descriptors of MPEG-TS use them (<a href="../muxing-and-sinks/#muxing-iclforgecontainersmpegtsmux">Muxing &amp; sinks</a>). <code>independent_substreams</code> only tells you which substreams there are. It does not change the access units.</p>
 <h2 id="object-layer-strip">Object-layer strip<a class="headerlink" href="#object-layer-strip" title="Permanent link">&para;</a></h2>
 <p><code>iclforge/ac3/io/object_strip.hpp</code> removes the object data (EMDF, OAMD and JOC) from a Dolby Digital Plus stream, and does not decode it.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">stripped</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">io</span><span class="o">::</span><span class="n">strip_objects</span><span class="p">(</span><span class="n">joc_stream</span><span class="p">);</span>
-<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">stripped</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">    </span><span class="c1">// describe(stripped.error()) says why</span>
-<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="p">}</span>
-<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="c1">// stripped-&gt;bytes is a plain DD+ 5.1 stream; the bed decodes identically.</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">stripped</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">io</span><span class="o">::</span><span class="n">strip_objects</span><span class="p">(</span><span class="n">joc_stream</span><span class="p">);</span>
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">stripped</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="w">    </span><span class="c1">// describe(stripped.error()) says why</span>
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="p">}</span>
+<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="c1">// stripped-&gt;bytes is a plain DD+ stream; the bed decodes identically.</span>
 </code></pre></div>
 <p>A DD+ JOC stream is a 5.1 E-AC-3 stream with an EMDF container in the skip fields of its blocks. The bed has the <strong>full mix</strong>, with all the objects. Thus you get the 5.1 version if you remove the container:</p>
 <ul>
@@ -5800,29 +5926,30 @@
 <li>It removes the skip fields, and also the object marker in <code>addbsi</code> (TS 103 420 §8.3.1). Thus a <code>dec3</code> box or an HLS playlist does not announce objects.</li>
 <li>It calculates <code>frmsiz</code>, the padding and <code>crc2</code> again. E-AC-3 has no <code>crc1</code>.</li>
 </ul>
+<p><strong>The frames that it reads.</strong> It reads each E-AC-3 frame that the decoder can read: all channel modes, one, two or three blocks in a frame, and dependent substreams. In a Blu-ray 7.1 stream, the first substream is an AC-3 frame. The library copies it, and removes the objects from the E-AC-3 dependents after it. A frame with fewer than six blocks can have block start information (<code>blkstrtinfo</code>). Its positions are not correct after the change, and thus the library removes it too.</p>
 <p><strong>The size.</strong> Each frame gets the size of its contents (§E2.3.1.3). Thus the output is smaller, and its bit rate is not constant. The library copies a frame that has nothing to remove.</p>
 <p><strong>No empty container.</strong> The library removes the full container, because an empty one also announces objects (<a href="../../concepts/atmos-joc/">Atmos &amp; JOC</a>).</p>
 <p><strong>Refused streams:</strong></p>
 <ul>
-<li>If a frame has object data but a structure that the library cannot read (<code>iclforge/ac3/emdf/frame_layout.hpp</code>), the error is <code>kUnsupportedFrame</code>. If it copied the frame, the objects would stay.</li>
-<li>For AC-3, the error is <code>kNotEac3</code>.</li>
+<li>If a frame has object data but the decoder cannot read it, the error is <code>kUnsupportedFrame</code>. If its CRC is incorrect, the error is <code>kDamagedFrame</code>. If the library copied the frame, the objects would stay.</li>
+<li>For a stream of only AC-3 frames, the error is <code>kNotEac3</code>.</li>
 </ul>
-<p>This needs no key. <code>iclforge::ac3::signing</code> uses the same function to read a frame (<code>iclforge::ac3::emdf::walk_frame</code>). In the CLI, use <code>forge strip-objects in.ec3 out.ec3</code>. <code>forge fmp4 … fallback-51</code> uses it for the 5.1 version of an Atmos stream.</p>
+<p>This needs no key. For the 5.1 frame of the Atmos encoder of this project, <code>iclforge::ac3::signing</code> uses the same function to read a frame (<code>iclforge::ac3::emdf::walk_frame</code>). For all other frames, the strip gets the positions from the decoder (<code>FrameSyntax</code>, <code>iclforge/ac3/decoder/syntax_trace.hpp</code>), and you cannot sign them. In the CLI, use <code>forge strip-objects in.ec3 out.ec3</code>. <code>forge fmp4 … fallback-51</code> uses it for the 5.1 version of an Atmos stream.</p>
 <h2 id="decoding_1">Decoding<a class="headerlink" href="#decoding_1" title="Permanent link">&para;</a></h2>
 <p><code>iclforge/ac3/decoder/decoder.hpp</code> has a class for each format:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="c1">// AC-3: one syncframe per access unit. For E-AC-3 use iclforge::ac3::Eac3Decoder and</span>
-<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="c1">// decode_access_unit, which applies the §E3.8.2 render across substreams.</span>
-<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">FrameDecoder</span><span class="w"> </span><span class="n">decoder</span><span class="p">;</span>
-<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">unit</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">scanned</span><span class="o">-&gt;</span><span class="n">access_units</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">decoded</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">decoder</span><span class="p">.</span><span class="n">decode_frame</span><span class="p">(</span><span class="n">unit</span><span class="p">);</span>
-<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">decoded</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="w">        </span><span class="n">fmt</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;decode failed: %.*s</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span>
-<a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="w">                    </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="p">(</span><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">describe</span><span class="p">(</span><span class="n">decoded</span><span class="p">.</span><span class="n">error</span><span class="p">()).</span><span class="n">size</span><span class="p">()),</span>
-<a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a><span class="w">                    </span><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">describe</span><span class="p">(</span><span class="n">decoded</span><span class="p">.</span><span class="n">error</span><span class="p">()).</span><span class="n">data</span><span class="p">());</span>
-<a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
-<a id="__codelineno-6-11" name="__codelineno-6-11" href="#__codelineno-6-11"></a><span class="w">    </span><span class="p">}</span>
-<a id="__codelineno-6-12" name="__codelineno-6-12" href="#__codelineno-6-12"></a><span class="w">    </span><span class="n">samples</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">decoded</span><span class="o">-&gt;</span><span class="n">channels</span><span class="p">.</span><span class="n">front</span><span class="p">().</span><span class="n">size</span><span class="p">();</span>
-<a id="__codelineno-6-13" name="__codelineno-6-13" href="#__codelineno-6-13"></a><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="c1">// AC-3: one syncframe per access unit. For E-AC-3 use iclforge::ac3::Eac3Decoder and</span>
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="c1">// decode_access_unit, which applies the §E3.8.2 render across substreams.</span>
+<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">FrameDecoder</span><span class="w"> </span><span class="n">decoder</span><span class="p">;</span>
+<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">unit</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">scanned</span><span class="o">-&gt;</span><span class="n">access_units</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">decoded</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">decoder</span><span class="p">.</span><span class="n">decode_frame</span><span class="p">(</span><span class="n">unit</span><span class="p">);</span>
+<a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">decoded</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a><span class="w">        </span><span class="n">fmt</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;decode failed: %.*s</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span>
+<a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a><span class="w">                    </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="p">(</span><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">describe</span><span class="p">(</span><span class="n">decoded</span><span class="p">.</span><span class="n">error</span><span class="p">()).</span><span class="n">size</span><span class="p">()),</span>
+<a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a><span class="w">                    </span><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">describe</span><span class="p">(</span><span class="n">decoded</span><span class="p">.</span><span class="n">error</span><span class="p">()).</span><span class="n">data</span><span class="p">());</span>
+<a id="__codelineno-7-10" name="__codelineno-7-10" href="#__codelineno-7-10"></a><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<a id="__codelineno-7-11" name="__codelineno-7-11" href="#__codelineno-7-11"></a><span class="w">    </span><span class="p">}</span>
+<a id="__codelineno-7-12" name="__codelineno-7-12" href="#__codelineno-7-12"></a><span class="w">    </span><span class="n">samples</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">decoded</span><span class="o">-&gt;</span><span class="n">channels</span><span class="p">.</span><span class="n">front</span><span class="p">().</span><span class="n">size</span><span class="p">();</span>
+<a id="__codelineno-7-13" name="__codelineno-7-13" href="#__codelineno-7-13"></a><span class="p">}</span>
 </code></pre></div>
 <p>Full program: <a href="https://github.com/iainchesworthlabs/iclforge/blob/main/examples/decode_stream.cpp"><code>examples/decode_stream.cpp</code></a>.</p>
 <ul>
@@ -5936,26 +6063,26 @@
 </tbody>
 </table>
 <p><code>BlockSink</code> refers to your function, and allocates nothing. The decoder calls it when the full frame or unit is complete, after the output stage. The samples are the same in the three forms. The spans are valid only during the call.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">Eac3Decoder</span><span class="w"> </span><span class="n">decoder</span><span class="p">;</span>
-<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">sink</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="o">&amp;</span><span class="p">](</span><span class="k">const</span><span class="w"> </span><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">PcmBlock</span><span class="o">&amp;</span><span class="w"> </span><span class="n">block</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="w">    </span><span class="c1">// block.index of block.blocks; block.channels[slot] is 256 samples of</span>
-<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="w">    </span><span class="c1">// the rendered layout&#39;s slot. Interleave it into a DMA ring one block deep.</span>
-<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="w">    </span><span class="n">ring</span><span class="p">.</span><span class="n">push</span><span class="p">(</span><span class="n">block</span><span class="p">.</span><span class="n">channels</span><span class="p">);</span>
-<a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a><span class="p">};</span>
-<a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">unit</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">scanned</span><span class="o">-&gt;</span><span class="n">access_units</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">decoded</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">decoder</span><span class="p">.</span><span class="n">decode_access_unit_by_block</span><span class="p">(</span><span class="n">unit</span><span class="p">,</span><span class="w"> </span><span class="n">sink</span><span class="p">);</span>
-<a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">decoded</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="cm">/* as above */</span><span class="w"> </span><span class="p">}</span>
-<a id="__codelineno-7-10" name="__codelineno-7-10" href="#__codelineno-7-10"></a><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">Eac3Decoder</span><span class="w"> </span><span class="n">decoder</span><span class="p">;</span>
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">sink</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="o">&amp;</span><span class="p">](</span><span class="k">const</span><span class="w"> </span><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">PcmBlock</span><span class="o">&amp;</span><span class="w"> </span><span class="n">block</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="w">    </span><span class="c1">// block.index of block.blocks; block.channels[slot] is 256 samples of</span>
+<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="w">    </span><span class="c1">// the rendered layout&#39;s slot. Interleave it into a DMA ring one block deep.</span>
+<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a><span class="w">    </span><span class="n">ring</span><span class="p">.</span><span class="n">push</span><span class="p">(</span><span class="n">block</span><span class="p">.</span><span class="n">channels</span><span class="p">);</span>
+<a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a><span class="p">};</span>
+<a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">unit</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">scanned</span><span class="o">-&gt;</span><span class="n">access_units</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-8-8" name="__codelineno-8-8" href="#__codelineno-8-8"></a><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">decoded</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">decoder</span><span class="p">.</span><span class="n">decode_access_unit_by_block</span><span class="p">(</span><span class="n">unit</span><span class="p">,</span><span class="w"> </span><span class="n">sink</span><span class="p">);</span>
+<a id="__codelineno-8-9" name="__codelineno-8-9" href="#__codelineno-8-9"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">decoded</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="cm">/* as above */</span><span class="w"> </span><span class="p">}</span>
+<a id="__codelineno-8-10" name="__codelineno-8-10" href="#__codelineno-8-10"></a><span class="p">}</span>
 </code></pre></div>
 <p>Use this form if a full frame is too large. On an ESP32-S3, a 7.1.4 frame needs 73,728 bytes, and a DMA buffer needs only one block. For E-AC-3, the decoder makes no copy. For AC-3, it keeps one frame of six channels. The decoder does not call your function if there is no output, but does so for a replacement frame. The <a href="../../platforms/bare-metal/cortex-m3/">test program for microcontrollers</a> uses these functions, and has no PCM buffer.</p>
 <p><strong>Objects.</strong> <code>PcmBlock::objects</code> has a view of the audio of each object, for the same block. <code>object_indices</code> and <code>object_metadata</code> are the same as in <code>DecodedAccessUnit</code>. They are empty for AC-3, without object data, and with <code>skip_object_reconstruction</code>. Thus a renderer needs no frame buffer. In the test program, <code>eac3_atmos_render</code> does this with <code>iclforge::spatial::pan_direction</code>.</p>
 <h2 id="the-output-stage">The output stage<a class="headerlink" href="#the-output-stage" title="Permanent link">&para;</a></h2>
 <p><code>iclforge/ac3/decoder/output.hpp</code> changes the decoded channels into the output for the listener. It applies the dialnorm, the downmix of §7.8, and the two operating modes of §7.7. It is off by default. The decoder then gives the coded channels without a change, for the tests of the encoder.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">FrameDecoder</span><span class="w"> </span><span class="n">decoder</span><span class="p">{{</span>
-<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="w">    </span><span class="p">.</span><span class="n">output</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{.</span><span class="n">target</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">DownmixTarget</span><span class="o">::</span><span class="n">kLoRo</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">mode</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">OperatingMode</span><span class="o">::</span><span class="n">kLine</span><span class="p">},</span>
-<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="p">}};</span>
-<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="c1">// decoded-&gt;channels now holds two channels, Lo then Ro, at the -31 dBFS</span>
-<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a><span class="c1">// reference. acmod/lfe still describe what was CODED.</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">FrameDecoder</span><span class="w"> </span><span class="n">decoder</span><span class="p">{{</span>
+<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="w">    </span><span class="p">.</span><span class="n">output</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{.</span><span class="n">target</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">DownmixTarget</span><span class="o">::</span><span class="n">kLoRo</span><span class="p">,</span><span class="w"> </span><span class="p">.</span><span class="n">mode</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">OperatingMode</span><span class="o">::</span><span class="n">kLine</span><span class="p">},</span>
+<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="p">}};</span>
+<a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a><span class="c1">// decoded-&gt;channels now holds two channels, Lo then Ro, at the -31 dBFS</span>
+<a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a><span class="c1">// reference. acmod/lfe still describe what was CODED.</span>
 </code></pre></div>
 <p>The samples are in the type of the decoder: <code>double</code>, or <code>float</code> in the <a href="../../building/#minimum-footprint-decoder-profile">minimum-footprint profile</a>. The gains and the coefficients are always <code>double</code>.</p>
 <table>
@@ -6242,14 +6369,14 @@
 <p><strong>The wide configurations.</strong> <code>kDmxConfig7X</code> needs Lb and Rb, and <code>kDmxConfig5XPlus2</code> and <code>kDmxConfig5XPlus2PhaseShift</code> need Tfl and Tfr. These channels are in a dependent substream. Thus only <code>decode_access_unit</code> reconstructs the objects, in <code>Domain::kMdctBand</code>. With <code>decode_substream</code>, <code>object_audio</code> is empty, but the metadata is there.</p>
 <h2 id="the-mirror-self-check">The mirror self-check<a class="headerlink" href="#the-mirror-self-check" title="Permanent link">&para;</a></h2>
 <p><code>iclforge/ac3/verify/mirror.hpp</code> and <code>iclforge/ac3/verify/eac3_mirror.hpp</code> compare the encoder with the decoder. The two must calculate the same number of bits for each mantissa. If they do not agree, the decoder reads at an incorrect position, and the error shows only some blocks later. The self-check compares the calculations for each block, stream and substream, and thus finds the first difference.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="c1">// The driver most callers want: a drop-in for eac3::AccessUnitEncoder that also</span>
-<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="c1">// decodes every access unit it emits and diffs the two models.</span>
-<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">verify</span><span class="o">::</span><span class="n">Eac3MirrorEncoder</span><span class="w"> </span><span class="n">encoder</span><span class="p">{</span><span class="n">config</span><span class="p">};</span>
-<a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">checked</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">encoder</span><span class="p">.</span><span class="n">encode_access_unit</span><span class="p">(</span><span class="n">channels</span><span class="p">);</span>
-<a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">checked</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="o">!</span><span class="n">checked</span><span class="o">-&gt;</span><span class="n">ok</span><span class="p">())</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">puts</span><span class="p">(</span><span class="n">encoder</span><span class="p">.</span><span class="n">last_report</span><span class="p">().</span><span class="n">c_str</span><span class="p">());</span>
-<a id="__codelineno-9-7" name="__codelineno-9-7" href="#__codelineno-9-7"></a><span class="w">    </span><span class="c1">// &quot;frame 12 substream 1 block 3 channel 1: bap[87] encoder=5 decoder=4&quot;</span>
-<a id="__codelineno-9-8" name="__codelineno-9-8" href="#__codelineno-9-8"></a><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="c1">// The driver most callers want: a drop-in for eac3::AccessUnitEncoder that also</span>
+<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="c1">// decodes every access unit it emits and diffs the two models.</span>
+<a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">verify</span><span class="o">::</span><span class="n">Eac3MirrorEncoder</span><span class="w"> </span><span class="n">encoder</span><span class="p">{</span><span class="n">config</span><span class="p">};</span>
+<a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">checked</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">encoder</span><span class="p">.</span><span class="n">encode_access_unit</span><span class="p">(</span><span class="n">channels</span><span class="p">);</span>
+<a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">checked</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="o">!</span><span class="n">checked</span><span class="o">-&gt;</span><span class="n">ok</span><span class="p">())</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">puts</span><span class="p">(</span><span class="n">encoder</span><span class="p">.</span><span class="n">last_report</span><span class="p">().</span><span class="n">c_str</span><span class="p">());</span>
+<a id="__codelineno-10-7" name="__codelineno-10-7" href="#__codelineno-10-7"></a><span class="w">    </span><span class="c1">// &quot;frame 12 substream 1 block 3 channel 1: bap[87] encoder=5 decoder=4&quot;</span>
+<a id="__codelineno-10-8" name="__codelineno-10-8" href="#__codelineno-10-8"></a><span class="p">}</span>
 </code></pre></div>
 <p><code>iclforge::ac3::verify::MirrorEncoder</code> does this for AC-3. For E-AC-3, the check also includes the bit positions of the substreams, the AHT gains, and the coordinates of coupling and spectral extension. <code>forge eac3-encode … verify</code> does it for a full file.</p>
 <ul>
@@ -6260,34 +6387,34 @@
 </ul>
 <h2 id="recovering-from-a-damaged-frame">Recovering from a damaged frame<a class="headerlink" href="#recovering-from-a-damaged-frame" title="Permanent link">&para;</a></h2>
 <p><code>iclforge::ac3::split_frames</code> finds the syncframes from the sync word and the size, and does not examine the CRC. Thus it finds all the frames, also if the contents of one are damaged. Decode one frame at a time, and continue after an error:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">frames</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">split_frames</span><span class="p">(</span><span class="n">stream</span><span class="p">);</span>
-<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>
-<a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">FrameDecoder</span><span class="w"> </span><span class="n">decoder</span><span class="p">;</span>
-<a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="kt">int</span><span class="w"> </span><span class="n">recovered</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
-<a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a><span class="kt">int</span><span class="w"> </span><span class="n">failed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
-<a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">frames</span><span class="o">-&gt;</span><span class="n">size</span><span class="p">();</span><span class="w"> </span><span class="o">++</span><span class="n">i</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-10-7" name="__codelineno-10-7" href="#__codelineno-10-7"></a><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">decoded</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">decoder</span><span class="p">.</span><span class="n">decode_frame</span><span class="p">((</span><span class="o">*</span><span class="n">frames</span><span class="p">)[</span><span class="n">i</span><span class="p">]);</span>
-<a id="__codelineno-10-8" name="__codelineno-10-8" href="#__codelineno-10-8"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">decoded</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-10-9" name="__codelineno-10-9" href="#__codelineno-10-9"></a><span class="w">        </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">message</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">describe</span><span class="p">(</span><span class="n">decoded</span><span class="p">.</span><span class="n">error</span><span class="p">());</span>
-<a id="__codelineno-10-10" name="__codelineno-10-10" href="#__codelineno-10-10"></a><span class="w">        </span><span class="n">fmt</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;frame %zu: decode failed (%.*s) - skipping</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">i</span><span class="p">,</span>
-<a id="__codelineno-10-11" name="__codelineno-10-11" href="#__codelineno-10-11"></a><span class="w">                    </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="p">(</span><span class="n">message</span><span class="p">.</span><span class="n">size</span><span class="p">()),</span><span class="w"> </span><span class="n">message</span><span class="p">.</span><span class="n">data</span><span class="p">());</span>
-<a id="__codelineno-10-12" name="__codelineno-10-12" href="#__codelineno-10-12"></a><span class="w">        </span><span class="o">++</span><span class="n">failed</span><span class="p">;</span>
-<a id="__codelineno-10-13" name="__codelineno-10-13" href="#__codelineno-10-13"></a><span class="w">        </span><span class="k">continue</span><span class="p">;</span>
-<a id="__codelineno-10-14" name="__codelineno-10-14" href="#__codelineno-10-14"></a><span class="w">    </span><span class="p">}</span>
-<a id="__codelineno-10-15" name="__codelineno-10-15" href="#__codelineno-10-15"></a><span class="w">    </span><span class="o">++</span><span class="n">recovered</span><span class="p">;</span>
-<a id="__codelineno-10-16" name="__codelineno-10-16" href="#__codelineno-10-16"></a><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">frames</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">split_frames</span><span class="p">(</span><span class="n">stream</span><span class="p">);</span>
+<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>
+<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">FrameDecoder</span><span class="w"> </span><span class="n">decoder</span><span class="p">;</span>
+<a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a><span class="kt">int</span><span class="w"> </span><span class="n">recovered</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a><span class="kt">int</span><span class="w"> </span><span class="n">failed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<a id="__codelineno-11-6" name="__codelineno-11-6" href="#__codelineno-11-6"></a><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">frames</span><span class="o">-&gt;</span><span class="n">size</span><span class="p">();</span><span class="w"> </span><span class="o">++</span><span class="n">i</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-11-7" name="__codelineno-11-7" href="#__codelineno-11-7"></a><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">decoded</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">decoder</span><span class="p">.</span><span class="n">decode_frame</span><span class="p">((</span><span class="o">*</span><span class="n">frames</span><span class="p">)[</span><span class="n">i</span><span class="p">]);</span>
+<a id="__codelineno-11-8" name="__codelineno-11-8" href="#__codelineno-11-8"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">decoded</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-11-9" name="__codelineno-11-9" href="#__codelineno-11-9"></a><span class="w">        </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">message</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">describe</span><span class="p">(</span><span class="n">decoded</span><span class="p">.</span><span class="n">error</span><span class="p">());</span>
+<a id="__codelineno-11-10" name="__codelineno-11-10" href="#__codelineno-11-10"></a><span class="w">        </span><span class="n">fmt</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;frame %zu: decode failed (%.*s) - skipping</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">i</span><span class="p">,</span>
+<a id="__codelineno-11-11" name="__codelineno-11-11" href="#__codelineno-11-11"></a><span class="w">                    </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="p">(</span><span class="n">message</span><span class="p">.</span><span class="n">size</span><span class="p">()),</span><span class="w"> </span><span class="n">message</span><span class="p">.</span><span class="n">data</span><span class="p">());</span>
+<a id="__codelineno-11-12" name="__codelineno-11-12" href="#__codelineno-11-12"></a><span class="w">        </span><span class="o">++</span><span class="n">failed</span><span class="p">;</span>
+<a id="__codelineno-11-13" name="__codelineno-11-13" href="#__codelineno-11-13"></a><span class="w">        </span><span class="k">continue</span><span class="p">;</span>
+<a id="__codelineno-11-14" name="__codelineno-11-14" href="#__codelineno-11-14"></a><span class="w">    </span><span class="p">}</span>
+<a id="__codelineno-11-15" name="__codelineno-11-15" href="#__codelineno-11-15"></a><span class="w">    </span><span class="o">++</span><span class="n">recovered</span><span class="p">;</span>
+<a id="__codelineno-11-16" name="__codelineno-11-16" href="#__codelineno-11-16"></a><span class="p">}</span>
 </code></pre></div>
 <p>Full program: <a href="https://github.com/iainchesworthlabs/iclforge/blob/main/examples/decode_robustness.cpp"><code>examples/decode_robustness.cpp</code></a>. It damages one of eight frames, and shows that the other seven decode.</p>
 <h3 id="concealing-it-instead-decoderconfigconcealment">Concealing it instead: <code>DecoderConfig::concealment</code><a class="headerlink" href="#concealing-it-instead-decoderconfigconcealment" title="Permanent link">&para;</a></h3>
 <p>If you ignore a frame, there is a gap in the audio. <code>DecoderConfig::concealment</code> replaces the frame (§7.10):</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">FrameDecoder</span><span class="w"> </span><span class="n">decoder</span><span class="p">{{.</span><span class="n">concealment</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">ConcealmentPolicy</span><span class="o">::</span><span class="n">kRepeatFade</span><span class="p">}};</span>
-<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">unit</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">scanned</span><span class="o">-&gt;</span><span class="n">access_units</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">decoded</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">decoder</span><span class="p">.</span><span class="n">decode_frame</span><span class="p">(</span><span class="n">unit</span><span class="p">);</span>
-<a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">decoded</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="cm">/* only at the head of a stream - see below */</span><span class="w"> </span><span class="p">}</span>
-<a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">decoded</span><span class="o">-&gt;</span><span class="n">concealed</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-11-6" name="__codelineno-11-6" href="#__codelineno-11-6"></a><span class="w">        </span><span class="o">++</span><span class="n">concealed</span><span class="p">;</span><span class="w">  </span><span class="c1">// decoded-&gt;concealed-&gt;error says what went wrong</span>
-<a id="__codelineno-11-7" name="__codelineno-11-7" href="#__codelineno-11-7"></a><span class="w">    </span><span class="p">}</span>
-<a id="__codelineno-11-8" name="__codelineno-11-8" href="#__codelineno-11-8"></a><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">FrameDecoder</span><span class="w"> </span><span class="n">decoder</span><span class="p">{{.</span><span class="n">concealment</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">ConcealmentPolicy</span><span class="o">::</span><span class="n">kRepeatFade</span><span class="p">}};</span>
+<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">unit</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">scanned</span><span class="o">-&gt;</span><span class="n">access_units</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">decoded</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">decoder</span><span class="p">.</span><span class="n">decode_frame</span><span class="p">(</span><span class="n">unit</span><span class="p">);</span>
+<a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">decoded</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="cm">/* only at the head of a stream - see below */</span><span class="w"> </span><span class="p">}</span>
+<a id="__codelineno-12-5" name="__codelineno-12-5" href="#__codelineno-12-5"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">decoded</span><span class="o">-&gt;</span><span class="n">concealed</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-12-6" name="__codelineno-12-6" href="#__codelineno-12-6"></a><span class="w">        </span><span class="o">++</span><span class="n">concealed</span><span class="p">;</span><span class="w">  </span><span class="c1">// decoded-&gt;concealed-&gt;error says what went wrong</span>
+<a id="__codelineno-12-7" name="__codelineno-12-7" href="#__codelineno-12-7"></a><span class="w">    </span><span class="p">}</span>
+<a id="__codelineno-12-8" name="__codelineno-12-8" href="#__codelineno-12-8"></a><span class="p">}</span>
 </code></pre></div>
 <table>
 <thead>
@@ -6350,30 +6477,30 @@
 <h2 id="streams-with-more-than-one-programme">Streams with more than one programme<a class="headerlink" href="#streams-with-more-than-one-programme" title="Permanent link">&para;</a></h2>
 <p>A stream can have eight independent substreams (I0 to I7, §E2.3.1.2), for example for different languages. Each is a full programme, and a decoder plays one of them.</p>
 <p>The programmes come in turn, one frame at a time. <code>split_access_units(stream)</code> gives the units of all of them. If you decode these in sequence, you mix parts of different programmes. Select one:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">ids</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">programme_ids</span><span class="p">(</span><span class="n">stream</span><span class="p">);</span><span class="w">          </span><span class="c1">// e.g. {0, 1}</span>
-<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">units</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">split_access_units</span><span class="p">(</span><span class="n">stream</span><span class="p">,</span><span class="w"> </span><span class="n">ids</span><span class="o">-&gt;</span><span class="n">front</span><span class="p">());</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">ids</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">programme_ids</span><span class="p">(</span><span class="n">stream</span><span class="p">);</span><span class="w">          </span><span class="c1">// e.g. {0, 1}</span>
+<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">units</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">split_access_units</span><span class="p">(</span><span class="n">stream</span><span class="p">,</span><span class="w"> </span><span class="n">ids</span><span class="o">-&gt;</span><span class="n">front</span><span class="p">());</span>
 </code></pre></div>
 <p><code>split_access_units(stream, programme)</code> gives only the units of that programme. If the result is empty, the stream does not have it, and this is not an error.</p>
 <p>The decoder can also select the programme:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">Eac3Decoder</span><span class="w"> </span><span class="n">decoder</span><span class="p">{{.</span><span class="n">programme</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">}};</span>
-<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a><span class="c1">// A unit belonging to another programme returns std::nullopt, skipped before</span>
-<a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a><span class="c1">// any decoding — no per-substream state advances for a programme you did not</span>
-<a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a><span class="c1">// ask for. (std::nullopt also means the §3.7 hold-back; both call for the</span>
-<a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a><span class="c1">// same thing from a caller: take nothing and go on to the next unit.)</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">Eac3Decoder</span><span class="w"> </span><span class="n">decoder</span><span class="p">{{.</span><span class="n">programme</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">}};</span>
+<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="c1">// A unit belonging to another programme returns std::nullopt, skipped before</span>
+<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a><span class="c1">// any decoding — no per-substream state advances for a programme you did not</span>
+<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a><span class="c1">// ask for. (std::nullopt also means the §3.7 hold-back; both call for the</span>
+<a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a><span class="c1">// same thing from a caller: take nothing and go on to the next unit.)</span>
 </code></pre></div>
 <p>Without <code>DecoderConfig::programme</code>, the decoder decodes each unit that you give it, and <code>DecodedAccessUnit::programme</code> tells you which programme it is.</p>
 <p>For a muxer, <code>ScannedStream::programmes</code> describes each programme: the layout, the number of channels, <code>bsmod</code> and the units. <code>ScannedStream::access_units</code> has only the units of the <strong>first</strong> programme.</p>
 <h3 id="mixing-an-associated-service-iclforgeac3associatedservicemixer">Mixing an associated service: <code>iclforge::ac3::AssociatedServiceMixer</code><a class="headerlink" href="#mixing-an-associated-service-iclforgeac3associatedservicemixer" title="Permanent link">&para;</a></h3>
 <p><code>iclforge/ac3/decoder/associated_service.hpp</code> mixes a main programme with an associated service, for example an audio description or a commentary. The stream has the levels and the position (§E3.10), and the receiver does the mix. Decode each programme with its own <code>Eac3Decoder</code>, and give the two results to the mixer:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">Eac3Decoder</span><span class="w"> </span><span class="n">main_decoder</span><span class="p">{{.</span><span class="n">programme</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">}};</span>
-<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">Eac3Decoder</span><span class="w"> </span><span class="n">description_decoder</span><span class="p">{{.</span><span class="n">programme</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">}};</span>
-<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">AssociatedServiceMixer</span><span class="w"> </span><span class="n">mixer</span><span class="p">;</span><span class="w">  </span><span class="c1">// one per pair of programmes</span>
-<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a>
-<a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a><span class="c1">// For each frame period, once both programmes have produced their unit:</span>
-<a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a><span class="k">auto</span><span class="w"> </span><span class="n">main</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">main_decoder</span><span class="p">.</span><span class="n">decode_access_unit</span><span class="p">(</span><span class="n">main_unit</span><span class="p">);</span>
-<a id="__codelineno-14-7" name="__codelineno-14-7" href="#__codelineno-14-7"></a><span class="k">auto</span><span class="w"> </span><span class="n">description</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">description_decoder</span><span class="p">.</span><span class="n">decode_access_unit</span><span class="p">(</span><span class="n">description_unit</span><span class="p">);</span>
-<a id="__codelineno-14-8" name="__codelineno-14-8" href="#__codelineno-14-8"></a><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">applied</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">mixer</span><span class="p">.</span><span class="n">mix</span><span class="p">(</span><span class="o">**</span><span class="n">main</span><span class="p">,</span><span class="w"> </span><span class="o">**</span><span class="n">description</span><span class="p">);</span><span class="w">  </span><span class="c1">// the description joins the main, in place</span>
-<a id="__codelineno-14-9" name="__codelineno-14-9" href="#__codelineno-14-9"></a><span class="c1">// applied-&gt;main_gain_db, applied-&gt;associated_gain_db and applied-&gt;panmean say what was done</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">Eac3Decoder</span><span class="w"> </span><span class="n">main_decoder</span><span class="p">{{.</span><span class="n">programme</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">}};</span>
+<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">Eac3Decoder</span><span class="w"> </span><span class="n">description_decoder</span><span class="p">{{.</span><span class="n">programme</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">}};</span>
+<a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">AssociatedServiceMixer</span><span class="w"> </span><span class="n">mixer</span><span class="p">;</span><span class="w">  </span><span class="c1">// one per pair of programmes</span>
+<a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a>
+<a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a><span class="c1">// For each frame period, once both programmes have produced their unit:</span>
+<a id="__codelineno-15-6" name="__codelineno-15-6" href="#__codelineno-15-6"></a><span class="k">auto</span><span class="w"> </span><span class="n">main</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">main_decoder</span><span class="p">.</span><span class="n">decode_access_unit</span><span class="p">(</span><span class="n">main_unit</span><span class="p">);</span>
+<a id="__codelineno-15-7" name="__codelineno-15-7" href="#__codelineno-15-7"></a><span class="k">auto</span><span class="w"> </span><span class="n">description</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">description_decoder</span><span class="p">.</span><span class="n">decode_access_unit</span><span class="p">(</span><span class="n">description_unit</span><span class="p">);</span>
+<a id="__codelineno-15-8" name="__codelineno-15-8" href="#__codelineno-15-8"></a><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">applied</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">mixer</span><span class="p">.</span><span class="n">mix</span><span class="p">(</span><span class="o">**</span><span class="n">main</span><span class="p">,</span><span class="w"> </span><span class="o">**</span><span class="n">description</span><span class="p">);</span><span class="w">  </span><span class="c1">// the description joins the main, in place</span>
+<a id="__codelineno-15-9" name="__codelineno-15-9" href="#__codelineno-15-9"></a><span class="c1">// applied-&gt;main_gain_db, applied-&gt;associated_gain_db and applied-&gt;panmean say what was done</span>
 </code></pre></div>
 <table>
 <thead>

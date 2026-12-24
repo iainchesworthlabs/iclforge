@@ -1133,6 +1133,8 @@
       
         
       
+        
+      
     
     
     
@@ -1692,6 +1694,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../api-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../header-map/" class="md-nav__link">
         
   
@@ -1813,10 +1843,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#inline-namespace-for-future-abi-tagging" class="md-nav__link">
+  <a href="#inline-namespace-for-abi-tagging" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Inline namespace for future ABI tagging
+        Inline namespace for ABI tagging
       
     </span>
   </a>
@@ -4371,6 +4401,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4487,6 +4521,62 @@
     
   
     Encode demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../wasm-ac4-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AC-4 demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../wasm-truehd-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TrueHD demo
   
 
     
@@ -4917,6 +5007,8 @@
       
         
       
+        
+      
     
     
     
@@ -5089,6 +5181,34 @@
     
   
     Releasing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../versions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Versions of this documentation
   
 
     
@@ -5309,10 +5429,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#inline-namespace-for-future-abi-tagging" class="md-nav__link">
+  <a href="#inline-namespace-for-abi-tagging" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Inline namespace for future ABI tagging
+        Inline namespace for ABI tagging
       
     </span>
   </a>
@@ -5517,7 +5637,7 @@
 <td><strong>Experimental</strong>. The ESP32 player and Hearth share the renderer and the speaker management, and Hearth can still change them.</td>
 </tr>
 <tr>
-<td><code>iclforge/ac3/oba/atmos.hpp</code>, <code>joc.hpp</code>, <code>oamd.hpp</code>, <code>motion.hpp</code>, <code>scene.hpp</code>, <code>scene_osc.hpp</code></td>
+<td><code>iclforge/ac3/oba/atmos.hpp</code>, <code>joc.hpp</code>, <code>oamd.hpp</code>, <code>motion.hpp</code>, <code>reduce.hpp</code>, <code>scene.hpp</code>, <code>scene_osc.hpp</code></td>
 <td>Public. This includes <code>iclforge::objects::oba::joc</code>.</td>
 </tr>
 <tr>
@@ -5622,21 +5742,28 @@
 <p>Each export header has a macro for a symbol that we will remove, for example <code>ICLFORGE_DEPRECATED</code> or <code>ICLFORGE_ADM_DEPRECATED</code>. <code>DEFINE_NO_DEPRECATED</code> turns it off, because there is no stable symbol yet. This is the policy:</p>
 <ul>
 <li><strong>Before <code>v1.0.0</code>,</strong> <code>DEFINE_NO_DEPRECATED</code> stays. <code>CHANGELOG.md</code> describes an incompatible change as it does all others.</li>
-<li><strong>From <code>v1.0.0</code>,</strong> we remove <code>DEFINE_NO_DEPRECATED</code> from <code>cmake/IclforgeLibrary.cmake</code>, which makes all the libraries. <code>iclforge::ac3_minimal</code> can keep it, because it has no <code>SOVERSION</code>.</li>
+<li><strong>From <code>v1.0.0</code>,</strong> <code>cmake/IclforgeLibrary.cmake</code> does not set <code>DEFINE_NO_DEPRECATED</code>, because the major version is more than 0. <code>iclforge::ac3_minimal</code> keeps it, because it has no <code>SOVERSION</code>.</li>
 <li><strong>To remove a symbol,</strong> we first release its replacement, and mark the old symbol in the same minor release. The old symbol stays for one more minor release or longer. Only a major release removes it.</li>
 </ul>
 <h2 id="soversion">SOVERSION<a class="headerlink" href="#soversion" title="Permanent link">&para;</a></h2>
-<p>The <code>SOVERSION</code> of each library is now the full <code>PROJECT_VERSION</code>. Before <code>v1.0.0</code>, two releases have no compatible ABI, and thus this is correct.</p>
-<p>From <code>v1.0.0</code>, it will be only the major version (<code>SOVERSION "${PROJECT_VERSION_MAJOR}"</code>). This is a promise: a program that you linked with 1.0.0 also operates with <code>libiclforge_ac3.so.1</code> from 1.3.0. CI must first enforce the ABI check (<code>abidiff</code> and <code>check_abi_symbols.py</code>), which now only gives a report. If not, an incompatible change can go into a release between the two steps.</p>
-<p>The sequence is:</p>
+<p><code>cmake/IclforgeLibrary.cmake</code> sets the <code>SOVERSION</code> of each library from the version:</p>
+<ul>
+<li>While the major version is 0, it is the full <code>PROJECT_VERSION</code>, because two <code>0.x</code> releases have no compatible ABI.</li>
+<li>From <code>v1.0.0</code>, it is only the major version. This is a promise: a program that you linked with 1.0.0 also operates with <code>libiclforge_ac3.so.1</code> from 1.3.0.</li>
+</ul>
+<p>CI must enforce the ABI check (<code>abidiff</code> and <code>check_abi_symbols.py</code>) from the same moment. If not, an incompatible change can go into a release. The script in the next section does the two together.</p>
+<h2 id="inline-namespace-for-abi-tagging">Inline namespace for ABI tagging<a class="headerlink" href="#inline-namespace-for-abi-tagging" title="Permanent link">&para;</a></h2>
+<p>From <code>v1.0.0</code>, each symbol is in <code>inline namespace v1</code>. The linker sees <code>iclforge::v1::ac3::FrameEncoder</code>, and your code continues to use <code>iclforge::ac3::FrameEncoder</code>. Thus two major versions of a library can operate in one process.</p>
+<p>We do not have the namespace before that release, because it changes the names of all the symbols. <code>tools/release/freeze_abi.py</code> adds it. The script does these steps:</p>
 <ol>
-<li>This page divides the headers into tiers. This step is complete.</li>
-<li>We make the release candidate of <code>v1.0.0</code> with only the Public tier, and the <code>abi-gate</code> job becomes mandatory.</li>
-<li>One PR changes <code>SOVERSION</code> to the major version and <code>ABI_ENFORCE</code> to <code>'true'</code>.</li>
+<li>It puts each <code>namespace iclforge</code> block in the inline namespace, also in the programs, the firmware and the generators. If it does not change one block, the compiler finds two possible names and stops.</li>
+<li>It changes the symbol names in the build files and the scripts.</li>
+<li>It changes the lists of symbols in <code>tools/ci/abi-allowlist/</code>.</li>
+<li>It sets <code>ABI_ENFORCE</code> to <code>'true'</code> in <code>_ci-core.yml</code>, and thus the <code>abi-gate</code> job becomes mandatory.</li>
 </ol>
-<h2 id="inline-namespace-for-future-abi-tagging">Inline namespace for future ABI tagging<a class="headerlink" href="#inline-namespace-for-future-abi-tagging" title="Permanent link">&para;</a></h2>
-<p>An inline namespace (<code>namespace iclforge::ac3 { inline namespace v1 { ... } }</code>) lets two major versions of a library operate in one process. The linker then sees <code>iclforge::ac3::v1::FrameEncoder</code>, and your code continues to use <code>iclforge::ac3::FrameEncoder</code>.</p>
-<p>We do not have one now. There is no second version, and thus we cannot test it, but it changes all the symbols. We will add <code>inline namespace v1</code> in the release that changes <code>SOVERSION</code>, because the two have the same purpose.</p>
+<p>Without options, the script only shows the changes. Use <code>--apply</code> in the pull request for <code>v1.0.0</code>. In the same pull request, change the package name <code>libiclforge0</code> to <code>libiclforge1</code> in <code>cmake/Packaging.cmake</code> and <code>notices/forge/notices.cmake</code>. The script does not do this.</p>
+<p><strong>The test of the script.</strong> On 2026-12-24, we used it on a copy of the source, with the version <code>1.0.0</code>, shared libraries and Clang 22 on Linux x64. The codec libraries, the C API, <code>forge</code> and the examples built, and all 4,355 tests of that build passed. The <code>SONAME</code> of each library had <code>.so.1</code> at its end, and each exported <code>iclforge</code> symbol was in <code>v1</code>. We did not build these parts: Hearth, Crucible, the Qt programs, the ADM module, the Python package, the firmware, and the files for Windows, macOS and Android.</p>
+<p><strong>The lists of symbols are not up to date.</strong> Six of the ten lists do not agree with the source, and the script is not the cause. For example, <code>libiclforge_ac3.so.txt</code> has <code>build_codec_config_box</code>, which is not in the source now. Before the gate becomes mandatory, make the lists again with <code>tools/ci/check_abi_symbols.py --update</code> and the libraries from CI.</p>
 <h2 id="c-api-compile-time-version">C API compile-time version<a class="headerlink" href="#c-api-compile-time-version" title="Permanent link">&para;</a></h2>
 <ul>
 <li><code>iclforge_version()</code> in <code>iclforge_c/iclforge.h</code> gives the version of the library that is linked.</li>
@@ -5666,10 +5793,11 @@
 <p>We release <code>v1.0.0</code> when these are true:</p>
 <ol>
 <li>Each header has a tier, and each new header in <code>ac3/</code> got its tier in the review. CI cannot do this check.</li>
-<li>The <code>abi-gate</code> job is mandatory, and <code>SOVERSION</code> and the inline namespace changed together (<a href="#soversion">SOVERSION</a>).</li>
+<li>The <code>abi-gate</code> job is mandatory, and the inline namespace is in the source (<a href="#inline-namespace-for-abi-tagging">Inline namespace for ABI tagging</a>).</li>
 <li>The <code>### Known gaps</code> in <code>CHANGELOG.md</code> do not include an incomplete Public interface. A gap in the tests on real hardware is acceptable, for example for exclusive passthrough on one platform. The maintainer makes this decision for the release.</li>
 <li>The C API and the Python bindings are complete, or this page or the known gaps show what is missing.</li>
 </ol>
+<p>The first version of the npm package <code>iclforge-wasm-decoder</code> is <code>1.0.0</code>. We publish it when the release is complete (<a href="../../releasing/#publishing-to-npm">Publishing to npm</a>).</p>
 <h2 id="cadence-and-governance">Cadence and governance<a class="headerlink" href="#cadence-and-governance" title="Permanent link">&para;</a></h2>
 <p>There are no fixed dates for releases, and a tag starts a release (<a href="../../releasing/">Releasing</a>). With fixed dates, a release can come before the criteria are true.</p>
 <p><code>v1.0.0</code> is a decision of the maintainer with the list above. A large number of <code>0.x</code> releases does not cause it. Until then, each version is a prerelease.</p>

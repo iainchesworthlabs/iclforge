@@ -1126,6 +1126,8 @@
       
         
       
+        
+      
     
     
     
@@ -1662,6 +1664,34 @@
     
   
     Object signing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../library/api-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
   
 
     
@@ -4385,6 +4415,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4501,6 +4535,62 @@
     
   
     Encode demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../wasm-ac4-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AC-4 demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../wasm-truehd-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TrueHD demo
   
 
     
@@ -4931,6 +5021,8 @@
       
         
       
+        
+      
     
     
     
@@ -5103,6 +5195,34 @@
     
   
     Releasing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../versions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Versions of this documentation
   
 
     
@@ -5454,7 +5574,7 @@
 <h2 id="play">Play<a class="headerlink" href="#play" title="Permanent link">&para;</a></h2>
 <p><img alt="The Play page with three files in the queue: the queue on the left, the item playing with its levels, loudness and frame metadata in the middle, and the Objects card and the signal path on the right" src="../screenshots/hearth-play.png" /></p>
 <p><em>The Play page, 9 seconds into an E-AC-3 stream with objects, on a stereo output.</em></p>
-<p><strong>Queue.</strong> Click <strong>Add files…</strong> or <strong>Add folder…</strong>, or drop files or a folder on the page. From a folder, Hearth adds the <code>.ac3</code>, <code>.ec3</code>, <code>.ac4</code>, <code>.thd</code>, <code>.mlp</code>, <code>.mp4</code>, <code>.mkv</code> and <code>.ts</code> files. Each row shows the codec, the number of channels, the sample rate, the bit rate and the length. The row of the current item also shows its progress. The window has no control to remove an item.</p>
+<p><strong>Queue.</strong> Click <strong>Add files…</strong> or <strong>Add folder…</strong>, or drop files or a folder on the page. From a folder, Hearth adds the <code>.ac3</code>, <code>.ec3</code>, <code>.ac4</code>, <code>.thd</code>, <code>.mlp</code>, <code>.mp4</code>, <code>.mkv</code> and <code>.ts</code> files. Each row shows the codec, the number of channels, the sample rate, the bit rate and the length. The row of the current item also shows its progress. The <strong>×</strong> at the end of a row removes the item.</p>
 <p>If Hearth cannot read a file, it marks it as not playable, with the reason, when it comes to it.</p>
 <p>You can also open a file from a command line, with <code>hearth song.ac3</code>. On Windows, after the installer runs, you can double-click an <code>.ac3</code> or <code>.ec3</code> file. If Hearth is already open, the file goes into its queue and starts (<a href="../#command-line">Command line</a>).</p>
 <p><strong>Now playing</strong> shows the name of the item, the codec, the coded layout, the objects, the rate and the container. It also shows the next item, and whether there is a gap before it.</p>
@@ -5502,7 +5622,7 @@
 <tbody>
 <tr>
 <td>A <strong>passthrough</strong> row, for example a receiver that is off</td>
-<td>It decodes to the default output, and does not send a bitstream to a different output. It uses the receiver again at the next start when the computer lists it.</td>
+<td>It decodes to the default output, and does not send a bitstream to a different output. When the computer lists the receiver again, Hearth uses it, unless you selected a different output.</td>
 </tr>
 <tr>
 <td>A <strong>This computer · PCM</strong> row</td>
@@ -5510,7 +5630,7 @@
 </tr>
 <tr>
 <td>A <strong>network group</strong></td>
-<td>It waits until the group is ready, and the header tells you so. It does not play on this computer. If you removed the group, select a different row.</td>
+<td>It waits until the group is ready, and the header tells you so. If you click play, it starts when the group is ready, with a maximum of 15 seconds. It does not play on this computer. If you removed the group, select a different row.</td>
 </tr>
 </tbody>
 </table>
@@ -5542,7 +5662,7 @@
 </tr>
 <tr>
 <td><strong>Container</strong> (MP4, Matroska and MPEG-TS)</td>
-<td>The format, the track that plays and, for MP4, the edit list</td>
+<td>The format, the track that plays and, for MP4, the edit list. If the file has more than one audio track, <strong>Audio track</strong> selects the one that plays.</td>
 </tr>
 <tr>
 <td><strong>Bitstream information</strong> (AC-3 and E-AC-3)</td>
@@ -5598,7 +5718,7 @@
 </tr>
 <tr>
 <td><strong>Programme</strong></td>
-<td>The independent programme of an E-AC-3 stream. For a 1+1 stream, channel 1, channel 2 or both.</td>
+<td>The independent programme of an E-AC-3 stream. For a 1+1 stream, channel 1, channel 2 or both. <strong>Mix in</strong> adds an associated service of the stream, such as an audio description, with its level. While Hearth mixes a service, it decodes the stream here and does not render its objects.</td>
 </tr>
 <tr>
 <td><strong>Objects</strong></td>
@@ -5635,7 +5755,7 @@
 </tr>
 <tr>
 <td><strong>Stereo and mono</strong></td>
-<td>The downmix, the preferred downmix of the stream, and the LFE in the mix</td>
+<td>The downmix (Lo/Ro, Lt/Rt or Pro Logic II), the preferred downmix of the stream, and the LFE in the mix</td>
 </tr>
 <tr>
 <td><strong>Errors</strong></td>

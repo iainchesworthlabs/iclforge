@@ -1133,6 +1133,8 @@
       
         
       
+        
+      
     
     
     
@@ -1678,6 +1680,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#masters-with-more-objects-than-a-stream" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Masters with more objects than a stream
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#api" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1835,6 +1848,34 @@
     
   
     Object signing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
   
 
     
@@ -4388,6 +4429,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4504,6 +4549,62 @@
     
   
     Encode demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../wasm-ac4-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AC-4 demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../wasm-truehd-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TrueHD demo
   
 
     
@@ -4934,6 +5035,8 @@
       
         
       
+        
+      
     
     
     
@@ -5106,6 +5209,34 @@
     
   
     Releasing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../versions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Versions of this documentation
   
 
     
@@ -5380,6 +5511,17 @@
     <span class="md-ellipsis">
       
         Write direction
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#masters-with-more-objects-than-a-stream" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Masters with more objects than a stream
       
     </span>
   </a>
@@ -5770,6 +5912,14 @@
 <p><strong><code>WriteObjectUpdate</code></strong> is one OAMD update. Its time is in samples from the start of the full decode, and not of the access unit. To make the list, go through <code>DecodedAccessUnit::object_metadata-&gt;blocks</code> of each unit. Add the <code>sample_offset</code> of each block to the number of samples before that unit.</p>
 <p>In TS 103 420, a value starts at <code>sample_offset</code>, moves during <code>ramp_duration</code> samples, and then holds. This is the same as <code>jumpPosition = 1</code> with <code>interpolationLength</code> in BS.2076-2 §10.3. Thus each update becomes one <code>audioBlockFormat</code>. The first one holds.</p>
 <p><strong>Coordinates.</strong> <code>room_to_adm_cartesian()</code> is the inverse of <code>adm_cartesian_to_room()</code>: <code>x_adm = 2·x_room - 1</code>, <code>y_adm = 1 - 2·y_room</code> and <code>z_adm = z_room</code>. The writer makes only Cartesian positions, as in the Dolby Atmos Master ADM Profile.</p>
+<h2 id="masters-with-more-objects-than-a-stream">Masters with more objects than a stream<a class="headerlink" href="#masters-with-more-objects-than-a-stream" title="Permanent link">&para;</a></h2>
+<p>A master can have 128 bed channels and objects. E-AC-3 Atmos carries 15 and the LFE. To decrease the number:</p>
+<ol>
+<li>Call <code>build()</code> or <code>build_iab()</code> with <code>max_objects = kMasterObjectSlots</code>.</li>
+<li>Remove the LFE channels. Then call <code>iclforge::objects::oba::reduce_objects()</code> (<code>iclforge/objects/reduce.hpp</code>) with the number of objects that the encoder takes.</li>
+</ol>
+<p><code>reduce_objects()</code> mixes sources that are near each other into shared objects. It makes a new decision for each block of 1536 samples, and the loudness of each source is its weight. A source that changes to a different object has a cross-fade. The sum of the mixed objects is the same audio as the sum of the sources. Sources in one object also have the same position, extent and rendering flags. <code>ReducedObjects::mean_displacement</code> tells you how far they moved. This method is our own, because TS 103 420 gives only the limit.</p>
+<p><code>forge atmos-adm</code>, <code>atmos-iab</code> and <code>truehd-atmos</code> do this when it is necessary, and give a warning. With <code>codec=ac4</code>, the limit is 64 objects with the LFE.</p>
 <h2 id="api">API<a class="headerlink" href="#api" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="k">enum</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">BridgeError</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint8_t</span><span class="w"> </span><span class="p">{</span>
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">    </span><span class="n">kNoProgramme</span><span class="p">,</span><span class="w"> </span><span class="n">kProgrammeNotFound</span><span class="p">,</span><span class="w"> </span><span class="n">kUnresolvedReference</span><span class="p">,</span><span class="w"> </span><span class="n">kObjectReferenceCycle</span><span class="p">,</span>
@@ -5796,51 +5946,53 @@
 <a id="__codelineno-1-23" name="__codelineno-1-23" href="#__codelineno-1-23"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">object_slot_count</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span><span class="w">     </span><span class="c1">// the rest: what AtmosEncoder takes as objects</span>
 <a id="__codelineno-1-24" name="__codelineno-1-24" href="#__codelineno-1-24"></a><span class="p">};</span>
 <a id="__codelineno-1-25" name="__codelineno-1-25" href="#__codelineno-1-25"></a><span class="n">std</span><span class="o">::</span><span class="n">expected</span><span class="o">&lt;</span><span class="n">BridgeResult</span><span class="p">,</span><span class="w"> </span><span class="n">BridgeError</span><span class="o">&gt;</span><span class="w"> </span><span class="n">build</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">iclforge</span><span class="o">::</span><span class="n">adm</span><span class="o">::</span><span class="n">AdmDocument</span><span class="o">&amp;</span><span class="w"> </span><span class="n">document</span><span class="p">,</span>
-<a id="__codelineno-1-26" name="__codelineno-1-26" href="#__codelineno-1-26"></a><span class="w">                                               </span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="w"> </span><span class="n">programme_id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{});</span>
-<a id="__codelineno-1-27" name="__codelineno-1-27" href="#__codelineno-1-27"></a>
-<a id="__codelineno-1-28" name="__codelineno-1-28" href="#__codelineno-1-28"></a><span class="n">iclforge</span><span class="o">::</span><span class="n">adm</span><span class="o">::</span><span class="n">CartesianPosition</span><span class="w"> </span><span class="nf">polar_to_adm_cartesian</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">iclforge</span><span class="o">::</span><span class="n">adm</span><span class="o">::</span><span class="n">PolarPosition</span><span class="o">&amp;</span><span class="w"> </span><span class="n">polar</span><span class="p">);</span>
-<a id="__codelineno-1-29" name="__codelineno-1-29" href="#__codelineno-1-29"></a><span class="n">iclforge</span><span class="o">::</span><span class="n">objects</span><span class="o">::</span><span class="n">oba</span><span class="o">::</span><span class="n">Position</span><span class="w"> </span><span class="nf">adm_cartesian_to_room</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">iclforge</span><span class="o">::</span><span class="n">adm</span><span class="o">::</span><span class="n">CartesianPosition</span><span class="o">&amp;</span><span class="w"> </span><span class="n">cartesian</span><span class="p">);</span>
-<a id="__codelineno-1-30" name="__codelineno-1-30" href="#__codelineno-1-30"></a><span class="n">iclforge</span><span class="o">::</span><span class="n">objects</span><span class="o">::</span><span class="n">oba</span><span class="o">::</span><span class="n">Position</span><span class="w"> </span><span class="nf">adm_position_to_room</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">iclforge</span><span class="o">::</span><span class="n">adm</span><span class="o">::</span><span class="n">Position</span><span class="o">&amp;</span><span class="w"> </span><span class="n">position</span><span class="p">);</span>
-<a id="__codelineno-1-31" name="__codelineno-1-31" href="#__codelineno-1-31"></a><span class="n">iclforge</span><span class="o">::</span><span class="n">adm</span><span class="o">::</span><span class="n">CartesianPosition</span><span class="w"> </span><span class="nf">room_to_adm_cartesian</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">iclforge</span><span class="o">::</span><span class="n">objects</span><span class="o">::</span><span class="n">oba</span><span class="o">::</span><span class="n">Position</span><span class="o">&amp;</span><span class="w"> </span><span class="n">room</span><span class="p">);</span>
-<a id="__codelineno-1-32" name="__codelineno-1-32" href="#__codelineno-1-32"></a><span class="n">AdmZoneMapping</span><span class="w"> </span><span class="nf">adm_zone_exclusion_to_constraint</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="n">iclforge</span><span class="o">::</span><span class="n">adm</span><span class="o">::</span><span class="n">ExclusionZone</span><span class="o">&gt;</span><span class="w"> </span><span class="n">zones</span><span class="p">);</span>
-<a id="__codelineno-1-33" name="__codelineno-1-33" href="#__codelineno-1-33"></a><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">iclforge</span><span class="o">::</span><span class="n">adm</span><span class="o">::</span><span class="n">ExclusionZone</span><span class="o">&gt;</span><span class="w"> </span><span class="n">constraint_to_adm_zone_exclusion</span><span class="p">(</span>
-<a id="__codelineno-1-34" name="__codelineno-1-34" href="#__codelineno-1-34"></a><span class="w">    </span><span class="n">iclforge</span><span class="o">::</span><span class="n">objects</span><span class="o">::</span><span class="n">oba</span><span class="o">::</span><span class="n">ZoneConstraint</span><span class="w"> </span><span class="n">zone</span><span class="p">,</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">enable_elevation</span><span class="p">);</span>
-<a id="__codelineno-1-35" name="__codelineno-1-35" href="#__codelineno-1-35"></a><span class="n">iclforge</span><span class="o">::</span><span class="n">objects</span><span class="o">::</span><span class="n">oba</span><span class="o">::</span><span class="n">Position</span><span class="w"> </span><span class="nf">iab_position_to_room</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">iclforge</span><span class="o">::</span><span class="n">iab</span><span class="o">::</span><span class="n">Position</span><span class="o">&amp;</span><span class="w"> </span><span class="n">position</span><span class="p">);</span><span class="w">  </span><span class="c1">// direct passthrough</span>
-<a id="__codelineno-1-36" name="__codelineno-1-36" href="#__codelineno-1-36"></a>
-<a id="__codelineno-1-37" name="__codelineno-1-37" href="#__codelineno-1-37"></a><span class="k">struct</span><span class="w"> </span><span class="nc">IabBridgeResult</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-1-38" name="__codelineno-1-38" href="#__codelineno-1-38"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&gt;</span><span class="w"> </span><span class="n">channel_ids</span><span class="p">;</span>
-<a id="__codelineno-1-39" name="__codelineno-1-39" href="#__codelineno-1-39"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">bool</span><span class="o">&gt;</span><span class="w"> </span><span class="n">is_bed</span><span class="p">;</span>
-<a id="__codelineno-1-40" name="__codelineno-1-40" href="#__codelineno-1-40"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">bool</span><span class="o">&gt;</span><span class="w"> </span><span class="n">is_lfe</span><span class="p">;</span><span class="w">                  </span><span class="c1">// as BridgeResult&#39;s: not objects</span>
-<a id="__codelineno-1-41" name="__codelineno-1-41" href="#__codelineno-1-41"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">iclforge</span><span class="o">::</span><span class="n">objects</span><span class="o">::</span><span class="n">oba</span><span class="o">::</span><span class="n">ObjectPath</span><span class="o">&gt;</span><span class="w"> </span><span class="n">paths</span><span class="p">;</span>
-<a id="__codelineno-1-42" name="__codelineno-1-42" href="#__codelineno-1-42"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">float</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">pcm</span><span class="p">;</span><span class="w">       </span><span class="c1">// OWNED - see &quot;Bridging IAB&quot; above</span>
-<a id="__codelineno-1-43" name="__codelineno-1-43" href="#__codelineno-1-43"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">sample_rate</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
-<a id="__codelineno-1-44" name="__codelineno-1-44" href="#__codelineno-1-44"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">unmapped</span><span class="p">;</span><span class="w">  </span><span class="c1">// per channel: carried approximately or not at all</span>
-<a id="__codelineno-1-45" name="__codelineno-1-45" href="#__codelineno-1-45"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">channel_count</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span><span class="w">         </span><span class="c1">// paths.size()</span>
-<a id="__codelineno-1-46" name="__codelineno-1-46" href="#__codelineno-1-46"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">lfe_count</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span><span class="w">             </span><span class="c1">// channels marked is_lfe</span>
-<a id="__codelineno-1-47" name="__codelineno-1-47" href="#__codelineno-1-47"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">object_slot_count</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span><span class="w">     </span><span class="c1">// the rest: what AtmosEncoder takes as objects</span>
-<a id="__codelineno-1-48" name="__codelineno-1-48" href="#__codelineno-1-48"></a><span class="p">};</span>
-<a id="__codelineno-1-49" name="__codelineno-1-49" href="#__codelineno-1-49"></a><span class="n">std</span><span class="o">::</span><span class="n">expected</span><span class="o">&lt;</span><span class="n">IabBridgeResult</span><span class="p">,</span><span class="w"> </span><span class="n">BridgeError</span><span class="o">&gt;</span><span class="w"> </span><span class="n">build_iab</span><span class="p">(</span>
-<a id="__codelineno-1-50" name="__codelineno-1-50" href="#__codelineno-1-50"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="n">iclforge</span><span class="o">::</span><span class="n">iab</span><span class="o">::</span><span class="n">IABitstreamFrame</span><span class="o">&gt;</span><span class="w"> </span><span class="n">frames</span><span class="p">);</span>
-<a id="__codelineno-1-51" name="__codelineno-1-51" href="#__codelineno-1-51"></a>
-<a id="__codelineno-1-52" name="__codelineno-1-52" href="#__codelineno-1-52"></a><span class="k">struct</span><span class="w"> </span><span class="nc">WriteObjectUpdate</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-1-53" name="__codelineno-1-53" href="#__codelineno-1-53"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">sample_offset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
-<a id="__codelineno-1-54" name="__codelineno-1-54" href="#__codelineno-1-54"></a><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">ramp_duration_samples</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w">             </span><span class="c1">// iclforge::objects::oba::UpdateBlock::ramp_duration verbatim</span>
-<a id="__codelineno-1-55" name="__codelineno-1-55" href="#__codelineno-1-55"></a><span class="w">    </span><span class="n">iclforge</span><span class="o">::</span><span class="n">objects</span><span class="o">::</span><span class="n">oba</span><span class="o">::</span><span class="n">DynamicObject</span><span class="w"> </span><span class="n">state</span><span class="p">;</span>
-<a id="__codelineno-1-56" name="__codelineno-1-56" href="#__codelineno-1-56"></a><span class="p">};</span>
-<a id="__codelineno-1-57" name="__codelineno-1-57" href="#__codelineno-1-57"></a><span class="k">struct</span><span class="w"> </span><span class="nc">WriteChannel</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-1-58" name="__codelineno-1-58" href="#__codelineno-1-58"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">name</span><span class="p">;</span>
-<a id="__codelineno-1-59" name="__codelineno-1-59" href="#__codelineno-1-59"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">float</span><span class="o">&gt;</span><span class="w"> </span><span class="n">pcm</span><span class="p">;</span>
-<a id="__codelineno-1-60" name="__codelineno-1-60" href="#__codelineno-1-60"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="n">iclforge</span><span class="o">::</span><span class="n">objects</span><span class="o">::</span><span class="n">oba</span><span class="o">::</span><span class="n">BedLabel</span><span class="o">&gt;</span><span class="w"> </span><span class="n">bed_label</span><span class="p">{};</span><span class="w">    </span><span class="c1">// set: bed/LFE; empty: dynamic object</span>
-<a id="__codelineno-1-61" name="__codelineno-1-61" href="#__codelineno-1-61"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="n">WriteObjectUpdate</span><span class="o">&gt;</span><span class="w"> </span><span class="n">updates</span><span class="p">{};</span><span class="w">     </span><span class="c1">// dynamic objects only</span>
-<a id="__codelineno-1-62" name="__codelineno-1-62" href="#__codelineno-1-62"></a><span class="p">};</span>
-<a id="__codelineno-1-63" name="__codelineno-1-63" href="#__codelineno-1-63"></a><span class="k">struct</span><span class="w"> </span><span class="nc">WriteInput</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-1-64" name="__codelineno-1-64" href="#__codelineno-1-64"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">sample_rate</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
-<a id="__codelineno-1-65" name="__codelineno-1-65" href="#__codelineno-1-65"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">WriteChannel</span><span class="o">&gt;</span><span class="w"> </span><span class="n">channels</span><span class="p">;</span>
-<a id="__codelineno-1-66" name="__codelineno-1-66" href="#__codelineno-1-66"></a><span class="p">};</span>
-<a id="__codelineno-1-67" name="__codelineno-1-67" href="#__codelineno-1-67"></a><span class="n">std</span><span class="o">::</span><span class="n">expected</span><span class="o">&lt;</span><span class="n">iclforge</span><span class="o">::</span><span class="n">adm</span><span class="o">::</span><span class="n">AdmDocument</span><span class="p">,</span><span class="w"> </span><span class="n">BridgeError</span><span class="o">&gt;</span><span class="w"> </span><span class="n">write</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">WriteInput</span><span class="o">&amp;</span><span class="w"> </span><span class="n">input</span><span class="p">);</span>
+<a id="__codelineno-1-26" name="__codelineno-1-26" href="#__codelineno-1-26"></a><span class="w">                                               </span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="w"> </span><span class="n">programme_id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{},</span>
+<a id="__codelineno-1-27" name="__codelineno-1-27" href="#__codelineno-1-27"></a><span class="w">                                               </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">max_objects</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">kAtmosObjectSlots</span><span class="p">);</span><span class="w">  </span><span class="c1">// 15</span>
+<a id="__codelineno-1-28" name="__codelineno-1-28" href="#__codelineno-1-28"></a>
+<a id="__codelineno-1-29" name="__codelineno-1-29" href="#__codelineno-1-29"></a><span class="n">iclforge</span><span class="o">::</span><span class="n">adm</span><span class="o">::</span><span class="n">CartesianPosition</span><span class="w"> </span><span class="nf">polar_to_adm_cartesian</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">iclforge</span><span class="o">::</span><span class="n">adm</span><span class="o">::</span><span class="n">PolarPosition</span><span class="o">&amp;</span><span class="w"> </span><span class="n">polar</span><span class="p">);</span>
+<a id="__codelineno-1-30" name="__codelineno-1-30" href="#__codelineno-1-30"></a><span class="n">iclforge</span><span class="o">::</span><span class="n">objects</span><span class="o">::</span><span class="n">oba</span><span class="o">::</span><span class="n">Position</span><span class="w"> </span><span class="nf">adm_cartesian_to_room</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">iclforge</span><span class="o">::</span><span class="n">adm</span><span class="o">::</span><span class="n">CartesianPosition</span><span class="o">&amp;</span><span class="w"> </span><span class="n">cartesian</span><span class="p">);</span>
+<a id="__codelineno-1-31" name="__codelineno-1-31" href="#__codelineno-1-31"></a><span class="n">iclforge</span><span class="o">::</span><span class="n">objects</span><span class="o">::</span><span class="n">oba</span><span class="o">::</span><span class="n">Position</span><span class="w"> </span><span class="nf">adm_position_to_room</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">iclforge</span><span class="o">::</span><span class="n">adm</span><span class="o">::</span><span class="n">Position</span><span class="o">&amp;</span><span class="w"> </span><span class="n">position</span><span class="p">);</span>
+<a id="__codelineno-1-32" name="__codelineno-1-32" href="#__codelineno-1-32"></a><span class="n">iclforge</span><span class="o">::</span><span class="n">adm</span><span class="o">::</span><span class="n">CartesianPosition</span><span class="w"> </span><span class="nf">room_to_adm_cartesian</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">iclforge</span><span class="o">::</span><span class="n">objects</span><span class="o">::</span><span class="n">oba</span><span class="o">::</span><span class="n">Position</span><span class="o">&amp;</span><span class="w"> </span><span class="n">room</span><span class="p">);</span>
+<a id="__codelineno-1-33" name="__codelineno-1-33" href="#__codelineno-1-33"></a><span class="n">AdmZoneMapping</span><span class="w"> </span><span class="nf">adm_zone_exclusion_to_constraint</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="n">iclforge</span><span class="o">::</span><span class="n">adm</span><span class="o">::</span><span class="n">ExclusionZone</span><span class="o">&gt;</span><span class="w"> </span><span class="n">zones</span><span class="p">);</span>
+<a id="__codelineno-1-34" name="__codelineno-1-34" href="#__codelineno-1-34"></a><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">iclforge</span><span class="o">::</span><span class="n">adm</span><span class="o">::</span><span class="n">ExclusionZone</span><span class="o">&gt;</span><span class="w"> </span><span class="n">constraint_to_adm_zone_exclusion</span><span class="p">(</span>
+<a id="__codelineno-1-35" name="__codelineno-1-35" href="#__codelineno-1-35"></a><span class="w">    </span><span class="n">iclforge</span><span class="o">::</span><span class="n">objects</span><span class="o">::</span><span class="n">oba</span><span class="o">::</span><span class="n">ZoneConstraint</span><span class="w"> </span><span class="n">zone</span><span class="p">,</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">enable_elevation</span><span class="p">);</span>
+<a id="__codelineno-1-36" name="__codelineno-1-36" href="#__codelineno-1-36"></a><span class="n">iclforge</span><span class="o">::</span><span class="n">objects</span><span class="o">::</span><span class="n">oba</span><span class="o">::</span><span class="n">Position</span><span class="w"> </span><span class="nf">iab_position_to_room</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">iclforge</span><span class="o">::</span><span class="n">iab</span><span class="o">::</span><span class="n">Position</span><span class="o">&amp;</span><span class="w"> </span><span class="n">position</span><span class="p">);</span><span class="w">  </span><span class="c1">// direct passthrough</span>
+<a id="__codelineno-1-37" name="__codelineno-1-37" href="#__codelineno-1-37"></a>
+<a id="__codelineno-1-38" name="__codelineno-1-38" href="#__codelineno-1-38"></a><span class="k">struct</span><span class="w"> </span><span class="nc">IabBridgeResult</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-1-39" name="__codelineno-1-39" href="#__codelineno-1-39"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&gt;</span><span class="w"> </span><span class="n">channel_ids</span><span class="p">;</span>
+<a id="__codelineno-1-40" name="__codelineno-1-40" href="#__codelineno-1-40"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">bool</span><span class="o">&gt;</span><span class="w"> </span><span class="n">is_bed</span><span class="p">;</span>
+<a id="__codelineno-1-41" name="__codelineno-1-41" href="#__codelineno-1-41"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">bool</span><span class="o">&gt;</span><span class="w"> </span><span class="n">is_lfe</span><span class="p">;</span><span class="w">                  </span><span class="c1">// as BridgeResult&#39;s: not objects</span>
+<a id="__codelineno-1-42" name="__codelineno-1-42" href="#__codelineno-1-42"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">iclforge</span><span class="o">::</span><span class="n">objects</span><span class="o">::</span><span class="n">oba</span><span class="o">::</span><span class="n">ObjectPath</span><span class="o">&gt;</span><span class="w"> </span><span class="n">paths</span><span class="p">;</span>
+<a id="__codelineno-1-43" name="__codelineno-1-43" href="#__codelineno-1-43"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">float</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">pcm</span><span class="p">;</span><span class="w">       </span><span class="c1">// OWNED - see &quot;Bridging IAB&quot; above</span>
+<a id="__codelineno-1-44" name="__codelineno-1-44" href="#__codelineno-1-44"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">sample_rate</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<a id="__codelineno-1-45" name="__codelineno-1-45" href="#__codelineno-1-45"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">unmapped</span><span class="p">;</span><span class="w">  </span><span class="c1">// per channel: carried approximately or not at all</span>
+<a id="__codelineno-1-46" name="__codelineno-1-46" href="#__codelineno-1-46"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">channel_count</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span><span class="w">         </span><span class="c1">// paths.size()</span>
+<a id="__codelineno-1-47" name="__codelineno-1-47" href="#__codelineno-1-47"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">lfe_count</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span><span class="w">             </span><span class="c1">// channels marked is_lfe</span>
+<a id="__codelineno-1-48" name="__codelineno-1-48" href="#__codelineno-1-48"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">object_slot_count</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span><span class="w">     </span><span class="c1">// the rest: what AtmosEncoder takes as objects</span>
+<a id="__codelineno-1-49" name="__codelineno-1-49" href="#__codelineno-1-49"></a><span class="p">};</span>
+<a id="__codelineno-1-50" name="__codelineno-1-50" href="#__codelineno-1-50"></a><span class="n">std</span><span class="o">::</span><span class="n">expected</span><span class="o">&lt;</span><span class="n">IabBridgeResult</span><span class="p">,</span><span class="w"> </span><span class="n">BridgeError</span><span class="o">&gt;</span><span class="w"> </span><span class="n">build_iab</span><span class="p">(</span>
+<a id="__codelineno-1-51" name="__codelineno-1-51" href="#__codelineno-1-51"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="n">iclforge</span><span class="o">::</span><span class="n">iab</span><span class="o">::</span><span class="n">IABitstreamFrame</span><span class="o">&gt;</span><span class="w"> </span><span class="n">frames</span><span class="p">,</span>
+<a id="__codelineno-1-52" name="__codelineno-1-52" href="#__codelineno-1-52"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">max_objects</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">kAtmosObjectSlots</span><span class="p">);</span>
+<a id="__codelineno-1-53" name="__codelineno-1-53" href="#__codelineno-1-53"></a>
+<a id="__codelineno-1-54" name="__codelineno-1-54" href="#__codelineno-1-54"></a><span class="k">struct</span><span class="w"> </span><span class="nc">WriteObjectUpdate</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-1-55" name="__codelineno-1-55" href="#__codelineno-1-55"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">sample_offset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<a id="__codelineno-1-56" name="__codelineno-1-56" href="#__codelineno-1-56"></a><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">ramp_duration_samples</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w">             </span><span class="c1">// iclforge::objects::oba::UpdateBlock::ramp_duration verbatim</span>
+<a id="__codelineno-1-57" name="__codelineno-1-57" href="#__codelineno-1-57"></a><span class="w">    </span><span class="n">iclforge</span><span class="o">::</span><span class="n">objects</span><span class="o">::</span><span class="n">oba</span><span class="o">::</span><span class="n">DynamicObject</span><span class="w"> </span><span class="n">state</span><span class="p">;</span>
+<a id="__codelineno-1-58" name="__codelineno-1-58" href="#__codelineno-1-58"></a><span class="p">};</span>
+<a id="__codelineno-1-59" name="__codelineno-1-59" href="#__codelineno-1-59"></a><span class="k">struct</span><span class="w"> </span><span class="nc">WriteChannel</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-1-60" name="__codelineno-1-60" href="#__codelineno-1-60"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">name</span><span class="p">;</span>
+<a id="__codelineno-1-61" name="__codelineno-1-61" href="#__codelineno-1-61"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">float</span><span class="o">&gt;</span><span class="w"> </span><span class="n">pcm</span><span class="p">;</span>
+<a id="__codelineno-1-62" name="__codelineno-1-62" href="#__codelineno-1-62"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="n">iclforge</span><span class="o">::</span><span class="n">objects</span><span class="o">::</span><span class="n">oba</span><span class="o">::</span><span class="n">BedLabel</span><span class="o">&gt;</span><span class="w"> </span><span class="n">bed_label</span><span class="p">{};</span><span class="w">    </span><span class="c1">// set: bed/LFE; empty: dynamic object</span>
+<a id="__codelineno-1-63" name="__codelineno-1-63" href="#__codelineno-1-63"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="n">WriteObjectUpdate</span><span class="o">&gt;</span><span class="w"> </span><span class="n">updates</span><span class="p">{};</span><span class="w">     </span><span class="c1">// dynamic objects only</span>
+<a id="__codelineno-1-64" name="__codelineno-1-64" href="#__codelineno-1-64"></a><span class="p">};</span>
+<a id="__codelineno-1-65" name="__codelineno-1-65" href="#__codelineno-1-65"></a><span class="k">struct</span><span class="w"> </span><span class="nc">WriteInput</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-1-66" name="__codelineno-1-66" href="#__codelineno-1-66"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">sample_rate</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<a id="__codelineno-1-67" name="__codelineno-1-67" href="#__codelineno-1-67"></a><span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">WriteChannel</span><span class="o">&gt;</span><span class="w"> </span><span class="n">channels</span><span class="p">;</span>
+<a id="__codelineno-1-68" name="__codelineno-1-68" href="#__codelineno-1-68"></a><span class="p">};</span>
+<a id="__codelineno-1-69" name="__codelineno-1-69" href="#__codelineno-1-69"></a><span class="n">std</span><span class="o">::</span><span class="n">expected</span><span class="o">&lt;</span><span class="n">iclforge</span><span class="o">::</span><span class="n">adm</span><span class="o">::</span><span class="n">AdmDocument</span><span class="p">,</span><span class="w"> </span><span class="n">BridgeError</span><span class="o">&gt;</span><span class="w"> </span><span class="n">write</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">WriteInput</span><span class="o">&amp;</span><span class="w"> </span><span class="n">input</span><span class="p">);</span>
 </code></pre></div>
 <p><strong><code>BridgeResult</code></strong> has one array for each property. Thus you can give <code>paths</code> directly to <code>iclforge::objects::oba::evaluate_placements</code>.</p>
-<p><strong>The limit of 15 objects.</strong> <code>object_slot_count()</code> is a maximum of 15. TS 103 420 §8.3.2.2 permits 16, and the LFE is always the 16th. Thus a 9.1.6 bed (15 speakers and an LFE) is correct, with a <code>channel_count()</code> of 16. <code>build()</code> and <code>build_iab()</code> always refuse more. As a result, <code>atmos-adm</code> and <code>atmos-iab</code> have this limit also with <code>codec=ac4</code>, but the AC-4 object encoder can take 64.</p>
+<p><strong>The limit of 15 objects.</strong> <code>object_slot_count()</code> is a maximum of 15. TS 103 420 §8.3.2.2 permits 16, and the LFE is always the 16th. Thus a 9.1.6 bed (15 speakers and an LFE) is correct, with a <code>channel_count()</code> of 16. <code>build()</code> and <code>build_iab()</code> refuse a larger master with <code>kTooManyChannels</code>, but you can give a higher <code>max_objects</code>. See <a href="#masters-with-more-objects-than-a-stream">Masters with more objects than a stream</a>.</p>
 <p><strong><code>sample_rate</code></strong> is the value from the file. Your program changes it to <code>iclforge::ac3::SampleRate</code>, and refuses a rate that the encoder does not have.</p>
 <p><strong>The encoder configuration</strong> (<code>AtmosConfig</code>), such as <code>bitrate_kbps</code> and <code>dialnorm</code>, is not in ADM data. <code>build()</code> does not give you values for it.</p>
 <h2 id="tests">Tests<a class="headerlink" href="#tests" title="Permanent link">&para;</a></h2>

@@ -1126,6 +1126,8 @@
       
         
       
+        
+      
     
     
     
@@ -1662,6 +1664,34 @@
     
   
     Object signing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../library/api-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
   
 
     
@@ -4463,6 +4493,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4579,6 +4613,62 @@
     
   
     Encode demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wasm-ac4-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AC-4 demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wasm-truehd-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TrueHD demo
   
 
     
@@ -5009,6 +5099,8 @@
       
         
       
+        
+      
     
     
     
@@ -5181,6 +5273,34 @@
     
   
     Releasing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../versions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Versions of this documentation
   
 
     
@@ -5680,6 +5800,11 @@
 <td>ADM XML with BW64 or RF64 (an optional build)</td>
 <td><code>iclforge::adm::parse_bw64</code>, with libadm and libbw64</td>
 <td><code>fuzz_adm_parse</code>, only with <code>ICLFORGE_BUILD_ADM</code>. See <a href="#adm-xml-and-bw64">ADM</a>.</td>
+</tr>
+<tr>
+<td>The removal of an object layer. It finds the fields with the frame walk or the decoder, and then writes the frame.</td>
+<td><code>iclforge::ac3::io::strip_objects</code></td>
+<td><code>fuzz_scan</code>, with the same seeds</td>
 </tr>
 <tr>
 <td>The signature of an object layer</td>

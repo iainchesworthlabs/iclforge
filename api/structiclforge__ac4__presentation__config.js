@@ -1,0 +1,25 @@
+var structiclforge__ac4__presentation__config =
+[
+    [ "has_config", "structiclforge__ac4__presentation__config.html#abf43e58f1814157a508a0e0ce3f38877", null ],
+    [ "config", "structiclforge__ac4__presentation__config.html#afc51996fed0fa6bdc64d277422c73e2f", null ],
+    [ "substreams", "structiclforge__ac4__presentation__config.html#a5f18ef23e413d924a9e4b046f0445e28", null ],
+    [ "substream_count", "structiclforge__ac4__presentation__config.html#abd1e803c63a270e0edbd7f97fe1b21bf", null ],
+    [ "has_presentation_id", "structiclforge__ac4__presentation__config.html#a885c12f84b2dd249b17511693fde0792", null ],
+    [ "presentation_id", "structiclforge__ac4__presentation__config.html#a0c0093168ae1bdaefe8b6077248be6e4", null ],
+    [ "has_md_compat", "structiclforge__ac4__presentation__config.html#a536cc7188b397d9372efb80a08d6b2c6", null ],
+    [ "md_compat", "structiclforge__ac4__presentation__config.html#a8a399c51b49d13138be59902ce8ef016", null ],
+    [ "has_enabled", "structiclforge__ac4__presentation__config.html#aa46f542a6fb680f5da9272127635c097", null ],
+    [ "enabled", "structiclforge__ac4__presentation__config.html#ac7080ccde25e2d9a14b555612d47c496", null ],
+    [ "pre_virtualized", "structiclforge__ac4__presentation__config.html#ab1cddd37b21ab052c6b8bee475c691cd", null ],
+    [ "name", "structiclforge__ac4__presentation__config.html#a578d6f157e7a939ed55af94ac1a2ee1e", null ],
+    [ "has_dialnorm_db", "structiclforge__ac4__presentation__config.html#a7915a6bc96678174181f5d69578e4ea6", null ],
+    [ "dialnorm_db", "structiclforge__ac4__presentation__config.html#aff222301b4a4fa80521842fb5a3609a9", null ],
+    [ "loudness", "structiclforge__ac4__presentation__config.html#a9f3d702c5d63b8ef43f8adc8630a6a3f", null ],
+    [ "drc", "structiclforge__ac4__presentation__config.html#a66d7ddb276e7d57c2fbbfcd687df8c73", null ],
+    [ "downmix", "structiclforge__ac4__presentation__config.html#ad1083f5385f861d6a00fa12681cb8696", null ],
+    [ "gains_db", "structiclforge__ac4__presentation__config.html#aac8bab9d0f73f99bddc905b8ea64f23d", null ],
+    [ "gain_count", "structiclforge__ac4__presentation__config.html#ae9d09f979e965ffd68668a28869f0269", null ],
+    [ "associated", "structiclforge__ac4__presentation__config.html#a4c21860ca5e121217fdab38f27083237", null ],
+    [ "emdf", "structiclforge__ac4__presentation__config.html#a3ca6d3dfbe8d554d0e54b73a689e21e9", null ],
+    [ "emdf_count", "structiclforge__ac4__presentation__config.html#a290cfca817cf0216e166a7e117507c46", null ]
+];

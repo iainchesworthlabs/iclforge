@@ -1131,6 +1131,8 @@
       
         
       
+        
+      
     
     
     
@@ -1670,6 +1672,34 @@
     
   
     Object signing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
   
 
     
@@ -4488,6 +4518,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4604,6 +4638,62 @@
     
   
     Encode demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../wasm-ac4-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AC-4 demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../wasm-truehd-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TrueHD demo
   
 
     
@@ -5034,6 +5124,8 @@
       
         
       
+        
+      
     
     
     
@@ -5206,6 +5298,34 @@
     
   
     Releasing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../versions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Versions of this documentation
   
 
     
@@ -6069,12 +6189,45 @@
 <li><code>iclforge_ac4_media_timing</code> and <code>iclforge_ac4_samples_per_frame</code> give the timing of the track.</li>
 <li><code>iclforge_ac4_sync_frame</code> adds the sync word of Annex G.3.1 and an optional CRC, for an <code>.ac4</code> file or MPEG-2 TS.</li>
 </ul>
-<p><strong>More fields.</strong> <code>iclforge_ac4_encoder_config_t</code> also has these. The library reads the arrays only during <code>iclforge_ac4_encoder_create()</code>.</p>
+<p><strong>More fields.</strong> <code>iclforge_ac4_encoder_config_t</code> also has these. The library reads the arrays and the structures only during <code>iclforge_ac4_encoder_create()</code>.</p>
 <ul>
 <li><code>iframes</code>: the numbers of the frames that must be I-frames, from 0</li>
 <li><code>fragment_starts</code>: the starts of the MP4 fragments, in samples of the output</li>
-<li><code>experimental</code>: the flags <code>aspx_balance</code>, <code>aspx_varvar</code>, <code>aspx_interleave</code>, <code>coding_configs</code>, <code>seven_x</code>, <code>acpl</code>, <code>back_pair</code>, <code>ajcc</code> and <code>objects</code>.</li>
+<li><code>experimental</code>: the flags <code>aspx_balance</code>, <code>aspx_varvar</code>, <code>aspx_interleave</code>, <code>coding_configs</code>, <code>seven_x</code>, <code>acpl</code>, <code>back_pair</code>, <code>ajcc</code>, <code>objects</code>, <code>nine_x_4</code>, <code>drc_gains</code>, <code>three_zero</code>, <code>noise_fill</code>, <code>frame_rate_fraction</code> and <code>twenty_two_two</code></li>
+<li><code>loudness</code>, <code>drc</code>, <code>downmix</code> and <code>dialogue</code>: the metadata of the stream. The stream has a group only if its pointer is not <code>NULL</code>.</li>
+<li><code>substreams</code> and <code>presentations</code>: the parts of the programme, and the mixes that a player can select.</li>
 </ul>
+<p><strong>Substreams and presentations.</strong> This stream has music and effects, and a dialogue in two languages. The player selects the language:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="n">iclforge_ac4_substream_config_t</span><span class="w"> </span><span class="n">parts</span><span class="p">[</span><span class="mi">3</span><span class="p">];</span>
+<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">size_t</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">3</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">i</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a><span class="w">    </span><span class="n">iclforge_ac4_substream_config_init</span><span class="p">(</span><span class="o">&amp;</span><span class="n">parts</span><span class="p">[</span><span class="n">i</span><span class="p">]);</span>
+<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a><span class="w">    </span><span class="n">parts</span><span class="p">[</span><span class="n">i</span><span class="p">].</span><span class="n">channels</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a><span class="w">    </span><span class="n">parts</span><span class="p">[</span><span class="n">i</span><span class="p">].</span><span class="n">has_content</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a><span class="w">    </span><span class="n">parts</span><span class="p">[</span><span class="n">i</span><span class="p">].</span><span class="n">content</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">ICLFORGE_AC4_CONTENT_MUSIC_AND_EFFECTS</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">ICLFORGE_AC4_CONTENT_DIALOGUE</span><span class="p">;</span>
+<a id="__codelineno-14-7" name="__codelineno-14-7" href="#__codelineno-14-7"></a><span class="p">}</span>
+<a id="__codelineno-14-8" name="__codelineno-14-8" href="#__codelineno-14-8"></a><span class="n">parts</span><span class="p">[</span><span class="mi">1</span><span class="p">].</span><span class="n">language</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">&quot;en&quot;</span><span class="p">;</span>
+<a id="__codelineno-14-9" name="__codelineno-14-9" href="#__codelineno-14-9"></a><span class="n">parts</span><span class="p">[</span><span class="mi">2</span><span class="p">].</span><span class="n">language</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">&quot;de&quot;</span><span class="p">;</span>
+<a id="__codelineno-14-10" name="__codelineno-14-10" href="#__codelineno-14-10"></a>
+<a id="__codelineno-14-11" name="__codelineno-14-11" href="#__codelineno-14-11"></a><span class="k">static</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">english</span><span class="p">[]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">};</span><span class="w">  </span><span class="cm">/* indices into `parts` */</span>
+<a id="__codelineno-14-12" name="__codelineno-14-12" href="#__codelineno-14-12"></a><span class="k">static</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">german</span><span class="p">[]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">};</span>
+<a id="__codelineno-14-13" name="__codelineno-14-13" href="#__codelineno-14-13"></a><span class="n">iclforge_ac4_presentation_config_t</span><span class="w"> </span><span class="n">mixes</span><span class="p">[</span><span class="mi">2</span><span class="p">];</span>
+<a id="__codelineno-14-14" name="__codelineno-14-14" href="#__codelineno-14-14"></a><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">size_t</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">2</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">i</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-14-15" name="__codelineno-14-15" href="#__codelineno-14-15"></a><span class="w">    </span><span class="n">iclforge_ac4_presentation_config_init</span><span class="p">(</span><span class="o">&amp;</span><span class="n">mixes</span><span class="p">[</span><span class="n">i</span><span class="p">]);</span>
+<a id="__codelineno-14-16" name="__codelineno-14-16" href="#__codelineno-14-16"></a><span class="w">    </span><span class="n">mixes</span><span class="p">[</span><span class="n">i</span><span class="p">].</span><span class="n">has_config</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<a id="__codelineno-14-17" name="__codelineno-14-17" href="#__codelineno-14-17"></a><span class="w">    </span><span class="n">mixes</span><span class="p">[</span><span class="n">i</span><span class="p">].</span><span class="n">config</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w">  </span><span class="cm">/* music and effects with dialogue */</span>
+<a id="__codelineno-14-18" name="__codelineno-14-18" href="#__codelineno-14-18"></a><span class="w">    </span><span class="n">mixes</span><span class="p">[</span><span class="n">i</span><span class="p">].</span><span class="n">substreams</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">english</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">german</span><span class="p">;</span>
+<a id="__codelineno-14-19" name="__codelineno-14-19" href="#__codelineno-14-19"></a><span class="w">    </span><span class="n">mixes</span><span class="p">[</span><span class="n">i</span><span class="p">].</span><span class="n">substream_count</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">2</span><span class="p">;</span>
+<a id="__codelineno-14-20" name="__codelineno-14-20" href="#__codelineno-14-20"></a><span class="p">}</span>
+<a id="__codelineno-14-21" name="__codelineno-14-21" href="#__codelineno-14-21"></a>
+<a id="__codelineno-14-22" name="__codelineno-14-22" href="#__codelineno-14-22"></a><span class="n">config</span><span class="p">.</span><span class="n">bitrate_kbps</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">384</span><span class="p">;</span>
+<a id="__codelineno-14-23" name="__codelineno-14-23" href="#__codelineno-14-23"></a><span class="n">config</span><span class="p">.</span><span class="n">substreams</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">parts</span><span class="p">;</span>
+<a id="__codelineno-14-24" name="__codelineno-14-24" href="#__codelineno-14-24"></a><span class="n">config</span><span class="p">.</span><span class="n">substream_count</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">3</span><span class="p">;</span>
+<a id="__codelineno-14-25" name="__codelineno-14-25" href="#__codelineno-14-25"></a><span class="n">config</span><span class="p">.</span><span class="n">presentations</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">mixes</span><span class="p">;</span>
+<a id="__codelineno-14-26" name="__codelineno-14-26" href="#__codelineno-14-26"></a><span class="n">config</span><span class="p">.</span><span class="n">presentation_count</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">2</span><span class="p">;</span>
+<a id="__codelineno-14-27" name="__codelineno-14-27" href="#__codelineno-14-27"></a><span class="cm">/* encode() now takes four channels: L, R, English, German */</span>
+</code></pre></div>
+<p>Each structure has an <code>_init</code> function. Each optional value has a <code>has_</code> field, and the library ignores the value if that field is 0. <a href="../ac4/#encoding-a-stream">AC-4</a> describes the same fields in C++.</p>
+<p><strong>Dialogue as a separate signal.</strong> With <code>ICLFORGE_AC4_DIALOGUE_SOURCE_STEM</code>, use <code>iclforge_ac4_encoder_encode_dialogue()</code>. It takes the programme, and the dialogue in it.</p>
 <p><strong>Content signature.</strong> <code>iclforge_ac4_sign_stream</code> and <code>iclforge_ac4_verify_stream</code> are for a raw <code>.ac4</code> stream. You supply the private key, the certificates and the trust anchors in memory, as PEM or DER. The library reads no files, and contains no key.</p>
 <ul>
 <li>If the verification <em>ran</em>, the result is <code>ICLFORGE_OK</code>. The <code>iclforge_ac4_signature_outcome_t</code> then gives its result, and only <code>_VALID</code> is correct. The others are <code>_UNTRUSTED</code>, <code>_NONE</code>, <code>_UNREADABLE</code>, <code>_CHAIN_REJECTED</code>, <code>_INVALID</code>, <code>_CONTENT_ALTERED</code>, <code>_METADATA_ALTERED</code> and <code>_REFUSED_BY_POLICY</code>. <code>out_detail</code> has the first error as text.</li>
@@ -6090,35 +6243,35 @@
 <li>The stream has one group of fields for the depth exponent and the screen factor. Thus, if the depth exponent is not 1, the screen factor must be 1/8 or more. If not, the error is <code>..._INVALID_CONFIG</code>, or <code>..._INVALID_INPUT</code> for an update.</li>
 </ul>
 <p><strong>The code.</strong> The default is A-JOC, with a downmix of <code>downmix_signals</code> signals or a static 5.0 or 5.1 bed. <code>coding</code> can also select direct-coded objects. The object substream is experimental, and you must also set <code>experimental.objects</code>:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="n">iclforge_ac4_object_config_t</span><span class="w"> </span><span class="n">objects</span><span class="p">[</span><span class="mi">3</span><span class="p">];</span>
-<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">3</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">i</span><span class="p">)</span><span class="w"> </span><span class="n">iclforge_ac4_object_config_init</span><span class="p">(</span><span class="o">&amp;</span><span class="n">objects</span><span class="p">[</span><span class="n">i</span><span class="p">]);</span><span class="w">  </span><span class="c1">// dynamic, room centre</span>
-<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a><span class="n">objects</span><span class="p">[</span><span class="mi">0</span><span class="p">].</span><span class="n">properties</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.1</span><span class="p">;</span>
-<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a><span class="n">objects</span><span class="p">[</span><span class="mi">0</span><span class="p">].</span><span class="n">properties</span><span class="p">.</span><span class="n">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.2</span><span class="p">;</span>
-<a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a><span class="n">objects</span><span class="p">[</span><span class="mi">0</span><span class="p">].</span><span class="n">properties</span><span class="p">.</span><span class="n">gain_db</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">-3.0</span><span class="p">;</span>
-<a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a><span class="n">objects</span><span class="p">[</span><span class="mi">1</span><span class="p">].</span><span class="n">lfe</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
-<a id="__codelineno-14-7" name="__codelineno-14-7" href="#__codelineno-14-7"></a><span class="n">objects</span><span class="p">[</span><span class="mi">2</span><span class="p">].</span><span class="n">has_bed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
-<a id="__codelineno-14-8" name="__codelineno-14-8" href="#__codelineno-14-8"></a><span class="n">objects</span><span class="p">[</span><span class="mi">2</span><span class="p">].</span><span class="n">bed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ICLFORGE_AC4_BED_LEFT</span><span class="p">;</span>
-<a id="__codelineno-14-9" name="__codelineno-14-9" href="#__codelineno-14-9"></a>
-<a id="__codelineno-14-10" name="__codelineno-14-10" href="#__codelineno-14-10"></a><span class="n">iclforge_ac4_objects_config_t</span><span class="w"> </span><span class="n">scene</span><span class="p">;</span>
-<a id="__codelineno-14-11" name="__codelineno-14-11" href="#__codelineno-14-11"></a><span class="n">iclforge_ac4_objects_config_init</span><span class="p">(</span><span class="o">&amp;</span><span class="n">scene</span><span class="p">);</span><span class="w">  </span><span class="c1">// A-JOC over a computed downmix</span>
-<a id="__codelineno-14-12" name="__codelineno-14-12" href="#__codelineno-14-12"></a><span class="n">scene</span><span class="p">.</span><span class="n">objects</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">objects</span><span class="p">;</span>
-<a id="__codelineno-14-13" name="__codelineno-14-13" href="#__codelineno-14-13"></a><span class="n">scene</span><span class="p">.</span><span class="n">object_count</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">3</span><span class="p">;</span>
-<a id="__codelineno-14-14" name="__codelineno-14-14" href="#__codelineno-14-14"></a>
-<a id="__codelineno-14-15" name="__codelineno-14-15" href="#__codelineno-14-15"></a><span class="n">iclforge_ac4_encoder_config_t</span><span class="w"> </span><span class="n">config</span><span class="p">;</span>
-<a id="__codelineno-14-16" name="__codelineno-14-16" href="#__codelineno-14-16"></a><span class="n">iclforge_ac4_encoder_config_init</span><span class="p">(</span><span class="o">&amp;</span><span class="n">config</span><span class="p">);</span>
-<a id="__codelineno-14-17" name="__codelineno-14-17" href="#__codelineno-14-17"></a><span class="n">config</span><span class="p">.</span><span class="n">bitrate_kbps</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">256</span><span class="p">;</span>
-<a id="__codelineno-14-18" name="__codelineno-14-18" href="#__codelineno-14-18"></a><span class="n">config</span><span class="p">.</span><span class="n">experimental</span><span class="p">.</span><span class="n">objects</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
-<a id="__codelineno-14-19" name="__codelineno-14-19" href="#__codelineno-14-19"></a><span class="n">config</span><span class="p">.</span><span class="n">objects</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="n">scene</span><span class="p">;</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="n">iclforge_ac4_object_config_t</span><span class="w"> </span><span class="n">objects</span><span class="p">[</span><span class="mi">3</span><span class="p">];</span>
+<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">3</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">i</span><span class="p">)</span><span class="w"> </span><span class="n">iclforge_ac4_object_config_init</span><span class="p">(</span><span class="o">&amp;</span><span class="n">objects</span><span class="p">[</span><span class="n">i</span><span class="p">]);</span><span class="w">  </span><span class="c1">// dynamic, room centre</span>
+<a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a><span class="n">objects</span><span class="p">[</span><span class="mi">0</span><span class="p">].</span><span class="n">properties</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.1</span><span class="p">;</span>
+<a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a><span class="n">objects</span><span class="p">[</span><span class="mi">0</span><span class="p">].</span><span class="n">properties</span><span class="p">.</span><span class="n">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.2</span><span class="p">;</span>
+<a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a><span class="n">objects</span><span class="p">[</span><span class="mi">0</span><span class="p">].</span><span class="n">properties</span><span class="p">.</span><span class="n">gain_db</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">-3.0</span><span class="p">;</span>
+<a id="__codelineno-15-6" name="__codelineno-15-6" href="#__codelineno-15-6"></a><span class="n">objects</span><span class="p">[</span><span class="mi">1</span><span class="p">].</span><span class="n">lfe</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<a id="__codelineno-15-7" name="__codelineno-15-7" href="#__codelineno-15-7"></a><span class="n">objects</span><span class="p">[</span><span class="mi">2</span><span class="p">].</span><span class="n">has_bed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<a id="__codelineno-15-8" name="__codelineno-15-8" href="#__codelineno-15-8"></a><span class="n">objects</span><span class="p">[</span><span class="mi">2</span><span class="p">].</span><span class="n">bed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ICLFORGE_AC4_BED_LEFT</span><span class="p">;</span>
+<a id="__codelineno-15-9" name="__codelineno-15-9" href="#__codelineno-15-9"></a>
+<a id="__codelineno-15-10" name="__codelineno-15-10" href="#__codelineno-15-10"></a><span class="n">iclforge_ac4_objects_config_t</span><span class="w"> </span><span class="n">scene</span><span class="p">;</span>
+<a id="__codelineno-15-11" name="__codelineno-15-11" href="#__codelineno-15-11"></a><span class="n">iclforge_ac4_objects_config_init</span><span class="p">(</span><span class="o">&amp;</span><span class="n">scene</span><span class="p">);</span><span class="w">  </span><span class="c1">// A-JOC over a computed downmix</span>
+<a id="__codelineno-15-12" name="__codelineno-15-12" href="#__codelineno-15-12"></a><span class="n">scene</span><span class="p">.</span><span class="n">objects</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">objects</span><span class="p">;</span>
+<a id="__codelineno-15-13" name="__codelineno-15-13" href="#__codelineno-15-13"></a><span class="n">scene</span><span class="p">.</span><span class="n">object_count</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">3</span><span class="p">;</span>
+<a id="__codelineno-15-14" name="__codelineno-15-14" href="#__codelineno-15-14"></a>
+<a id="__codelineno-15-15" name="__codelineno-15-15" href="#__codelineno-15-15"></a><span class="n">iclforge_ac4_encoder_config_t</span><span class="w"> </span><span class="n">config</span><span class="p">;</span>
+<a id="__codelineno-15-16" name="__codelineno-15-16" href="#__codelineno-15-16"></a><span class="n">iclforge_ac4_encoder_config_init</span><span class="p">(</span><span class="o">&amp;</span><span class="n">config</span><span class="p">);</span>
+<a id="__codelineno-15-17" name="__codelineno-15-17" href="#__codelineno-15-17"></a><span class="n">config</span><span class="p">.</span><span class="n">bitrate_kbps</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">256</span><span class="p">;</span>
+<a id="__codelineno-15-18" name="__codelineno-15-18" href="#__codelineno-15-18"></a><span class="n">config</span><span class="p">.</span><span class="n">experimental</span><span class="p">.</span><span class="n">objects</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<a id="__codelineno-15-19" name="__codelineno-15-19" href="#__codelineno-15-19"></a><span class="n">config</span><span class="p">.</span><span class="n">objects</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="n">scene</span><span class="p">;</span>
 </code></pre></div>
 <p><strong>Updates.</strong> <code>iclforge_ac4_encoder_encode_objects</code> takes one array of PCM for each object, and the changes of the metadata in any sequence. An <code>iclforge_ac4_object_metadata_update_t</code> starts at an input sample of that call. It moves the object to the new properties during <code>ramp_samples</code> (0 to 2047, or 2048). In the decoder, the time of the update is correct to 32 samples.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="n">iclforge_ac4_object_metadata_update_t</span><span class="w"> </span><span class="n">move</span><span class="p">;</span>
-<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a><span class="n">iclforge_ac4_object_metadata_update_init</span><span class="p">(</span><span class="o">&amp;</span><span class="n">move</span><span class="p">);</span>
-<a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a><span class="n">move</span><span class="p">.</span><span class="n">object</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
-<a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a><span class="n">move</span><span class="p">.</span><span class="n">sample</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">5000</span><span class="p">;</span>
-<a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a><span class="n">move</span><span class="p">.</span><span class="n">ramp_samples</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1024</span><span class="p">;</span>
-<a id="__codelineno-15-6" name="__codelineno-15-6" href="#__codelineno-15-6"></a><span class="n">move</span><span class="p">.</span><span class="n">properties</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.75</span><span class="p">;</span>
-<a id="__codelineno-15-7" name="__codelineno-15-7" href="#__codelineno-15-7"></a><span class="n">move</span><span class="p">.</span><span class="n">properties</span><span class="p">.</span><span class="n">gain_db</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">-12.0</span><span class="p">;</span>
-<a id="__codelineno-15-8" name="__codelineno-15-8" href="#__codelineno-15-8"></a><span class="n">status</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge_ac4_encoder_encode_objects</span><span class="p">(</span><span class="n">encoder</span><span class="p">,</span><span class="w"> </span><span class="n">pcm</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="n">samples</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">move</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">frames</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">count</span><span class="p">);</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="n">iclforge_ac4_object_metadata_update_t</span><span class="w"> </span><span class="n">move</span><span class="p">;</span>
+<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a><span class="n">iclforge_ac4_object_metadata_update_init</span><span class="p">(</span><span class="o">&amp;</span><span class="n">move</span><span class="p">);</span>
+<a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a><span class="n">move</span><span class="p">.</span><span class="n">object</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a><span class="n">move</span><span class="p">.</span><span class="n">sample</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">5000</span><span class="p">;</span>
+<a id="__codelineno-16-5" name="__codelineno-16-5" href="#__codelineno-16-5"></a><span class="n">move</span><span class="p">.</span><span class="n">ramp_samples</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1024</span><span class="p">;</span>
+<a id="__codelineno-16-6" name="__codelineno-16-6" href="#__codelineno-16-6"></a><span class="n">move</span><span class="p">.</span><span class="n">properties</span><span class="p">.</span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.75</span><span class="p">;</span>
+<a id="__codelineno-16-7" name="__codelineno-16-7" href="#__codelineno-16-7"></a><span class="n">move</span><span class="p">.</span><span class="n">properties</span><span class="p">.</span><span class="n">gain_db</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">-12.0</span><span class="p">;</span>
+<a id="__codelineno-16-8" name="__codelineno-16-8" href="#__codelineno-16-8"></a><span class="n">status</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge_ac4_encoder_encode_objects</span><span class="p">(</span><span class="n">encoder</span><span class="p">,</span><span class="w"> </span><span class="n">pcm</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="n">samples</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">move</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">frames</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">count</span><span class="p">);</span>
 </code></pre></div>
 <p><strong>The limits:</strong></p>
 <ul>
@@ -6136,29 +6289,29 @@
 <li><code>presentation</code> (<code>iclforge_ac4_presentation_choice_t</code>)</li>
 <li><code>concealment</code>, <code>level</code> and <code>decoding</code>.</li>
 </ul>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="n">iclforge_ac4_decoder_config_t</span><span class="w"> </span><span class="n">config</span><span class="p">;</span>
-<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a><span class="n">iclforge_ac4_decoder_config_init</span><span class="p">(</span><span class="o">&amp;</span><span class="n">config</span><span class="p">);</span>
-<a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a><span class="n">config</span><span class="p">.</span><span class="n">output</span><span class="p">.</span><span class="n">has_output_level_dbfs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
-<a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a><span class="n">config</span><span class="p">.</span><span class="n">output</span><span class="p">.</span><span class="n">output_level_dbfs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">-24.0</span><span class="p">;</span><span class="w">      </span><span class="cm">/* Lout: the level the stream&#39;s dialnorm is taken to */</span>
-<a id="__codelineno-16-5" name="__codelineno-16-5" href="#__codelineno-16-5"></a><span class="n">config</span><span class="p">.</span><span class="n">output</span><span class="p">.</span><span class="n">downmix</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ICLFORGE_AC4_DOWNMIX_STEREO</span><span class="p">;</span>
-<a id="__codelineno-16-6" name="__codelineno-16-6" href="#__codelineno-16-6"></a><span class="n">config</span><span class="p">.</span><span class="n">presentation</span><span class="p">.</span><span class="n">language</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">&quot;en&quot;</span><span class="p">;</span><span class="w">          </span><span class="cm">/* read during the call, not kept */</span>
-<a id="__codelineno-16-7" name="__codelineno-16-7" href="#__codelineno-16-7"></a>
-<a id="__codelineno-16-8" name="__codelineno-16-8" href="#__codelineno-16-8"></a><span class="n">iclforge_ac4_decoder_t</span><span class="o">*</span><span class="w"> </span><span class="n">decoder</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">NULL</span><span class="p">;</span>
-<a id="__codelineno-16-9" name="__codelineno-16-9" href="#__codelineno-16-9"></a><span class="n">iclforge_status_t</span><span class="w"> </span><span class="n">status</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge_ac4_decoder_create</span><span class="p">(</span><span class="o">&amp;</span><span class="n">config</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">decoder</span><span class="p">);</span>
-<a id="__codelineno-16-10" name="__codelineno-16-10" href="#__codelineno-16-10"></a>
-<a id="__codelineno-16-11" name="__codelineno-16-11" href="#__codelineno-16-11"></a><span class="n">iclforge_ac4_decoded_frame_t</span><span class="o">*</span><span class="w"> </span><span class="n">decoded</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">NULL</span><span class="p">;</span>
-<a id="__codelineno-16-12" name="__codelineno-16-12" href="#__codelineno-16-12"></a><span class="n">status</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge_ac4_decoder_decode</span><span class="p">(</span><span class="n">decoder</span><span class="p">,</span><span class="w"> </span><span class="n">frame</span><span class="p">,</span><span class="w"> </span><span class="n">frame_size</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">decoded</span><span class="p">);</span>
-<a id="__codelineno-16-13" name="__codelineno-16-13" href="#__codelineno-16-13"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">status</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">ICLFORGE_OK</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">decoded</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="nb">NULL</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-16-14" name="__codelineno-16-14" href="#__codelineno-16-14"></a><span class="w">    </span><span class="kt">size_t</span><span class="w"> </span><span class="n">samples</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge_ac4_decoded_frame_samples_per_channel</span><span class="p">(</span><span class="n">decoded</span><span class="p">);</span>
-<a id="__codelineno-16-15" name="__codelineno-16-15" href="#__codelineno-16-15"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">size_t</span><span class="w"> </span><span class="n">ch</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">ch</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">iclforge_ac4_decoded_frame_channel_count</span><span class="p">(</span><span class="n">decoded</span><span class="p">);</span><span class="w"> </span><span class="o">++</span><span class="n">ch</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-16-16" name="__codelineno-16-16" href="#__codelineno-16-16"></a><span class="w">        </span><span class="k">const</span><span class="w"> </span><span class="kt">float</span><span class="o">*</span><span class="w"> </span><span class="n">pcm</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge_ac4_decoded_frame_channel_samples</span><span class="p">(</span><span class="n">decoded</span><span class="p">,</span><span class="w"> </span><span class="n">ch</span><span class="p">);</span>
-<a id="__codelineno-16-17" name="__codelineno-16-17" href="#__codelineno-16-17"></a><span class="w">        </span><span class="n">iclforge_ac4_speaker_t</span><span class="w"> </span><span class="n">speaker</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge_ac4_decoded_frame_speaker</span><span class="p">(</span><span class="n">decoded</span><span class="p">,</span><span class="w"> </span><span class="n">ch</span><span class="p">);</span>
-<a id="__codelineno-16-18" name="__codelineno-16-18" href="#__codelineno-16-18"></a><span class="w">        </span><span class="cm">/* `samples` floats in `pcm`, for `speaker` */</span>
-<a id="__codelineno-16-19" name="__codelineno-16-19" href="#__codelineno-16-19"></a><span class="w">    </span><span class="p">}</span>
-<a id="__codelineno-16-20" name="__codelineno-16-20" href="#__codelineno-16-20"></a><span class="w">    </span><span class="n">iclforge_ac4_decoded_frame_destroy</span><span class="p">(</span><span class="n">decoded</span><span class="p">);</span>
-<a id="__codelineno-16-21" name="__codelineno-16-21" href="#__codelineno-16-21"></a><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">status</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">ICLFORGE_OK</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-16-22" name="__codelineno-16-22" href="#__codelineno-16-22"></a><span class="w">    </span><span class="cm">/* iclforge_ac4_decoder_refusal_reason(decoder) says why, in words */</span>
-<a id="__codelineno-16-23" name="__codelineno-16-23" href="#__codelineno-16-23"></a><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a><span class="n">iclforge_ac4_decoder_config_t</span><span class="w"> </span><span class="n">config</span><span class="p">;</span>
+<a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a><span class="n">iclforge_ac4_decoder_config_init</span><span class="p">(</span><span class="o">&amp;</span><span class="n">config</span><span class="p">);</span>
+<a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a><span class="n">config</span><span class="p">.</span><span class="n">output</span><span class="p">.</span><span class="n">has_output_level_dbfs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<a id="__codelineno-17-4" name="__codelineno-17-4" href="#__codelineno-17-4"></a><span class="n">config</span><span class="p">.</span><span class="n">output</span><span class="p">.</span><span class="n">output_level_dbfs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">-24.0</span><span class="p">;</span><span class="w">      </span><span class="cm">/* Lout: the level the stream&#39;s dialnorm is taken to */</span>
+<a id="__codelineno-17-5" name="__codelineno-17-5" href="#__codelineno-17-5"></a><span class="n">config</span><span class="p">.</span><span class="n">output</span><span class="p">.</span><span class="n">downmix</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ICLFORGE_AC4_DOWNMIX_STEREO</span><span class="p">;</span>
+<a id="__codelineno-17-6" name="__codelineno-17-6" href="#__codelineno-17-6"></a><span class="n">config</span><span class="p">.</span><span class="n">presentation</span><span class="p">.</span><span class="n">language</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">&quot;en&quot;</span><span class="p">;</span><span class="w">          </span><span class="cm">/* read during the call, not kept */</span>
+<a id="__codelineno-17-7" name="__codelineno-17-7" href="#__codelineno-17-7"></a>
+<a id="__codelineno-17-8" name="__codelineno-17-8" href="#__codelineno-17-8"></a><span class="n">iclforge_ac4_decoder_t</span><span class="o">*</span><span class="w"> </span><span class="n">decoder</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">NULL</span><span class="p">;</span>
+<a id="__codelineno-17-9" name="__codelineno-17-9" href="#__codelineno-17-9"></a><span class="n">iclforge_status_t</span><span class="w"> </span><span class="n">status</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge_ac4_decoder_create</span><span class="p">(</span><span class="o">&amp;</span><span class="n">config</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">decoder</span><span class="p">);</span>
+<a id="__codelineno-17-10" name="__codelineno-17-10" href="#__codelineno-17-10"></a>
+<a id="__codelineno-17-11" name="__codelineno-17-11" href="#__codelineno-17-11"></a><span class="n">iclforge_ac4_decoded_frame_t</span><span class="o">*</span><span class="w"> </span><span class="n">decoded</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">NULL</span><span class="p">;</span>
+<a id="__codelineno-17-12" name="__codelineno-17-12" href="#__codelineno-17-12"></a><span class="n">status</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge_ac4_decoder_decode</span><span class="p">(</span><span class="n">decoder</span><span class="p">,</span><span class="w"> </span><span class="n">frame</span><span class="p">,</span><span class="w"> </span><span class="n">frame_size</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">decoded</span><span class="p">);</span>
+<a id="__codelineno-17-13" name="__codelineno-17-13" href="#__codelineno-17-13"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">status</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">ICLFORGE_OK</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">decoded</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="nb">NULL</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-17-14" name="__codelineno-17-14" href="#__codelineno-17-14"></a><span class="w">    </span><span class="kt">size_t</span><span class="w"> </span><span class="n">samples</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge_ac4_decoded_frame_samples_per_channel</span><span class="p">(</span><span class="n">decoded</span><span class="p">);</span>
+<a id="__codelineno-17-15" name="__codelineno-17-15" href="#__codelineno-17-15"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">size_t</span><span class="w"> </span><span class="n">ch</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">ch</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">iclforge_ac4_decoded_frame_channel_count</span><span class="p">(</span><span class="n">decoded</span><span class="p">);</span><span class="w"> </span><span class="o">++</span><span class="n">ch</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-17-16" name="__codelineno-17-16" href="#__codelineno-17-16"></a><span class="w">        </span><span class="k">const</span><span class="w"> </span><span class="kt">float</span><span class="o">*</span><span class="w"> </span><span class="n">pcm</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge_ac4_decoded_frame_channel_samples</span><span class="p">(</span><span class="n">decoded</span><span class="p">,</span><span class="w"> </span><span class="n">ch</span><span class="p">);</span>
+<a id="__codelineno-17-17" name="__codelineno-17-17" href="#__codelineno-17-17"></a><span class="w">        </span><span class="n">iclforge_ac4_speaker_t</span><span class="w"> </span><span class="n">speaker</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge_ac4_decoded_frame_speaker</span><span class="p">(</span><span class="n">decoded</span><span class="p">,</span><span class="w"> </span><span class="n">ch</span><span class="p">);</span>
+<a id="__codelineno-17-18" name="__codelineno-17-18" href="#__codelineno-17-18"></a><span class="w">        </span><span class="cm">/* `samples` floats in `pcm`, for `speaker` */</span>
+<a id="__codelineno-17-19" name="__codelineno-17-19" href="#__codelineno-17-19"></a><span class="w">    </span><span class="p">}</span>
+<a id="__codelineno-17-20" name="__codelineno-17-20" href="#__codelineno-17-20"></a><span class="w">    </span><span class="n">iclforge_ac4_decoded_frame_destroy</span><span class="p">(</span><span class="n">decoded</span><span class="p">);</span>
+<a id="__codelineno-17-21" name="__codelineno-17-21" href="#__codelineno-17-21"></a><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">status</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">ICLFORGE_OK</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-17-22" name="__codelineno-17-22" href="#__codelineno-17-22"></a><span class="w">    </span><span class="cm">/* iclforge_ac4_decoder_refusal_reason(decoder) says why, in words */</span>
+<a id="__codelineno-17-23" name="__codelineno-17-23" href="#__codelineno-17-23"></a><span class="p">}</span>
 </code></pre></div>
 <p><strong>The input</strong> of <code>iclforge_ac4_decoder_decode</code> is one <code>raw_ac4_frame</code>: an MP4 sample, or the payload of a sync frame. The C API has no function to divide a stream into sync frames.</p>
 <p><strong>The output</strong> is an <code>iclforge_ac4_decoded_frame_t*</code>. If it is <code>NULL</code> with <code>ICLFORGE_OK</code>, there is no output yet. This is not an error.</p>
@@ -6219,34 +6372,34 @@
 <li>Call <code>iclforge_truehd_scanned_stream_restart_for_sample()</code>. It gives the number and the offset of a unit.</li>
 <li>Decode from that offset. The first sample is the number of the unit multiplied by <code>iclforge_truehd_scanned_stream_samples_per_unit()</code>.</li>
 </ol>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a><span class="n">iclforge_truehd_stream_info_t</span><span class="w"> </span><span class="n">info</span><span class="p">;</span>
-<a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a><span class="n">iclforge_status_t</span><span class="w"> </span><span class="n">status</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge_truehd_probe</span><span class="p">(</span><span class="n">stream</span><span class="p">,</span><span class="w"> </span><span class="n">size</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">info</span><span class="p">);</span><span class="w">  </span><span class="cm">/* rate, substreams, channels */</span>
-<a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a>
-<a id="__codelineno-17-4" name="__codelineno-17-4" href="#__codelineno-17-4"></a><span class="n">iclforge_truehd_units_t</span><span class="o">*</span><span class="w"> </span><span class="n">units</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">NULL</span><span class="p">;</span>
-<a id="__codelineno-17-5" name="__codelineno-17-5" href="#__codelineno-17-5"></a><span class="n">status</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge_truehd_scan</span><span class="p">(</span><span class="n">stream</span><span class="p">,</span><span class="w"> </span><span class="n">size</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">units</span><span class="p">);</span>
-<a id="__codelineno-17-6" name="__codelineno-17-6" href="#__codelineno-17-6"></a>
-<a id="__codelineno-17-7" name="__codelineno-17-7" href="#__codelineno-17-7"></a><span class="n">iclforge_truehd_decoder_config_t</span><span class="w"> </span><span class="n">config</span><span class="p">;</span>
-<a id="__codelineno-17-8" name="__codelineno-17-8" href="#__codelineno-17-8"></a><span class="n">iclforge_truehd_decoder_config_init</span><span class="p">(</span><span class="o">&amp;</span><span class="n">config</span><span class="p">);</span><span class="w">  </span><span class="cm">/* the best presentation, strict checks */</span>
-<a id="__codelineno-17-9" name="__codelineno-17-9" href="#__codelineno-17-9"></a><span class="n">iclforge_truehd_decoder_t</span><span class="o">*</span><span class="w"> </span><span class="n">decoder</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">NULL</span><span class="p">;</span>
-<a id="__codelineno-17-10" name="__codelineno-17-10" href="#__codelineno-17-10"></a><span class="n">status</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge_truehd_decoder_create</span><span class="p">(</span><span class="o">&amp;</span><span class="n">config</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">decoder</span><span class="p">);</span>
-<a id="__codelineno-17-11" name="__codelineno-17-11" href="#__codelineno-17-11"></a>
-<a id="__codelineno-17-12" name="__codelineno-17-12" href="#__codelineno-17-12"></a><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">size_t</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">iclforge_truehd_units_count</span><span class="p">(</span><span class="n">units</span><span class="p">);</span><span class="w"> </span><span class="o">++</span><span class="n">i</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-17-13" name="__codelineno-17-13" href="#__codelineno-17-13"></a><span class="w">    </span><span class="n">iclforge_truehd_decoded_t</span><span class="o">*</span><span class="w"> </span><span class="n">decoded</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">NULL</span><span class="p">;</span>
-<a id="__codelineno-17-14" name="__codelineno-17-14" href="#__codelineno-17-14"></a><span class="w">    </span><span class="n">status</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge_truehd_decoder_decode</span><span class="p">(</span><span class="n">decoder</span><span class="p">,</span><span class="w"> </span><span class="n">stream</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">iclforge_truehd_units_offset</span><span class="p">(</span><span class="n">units</span><span class="p">,</span><span class="w"> </span><span class="n">i</span><span class="p">),</span>
-<a id="__codelineno-17-15" name="__codelineno-17-15" href="#__codelineno-17-15"></a><span class="w">                                            </span><span class="n">iclforge_truehd_units_size</span><span class="p">(</span><span class="n">units</span><span class="p">,</span><span class="w"> </span><span class="n">i</span><span class="p">),</span><span class="w"> </span><span class="o">&amp;</span><span class="n">decoded</span><span class="p">);</span>
-<a id="__codelineno-17-16" name="__codelineno-17-16" href="#__codelineno-17-16"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">status</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">ICLFORGE_OK</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-17-17" name="__codelineno-17-17" href="#__codelineno-17-17"></a><span class="w">        </span><span class="cm">/* iclforge_truehd_decoder_last_error_detail(decoder) says why, in words */</span>
-<a id="__codelineno-17-18" name="__codelineno-17-18" href="#__codelineno-17-18"></a><span class="w">        </span><span class="k">break</span><span class="p">;</span>
-<a id="__codelineno-17-19" name="__codelineno-17-19" href="#__codelineno-17-19"></a><span class="w">    </span><span class="p">}</span>
-<a id="__codelineno-17-20" name="__codelineno-17-20" href="#__codelineno-17-20"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">decoded</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="nb">NULL</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-17-21" name="__codelineno-17-21" href="#__codelineno-17-21"></a><span class="w">        </span><span class="k">continue</span><span class="p">;</span><span class="w">  </span><span class="cm">/* no restart header yet: a stream joined part way gives nothing first */</span>
-<a id="__codelineno-17-22" name="__codelineno-17-22" href="#__codelineno-17-22"></a><span class="w">    </span><span class="p">}</span>
-<a id="__codelineno-17-23" name="__codelineno-17-23" href="#__codelineno-17-23"></a><span class="w">    </span><span class="kt">size_t</span><span class="w"> </span><span class="n">values</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="kt">size_t</span><span class="p">)</span><span class="n">iclforge_truehd_decoded_samples</span><span class="p">(</span><span class="n">decoded</span><span class="p">)</span><span class="w"> </span><span class="o">*</span>
-<a id="__codelineno-17-24" name="__codelineno-17-24" href="#__codelineno-17-24"></a><span class="w">                    </span><span class="p">(</span><span class="kt">size_t</span><span class="p">)</span><span class="n">iclforge_truehd_decoded_channels</span><span class="p">(</span><span class="n">decoded</span><span class="p">);</span>
-<a id="__codelineno-17-25" name="__codelineno-17-25" href="#__codelineno-17-25"></a><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="kt">int32_t</span><span class="o">*</span><span class="w"> </span><span class="n">pcm</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge_truehd_decoded_pcm</span><span class="p">(</span><span class="n">decoded</span><span class="p">);</span><span class="w">  </span><span class="cm">/* `values` of them */</span>
-<a id="__codelineno-17-26" name="__codelineno-17-26" href="#__codelineno-17-26"></a><span class="w">    </span><span class="cm">/* iclforge_truehd_decoded_channel_name(decoded, c): &quot;L&quot;, &quot;R&quot;, &quot;C&quot;, &quot;LFE&quot;, &quot;Ls&quot;, ... */</span>
-<a id="__codelineno-17-27" name="__codelineno-17-27" href="#__codelineno-17-27"></a><span class="w">    </span><span class="n">iclforge_truehd_decoded_destroy</span><span class="p">(</span><span class="n">decoded</span><span class="p">);</span>
-<a id="__codelineno-17-28" name="__codelineno-17-28" href="#__codelineno-17-28"></a><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a><span class="n">iclforge_truehd_stream_info_t</span><span class="w"> </span><span class="n">info</span><span class="p">;</span>
+<a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a><span class="n">iclforge_status_t</span><span class="w"> </span><span class="n">status</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge_truehd_probe</span><span class="p">(</span><span class="n">stream</span><span class="p">,</span><span class="w"> </span><span class="n">size</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">info</span><span class="p">);</span><span class="w">  </span><span class="cm">/* rate, substreams, channels */</span>
+<a id="__codelineno-18-3" name="__codelineno-18-3" href="#__codelineno-18-3"></a>
+<a id="__codelineno-18-4" name="__codelineno-18-4" href="#__codelineno-18-4"></a><span class="n">iclforge_truehd_units_t</span><span class="o">*</span><span class="w"> </span><span class="n">units</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">NULL</span><span class="p">;</span>
+<a id="__codelineno-18-5" name="__codelineno-18-5" href="#__codelineno-18-5"></a><span class="n">status</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge_truehd_scan</span><span class="p">(</span><span class="n">stream</span><span class="p">,</span><span class="w"> </span><span class="n">size</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">units</span><span class="p">);</span>
+<a id="__codelineno-18-6" name="__codelineno-18-6" href="#__codelineno-18-6"></a>
+<a id="__codelineno-18-7" name="__codelineno-18-7" href="#__codelineno-18-7"></a><span class="n">iclforge_truehd_decoder_config_t</span><span class="w"> </span><span class="n">config</span><span class="p">;</span>
+<a id="__codelineno-18-8" name="__codelineno-18-8" href="#__codelineno-18-8"></a><span class="n">iclforge_truehd_decoder_config_init</span><span class="p">(</span><span class="o">&amp;</span><span class="n">config</span><span class="p">);</span><span class="w">  </span><span class="cm">/* the best presentation, strict checks */</span>
+<a id="__codelineno-18-9" name="__codelineno-18-9" href="#__codelineno-18-9"></a><span class="n">iclforge_truehd_decoder_t</span><span class="o">*</span><span class="w"> </span><span class="n">decoder</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">NULL</span><span class="p">;</span>
+<a id="__codelineno-18-10" name="__codelineno-18-10" href="#__codelineno-18-10"></a><span class="n">status</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge_truehd_decoder_create</span><span class="p">(</span><span class="o">&amp;</span><span class="n">config</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">decoder</span><span class="p">);</span>
+<a id="__codelineno-18-11" name="__codelineno-18-11" href="#__codelineno-18-11"></a>
+<a id="__codelineno-18-12" name="__codelineno-18-12" href="#__codelineno-18-12"></a><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">size_t</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">iclforge_truehd_units_count</span><span class="p">(</span><span class="n">units</span><span class="p">);</span><span class="w"> </span><span class="o">++</span><span class="n">i</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-18-13" name="__codelineno-18-13" href="#__codelineno-18-13"></a><span class="w">    </span><span class="n">iclforge_truehd_decoded_t</span><span class="o">*</span><span class="w"> </span><span class="n">decoded</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">NULL</span><span class="p">;</span>
+<a id="__codelineno-18-14" name="__codelineno-18-14" href="#__codelineno-18-14"></a><span class="w">    </span><span class="n">status</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge_truehd_decoder_decode</span><span class="p">(</span><span class="n">decoder</span><span class="p">,</span><span class="w"> </span><span class="n">stream</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">iclforge_truehd_units_offset</span><span class="p">(</span><span class="n">units</span><span class="p">,</span><span class="w"> </span><span class="n">i</span><span class="p">),</span>
+<a id="__codelineno-18-15" name="__codelineno-18-15" href="#__codelineno-18-15"></a><span class="w">                                            </span><span class="n">iclforge_truehd_units_size</span><span class="p">(</span><span class="n">units</span><span class="p">,</span><span class="w"> </span><span class="n">i</span><span class="p">),</span><span class="w"> </span><span class="o">&amp;</span><span class="n">decoded</span><span class="p">);</span>
+<a id="__codelineno-18-16" name="__codelineno-18-16" href="#__codelineno-18-16"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">status</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">ICLFORGE_OK</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-18-17" name="__codelineno-18-17" href="#__codelineno-18-17"></a><span class="w">        </span><span class="cm">/* iclforge_truehd_decoder_last_error_detail(decoder) says why, in words */</span>
+<a id="__codelineno-18-18" name="__codelineno-18-18" href="#__codelineno-18-18"></a><span class="w">        </span><span class="k">break</span><span class="p">;</span>
+<a id="__codelineno-18-19" name="__codelineno-18-19" href="#__codelineno-18-19"></a><span class="w">    </span><span class="p">}</span>
+<a id="__codelineno-18-20" name="__codelineno-18-20" href="#__codelineno-18-20"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">decoded</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="nb">NULL</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-18-21" name="__codelineno-18-21" href="#__codelineno-18-21"></a><span class="w">        </span><span class="k">continue</span><span class="p">;</span><span class="w">  </span><span class="cm">/* no restart header yet: a stream joined part way gives nothing first */</span>
+<a id="__codelineno-18-22" name="__codelineno-18-22" href="#__codelineno-18-22"></a><span class="w">    </span><span class="p">}</span>
+<a id="__codelineno-18-23" name="__codelineno-18-23" href="#__codelineno-18-23"></a><span class="w">    </span><span class="kt">size_t</span><span class="w"> </span><span class="n">values</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="kt">size_t</span><span class="p">)</span><span class="n">iclforge_truehd_decoded_samples</span><span class="p">(</span><span class="n">decoded</span><span class="p">)</span><span class="w"> </span><span class="o">*</span>
+<a id="__codelineno-18-24" name="__codelineno-18-24" href="#__codelineno-18-24"></a><span class="w">                    </span><span class="p">(</span><span class="kt">size_t</span><span class="p">)</span><span class="n">iclforge_truehd_decoded_channels</span><span class="p">(</span><span class="n">decoded</span><span class="p">);</span>
+<a id="__codelineno-18-25" name="__codelineno-18-25" href="#__codelineno-18-25"></a><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="kt">int32_t</span><span class="o">*</span><span class="w"> </span><span class="n">pcm</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge_truehd_decoded_pcm</span><span class="p">(</span><span class="n">decoded</span><span class="p">);</span><span class="w">  </span><span class="cm">/* `values` of them */</span>
+<a id="__codelineno-18-26" name="__codelineno-18-26" href="#__codelineno-18-26"></a><span class="w">    </span><span class="cm">/* iclforge_truehd_decoded_channel_name(decoded, c): &quot;L&quot;, &quot;R&quot;, &quot;C&quot;, &quot;LFE&quot;, &quot;Ls&quot;, ... */</span>
+<a id="__codelineno-18-27" name="__codelineno-18-27" href="#__codelineno-18-27"></a><span class="w">    </span><span class="n">iclforge_truehd_decoded_destroy</span><span class="p">(</span><span class="n">decoded</span><span class="p">);</span>
+<a id="__codelineno-18-28" name="__codelineno-18-28" href="#__codelineno-18-28"></a><span class="p">}</span>
 </code></pre></div>
 <p><strong>The result</strong> is an <code>iclforge_truehd_decoded_t*</code>. It is <code>NULL</code> with <code>ICLFORGE_OK</code> if the unit gives no samples yet. It has its own copy of the samples, and stays valid after the next decode. It also gives <code>_sample_rate</code>, <code>_substream</code>, <code>_restarted</code>, <code>_padding_samples</code> and <code>_extra_data</code>. The last has the object metadata of an Atmos stream, which the library does not interpret.</p>
 <p><strong>After an error,</strong> you can continue to use the decoder. The substream with the error waits for its next restart header, and gives no samples until then. If you lost data, call <code>iclforge_truehd_decoder_lost_data()</code>, because the decoder cannot know this.</p>
@@ -6260,23 +6413,23 @@
 <p><a href="https://github.com/iainchesworthlabs/iclforge/blob/main/examples/capi_decode_truehd.c"><code>examples/capi_decode_truehd.c</code></a> writes the PCM of a <code>.thd</code> or <code>.mlp</code> file. <code>libs/capi/tests/test_capi_truehd.cpp</code> decodes the fixtures and compares them with the strict decode of FFmpeg. In a build without TrueHD, <code>test_capi_truehd_absent.cpp</code> replaces it.</p>
 <h3 id="truehd-encoding">TrueHD encoding<a class="headerlink" href="#truehd-encoding" title="Permanent link">&para;</a></h3>
 <p>The input is interleaved <code>int32_t</code> PCM. Each value has 16, 20 or 24 bits (<code>bits</code>), and is not shifted to the left. The output is a group of complete access units. The encoder keeps one restart interval (128 units, 107 ms at 48 kHz by default). Thus most calls give <code>NULL</code>. <code>iclforge_truehd_encoder_flush()</code> encodes the remaining samples and ends the stream.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a><span class="n">iclforge_truehd_encoder_config_t</span><span class="w"> </span><span class="n">config</span><span class="p">;</span>
-<a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a><span class="n">iclforge_truehd_encoder_config_init</span><span class="p">(</span><span class="o">&amp;</span><span class="n">config</span><span class="p">);</span><span class="w">  </span><span class="cm">/* 48 kHz stereo, 24 bit, 128-unit restart intervals */</span>
-<a id="__codelineno-18-3" name="__codelineno-18-3" href="#__codelineno-18-3"></a><span class="n">config</span><span class="p">.</span><span class="n">verify</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span><span class="w">                             </span><span class="cm">/* the library decodes every unit as it writes it */</span>
-<a id="__codelineno-18-4" name="__codelineno-18-4" href="#__codelineno-18-4"></a><span class="n">iclforge_truehd_encoder_t</span><span class="o">*</span><span class="w"> </span><span class="n">encoder</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">NULL</span><span class="p">;</span>
-<a id="__codelineno-18-5" name="__codelineno-18-5" href="#__codelineno-18-5"></a><span class="n">iclforge_status_t</span><span class="w"> </span><span class="n">status</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge_truehd_encoder_create</span><span class="p">(</span><span class="o">&amp;</span><span class="n">config</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">encoder</span><span class="p">);</span>
-<a id="__codelineno-18-6" name="__codelineno-18-6" href="#__codelineno-18-6"></a><span class="cm">/* on ICLFORGE_ERROR_TRUEHD_ENCODE_INVALID_CONFIG, iclforge_truehd_encoder_refusal_reason(&amp;config) says why */</span>
-<a id="__codelineno-18-7" name="__codelineno-18-7" href="#__codelineno-18-7"></a>
-<a id="__codelineno-18-8" name="__codelineno-18-8" href="#__codelineno-18-8"></a><span class="n">iclforge_truehd_encoded_t</span><span class="o">*</span><span class="w"> </span><span class="n">encoded</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">NULL</span><span class="p">;</span><span class="w">     </span><span class="cm">/* NULL while a restart interval is filling */</span>
-<a id="__codelineno-18-9" name="__codelineno-18-9" href="#__codelineno-18-9"></a><span class="n">status</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge_truehd_encoder_encode</span><span class="p">(</span><span class="n">encoder</span><span class="p">,</span><span class="w"> </span><span class="n">pcm</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">at</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="n">frames</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">encoded</span><span class="p">);</span>
-<a id="__codelineno-18-10" name="__codelineno-18-10" href="#__codelineno-18-10"></a><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">size_t</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">iclforge_truehd_encoded_count</span><span class="p">(</span><span class="n">encoded</span><span class="p">);</span><span class="w"> </span><span class="o">++</span><span class="n">i</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-18-11" name="__codelineno-18-11" href="#__codelineno-18-11"></a><span class="w">    </span><span class="cm">/* one whole access unit: a .thd file is these one after another, and a container takes each as a sample */</span>
-<a id="__codelineno-18-12" name="__codelineno-18-12" href="#__codelineno-18-12"></a><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="kt">uint8_t</span><span class="o">*</span><span class="w"> </span><span class="n">unit</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge_truehd_encoded_data</span><span class="p">(</span><span class="n">encoded</span><span class="p">,</span><span class="w"> </span><span class="n">i</span><span class="p">);</span>
-<a id="__codelineno-18-13" name="__codelineno-18-13" href="#__codelineno-18-13"></a><span class="w">    </span><span class="kt">size_t</span><span class="w"> </span><span class="n">size</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge_truehd_encoded_size</span><span class="p">(</span><span class="n">encoded</span><span class="p">,</span><span class="w"> </span><span class="n">i</span><span class="p">);</span>
-<a id="__codelineno-18-14" name="__codelineno-18-14" href="#__codelineno-18-14"></a><span class="w">    </span><span class="cm">/* iclforge_truehd_encoded_has_major_sync(encoded, i): a sync sample */</span>
-<a id="__codelineno-18-15" name="__codelineno-18-15" href="#__codelineno-18-15"></a><span class="p">}</span>
-<a id="__codelineno-18-16" name="__codelineno-18-16" href="#__codelineno-18-16"></a><span class="n">iclforge_truehd_encoded_destroy</span><span class="p">(</span><span class="n">encoded</span><span class="p">);</span><span class="w">      </span><span class="cm">/* NULL is fine */</span>
-<a id="__codelineno-18-17" name="__codelineno-18-17" href="#__codelineno-18-17"></a><span class="n">status</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge_truehd_encoder_flush</span><span class="p">(</span><span class="n">encoder</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">encoded</span><span class="p">);</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a><span class="n">iclforge_truehd_encoder_config_t</span><span class="w"> </span><span class="n">config</span><span class="p">;</span>
+<a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a><span class="n">iclforge_truehd_encoder_config_init</span><span class="p">(</span><span class="o">&amp;</span><span class="n">config</span><span class="p">);</span><span class="w">  </span><span class="cm">/* 48 kHz stereo, 24 bit, 128-unit restart intervals */</span>
+<a id="__codelineno-19-3" name="__codelineno-19-3" href="#__codelineno-19-3"></a><span class="n">config</span><span class="p">.</span><span class="n">verify</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span><span class="w">                             </span><span class="cm">/* the library decodes every unit as it writes it */</span>
+<a id="__codelineno-19-4" name="__codelineno-19-4" href="#__codelineno-19-4"></a><span class="n">iclforge_truehd_encoder_t</span><span class="o">*</span><span class="w"> </span><span class="n">encoder</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">NULL</span><span class="p">;</span>
+<a id="__codelineno-19-5" name="__codelineno-19-5" href="#__codelineno-19-5"></a><span class="n">iclforge_status_t</span><span class="w"> </span><span class="n">status</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge_truehd_encoder_create</span><span class="p">(</span><span class="o">&amp;</span><span class="n">config</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">encoder</span><span class="p">);</span>
+<a id="__codelineno-19-6" name="__codelineno-19-6" href="#__codelineno-19-6"></a><span class="cm">/* on ICLFORGE_ERROR_TRUEHD_ENCODE_INVALID_CONFIG, iclforge_truehd_encoder_refusal_reason(&amp;config) says why */</span>
+<a id="__codelineno-19-7" name="__codelineno-19-7" href="#__codelineno-19-7"></a>
+<a id="__codelineno-19-8" name="__codelineno-19-8" href="#__codelineno-19-8"></a><span class="n">iclforge_truehd_encoded_t</span><span class="o">*</span><span class="w"> </span><span class="n">encoded</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">NULL</span><span class="p">;</span><span class="w">     </span><span class="cm">/* NULL while a restart interval is filling */</span>
+<a id="__codelineno-19-9" name="__codelineno-19-9" href="#__codelineno-19-9"></a><span class="n">status</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge_truehd_encoder_encode</span><span class="p">(</span><span class="n">encoder</span><span class="p">,</span><span class="w"> </span><span class="n">pcm</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">at</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="n">frames</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">encoded</span><span class="p">);</span>
+<a id="__codelineno-19-10" name="__codelineno-19-10" href="#__codelineno-19-10"></a><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">size_t</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">iclforge_truehd_encoded_count</span><span class="p">(</span><span class="n">encoded</span><span class="p">);</span><span class="w"> </span><span class="o">++</span><span class="n">i</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-19-11" name="__codelineno-19-11" href="#__codelineno-19-11"></a><span class="w">    </span><span class="cm">/* one whole access unit: a .thd file is these one after another, and a container takes each as a sample */</span>
+<a id="__codelineno-19-12" name="__codelineno-19-12" href="#__codelineno-19-12"></a><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="kt">uint8_t</span><span class="o">*</span><span class="w"> </span><span class="n">unit</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge_truehd_encoded_data</span><span class="p">(</span><span class="n">encoded</span><span class="p">,</span><span class="w"> </span><span class="n">i</span><span class="p">);</span>
+<a id="__codelineno-19-13" name="__codelineno-19-13" href="#__codelineno-19-13"></a><span class="w">    </span><span class="kt">size_t</span><span class="w"> </span><span class="n">size</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge_truehd_encoded_size</span><span class="p">(</span><span class="n">encoded</span><span class="p">,</span><span class="w"> </span><span class="n">i</span><span class="p">);</span>
+<a id="__codelineno-19-14" name="__codelineno-19-14" href="#__codelineno-19-14"></a><span class="w">    </span><span class="cm">/* iclforge_truehd_encoded_has_major_sync(encoded, i): a sync sample */</span>
+<a id="__codelineno-19-15" name="__codelineno-19-15" href="#__codelineno-19-15"></a><span class="p">}</span>
+<a id="__codelineno-19-16" name="__codelineno-19-16" href="#__codelineno-19-16"></a><span class="n">iclforge_truehd_encoded_destroy</span><span class="p">(</span><span class="n">encoded</span><span class="p">);</span><span class="w">      </span><span class="cm">/* NULL is fine */</span>
+<a id="__codelineno-19-17" name="__codelineno-19-17" href="#__codelineno-19-17"></a><span class="n">status</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge_truehd_encoder_flush</span><span class="p">(</span><span class="n">encoder</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">encoded</span><span class="p">);</span>
 </code></pre></div>
 <p>These are the fields of <code>iclforge_truehd_encoder_config_t</code>:</p>
 <table>
@@ -6357,11 +6510,9 @@
 </tr>
 </tbody>
 </table>
-<p><strong>AC-4.</strong> The encoder has one substream in one presentation. These are not in the C API:</p>
+<p><strong>AC-4.</strong> The C API has all the configuration of the encoder. These are not in it:</p>
 <ul>
-<li>the metadata for loudness, DRC, downmix and dialogue enhancement</li>
-<li>more substreams and presentations, EMDF payloads and the syntax trace</li>
-<li>the experimental flags <code>drc_gains</code>, <code>three_zero</code>, <code>nine_x_4</code>, <code>noise_fill</code>, <code>frame_rate_fraction</code> and <code>twenty_two_two</code></li>
+<li>the syntax trace of the encoder</li>
 <li>in the decoder: the syntax trace, <code>Decoder::parse()</code>, <code>decode_by_block()</code>, <code>select_presentation()</code>, and the metadata other than loudness</li>
 <li>the functions that examine a stream (<code>iclforge::ac4::scan</code>, <code>SyncFrameSplitter</code>, <code>parse_raw_frame</code>, <code>rfc6381_codec_string</code>, <code>cmaf_refusal</code> and the manifest functions).</li>
 </ul>

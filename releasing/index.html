@@ -16,7 +16,7 @@
         <link rel="prev" href="../renamed/">
       
       
-        <link rel="next" href="../ci-self-hosted-runners/">
+        <link rel="next" href="../versions/">
       
       
         
@@ -1126,6 +1126,8 @@
       
         
       
+        
+      
     
     
     
@@ -1662,6 +1664,34 @@
     
   
     Object signing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../library/api-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
   
 
     
@@ -4212,6 +4242,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4328,6 +4362,62 @@
     
   
     Encode demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wasm-ac4-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AC-4 demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wasm-truehd-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TrueHD demo
   
 
     
@@ -4739,6 +4829,8 @@
   
     
     
+      
+        
       
         
       
@@ -5210,6 +5302,34 @@
   
 </nav>
       
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../versions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Versions of this documentation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -5796,6 +5916,7 @@
 <li>Make sure that the commit is on <code>main</code>. <code>resolve-version</code> refuses other commits, but a dry run is permitted.</li>
 <li>Select the tag.</li>
 <li>Put the changelog together, before you tag (see below).</li>
+<li>For <code>v1.0.0</code> only: do the steps of <a href="#publishing-to-npm">Publishing to npm</a> that come before the tag, and run the script in <a href="../library/api-stability/#inline-namespace-for-abi-tagging">API stability</a>.</li>
 </ol>
 <p><strong>The code-scanning alerts.</strong> This command lists the open alerts:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>gh<span class="w"> </span>api<span class="w"> </span><span class="s2">&quot;repos/iainchesworthlabs/iclforge/code-scanning/alerts?ref=refs/heads/main&amp;state=open&quot;</span><span class="w"> </span>-q<span class="w"> </span><span class="s1">&#39;.[] | [.number, .rule.id, .most_recent_instance.location.path] | @tsv&#39;</span>
@@ -5831,8 +5952,10 @@
 <li>Make sure that the <a href="../hearth/sink-installer/">browser installer</a> shows the new version. The release publishes the documentation again, with the new sink firmware.</li>
 <li>Examine and merge the pull request of <code>manifest-bump.yml</code>.</li>
 <li>Test the formula and the cask on a Mac. Then merge the pull request on the Homebrew tap.</li>
+<li>For <code>v1.0.0</code> only: publish the first npm version manually (<a href="#publishing-to-npm">Publishing to npm</a>). Then correct the pages that say that the package is not on npm (<code>docs/platforms/index.md</code>, <code>docs/platforms/wasm.md</code> and this page).</li>
 </ol>
 <p><strong>The release notes</strong> come from <code>CHANGELOG.md</code> (<code>tools/release/render_release_notes.py</code>), with a link to the full comparison. To add text, use <code>gh release edit vX.Y.Z --notes-file notes.md</code>. Write the changelog as in <a href="https://keepachangelog.com/en/1.1.0/">Keep a Changelog</a>, with a <strong>bold</strong> start for each item.</p>
+<p><strong>The documentation.</strong> <code>docs.yml</code> publishes the site again after a release. It builds the documentation of the tag below <code>versions/&lt;tag&gt;/</code>, with its API reference (<a href="../versions/">Versions</a>). The site keeps the eight newest releases.</p>
 <p><strong>The package manifests.</strong> <a href="https://github.com/iainchesworthlabs/iclforge/blob/main/.github/workflows/manifest-bump.yml"><code>manifest-bump.yml</code></a> downloads the source archive, the <code>.dmg</code> and the Windows zip of the release, and calculates their digests. It compares the last two with <code>SHA512SUMS</code>. Then it opens one pull request with the changes to the <a href="#vcpkg-port">vcpkg port</a>, the <a href="#homebrew-formula-and-cask">Homebrew formula and cask</a>, the <a href="#winget-manifest">winget manifest</a> and the <a href="#conan-recipe">Conan recipe</a>.</p>
 <p>It does not send anything to <code>microsoft/vcpkg</code>, <code>conan-center-index</code> or <code>microsoft/winget-pkgs</code>. The sections below give those steps.</p>
 <p>To test it without a release, open Actions &gt; Manifest Bump &gt; Run workflow, with an existing tag. <code>dry_run: true</code> is the default, and shows the changes only. For a tag before the rename, it does not find the files for the cask and winget.</p>
@@ -5929,7 +6052,27 @@
 <li>Add the library to <code>tools/checks/check_install_consumer.sh</code>.</li>
 </ol>
 <p>If the library links an external library, do only steps 1 and 4 (<a href="../library/adm/#why-opt-in">ADM</a>).</p>
-<p><strong>For each release, after the port is in the registry:</strong></p>
+<p><strong>Which registry.</strong> <code>microsoft/vcpkg</code> accepts a component that has a release of six months or more, or six months of public development (<a href="https://learn.microsoft.com/vcpkg/contributing/maintainer-guide">maturity</a>). It sees frequent changes of the name as a sign against a component. The first release was on 2026-08-10, and the name changed in <code>0.11.0-beta.1</code>. Thus do not submit the port before 2027-02-10.</p>
+<p>Until then, a git registry of the project can supply the port. It is a repository with <code>ports/</code> and <code>versions/</code> at its top, and it does not exist yet. To put a release into it:</p>
+<ol>
+<li>Clone the registry.</li>
+<li>Run <code>python3 tools/release/update_vcpkg_registry.py --registry &lt;clone&gt;</code>.</li>
+<li>Examine the change, commit it and push it.</li>
+</ol>
+<p>A project then names the registry in its <code>vcpkg-configuration.json</code>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="p">{</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span><span class="nt">&quot;registries&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span><span class="p">{</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">      </span><span class="nt">&quot;kind&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;git&quot;</span><span class="p">,</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">      </span><span class="nt">&quot;repository&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;&lt;address of the registry&gt;&quot;</span><span class="p">,</span>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w">      </span><span class="nt">&quot;baseline&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;&lt;commit of the registry&gt;&quot;</span><span class="p">,</span>
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="w">      </span><span class="nt">&quot;packages&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;iclforge&quot;</span><span class="p">]</span>
+<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="w">    </span><span class="p">}</span>
+<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="w">  </span><span class="p">]</span>
+<a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="p">}</span>
+</code></pre></div>
+<p><strong>The port of <code>0.11.0-beta.1</code> does not build</strong> with the current vcpkg registry. That registry has fast_float 9, and that release accepts only version 8. The next release accepts the two versions.</p>
+<p><strong>For each release, after the port is in the <code>microsoft/vcpkg</code> registry:</strong></p>
 <ol>
 <li>Merge the pull request of <a href="#post-release"><code>manifest-bump.yml</code></a>. It changes <code>version-semver</code>, <code>REF</code> and <code>SHA512</code>.</li>
 <li>Test the port on your computer (see below).</li>
@@ -5938,9 +6081,9 @@
 <li>Open the pull request.</li>
 </ol>
 <p><strong>To test the port on your computer</strong>, run these commands:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>vcpkg<span class="w"> </span>install<span class="w"> </span>iclforge<span class="w"> </span>--classic<span class="w"> </span>--overlay-ports<span class="o">=</span>packaging/vcpkg-port<span class="w"> </span>--triplet<span class="w"> </span>x64-windows
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>vcpkg<span class="w"> </span>install<span class="w"> </span>iclforge<span class="w"> </span>--classic<span class="w"> </span>--overlay-ports<span class="o">=</span>packaging/vcpkg-port<span class="w"> </span>--triplet<span class="w"> </span>x64-windows-static
-<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>vcpkg<span class="w"> </span>install<span class="w"> </span>iclforge<span class="o">[</span>matroska,mp4,mpegts,capi,ac4,truehd,iab,iamf<span class="o">]</span><span class="w"> </span>--classic<span class="w"> </span>--overlay-ports<span class="o">=</span>packaging/vcpkg-port<span class="w"> </span>--triplet<span class="w"> </span>x64-windows
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>vcpkg<span class="w"> </span>install<span class="w"> </span>iclforge<span class="w"> </span>--classic<span class="w"> </span>--overlay-ports<span class="o">=</span>packaging/vcpkg-port<span class="w"> </span>--triplet<span class="w"> </span>x64-windows
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>vcpkg<span class="w"> </span>install<span class="w"> </span>iclforge<span class="w"> </span>--classic<span class="w"> </span>--overlay-ports<span class="o">=</span>packaging/vcpkg-port<span class="w"> </span>--triplet<span class="w"> </span>x64-windows-static
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>vcpkg<span class="w"> </span>install<span class="w"> </span>iclforge<span class="o">[</span>matroska,mp4,mpegts,capi,ac4,truehd,iab,iamf<span class="o">]</span><span class="w"> </span>--classic<span class="w"> </span>--overlay-ports<span class="o">=</span>packaging/vcpkg-port<span class="w"> </span>--triplet<span class="w"> </span>x64-windows
 </code></pre></div>
 <p><code>--classic</code> is necessary here, because the <code>vcpkg.json</code> at the root starts the manifest mode. Examine these results:</p>
 <ul>
@@ -5983,18 +6126,31 @@
 <li>On GitHub, make an environment with the name <code>pypi</code> (Settings &gt; Environments). It needs no secrets. You can add reviewers who must approve each upload.</li>
 </ol>
 <h2 id="publishing-to-npm">Publishing to npm<a class="headerlink" href="#publishing-to-npm" title="Permanent link">&para;</a></h2>
-<p>The package for browsers is <code>iclforge-wasm-decoder</code> (<code>bindings/js/</code>, see <a href="../platforms/wasm/">WebAssembly</a>). <code>bindings/js/package.json</code> has the version <code>0.0.0-dev</code>, and the <code>publish</code> job of <code>npm.yml</code> sets the real version from the tag.</p>
-<p><strong>We do not publish to npm at this time.</strong> The setup below is not complete, and the <code>publish</code> job accepts only a manual start. A tag builds and tests the package, and then stops. The job uses <a href="https://docs.npmjs.com/trusted-publishers">trusted publishing</a>, without a token.</p>
+<p>The package for browsers is <code>iclforge-wasm-decoder</code> (<code>bindings/js/</code>, see <a href="../platforms/wasm/">WebAssembly</a>). It contains the compiled modules, which <code>npm run embed-wasm</code> copies into it. <code>npm publish</code> first runs <code>check-package</code>, which refuses a package without them. <code>bindings/js/package.json</code> has the version <code>0.0.0-dev</code>, and the <code>publish</code> job of <code>npm.yml</code> sets the real version from the tag.</p>
+<p><strong>The first version on npm will be <code>1.0.0</code>.</strong> The package goes out with the <code>v1.0.0</code> release, and not before. The <code>publish</code> job accepts only a manual start. A tag builds and tests the package, and then stops. The job uses <a href="https://docs.npmjs.com/trusted-publishers">trusted publishing</a>, without a token.</p>
 <p><strong>Never make a permanent npm token, and never give one to an agent or to a GitHub secret.</strong></p>
-<p>A maintainer must do these steps one time:</p>
+<p>A maintainer does these steps, and an agent does not. npm sets the sequence: a trusted publisher needs a package that exists, and a new one expires if it does not publish in two days.</p>
+<p><strong>Before the <code>v1.0.0</code> tag:</strong></p>
 <ol>
-<li>Publish the first version manually (<code>cd bindings/js &amp;&amp; npm publish</code>), because npm needs an existing package. Use a temporary token with small permissions, and delete it immediately after.</li>
-<li>On npmjs.com, add a trusted publisher in the settings of the package. Use GitHub Actions, the organisation <code>iainchesworthlabs</code>, the repository <code>iclforge</code>, the workflow <strong><code>npm.yml</code></strong> and the environment <code>npm</code>.</li>
-<li>On GitHub, make an environment with the name <code>npm</code>. It needs no secrets.</li>
-<li>Start the job manually on a tag, and make sure that it publishes.</li>
+<li>Get an npmjs.com account with two-factor authentication, and install Node 24.</li>
+<li>On GitHub, make an environment with the name <code>npm</code>. It needs no secrets. Add a reviewer if a person must approve each publication.</li>
+</ol>
+<p>Do not test with <code>npm stage publish</code>. For a new name, it immediately makes a public version, <code>0.0.0-stage</code>.</p>
+<p><strong>When the <code>v1.0.0</code> release is complete,</strong> and the <code>npm.yml</code> run of the tag passed, publish the first version manually. Check out the tag <code>v1.0.0</code>, and build the package with its modules (<a href="https://github.com/iainchesworthlabs/iclforge/blob/main/bindings/js/README.md#install">Install</a>). Then run these commands in <code>bindings/js</code>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>npm<span class="w"> </span>version<span class="w"> </span><span class="m">1</span>.0.0<span class="w"> </span>--no-git-tag-version<span class="w"> </span>--allow-same-version
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>npm<span class="w"> </span><span class="nb">test</span>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>npm<span class="w"> </span>publish<span class="w"> </span>--dry-run<span class="w">     </span><span class="c1"># read the file list</span>
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>npm<span class="w"> </span>login
+<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a>npm<span class="w"> </span>publish
+<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a>npm<span class="w"> </span><span class="nb">logout</span>
+</code></pre></div>
+<p><strong>Before the next release after <code>1.0.0</code>,</strong> on the day of that release:</p>
+<ol>
+<li>On npmjs.com, add a trusted publisher in the settings of the package. Use GitHub Actions, the organisation <code>iainchesworthlabs</code>, the repository <code>iclforge</code>, the workflow <strong><code>npm.yml</code></strong> and the environment <code>npm</code>. Permit direct <code>npm publish</code>, because a new publisher permits only <code>npm stage publish</code>.</li>
+<li>After the tag, start the job manually on it, and make sure that it publishes.</li>
 <li>Remove the condition <code>github.event_name == 'workflow_dispatch'</code> from the <code>publish</code> job in <code>npm.yml</code>. After this, each tag <code>v*</code> publishes the package.</li>
 </ol>
-<p>The job installs <code>npm@latest</code>, because trusted publishing needs npm 11.5.1 and Node 22.14.0 or later. npm adds the provenance automatically.</p>
+<p>The job builds the modules, and copies them into the package. It stops if npm is older than 11.5.1, which trusted publishing needs. npm adds the provenance automatically. Version <code>1.0.0</code> has none, because a person publishes it.</p>
 <h2 id="homebrew-formula-and-cask">Homebrew formula and cask<a class="headerlink" href="#homebrew-formula-and-cask" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -6026,15 +6182,15 @@
 </ol>
 <p>If there is no pull request on the tap, make one with the two files.</p>
 <p><strong>To test the formula</strong>, run these commands on a Mac with Homebrew:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>brew<span class="w"> </span>install<span class="w"> </span>--build-from-source<span class="w"> </span>./packaging/homebrew/Formula/iclforge.rb
-<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>brew<span class="w"> </span><span class="nb">test</span><span class="w"> </span>iclforge
-<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>brew<span class="w"> </span>audit<span class="w"> </span>--formula<span class="w"> </span>./packaging/homebrew/Formula/iclforge.rb
-<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>brew<span class="w"> </span>uninstall<span class="w"> </span>iclforge
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>brew<span class="w"> </span>install<span class="w"> </span>--build-from-source<span class="w"> </span>./packaging/homebrew/Formula/iclforge.rb
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>brew<span class="w"> </span><span class="nb">test</span><span class="w"> </span>iclforge
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>brew<span class="w"> </span>audit<span class="w"> </span>--formula<span class="w"> </span>./packaging/homebrew/Formula/iclforge.rb
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a>brew<span class="w"> </span>uninstall<span class="w"> </span>iclforge
 </code></pre></div>
 <p><strong>To test the cask</strong>, run these commands:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>brew<span class="w"> </span>audit<span class="w"> </span>--cask<span class="w"> </span>./packaging/homebrew/Casks/iclforge.rb
-<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>brew<span class="w"> </span>install<span class="w"> </span>--cask<span class="w"> </span>./packaging/homebrew/Casks/iclforge.rb
-<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>brew<span class="w"> </span>uninstall<span class="w"> </span>--cask<span class="w"> </span>iclforge
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>brew<span class="w"> </span>audit<span class="w"> </span>--cask<span class="w"> </span>./packaging/homebrew/Casks/iclforge.rb
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>brew<span class="w"> </span>install<span class="w"> </span>--cask<span class="w"> </span>./packaging/homebrew/Casks/iclforge.rb
+<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>brew<span class="w"> </span>uninstall<span class="w"> </span>--cask<span class="w"> </span>iclforge
 </code></pre></div>
 <h2 id="winget-manifest">winget manifest<a class="headerlink" href="#winget-manifest" title="Permanent link">&para;</a></h2>
 <p>The manifests are in <a href="https://github.com/iainchesworthlabs/iclforge/tree/main/packaging/winget/manifests"><code>packaging/winget/manifests/</code></a>, with the same directories as <code>microsoft/winget-pkgs</code>. One package contains <code>forge</code> and <code>forge-gui</code>.</p>
@@ -6060,19 +6216,17 @@
 </tbody>
 </table>
 <p><strong>The package is not in the winget registry.</strong> The only submission was <code>0.8.0-beta.1</code> (<code>microsoft/winget-pkgs</code> #419594, on 2026-08-18). It passed the automatic validation. On 2026-09-21, a reviewer said that the manifest does not declare some dependencies. Nobody replied, and a bot closed the pull request on 2026-09-29.</p>
-<p>Before you submit again, find which dependencies the reviewer meant. No manifest has a <code>Dependencies:</code> block now.</p>
-<p><strong>The type of installer.</strong> The manifests use the Windows zip (<code>InstallerType: zip</code> with <code>NestedInstallerType: portable</code>), because <code>bump_manifests.py</code> writes this form. The releases have an NSIS installer from <code>v0.10.0-beta.1</code>, so use it for a submission. Do not change the manifest of an older release, because that release has no installer.</p>
+<p>The reviewer probably meant the Visual C++ runtime. The packages up to <code>0.11.0-beta.1</code> contain <code>vc_redist.x64.exe</code>, but nothing starts it. Thus their programs do not start on a computer without the runtime. The packages now contain the DLLs of the runtime (<code>cmake/WindowsRuntime.cmake</code>), and <code>tools/ci/check_windows_runtime.py</code> examines each package. The manifest from <code>0.11.0-beta.1</code> also names <code>Microsoft.VCRedist.2015+.x64</code> as a dependency.</p>
+<p><strong>The type of installer.</strong> <code>bump_manifests.py</code> uses the NSIS installer (<code>InstallerType: nullsoft</code>) if the release has one. If not, it uses the Windows zip (<code>InstallerType: zip</code> with <code>NestedInstallerType: portable</code>). Do not change the manifest of a release before <code>0.11.0-beta.1</code>.</p>
 <p><strong>For each release:</strong></p>
 <ol>
 <li>Merge the pull request of <a href="#post-release"><code>manifest-bump.yml</code></a>. It makes the directory <code>packaging/winget/manifests/i/iainchesworthlabs/iclforge/&lt;new-version&gt;/</code> with three files.</li>
-<li>Change <code>InstallerType</code> to <code>nullsoft</code>, and remove <code>NestedInstallerType</code> and <code>NestedInstallerFiles</code>.</li>
-<li>Set <code>InstallerUrl</code> to the <code>win64.exe</code> of the release, and <code>InstallerSha256</code> to its SHA-256. <code>SHA512SUMS</code> does not have this value, so calculate it with <code>sha256sum</code>.</li>
 <li>Test the manifest (see below).</li>
 <li>Copy the directory into the <code>microsoft/winget-pkgs</code> fork, and open the pull request.</li>
 </ol>
 <p>The programs in the installer have no Authenticode signature, because the project has no certificate. Thus Windows SmartScreen can show a warning.</p>
 <p><strong>To test the manifest</strong>, run this command on Windows:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>winget<span class="w"> </span>validate<span class="w"> </span>--manifest<span class="w"> </span>packaging/winget/manifests/i/iainchesworthlabs/iclforge/&lt;version&gt;
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>winget<span class="w"> </span>validate<span class="w"> </span>--manifest<span class="w"> </span>packaging/winget/manifests/i/iainchesworthlabs/iclforge/&lt;version&gt;
 </code></pre></div>
 <p>For a version up to <code>0.10.0-beta.1</code>, use the directory <code>ac3forge</code>.</p>
 <h2 id="conan-recipe">Conan recipe<a class="headerlink" href="#conan-recipe" title="Permanent link">&para;</a></h2>
@@ -6103,11 +6257,11 @@
 <li>Copy the recipe into <code>recipes/iclforge/</code> of the <code>conan-center-index</code> fork, add the version to its <code>config.yml</code>, and open the pull request.</li>
 </ol>
 <p><strong>To test the recipe</strong>, run these commands:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>conan<span class="w"> </span>create<span class="w"> </span>packaging/conan<span class="w"> </span>--version<span class="w"> </span>&lt;version&gt;<span class="w"> </span>-s<span class="w"> </span>compiler.cppstd<span class="o">=</span><span class="m">23</span>
-<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>conan<span class="w"> </span>create<span class="w"> </span>packaging/conan<span class="w"> </span>--version<span class="w"> </span>&lt;version&gt;<span class="w"> </span>-s<span class="w"> </span>compiler.cppstd<span class="o">=</span><span class="m">23</span><span class="w"> </span>-o<span class="w"> </span><span class="s2">&quot;&amp;:shared=True&quot;</span>
-<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>conan<span class="w"> </span>create<span class="w"> </span>packaging/conan<span class="w"> </span>--version<span class="w"> </span>&lt;version&gt;<span class="w"> </span>-s<span class="w"> </span>compiler.cppstd<span class="o">=</span><span class="m">23</span><span class="w"> </span>-o<span class="w"> </span><span class="s2">&quot;&amp;:matroska=False&quot;</span><span class="w"> </span>-o<span class="w"> </span><span class="s2">&quot;&amp;:mp4=False&quot;</span><span class="w"> </span>-o<span class="w"> </span><span class="s2">&quot;&amp;:mpegts=False&quot;</span>
-<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a>conan<span class="w"> </span>create<span class="w"> </span>packaging/conan<span class="w"> </span>--version<span class="w"> </span>&lt;version&gt;<span class="w"> </span>-s<span class="w"> </span>compiler.cppstd<span class="o">=</span><span class="m">23</span><span class="w"> </span>-o<span class="w"> </span><span class="s2">&quot;&amp;:capi=True&quot;</span>
-<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a>conan<span class="w"> </span>create<span class="w"> </span>packaging/conan<span class="w"> </span>--version<span class="w"> </span>&lt;version&gt;<span class="w"> </span>-s<span class="w"> </span>compiler.cppstd<span class="o">=</span><span class="m">23</span><span class="w"> </span>-o<span class="w"> </span><span class="s2">&quot;&amp;:ac4=True&quot;</span><span class="w"> </span>-o<span class="w"> </span><span class="s2">&quot;&amp;:truehd=True&quot;</span><span class="w"> </span>-o<span class="w"> </span><span class="s2">&quot;&amp;:iab=True&quot;</span><span class="w"> </span>-o<span class="w"> </span><span class="s2">&quot;&amp;:iamf=True&quot;</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>conan<span class="w"> </span>create<span class="w"> </span>packaging/conan<span class="w"> </span>--version<span class="w"> </span>&lt;version&gt;<span class="w"> </span>-s<span class="w"> </span>compiler.cppstd<span class="o">=</span><span class="m">23</span>
+<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>conan<span class="w"> </span>create<span class="w"> </span>packaging/conan<span class="w"> </span>--version<span class="w"> </span>&lt;version&gt;<span class="w"> </span>-s<span class="w"> </span>compiler.cppstd<span class="o">=</span><span class="m">23</span><span class="w"> </span>-o<span class="w"> </span><span class="s2">&quot;&amp;:shared=True&quot;</span>
+<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a>conan<span class="w"> </span>create<span class="w"> </span>packaging/conan<span class="w"> </span>--version<span class="w"> </span>&lt;version&gt;<span class="w"> </span>-s<span class="w"> </span>compiler.cppstd<span class="o">=</span><span class="m">23</span><span class="w"> </span>-o<span class="w"> </span><span class="s2">&quot;&amp;:matroska=False&quot;</span><span class="w"> </span>-o<span class="w"> </span><span class="s2">&quot;&amp;:mp4=False&quot;</span><span class="w"> </span>-o<span class="w"> </span><span class="s2">&quot;&amp;:mpegts=False&quot;</span>
+<a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a>conan<span class="w"> </span>create<span class="w"> </span>packaging/conan<span class="w"> </span>--version<span class="w"> </span>&lt;version&gt;<span class="w"> </span>-s<span class="w"> </span>compiler.cppstd<span class="o">=</span><span class="m">23</span><span class="w"> </span>-o<span class="w"> </span><span class="s2">&quot;&amp;:capi=True&quot;</span>
+<a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a>conan<span class="w"> </span>create<span class="w"> </span>packaging/conan<span class="w"> </span>--version<span class="w"> </span>&lt;version&gt;<span class="w"> </span>-s<span class="w"> </span>compiler.cppstd<span class="o">=</span><span class="m">23</span><span class="w"> </span>-o<span class="w"> </span><span class="s2">&quot;&amp;:ac4=True&quot;</span><span class="w"> </span>-o<span class="w"> </span><span class="s2">&quot;&amp;:truehd=True&quot;</span><span class="w"> </span>-o<span class="w"> </span><span class="s2">&quot;&amp;:iab=True&quot;</span><span class="w"> </span>-o<span class="w"> </span><span class="s2">&quot;&amp;:iamf=True&quot;</span>
 </code></pre></div>
 <p><code>-s compiler.cppstd=23</code> is necessary, because the default profile usually has an older C++ version. Each command also builds and runs <code>test_package/</code>, which uses the library as a real program does. To test an option that is newer than the last tag, set a <code>url</code> in <code>conandata.yml</code> to an archive of your checkout. Do not commit this change.</p>
 <h2 id="what-gets-published">What gets published<a class="headerlink" href="#what-gets-published" title="Permanent link">&para;</a></h2>
@@ -6173,6 +6327,20 @@
 <td>None</td>
 </tr>
 <tr>
+<td>Crucible, macOS</td>
+<td>arm64 and x86_64 (universal)</td>
+<td><code>package-macos-universal</code></td>
+<td><code>iclforge-crucible-*-Darwin.zip</code></td>
+<td>None</td>
+</tr>
+<tr>
+<td>Hearth, macOS</td>
+<td>arm64 and x86_64 (universal)</td>
+<td><code>package-macos-universal</code></td>
+<td><code>iclforge-hearth-*-Darwin.zip</code></td>
+<td>None</td>
+</tr>
+<tr>
 <td>Crucible, Linux</td>
 <td>x86_64</td>
 <td>linux-llvm</td>
@@ -6191,7 +6359,9 @@
 <p>A release also has the packages of Hearth (<a href="../hearth/">Hearth</a>), a <code>forge-gui</code> AppImage for Linux x86_64 (<a href="../platforms/linux/#appimage">Linux</a>), the conformance vectors and the sink firmware.</p>
 <p><strong>The user packages</strong> contain <code>forge</code> and <code>forge-gui</code>. <strong>The library packages</strong> are for a program that uses <code>find_package(iclforge)</code> (<a href="../library/">the library page</a>). They contain the headers, the static and shared libraries and the CMake configuration. They do not contain <code>iclforge::audio</code>.</p>
 <p><strong>Windows arm64.</strong> The packages have no <code>forge-gui</code>, because the preset <code>windows-msvc-arm64</code> does not build it. The leg is experimental, so its failure does not fail the job. The step "Verify every documented package was built" of <code>release.yml</code> finds the missing packages and stops the release.</p>
-<p><strong>macOS.</strong> <code>package-macos-universal</code> installs the two builds, joins their files with <code>lipo -create</code>, and makes the <code>.dmg</code> with <code>hdiutil</code>. It also tries to make the library archive, but the release continues if that fails.</p>
+<p><strong>macOS.</strong> <code>package-macos-universal</code> gets the installed files of the two builds, and <code>tools/ci/merge_macos_trees.py</code> joins them with <code>lipo -create</code>. The job signs each application again, without a certificate. It makes the <code>.dmg</code> with <code>forge</code> and <code>forge-gui</code>, and a zip for each of Hearth and Crucible.</p>
+<p>Then the job opens the packages and starts <code>forge</code>, <code>forge-gui</code> and Hearth. If one of these steps fails, the release stops. The job also tries to make the library archive, but the release continues if that fails.</p>
+<p>The two builds send their files as a tar file. GitHub artifacts do not keep the execute permission or the symbolic links, and an application without them does not start. The <code>.dmg</code> of <code>v0.11.0-beta.1</code> has this fault.</p>
 <p><strong>Linux packages.</strong> Each Linux library has three packages, like other C libraries:</p>
 <table>
 <thead>
@@ -6278,12 +6448,12 @@
 <h2 id="provisioning-the-gpg-signing-key-optional-one-time">Provisioning the GPG signing key (optional, one-time)<a class="headerlink" href="#provisioning-the-gpg-signing-key-optional-one-time" title="Permanent link">&para;</a></h2>
 <p>This repository has the secrets <code>REPO_GPG_PRIVATE_KEY</code> and <code>REPO_GPG_PASSPHRASE</code>. Without the first one, the release has no GPG signatures, but it still has <code>SHA512SUMS</code>.</p>
 <p><strong>Never paste a private key into a chat with an agent, and never ask an agent to make one.</strong> Do these steps on your own computer:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="c1"># 1. Generate a signing-only key (no passphrase keeps CI simplest - see the</span>
-<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="c1">#    tradeoff note below before deciding that&#39;s right for you).</span>
-<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>gpg<span class="w"> </span>--batch<span class="w"> </span>--quick-generate-key<span class="w"> </span><span class="s2">&quot;iclforge &lt;you@example.com&gt;&quot;</span><span class="w"> </span>rsa4096<span class="w"> </span>sign<span class="w"> </span>never
-<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a>
-<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a><span class="c1"># 2. Export the private key.</span>
-<a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a>gpg<span class="w"> </span>--armor<span class="w"> </span>--export-secret-keys<span class="w"> </span><span class="s2">&quot;iclforge&quot;</span><span class="w"> </span>&gt;<span class="w"> </span>iclforge-signing-key-private.asc
+<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="c1"># 1. Generate a signing-only key (no passphrase keeps CI simplest - see the</span>
+<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="c1">#    tradeoff note below before deciding that&#39;s right for you).</span>
+<a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>gpg<span class="w"> </span>--batch<span class="w"> </span>--quick-generate-key<span class="w"> </span><span class="s2">&quot;iclforge &lt;you@example.com&gt;&quot;</span><span class="w"> </span>rsa4096<span class="w"> </span>sign<span class="w"> </span>never
+<a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a>
+<a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a><span class="c1"># 2. Export the private key.</span>
+<a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a>gpg<span class="w"> </span>--armor<span class="w"> </span>--export-secret-keys<span class="w"> </span><span class="s2">&quot;iclforge&quot;</span><span class="w"> </span>&gt;<span class="w"> </span>iclforge-signing-key-private.asc
 </code></pre></div>
 <ol>
 <li>On GitHub, open Settings &gt; Secrets and variables &gt; Actions. Add <code>REPO_GPG_PRIVATE_KEY</code> with the full content of <code>iclforge-signing-key-private.asc</code>.</li>
@@ -6294,32 +6464,32 @@
 <h2 id="provisioning-the-android-release-keystore-optional-one-time">Provisioning the Android release keystore (optional, one-time)<a class="headerlink" href="#provisioning-the-android-release-keystore-optional-one-time" title="Permanent link">&para;</a></h2>
 <p>The <code>build-android</code> job uses the four secrets below. Without them, it signs the APK with the debug keystore.</p>
 <p><strong>Never paste a private key into a chat with an agent, and never ask an agent to make one.</strong> Do these steps on your own computer:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="c1"># 1. Generate a release keystore. Requires a JDK (keytool ships with any</span>
-<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="c1">#    JDK - `java -version` to check; CI uses Temurin 17, matching that isn&#39;t</span>
-<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="c1">#    required but keeps things consistent). Leave -storepass/-keypass off so</span>
-<a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a><span class="c1">#    it prompts interactively - keeps the passwords out of shell history and</span>
-<a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a><span class="c1">#    the process list. The -dname prompts (name/org/etc) only populate the</span>
-<a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a><span class="c1">#    certificate&#39;s subject line, not security-relevant - answer them however</span>
-<a id="__codelineno-9-7" name="__codelineno-9-7" href="#__codelineno-9-7"></a><span class="c1">#    you like. PKCS12 (the modern default) uses one password for both the</span>
-<a id="__codelineno-9-8" name="__codelineno-9-8" href="#__codelineno-9-8"></a><span class="c1">#    keystore and the key - there is no separate key password to set.</span>
-<a id="__codelineno-9-9" name="__codelineno-9-9" href="#__codelineno-9-9"></a>keytool<span class="w"> </span>-genkeypair<span class="w"> </span>-v<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-9-10" name="__codelineno-9-10" href="#__codelineno-9-10"></a><span class="w">  </span>-keystore<span class="w"> </span>iclforge-shield-release.keystore<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-9-11" name="__codelineno-9-11" href="#__codelineno-9-11"></a><span class="w">  </span>-storetype<span class="w"> </span>PKCS12<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-9-12" name="__codelineno-9-12" href="#__codelineno-9-12"></a><span class="w">  </span>-alias<span class="w"> </span>iclforge-shield<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-9-13" name="__codelineno-9-13" href="#__codelineno-9-13"></a><span class="w">  </span>-keyalg<span class="w"> </span>RSA<span class="w"> </span>-keysize<span class="w"> </span><span class="m">4096</span><span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-9-14" name="__codelineno-9-14" href="#__codelineno-9-14"></a><span class="w">  </span>-validity<span class="w"> </span><span class="m">10000</span>
-<a id="__codelineno-9-15" name="__codelineno-9-15" href="#__codelineno-9-15"></a>
-<a id="__codelineno-9-16" name="__codelineno-9-16" href="#__codelineno-9-16"></a><span class="c1"># 2. Back up the keystore file itself right now, before doing anything else -</span>
-<a id="__codelineno-9-17" name="__codelineno-9-17" href="#__codelineno-9-17"></a><span class="c1">#    e.g. into a password manager&#39;s secure file storage, or an encrypted</span>
-<a id="__codelineno-9-18" name="__codelineno-9-18" href="#__codelineno-9-18"></a><span class="c1">#    offline drive. Unlike a GPG key, there is no separate keyring backing</span>
-<a id="__codelineno-9-19" name="__codelineno-9-19" href="#__codelineno-9-19"></a><span class="c1">#    this file up - it IS the private key, with no other copy anywhere.</span>
-<a id="__codelineno-9-20" name="__codelineno-9-20" href="#__codelineno-9-20"></a><span class="c1">#    Losing it means never being able to sign an update to this app under</span>
-<a id="__codelineno-9-21" name="__codelineno-9-21" href="#__codelineno-9-21"></a><span class="c1">#    the same identity again.</span>
-<a id="__codelineno-9-22" name="__codelineno-9-22" href="#__codelineno-9-22"></a>
-<a id="__codelineno-9-23" name="__codelineno-9-23" href="#__codelineno-9-23"></a><span class="c1"># 3. Base64-encode it into one line, ready to paste into a GitHub secret</span>
-<a id="__codelineno-9-24" name="__codelineno-9-24" href="#__codelineno-9-24"></a><span class="c1">#    (GitHub Actions secrets are text; this is the standard way to carry a</span>
-<a id="__codelineno-9-25" name="__codelineno-9-25" href="#__codelineno-9-25"></a><span class="c1">#    binary keystore through one).</span>
-<a id="__codelineno-9-26" name="__codelineno-9-26" href="#__codelineno-9-26"></a>base64<span class="w"> </span>-w0<span class="w"> </span>iclforge-shield-release.keystore<span class="w"> </span>&gt;<span class="w"> </span>iclforge-shield-release.keystore.b64
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="c1"># 1. Generate a release keystore. Requires a JDK (keytool ships with any</span>
+<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="c1">#    JDK - `java -version` to check; CI uses Temurin 17, matching that isn&#39;t</span>
+<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a><span class="c1">#    required but keeps things consistent). Leave -storepass/-keypass off so</span>
+<a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a><span class="c1">#    it prompts interactively - keeps the passwords out of shell history and</span>
+<a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a><span class="c1">#    the process list. The -dname prompts (name/org/etc) only populate the</span>
+<a id="__codelineno-11-6" name="__codelineno-11-6" href="#__codelineno-11-6"></a><span class="c1">#    certificate&#39;s subject line, not security-relevant - answer them however</span>
+<a id="__codelineno-11-7" name="__codelineno-11-7" href="#__codelineno-11-7"></a><span class="c1">#    you like. PKCS12 (the modern default) uses one password for both the</span>
+<a id="__codelineno-11-8" name="__codelineno-11-8" href="#__codelineno-11-8"></a><span class="c1">#    keystore and the key - there is no separate key password to set.</span>
+<a id="__codelineno-11-9" name="__codelineno-11-9" href="#__codelineno-11-9"></a>keytool<span class="w"> </span>-genkeypair<span class="w"> </span>-v<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-11-10" name="__codelineno-11-10" href="#__codelineno-11-10"></a><span class="w">  </span>-keystore<span class="w"> </span>iclforge-shield-release.keystore<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-11-11" name="__codelineno-11-11" href="#__codelineno-11-11"></a><span class="w">  </span>-storetype<span class="w"> </span>PKCS12<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-11-12" name="__codelineno-11-12" href="#__codelineno-11-12"></a><span class="w">  </span>-alias<span class="w"> </span>iclforge-shield<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-11-13" name="__codelineno-11-13" href="#__codelineno-11-13"></a><span class="w">  </span>-keyalg<span class="w"> </span>RSA<span class="w"> </span>-keysize<span class="w"> </span><span class="m">4096</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-11-14" name="__codelineno-11-14" href="#__codelineno-11-14"></a><span class="w">  </span>-validity<span class="w"> </span><span class="m">10000</span>
+<a id="__codelineno-11-15" name="__codelineno-11-15" href="#__codelineno-11-15"></a>
+<a id="__codelineno-11-16" name="__codelineno-11-16" href="#__codelineno-11-16"></a><span class="c1"># 2. Back up the keystore file itself right now, before doing anything else -</span>
+<a id="__codelineno-11-17" name="__codelineno-11-17" href="#__codelineno-11-17"></a><span class="c1">#    e.g. into a password manager&#39;s secure file storage, or an encrypted</span>
+<a id="__codelineno-11-18" name="__codelineno-11-18" href="#__codelineno-11-18"></a><span class="c1">#    offline drive. Unlike a GPG key, there is no separate keyring backing</span>
+<a id="__codelineno-11-19" name="__codelineno-11-19" href="#__codelineno-11-19"></a><span class="c1">#    this file up - it IS the private key, with no other copy anywhere.</span>
+<a id="__codelineno-11-20" name="__codelineno-11-20" href="#__codelineno-11-20"></a><span class="c1">#    Losing it means never being able to sign an update to this app under</span>
+<a id="__codelineno-11-21" name="__codelineno-11-21" href="#__codelineno-11-21"></a><span class="c1">#    the same identity again.</span>
+<a id="__codelineno-11-22" name="__codelineno-11-22" href="#__codelineno-11-22"></a>
+<a id="__codelineno-11-23" name="__codelineno-11-23" href="#__codelineno-11-23"></a><span class="c1"># 3. Base64-encode it into one line, ready to paste into a GitHub secret</span>
+<a id="__codelineno-11-24" name="__codelineno-11-24" href="#__codelineno-11-24"></a><span class="c1">#    (GitHub Actions secrets are text; this is the standard way to carry a</span>
+<a id="__codelineno-11-25" name="__codelineno-11-25" href="#__codelineno-11-25"></a><span class="c1">#    binary keystore through one).</span>
+<a id="__codelineno-11-26" name="__codelineno-11-26" href="#__codelineno-11-26"></a>base64<span class="w"> </span>-w0<span class="w"> </span>iclforge-shield-release.keystore<span class="w"> </span>&gt;<span class="w"> </span>iclforge-shield-release.keystore.b64
 </code></pre></div>
 <ol>
 <li>On GitHub, open Settings &gt; Secrets and variables &gt; Actions, and add the secrets in the table.</li>
@@ -6355,11 +6525,11 @@
 <h2 id="provisioning-the-android-object-signing-key-optional-one-time">Provisioning the Android object-signing key (optional, one-time)<a class="headerlink" href="#provisioning-the-android-object-signing-key-optional-one-time" title="Permanent link">&para;</a></h2>
 <p>This key signs the objects of Atmos, so that a decoder with a check accepts them (<a href="../concepts/object-signing/">Object signing</a>). It is not the keystore of the APK. Without the secret <code>ATMOS_SIGNING_KEY</code>, the app has no key and plays the unsigned 5.1 bed.</p>
 <p><strong>Supply your own key, and never paste it into a chat with an agent.</strong> Do these steps on your own computer:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="c1"># Base64-encode your 32-byte key file into one line, ready to paste into a</span>
-<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="c1"># GitHub secret. CI writes this base64 verbatim into the app&#39;s bundled</span>
-<a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="c1"># signing.key asset; the app base64-decodes it at startup (the same</span>
-<a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="c1"># decode_signing_key() the desktop CLI uses, which also accepts a raw key).</span>
-<a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a>base64<span class="w"> </span>-w0<span class="w"> </span>atmos.key<span class="w"> </span>&gt;<span class="w"> </span>atmos.key.b64
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="c1"># Base64-encode your 32-byte key file into one line, ready to paste into a</span>
+<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a><span class="c1"># GitHub secret. CI writes this base64 verbatim into the app&#39;s bundled</span>
+<a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a><span class="c1"># signing.key asset; the app base64-decodes it at startup (the same</span>
+<a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a><span class="c1"># decode_signing_key() the desktop CLI uses, which also accepts a raw key).</span>
+<a id="__codelineno-12-5" name="__codelineno-12-5" href="#__codelineno-12-5"></a>base64<span class="w"> </span>-w0<span class="w"> </span>atmos.key<span class="w"> </span>&gt;<span class="w"> </span>atmos.key.b64
 </code></pre></div>
 <ol>
 <li>On GitHub, open Settings &gt; Secrets and variables &gt; Actions. Add <code>ATMOS_SIGNING_KEY</code> with the full content of <code>atmos.key.b64</code>.</li>
@@ -6372,18 +6542,18 @@
 <p>If an APK with the key left your computer, make a new key and change the secret.</p>
 </div>
 <h2 id="verifying-a-download">Verifying a download<a class="headerlink" href="#verifying-a-download" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="c1"># Provenance (keyless, ties the bytes to this exact repo/workflow/commit), for a release made</span>
-<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="c1"># after the rename</span>
-<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a>gh<span class="w"> </span>attestation<span class="w"> </span>verify<span class="w"> </span>iclforge-&lt;version&gt;-win64.zip<span class="w"> </span>--repo<span class="w"> </span>iainchesworthlabs/iclforge
-<a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a><span class="c1"># The releases up to v0.10.0-beta.1 were attested while the repository was named ac3forge, so</span>
-<a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a><span class="c1"># they are verified by owner</span>
-<a id="__codelineno-11-6" name="__codelineno-11-6" href="#__codelineno-11-6"></a>gh<span class="w"> </span>attestation<span class="w"> </span>verify<span class="w"> </span>ac3forge-0.2.0-win64.zip<span class="w"> </span>--owner<span class="w"> </span>iainchesworthlabs
-<a id="__codelineno-11-7" name="__codelineno-11-7" href="#__codelineno-11-7"></a>
-<a id="__codelineno-11-8" name="__codelineno-11-8" href="#__codelineno-11-8"></a><span class="c1"># GPG (ties the bytes to the maintainer&#39;s key). The public key is the release&#39;s</span>
-<a id="__codelineno-11-9" name="__codelineno-11-9" href="#__codelineno-11-9"></a><span class="c1"># iclforge-signing-key.asc, or ac3forge-signing-key.asc up to v0.10.0-beta.1</span>
-<a id="__codelineno-11-10" name="__codelineno-11-10" href="#__codelineno-11-10"></a>gpg<span class="w"> </span>--import<span class="w"> </span>iclforge-signing-key.asc
-<a id="__codelineno-11-11" name="__codelineno-11-11" href="#__codelineno-11-11"></a>gpg<span class="w"> </span>--verify<span class="w"> </span>SHA512SUMS.asc<span class="w"> </span>SHA512SUMS<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>sha512sum<span class="w"> </span>-c<span class="w"> </span>SHA512SUMS
-<a id="__codelineno-11-12" name="__codelineno-11-12" href="#__codelineno-11-12"></a>gpg<span class="w"> </span>--verify<span class="w"> </span>iclforge-&lt;version&gt;-win64.zip.asc<span class="w"> </span>iclforge-&lt;version&gt;-win64.zip
+<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="c1"># Provenance (keyless, ties the bytes to this exact repo/workflow/commit), for a release made</span>
+<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a><span class="c1"># after the rename</span>
+<a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a>gh<span class="w"> </span>attestation<span class="w"> </span>verify<span class="w"> </span>iclforge-&lt;version&gt;-win64.zip<span class="w"> </span>--repo<span class="w"> </span>iainchesworthlabs/iclforge
+<a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a><span class="c1"># The releases up to v0.10.0-beta.1 were attested while the repository was named ac3forge, so</span>
+<a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a><span class="c1"># they are verified by owner</span>
+<a id="__codelineno-13-6" name="__codelineno-13-6" href="#__codelineno-13-6"></a>gh<span class="w"> </span>attestation<span class="w"> </span>verify<span class="w"> </span>ac3forge-0.2.0-win64.zip<span class="w"> </span>--owner<span class="w"> </span>iainchesworthlabs
+<a id="__codelineno-13-7" name="__codelineno-13-7" href="#__codelineno-13-7"></a>
+<a id="__codelineno-13-8" name="__codelineno-13-8" href="#__codelineno-13-8"></a><span class="c1"># GPG (ties the bytes to the maintainer&#39;s key). The public key is the release&#39;s</span>
+<a id="__codelineno-13-9" name="__codelineno-13-9" href="#__codelineno-13-9"></a><span class="c1"># iclforge-signing-key.asc, or ac3forge-signing-key.asc up to v0.10.0-beta.1</span>
+<a id="__codelineno-13-10" name="__codelineno-13-10" href="#__codelineno-13-10"></a>gpg<span class="w"> </span>--import<span class="w"> </span>iclforge-signing-key.asc
+<a id="__codelineno-13-11" name="__codelineno-13-11" href="#__codelineno-13-11"></a>gpg<span class="w"> </span>--verify<span class="w"> </span>SHA512SUMS.asc<span class="w"> </span>SHA512SUMS<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>sha512sum<span class="w"> </span>-c<span class="w"> </span>SHA512SUMS
+<a id="__codelineno-13-12" name="__codelineno-13-12" href="#__codelineno-13-12"></a>gpg<span class="w"> </span>--verify<span class="w"> </span>iclforge-&lt;version&gt;-win64.zip.asc<span class="w"> </span>iclforge-&lt;version&gt;-win64.zip
 </code></pre></div>
 <h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
 <table>

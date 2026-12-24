@@ -1133,6 +1133,8 @@
       
         
       
+        
+      
     
     
     
@@ -1636,6 +1638,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="TrueHD in the containers">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#blu-ray-files" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Blu-ray files
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1991,6 +2010,34 @@
     
   
     Object signing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
   
 
     
@@ -4544,6 +4591,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4660,6 +4711,62 @@
     
   
     Encode demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../wasm-ac4-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AC-4 demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../wasm-truehd-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TrueHD demo
   
 
     
@@ -5090,6 +5197,8 @@
       
         
       
+        
+      
     
     
     
@@ -5262,6 +5371,34 @@
     
   
     Releasing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../versions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Versions of this documentation
   
 
     
@@ -5613,6 +5750,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="TrueHD in the containers">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#blu-ray-files" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Blu-ray files
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -5776,6 +5930,7 @@
 <p>The Segment has an unknown size, and there is no Duration. This is the usual form of a Matroska stream, and players accept it. The writer keeps a maximum of one cluster in memory. The live session of Forge GUI uses it to record.</p>
 <h3 id="demuxing-iclforgecontainersmatroskademux-iclforgecontainersmatroskareader">Demuxing: <code>iclforge::containers::matroska::demux</code>, <code>iclforge::containers::matroska::Reader</code><a class="headerlink" href="#demuxing-iclforgecontainersmatroskademux-iclforgecontainersmatroskareader" title="Permanent link">&para;</a></h3>
 <p><code>iclforge/containers/matroska/reader.hpp</code> finds a track and gives each frame as bytes. By default, it selects the first audio track with the <code>CodecID</code> <code>A_EAC3</code>, <code>A_AC3</code> or <code>A_TRUEHD</code>. <code>ReadOptions::track_number</code> selects a different track, with any <code>CodecID</code>.</p>
+<p><code>iclforge/containers/matroska/text.hpp</code> reads the text tracks (<code>S_TEXT/…</code> and <code>D_WEBVTT/…</code>) in the same way as the MP4 function: <code>read_text_tracks</code> goes over the audio and the video, and reads the text only. It does not read a track with compressed or encrypted blocks.</p>
 <p><code>demux</code> reads a full file from memory. The frames that it returns point into your buffer:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">out</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge</span><span class="o">::</span><span class="n">containers</span><span class="o">::</span><span class="n">matroska</span><span class="o">::</span><span class="n">demux</span><span class="p">(</span><span class="n">file_bytes</span><span class="p">);</span>
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">out</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
@@ -5877,6 +6032,7 @@
 </table>
 <p><strong>The position of <code>moov</code>.</strong> A <code>Reader</code> cannot go back in a stream. Some muxers write <code>moov</code> at the end. <code>mux()</code>, <code>fragment()</code> and files for the web have it at the start.</p>
 <p><strong><code>demux_seekable(read_at, size, on_track, on_sample)</code></strong> reads the table first, and does not read the audio for this. Then it reads each sample at its position. It calls <code>on_track</code> one time before the first sample. There, you get the codec, for example to add the sync frames of AC-4. If a sample is after the end of the file, the function stops there. <code>forge demux</code> uses it for a file, and <code>Reader</code> for a pipe.</p>
+<p><strong>Text tracks.</strong> <code>iclforge::containers::mp4::read_text_tracks</code> (<code>iclforge/containers/mp4/text.hpp</code>) reads the <code>tx3g</code>, <code>wvtt</code> and <code>text</code> tracks of a file, with the time of each sample. It gets the bytes through a function that reads at a position, and reads only <code>moov</code> and the text. The edit list changes the times. It does not read the samples of a fragmented file.</p>
 <p><strong>A protected track.</strong> A track with an <code>enca</code> sample entry has Common Encryption (ISO/IEC 23001-7). The reader reads its <code>sinf</code> box, but never selects the track, and does not decrypt it or read a key.</p>
 <ul>
 <li>If there is no other track, the error is <code>DemuxError::kProtectedTrack</code>. <code>describe_refusal(refused)</code> gives the track, its scheme, the original format and the default KID. <code>Reader::refused_tracks()</code> or <code>list_refused_tracks()</code> gives the list.</li>
@@ -5973,7 +6129,7 @@
 <p>In two cases, the ATSC tables have no value for a substream, and the module writes no field. These are the service types "complete main" and "emergency" (Table G.5), and the 1+1 mode (Table G.6).</p>
 <h3 id="demuxing-iclforgecontainersmpegtsdemux-iclforgecontainersmpegtsreader">Demuxing: <code>iclforge::containers::mpegts::demux</code>, <code>iclforge::containers::mpegts::Reader</code><a class="headerlink" href="#demuxing-iclforgecontainersmpegtsdemux-iclforgecontainersmpegtsreader" title="Permanent link">&para;</a></h3>
 <p><code>iclforge/containers/mpegts/reader.hpp</code> finds the packets, the PAT, the PMT and the audio stream, and gives the contents of the PES packets.</p>
-<p>If there is more than one programme, the reader uses the first one whose PMT has audio that it can read. <code>ReadOptions::program_number</code> selects a different one. The reader ignores a PAT or a PMT that is not current yet, and the second copy of a repeated packet.</p>
+<p>If there is more than one programme, the reader uses the first one whose PMT has audio that it can read. <code>ReadOptions::program_number</code> selects a different one. The reader ignores a PAT or a PMT that is not current yet, and the second copy of a repeated packet. <code>Reader::others()</code> lists the audio streams of the programme that it does not read, and <code>ReadOptions::elementary_pid</code> selects one of them.</p>
 <p><strong>The result is not one access unit at a time.</strong> A PES packet can have one, more than one, or a part. If you put the contents together in sequence, you get the elementary stream:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">out</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge</span><span class="o">::</span><span class="n">containers</span><span class="o">::</span><span class="n">mpegts</span><span class="o">::</span><span class="n">demux</span><span class="p">(</span><span class="n">file_bytes</span><span class="p">);</span>
 <a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">out</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
@@ -5992,9 +6148,11 @@
 <ul>
 <li><code>kAtscStreamType</code></li>
 <li><code>kDvbDescriptor</code></li>
-<li><code>kRegistrationDescriptor</code>, with <code>'AC-3'</code> or <code>'EAC3'</code></li>
+<li><code>kRegistrationDescriptor</code>, with <code>'AC-3'</code>, <code>'EAC3'</code> or <code>'AC-4'</code></li>
+<li><code>kHdmvStreamType</code>, the Blu-ray <code>stream_type</code> for TrueHD (0x83) or E-AC-3 (0x84, or 0xA1 for secondary audio)</li>
 <li><code>kDvbExtensionDescriptor</code>, for AC-4. <code>ReadStream::ac4</code> is then true. Use <code>iclforge::ac4::scan</code> or <code>iclforge::ac4::SyncFrameSplitter</code> for the bytes.</li>
 </ul>
+<p><strong>A programme that changes.</strong> A broadcast can send a new PMT that moves the audio to a different PID. The reader continues with the new PID if the codec is the same. If the codec is different, the payloads stop there and <code>ReadStream::codec_changed</code> is true. If the new PMT has only streams in other languages, the payloads also stop, and <code>ReadStream::language_changed</code> is true.</p>
 <p><strong>The packets</strong> can have 188 bytes, 192 (M2TS, with a time in the first 4 bytes) or 204 (with Reed-Solomon parity). The reader looks for the sync byte <code>0x47</code> at a constant interval in some packets in sequence. Thus it can start in the middle of a packet.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="n">iclforge</span><span class="o">::</span><span class="n">containers</span><span class="o">::</span><span class="n">mpegts</span><span class="o">::</span><span class="n">Reader</span><span class="w"> </span><span class="n">reader</span><span class="p">{};</span>
 <a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">on_payload</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="o">&amp;</span><span class="p">](</span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">byte</span><span class="o">&gt;</span><span class="w"> </span><span class="n">payload</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
@@ -6147,7 +6305,7 @@
 <tr>
 <td>MPEG-TS</td>
 <td><code>mpegts::mux</code> and <code>mpegts::Writer</code> with <code>AudioCodec::kTruehd</code> and <code>BroadcastProfile::kBluray</code></td>
-<td><code>stream_type</code> 0x83 with an <code>HDMV</code> registration descriptor. The reader accepts 0x83 without it, and packets of 188 and 192 bytes. There is no writer for M2TS.</td>
+<td><code>stream_type</code> 0x83 with an <code>HDMV</code> registration descriptor. The reader accepts 0x83 without it, and packets of 188 and 192 bytes. For an <code>.m2ts</code> file, see <a href="#blu-ray-files">Blu-ray files</a>.</td>
 </tr>
 <tr>
 <td>MAT</td>
@@ -6156,6 +6314,26 @@
 </tr>
 </tbody>
 </table>
+<h3 id="blu-ray-files">Blu-ray files<a class="headerlink" href="#blu-ray-files" title="Permanent link">&para;</a></h3>
+<p><code>mpegts::m2ts_options()</code> gives the options for an <code>.m2ts</code> file. Use them with <code>mpegts::mux</code> or <code>mpegts::Writer</code> for AC-3, E-AC-3 or TrueHD:</p>
+<ul>
+<li>Each packet has 192 bytes. The first 4 bytes contain the time when the packet arrives.</li>
+<li><code>Writer::finalize</code> adds empty packets, because the length of the file must be a multiple of 6,144 bytes. Write these bytes to the file.</li>
+</ul>
+<p>On a disc, a TrueHD track also has AC-3 frames (a "core") between its access units. A player without a TrueHD decoder plays these. <code>mpegts::mux_with_core</code> or <code>Writer::push_core</code> adds them:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="k">auto</span><span class="w"> </span><span class="n">writer</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge</span><span class="o">::</span><span class="n">containers</span><span class="o">::</span><span class="n">mpegts</span><span class="o">::</span><span class="n">Writer</span><span class="o">::</span><span class="n">create</span><span class="p">(</span>
+<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="w">    </span><span class="n">track</span><span class="p">,</span><span class="w"> </span><span class="n">iclforge</span><span class="o">::</span><span class="n">containers</span><span class="o">::</span><span class="n">mpegts</span><span class="o">::</span><span class="n">m2ts_options</span><span class="p">());</span>
+<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="o">&amp;</span><span class="w"> </span><span class="n">frame</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">ac3_frames</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">writer</span><span class="o">-&gt;</span><span class="n">push_core</span><span class="p">(</span><span class="n">frame</span><span class="p">))</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="cm">/* ... */</span><span class="w"> </span><span class="p">}</span>
+<a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a><span class="p">}</span>
+<a id="__codelineno-11-6" name="__codelineno-11-6" href="#__codelineno-11-6"></a><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="o">&amp;</span><span class="w"> </span><span class="n">unit</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">access_units</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-11-7" name="__codelineno-11-7" href="#__codelineno-11-7"></a><span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">packets</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">writer</span><span class="o">-&gt;</span><span class="n">push</span><span class="p">(</span><span class="n">unit</span><span class="p">);</span><span class="w">  </span><span class="c1">// writes each core frame at its time</span>
+<a id="__codelineno-11-8" name="__codelineno-11-8" href="#__codelineno-11-8"></a><span class="w">    </span><span class="cm">/* ... */</span>
+<a id="__codelineno-11-9" name="__codelineno-11-9" href="#__codelineno-11-9"></a><span class="p">}</span>
+<a id="__codelineno-11-10" name="__codelineno-11-10" href="#__codelineno-11-10"></a><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">tail</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">writer</span><span class="o">-&gt;</span><span class="n">finalize</span><span class="p">();</span>
+</code></pre></div>
+<p>The core is AC-3 at 48 kHz, and the TrueHD is at 48, 96 or 192 kHz. The writer does not look into the frames.</p>
+<p>FFmpeg reads these files and gives back the TrueHD and the core, bit for bit. No disc player read them. The library does not write the playlist and clip information files of a disc.</p>
 <p><strong>Tests.</strong> <code>tools/checks/verify_truehd_containers.py</code> uses FFmpeg on the streams of the repository. It omits the tests in which FFmpeg reads our MAT, because the <code>spdif</code> demuxer of FFmpeg cannot read its own MAT. The <code>[truehd]</code> tests in <code>iclforge-containers-tests</code> compare the MAT bytes with those of FFmpeg by SHA-256.</p>
 <h2 id="muxer-errors">Muxer errors<a class="headerlink" href="#muxer-errors" title="Permanent link">&para;</a></h2>
 <p>Each function above returns a <code>std::expected</code>. Each module has its own <code>MuxError</code>, with a <code>describe()</code> function:</p>
@@ -6353,8 +6531,8 @@
 </tr>
 <tr>
 <td>Linux with PipeWire</td>
-<td>A stream that is linked to one application</td>
-<td>Only this process</td>
+<td>A stream that is linked to all the streams of one application</td>
+<td>Only this process, with 1, 2, 4, 6 or 8 channels</td>
 </tr>
 <tr>
 <td>macOS 14.2 or later</td>
@@ -6365,6 +6543,7 @@
 </table>
 <ul>
 <li><strong>The format.</strong> You select it, because there is no device that has one. The default is 48 kHz float stereo. On Windows, you can also use eight channels.</li>
+<li><strong>PipeWire</strong> makes the links by the name of the channel. A stream that the process opens later also goes into the capture. If the process has no stream, the capture gives silence.</li>
 <li><strong>The end of the playback.</strong> On Windows, use the list of audio sessions to know when a process stops, and not the samples.</li>
 <li><strong>macOS</strong> has this off since 2026-09-06. On the one computer that ran it, <code>AudioDeviceCreateIOProcID</code> did not return. <code>ICLFORGE_MACOS_PROCESS_TAP</code> turns it on (<a href="../../platforms/macos/">macOS</a>).</li>
 <li><strong>Errors.</strong> <code>kProcessLoopbackUnavailable</code> means that the platform or its version does not have it. <code>kProcessNotFound</code> means that there is no such process. <code>process_loopback_available()</code> and <code>audio_backend().process_loopback</code> tell you before you start.</li>
@@ -6374,18 +6553,19 @@
 <li><strong>Windows</strong> uses <code>IMMNotificationClient</code>, with one event for each change. Only Windows has <code>kStateChanged</code>.</li>
 <li><strong>PipeWire</strong> uses its registry and the keys <code>default.audio.sink</code> and <code>default.audio.source</code>.</li>
 <li><strong>macOS</strong> uses property listeners, and compares the list of devices.</li>
-<li><strong>ALSA, posix and Android</strong> do not have it, and <code>start()</code> returns <code>kNoBackend</code>.</li>
+<li><strong>ALSA</strong> looks at <code>/dev/snd</code>, where the kernel makes and removes the files of a card, and then makes a list of the cards. A display that you connect to an HDMI output is not an event, because the card does not change. <code>RenderDeviceWatch</code> also makes a list of the devices at regular intervals, and finds the display.</li>
+<li><strong>posix and Android</strong> do not have it, and <code>start()</code> returns <code>kNoBackend</code>.</li>
 </ul>
 <p>Your function runs on a thread of the platform. Do only a small quantity of work there, and never stop the watcher from it. After <code>stop()</code> returns, there are no more calls.</p>
 <h2 id="metering-iclforgeac3analysis">Metering: <code>iclforge::ac3::analysis</code><a class="headerlink" href="#metering-iclforgeac3analysis" title="Permanent link">&para;</a></h2>
 <p><code>iclforge/ac3/analysis/levels.hpp</code> measures the peak and the RMS, and calculates the energy vector of Gerzon on the ring of BS.775. <code>forge</code> and Forge GUI use the same code, and thus show the same values. One <code>LevelMeter</code> gives the moving display (<code>levels()</code>) and the exact result at the end (<code>summary()</code>).</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">analysis</span><span class="o">::</span><span class="n">LevelMeter</span><span class="w"> </span><span class="n">meter</span><span class="p">{</span><span class="n">acmod</span><span class="p">,</span><span class="w"> </span><span class="n">lfe</span><span class="p">,</span><span class="w"> </span><span class="mi">48000</span><span class="p">};</span>
-<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="n">meter</span><span class="p">.</span><span class="n">process</span><span class="p">(</span><span class="n">decoded_views</span><span class="p">);</span><span class="w">   </span><span class="c1">// once per frame, planar A/52 order</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">analysis</span><span class="o">::</span><span class="n">LevelMeter</span><span class="w"> </span><span class="n">meter</span><span class="p">{</span><span class="n">acmod</span><span class="p">,</span><span class="w"> </span><span class="n">lfe</span><span class="p">,</span><span class="w"> </span><span class="mi">48000</span><span class="p">};</span>
+<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a><span class="n">meter</span><span class="p">.</span><span class="n">process</span><span class="p">(</span><span class="n">decoded_views</span><span class="p">);</span><span class="w">   </span><span class="c1">// once per frame, planar A/52 order</span>
 </code></pre></div>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="o">&amp;</span><span class="w"> </span><span class="n">stats</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">meter</span><span class="p">.</span><span class="n">summary</span><span class="p">()[</span><span class="k">static_cast</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="p">(</span><span class="n">ch</span><span class="p">)];</span><span class="w">  </span><span class="c1">// exact, not ballistic</span>
-<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a><span class="n">fmt</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;peak %.1f dBFS  rms %.1f dBFS</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">stats</span><span class="p">.</span><span class="n">peak_db</span><span class="p">(),</span><span class="w"> </span><span class="n">stats</span><span class="p">.</span><span class="n">rms_db</span><span class="p">());</span>
-<a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a>
-<a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">energy</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">analysis</span><span class="o">::</span><span class="n">energy_vector</span><span class="p">(</span><span class="n">meter</span><span class="p">.</span><span class="n">levels</span><span class="p">(),</span><span class="w"> </span><span class="n">acmod</span><span class="p">);</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="o">&amp;</span><span class="w"> </span><span class="n">stats</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">meter</span><span class="p">.</span><span class="n">summary</span><span class="p">()[</span><span class="k">static_cast</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="p">(</span><span class="n">ch</span><span class="p">)];</span><span class="w">  </span><span class="c1">// exact, not ballistic</span>
+<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a><span class="n">fmt</span><span class="o">::</span><span class="n">printf</span><span class="p">(</span><span class="s">&quot;peak %.1f dBFS  rms %.1f dBFS</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">stats</span><span class="p">.</span><span class="n">peak_db</span><span class="p">(),</span><span class="w"> </span><span class="n">stats</span><span class="p">.</span><span class="n">rms_db</span><span class="p">());</span>
+<a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a>
+<a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">energy</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">iclforge</span><span class="o">::</span><span class="n">ac3</span><span class="o">::</span><span class="n">analysis</span><span class="o">::</span><span class="n">energy_vector</span><span class="p">(</span><span class="n">meter</span><span class="p">.</span><span class="n">levels</span><span class="p">(),</span><span class="w"> </span><span class="n">acmod</span><span class="p">);</span>
 </code></pre></div>
 <p>Full program: <a href="https://github.com/iainchesworthlabs/iclforge/blob/main/examples/level_metering.cpp"><code>examples/level_metering.cpp</code></a>. It decodes a 5.1 stream, and shows the peak and the RMS of each channel and the energy vector.</p>
 <p>This is not the loudness of BS.1770. For that, use <code>iclforge::ac3::meta::LoudnessMeter</code> (<a href="../metadata/">Metadata</a>), which gives the value for <code>dialnorm</code>. <code>energy_vector</code> uses only the full-bandwidth channels, because the LFE has no direction.</p>

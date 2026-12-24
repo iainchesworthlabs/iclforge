@@ -1283,6 +1283,8 @@
       
         
       
+        
+      
     
     
     
@@ -1822,6 +1824,34 @@
     
   
     Object signing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
   
 
     
@@ -4375,6 +4405,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4491,6 +4525,62 @@
     
   
     Encode demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../wasm-ac4-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AC-4 demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../wasm-truehd-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TrueHD demo
   
 
     
@@ -4921,6 +5011,8 @@
       
         
       
+        
+      
     
     
     
@@ -5093,6 +5185,34 @@
     
   
     Releasing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../versions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Versions of this documentation
   
 
     
@@ -5711,7 +5831,7 @@
 </tr>
 <tr>
 <td>Python, JavaScript (WebAssembly) and Rust</td>
-<td>Probe, scan and decode. Only C++ and C have the encoder.</td>
+<td>Probe, scan, decode and encode. Only C++ has the Atmos functions.</td>
 <td>The tests of each binding</td>
 </tr>
 <tr>
@@ -5777,7 +5897,7 @@
 </tr>
 <tr>
 <td><code>iclforge::ac3::io::strip_objects</code></td>
-<td>Removes the JOC and OAMD data without a decode. The audio of the bed stays the same, bit for bit. Use it for the 5.1 version of an Atmos stream (<code>forge strip-objects</code>).</td>
+<td>Removes the JOC and OAMD data without a decode. The audio of the bed stays the same, bit for bit. It reads each E-AC-3 frame that the decoder can read, and also Blu-ray 7.1 streams with an AC-3 core. Use it for the 5.1 version of an Atmos stream (<code>forge strip-objects</code>).</td>
 </tr>
 <tr>
 <td><code>iclforge::ac3::analysis</code></td>
@@ -5836,7 +5956,7 @@
 </tr>
 <tr>
 <td><code>iclforge::containers::mpegts</code></td>
-<td>Writes and reads an MPEG-2 transport stream with one programme, in the DVB or the ATSC profile. AC-4 is only in DVB. The reader gives the service data of the PMT, and refuses a scrambled stream (<code>kScrambled</code>). A multiplex with more services is <a href="https://github.com/iainchesworthlabs/iclforge/blob/main/ROADMAP.md#out-of-scope">out of scope</a>.</td>
+<td>Writes and reads an MPEG-2 transport stream with one programme, in the DVB, the ATSC or the Blu-ray profile. The Blu-ray profile can write an <code>.m2ts</code> file, and an AC-3 core with TrueHD. AC-4 is only in DVB. The reader gives the service data of the PMT, and refuses a scrambled stream (<code>kScrambled</code>). A multiplex with more services is <a href="https://github.com/iainchesworthlabs/iclforge/blob/main/ROADMAP.md#out-of-scope">out of scope</a>.</td>
 </tr>
 <tr>
 <td><code>iclforge::containers::iec61937</code></td>

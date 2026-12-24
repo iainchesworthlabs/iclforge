@@ -1126,6 +1126,8 @@
       
         
       
+        
+      
     
     
     
@@ -1662,6 +1664,34 @@
     
   
     Object signing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../library/api-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
   
 
     
@@ -4397,6 +4427,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4516,6 +4550,62 @@
     
   
     Encode demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../wasm-ac4-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AC-4 demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../wasm-truehd-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TrueHD demo
   
 
     
@@ -4949,6 +5039,8 @@
       
         
       
+        
+      
     
     
     
@@ -5121,6 +5213,34 @@
     
   
     Releasing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../versions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Versions of this documentation
   
 
     
@@ -5592,10 +5712,10 @@
 </table>
 <p>A 64-bit OS is necessary (<code>aarch64</code>, not <code>armhf</code> or <code>armv7</code>). The project has no 32-bit ARM triplet, and no plan for one.</p>
 <h2 id="requirements">Requirements<a class="headerlink" href="#requirements" title="Permanent link">&para;</a></h2>
-<p>The requirements are the same as for <a href="../linux/#toolchains">Linux</a>. But the package archive of Raspberry Pi OS (Debian 13 "Trixie") does not have the GCC 16 and Clang 22 versions that CI uses. The code does not need those exact versions. The toolchain files look for these compilers, in this order:</p>
+<p>The requirements are the same as for <a href="../linux/#toolchains">Linux</a>. But the package archive of Raspberry Pi OS (Debian 13 "Trixie") does not have the GCC 16 and Clang 23 versions that CI uses. The code does not need those exact versions. The toolchain files look for these compilers, in this order:</p>
 <ul>
 <li>GCC: <code>gcc-16</code>, <code>gcc-15</code>, <code>gcc-14</code>, <code>gcc-13</code>, <code>gcc</code></li>
-<li>Clang: <code>clang-22</code>, <code>clang</code>, <code>clang-21</code>, <code>clang-20</code>.</li>
+<li>Clang: <code>clang-23</code>, <code>clang</code>, <code>clang-22</code>, <code>clang-21</code>, <code>clang-20</code>.</li>
 </ul>
 <p>GCC 14 of Trixie is in the list. Clang 19 of Trixie is not in the list. The build finds it only if it has the name <code>clang</code>. <a href="#verified-configuration">Verified configuration</a> shows the versions on the board.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>sudo<span class="w"> </span>apt<span class="w"> </span>install<span class="w"> </span>build-essential<span class="w"> </span>cmake<span class="w"> </span>ninja-build<span class="w"> </span>pkg-config<span class="w"> </span>git<span class="w"> </span><span class="se">\</span>

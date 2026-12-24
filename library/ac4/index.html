@@ -1133,6 +1133,8 @@
       
         
       
+        
+      
     
     
     
@@ -1918,6 +1920,34 @@
     
   
     Object signing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
   
 
     
@@ -4471,6 +4501,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4587,6 +4621,62 @@
     
   
     Encode demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../wasm-ac4-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AC-4 demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../wasm-truehd-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TrueHD demo
   
 
     
@@ -5017,6 +5107,8 @@
       
         
       
+        
+      
     
     
     
@@ -5189,6 +5281,34 @@
     
   
     Releasing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../versions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Versions of this documentation
   
 
     
@@ -5855,6 +5975,7 @@
 <li><strong><code>metadata()</code></strong> gives the metadata of the selected presentation. This is the loudness, the DRC modes and the one in use, the dialogue enhancement, and the downmix gains. The decoder keeps the values that come only in I-frames until the source changes.</li>
 <li><strong><code>parse()</code></strong> reads a frame and does not decode it. The <code>iclforge::ac4::FrameReport</code> has each substream, its type and its number of bits. If the decoder cannot read a substream to the end, it gives the error and the reason. The report also has the <code>oamd_common_data</code> and the <code>emdf_payloads</code> (the id and the bytes), which the decoder does not interpret.</li>
 <li><strong><code>latency_samples()</code></strong> gives the delay at the output rate. This is 1313 samples at <code>frame_rate_index</code> 13. At the others, the sample rate converter adds its own delay. <code>decode_by_block()</code> keeps a maximum of 255 samples more.</li>
+<li><strong><code>drain()</code></strong> gives the samples that the decoder still holds, at the end of a stream. To play items with no gap, discard <code>latency_samples()</code> samples at the start of each one, and call <code>drain()</code> at its end.</li>
 </ul>
 <p><code>forge probe json=1</code> writes the same data (<a href="../../forge/cli/commands/#ac-4">Commands</a>).</p>
 <h2 id="objects">Objects<a class="headerlink" href="#objects" title="Permanent link">&para;</a></h2>
@@ -6223,7 +6344,7 @@
 <div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>c++<span class="w"> </span>-std<span class="o">=</span>c++23<span class="w"> </span>player.cpp<span class="w"> </span><span class="k">$(</span>pkg-config<span class="w"> </span>--cflags<span class="w"> </span>--libs<span class="w"> </span>iclforge-ac4<span class="k">)</span>
 </code></pre></div>
 <p><code>ICLFORGE_BUILD_AC4</code> builds the library, and is on by default. In vcpkg and Conan, it is off by default. Use <code>vcpkg install iclforge[ac4]</code>, or <code>-o "iclforge/*:ac4=True"</code>.</p>
-<p><strong>Bindings.</strong> The <a href="../c-api/#ac-4">C</a>, <a href="../python-api/#ac-4">Python</a>, <a href="../rust-api/#ac-4">Rust</a> and <a href="../../platforms/wasm/#ac-4-module">WebAssembly</a> bindings have the decoder and the encoder, also for objects.</p>
+<p><strong>Bindings.</strong> The <a href="../c-api/#ac-4">C</a>, <a href="../python-api/#ac-4">Python</a>, <a href="../rust-api/#ac-4">Rust</a> and <a href="../../platforms/wasm/#ac-4-module">WebAssembly</a> bindings have the decoder and all the configuration of the encoder. That includes the objects, the substreams and the presentations.</p>
 <p><strong>Android.</strong> The build of the Shield application compiles the library, but the application does not use it.</p>
 <p><strong>ESP-IDF.</strong> <code>CONFIG_ICLFORGE_AC4</code> (off by default) adds the inspector and the decoder, but not the encoder. A chip with a floating-point unit uses single precision, and the ESP32-C3 and ESP32-C6 use fixed point.</p>
 <p>The maximum memory of the decoder is 0.29 MB for 2.0 and 1.50 MB for 5.1.4. Thus the S3 and P4 use PSRAM. On the C6, there is not sufficient memory for this together with Wi-Fi. Refer to:</p>

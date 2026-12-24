@@ -93,11 +93,23 @@
          <lastmod>2026-12-24</lastmod>
     </url>
     <url>
+         <loc>https://iainchesworthlabs.github.io/iclforge/versions/</loc>
+         <lastmod>2026-12-24</lastmod>
+    </url>
+    <url>
+         <loc>https://iainchesworthlabs.github.io/iclforge/wasm-ac4-demo/</loc>
+         <lastmod>2026-12-24</lastmod>
+    </url>
+    <url>
          <loc>https://iainchesworthlabs.github.io/iclforge/wasm-demo/</loc>
          <lastmod>2026-12-24</lastmod>
     </url>
     <url>
          <loc>https://iainchesworthlabs.github.io/iclforge/wasm-encode-demo/</loc>
+         <lastmod>2026-12-24</lastmod>
+    </url>
+    <url>
+         <loc>https://iainchesworthlabs.github.io/iclforge/wasm-truehd-demo/</loc>
          <lastmod>2026-12-24</lastmod>
     </url>
     <url>
@@ -310,6 +322,10 @@
     </url>
     <url>
          <loc>https://iainchesworthlabs.github.io/iclforge/library/adm/</loc>
+         <lastmod>2026-12-24</lastmod>
+    </url>
+    <url>
+         <loc>https://iainchesworthlabs.github.io/iclforge/library/api-reference/</loc>
          <lastmod>2026-12-24</lastmod>
     </url>
     <url>

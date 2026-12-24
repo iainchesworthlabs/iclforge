@@ -1126,6 +1126,8 @@
       
         
       
+        
+      
     
     
     
@@ -1662,6 +1664,34 @@
     
   
     Object signing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../library/api-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
   
 
     
@@ -4217,6 +4247,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4336,6 +4370,62 @@
     
   
     Encode demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../wasm-ac4-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AC-4 demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../wasm-truehd-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TrueHD demo
   
 
     
@@ -4973,6 +5063,8 @@
       
         
       
+        
+      
     
     
     
@@ -5145,6 +5237,34 @@
     
   
     Releasing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../versions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Versions of this documentation
   
 
     
@@ -5777,7 +5897,7 @@
 <p><strong>Coded channels on Sendspin</strong> (<code>CONFIG_ICLFORGE_EXAMPLE_SENDSPIN_MAX_CODED_CHANNELS</code>): 2 on the C6. The player refuses a wider syncframe before it makes a decoder. The console shows <code>burst player: refusing a 6-channel syncframe: more than the 2 this part decodes in this build</code> one time for each stream. Each refused chunk counts as invalid.</p>
 <p><strong>A lyric document</strong> needs free internal RAM of three times its size and 8,192 bytes. If PSRAM has no space, it needs twelve times its size. If not, the console shows <code>sendspin: lyrics not taken: N bytes of internal heap free, M needed</code>, and the stream plays without lyrics.</p>
 <p><strong>An allocation that fails</strong> prints <code>heap: &lt;function&gt; could not allocate N bytes (caps 0x...); internal free X, largest Y</code> before the abort. <code>tools/checks/check_esp_console.py</code> refuses a console record with this line.</p>
-<p>CI runs the S3 under QEMU. The set of streams and the Sendspin configuration must keep 20,480 bytes of internal RAM free, and the decode lane configuration must keep 12,288 (<a href="../esp32-s3/#hearth-sink">ESP32-S3</a>).</p>
+<p>CI runs the S3 under QEMU. The set of streams and the Sendspin configuration must keep 20,480 bytes of internal RAM free, and the decode lane configuration must keep 204,800 (<a href="../esp32-s3/#hearth-sink">ESP32-S3</a>).</p>
 <h2 id="esp32-s3-n16r8">ESP32-S3 (N16R8)<a class="headerlink" href="#esp32-s3-n16r8" title="Permanent link">&para;</a></h2>
 <p>The ESP32-S3-DevKitC-1-N16R8 has 16 MB of flash and 8 MB of octal PSRAM. Internal RAM is the limit of this board. Wi-Fi, lwIP, two HTTP servers, mDNS, the Sendspin session and the decoder share it.</p>
 <table>

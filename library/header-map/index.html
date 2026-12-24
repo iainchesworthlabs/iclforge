@@ -13,7 +13,7 @@
         <link rel="canonical" href="https://iainchesworthlabs.github.io/iclforge/library/header-map/">
       
       
-        <link rel="prev" href="../signing/">
+        <link rel="prev" href="../api-reference/">
       
       
         <link rel="next" href="../api-stability/">
@@ -1133,6 +1133,8 @@
       
         
       
+        
+      
     
     
     
@@ -1672,6 +1674,34 @@
     
   
     Object signing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
   
 
     
@@ -4393,6 +4423,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4509,6 +4543,62 @@
     
   
     Encode demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../wasm-ac4-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AC-4 demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../wasm-truehd-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TrueHD demo
   
 
     
@@ -4939,6 +5029,8 @@
       
         
       
+        
+      
     
     
     
@@ -5111,6 +5203,34 @@
     
   
     Releasing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../versions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Versions of this documentation
   
 
     
@@ -5554,6 +5674,10 @@
 <td><code>Keyframe</code>, <code>KeyframePath</code>, <code>OrbitPath</code>, <code>ObjectPath</code>, <code>evaluate_placements</code>: makes the placements from keyframes or an orbit. <code>forge atmos</code> and the <code>atmos</code> mode of <code>live</code> use it.</td>
 </tr>
 <tr>
+<td><code>iclforge/objects/reduce.hpp</code></td>
+<td><code>reduce_objects</code>, <code>ReduceOptions</code>, <code>ReducedObjects</code>: mixes the bed channels and objects of a large master into the number that a stream carries.</td>
+</tr>
+<tr>
 <td><code>iclforge/objects/scene.hpp</code></td>
 <td><code>ObjectScene</code>, <code>SceneObject</code>, <code>AutomationPoint</code>, <code>SceneCursor</code>: objects with names, automation and interpolation. A scene can be JSON (<code>to_json</code>, <code>scene_from_json</code>) or keyframe text. <code>SceneCursor</code> takes live changes. <code>forge atmos-path</code>, <code>atmos-encode</code> and the GUI use it.</td>
 </tr>
@@ -5743,7 +5867,7 @@
 </tr>
 <tr>
 <td><code>iclforge/ac3/io/metadata_edit.hpp</code></td>
-<td><code>edit_frame_metadata</code>, <code>edit_stream_metadata</code>: change <code>dialnorm</code>, <code>compr</code>, <code>bsmod</code> and <code>dsurmod</code> without a new encode, with correct CRCs. The <code>insert_</code> functions add a field to an E-AC-3 frame, which then becomes longer.</td>
+<td><code>edit_frame_metadata</code>, <code>edit_stream_metadata</code>: change <code>dialnorm</code>, <code>compr</code>, <code>bsmod</code> and <code>dsurmod</code> without a new encode, with correct CRCs. The <code>insert_</code> functions add a missing field. An E-AC-3 frame then becomes longer, and an AC-3 frame uses its padding or moves to the next bit rate.</td>
 </tr>
 <tr>
 <td><code>iclforge/ac3/io/probe.hpp</code></td>
@@ -5751,7 +5875,7 @@
 </tr>
 <tr>
 <td><code>iclforge/ac3/io/object_strip.hpp</code></td>
-<td><code>strip_objects</code>: removes the objects from a DD+ JOC stream. The 5.1 that stays decodes to the same samples (<a href="../spatial-and-atmos/">Spatial &amp; Atmos objects</a>).</td>
+<td><code>strip_objects</code>: removes the objects from a DD+ JOC stream. It reads each E-AC-3 frame that the decoder can read, and copies an AC-3 core. The bed that stays decodes to the same samples (<a href="../spatial-and-atmos/">Spatial &amp; Atmos objects</a>).</td>
 </tr>
 <tr>
 <td><code>iclforge/ac3/io/dec3.hpp</code></td>
@@ -6040,7 +6164,7 @@
 </tr>
 <tr>
 <td><code>iclforge/audio/device_watcher.hpp</code></td>
-<td><code>DeviceWatcher</code>: tells you when a device appears, goes away or becomes the default, on Windows, PipeWire and macOS. Only Windows has <code>kStateChanged</code>. The other backends give <code>kNoBackend</code>.</td>
+<td><code>DeviceWatcher</code>: tells you when a device appears, goes away or becomes the default, on Windows, PipeWire, ALSA and macOS. Only Windows has <code>kStateChanged</code>. The other backends give <code>kNoBackend</code>.</td>
 </tr>
 <tr>
 <td><code>iclforge/audio/resampler.hpp</code></td>

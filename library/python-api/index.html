@@ -1131,6 +1131,8 @@
       
         
       
+        
+      
     
     
     
@@ -1690,6 +1692,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../api-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../header-map/" class="md-nav__link">
         
   
@@ -2068,6 +2098,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#substreams-and-presentations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Substreams and presentations
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#encoding-objects" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2102,6 +2143,23 @@
       
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="TrueHD and MLP">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#encoding-truehd" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Encoding TrueHD
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -4482,6 +4540,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -4598,6 +4660,62 @@
     
   
     Encode demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../wasm-ac4-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AC-4 demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../wasm-truehd-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TrueHD demo
   
 
     
@@ -5028,6 +5146,8 @@
       
         
       
+        
+      
     
     
     
@@ -5200,6 +5320,34 @@
     
   
     Releasing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../versions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Versions of this documentation
   
 
     
@@ -5548,6 +5696,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#substreams-and-presentations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Substreams and presentations
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#encoding-objects" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5582,6 +5741,23 @@
       
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="TrueHD and MLP">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#encoding-truehd" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Encoding TrueHD
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -5623,7 +5799,7 @@
 <li><code>iclforge::ac3::eac3::FrameEncoder</code> and <code>iclforge::ac3::eac3::AccessUnitEncoder</code></li>
 <li><code>iclforge::ac3::oba::AtmosEncoder</code></li>
 <li><code>iclforge::ac4::Decoder</code> and <code>iclforge::ac4::Encoder</code>, in <code>iclforge.ac4</code></li>
-<li>the decoder of <code>iclforge::truehd</code>, in <code>iclforge.truehd</code>.</li>
+<li>the decoder and the encoder of <code>iclforge::truehd</code>, in <code>iclforge.truehd</code>.</li>
 </ul>
 <p>Install it from PyPI:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>pip<span class="w"> </span>install<span class="w"> </span>iclforge
@@ -6036,8 +6212,8 @@
 </tr>
 <tr>
 <td>Encoder</td>
-<td>The basic fields, <code>iframes</code>, <code>fragment_starts</code>, one object substream, <code>encode</code>, <code>flush</code>, and a <code>Toc</code> for containers</td>
-<td>The groups for loudness, DRC, downmix and dialogue, the lists of substreams and presentations, EMDF payloads, and the experimental flags <code>drc_gains</code> and <code>three_zero</code></td>
+<td>All of <code>EncoderConfig</code>, <code>encode</code>, <code>flush</code>, and a <code>Toc</code> for containers</td>
+<td>The syntax trace</td>
 </tr>
 </tbody>
 </table>
@@ -6070,6 +6246,31 @@
 <li><code>set_output()</code> and <code>set_presentation()</code> apply from the next frame.</li>
 <li><code>refusal_reason</code>, <code>latency_samples</code> and <code>reset()</code> are the same as in C++.</li>
 </ul>
+<h3 id="substreams-and-presentations">Substreams and presentations<a class="headerlink" href="#substreams-and-presentations" title="Permanent link">&para;</a></h3>
+<p><code>EncoderConfig.substreams</code> lists the parts of the programme, and <code>presentations</code> lists the mixes that a player can select. This stream has a dialogue in two languages:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="n">Content</span> <span class="o">=</span> <span class="n">ac4</span><span class="o">.</span><span class="n">ContentClassifier</span>
+<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>
+<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a><span class="n">config</span> <span class="o">=</span> <span class="n">ac4</span><span class="o">.</span><span class="n">EncoderConfig</span><span class="p">(</span>
+<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a>    <span class="n">bitrate_kbps</span><span class="o">=</span><span class="mi">384</span><span class="p">,</span>
+<a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a>    <span class="n">substreams</span><span class="o">=</span><span class="p">[</span>
+<a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a>        <span class="n">ac4</span><span class="o">.</span><span class="n">SubstreamConfig</span><span class="p">(</span><span class="n">channels</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">content</span><span class="o">=</span><span class="n">Content</span><span class="o">.</span><span class="n">kMusicAndEffects</span><span class="p">),</span>
+<a id="__codelineno-14-7" name="__codelineno-14-7" href="#__codelineno-14-7"></a>        <span class="n">ac4</span><span class="o">.</span><span class="n">SubstreamConfig</span><span class="p">(</span><span class="n">channels</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">content</span><span class="o">=</span><span class="n">Content</span><span class="o">.</span><span class="n">kDialogue</span><span class="p">,</span> <span class="n">language</span><span class="o">=</span><span class="s2">&quot;en&quot;</span><span class="p">),</span>
+<a id="__codelineno-14-8" name="__codelineno-14-8" href="#__codelineno-14-8"></a>        <span class="n">ac4</span><span class="o">.</span><span class="n">SubstreamConfig</span><span class="p">(</span><span class="n">channels</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">content</span><span class="o">=</span><span class="n">Content</span><span class="o">.</span><span class="n">kDialogue</span><span class="p">,</span> <span class="n">language</span><span class="o">=</span><span class="s2">&quot;de&quot;</span><span class="p">),</span>
+<a id="__codelineno-14-9" name="__codelineno-14-9" href="#__codelineno-14-9"></a>    <span class="p">],</span>
+<a id="__codelineno-14-10" name="__codelineno-14-10" href="#__codelineno-14-10"></a>    <span class="n">presentations</span><span class="o">=</span><span class="p">[</span>  <span class="c1"># config 0: music and effects with dialogue; indices into `substreams`</span>
+<a id="__codelineno-14-11" name="__codelineno-14-11" href="#__codelineno-14-11"></a>        <span class="n">ac4</span><span class="o">.</span><span class="n">PresentationConfig</span><span class="p">(</span><span class="n">config</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">substreams</span><span class="o">=</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">],</span> <span class="n">presentation_id</span><span class="o">=</span><span class="mi">1</span><span class="p">),</span>
+<a id="__codelineno-14-12" name="__codelineno-14-12" href="#__codelineno-14-12"></a>        <span class="n">ac4</span><span class="o">.</span><span class="n">PresentationConfig</span><span class="p">(</span><span class="n">config</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">substreams</span><span class="o">=</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">],</span> <span class="n">presentation_id</span><span class="o">=</span><span class="mi">2</span><span class="p">),</span>
+<a id="__codelineno-14-13" name="__codelineno-14-13" href="#__codelineno-14-13"></a>    <span class="p">],</span>
+<a id="__codelineno-14-14" name="__codelineno-14-14" href="#__codelineno-14-14"></a><span class="p">)</span>
+<a id="__codelineno-14-15" name="__codelineno-14-15" href="#__codelineno-14-15"></a><span class="n">encoder</span> <span class="o">=</span> <span class="n">ac4</span><span class="o">.</span><span class="n">Encoder</span><span class="o">.</span><span class="n">create</span><span class="p">(</span><span class="n">config</span><span class="p">)</span>  <span class="c1"># encode() takes four channels: L, R, English, German</span>
+<a id="__codelineno-14-16" name="__codelineno-14-16" href="#__codelineno-14-16"></a><span class="n">german</span> <span class="o">=</span> <span class="n">ac4</span><span class="o">.</span><span class="n">Decoder</span><span class="p">(</span><span class="n">ac4</span><span class="o">.</span><span class="n">DecoderConfig</span><span class="p">(</span><span class="n">presentation</span><span class="o">=</span><span class="n">ac4</span><span class="o">.</span><span class="n">PresentationChoice</span><span class="p">(</span><span class="n">presentation_id</span><span class="o">=</span><span class="mi">2</span><span class="p">)))</span>
+</code></pre></div>
+<ul>
+<li><code>loudness</code>, <code>drc</code>, <code>downmix</code> and <code>dialogue</code> are the metadata groups of the stream. A presentation can have its own <code>loudness</code>, <code>drc</code> and <code>downmix</code>, and a substream has its own <code>dialogue</code>.</li>
+<li>If the source of a <code>DialogueConfig</code> is <code>DialogueSource.kStem</code>, call <code>encode(pcm, dialogue=...)</code>. The second argument has the dialogue only.</li>
+<li><code>config.substreams</code>, <code>config.presentations</code> and the metadata groups return copies. To change one, assign a full value.</li>
+</ul>
+<p><a href="../ac4/#encoding-a-stream">AC-4</a> describes the same fields in C++.</p>
 <h3 id="encoding-objects">Encoding objects<a class="headerlink" href="#encoding-objects" title="Permanent link">&para;</a></h3>
 <p>The object substream is experimental. Set <code>EncoderConfig.objects</code> to an <code>ObjectsConfig</code>, and set <code>experimental.objects</code>:</p>
 <ul>
@@ -6077,24 +6278,24 @@
 <li><code>coding</code> is A-JOC (the default) or direct-coded. There are also <code>downmix</code>, <code>downmix_signals</code>, <code>decorrelation</code>, <code>parameter_bands</code> and others.</li>
 <li><code>ObjectProperties</code> is the same class as <code>DecodedObject.properties</code>. The docstring of each field gives its range and its steps. The defaults are priority 1, depth exponent 1 and the centre of the room.</li>
 </ul>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="n">objects</span> <span class="o">=</span> <span class="n">ac4</span><span class="o">.</span><span class="n">ObjectsConfig</span><span class="p">(</span>
-<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>    <span class="n">objects</span><span class="o">=</span><span class="p">[</span>
-<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a>        <span class="n">ac4</span><span class="o">.</span><span class="n">ObjectConfig</span><span class="p">(</span><span class="n">properties</span><span class="o">=</span><span class="n">ac4</span><span class="o">.</span><span class="n">ObjectProperties</span><span class="p">(</span><span class="n">x</span><span class="o">=</span><span class="mf">0.1</span><span class="p">,</span> <span class="n">y</span><span class="o">=</span><span class="mf">0.2</span><span class="p">,</span> <span class="n">gain_db</span><span class="o">=-</span><span class="mf">3.0</span><span class="p">)),</span>
-<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a>        <span class="n">ac4</span><span class="o">.</span><span class="n">ObjectConfig</span><span class="p">(</span><span class="n">lfe</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span>
-<a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a>        <span class="n">ac4</span><span class="o">.</span><span class="n">ObjectConfig</span><span class="p">(</span><span class="n">bed</span><span class="o">=</span><span class="n">ac4</span><span class="o">.</span><span class="n">BedChannel</span><span class="o">.</span><span class="n">kLeft</span><span class="p">),</span>
-<a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a>    <span class="p">],</span>
-<a id="__codelineno-14-7" name="__codelineno-14-7" href="#__codelineno-14-7"></a><span class="p">)</span>
-<a id="__codelineno-14-8" name="__codelineno-14-8" href="#__codelineno-14-8"></a><span class="n">config</span> <span class="o">=</span> <span class="n">ac4</span><span class="o">.</span><span class="n">EncoderConfig</span><span class="p">(</span>
-<a id="__codelineno-14-9" name="__codelineno-14-9" href="#__codelineno-14-9"></a>    <span class="n">bitrate_kbps</span><span class="o">=</span><span class="mi">256</span><span class="p">,</span> <span class="n">experimental</span><span class="o">=</span><span class="n">ac4</span><span class="o">.</span><span class="n">Experimental</span><span class="p">(</span><span class="n">objects</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span> <span class="n">objects</span><span class="o">=</span><span class="n">objects</span>
-<a id="__codelineno-14-10" name="__codelineno-14-10" href="#__codelineno-14-10"></a><span class="p">)</span>
-<a id="__codelineno-14-11" name="__codelineno-14-11" href="#__codelineno-14-11"></a><span class="n">encoder</span> <span class="o">=</span> <span class="n">ac4</span><span class="o">.</span><span class="n">Encoder</span><span class="o">.</span><span class="n">create</span><span class="p">(</span><span class="n">config</span><span class="p">)</span>
-<a id="__codelineno-14-12" name="__codelineno-14-12" href="#__codelineno-14-12"></a>
-<a id="__codelineno-14-13" name="__codelineno-14-13" href="#__codelineno-14-13"></a><span class="c1"># One channel of PCM per object, and the changes to the objects&#39; metadata with the input they</span>
-<a id="__codelineno-14-14" name="__codelineno-14-14" href="#__codelineno-14-14"></a><span class="c1"># belong to: from input sample 5000 of this call, object 0 moves over 1024 samples.</span>
-<a id="__codelineno-14-15" name="__codelineno-14-15" href="#__codelineno-14-15"></a><span class="n">move</span> <span class="o">=</span> <span class="n">ac4</span><span class="o">.</span><span class="n">ObjectMetadataUpdate</span><span class="p">(</span>
-<a id="__codelineno-14-16" name="__codelineno-14-16" href="#__codelineno-14-16"></a>    <span class="nb">object</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">sample</span><span class="o">=</span><span class="mi">5000</span><span class="p">,</span> <span class="n">ramp_samples</span><span class="o">=</span><span class="mi">1024</span><span class="p">,</span> <span class="n">properties</span><span class="o">=</span><span class="n">ac4</span><span class="o">.</span><span class="n">ObjectProperties</span><span class="p">(</span><span class="n">x</span><span class="o">=</span><span class="mf">0.75</span><span class="p">,</span> <span class="n">gain_db</span><span class="o">=-</span><span class="mf">12.0</span><span class="p">)</span>
-<a id="__codelineno-14-17" name="__codelineno-14-17" href="#__codelineno-14-17"></a><span class="p">)</span>
-<a id="__codelineno-14-18" name="__codelineno-14-18" href="#__codelineno-14-18"></a><span class="n">frames</span> <span class="o">=</span> <span class="n">encoder</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="n">pcm</span><span class="p">,</span> <span class="n">updates</span><span class="o">=</span><span class="p">[</span><span class="n">move</span><span class="p">])</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="n">objects</span> <span class="o">=</span> <span class="n">ac4</span><span class="o">.</span><span class="n">ObjectsConfig</span><span class="p">(</span>
+<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a>    <span class="n">objects</span><span class="o">=</span><span class="p">[</span>
+<a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a>        <span class="n">ac4</span><span class="o">.</span><span class="n">ObjectConfig</span><span class="p">(</span><span class="n">properties</span><span class="o">=</span><span class="n">ac4</span><span class="o">.</span><span class="n">ObjectProperties</span><span class="p">(</span><span class="n">x</span><span class="o">=</span><span class="mf">0.1</span><span class="p">,</span> <span class="n">y</span><span class="o">=</span><span class="mf">0.2</span><span class="p">,</span> <span class="n">gain_db</span><span class="o">=-</span><span class="mf">3.0</span><span class="p">)),</span>
+<a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a>        <span class="n">ac4</span><span class="o">.</span><span class="n">ObjectConfig</span><span class="p">(</span><span class="n">lfe</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span>
+<a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a>        <span class="n">ac4</span><span class="o">.</span><span class="n">ObjectConfig</span><span class="p">(</span><span class="n">bed</span><span class="o">=</span><span class="n">ac4</span><span class="o">.</span><span class="n">BedChannel</span><span class="o">.</span><span class="n">kLeft</span><span class="p">),</span>
+<a id="__codelineno-15-6" name="__codelineno-15-6" href="#__codelineno-15-6"></a>    <span class="p">],</span>
+<a id="__codelineno-15-7" name="__codelineno-15-7" href="#__codelineno-15-7"></a><span class="p">)</span>
+<a id="__codelineno-15-8" name="__codelineno-15-8" href="#__codelineno-15-8"></a><span class="n">config</span> <span class="o">=</span> <span class="n">ac4</span><span class="o">.</span><span class="n">EncoderConfig</span><span class="p">(</span>
+<a id="__codelineno-15-9" name="__codelineno-15-9" href="#__codelineno-15-9"></a>    <span class="n">bitrate_kbps</span><span class="o">=</span><span class="mi">256</span><span class="p">,</span> <span class="n">experimental</span><span class="o">=</span><span class="n">ac4</span><span class="o">.</span><span class="n">Experimental</span><span class="p">(</span><span class="n">objects</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span> <span class="n">objects</span><span class="o">=</span><span class="n">objects</span>
+<a id="__codelineno-15-10" name="__codelineno-15-10" href="#__codelineno-15-10"></a><span class="p">)</span>
+<a id="__codelineno-15-11" name="__codelineno-15-11" href="#__codelineno-15-11"></a><span class="n">encoder</span> <span class="o">=</span> <span class="n">ac4</span><span class="o">.</span><span class="n">Encoder</span><span class="o">.</span><span class="n">create</span><span class="p">(</span><span class="n">config</span><span class="p">)</span>
+<a id="__codelineno-15-12" name="__codelineno-15-12" href="#__codelineno-15-12"></a>
+<a id="__codelineno-15-13" name="__codelineno-15-13" href="#__codelineno-15-13"></a><span class="c1"># One channel of PCM per object, and the changes to the objects&#39; metadata with the input they</span>
+<a id="__codelineno-15-14" name="__codelineno-15-14" href="#__codelineno-15-14"></a><span class="c1"># belong to: from input sample 5000 of this call, object 0 moves over 1024 samples.</span>
+<a id="__codelineno-15-15" name="__codelineno-15-15" href="#__codelineno-15-15"></a><span class="n">move</span> <span class="o">=</span> <span class="n">ac4</span><span class="o">.</span><span class="n">ObjectMetadataUpdate</span><span class="p">(</span>
+<a id="__codelineno-15-16" name="__codelineno-15-16" href="#__codelineno-15-16"></a>    <span class="nb">object</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">sample</span><span class="o">=</span><span class="mi">5000</span><span class="p">,</span> <span class="n">ramp_samples</span><span class="o">=</span><span class="mi">1024</span><span class="p">,</span> <span class="n">properties</span><span class="o">=</span><span class="n">ac4</span><span class="o">.</span><span class="n">ObjectProperties</span><span class="p">(</span><span class="n">x</span><span class="o">=</span><span class="mf">0.75</span><span class="p">,</span> <span class="n">gain_db</span><span class="o">=-</span><span class="mf">12.0</span><span class="p">)</span>
+<a id="__codelineno-15-17" name="__codelineno-15-17" href="#__codelineno-15-17"></a><span class="p">)</span>
+<a id="__codelineno-15-18" name="__codelineno-15-18" href="#__codelineno-15-18"></a><span class="n">frames</span> <span class="o">=</span> <span class="n">encoder</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="n">pcm</span><span class="p">,</span> <span class="n">updates</span><span class="o">=</span><span class="p">[</span><span class="n">move</span><span class="p">])</span>
 </code></pre></div>
 <p><strong>The limits:</strong></p>
 <ul>
@@ -6133,22 +6334,23 @@
 <ul>
 <li><code>test_ac4_roundtrip.py</code>: stereo and 5.1, the presentation, the delay, the refusal of a channel count, and the sync word.</li>
 <li><code>test_ac4_objects.py</code>: an A-JOC scene and a direct-coded one, their objects and updates, the limits and the experimental flags.</li>
+<li><code>test_ac4_presentations.py</code>: the metadata, the substreams, the presentations and the dialogue signal. A decoder plays each presentation.</li>
 <li><code>test_ac4_errors.py</code>: the exceptions.</li>
 </ul>
 <h2 id="truehd-and-mlp">TrueHD and MLP<a class="headerlink" href="#truehd-and-mlp" title="Permanent link">&para;</a></h2>
-<p><code>iclforge.truehd</code> is the lossless decoder for TrueHD and MLP. It also gives the length, the timing and the seek points of a stream. The PCM is an <code>int32</code> array with the shape <code>(samples, channels)</code>. Each value has 24 bits, and those of a 16-bit stream are multiples of 256. The channels have the sequence of the stream, and <code>speakers</code> names them if the major sync does.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">iclforge</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">ac3</span>
-<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a>
-<a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a><span class="n">stream</span> <span class="o">=</span> <span class="nb">open</span><span class="p">(</span><span class="s2">&quot;film.thd&quot;</span><span class="p">,</span> <span class="s2">&quot;rb&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">read</span><span class="p">()</span>
-<a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a>
-<a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a><span class="n">info</span> <span class="o">=</span> <span class="n">ac3</span><span class="o">.</span><span class="n">truehd</span><span class="o">.</span><span class="n">probe</span><span class="p">(</span><span class="n">stream</span><span class="p">)</span>                 <span class="c1"># kind, sample_rate, substreams, channels per substream, ...</span>
-<a id="__codelineno-15-6" name="__codelineno-15-6" href="#__codelineno-15-6"></a><span class="n">decoded</span> <span class="o">=</span> <span class="n">ac3</span><span class="o">.</span><span class="n">truehd</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="n">stream</span><span class="p">)</span>             <span class="c1"># the whole stream: .pcm, .sample_rate, .channels, .speakers</span>
-<a id="__codelineno-15-7" name="__codelineno-15-7" href="#__codelineno-15-7"></a><span class="n">scan</span> <span class="o">=</span> <span class="n">ac3</span><span class="o">.</span><span class="n">truehd</span><span class="o">.</span><span class="n">scan</span><span class="p">(</span><span class="n">stream</span><span class="p">)</span>                  <span class="c1"># .samples, .duration_seconds, .restarts, ...</span>
-<a id="__codelineno-15-8" name="__codelineno-15-8" href="#__codelineno-15-8"></a>
-<a id="__codelineno-15-9" name="__codelineno-15-9" href="#__codelineno-15-9"></a><span class="c1"># Seek: the restart is the granule. Decode from the last one at or before the sample you want.</span>
-<a id="__codelineno-15-10" name="__codelineno-15-10" href="#__codelineno-15-10"></a><span class="n">restart</span> <span class="o">=</span> <span class="n">scan</span><span class="o">.</span><span class="n">restart_for_sample</span><span class="p">(</span><span class="n">scan</span><span class="o">.</span><span class="n">sample_at_seconds</span><span class="p">(</span><span class="mf">90.0</span><span class="p">))</span>
-<a id="__codelineno-15-11" name="__codelineno-15-11" href="#__codelineno-15-11"></a><span class="n">joined</span> <span class="o">=</span> <span class="n">ac3</span><span class="o">.</span><span class="n">truehd</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="n">stream</span><span class="p">[</span><span class="n">restart</span><span class="o">.</span><span class="n">offset</span><span class="p">:])</span>
-<a id="__codelineno-15-12" name="__codelineno-15-12" href="#__codelineno-15-12"></a><span class="n">frame</span> <span class="o">=</span> <span class="n">joined</span><span class="o">.</span><span class="n">pcm</span><span class="p">[</span><span class="n">scan</span><span class="o">.</span><span class="n">sample_at_seconds</span><span class="p">(</span><span class="mf">90.0</span><span class="p">)</span> <span class="o">-</span> <span class="n">scan</span><span class="o">.</span><span class="n">unit_start_sample</span><span class="p">(</span><span class="n">restart</span><span class="o">.</span><span class="n">unit</span><span class="p">)]</span>
+<p><code>iclforge.truehd</code> has the lossless decoder for TrueHD and MLP, and the encoder for TrueHD. It also gives the length, the timing and the seek points of a stream. The PCM is an <code>int32</code> array with the shape <code>(samples, channels)</code>. Each value has 24 bits, and those of a 16-bit stream are multiples of 256. The channels have the sequence of the stream, and <code>speakers</code> names them if the major sync does.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">iclforge</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">ac3</span>
+<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>
+<a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a><span class="n">stream</span> <span class="o">=</span> <span class="nb">open</span><span class="p">(</span><span class="s2">&quot;film.thd&quot;</span><span class="p">,</span> <span class="s2">&quot;rb&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">read</span><span class="p">()</span>
+<a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a>
+<a id="__codelineno-16-5" name="__codelineno-16-5" href="#__codelineno-16-5"></a><span class="n">info</span> <span class="o">=</span> <span class="n">ac3</span><span class="o">.</span><span class="n">truehd</span><span class="o">.</span><span class="n">probe</span><span class="p">(</span><span class="n">stream</span><span class="p">)</span>                 <span class="c1"># kind, sample_rate, substreams, channels per substream, ...</span>
+<a id="__codelineno-16-6" name="__codelineno-16-6" href="#__codelineno-16-6"></a><span class="n">decoded</span> <span class="o">=</span> <span class="n">ac3</span><span class="o">.</span><span class="n">truehd</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="n">stream</span><span class="p">)</span>             <span class="c1"># the whole stream: .pcm, .sample_rate, .channels, .speakers</span>
+<a id="__codelineno-16-7" name="__codelineno-16-7" href="#__codelineno-16-7"></a><span class="n">scan</span> <span class="o">=</span> <span class="n">ac3</span><span class="o">.</span><span class="n">truehd</span><span class="o">.</span><span class="n">scan</span><span class="p">(</span><span class="n">stream</span><span class="p">)</span>                  <span class="c1"># .samples, .duration_seconds, .restarts, ...</span>
+<a id="__codelineno-16-8" name="__codelineno-16-8" href="#__codelineno-16-8"></a>
+<a id="__codelineno-16-9" name="__codelineno-16-9" href="#__codelineno-16-9"></a><span class="c1"># Seek: the restart is the granule. Decode from the last one at or before the sample you want.</span>
+<a id="__codelineno-16-10" name="__codelineno-16-10" href="#__codelineno-16-10"></a><span class="n">restart</span> <span class="o">=</span> <span class="n">scan</span><span class="o">.</span><span class="n">restart_for_sample</span><span class="p">(</span><span class="n">scan</span><span class="o">.</span><span class="n">sample_at_seconds</span><span class="p">(</span><span class="mf">90.0</span><span class="p">))</span>
+<a id="__codelineno-16-11" name="__codelineno-16-11" href="#__codelineno-16-11"></a><span class="n">joined</span> <span class="o">=</span> <span class="n">ac3</span><span class="o">.</span><span class="n">truehd</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="n">stream</span><span class="p">[</span><span class="n">restart</span><span class="o">.</span><span class="n">offset</span><span class="p">:])</span>
+<a id="__codelineno-16-12" name="__codelineno-16-12" href="#__codelineno-16-12"></a><span class="n">frame</span> <span class="o">=</span> <span class="n">joined</span><span class="o">.</span><span class="n">pcm</span><span class="p">[</span><span class="n">scan</span><span class="o">.</span><span class="n">sample_at_seconds</span><span class="p">(</span><span class="mf">90.0</span><span class="p">)</span> <span class="o">-</span> <span class="n">scan</span><span class="o">.</span><span class="n">unit_start_sample</span><span class="p">(</span><span class="n">restart</span><span class="o">.</span><span class="n">unit</span><span class="p">)]</span>
 </code></pre></div>
 <p><strong><code>decode(data, presentation=Presentation.kBest, lenient=False)</code></strong> reads a full stream.</p>
 <ul>
@@ -6157,7 +6359,23 @@
 </ul>
 <p><strong><code>truehd.Decoder</code></strong> takes one full access unit at a time, for example from a container. It returns <code>None</code> until it gets a restart header. After you lose data, call <code>lost_data()</code>, and it waits for the next one. <code>access_units(data)</code> divides a stream into units.</p>
 <p><strong><code>scan(data, restart_spacing=256)</code></strong> reads the stream one time. A decoder can start only at a unit with a major sync. The scan keeps these units at a distance of <code>restart_spacing</code> or more, and 0 or 1 keeps all of them. <code>restart_for_sample()</code> gives the last one at or before a sample. <code>samples</code> does not include the padding at the end.</p>
-<p>An error raises <code>TruehdError</code>, which is a <code>ValueError</code>, with the type in <code>.kind</code> (<code>truehd.ErrorKind</code>). The module does not have the TrueHD encoder, the Atmos objects or the metadata edits. The encoder is in the <a href="../c-api/#truehd-and-mlp">C API</a>.</p>
+<p>An error raises <code>TruehdError</code>, which is a <code>ValueError</code>, with the type in <code>.kind</code> (<code>truehd.ErrorKind</code>). The module does not have the Atmos objects or the metadata edits.</p>
+<h3 id="encoding-truehd">Encoding TrueHD<a class="headerlink" href="#encoding-truehd" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a><span class="n">config</span> <span class="o">=</span> <span class="n">ac3</span><span class="o">.</span><span class="n">truehd</span><span class="o">.</span><span class="n">EncoderConfig</span><span class="p">(</span><span class="n">sample_rate</span><span class="o">=</span><span class="mi">48000</span><span class="p">,</span> <span class="n">channels</span><span class="o">=</span><span class="mi">6</span><span class="p">,</span> <span class="n">bits</span><span class="o">=</span><span class="mi">24</span><span class="p">)</span>
+<a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a><span class="n">config</span><span class="o">.</span><span class="n">downmix</span> <span class="o">=</span> <span class="n">ac3</span><span class="o">.</span><span class="n">truehd</span><span class="o">.</span><span class="n">DownmixMode</span><span class="o">.</span><span class="n">kStandard</span>
+<a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a><span class="n">encoder</span> <span class="o">=</span> <span class="n">ac3</span><span class="o">.</span><span class="n">truehd</span><span class="o">.</span><span class="n">Encoder</span><span class="o">.</span><span class="n">create</span><span class="p">(</span><span class="n">config</span><span class="p">)</span>
+<a id="__codelineno-17-4" name="__codelineno-17-4" href="#__codelineno-17-4"></a>
+<a id="__codelineno-17-5" name="__codelineno-17-5" href="#__codelineno-17-5"></a><span class="n">units</span> <span class="o">=</span> <span class="n">encoder</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="n">pcm</span><span class="p">)</span> <span class="o">+</span> <span class="n">encoder</span><span class="o">.</span><span class="n">flush</span><span class="p">()</span>  <span class="c1"># pcm: an integer array (samples, channels)</span>
+<a id="__codelineno-17-6" name="__codelineno-17-6" href="#__codelineno-17-6"></a><span class="nb">open</span><span class="p">(</span><span class="s2">&quot;film.thd&quot;</span><span class="p">,</span> <span class="s2">&quot;wb&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="sa">b</span><span class="s2">&quot;&quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">unit</span><span class="o">.</span><span class="n">data</span> <span class="k">for</span> <span class="n">unit</span> <span class="ow">in</span> <span class="n">units</span><span class="p">))</span>
+</code></pre></div>
+<ul>
+<li>Each value of the input is a signed integer with 16, 20 or 24 <code>bits</code>, and is not shifted to the left.</li>
+<li>The encoder keeps one restart interval, so most calls of <code>encode()</code> return an empty list. <code>flush()</code> encodes the remaining samples and ends the stream.</li>
+<li><code>has_major_sync</code> is true for a unit where a decoder can start. A container needs this value.</li>
+<li>With <code>verify=True</code>, the library decodes each unit and compares it with the input. <code>stats</code> gives the numbers for the stream.</li>
+<li><code>Encoder.refusal_reason(config)</code> tells you why <code>create()</code> refuses a configuration.</li>
+</ul>
+<p>An error raises <code>TruehdEncodeError</code>, which is a <code>TruehdError</code>, with the type in <code>.kind</code> (<code>truehd.EncodeErrorKind</code>). After <code>kBadInput</code>, you can continue. After a different error, make a new encoder. <a href="../truehd/">TrueHD and MLP</a> describes the options.</p>
 <h2 id="what-isnt-exposed">What isn't exposed<a class="headerlink" href="#what-isnt-exposed" title="Permanent link">&para;</a></h2>
 <p><strong>Internal tools.</strong> The <code>trace</code> of the encoders, and <code>bed()</code> and <code>parameters()</code> of <code>AtmosEncoder</code>, are for the tests of the library. The <code>trace</code> and <code>eac3_trace</code> of <code>DecoderConfig</code> are different, and you can use them.</p>
 <p><strong>Channel maps.</strong> <code>DecodedAccessUnit</code> and <code>DecodedSubstream</code> do not have <code>chanmap</code>, <code>location_map()</code> and <code>layout</code>. Use <code>channel_labels</code>.</p>
