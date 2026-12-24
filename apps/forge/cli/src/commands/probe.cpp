@@ -42,6 +42,7 @@
 #include "container_input.hpp"
 #include "probe_json.hpp"
 #include "truehd.hpp"
+#include "truehd_core.hpp"
 
 namespace forge_cli::commands {
 
@@ -841,7 +842,7 @@ int run_probe(std::string_view in_path, const Options& meta) {
             std::size_t ac3_core_frames = 0;
             if (container.kind == iclforge::apps::ContainerKind::kMpegTs &&
                 container.stream_type == 0x83) {
-                if (auto stripped = strip_ac3_core(result.bytes)) {
+                if (auto stripped = iclforge::apps::strip_ac3_core(result.bytes)) {
                     ac3_core_frames = stripped->frames;
                     result.bytes = std::move(stripped->bytes);
                 }

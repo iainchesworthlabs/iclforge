@@ -176,6 +176,26 @@ TestCase {
         verify(QcController.integrityText.indexOf("0 failed") > 0);
     }
 
+    // The same stream in a container measures as it does bare.
+    function test_qcOfATrueHdTrackInAContainerMeasuresTheSameStream() {
+        const win = createTemporaryObject(mainWindowComponent, testCase);
+        verify(win !== null);
+        QcController.measureFile(streamUrl);
+        tryCompare(QcController, "busy", false, 30000);
+        const summary = QcController.summaryLine;
+        const programmes = JSON.stringify(QcController.programmes);
+        const integrity = QcController.integrityText;
+        for (const item of containerUrls) {
+            QcController.measureFile(item.url);
+            tryCompare(QcController, "busy", false, 30000);
+            compare(QcController.error, "", item.name);
+            compare(QcController.summaryLine, summary, item.name);
+            compare(JSON.stringify(QcController.programmes), programmes, item.name);
+            compare(QcController.integrityOk, true, item.name);
+            compare(QcController.integrityText, integrity, item.name);
+        }
+    }
+
     function test_qcOfAStreamJoinedEndToEndFailsTheIntegrityGate() {
         const win = createTemporaryObject(mainWindowComponent, testCase);
         verify(win !== null);

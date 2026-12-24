@@ -22,6 +22,7 @@
 #include "iclforge/truehd/io/major_sync.hpp"
 #include "container_input.hpp"
 #include "container_stream.hpp"
+#include "truehd_core.hpp"
 
 namespace forge_gui {
 
@@ -120,6 +121,13 @@ std::expected<std::unique_ptr<TruehdPcmSource>, std::string> TruehdPcmSource::op
         }
         trim = stream.trim;
         source->info_.trim_note = std::move(stream.trim_note);
+        // A Blu-ray's track may carry an AC-3 core between its access units, which no TrueHD decoder
+        // reads: it is set aside, as forge does.
+        if (stream.container.stream_type == 0x83) {
+            if (auto stripped = iclforge::apps::strip_ac3_core(stream.bytes)) {
+                stream.bytes = std::move(stripped->bytes);
+            }
+        }
         source->bytes_ = std::make_shared<iclforge::apps::MemoryByteSource>(std::move(stream.bytes));
     } else {
         // Matroska and MP4: the track is found where it lies and read from there.
@@ -154,6 +162,51 @@ std::expected<std::unique_ptr<TruehdPcmSource>, std::string> TruehdPcmSource::op
     }
     source->seek_to(0);
     return source;
+}
+
+void TruehdPcmSource::ignore_trim() {
+    const std::lock_guard lock{mutex_};
+    skip_ = 0;
+    info_.skipped_frames = 0;
+    info_.frames = stream_samples_;
+    seek_to(0);
+}
+
+std::vector<std::byte> TruehdPcmSource::stream_head(std::size_t bytes) {
+    const std::lock_guard lock{mutex_};
+    std::vector<std::byte> head(static_cast<std::size_t>(std::min<std::uint64_t>(bytes, bytes_->size())));
+    head.resize(bytes_->read(0, head));
+    return head;
+}
+
+bool measures_as_truehd(const std::filesystem::path& path) {
+    FileByteSource file{path};
+    if (!file.ok()) {
+        return false;
+    }
+    std::vector<std::byte> head(static_cast<std::size_t>(std::min<std::uint64_t>(file.size(), kSniffBytes)));
+    head.resize(file.read(0, head));
+    // The set without TrueHD: a reader that passes a TrueHD track over for want of any other says so.
+    constexpr iclforge::apps::CodecSet kOthers{};
+    switch (iclforge::apps::sniff_container(head)) {
+        case iclforge::apps::ContainerKind::kUnknown:
+            head.resize(std::min(head.size(), th::kMaxLeadingBytes + 4096));
+            return head.size() >= 8 && th::find_stream_start(head).has_value();
+        case iclforge::apps::ContainerKind::kMpegTs: {
+            if (file.size() > kTransportStreamLimit) {
+                return false;
+            }
+            std::vector<std::byte> whole(static_cast<std::size_t>(file.size()));
+            whole.resize(file.read(0, whole));
+            return iclforge::apps::elementary_stream_from_bytes(whole, kOthers).declined_codec ==
+                   iclforge::apps::TrackCodec::kTruehd;
+        }
+        case iclforge::apps::ContainerKind::kMatroska:
+        case iclforge::apps::ContainerKind::kMp4:
+            return iclforge::apps::index_container_track(file, kOthers).declined_codec ==
+                   iclforge::apps::TrackCodec::kTruehd;
+    }
+    return false;
 }
 
 std::string TruehdPcmSource::scan() {

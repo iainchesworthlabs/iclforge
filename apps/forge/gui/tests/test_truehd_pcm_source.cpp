@@ -282,9 +282,11 @@ void write_all(const fs::path& path, std::span<const std::byte> bytes) {
 }
 
 // The fixture's access units muxed into a container, written to a temporary file that the caller
-// removes. `edit` is an MP4's edit list: the priming skipped and the samples played.
+// removes. `edit` is an MP4's edit list: the priming skipped and the samples played. `core` is an
+// AC-3 frame put ahead of each access unit, as a Blu-ray's TrueHD track may carry one.
 fs::path write_wrapped(const std::string& fixture_file, Wrap wrap, const std::string& name,
-                       std::optional<mp4::MuxOptions::Edit> edit = std::nullopt) {
+                       std::optional<mp4::MuxOptions::Edit> edit = std::nullopt,
+                       std::span<const std::byte> core = {}) {
     const std::vector<std::byte> stream = read_all(fixture(fixture_file));
     const auto info = th::probe_stream(stream);
     REQUIRE(info.has_value());
@@ -303,6 +305,14 @@ fs::path write_wrapped(const std::string& fixture_file, Wrap wrap, const std::st
     }
     REQUIRE(!units.empty());
     REQUIRE(channels > 0);
+    std::vector<std::vector<std::byte>> with_core;
+    if (!core.empty()) {
+        for (auto& unit : units) {
+            auto& joined = with_core.emplace_back(core.begin(), core.end());
+            joined.insert(joined.end(), unit.begin(), unit.end());
+        }
+        units.assign(with_core.begin(), with_core.end());
+    }
     const auto per_unit = static_cast<std::uint32_t>(info->samples_per_access_unit);
     std::vector<std::byte> file;
     if (wrap == Wrap::kMatroska) {
@@ -364,6 +374,7 @@ TEST_CASE("a TrueHD track in Matroska, MP4 or a Blu-ray transport stream plays a
             auto source = forge_gui::TruehdPcmSource::open(path, th::Presentation::kBest, &no_truehd_track);
             REQUIRE(source.has_value());
             CHECK_FALSE(no_truehd_track);
+            CHECK(forge_gui::measures_as_truehd(path));
             const forge_gui::TruehdPcmInfo& info = (*source)->info();
             CHECK(info.container == item.kind);
             CHECK(info.channels == 6);
@@ -415,6 +426,30 @@ TEST_CASE("an MP4 edit list's priming is not delivered and its end is cut", "[gu
     REQUIRE((*source)->read(2500, 300, trimmed) == 300);
     REQUIRE((*bare)->read(2600, 300, whole) == 300);
     CHECK(trimmed == whole);
+    // A measurement is of all the stream, whatever the edit list leaves out of the playing.
+    (*source)->ignore_trim();
+    CHECK((*source)->info().frames == 12000);
+    CHECK((*source)->info().skipped_frames == 0);
+    REQUIRE((*source)->read(0, 12000, trimmed) == 12000);
+    REQUIRE((*bare)->read(0, 12000, whole) == 12000);
+    CHECK(trimmed == whole);
+    std::error_code ignored;
+    fs::remove(path, ignored);
+}
+
+TEST_CASE("the AC-3 core of a Blu-ray TrueHD track is set aside", "[gui][truehd][container]") {
+    const std::vector<std::byte> ac3 = read_all(
+        fixture("../../../../../libs/base/fuzz/seeds/fuzz_wav_read/roundtrip-stereo.ac3"));
+    const auto frame = iclforge::ac3::io::read_frame_header(ac3);
+    REQUIRE(frame.has_value());
+    const fs::path path = write_wrapped("truehd_m51_s24.thd", Wrap::kBluRayTs, "core.m2ts",
+                                        std::nullopt, std::span{ac3}.first(frame->bytes));
+    auto source = forge_gui::TruehdPcmSource::open(path);
+    REQUIRE(source.has_value());
+    CHECK((*source)->info().units == 300);
+    CHECK(hex(iclforge::base::crypto::sha256(decode_all(**source, 4096))) == kFixtures[0].sha256);
+    CHECK((*source)->decode_errors() == 0);
+    CHECK(forge_gui::measures_as_truehd(path));
     std::error_code ignored;
     fs::remove(path, ignored);
 }
@@ -434,6 +469,9 @@ TEST_CASE("a container with no TrueHD track is left to the readers of the other 
     const auto source = forge_gui::TruehdPcmSource::open(path, th::Presentation::kBest, &no_truehd_track);
     REQUIRE_FALSE(source.has_value());
     CHECK(no_truehd_track);
+    CHECK_FALSE(forge_gui::measures_as_truehd(path));
+    CHECK_FALSE(forge_gui::measures_as_truehd(fixture("two-programmes.ec3")));
+    CHECK(forge_gui::measures_as_truehd(fixture("truehd_m51_s24.thd")));
     std::error_code ignored;
     fs::remove(path, ignored);
 }
