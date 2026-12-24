@@ -514,8 +514,6 @@ Each release from v0.11.0-beta.1 has sink firmware for the ESP32-S3, the ESP32-C
 
 **AC-4 on the sinks.** The released images for the ESP32-P4 and the ESP32-S3 have the AC-4 decoder and list `ac4`. In your own build, add `sdkconfig.ac4`.
 
-**TrueHD on the sinks.** The images for the ESP32-P4 and the ESP32-S3 have the TrueHD decoder and list `truehd`. A P4 gives a limit of 6 channels, and an S3 a limit of 2. The server sends the presentation that fits, or PCM. The C6 has no memory for the decoder and gets PCM.
-
 | Board | AC-4 in real time | What it tells the server |
 |---|---|---|
 | ESP32-P4 at 360 MHz | 2.0 and 5.1 | 6 channels ([AC-4 from a server, on the P4](../platforms/bare-metal/esp32-p4.md#ac-4-from-a-server)) |
@@ -524,9 +522,7 @@ Each release from v0.11.0-beta.1 has sink firmware for the ESP32-S3, the ESP32-C
 
 The boards do not decode the objects of a presentation. If a stream is above the limits of a sink, the desktop player decodes it and sends PCM.
 
-**TrueHD on the sinks.** The ESP32-P4 and ESP32-S3 images list `truehd`: a P4 states 6 channels and
-an S3 states 2. A server sends the presentation that fits, or PCM. The S3 does not decode 5.1 in real
-time ([on the S3](../platforms/bare-metal/esp32-s3.md#truehd)), and the C6 has no room for the decoder.
+**TrueHD on the sinks.** The images for the ESP32-P4 and the ESP32-S3 list `truehd`. A P4 gives a limit of 6 channels, and an S3 a limit of 2. The server sends the presentation that fits, or PCM. The S3 does not decode 5.1 in real time ([on the S3](../platforms/bare-metal/esp32-s3.md#truehd)). The C6 has no memory for the decoder, and gets PCM.
 
 ## Where it runs
 
