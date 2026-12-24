@@ -45,8 +45,10 @@ constexpr std::array<Gap, 3> kGaps{{
     {.begin = kPayloadAt + static_cast<std::int64_t>(kMatEndCodeOffset), .end = kBurst},
 }};
 
-// How far apart two access units' timing may put them before they are taken as not following on.
-constexpr std::int64_t kLongestGapBytes = kBurst / 2 - kPayloadAt;
+// How far apart two access units' timing may put them before they are taken as not following on. A
+// unit starts to arrive at least one unit and at most 75 ms before its decode (TH spec §18.1), so
+// 75 ms is the longest step from one start to the next: 90 units at 48 kHz.
+constexpr std::int64_t kLongestStepBytes = 90 * static_cast<std::int64_t>(kMatUnitPeriodBytes);
 
 // The first offset at or after `at` that can hold a byte of an access unit; kBurst when this burst
 // has none.
@@ -265,7 +267,7 @@ std::vector<std::byte> MatPacker::take_burst() {
     return out;
 }
 
-std::expected<std::optional<std::vector<std::byte>>, MatError> MatPacker::push(
+std::expected<std::vector<std::vector<std::byte>>, MatError> MatPacker::push(
     std::span<const std::byte> access_unit) {
     if (access_unit.size() < kMinAccessUnitBytes || (access_unit.size() & 1U) != 0 ||
         length_of(access_unit) != access_unit.size()) {
@@ -285,7 +287,7 @@ std::expected<std::optional<std::vector<std::byte>>, MatError> MatPacker::push(
         if (unit_samples_ != 0) {
             const auto samples = static_cast<std::uint16_t>(timing - input_timing_);
             const std::int64_t apart = samples * (period / unit_samples_);
-            if (unit_start_ + apart - cursor_ < kLongestGapBytes) {
+            if (apart <= kLongestStepBytes) {
                 period = apart;
             }
         }
@@ -296,10 +298,9 @@ std::expected<std::optional<std::vector<std::byte>>, MatError> MatPacker::push(
     unit_start_ = start;
     input_timing_ = timing;
 
-    // No unit reaches past the burst after the one it starts in, and none starts past the next one:
-    // the longest unit is 8,190 bytes and the longest gap half a burst. So one burst at most is
-    // done.
-    std::optional<std::vector<std::byte>> done;
+    // The bursts before the one the unit ends in are done. Those that lie in a gap whole hold
+    // padding only.
+    std::vector<std::vector<std::byte>> done;
     cursor_ = start;
     std::span<const std::byte> rest = access_unit;
     bool counted = false;
@@ -308,7 +309,7 @@ std::expected<std::optional<std::vector<std::byte>>, MatError> MatPacker::push(
             cursor_ = next_free(cursor_);
         }
         if (cursor_ >= kBurst) {
-            done = take_burst();
+            done.push_back(take_burst());
             counted = false;
             continue;
         }
@@ -346,9 +347,8 @@ std::expected<std::vector<std::byte>, MatError> wrap_mat_stream(
         if (!pushed) {
             return std::unexpected(pushed.error());
         }
-        const std::optional<std::vector<std::byte>>& burst = *pushed;
-        if (burst.has_value()) {
-            carrier.insert(carrier.end(), burst->begin(), burst->end());
+        for (const std::vector<std::byte>& burst : *pushed) {
+            carrier.insert(carrier.end(), burst.begin(), burst.end());
         }
     }
     if (auto last = packer.flush()) {

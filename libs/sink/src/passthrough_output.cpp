@@ -300,8 +300,9 @@ void PassthroughOutput::write_truehd_locked(const sendspin::BurstChunk& chunk) {
             reset_mat_locked();
             return;
         }
-        if (packed->has_value()) {
-            pending_.push_back({.burst = std::move(**packed), .due_us = mat_burst_us_ + offset_us_.value_or(0)});
+        for (std::vector<std::byte>& burst : *packed) {
+            pending_.push_back(
+                {.burst = std::move(burst), .due_us = mat_burst_us_ + offset_us_.value_or(0)});
             mat_burst_us_ += period_us;
         }
         at += words * 2;

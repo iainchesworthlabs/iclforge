@@ -117,19 +117,19 @@ bool pass_truehd(const Source& source, iclforge::audio::PassthroughSink& sink,
         if (std::chrono::steady_clock::now() >= until) {
             return true;
         }
-        const auto burst = packer.push(*unit);
-        if (!burst) {
-            std::printf("MAT packer refused an access unit: %s\n",
-                        std::string(iclforge::containers::iec61937::describe(burst.error())).c_str());
+        const auto bursts_done = packer.push(*unit);
+        if (!bursts_done) {
+            std::printf(
+                "MAT packer refused an access unit: %s\n",
+                std::string(iclforge::containers::iec61937::describe(bursts_done.error())).c_str());
             return false;
         }
-        if (!*burst) {
-            continue;  // still gathering the 24 access units of this burst
+        for (const auto& burst : *bursts_done) {  // none while the burst is being filled
+            if (!submit_paced(sink, burst, until)) {
+                return false;
+            }
+            ++bursts;
         }
-        if (!submit_paced(sink, **burst, until)) {
-            return false;
-        }
-        ++bursts;
     }
     return true;
 }
