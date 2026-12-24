@@ -1,0 +1,11 @@
+/* The ICL Forge palette for iainchesworthlabs.com/forge/: the red and the ink of assets/icon/iclforge-icon.svg. */
+[data-app="forge"] {
+  --app-primary:       light-dark(#b82009, #ff5a3d);
+  --app-on-primary:    light-dark(#ffffff, #1a1918);
+  --app-accent:        light-dark(#b82009, #ff7359);
+  --app-link:          light-dark(#b82009, #ff7359);
+  --app-tint:          light-dark(#fff2ef, #3a1a14);
+  --app-gradient-from: light-dark(#201e1d, #1a1918);
+  --app-gradient-to:   light-dark(#b82009, #8c1a07);
+  --app-on-gradient:   light-dark(#ffffff, #f3f2f2);
+}
