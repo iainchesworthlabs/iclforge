@@ -418,9 +418,29 @@ tools/checks/check_doc_paths.py` checks every path the prose names, `python tool
 runs both, and `python -m mkdocs build --strict` (after `pip install -r
 requirements/requirements-docs.txt`) builds the site.
 
-**Voice.** No hyperbole, marketing copy, or flourishes. State the fact; do not set it up as
-"it is not A, it is B." Shorter is better. If two sentences say the same thing, keep one. Write
-the codecs as AC-3, E-AC-3 and AC-4, hyphenated.
+**Language.** Write the documentation in ASD-STE100 Simplified Technical English (Issue 9). These are the
+rules that change a page the most:
+
+- A sentence has a maximum of 25 words. An instruction has a maximum of 20 words.
+- A paragraph has a maximum of 6 sentences and one topic.
+- Give one instruction in each sentence. Start it with the verb: "Set the bitrate."
+- Use the active voice. Use the simple present, the simple past or the future. Do not write
+  `has changed` or `is running`.
+- Use a word with one meaning only, and always use the same word for the same thing.
+- Do not use contractions, or a dash that joins two sentences.
+- Use a list when a sentence has more than two items or conditions.
+- State the fact. Do not use marketing language. If two sentences say the same thing, keep one.
+
+The names in the code, the standards and the user interface are technical nouns, so use them as they are:
+`frmsiz`, dependent substream, downmix. The operations of this subject are technical verbs: encode,
+decode, mux, demux, render, pan, quantize, stream, sign, build, link. Write the codecs as AC-3, E-AC-3 and
+AC-4, with the hyphen.
+
+`python tools/checks/check_ste.py <page>` finds the errors that a program can measure. It does not
+contain the ASD-STE100 dictionary, which is ASD's copyright. You can get a copy of the standard from
+[asd-ste100.org](https://www.asd-ste100.org/). The rules do not apply to `CHANGELOG.md`, to
+`docs/history.md`, to licence texts, or to quotations. The change to ASD-STE100 is not complete, so some
+pages still have the old style.
 
 Product and usage pages — Forge, Crucible, Hearth (except `design/`), install and first-run
 guides — are for a technical lay reader. Be clear, professional, and direct. Explain a domain
