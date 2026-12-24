@@ -578,6 +578,23 @@ jobs:
           cp -R image/. started/
           hdiutil detach image
           unzip -q iclforge-hearth-*-Darwin.zip -d started/hearth
+          for archive in iclforge-crucible-*-Darwin.zip; do
+            unzip -q "$archive" -d "started/$(basename "$archive" .zip)"
+          done
+          # This runner has Homebrew, and a user's Mac possibly has not: a program that starts here
+          # can still need a library of Homebrew's. The first line that otool prints for a file (one
+          # for each architecture) is the file's own path, thus only the lines with a tab count.
+          outside="$(find started -type f -print0 | while IFS= read -r -d '' file; do
+            case "$(file -b "$file")" in
+              (*Mach-O*) otool -L "$file" | awk -v file="$file" \
+                '/^\t(\/opt\/|\/usr\/local\/|\/Users\/)/ { print file " needs " $1 }' ;;
+            esac
+          done)"
+          if [ -n "$outside" ]; then
+            echo "::error::the packages need libraries that a user's Mac does not have:"
+            echo "$outside" | sort -u
+            exit 1
+          fi
           run started/bin/forge --version
           run started/forge-gui.app/Contents/MacOS/forge-gui --smoke \
             libs/base/fuzz/seeds/fuzz_wav_read/roundtrip-stereo.wav forge-gui.ac3 forge-gui.png
