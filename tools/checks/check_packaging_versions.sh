@@ -343,7 +343,7 @@ if [[ -n "$latest_tag" ]]; then
         advise "conandata.yml has no entry for $latest_version - packaging/conan/conandata.yml needs a bump (docs/releasing.md#conan-recipe)"
     fi
 
-    winget_dir="$root/packaging/winget/manifests/i/iainchesworthlabs/ac3forge/$latest_version"
+    winget_dir="$root/packaging/winget/manifests/i/iainchesworthlabs/iclforge/$latest_version"
     [[ -d "$winget_dir" ]] ||
         advise "no winget manifest directory for $latest_version - packaging/winget/manifests/ needs a new version directory (docs/releasing.md#winget-manifest)"
 else

@@ -215,6 +215,8 @@ This makes a ZIP. If `makensis` is on `PATH`, it also makes an NSIS installer. I
 
 CI packages `windows-msvc` in each run that builds it, as a test of the packaging. That leg installs NSIS, and fails if there is no installer. A release packages all `release_package` legs: Windows x64 and ARM64, Linux x64 and arm64, and macOS. See [Packaging](../building.md#packaging) and [the winget manifest](../releasing.md#winget-manifest).
 
+**The Visual C++ runtime.** Each package has the DLLs of the runtime beside its programs, so the computer does not need the Visual C++ Redistributable. `cmake/WindowsRuntime.cmake` copies them from Visual Studio. `tools/ci/check_windows_runtime.py packages/*.zip` finds a package without them.
+
 **The x64 installer** (`iclforge-<version>-win64.exe`) contains `forge`, `forge-gui` and `hearth`. The Start Menu folder has an entry for `forge-gui`, an entry for `hearth`, and a "forge command prompt" with the `bin` folder on `PATH`. Crucible is not in the installer, because its driver has a test signature only (`cmake/CPackProjectConfig.cmake`).
 
 **The ZIP archives** are one for each component: the runtime, `iclforge-dev-*` (the library), `iclforge-hearth-*` and `iclforge-crucible-*`. v0.11.0-beta.1 has all four for x64.

@@ -50,6 +50,7 @@ class BumpPlan:
     source_sha256: str
     dmg_sha256: str | None = None
     winzip_sha256: str | None = None
+    winexe_sha256: str | None = None
     repo: str = REPO
     results: list[EditResult] = field(default_factory=list)
 
@@ -157,7 +158,7 @@ def bump_homebrew_cask(root: Path, plan: BumpPlan, *, dry_run: bool) -> None:
     def edit(text: str) -> str:
         # No `^`/MULTILINE anchor needed: this is the file's first `version "..."`
         # occurrence (the cask's own top-level stanza field) - the later
-        # `dmg_version = version.major_minor_patch` reference has no quote after
+        # `dmg_version = version.to_s...` reference has no quote after
         # `version`, so it can't collide with this pattern.
         text = _substitute_once(
             text,
@@ -195,14 +196,6 @@ def bump_conan(root: Path, plan: BumpPlan, *, dry_run: bool) -> None:
 
 
 _WINGET_INSTALLER_TEMPLATE = """\
-# Points at the win64.zip release asset (.github/workflows/release.yml's
-# windows-msvc leg) rather than an NSIS .exe: tools/release/bump_manifests.py
-# renders this zip shape and never downloads the .exe (docs/releasing.md#winget-manifest
-# says how a release that ships an installer is converted by hand). The zip
-# carries both end-user binaries (bin/forge.exe, bin/forge-gui.exe -
-# CPack's "runtime" component, see docs/releasing.md#what-gets-published).
-# InstallerType zip + NestedInstallerType portable installs straight from
-# that archive with no separate installer to run.
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.12.0.schema.json
 PackageIdentifier: iainchesworthlabs.iclforge
 PackageVersion: {version}
@@ -210,6 +203,28 @@ InstallerLocale: en-US
 Platform:
   - Windows.Desktop
 MinimumOSVersion: 10.0.17763.0
+{installer_type}Dependencies:
+  # The programs need the Visual C++ runtime. The packages have its DLLs after 0.11.0-beta.1
+  # (cmake/WindowsRuntime.cmake). In that release they have only its installer, which nothing starts.
+  PackageDependencies:
+    - PackageIdentifier: Microsoft.VCRedist.2015+.x64
+Installers:
+  - Architecture: x64
+    InstallerUrl: {installer_url}
+    # The SHA-256 of the release file. SHA512SUMS does not have it.
+    InstallerSha256: {installer_sha256}
+ManifestType: installer
+ManifestVersion: 1.12.0
+"""
+
+# The installer (NSIS) has forge, forge-gui and hearth, with Start Menu entries.
+_WINGET_NSIS = """\
+InstallerType: nullsoft
+Scope: machine
+"""
+
+# For a release without an installer. The .zip has forge and forge-gui.
+_WINGET_ZIP = """\
 InstallerType: zip
 NestedInstallerType: portable
 NestedInstallerFiles:
@@ -217,17 +232,6 @@ NestedInstallerFiles:
     PortableCommandAlias: forge
   - RelativeFilePath: bin/forge-gui.exe
     PortableCommandAlias: forge-gui
-Installers:
-  - Architecture: x64
-    InstallerUrl: {installer_url}
-    # Computed directly (sha256sum) from the release asset - winget wants
-    # SHA256, unlike the SHA512SUMS release.yml publishes (see
-    # docs/releasing.md#what-gets-published). If `winget install` ever
-    # reports a mismatch, trust winget's reported hash over this one and
-    # update it here, same policy as the vcpkg port's SHA512 comment.
-    InstallerSha256: {winzip_sha256}
-ManifestType: installer
-ManifestVersion: 1.12.0
 """
 
 _WINGET_VERSION_TEMPLATE = """\
@@ -259,9 +263,7 @@ ShortDescription: Clean-room AC-3/E-AC-3/AC-4 encoder, decoder and Atmos object-
 Description: >-
   iclforge is a clean-room C++23 implementation of the AC-3 (ATSC A/52, "Dolby Digital"),
   E-AC-3 ("Dolby Digital Plus") and AC-4 codecs, including a spatial object layer for
-  Atmos-style authoring and decode. This package installs forge (the command-line
-  encoder and decoder) and forge-gui (the Qt6 desktop application) as portable executables;
-  both encode and decode AC-3, E-AC-3 and AC-4.
+  Atmos-style authoring and decode. This package installs {programs}.
 Moniker: iclforge
 Tags:
   - audio
@@ -285,12 +287,12 @@ def bump_winget(root: Path, plan: BumpPlan, *, dry_run: bool) -> None:
     # iainchesworthlabs.ac3forge stay in the ac3forge directory as they were made.
     base = root / "packaging/winget/manifests/i/iainchesworthlabs/iclforge"
 
-    if plan.winzip_sha256 is None:
+    if plan.winexe_sha256 is None and plan.winzip_sha256 is None:
         plan.results.append(
             EditResult(
                 base / plan.version,
                 "skipped",
-                "no iclforge-*-win64.zip release asset - windows-msvc leg did not package "
+                "no iclforge-*-win64.exe or .zip release asset - windows-msvc leg did not package "
                 "this release",
             )
         )
@@ -298,18 +300,29 @@ def bump_winget(root: Path, plan: BumpPlan, *, dry_run: bool) -> None:
 
     version_dir = base / plan.version
     bare_version = plan.version.split("-", 1)[0]
+    installed = plan.winexe_sha256 is not None
     installer_url = (
         f"https://github.com/{plan.repo}/releases/download/{plan.tag}/"
-        f"iclforge-{bare_version}-win64.zip"
+        f"iclforge-{bare_version}-win64.{'exe' if installed else 'zip'}"
     )
     release_notes_url = f"https://github.com/{plan.repo}/releases/tag/{plan.tag}"
 
     installer_yaml = _WINGET_INSTALLER_TEMPLATE.format(
-        version=plan.version, installer_url=installer_url, winzip_sha256=plan.winzip_sha256
+        version=plan.version,
+        installer_type=_WINGET_NSIS if installed else _WINGET_ZIP,
+        installer_url=installer_url,
+        installer_sha256=plan.winexe_sha256 if installed else plan.winzip_sha256,
     )
     version_yaml = _WINGET_VERSION_TEMPLATE.format(version=plan.version)
     locale_yaml = _WINGET_LOCALE_TEMPLATE.format(
-        version=plan.version, release_notes_url=release_notes_url
+        version=plan.version,
+        release_notes_url=release_notes_url,
+        programs=(
+            "forge (the command-line encoder\n"
+            "  and decoder), forge-gui (its desktop application) and hearth (a player and multi-room server)"
+            if installed
+            else "forge (the command-line encoder\n  and decoder) and forge-gui (its desktop application)"
+        ),
     )
     files = {
         version_dir / "iainchesworthlabs.iclforge.installer.yaml": installer_yaml,
@@ -353,6 +366,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--source-sha256", required=True, help="SHA256 of the source tarball")
     parser.add_argument("--dmg-sha256", help="SHA256 of iclforge-*-Darwin.dmg, if it was built")
     parser.add_argument("--winzip-sha256", help="SHA256 of iclforge-*-win64.zip, if it was built")
+    parser.add_argument("--winexe-sha256", help="SHA256 of iclforge-*-win64.exe, if it was built")
     parser.add_argument("--repo", default=REPO, help="owner/name; default: $GITHUB_REPOSITORY")
     parser.add_argument("--root", type=Path, default=Path())
     parser.add_argument("--dry-run", action="store_true")
@@ -366,6 +380,7 @@ def main(argv: list[str] | None = None) -> int:
         source_sha256=args.source_sha256,
         dmg_sha256=args.dmg_sha256,
         winzip_sha256=args.winzip_sha256,
+        winexe_sha256=args.winexe_sha256,
         repo=args.repo,
     )
     return run(plan, args.root, dry_run=args.dry_run)

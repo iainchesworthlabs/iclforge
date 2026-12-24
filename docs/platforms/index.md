@@ -53,8 +53,8 @@ The driver has a **test signature only**, so a Windows machine with default sett
 |---|---|---|
 | **A shell** (`forge`) | Windows, Linux (also the Pi) and macOS | [CLI reference](../forge/cli/index.md), [Forge](../forge/index.md) |
 | **A window** (`forge-gui`) | Windows, Linux and macOS, with packages for all three. From source, only the Windows presets build it by default. On the others, set `-DICLFORGE_BUILD_GUI=ON`. Qt is necessary on all of them | [GUI guide](../forge/gui/index.md) |
-| **A desktop application** (Crucible) | Windows and Linux, with packages in each release. The macOS code compiles, but there is no recorded run of the application | [Crucible](../crucible/index.md) |
-| **A desktop player** (`hearth`) | Windows and Linux, with packages in each release. On macOS it builds in CI, but the release DMG does not contain it. There is a recorded run of the window only on Windows | [Hearth](../hearth/index.md) |
+| **A desktop application** (Crucible) | Windows and Linux, with packages in each release. macOS has a package from the next release. There is no recorded run on macOS | [Crucible](../crucible/index.md) |
+| **A desktop player** (`hearth`) | Windows and Linux, with packages in each release, and macOS with a package from the next release. There is a recorded run of the window only on Windows | [Hearth](../hearth/index.md) |
 | **A Hearth sink** (`hearth_sink`) | The ESP32-S3, as one player or as two boards in a group. The ESP32-C6, in stereo only ([setup guide](https://github.com/iainchesworthlabs/iclforge/blob/main/firmware/hearth-sink/README.md#on-the-esp32-c6)). The ESP32-P4, chip revisions v1.x and v3.x. The v3.x image has a lyric screen for a 7-inch panel | [Hearth](../hearth/index.md), [An ESP32-S3 sink](../hearth/sink-esp32-s3.md), [An ESP32-P4 sink](../hearth/sink-esp32-p4.md) |
 | **C++** | Each desktop platform above, WebAssembly and [bare metal](bare-metal/index.md) | [Library conventions](../library/index.md) |
 | **C** | Each place where the C++ library builds | [C API](../library/c-api.md) |

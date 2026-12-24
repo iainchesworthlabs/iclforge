@@ -17,7 +17,7 @@
 class Iclforge < Formula
   desc "Clean-room AC-3/E-AC-3/AC-4 encoder, decoder and Atmos object-layer CLI"
   homepage "https://github.com/iainchesworthlabs/iclforge"
-  url "https://github.com/iainchesworthlabs/ac3forge/archive/refs/tags/v0.11.0-beta.1.tar.gz"
+  url "https://github.com/iainchesworthlabs/iclforge/archive/refs/tags/v0.11.0-beta.1.tar.gz"
   # Computed directly (sha256sum) from the same release tarball the vcpkg
   # port's portfile.cmake pins by SHA512 - see that file's comment. If
   # `brew install` reports a mismatch, trust brew's reported hash over this
@@ -28,14 +28,23 @@ class Iclforge < Formula
 
   depends_on "cmake" => :build
   # The project file's reader (apps/shared/project) and the scene file's (libs/objects). Header-only,
-  # 3.12.0 or newer; without it cmake/NlohmannJson.cmake fetches it from GitHub at configure time,
-  # as cmake/Fmt.cmake does {fmt}.
+  # 3.12.0 or newer. This and {fmt} must be here: without them CMake downloads them at configure
+  # time, and Homebrew refuses a download through FetchContent.
   depends_on "nlohmann-json" => :build
-  # The reader of decimal text behind iclforge::base::parse_double (libs/base). Header-only; without
-  # it cmake/FastFloat.cmake fetches it from GitHub at configure time, as cmake/Fmt.cmake does {fmt}.
-  depends_on "fast_float" => :build
+  # Not a build-only dependency: forge links Homebrew's shared {fmt}. 11.1.0 or newer.
+  depends_on "fmt"
+
+  # The reader of decimal text behind iclforge::base::parse_double (libs/base). Header-only. Not
+  # Homebrew's fast_float: that is version 9, and its CMake package answers only a request for the
+  # same major version, where cmake/FastFloat.cmake asks for 8. This is the version that file names.
+  resource "fast_float" do
+    url "https://github.com/fastfloat/fast_float/archive/refs/tags/v8.2.10.tar.gz"
+    sha256 "76f958dd97b1cf4d8862d1f0986a47d4bdfa8845252bae15ef0f40de3b95961f"
+  end
 
   def install
+    (buildpath/"fast_float").install resource("fast_float")
+
     # DERIVED_VERSION_OVERRIDE: cmake/GitVersionDerivation.cmake derives the
     # project version via `git describe`, which finds nothing in a release
     # tarball (no .git directory) and silently falls back to "0.0.0-dev".
@@ -50,6 +59,7 @@ class Iclforge < Formula
                      "-DICLFORGE_BUILD_FUZZERS=OFF",
                      "-DICLFORGE_FETCH_CATCH2=OFF",
                      "-DDERIVED_VERSION_OVERRIDE=v#{version}",
+                     "-DFETCHCONTENT_SOURCE_DIR_FAST_FLOAT=#{buildpath}/fast_float",
                      *std_cmake_args
     system "cmake", "--build", "build"
     system "cmake", "--install", "build"

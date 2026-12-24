@@ -1050,6 +1050,13 @@ jobs:
             exit 1
           fi
 
+      # This runner has the Visual C++ runtime, and a user's computer possibly has not: no test
+      # that starts a program here can find a package without it.
+      - name: Assert the packages have the Visual C++ runtime (Windows)
+        if: matrix.packageable && (matrix.preset == 'windows-msvc' || (inputs.do_package && matrix.release_package)) && runner.os == 'Windows'
+        shell: bash
+        run: python tools/ci/check_windows_runtime.py packages/*.zip
+
       # The demo's own archive (cmake/Packaging.cmake's crucible component).
       # Without this the component could stop being packaged - a stale
       # CPACK_COMPONENTS_ALL, a rename, the option not reaching cpack - and

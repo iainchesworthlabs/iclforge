@@ -13,9 +13,8 @@ ShortDescription: Clean-room AC-3/E-AC-3/AC-4 encoder, decoder and Atmos object-
 Description: >-
   iclforge is a clean-room C++23 implementation of the AC-3 (ATSC A/52, "Dolby Digital"),
   E-AC-3 ("Dolby Digital Plus") and AC-4 codecs, including a spatial object layer for
-  Atmos-style authoring and decode. This package installs forge (the command-line
-  encoder and decoder) and forge-gui (the Qt6 desktop application) as portable executables;
-  both encode and decode AC-3, E-AC-3 and AC-4.
+  Atmos-style authoring and decode. This package installs forge (the command-line encoder
+  and decoder), forge-gui (its desktop application) and hearth (a player and multi-room server).
 Moniker: iclforge
 Tags:
   - audio
