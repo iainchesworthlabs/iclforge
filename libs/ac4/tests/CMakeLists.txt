@@ -84,6 +84,7 @@ if(NOT BUILD_SHARED_LIBS)
         decoder/test_multichannel.cpp
         decoder/test_noise_fill.cpp
         decoder/test_object_render.cpp
+        decoder/test_alternative.cpp
         decoder/test_objects.cpp
         decoder/test_pcm.cpp
         decoder/test_presentation.cpp
