@@ -1,27 +1,14 @@
 # Listening test responses
 
-**No listening session has been run yet.** This directory is where the
-answers land when one is, and it is empty of data on purpose rather than by
-oversight — `docs/verification.md` still says no listening test has been
-run because that is still true. See
-[`../README.md`](../README.md) for the operator's sequence and
-[`docs/landscape.md`](../../../docs/landscape.md#listening-test) for the
-protocol.
+**There is no recorded listening test.** Put the answers of a test in this directory. See [the instructions](../README.md) and [the method](../../../docs/landscape.md#listening-test).
 
-Commit one CSV per listener per session, under a directory named for the
-session, e.g. `2026-09-mushra-stereo/alice.csv`. Commit that session's
-`trials.csv` and `session.json` beside them: without the key the answers
-cannot be scored, and without `session.json` nobody can tell later which
-render mode, seed and baseline version produced them.
+Commit one CSV file for each listener, in a directory with the name of the session, for example `2026-09-mushra-stereo/alice.csv`. Also commit `trials.csv` and `session.json` of that session. `trials.csv` is the key that the score needs. `session.json` has the render mode, the seed and the version.
 
 ## Schema
 
-`gen_listening_stimuli.py` writes a `responses_template.csv` with the right
-columns already filled in for the session it generated; copying that is
-better than typing one of these from scratch.
+`gen_listening_stimuli.py` writes `responses_template.csv` with the correct columns. Copy that file for each listener.
 
-**MUSHRA** — one row per (trial, label), which is one row per condition per
-leg:
+**MUSHRA**: one row for each trial and label.
 
 ```csv
 listener,trial,leg,label,score
@@ -29,10 +16,9 @@ alice,1,ac3-51-448,A,100
 alice,1,ac3-51-448,B,42
 ```
 
-`score` is BS.1534-3's 0–100 continuous quality scale. `label` is the blind
-label from `trials.csv`; the listener never sees which condition it is.
+`score` is a quality from 0 to 100 (BS.1534-3). `label` is the blind label from `trials.csv`. The listener does not see the condition.
 
-**ABX** — one row per trial:
+**ABX**: one row for each trial.
 
 ```csv
 listener,trial,answer
@@ -40,9 +26,6 @@ solo,1,a
 solo,2,b
 ```
 
-`answer` is `a` or `b`: which of the two the listener judged X to be a copy
-of. The scoring script reads the correct answer out of `trials.csv`.
+`answer` is `a` or `b`: the one that the listener thinks is the same as X. The score tool gets the correct answer from `trials.csv`.
 
-The `listener` column is a stable identifier for one person across a session,
-not a name that has to mean anything. It is what post-screening excludes on,
-and what the results table counts, so two people must not share one.
+The `listener` column identifies one person in a session. It does not have to be a real name, but two persons must not have the same one.

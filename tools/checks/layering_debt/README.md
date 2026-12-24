@@ -1,19 +1,12 @@
 # Known layering debts
 
-[`check_layering.py`](../check_layering.py) fails an `#include` that crosses from one project of the
-tree into another that the includer's row of [`projects.json`](../projects.json) does not list, and an
-`#include` of a header of another project that the project does not publish (one that is not under its
-`include/` or a directory its row `exposes`). The includes that a pending cut of a re-layout still
-removes are listed here instead, one `.txt` file per cut, so that two cuts landing together never edit
-the same lines.
+[`check_layering.py`](../check_layering.py) fails an `#include` that crosses into another project in one of these conditions:
 
-A line is `<path of the including file> <the spelling it includes>`; blank lines and lines that begin
-with `#` are ignored. A listed include is reported as known and does not fail. A listed include that
-is no longer in the tree fails, which makes the change that removes it delete its line, and the change
-that removes a cut's last include delete the file. With no `.txt` file left the check has no debts;
-this README keeps the directory in the tree.
+- The row of the project in [`projects.json`](../projects.json) does not list the other project.
+- The other project does not publish the header. A project publishes its `include/` directory and the directories that its row `exposes`.
 
-`check_layering.py --debt-lines` prints every include the table forbids or the row does not publish in
-the form a file takes here,
-which is how a cut's file is written. A use the table allows by name, for good, is an `exceptions`
-entry of `projects.json` with its reason, not a debt.
+This directory lists the exceptions that a future change will remove. There is one `.txt` file for each such change, so that two changes do not edit the same lines.
+
+A line has the format `<path of the including file> <the spelling it includes>`. The tool ignores empty lines and lines that start with `#`. If a listed include is not in the tree, the check fails. Thus the change that removes the include must also delete its line, and delete the file after its last line. If there is no `.txt` file, there are no debts.
+
+`check_layering.py --debt-lines` prints all such includes in this format. For a permanent exception, use an `exceptions` entry of `projects.json`, with its reason.

@@ -1,14 +1,10 @@
 # Adapting an open branch to the re-laid-out tree
 
-The tree was re-laid out in stages. The scripts that did it are retired: they are
-in the history at `8d2507bae`, the last commit that has `tools/n1b/`. What stays is what an open
-branch that predates the moves needs.
+The directories of the repository changed in stages. The tools here help you to bring an older open branch up to date. The scripts that moved the files are only in the history, up to the commit `8d2507bae`.
 
 ## The move maps
 
-Each stage moved its files in a commit of its own, before any text changed, every rename `R100`. The commit
-is the map, so no map is kept as data: `moves.py <commit>` reads it back as `old<TAB>new`, or as
-`{"moves": {...}}` with `--json`, and fails on a commit that is not renames alone.
+Each stage moved its files in one commit, without changes to their content. `moves.py <commit>` reads that commit and prints a list of `old<TAB>new`. With `--json`, it prints `{"moves": {...}}`. It fails for a commit that has other changes.
 
 | stage | commit | renames | what moved |
 |---|---|---:|---|
@@ -32,23 +28,13 @@ is the map, so no map is kept as data: `moves.py <commit>` reads it back as `old
 
 ## Adapting a branch
 
-A branch that changed files in the old places meets, when it merges the new tree, renames git detects
-(every move is `R100`, so a file the branch edited follows its file) and lines the path passes rewrote
-(a build file's paths, a page's links, a comment that names a directory). In this order:
+Do these steps in this order:
 
-1. Merge the tree before the stage into the branch, so that nothing the stage reverts is missing (never
-   rebase a pushed branch).
-2. Merge the stage's tip with directory renames on: `git -c merge.directoryRenames=true merge <tip>`. A
-   file the branch added in a directory that moved goes to the new one. The conflicts that remain are
-   lines the branch changed and a path pass changed too; resolve each to the new path.
-3. For a file git could not follow (a rename with edits the stage's passes made, a moved directory
-   spelt differently in every file), look the new path up with `moves.py <commit> | grep <old path>`.
+1. Merge the tree before the stage into the branch. Do not rebase a branch that you pushed.
+2. Merge the last commit of the stage: `git -c merge.directoryRenames=true merge <tip>`. Git then moves the changes and the new files of the branch.
+3. If there are conflicts, use the new path in each one. These are lines that the branch and the stage changed.
+4. If git did not find a moved file, find its new path with `moves.py <commit> | grep <old path>`.
 
-`adapt_branch.ps1` is the older procedure, for a branch that predates stages S2 and S3 of
-the re-layout: it runs those stages' own scripts (`n1b_apply.py`, `n1b_cmake.py`, `n1b_paths.py`,
-`n1b_names.py`, here with the move map of S2 in `layoutdef.py`) on the branch, records their commits as
-merged with `git merge -s ours`, and then merges the tip. The stages after S3 (S4, N1A, S5, S6, C0 to C7)
-have no scripts here: their scripts are in the history, and a branch that predates them takes the merge
-above.
+For a branch that is older than the stages S2 and S3, use `adapt_branch.ps1`. It runs the scripts of those stages (`n1b_apply.py`, `n1b_cmake.py`, `n1b_paths.py`, `n1b_names.py`) on the branch, and then merges the tip. For the later stages, use the steps above.
 
-The tests of what is here run in the static job (`python3 -m unittest discover -s tools/adapt`).
+`python3 -m unittest discover -s tools/adapt` runs the tests, also in CI.
