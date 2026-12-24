@@ -44,17 +44,17 @@
         <translation>Crucible וספריית iclforge הם תוכנה חופשית תחת GNU General Public License, גרסה 3 או מאוחרת יותר; הנוסח המלא הוא LICENSE.txt שבחבילה. Dolby, Dolby Atmos ו-Dolby Digital Plus הם סימנים מסחריים של Dolby Laboratories; זהו מימוש חדר נקי של תקנים שפורסמו ואין לו זיקה ל-Dolby.</translation>
     </message>
     <message>
-        <location filename="../qml/AboutDialog.qml" line="82"/>
+        <location filename="../qml/AboutDialog.qml" line="86"/>
         <source>This build contains Qt, the {fmt} library, the Archivo and Noto Sans typefaces, and the parts that the silent device needs on this platform. Licences shows the licence of each one. The same text is in NOTICES.txt in the package.</source>
         <translation>מה שבנייה זו נושאת מאחרים - Qt, ספריית {fmt}, הגופנים Archivo ו-Noto Sans, ומה שההתקן השקט צריך בפלטפורמה זו - מפורט לצד כל רישיון תחת רישיונות; אותו טקסט נשלח בחבילה כ-NOTICES.txt.</translation>
     </message>
     <message>
-        <location filename="../qml/AboutDialog.qml" line="93"/>
+        <location filename="../qml/AboutDialog.qml" line="100"/>
         <source>Licences…</source>
         <translation>רישיונות…</translation>
     </message>
     <message>
-        <location filename="../qml/AboutDialog.qml" line="94"/>
+        <location filename="../qml/AboutDialog.qml" line="101"/>
         <source>Close</source>
         <translation>סגור</translation>
     </message>
@@ -268,47 +268,47 @@
         <translation>יציאה ממגש המערכת משחזרת את %1. סגירת החלון רק מסתירה אותו כל עוד &quot;המשך לפעול במגש&quot; מופעל, ולכן יישומים נשארים על ההתקן השקט עד שתצאו או תלחצו על שחזור.</translation>
     </message>
     <message>
-        <location filename="../qml/FirstRunDialog.qml" line="162"/>
+        <location filename="../qml/FirstRunDialog.qml" line="164"/>
         <source>Closing the window quits Crucible and restores %1. There is no tray icon on this desktop, so there is nothing left running behind the window.</source>
         <translation>סגירת החלון סוגרת את Crucible ומשחזרת את %1. אין סמל מגש בשולחן עבודה זה, ולכן לא נשאר דבר שפועל מאחורי החלון.</translation>
     </message>
     <message>
-        <location filename="../qml/FirstRunDialog.qml" line="167"/>
+        <location filename="../qml/FirstRunDialog.qml" line="169"/>
         <source>Installing the silent device is a separate step in Settings that asks for administrator rights, and it stays installed until you remove it.</source>
         <translation>התקנת ההתקן השקט היא שלב נפרד בהגדרות שמבקש הרשאות מנהל, והוא נשאר מותקן עד שתסירו אותו.</translation>
     </message>
     <message>
-        <location filename="../qml/FirstRunDialog.qml" line="174"/>
+        <location filename="../qml/FirstRunDialog.qml" line="176"/>
         <source>Your settings from the earlier demo were carried over.</source>
         <translation>ההגדרות שלכם מהדגמה הקודמת הועברו.</translation>
     </message>
     <message>
-        <location filename="../qml/FirstRunDialog.qml" line="183"/>
+        <location filename="../qml/FirstRunDialog.qml" line="185"/>
         <source>Do this every time Crucible starts</source>
         <translation>עשו זאת בכל פעם ש-Crucible מופעל</translation>
     </message>
     <message>
-        <location filename="../qml/FirstRunDialog.qml" line="184"/>
+        <location filename="../qml/FirstRunDialog.qml" line="186"/>
         <source>Off: Crucible asks with the button on the Room page each time.</source>
         <translation>כבוי: Crucible שואל באמצעות הכפתור שבדף החדר בכל פעם.</translation>
     </message>
     <message>
-        <location filename="../qml/FirstRunDialog.qml" line="195"/>
+        <location filename="../qml/FirstRunDialog.qml" line="197"/>
         <source>Open Settings</source>
         <translation>פתחו את ההגדרות</translation>
     </message>
     <message>
-        <location filename="../qml/FirstRunDialog.qml" line="201"/>
+        <location filename="../qml/FirstRunDialog.qml" line="203"/>
         <source>Not now</source>
         <translation>לא עכשיו</translation>
     </message>
     <message>
-        <location filename="../qml/FirstRunDialog.qml" line="212"/>
+        <location filename="../qml/FirstRunDialog.qml" line="214"/>
         <source>Send applications to %1</source>
         <translation>שלח את היישומים אל %1</translation>
     </message>
     <message>
-        <location filename="../qml/FirstRunDialog.qml" line="212"/>
+        <location filename="../qml/FirstRunDialog.qml" line="214"/>
         <source>No silent device yet</source>
         <translation>ההתקן השקט עדיין לא קיים</translation>
     </message>
@@ -349,117 +349,117 @@
         <translation>היישום הזה לא פרסם היכן הוא נמצא בשיר (הפעלת מדיה). לחצו על התחל כדי להתחיל ידנית, או עקבו אחרי אחד שמתנגן כעת:</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="120"/>
+        <location filename="../qml/LyricStrip.qml" line="121"/>
         <source>Waiting for this application to publish where it is in the song (a media session). Press Start to begin by hand.</source>
         <translation>ממתין שהיישום הזה יפרסם היכן הוא נמצא בשיר (הפעלת מדיה). לחצו על התחל כדי להתחיל ידנית.</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="123"/>
+        <location filename="../qml/LyricStrip.qml" line="124"/>
         <source>%1 does not publish where it is in the song. Press Start to begin by hand.</source>
         <translation>%1 אינו מפרסם היכן הוא נמצא בשיר. לחצו על התחל כדי להתחיל ידנית.</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="126"/>
+        <location filename="../qml/LyricStrip.qml" line="127"/>
         <source>Media sessions cannot be read here: %1 Press Start to begin by hand.</source>
         <translation>לא ניתן לקרוא כאן הפעלות מדיה: %1 לחצו על התחל כדי להתחיל ידנית.</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="129"/>
+        <location filename="../qml/LyricStrip.qml" line="130"/>
         <source>The track changed to “%1”, so these lyrics are not followed. Import the lyrics for it, or follow it anyway.</source>
         <translation>הרצועה התחלפה ל-„%1“, ולכן המילים האלה אינן נעקבות. ייבאו את המילים שלה, או עקבו בכל זאת.</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="132"/>
+        <location filename="../qml/LyricStrip.qml" line="133"/>
         <source>The media session went away, so the words carry on by the clock from where they were.</source>
         <translation>הפעלת המדיה נעלמה, ולכן המילים ממשיכות לפי השעון מהנקודה שבה היו.</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="175"/>
+        <location filename="../qml/LyricStrip.qml" line="176"/>
         <source>Choose the lyrics</source>
         <translation>בחירת המילים</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="176"/>
+        <location filename="../qml/LyricStrip.qml" line="177"/>
         <source>All files (*)</source>
         <translation>כל הקבצים (*)</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="176"/>
+        <location filename="../qml/LyricStrip.qml" line="177"/>
         <source>Lyrics and CD+G (*.lrc *.srt *.ass *.kar *.txt *.cdg)</source>
         <translation>מילים ו-CD+G (*.lrc *.srt *.ass *.kar *.txt *.cdg)</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="184"/>
+        <location filename="../qml/LyricStrip.qml" line="185"/>
         <source>Select an application to give it lyrics.</source>
         <translation>בחרו יישום כדי להוסיף לו מילים.</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="200"/>
+        <location filename="../qml/LyricStrip.qml" line="201"/>
         <source>Import lyrics…</source>
         <translation>ייבוא מילים…</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="205"/>
+        <location filename="../qml/LyricStrip.qml" line="206"/>
         <source>Clear</source>
         <translation>נקה</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="217"/>
+        <location filename="../qml/LyricStrip.qml" line="218"/>
         <source>%1 · %2 lines</source>
         <translation>%1 · %2 שורות</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="219"/>
+        <location filename="../qml/LyricStrip.qml" line="220"/>
         <source>%1 · a CD+G picture: its words are pixels, so none are read</source>
         <translation>%1 · תמונת CD+G: המילים שלה הן פיקסלים, ולכן אף מילה אינה נקראת</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="220"/>
+        <location filename="../qml/LyricStrip.qml" line="221"/>
         <source>%1 · no times, so shown whole and not followed</source>
         <translation>%1 · ללא זמנים, ולכן מוצגות במלואן ואינן נעקבות</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="237"/>
+        <location filename="../qml/LyricStrip.qml" line="238"/>
         <source>Start again</source>
         <translation>התחלה מחדש</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="237"/>
+        <location filename="../qml/LyricStrip.qml" line="238"/>
         <source>Start</source>
         <translation>התחל</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="242"/>
+        <location filename="../qml/LyricStrip.qml" line="243"/>
         <source>Stop</source>
         <translation>עצור</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="249"/>
+        <location filename="../qml/LyricStrip.qml" line="250"/>
         <source>Follow the media session</source>
         <translation>עקבו אחרי הפעלת המדיה</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="259"/>
+        <location filename="../qml/LyricStrip.qml" line="260"/>
         <source>Show the words earlier</source>
         <translation>הצגת המילים מוקדם יותר</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="268"/>
+        <location filename="../qml/LyricStrip.qml" line="269"/>
         <source>Words shifted by %1</source>
         <translation>המילים הוזזו ב־%1</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="273"/>
+        <location filename="../qml/LyricStrip.qml" line="274"/>
         <source>Show the words later</source>
         <translation>הצגת המילים מאוחר יותר</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="409"/>
+        <location filename="../qml/LyricStrip.qml" line="410"/>
         <source>CD+G picture</source>
         <translation>תמונת CD+G</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="134"/>
+        <location filename="../qml/LyricStrip.qml" line="135"/>
         <source>Press Start as the song begins. This application&apos;s position is not read, so a pause or a seek in it is not followed: press Start again, or nudge the words.</source>
         <translation>לחצו על התחל כשהשיר מתחיל. מיקום היישום הזה אינו נקרא, ולכן השהיה או דילוג בו אינם נעקבים: לחצו שוב על התחל, או הזיזו את המילים.</translation>
     </message>
@@ -742,7 +742,7 @@
         <translation>שני התקנים, שני שלבים: היישומים מנגנים לאחד, את התוצאה שומעים בשני</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="60"/>
+        <location filename="../qml/OutputPage.qml" line="64"/>
         <source>WHAT YOU HEAR IT AS</source>
         <translation>באיזו צורה שומעים אותו</translation>
     </message>
@@ -752,310 +752,310 @@
         <translation>כל יישום מנגן לתוך פלט ברירת המחדל של המערכת. כאשר ההתקן השקט &quot;%1&quot; הוא ברירת המחדל הזו, דבר אינו נשמע ממנו; יישום זה לוכד שם כל יישום, ממקם אותו בחדר, מקודד את הסצנה, ושולח את התוצאה אל נקודת הקצה שההצמדה והחומרה בוחרות. נקודת קצה זו היא הדבר היחיד שאתם שומעים.</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="71"/>
+        <location filename="../qml/OutputPage.qml" line="75"/>
         <source>%1 · E-AC-3 JOC over HDMI</source>
         <translation>%1 · E-AC-3 JOC מעל HDMI</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="71"/>
+        <location filename="../qml/OutputPage.qml" line="75"/>
         <source>%1 · lossless bed in MAT over HDMI, no objects</source>
         <translation>%1 · מיטה ללא אובדן ב-MAT מעל HDMI, ללא אובייקטים</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="72"/>
+        <location filename="../qml/OutputPage.qml" line="76"/>
         <source>%1 The endpoint follows the hardware: pull HDMI and it moves to the next best one below.</source>
         <translation>%1 נקודת הקצה עוקבת אחר החומרה: נתקו את HDMI והיא עוברת אל הטובה הבאה שמתחת.</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="80"/>
+        <location filename="../qml/OutputPage.qml" line="84"/>
         <source>PIN</source>
         <extracomment>Kicker over the pin control (the verb: pin the stream to this mode)</extracomment>
         <translation>הצמדה</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="86"/>
+        <location filename="../qml/OutputPage.qml" line="90"/>
         <source>Pin</source>
         <translation>הצמדה</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="103"/>
+        <location filename="../qml/OutputPage.qml" line="107"/>
         <source>Automatic · best the hardware can carry</source>
         <translation>אוטומטי · הטוב ביותר שהחומרה יכולה לשאת</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="104"/>
+        <location filename="../qml/OutputPage.qml" line="108"/>
         <source>Atmos</source>
         <translation>Atmos</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="105"/>
+        <location filename="../qml/OutputPage.qml" line="109"/>
         <source>Dolby Digital Plus 5.1</source>
         <translation>Dolby Digital Plus 5.1</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="106"/>
+        <location filename="../qml/OutputPage.qml" line="110"/>
         <source>Dolby Digital 5.1</source>
         <translation>Dolby Digital 5.1</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="107"/>
+        <location filename="../qml/OutputPage.qml" line="111"/>
         <source>TrueHD 5.1</source>
         <translation>TrueHD 5.1</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="108"/>
+        <location filename="../qml/OutputPage.qml" line="112"/>
         <source>PCM surround</source>
         <translation>PCM היקפי</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="109"/>
+        <location filename="../qml/OutputPage.qml" line="113"/>
         <source>Headphones · spatial sound</source>
         <translation>אוזניות · צליל מרחבי</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="166"/>
+        <location filename="../qml/OutputPage.qml" line="170"/>
         <source>What the probe found on each render endpoint. &quot;Hear it here&quot; chooses one. It gets the pinned mode if it can carry it, or its best mode. &quot;Automatic&quot; chooses the best endpoint for the best mode, a receiver first. &quot;Send applications here&quot; sets the system default. Use the silent device for that, because on a real device you hear every application directly.</source>
         <translation>מה שהבדיקה מצאה בכל נקודת קצה של עיבוד. &quot;שמעו כאן&quot; בוחרת אחת: היא מקבלת את המצב הטוב ביותר שהיא יכולה לשאת, את ההצמדה כשהיא יכולה, ו&quot;אוטומטי&quot; מחזיר את הבחירה (נקודת הקצה הטובה ביותר עבור המצב הטוב ביותר, מקלט תחילה). &quot;שלחו יישומים לכאן&quot; הוא השלב האחר, ברירת המחדל של המערכת: בהתקן אמיתי הייתם שומעים כל יישום ישירות, ולכן ההתקן השקט הוא זה שאליו יש לשלוח אותם.</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="178"/>
+        <location filename="../qml/OutputPage.qml" line="187"/>
         <source>Endpoints</source>
         <translation>נקודות קצה</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="193"/>
+        <location filename="../qml/OutputPage.qml" line="202"/>
         <source>TRUEHD</source>
         <translation>TRUEHD</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="215"/>
+        <location filename="../qml/OutputPage.qml" line="224"/>
         <source>no E-AC-3</source>
         <translation>אין E-AC-3</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="216"/>
+        <location filename="../qml/OutputPage.qml" line="225"/>
         <source>no AC-3</source>
         <translation>אין AC-3</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="217"/>
+        <location filename="../qml/OutputPage.qml" line="226"/>
         <source>TrueHD</source>
         <translation>TrueHD</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="217"/>
+        <location filename="../qml/OutputPage.qml" line="226"/>
         <source>no TrueHD</source>
         <translation>אין TrueHD</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="218"/>
+        <location filename="../qml/OutputPage.qml" line="227"/>
         <source>%1 PCM channels</source>
         <translation>%1 ערוצי PCM</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="218"/>
+        <location filename="../qml/OutputPage.qml" line="227"/>
         <source>no PCM</source>
         <translation>אין PCM</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="219"/>
+        <location filename="../qml/OutputPage.qml" line="228"/>
         <source>spatial</source>
         <translation>מרחבי</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="281"/>
+        <location filename="../qml/OutputPage.qml" line="290"/>
         <source>the silent device · applications play here · never heard</source>
         <translation>ההתקן השקט · יישומים מנגנים כאן · לעולם לא נשמע</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="282"/>
+        <location filename="../qml/OutputPage.qml" line="291"/>
         <source>the silent device · never heard</source>
         <translation>ההתקן השקט · לעולם לא נשמע</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="328"/>
+        <location filename="../qml/OutputPage.qml" line="337"/>
         <source>Applications play to &lt;b&gt;%1&lt;/b&gt;, the system default output and the silent device: nothing is heard from it, and this app taps each application there.</source>
         <translation>יישומים מנגנים אל &lt;b&gt;%1&lt;/b&gt;, פלט ברירת המחדל של המערכת וההתקן השקט: דבר אינו נשמע ממנו, ויישום זה לוכד שם כל יישום.</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="110"/>
+        <location filename="../qml/OutputPage.qml" line="114"/>
         <source>Stereo</source>
         <translation>סטריאו</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="139"/>
+        <location filename="../qml/OutputPage.qml" line="143"/>
         <source>A pin holds as long as some endpoint can carry it, then falls back and says why.</source>
         <translation>הצמדה מחזיקה כל עוד נקודת קצה כלשהי יכולה לשאת אותה, ואז נסוגה ומסבירה מדוע.</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="149"/>
+        <location filename="../qml/OutputPage.qml" line="153"/>
         <source>No headphones entry here — %1.</source>
         <translation>אין כאן רשומת אוזניות — %1.</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="160"/>
+        <location filename="../qml/OutputPage.qml" line="164"/>
         <source>ENDPOINTS · WHERE YOU CAN HEAR IT</source>
         <translation>נקודות קצה · היכן אפשר לשמוע אותו</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="257"/>
+        <location filename="../qml/OutputPage.qml" line="266"/>
         <source>Automatic</source>
         <translation>אוטומטי</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="257"/>
+        <location filename="../qml/OutputPage.qml" line="266"/>
         <source>Hear it here</source>
         <translation>לשמוע כאן</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="267"/>
+        <location filename="../qml/OutputPage.qml" line="276"/>
         <source>Applications play here</source>
         <translation>היישומים מנגנים כאן</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="267"/>
+        <location filename="../qml/OutputPage.qml" line="276"/>
         <source>Send applications here</source>
         <translation>שלח את היישומים לכאן</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="279"/>
+        <location filename="../qml/OutputPage.qml" line="288"/>
         <source>your choice, but it cannot be used: see the reason above</source>
         <translation>הבחירה שלכם, אך אי אפשר להשתמש בה: ראו את הסיבה למעלה</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="283"/>
+        <location filename="../qml/OutputPage.qml" line="292"/>
         <source>applications play here · a real device, so heard directly</source>
         <translation>היישומים מנגנים כאן · התקן אמיתי, ולכן נשמע ישירות</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="320"/>
+        <location filename="../qml/OutputPage.qml" line="329"/>
         <source>WHERE APPLICATIONS PLAY</source>
         <translation>היכן היישומים מנגנים</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="329"/>
+        <location filename="../qml/OutputPage.qml" line="341"/>
         <source>nothing</source>
         <translation>כלום</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="329"/>
+        <location filename="../qml/OutputPage.qml" line="338"/>
         <source>Applications play to &lt;b&gt;%1&lt;/b&gt;, the system default output, which is a real device. You hear each application directly and also through this app. This app then cannot open a receiver on that device exclusively.</source>
         <translation>יישומים מנגנים אל &lt;b&gt;%1&lt;/b&gt;, פלט ברירת המחדל של המערכת, שהוא התקן אמיתי: אתם שומעים כל יישום ישירות וגם דרך יישום זה, ולא ניתן לפתוח באופן בלעדי מקלט שעליו בזמן שהם מנגנים.</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="338"/>
+        <location filename="../qml/OutputPage.qml" line="350"/>
         <source>Restore %1</source>
         <translation>שחזר את %1</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="338"/>
+        <location filename="../qml/OutputPage.qml" line="350"/>
         <source>the previous output</source>
         <translation>הפלט הקודם</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="338"/>
+        <location filename="../qml/OutputPage.qml" line="350"/>
         <source>Send applications to %1</source>
         <translation>שלח את היישומים אל %1</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="162"/>
+        <location filename="../qml/OutputPage.qml" line="166"/>
         <source>re-probed on every device change</source>
         <translation>נבדק מחדש בכל שינוי התקן</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="189"/>
+        <location filename="../qml/OutputPage.qml" line="198"/>
         <source>ENDPOINT</source>
         <translation>נקודת קצה</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="190"/>
-        <location filename="../qml/OutputPage.qml" line="215"/>
+        <location filename="../qml/OutputPage.qml" line="199"/>
+        <location filename="../qml/OutputPage.qml" line="224"/>
         <source>E-AC-3</source>
         <translation>E-AC-3</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="191"/>
-        <location filename="../qml/OutputPage.qml" line="216"/>
+        <location filename="../qml/OutputPage.qml" line="200"/>
+        <location filename="../qml/OutputPage.qml" line="225"/>
         <source>AC-3</source>
         <translation>AC-3</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="195"/>
+        <location filename="../qml/OutputPage.qml" line="204"/>
         <source>PCM CH</source>
         <translation>ערוצי PCM</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="197"/>
+        <location filename="../qml/OutputPage.qml" line="206"/>
         <source>SPATIAL</source>
         <translation>מרחבי</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="198"/>
+        <location filename="../qml/OutputPage.qml" line="207"/>
         <source>NOTE</source>
         <translation>הערה</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="284"/>
+        <location filename="../qml/OutputPage.qml" line="293"/>
         <source>spatial sound on · headphones fallback</source>
         <translation>צליל מרחבי פעיל · גיבוי אוזניות</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="285"/>
+        <location filename="../qml/OutputPage.qml" line="294"/>
         <source>surround PCM fallback</source>
         <translation>גיבוי PCM היקפי</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="285"/>
+        <location filename="../qml/OutputPage.qml" line="294"/>
         <source>stereo fallback</source>
         <translation>גיבוי סטריאו</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="292"/>
+        <location filename="../qml/OutputPage.qml" line="301"/>
         <source>you hear it here · your choice · exclusive mode</source>
         <translation>אתם שומעים זאת כאן · הבחירה שלכם · מצב בלעדי</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="293"/>
+        <location filename="../qml/OutputPage.qml" line="302"/>
         <source>you hear it here · your choice</source>
         <translation>אתם שומעים זאת כאן · הבחירה שלכם</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="295"/>
+        <location filename="../qml/OutputPage.qml" line="304"/>
         <source>you hear it here · automatic · exclusive mode</source>
         <translation>אתם שומעים זאת כאן · אוטומטי · מצב בלעדי</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="296"/>
+        <location filename="../qml/OutputPage.qml" line="305"/>
         <source>you hear it here · automatic</source>
         <translation>אתם שומעים זאת כאן · אוטומטי</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="303"/>
+        <location filename="../qml/OutputPage.qml" line="312"/>
         <source>no render endpoints probed yet</source>
         <translation>עדיין לא נבדקו נקודות קצה לניגון</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="342"/>
+        <location filename="../qml/OutputPage.qml" line="354"/>
         <source>Open Sound settings</source>
         <translation>פתח את הגדרות הצליל</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="343"/>
+        <location filename="../qml/OutputPage.qml" line="355"/>
         <source>Re-probe</source>
         <translation>בדוק מחדש</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="354"/>
+        <location filename="../qml/OutputPage.qml" line="366"/>
         <source>CODEC PATH</source>
         <translation>נתיב הקודק</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="359"/>
+        <location filename="../qml/OutputPage.qml" line="371"/>
         <source>Bypass the codec on headphones and PCM</source>
         <translation>עקוף את הקודק באוזניות וב-PCM</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="360"/>
+        <location filename="../qml/OutputPage.qml" line="372"/>
         <source>Off: headphones, PCM and stereo play a decode of the E-AC-3 stream, so what you hear went through the codec. On: headphones render the engine&apos;s own objects and PCM and stereo take its 5.1 bed, codec out of the loop.</source>
         <translation>כבוי: אוזניות, PCM וסטריאו מנגנים פענוח של זרם ה-E-AC-3, כך שמה שאתה שומע עבר דרך הקודק. פועל: האוזניות מעבדות את האובייקטים של המנוע עצמו ו-PCM וסטריאו לוקחים את מיטת ה-5.1 שלו, הקודק מחוץ ללולאה.</translation>
     </message>
@@ -1159,44 +1159,44 @@
         <translation>%1 נבחר. מקשי החיצים מזיזים אותו, Page Up ו-Page Down משנים את גובהו, Home ממרכז אותו מחדש, Enter ממקם אותו, Delete מחזיר אותו אל שכבת הבסיס, פלוס ומינוס משנים את גודלו.</translation>
     </message>
     <message>
-        <location filename="../qml/RoomKeys.qml" line="49"/>
+        <location filename="../qml/RoomKeys.qml" line="51"/>
         <source>No application selected: choose one in the applications list.</source>
         <translation>לא נבחר יישום: בחרו אחד ברשימת היישומים.</translation>
     </message>
     <message>
-        <location filename="../qml/RoomKeys.qml" line="89"/>
+        <location filename="../qml/RoomKeys.qml" line="91"/>
         <source>%1: %2, %3</source>
         <translation>%1: %2, %3</translation>
     </message>
     <message>
-        <location filename="../qml/RoomKeys.qml" line="96"/>
-        <location filename="../qml/RoomKeys.qml" line="138"/>
+        <location filename="../qml/RoomKeys.qml" line="98"/>
+        <location filename="../qml/RoomKeys.qml" line="140"/>
         <source>No application selected</source>
         <translation>לא נבחר יישום</translation>
     </message>
     <message>
-        <location filename="../qml/RoomKeys.qml" line="100"/>
-        <location filename="../qml/RoomKeys.qml" line="142"/>
+        <location filename="../qml/RoomKeys.qml" line="102"/>
+        <location filename="../qml/RoomKeys.qml" line="144"/>
         <source>%1 is full-screen and stays in the bed</source>
         <translation>%1 במסך מלא ונשאר בשכבת הבסיס</translation>
     </message>
     <message>
-        <location filename="../qml/RoomKeys.qml" line="108"/>
+        <location filename="../qml/RoomKeys.qml" line="110"/>
         <source>height has no effect while the stream is bed only</source>
         <translation>לגובה אין השפעה כל עוד הזרם הוא שכבת הבסיס בלבד</translation>
     </message>
     <message>
-        <location filename="../qml/RoomKeys.qml" line="145"/>
+        <location filename="../qml/RoomKeys.qml" line="147"/>
         <source>%1 placed in the centre of the room</source>
         <translation>%1 ממוקם במרכז החדר</translation>
     </message>
     <message>
-        <location filename="../qml/RoomKeys.qml" line="148"/>
+        <location filename="../qml/RoomKeys.qml" line="150"/>
         <source>%1: %2</source>
         <translation>%1: %2</translation>
     </message>
     <message>
-        <location filename="../qml/RoomKeys.qml" line="157"/>
+        <location filename="../qml/RoomKeys.qml" line="159"/>
         <source>%1 returned to the bed</source>
         <translation>%1 הוחזר אל שכבת הבסיס</translation>
     </message>
@@ -1712,392 +1712,392 @@
         <translation>אין חבילת מנהל התקן בנויה בתיקיית מנהל ההתקן. שום הורדה אינה נושאת את מנהל ההתקן עצמו, אלא רק את הסקריפטים שמתקינים אותו: הוא חתום לבדיקה בלבד, ושליחתו ממתינה לתעודת EV ולאישור חתימה. עד אז יש לבנות אותו מעץ מקור, כאשר מתקדם מכוון אל התיקייה שמכילה את הבנייה.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="193"/>
+        <location filename="../qml/SettingsPage.qml" line="198"/>
         <source>Create device</source>
         <translation>צרו התקן</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="194"/>
+        <location filename="../qml/SettingsPage.qml" line="199"/>
         <source>Check again</source>
         <translation>בדוק שוב</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="214"/>
-        <location filename="../qml/SettingsPage.qml" line="229"/>
+        <location filename="../qml/SettingsPage.qml" line="219"/>
+        <location filename="../qml/SettingsPage.qml" line="234"/>
         <source>Advanced</source>
         <translation>מתקדם</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="215"/>
+        <location filename="../qml/SettingsPage.qml" line="220"/>
         <source>expanded</source>
         <translation>מורחב</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="215"/>
+        <location filename="../qml/SettingsPage.qml" line="220"/>
         <source>collapsed</source>
         <translation>מכווץ</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="248"/>
+        <location filename="../qml/SettingsPage.qml" line="253"/>
         <source>A built package is there.</source>
         <translation>יש שם חבילה בנויה.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="248"/>
+        <location filename="../qml/SettingsPage.qml" line="253"/>
         <source>No built package is there.</source>
         <translation>אין שם חבילה בנויה.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="253"/>
+        <location filename="../qml/SettingsPage.qml" line="258"/>
         <source>Remove device</source>
         <translation>הסירו התקן</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="255"/>
+        <location filename="../qml/SettingsPage.qml" line="260"/>
         <source>Removes the device and the driver package this folder&apos;s remove.ps1 knows about; an installed copy of the application removes its own on uninstall.</source>
         <translation>מסיר את ההתקן ואת חבילת מנהל ההתקן שה-remove.ps1 בתיקייה זו מכיר; עותק מותקן של היישום מסיר את שלו בהסרה.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="255"/>
+        <location filename="../qml/SettingsPage.qml" line="260"/>
         <source>Removes this application&apos;s own silent device; it also goes when the application does.</source>
         <translation>מסיר את ההתקן השקט השייך ליישום זה; הוא גם נעלם כאשר היישום נסגר.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="266"/>
+        <location filename="../qml/SettingsPage.qml" line="271"/>
         <source>Any endpoint whose name contains this is treated as the silent device and is never chosen as an output.</source>
         <translation>כל נקודת קצה ששמה מכיל את זה נחשבת להתקן השקט ולעולם לא נבחרת כפלט.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="274"/>
+        <location filename="../qml/SettingsPage.qml" line="279"/>
         <source>Objects need a signing key; without one the stream is the 5.1 bed only and placement pans within it. Only the path is remembered; the key stays in its file.</source>
         <translation>אובייקטים צריכים מפתח חתימה; בלעדיו הזרם הוא מיטת 5.1 בלבד וההצבה מתפזרת בתוכה. רק הנתיב נזכר; המפתח נשאר בקובץ שלו.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="290"/>
+        <location filename="../qml/SettingsPage.qml" line="295"/>
         <source>no key file chosen</source>
         <translation>לא נבחר קובץ מפתח</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="305"/>
+        <location filename="../qml/SettingsPage.qml" line="310"/>
         <source>An unsigned object container would be refused outright by a validating decoder, so without a key no objects are sent.</source>
         <translation>מכל אובייקטים לא חתום יידחה על הסף על ידי מפענח מאמת, לכן ללא מפתח לא נשלחים אובייקטים.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="306"/>
+        <location filename="../qml/SettingsPage.qml" line="311"/>
         <source>With no file chosen here, the environment is honoured: ICLFORGE_SIGNING_KEY_FILE names a key file and ICLFORGE_SIGNING_KEY carries the key itself.</source>
         <translation>כשלא נבחר כאן קובץ, הסביבה מכובדת: ICLFORGE_SIGNING_KEY_FILE מציין קובץ מפתח ו-ICLFORGE_SIGNING_KEY נושא את המפתח עצמו.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="320"/>
+        <location filename="../qml/SettingsPage.qml" line="325"/>
         <source>LATENCY</source>
         <translation>השהיה</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="322"/>
+        <location filename="../qml/SettingsPage.qml" line="327"/>
         <source>Normal · 32 ms frames</source>
         <translation>רגיל · מסגרות 32 ms</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="322"/>
+        <location filename="../qml/SettingsPage.qml" line="327"/>
         <source>Low · 5.3 ms frames</source>
         <translation>נמוכה · מסגרות 5.3 ms</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="324"/>
+        <location filename="../qml/SettingsPage.qml" line="329"/>
         <source>Latency</source>
         <translation>השהיה</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="327"/>
+        <location filename="../qml/SettingsPage.qml" line="332"/>
         <source>Low latency shortens the E-AC-3 frame to one block and raises the bitrate to about 1.5 Mb/s so fifteen objects&apos; metadata still fits. The receiver&apos;s own decode delay does not change. Changing this restarts the stream.</source>
         <translation>השהיה נמוכה מקצרת את מסגרת ה-E-AC-3 לבלוק אחד ומעלה את קצב הסיביות לכ-1.5 Mb/s כדי שהמטא-נתונים של חמישה עשר אובייקטים עדיין ייכנסו. עיכוב הפענוח של המקלט עצמו אינו משתנה. שינוי זה מפעיל מחדש את הזרם.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="328"/>
+        <location filename="../qml/SettingsPage.qml" line="333"/>
         <source>Not applicable to TrueHD 5.1, which has no short frames. Its encoder works in intervals of about a tenth of a second, and the stream leaves in 20 ms bursts. This adds to the delay of the receiver. There is no measurement of the full delay.</source>
         <translation>אינו חל על TrueHD 5.1, שאין לו צורת מסגרת קצרה: המקודד שלו פועל במרווחים של כעשירית שנייה והזרם יוצא בפרצים של 20 ms, ולכן הוא מוסיף השהיה זו לפני זו של המקלט עצמו. הוא לא נמדד מקצה לקצה.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="334"/>
+        <location filename="../qml/SettingsPage.qml" line="344"/>
         <source>CODEC</source>
         <translation>קודק</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="336"/>
-        <location filename="../qml/SettingsPage.qml" line="342"/>
+        <location filename="../qml/SettingsPage.qml" line="346"/>
+        <location filename="../qml/SettingsPage.qml" line="352"/>
         <source>Bitrate</source>
         <translation>קצב סיביות</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="346"/>
+        <location filename="../qml/SettingsPage.qml" line="356"/>
         <source>automatic</source>
         <translation>אוטומטי</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="346"/>
+        <location filename="../qml/SettingsPage.qml" line="356"/>
         <source>256 kb/s</source>
         <translation>256 kb/s</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="346"/>
+        <location filename="../qml/SettingsPage.qml" line="356"/>
         <source>384 kb/s</source>
         <translation>384 kb/s</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="347"/>
+        <location filename="../qml/SettingsPage.qml" line="357"/>
         <source>448 kb/s</source>
         <translation>448 kb/s</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="347"/>
+        <location filename="../qml/SettingsPage.qml" line="357"/>
         <source>640 kb/s</source>
         <translation>640 kb/s</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="347"/>
+        <location filename="../qml/SettingsPage.qml" line="357"/>
         <source>1024 kb/s</source>
         <translation>1024 kb/s</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="348"/>
+        <location filename="../qml/SettingsPage.qml" line="358"/>
         <source>1536 kb/s</source>
         <translation>1536 kb/s</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="348"/>
+        <location filename="../qml/SettingsPage.qml" line="358"/>
         <source>2048 kb/s</source>
         <translation>2048 kb/s</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="373"/>
+        <location filename="../qml/SettingsPage.qml" line="383"/>
         <source>E-AC-3 · 5.1 bed + up to 15 objects · automatic is 448 kb/s, or 1536 kb/s in low latency</source>
         <translation>E-AC-3 · מיטת 5.1 + עד 15 אובייקטים · אוטומטי הוא 448 kb/s, או 1536 kb/s בהשהיה נמוכה</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="375"/>
+        <location filename="../qml/SettingsPage.qml" line="385"/>
         <source>Not applicable to TrueHD 5.1. It is lossless from the 24-bit values the mix is rounded to, and its rate follows the music, so there is no bitrate to set.</source>
         <translation>אינו חל על TrueHD 5.1. הוא ללא אובדן החל מערכי 24 הסיביות שאליהם המיקס מעוגל, והקצב שלו עוקב אחר המוזיקה, ולכן אין קצב סיביות להגדיר.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="376"/>
+        <location filename="../qml/SettingsPage.qml" line="386"/>
         <source>Split stereo applications into two objects</source>
         <translation>פצל יישומי סטריאו לשני אובייקטים</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="449"/>
+        <location filename="../qml/SettingsPage.qml" line="464"/>
         <source>System follows the language the desktop is set to. The translations are machine-made, and no speaker checked them.</source>
         <translation>מערכת עוקבת אחר השפה ששולחן העבודה מוגדר אליה. התרגומים נוצרו במכונה ולא נקראו בידי דובר.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="452"/>
-        <location filename="../qml/SettingsPage.qml" line="459"/>
+        <location filename="../qml/SettingsPage.qml" line="469"/>
+        <location filename="../qml/SettingsPage.qml" line="476"/>
         <source>Text size</source>
         <translation>גודל טקסט</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="462"/>
+        <location filename="../qml/SettingsPage.qml" line="479"/>
         <source>Every size in the window follows this. 100% is the size of the design. System takes the text size of the desktop, and counts 9 pt as 100%. If that size is larger, the window is also larger.</source>
         <translation>כל גודל בחלון עוקב אחר זה; 100% הוא הגודל שבו הוא מצויר. מערכת לוקחת את גודל הטקסט ששולחן העבודה מדווח וסופרת 9 pt כ-100%, כך שבשולחן עבודה שגודל הבסיס שלו גדול יותר גם החלון מתחיל גדול יותר.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="465"/>
-        <location filename="../qml/SettingsPage.qml" line="471"/>
+        <location filename="../qml/SettingsPage.qml" line="485"/>
+        <location filename="../qml/SettingsPage.qml" line="491"/>
         <source>Motion</source>
         <translation>תנועה</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="468"/>
+        <location filename="../qml/SettingsPage.qml" line="488"/>
         <source>Reduced</source>
         <translation>מופחתת</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="469"/>
+        <location filename="../qml/SettingsPage.qml" line="489"/>
         <source>Full</source>
         <translation>מלאה</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="474"/>
+        <location filename="../qml/SettingsPage.qml" line="494"/>
         <source>Reduced stops the room&apos;s markers and level bars easing between readings: each shows the latest one at once. System follows the desktop&apos;s own setting for animation.</source>
         <translation>מופחתת מפסיקה את גלישת הסמנים בחדר ופסי הרמה בין קריאות: כל אחד מציג את הקריאה האחרונה מיד. מערכת עוקבת אחר הגדרת האנימציה של שולחן העבודה.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="514"/>
+        <location filename="../qml/SettingsPage.qml" line="534"/>
         <source>Show applications with no audio</source>
         <translation>הצג יישומים ללא שמע</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="515"/>
+        <location filename="../qml/SettingsPage.qml" line="535"/>
         <source>Running applications with a window but no audio session, greyed until they play. Off hides them unless they are placed.</source>
         <translation>יישומים פועלים עם חלון אך ללא הפעלת שמע, באפור עד שינגנו. כבוי מסתיר אותם אלא אם הוצבו.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="521"/>
+        <location filename="../qml/SettingsPage.qml" line="541"/>
         <source>Show background processes in the room</source>
         <translation>הצג תהליכי רקע בחדר</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="522"/>
+        <location filename="../qml/SettingsPage.qml" line="542"/>
         <source>Processes with sound but no window of their own (a virtual machine&apos;s backend, the text-input host). They stay in the bed either way.</source>
         <translation>תהליכים עם צליל אבל בלי חלון משלהם (המנוע של מכונה וירטואלית, מארח קלט הטקסט). הם נשארים במיטה בכל מקרה.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="534"/>
+        <location filename="../qml/SettingsPage.qml" line="554"/>
         <source>DIAGNOSTICS</source>
         <translation>אבחון</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="535"/>
+        <location filename="../qml/SettingsPage.qml" line="555"/>
         <source>A text file for a bug report. It has the version, the platform, the engine counters, the endpoints and the two devices of the signal path. It also has the settings and the recent messages. It does not have the signing key, its path, or the value of an environment variable. It has the names of your audio devices and applications, so read it before you attach it.</source>
         <translation>קובץ טקסט עבור דיווח על באג: הגרסה והפלטפורמה, מוני המנוע, נקודות הקצה שהבדיקה מצאה, שני ההתקנים של נתיב האות, ההגדרות של יישום זה וההודעות האחרונות שלו. הוא אינו נושא את מפתח החתימה, את הנתיב אליו, או את הערך של משתנה סביבה כלשהו; הוא כן מציין בשמם את התקני השמע שלכם ואת היישומים הפועלים, לכן קראו אותו לפני שתצרפו אותו.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="539"/>
+        <location filename="../qml/SettingsPage.qml" line="565"/>
         <source>Save diagnostics…</source>
         <translation>שמרו אבחון…</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="550"/>
+        <location filename="../qml/SettingsPage.qml" line="576"/>
         <source>LYRIC EVENTS OUT</source>
         <translation>אירועי מילים (פלט)</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="554"/>
+        <location filename="../qml/SettingsPage.qml" line="580"/>
         <source>Send the lyric strip&apos;s events over OSC</source>
         <translation>שליחת אירועי רצועת המילים דרך OSC</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="555"/>
+        <location filename="../qml/SettingsPage.qml" line="581"/>
         <source>The line and the word being sung, as OSC messages over UDP, for a lighting or show-control rig that follows them. Off until you turn it on.</source>
         <translation>השורה והמילה המושרות, כהודעות OSC דרך UDP, עבור מערכת תאורה או בקרת הופעה שעוקבת אחריהן. כבוי עד שתפעילו אותו.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="562"/>
-        <location filename="../qml/SettingsPage.qml" line="565"/>
+        <location filename="../qml/SettingsPage.qml" line="588"/>
+        <location filename="../qml/SettingsPage.qml" line="591"/>
         <source>Send to</source>
         <translation>שליחה אל</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="573"/>
-        <location filename="../qml/SettingsPage.qml" line="576"/>
+        <location filename="../qml/SettingsPage.qml" line="599"/>
+        <location filename="../qml/SettingsPage.qml" line="602"/>
         <source>Port</source>
         <translation>פורט</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="592"/>
+        <location filename="../qml/SettingsPage.qml" line="618"/>
         <source>Lines</source>
         <translation>שורות</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="600"/>
+        <location filename="../qml/SettingsPage.qml" line="626"/>
         <source>Words</source>
         <translation>מילים</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="608"/>
+        <location filename="../qml/SettingsPage.qml" line="634"/>
         <source>Position, ten times a second</source>
         <translation>מיקום, עשר פעמים בשנייה</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="614"/>
+        <location filename="../qml/SettingsPage.qml" line="640"/>
         <source>Each message begins with the application&apos;s name. The message /crucible/lyrics/state says following, stopped or cleared. The message /line gives the number, text and times of the line. The message /word gives the same for a word, if the words have times. The message /position gives the position in the song. Times are milliseconds from the start of the song.</source>
         <translation>כל הודעה מתחילה בשם היישום. /crucible/lyrics/state אומר following, stopped או cleared; /line נותן את מספר השורה, הטקסט והזמנים שלה; /word את אותו הדבר למילה בשורה מתוזמנת-מילים; /position את מקום השיר באלפיות שנייה. הזמנים הם אלפיות שנייה מתחילת השיר.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="624"/>
+        <location filename="../qml/SettingsPage.qml" line="655"/>
         <source>ABOUT</source>
         <translation>אודות</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="625"/>
+        <location filename="../qml/SettingsPage.qml" line="656"/>
         <source>What this is, the version and build it came from, and the licences it carries.</source>
         <translation>מה זה, הגרסה והבנייה שממנה הגיע, והרישיונות שהוא נושא.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="629"/>
+        <location filename="../qml/SettingsPage.qml" line="660"/>
         <source>About Crucible…</source>
         <translation>אודות Crucible…</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="376"/>
+        <location filename="../qml/SettingsPage.qml" line="386"/>
         <source>Uses two slots for each application. The pair is on the two sides of the position that you set. If there are not two free slots, the application waits in the bed. This applies to applications that start from now on. The row of each application can override it.</source>
         <translation>עולה שתי משבצות לכל יישום; הזוג יושב משני צדי המיקום שהצבת, ויישום שאינו מקבל שתי משבצות פנויות ממתין במיטה. חל על יישומים שהמנוע פוגש מעתה; השורה של כל יישום יכולה לעקוף זאת.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="273"/>
+        <location filename="../qml/SettingsPage.qml" line="278"/>
         <source>SIGNING KEY</source>
         <translation>מפתח חתימה</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="297"/>
+        <location filename="../qml/SettingsPage.qml" line="302"/>
         <source>Browse…</source>
         <translation>עיון…</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="298"/>
+        <location filename="../qml/SettingsPage.qml" line="303"/>
         <source>Clear</source>
         <translation>נקה</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="193"/>
+        <location filename="../qml/SettingsPage.qml" line="198"/>
         <source>Install driver</source>
         <translation>התקן מנהל התקן</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="253"/>
+        <location filename="../qml/SettingsPage.qml" line="258"/>
         <source>Remove driver</source>
         <translation>הסר מנהל התקן</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="240"/>
-        <location filename="../qml/SettingsPage.qml" line="243"/>
+        <location filename="../qml/SettingsPage.qml" line="245"/>
+        <location filename="../qml/SettingsPage.qml" line="248"/>
         <source>Driver folder</source>
         <translation>תיקיית מנהל ההתקן</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="258"/>
-        <location filename="../qml/SettingsPage.qml" line="261"/>
+        <location filename="../qml/SettingsPage.qml" line="263"/>
+        <location filename="../qml/SettingsPage.qml" line="266"/>
         <source>Silent device</source>
         <translation>התקן שקט</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="382"/>
+        <location filename="../qml/SettingsPage.qml" line="397"/>
         <source>APPEARANCE</source>
         <translation>מראה</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="384"/>
-        <location filename="../qml/SettingsPage.qml" line="388"/>
+        <location filename="../qml/SettingsPage.qml" line="399"/>
+        <location filename="../qml/SettingsPage.qml" line="403"/>
         <source>Theme</source>
         <translation>ערכת נושא</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="386"/>
-        <location filename="../qml/SettingsPage.qml" line="395"/>
-        <location filename="../qml/SettingsPage.qml" line="416"/>
-        <location filename="../qml/SettingsPage.qml" line="457"/>
-        <location filename="../qml/SettingsPage.qml" line="468"/>
+        <location filename="../qml/SettingsPage.qml" line="401"/>
+        <location filename="../qml/SettingsPage.qml" line="410"/>
+        <location filename="../qml/SettingsPage.qml" line="431"/>
+        <location filename="../qml/SettingsPage.qml" line="474"/>
+        <location filename="../qml/SettingsPage.qml" line="488"/>
         <source>System</source>
         <translation>מערכת</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="386"/>
+        <location filename="../qml/SettingsPage.qml" line="401"/>
         <source>Light</source>
         <translation>בהיר</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="386"/>
+        <location filename="../qml/SettingsPage.qml" line="401"/>
         <source>Dark</source>
         <translation>כהה</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="408"/>
-        <location filename="../qml/SettingsPage.qml" line="412"/>
+        <location filename="../qml/SettingsPage.qml" line="423"/>
+        <location filename="../qml/SettingsPage.qml" line="427"/>
         <source>Language</source>
         <translation>שפה</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="393"/>
-        <location filename="../qml/SettingsPage.qml" line="403"/>
+        <location filename="../qml/SettingsPage.qml" line="408"/>
+        <location filename="../qml/SettingsPage.qml" line="418"/>
         <source>Palette</source>
         <translation>פלטה</translation>
     </message>
@@ -2127,65 +2127,65 @@
         <translation>חבילת מנהל התקן בנויה נמצאת בתיקיית מנהל ההתקן, מוכנה להתקנה.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="248"/>
+        <location filename="../qml/SettingsPage.qml" line="253"/>
         <source>Where install.ps1, remove.ps1 and the built package live: beside this app by default, or apps/crucible/windows/driver in a source tree.</source>
         <translation>היכן נמצאים install.ps1, remove.ps1 והחבילה הבנויה: ליד היישום הזה כברירת מחדל, או apps/crucible/windows/driver בעץ מקור.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="397"/>
+        <location filename="../qml/SettingsPage.qml" line="412"/>
         <source>Signal</source>
         <extracomment>Palette name. A product name: leave it as it is unless the language has an established rendering of its own.</extracomment>
         <translation>אות</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="399"/>
+        <location filename="../qml/SettingsPage.qml" line="414"/>
         <source>Ink</source>
         <extracomment>Palette name, as &quot;Signal&quot; above.</extracomment>
         <translation>דיו</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="401"/>
+        <location filename="../qml/SettingsPage.qml" line="416"/>
         <source>Console</source>
         <extracomment>Palette name, as &quot;Signal&quot; above.</extracomment>
         <translation>קונסולה</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="477"/>
+        <location filename="../qml/SettingsPage.qml" line="497"/>
         <source>3D layout</source>
         <translation>פריסת תלת־ממד</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="479"/>
+        <location filename="../qml/SettingsPage.qml" line="499"/>
         <source>Auto</source>
         <translation>אוטומטי</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="481"/>
+        <location filename="../qml/SettingsPage.qml" line="501"/>
         <source>3D reference layout</source>
         <translation>פריסת ייחוס תלת־ממד</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="484"/>
+        <location filename="../qml/SettingsPage.qml" line="504"/>
         <source>The speakers the 3D room draws for reference. Auto shows 5.1 while the stream is bed only and 7.1.4 once objects are on.</source>
         <translation>הרמקולים שהחדר התלת־ממדי מצייר לייחוס. אוטומטי מציג 5.1 כל עוד הזרם הוא מיטה בלבד ו־7.1.4 כשהאובייקטים פועלים.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="491"/>
+        <location filename="../qml/SettingsPage.qml" line="511"/>
         <source>BEHAVIOUR</source>
         <translation>התנהגות</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="494"/>
+        <location filename="../qml/SettingsPage.qml" line="514"/>
         <source>Move the default output to the silent device on launch</source>
         <translation>העבר את פלט ברירת המחדל להתקן השקט בהפעלה</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="495"/>
+        <location filename="../qml/SettingsPage.qml" line="515"/>
         <source>Restored to the previous device on quit.</source>
         <translation>משוחזר להתקן הקודם ביציאה.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="502"/>
+        <location filename="../qml/SettingsPage.qml" line="522"/>
         <source>Keep running in the tray when the window is closed</source>
         <translation>המשך לפעול במגש כשהחלון סגור</translation>
     </message>
