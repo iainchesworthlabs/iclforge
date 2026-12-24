@@ -196,6 +196,16 @@ compatible hardware exists, for PipeWire's, which needs the session manager to h
 `iec958.codecs` (see above) and has met a receiver once, on the Pi. See
 [the plan](../crucible/design/promotion.md#alsa-or-pipewire).
 
+### What a tap follows
+
+A tap takes every output stream of the application's process, and the streams that it opens
+later. The tap makes its own links. It does not ask the session manager for a target, because
+WirePlumber connects a capture stream whose target has closed to the default source, which is
+usually a microphone. While the application has no stream, the tap delivers silence.
+
+This was run against PipeWire 1.0.5 and WirePlumber 0.4.17 with software devices. It has not been
+run on a desktop with a sound card.
+
 ## Reading a sink's own EDID/ELD
 
 `forge play`, given a `device_index`, asks the sink what it actually accepts before committing

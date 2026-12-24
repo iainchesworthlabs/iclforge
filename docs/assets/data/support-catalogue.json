@@ -734,6 +734,47 @@
       }
     },
     {
+      "label": "Device arrival and removal events",
+      "page": "library/muxing-and-sinks.md",
+      "cells": {
+        "windows": [
+          "source",
+          "hardware",
+          "IMMNotificationClient"
+        ],
+        "linux": [
+          "source",
+          "ci",
+          "PipeWire registry; ALSA from /dev/snd"
+        ],
+        "macos": [
+          "source",
+          "ci",
+          "Core Audio listeners; no device change seen"
+        ],
+        "browser": [
+          "unavailable",
+          "not-applicable",
+          ""
+        ],
+        "android": [
+          "unavailable",
+          "not-applicable",
+          "not built"
+        ],
+        "esp32": [
+          "unavailable",
+          "not-applicable",
+          ""
+        ],
+        "bare-metal": [
+          "unavailable",
+          "not-applicable",
+          ""
+        ]
+      }
+    },
+    {
       "label": "Sendspin network playback",
       "page": "hearth/index.md",
       "cells": {

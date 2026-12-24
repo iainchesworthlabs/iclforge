@@ -923,7 +923,7 @@ A third way in, `Capture::start_process_loopback(pid, mode, format)`, taps what
 one process renders and nothing else, whichever endpoint it renders to — and it is the piece the
 [Crucible](../crucible/index.md) is built on. Three backends have one, over three
 different mechanisms: Windows 10 build 20348+'s process-loopback activation, a PipeWire capture
-stream linked to one application node, and (macOS 14.2+) a Core Audio process tap carried by a
+stream linked to every output stream of one process, and (macOS 14.2+) a Core Audio process tap carried by a
 private aggregate device. Only Windows walks the target's children, which is why
 `ProcessLoopbackMode`'s "tree" reads literally there and as "this process" elsewhere.
 
@@ -931,7 +931,9 @@ It differs from an endpoint loopback in ways worth knowing before relying on it.
 the format, because there is no endpoint whose mixer format could be asked for — 48 kHz float
 stereo is the default, and eight channels is honoured on Windows, where the audio engine
 converts; the macOS tap has no converter behind it and refuses anything but mono or stereo, at
-its own rate (see [macOS](../platforms/macos.md)). On Windows a muted audio session taps as
+its own rate (see [macOS](../platforms/macos.md)). PipeWire takes 1, 2, 4, 6 or 8 channels and
+makes the links itself, by channel name: a stream that the process opens later joins the tap, and
+a tap whose process has no stream delivers silence. On Windows a muted audio session taps as
 silence, because the tap sits after session volume, and a tap outlives its process delivering
 zeros, so "the process stopped playing" has to come from the audio session list rather than from
 the capture. Refusals are `kProcessLoopbackUnavailable` (no such tap on this platform, this
@@ -945,17 +947,19 @@ the OS does not.
 `iclforge/audio/device_watcher.hpp`. `DeviceWatcher` delivers endpoint
 added/removed/state-changed and default-changed events on a callback, so an application that
 follows the sink can re-probe when something is plugged or unplugged instead of polling
-`enumerate_render_devices()`. Three backends have one, each over its own mechanism: Windows'
+`enumerate_render_devices()`. Four backends have one, each over its own mechanism: Windows'
 `IMMNotificationClient`, one event per physical change (the console role only; Windows would
 otherwise report every default change three times); PipeWire's registry plus the
-`default.audio.sink`/`default.audio.source` metadata keys; and Core Audio property listeners on
+`default.audio.sink`/`default.audio.source` metadata keys; ALSA's inotify watch on `/dev/snd`,
+where the kernel makes and removes a card's nodes, followed by a walk of the cards; and Core Audio property listeners on
 `kAudioObjectSystemObject`, which report only that the device list changed and so are diffed
-against a kept list of device UIDs. `kStateChanged` is a Windows event — on the other two an
+against a kept list of device UIDs. `kStateChanged` is a Windows event — on the others an
 endpoint that goes away leaves the list, and `kRemoved` already says so. The callback runs on a
 platform thread under the watcher's own lock, which is what lets `stop()` promise no callback is
-in flight when it returns; do the minimum there and never stop the watcher from inside it. ALSA
-has no such API and the posix/android backends have no audio backend at all, so those three
-refuse `start()` with `kNoBackend`.
+in flight when it returns; do the minimum there and never stop the watcher from inside it. On
+ALSA a display or receiver plugged into an HDMI output is not an event, because the card does not
+change; `RenderDeviceWatch` also lists the devices on a timer and finds it that way. The posix and
+android backends refuse `start()` with `kNoBackend`.
 
 ## Metering: `iclforge::ac3::analysis`
 

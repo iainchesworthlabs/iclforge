@@ -17,8 +17,8 @@
 // or not the platform reports that something changed.
 //
 // No sound card and no platform watcher: `Sources` takes an enumeration of
-// the test's own and turns the watcher off, which is exactly the shape ALSA
-// runs in - the timer is all there is. That is the half worth testing
+// the test's own and turns the watcher off, so the timer is all there is, as
+// it is wherever a platform reports nothing. That is the half worth testing
 // headlessly, because it is the half with the bookkeeping in it. The
 // notification half belongs to DeviceWatcher, which has its own hidden
 // hardware case, and to the Pi and the receiver.
@@ -100,8 +100,8 @@ TEST_CASE("render devices: the first list is the start's own", "[audio-backend][
     CHECK(snapshot.devices.size() == 2);
     CHECK(snapshot.devices[0].id == "hdmi");
     CHECK(snapshot.generation == 1);
-    // No platform notifications behind this list, which is what ALSA always
-    // reports and what the caller needs to know before it trusts freshness.
+    // No platform notifications behind this list, which the caller needs to
+    // know before it trusts freshness.
     CHECK_FALSE(snapshot.watched);
     CHECK(watch.stats().probes == 1);
     CHECK(watch.stats().changes == 0);

@@ -14,10 +14,10 @@
 // so - or does not.
 //
 // enumerate_render_devices() answers once, and DeviceWatcher reports that
-// something changed on the three backends whose audio system has a
-// notification mechanism (Windows, PipeWire, Core Audio). ALSA has none -
-// that is udev's job on Linux - so a player that wants the receiver it was
-// just plugged into to appear has to re-probe there instead. Both halves are
+// something changed on the backends that have a notification mechanism
+// (Windows, PipeWire, ALSA, Core Audio). Not every change is reported: a
+// receiver plugged into an HDMI output is not one on ALSA, whose card has not
+// changed, so a player that wants it to appear has to re-probe. Both halves are
 // the same job from a caller's point of view, so this is the one place that
 // does it: notifications where they exist, a timer where they do not, and a
 // list plus a generation either way.
@@ -33,7 +33,7 @@
 //
 // Tested without a sound card in libs/audio/tests/test_render_devices.cpp, through
 // the Sources seam below: an enumeration of the test's own and no platform
-// watcher is exactly the shape ALSA runs in.
+// watcher.
 
 namespace iclforge::audio {
 
@@ -62,7 +62,7 @@ public:
         // Empty uses enumerate_render_devices().
         Enumerate enumerate{};
         // False skips registering a platform watcher: every refresh is then
-        // the timer's, which is what ALSA does in any case.
+        // the timer's.
         bool platform_watcher = true;
     };
 
@@ -72,8 +72,8 @@ public:
         // A caller that holds a copy compares this rather than the lists.
         std::uint64_t generation = 0;
         // Whether a platform watcher is behind this list. False means the
-        // list is only as fresh as the last re-probe - true on ALSA always,
-        // and wherever registering the watcher was refused.
+        // list is only as fresh as the last re-probe, wherever registering the
+        // watcher was refused.
         bool watched = false;
     };
 
