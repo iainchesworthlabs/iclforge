@@ -1260,6 +1260,9 @@ def _print_results(results: list[PlayResult]) -> None:
 
 def cmd_run(args: argparse.Namespace) -> int:
     suite = load_suite()
+    if args.record and args.only:
+        # A baseline is one run of the whole list under one image: these rows would replace it.
+        raise SuiteError("--record writes the whole baseline: run it without --only")
     rows = plan(suite, args.profile, args.only)  # no list is refused before a lock is taken
     resolve_board(args)
     if args.reset_by == "esptool":

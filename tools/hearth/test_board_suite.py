@@ -1552,6 +1552,17 @@ class Tolerance(unittest.TestCase):
 
 
 class CommandLine(unittest.TestCase):
+    def test_a_baseline_is_not_recorded_from_chosen_rows(self) -> None:
+        """The record would hold those rows alone, in the place of the whole baseline."""
+        error = io.StringIO()
+        command = ["run", "--profile", "c6-16mb", "--session", "t", "--record"]
+        with (
+            mock.patch.object(bs, "resolve_board", side_effect=AssertionError("went on")),
+            contextlib.redirect_stderr(error),
+        ):
+            self.assertEqual(bs.main([*command, "--only", "ac3-2.0-sendspin"]), 2)
+        self.assertIn("without --only", error.getvalue())
+
     def setUp(self) -> None:
         self.dir = tempfile.TemporaryDirectory()
         self.root = Path(self.dir.name)
