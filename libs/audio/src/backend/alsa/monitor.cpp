@@ -25,6 +25,7 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <fmt/format.h>
 #include <optional>
@@ -35,6 +36,7 @@
 
 #include "iclforge/audio/playback_counter.hpp"
 #include "iclforge/audio/ring_buffer.hpp"
+#include "iclforge/audio/speakers.hpp"
 #include "alsa_support.hpp"
 
 namespace iclforge::audio {
@@ -354,12 +356,13 @@ void MonitorSink::stop() {
 std::expected<void, MonitorError> MonitorSink::start(const std::string& device_id,
                                                      std::uint32_t sample_rate,
                                                      std::uint16_t channels,
-                                                     std::uint32_t /*channel_mask*/, bool /*low_latency*/) {
-    // channel_mask is a WASAPI speaker mask and has no ALSA counterpart: an
-    // ALSA PCM stream carries a channel COUNT and the convention that the
-    // channels are in the order the card documents. It is accepted and ignored
-    // rather than removed from the interface, because the Windows backend does
-    // use it and the header is shared.
+                                                     std::uint32_t channel_mask,
+                                                     bool /*low_latency*/) {
+    // An ALSA stream is opened with a channel count only, and its channels are
+    // in the order of the device's own channel map: FL FR RL RR FC LFE on most
+    // analogue cards, where the mask's order is FL FR FC LFE RL RR. The map of
+    // the opened device is read below, and the render thread puts the caller's
+    // channels in that order. A device with no map gets them as they are.
     if (running()) {
         return std::unexpected(MonitorError::kAlreadyRunning);
     }
@@ -395,6 +398,18 @@ std::expected<void, MonitorError> MonitorSink::start(const std::string& device_i
         return std::unexpected(MonitorError::kComFailure);
     }
 
+    std::vector<std::size_t> order;
+    if (snd_pcm_chmap_t* map = snd_pcm_get_chmap(opened->pcm.get()); map != nullptr) {
+        std::vector<std::uint32_t> speakers;
+        speakers.reserve(map->channels);
+        for (unsigned int i = 0; i < map->channels; ++i) {
+            speakers.push_back(alsa::speaker_of_position(map->pos[i]));
+        }
+        std::free(map);
+        order =
+            device_order(channel_mask != 0 ? channel_mask : default_speakers(channels), speakers);
+    }
+
     // Room for roughly a second of samples, so a caller decoding slightly
     // ahead of real time never has to spin.
     impl_->queue =
@@ -414,11 +429,13 @@ std::expected<void, MonitorError> MonitorSink::start(const std::string& device_i
     const FormatChoice format = opened->format;
     const snd_pcm_uframes_t period = opened->period;
 
-    impl_->worker = std::jthread([this, format, period, channels](const std::stop_token& stop) {
+    impl_->worker = std::jthread([this, format, period, channels,
+                                  order = std::move(order)](const std::stop_token& stop) {
         snd_pcm_t* pcm = impl_->pcm;
         const std::size_t samples_per_period = static_cast<std::size_t>(period) * channels;
 
         std::vector<float> chunk(samples_per_period);
+        std::vector<float> frame(channels);
         std::vector<std::byte> raw;
         std::uint64_t handed_over = 0;
         bool device_paused = false;
@@ -515,6 +532,7 @@ std::expected<void, MonitorError> MonitorSink::start(const std::string& device_i
                 std::fill(chunk.begin() + static_cast<std::ptrdiff_t>(got), chunk.end(), 0.0f);
                 impl_->underruns.fetch_add(1);
             }
+            reorder(chunk, order, frame);
             convert(chunk, format.kind, raw);
 
             // The chunk has left the queue, so it is written out here in

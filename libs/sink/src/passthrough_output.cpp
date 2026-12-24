@@ -196,6 +196,11 @@ void PassthroughOutput::end() {
     ended_at_us_ = now_us_();
 }
 
+void PassthroughOutput::set_volume(std::int32_t /*volume*/, bool muted) {
+    const std::lock_guard lock(mutex_);
+    muted_ = muted;
+}
+
 void PassthroughOutput::set_paused(bool paused) {
     const std::lock_guard lock(mutex_);
     if (paused_ == paused) {
@@ -396,7 +401,7 @@ void PassthroughOutput::fill_slots_locked(std::int64_t now_us) {
         }
         const bool due = placing && !pending_.empty() && pending_.front().due_us <= slot_us + period_us / 2;
         if (due) {
-            if (!link_->submit(pending_.front().burst)) {
+            if (!link_->submit(muted_ ? null_burst_ : pending_.front().burst)) {
                 break;
             }
             if (!first_placed_) {

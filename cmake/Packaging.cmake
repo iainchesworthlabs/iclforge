@@ -422,6 +422,21 @@ AC-3 and E-AC-3 only.")
                 qml6-module-qt-labs-folderlistmodel)
             list(JOIN ICLFORGE_HEARTH_QML_MODULES ", " CPACK_DEBIAN_HEARTH_PACKAGE_DEPENDS)
         endif()
+
+        # hearth-player, the sink with no window (docs/hearth/player.md): its own package, so that a
+        # headless box takes it without Qt. shlibdeps finds what it links.
+        if(TARGET hearth-player)
+            set(CPACK_DEBIAN_HEARTH_PLAYER_PACKAGE_NAME "iclforge-hearth-player")
+            set(CPACK_DEBIAN_HEARTH_PLAYER_FILE_NAME DEB-DEFAULT)
+            set(CPACK_DEBIAN_HEARTH_PLAYER_PACKAGE_SECTION "sound")
+            set(CPACK_DEBIAN_HEARTH_PLAYER_DESCRIPTION
+                "hearth-player makes this computer a network sink. Hearth, or another
+Sendspin server, plays to it, and it plays through the computer's sound
+device at the same moment as the other rooms of the group. It takes AC-3,
+E-AC-3 (with Dolby Atmos objects), AC-4, TrueHD, PCM, FLAC and Opus, renders
+to a chosen speaker layout, and prints the words of a song as they are sung.
+It runs in a terminal and has no window.")
+        endif()
     endif()
 
     find_program(ICLFORGE_RPMBUILD_EXECUTABLE rpmbuild)
@@ -498,6 +513,10 @@ AC-3 and E-AC-3 only.")
             set(CPACK_RPM_HEARTH_PACKAGE_NAME "iclforge-hearth")
             set(CPACK_RPM_HEARTH_FILE_NAME RPM-DEFAULT)
         endif()
+        if(TARGET hearth-player)
+            set(CPACK_RPM_HEARTH_PLAYER_PACKAGE_NAME "iclforge-hearth-player")
+            set(CPACK_RPM_HEARTH_PLAYER_FILE_NAME RPM-DEFAULT)
+        endif()
     endif()
 endif()
 
@@ -571,6 +590,10 @@ endif()
 # checking the option alone would try to package a component nothing built.
 if(TARGET hearth)
     list(APPEND CPACK_COMPONENTS_ALL hearth)
+endif()
+# Built wherever Hearth is, whether or not Qt was found.
+if(TARGET hearth-player)
+    list(APPEND CPACK_COMPONENTS_ALL hearth_player)
 endif()
 
 set(CPACK_ARCHIVE_COMPONENT_INSTALL ON)
@@ -647,6 +670,8 @@ set(CPACK_ARCHIVE_CRUCIBLE_FILE_NAME
 set(CPACK_ARCHIVE_DEV_FILE_NAME "iclforge-dev-${PROJECT_VERSION_FULL}-${CPACK_SYSTEM_NAME}")
 set(CPACK_ARCHIVE_HEARTH_FILE_NAME
     "iclforge-hearth-${PROJECT_VERSION_FULL}-${CPACK_SYSTEM_NAME}")
+set(CPACK_ARCHIVE_HEARTH_PLAYER_FILE_NAME
+    "iclforge-hearth-player-${PROJECT_VERSION_FULL}-${CPACK_SYSTEM_NAME}")
 
 include(CPack)
 

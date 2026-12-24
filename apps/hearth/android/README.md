@@ -4,11 +4,17 @@ This application is a Sendspin **sink** for Android TV. Hearth finds it on the n
 
 | Function | Status |
 |---|---|
-| AC-3 and E-AC-3 | The app sends the bitstream to the receiver, without a decode. [A run on a Shield and a receiver](#a-run-on-a-shield-and-a-receiver-phase-1e) has the results. |
+| AC-3 and E-AC-3 | If the route accepts the format, the app sends the bitstream to the receiver. If not, it decodes the stream. [A run on a Shield and a receiver](#a-run-on-a-shield-and-a-receiver-phase-1e) has the results. |
 | TrueHD | The app lists `truehd` only if `isLinkSupported()` is true for the HDMI route. `libs/sink` packs 24 access units into one MAT burst. On 2026-11-04, a Shield Pro played stereo TrueHD at 48 kHz for 40 s, and an Onkyo TX-RZ740 reported TrueHD. |
-| Lyrics and karaoke | [The lyric screen](#the-lyric-screen-phase-2) shows the words. The app cannot remove a vocal, because it does not decode the audio (phase 4). |
-| PCM, FLAC and Opus (`player@v1`) | The app accepts such a stream but does not play it (phase 5). |
-| AC-4 | The app does not list it. No receiver is known to decode it. |
+| Lyrics and karaoke | [The lyric screen](#the-lyric-screen-phase-2) shows the words. While the server asks for a karaoke reproduction, the app decodes the stream (phase 4), because a receiver plays all the vocals. |
+| PCM, FLAC and Opus (`player@v1`) | The app plays them (phase 5). |
+| AC-4 | The app decodes it. No receiver is known to decode it through this route. |
+
+**The decode on the device (phases 4 and 5, 2026-12-24).** `RouteOutput` in `libs/sink` selects the output when a stream starts. If a karaoke selection changes during a stream, it moves the stream, and gives the bursts that are not played yet to the other output. The decoded samples go to an AAudio stream through `libs/audio`. The scheduler is that of [hearth-player](../../../docs/hearth/player.md).
+
+The layout is 7.1, 5.1 or 2.0, as `PassthroughBridge.pcmChannels()` finds it. The service reads it when no stream plays, and tells each server when the server connects. A pass-through track keeps the HDMI device, and thus the app releases it before it opens the PCM stream.
+
+There is no run of this on a Shield. On 2026-12-24, the debug app ran on an Android 11 emulator with no HDMI route. It decoded and played an AC-3 5.1 stream from `hearth-testserver`, and it played PCM. It got all 79 bursts, but 53 of them were late, because the emulator had no hardware acceleration.
 
 The code is in these places:
 
@@ -31,7 +37,9 @@ cd apps/hearth/android
 ./gradlew :app:assembleDebug              # app/build/outputs/apk/debug/app-debug.apk
 ```
 
-The first build takes about 25 minutes, because it compiles the packages. `app/build.gradle.kts` sets the versions of the NDK (28.2) and CMake (3.31.6). `local.properties` has the path of the SDK, and is not in the repository.
+The first build takes about 25 minutes, because it compiles the packages. `app/build.gradle.kts` sets the versions of the NDK (28.2) and CMake (3.31.6). `local.properties` has the path of the SDK, and is not in the repository. The APK has `assets/NOTICES.txt`, the third-party notices that CMake writes when it configures the native part (`notices/hearth/sink.cmake`).
+
+`:app:assembleRelease` makes the release APK, for `arm64-v8a` only and without the test harness. The four `ANDROID_KEY*` variables give the keystore that signs it. Without them, the debug keystore signs it. A release run of CI publishes it as `iclforge-hearth-android-<version>.apk`.
 
 To install the app, use `adb install -r app/build/outputs/apk/debug/app-debug.apk`. The name of the sink is `Hearth on <the name of the device>`. The pairing code shows on the screen, and in logcat with the tag `HearthSink`.
 
@@ -54,8 +62,8 @@ If there are no words to show, `StatusScreens.choose()` selects one of these scr
 | Screen | When | Content |
 |---|---|---|
 | **S10 attention** | The sink did not start, the receiver refused a stream, or the connection was lost for 20 s | What occurred, and what you can do. If there are lyrics, it is a banner below them. |
-| **S0 starting** | There is no network address, or the HDMI route does not accept a bitstream | The name, the item that it waits for, and what to examine |
-| **S1 idle** | In all other conditions | The name, the address, the port and the network. It also shows the paired server, the formats of the receiver, and **the pairing code** when a server asks for it. |
+| **S0 starting** | The sink did not start, or there is no network address | The name, the item that it waits for, and what to examine |
+| **S1 idle** | In all other conditions | The name, the address, the port and the network. It also shows the paired server, the formats of the receiver (or "Decodes every format here"), and **the pairing code** when a server asks for it. |
 
 The data comes from `Sink::status()` (`NativeSink.statusJson()`), `ConnectivityManager`, `AudioTrack.isDirectPlaybackSupported` (two times each second) and `LinkHealth`. **Quit** is the only control on these screens.
 
@@ -105,13 +113,13 @@ If the text has no times, there is no delay control, and the up and down keys mo
 
 **The vocals row (D8).** The row shows while a stream is open. It sends a `client/command` to the server (`NativeSink.requestVocals`). V1, V2 and None ask for the capable reproduction, and Both asks for the aware reproduction.
 
-The request changes the other members of the group, but **this TV always plays all the vocals**, because the receiver gets the original bitstream. A text next to the buttons tells the user about it. The server accepts the request only if the sink is in the group that plays. There is no recorded test with a real server.
+A receiver plays all the vocals of the bitstream that it gets. Thus, when the server accepts the request, this sink takes the stream from the receiver and decodes it. While the receiver gets the bitstream, a text next to the buttons tells the user about this. The server accepts the request only if the sink is in the group that plays. There is no recorded test with a real server.
 
-![The controls sheet with the vocals row: Both, V1 filled as asked, V2 and None, and beside them the note that this TV plays as coded](../../../docs/hearth/screenshots/android-lyric-sheet-vocals.png)
+![The controls sheet with the vocals row: Both, V1 filled as asked, V2 and None, and beside them the note that the server decides and the stream is then decoded here](../../../docs/hearth/screenshots/android-lyric-sheet-vocals.png)
 
 ![The controls sheet: the delay's minus and plus, the three text sizes with the large one filled and the focus ring on it, the line being sung above](../../../docs/hearth/screenshots/android-lyric-sheet.png)
 
-**The route and the format (D6).** While a stream is open, the bottom of the screen shows the format and the route. For example, the text is "Dolby Digital Plus 5.1 + objects · Passing through". For an output that decodes, the text is "Decoded here".
+**The route and the format (D6).** While a stream is open, the bottom of the screen shows the format and the route. For example, the text is "Dolby Digital Plus 5.1 + objects · Passing through". When the app decodes, the text is "Decoded here".
 
 The sink reads the format from the first frame, and sends the `output` and `decoder` states to the server. If the output did not accept the stream, there is no text. `iclforge-sink-tests` and `LyricViewRenderTest` examine this. There is no recorded test with a real server and a Shield.
 

@@ -5,9 +5,9 @@
 #include <string>
 #include <vector>
 
-// The app's one sink: iclforge::sink::Sink with outputs that
-// count what they are given and drop it. The pass-through output replaces them in phase 1c; until
-// then a stream a server sends is accepted, paired, timed and counted, and nobody hears it.
+// The app's one sink: iclforge::sink::Sink with outputs that hand a coded stream to the receiver
+// where the HDMI route takes it, decode it here where the route does not and for karaoke, and play
+// PCM, FLAC and Opus.
 //
 // One per process, started and stopped by the service. Nothing here is Android's: the JNI layer
 // (jni_entry.cpp) is the only file that names a JNIEnv, so this is what a host test of the app's
@@ -44,6 +44,9 @@ class NativeSink {
     // Another source holds the device (audio focus was taken), or has given it back: servers are
     // told, and what is playing waits.
     void set_external_source(bool external);
+    // The channels of PCM the route takes (2, 6 or 8), which the next connections are told they
+    // play to.
+    void set_pcm_channels(std::int32_t channels);
     // Whether a stream is open on the device, which is when the app holds audio focus.
     [[nodiscard]] bool streaming() const;
     [[nodiscard]] std::uint16_t port() const;
@@ -57,10 +60,10 @@ class NativeSink {
     // What the idle, starting and attention screens say of the sink, as a line of JSON, UTF-8: who is
     // connected and for what, the code a server asked to pair by, and how many servers are paired.
     [[nodiscard]] std::string status_json() const;
-    // Asks the server to play the vocals the remote chose (D8): 0 none, 1 vocal 1, 2 vocal 2, anything
-    // else both. It is sent as the capable reproduction with those vocals, since the choice of vocals
-    // is read by that one alone. Advice: the server decides, and a sink that passes the bits through
-    // plays what is coded whatever it says.
+    // Asks the server to play the vocals the remote chose (D8): 0 none, 1 vocal 1, 2 vocal 2,
+    // anything else both. It is sent as the capable reproduction with those vocals, since the
+    // choice of vocals is read by that one alone. Advice: the server decides, and what it decides
+    // comes back as a settings command, which this sink applies by decoding the stream.
     void request_vocals(std::int32_t vocals);
 
    private:

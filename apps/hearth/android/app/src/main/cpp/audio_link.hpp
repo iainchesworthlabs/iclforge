@@ -32,6 +32,11 @@ class SharedAudio {
     // loses its HDMI route when the display sleeps and gets it back when it wakes.
     [[nodiscard]] std::vector<sendspin::player::DataType> routes() const;
 
+    // Lets the track go, whichever link owns it. An output keeps its link open with null bursts for
+    // some seconds after a stream, and while it does the route is the receiver's bitstream and
+    // nothing else is heard, so a stream decoded here asks for the device first.
+    void release();
+
    private:
     class Link;
 

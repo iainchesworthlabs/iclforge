@@ -31,7 +31,7 @@ The `changes` job in `ci.yml` calls `tools/ci/classify_changes.py`. The job has 
 
 | Lane | Jobs |
 |---|---|
-| `android` | `build-android`, `build-android-native` (libs/lyrics and libs/sendspin for arm64) and `build-android-hearth` (the debug APK of Hearth, and its tests on an x86_64 emulator). A failure of the last two does not stop the run (`continue-on-error`). |
+| `android` | `build-android`, `build-android-native` (libs/lyrics and libs/sendspin for arm64) and `build-android-hearth` (the debug APK of Hearth, its tests on an x86_64 emulator, and the release APK on a release run). A failure of the last two does not stop the run (`continue-on-error`). |
 | `wasm` | `build-wasm`, `device-ui` |
 | `esp` | `build-esp32s3` (with the S3 sink image), `hearth-esp32s3` (the sink in QEMU) and `build-esp32c3` (with the C6 probe and the C6 and P4 sink images). Also `package-esp32-firmware`, `build-footprint`, and the `esp-component` call of `ci.yml` (`pack`, `esphome`). |
 | `rust` | `build-rust` |

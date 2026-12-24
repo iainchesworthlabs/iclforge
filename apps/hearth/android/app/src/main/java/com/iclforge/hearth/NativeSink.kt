@@ -49,6 +49,12 @@ object NativeSink {
     /** Another source holds the device (audio focus was lost), or has given it back. */
     external fun setExternalSource(external: Boolean)
 
+    /**
+     * The channels of PCM the HDMI route takes now (2, 6 or 8, [PassthroughBridge.pcmChannels]): what a
+     * stream decoded here is rendered to for the servers that connect from now on.
+     */
+    external fun setPcmChannels(channels: Int)
+
     /** Whether a stream is open on the device. */
     external fun streaming(): Boolean
 
@@ -77,9 +83,8 @@ object NativeSink {
 
     /**
      * Asks the server to play the vocals the remote chose: 0 none, 1 vocal 1, 2 vocal 2, 3 both (the
-     * request path, D8). Advice, and it has no answer: this sink hands the
-     * receiver the coded bits, so it plays every vocal whatever the server decides, and what the server
-     * does shows in what its decoding members play.
+     * request path, D8). Advice, and it has no answer: the server decides, and tells its sinks. This one
+     * then decodes the stream here to leave a vocal out, since a receiver plays every vocal.
      */
     external fun requestVocals(vocals: Int)
 

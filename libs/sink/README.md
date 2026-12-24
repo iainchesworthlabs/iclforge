@@ -2,11 +2,11 @@
 
 # sink
 
-A Sendspin sink for a program: it listens, advertises itself, pairs, accepts servers in the specified order, and keeps its identity and the pairing records. It gives each stream to an output of the program. The pass-through output gives the coded bursts. The decoding output (AC-3, E-AC-3, AC-4) decodes and renders them, and gives the samples to a PcmSink. The test sink of Hearth and the Android app use it. Internal; never installed.
+A Sendspin sink for a program: it listens, advertises itself, pairs, accepts servers in the specified order, and keeps its identity and the pairing records. It gives each stream to an output of the program. The pass-through output gives the coded bursts. The decoding output (AC-3, E-AC-3, AC-4, TrueHD, PCM, FLAC, Opus) decodes and renders them, and gives the samples to a PcmSink. A PcmSink can play them on a sound device in time with the group. The test sink of Hearth, hearth-player and the Android app use it. Internal; never installed.
 
 A library, internal to the repository.
 
-- **Uses:** `ac3`, `ac4`, `containers`, `lyrics`, `objects`, `render`, `sendspin`, `truehd`
+- **Uses:** `ac3`, `ac4`, `audio`, `containers`, `lyrics`, `objects`, `render`, `sendspin`, `truehd`
 - **Used by:** `hearth`, `hearth-android`
 - **CI lanes:** core
 - **CMake target:** `iclforge::sink`
