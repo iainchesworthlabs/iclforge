@@ -267,13 +267,13 @@ configurations.all {
             "io.netty:netty-codec:4.2.22.Final",
             "io.netty:netty-codec-http:4.2.22.Final",
             "io.netty:netty-codec-http2:4.2.22.Final",
-            "io.netty:netty-codec-socks:4.2.20.Final",
+            "io.netty:netty-codec-socks:4.2.22.Final",
             "io.netty:netty-common:4.2.22.Final",
             "io.netty:netty-handler:4.2.22.Final",
             "io.netty:netty-handler-proxy:4.2.22.Final",
             "io.netty:netty-resolver:4.2.22.Final",
             "io.netty:netty-transport:4.2.22.Final",
-            "io.netty:netty-transport-native-unix-common:4.2.21.Final",
+            "io.netty:netty-transport-native-unix-common:4.2.22.Final",
             "com.google.protobuf:protobuf-java:4.36.2",
             // The same release train as protobuf-java above: protobuf-kotlin 4.36.2 depends on
             // protobuf-java 4.36.2, so the pair stays matched (GHSA-735f-pc8j-v9w8).
