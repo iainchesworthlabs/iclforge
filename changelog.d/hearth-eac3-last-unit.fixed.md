@@ -1,0 +1,1 @@
+**The last unit of an E-AC-3 item in Hearth has the correct level.** For a stream that uses transient pre-noise processing, Hearth applied the dialogue normalisation and the downmix two times to the unit that the decoder holds at the end.

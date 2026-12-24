@@ -321,6 +321,17 @@ With the microphone on, click **Record a take** to keep your voice. The card sho
 
 ### Make a karaoke stream with your voice in it
 
+Click **Save as a karaoke stream** for a take. Hearth makes an AC-3 karaoke stream in the takes folder, with the name of the take, and puts the lyrics of the song adjacent to it. **Play it** plays the result. Hearth does this:
+
+- It puts your voice at the position where you sang it, and adds silence before and after it.
+- It replaces the vocal that you were scored against: vocal 2, or vocal 1 for all other parts. The other vocal, the backing and the melody guide stay.
+- If the song is not an AC-3 karaoke stream, it mixes the song to stereo for the backing. Your voice is then vocal 1. The vocals of an E-AC-3 karaoke stream are not in the mix.
+- It changes the level of your voice to the level of the vocal that it replaces, with a maximum of 24 dB more. If there is no vocal, the level is 3 dB below the backing.
+
+The song must be at the same location as when you sang. The take must have its data file, with the position. The backing gets a second generation of AC-3. If you have the initial files, or if you want to set the levels yourself, use the Forge.
+
+#### In the Forge
+
 A take is a vocal part. The [Karaoke flow](../forge/gui/karaoke.md) of the Forge accepts a mono file as **Vocal 1** or **Vocal 2**. First, correct these four points:
 
 | Point | What to do |
@@ -350,7 +361,7 @@ forge encode parts.wav mine.ac3 320 L,C,R,Cs src=take.wav map=0.0:L,0.1:R,0.2:C,
 - The take is source 1 and goes to the surround. One vocal makes a 3/1 stream (`L,C,R,Cs`, 320 kbit/s).
 - If the stream has one vocal, it has no channel 4. Then remove `0.4:none`.
 
-This decodes the stream and encodes it again, and thus the backing gets a second generation of AC-3. If you have the initial files, use them in the Karaoke flow. Hearth has no control to save a performance as a karaoke stream.
+This decodes the stream and encodes it again, and thus the backing gets a second generation of AC-3. If you have the initial files, use them in the Karaoke flow.
 
 A take through speakers also contains the backing, which is the work of a different person. Keep it for yourself.
 

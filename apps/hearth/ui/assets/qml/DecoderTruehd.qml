@@ -117,8 +117,8 @@ ScrollView {
             Text {
                 Layout.fillWidth: true
                 text: qsTr("A file can hold a TrueHD track and an AC-3, E-AC-3 or AC-4 track, as a Blu-ray "
-                          + "remux does. Hearth decodes the TrueHD itself and cannot send it on as it is "
-                          + "yet. Automatic plays the AC-3, E-AC-3 or AC-4 track where the output takes "
+                          + "remux does. Hearth decodes the TrueHD, or sends it as it is to an output that "
+                          + "takes it. Automatic plays the AC-3, E-AC-3 or AC-4 track where the output takes "
                           + "that as a bitstream, a receiver, and the TrueHD track everywhere else. TrueHD "
                           + "always plays the TrueHD, and Compressed always the other track. A change "
                           + "applies from the next item.")

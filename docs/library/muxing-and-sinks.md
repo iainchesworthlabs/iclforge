@@ -46,6 +46,8 @@ The Segment has an unknown size, and there is no Duration. This is the usual for
 
 `iclforge/containers/matroska/reader.hpp` finds a track and gives each frame as bytes. By default, it selects the first audio track with the `CodecID` `A_EAC3`, `A_AC3` or `A_TRUEHD`. `ReadOptions::track_number` selects a different track, with any `CodecID`.
 
+`iclforge/containers/matroska/text.hpp` reads the text tracks (`S_TEXT/…` and `D_WEBVTT/…`) in the same way as the MP4 function: `read_text_tracks` goes over the audio and the video, and reads the text only. It does not read a track with compressed or encrypted blocks.
+
 `demux` reads a full file from memory. The frames that it returns point into your buffer:
 
 ```cpp
@@ -146,6 +148,8 @@ Full program: [`examples/mux_mp4.cpp`](https://github.com/iainchesworthlabs/iclf
 
 **`demux_seekable(read_at, size, on_track, on_sample)`** reads the table first, and does not read the audio for this. Then it reads each sample at its position. It calls `on_track` one time before the first sample. There, you get the codec, for example to add the sync frames of AC-4. If a sample is after the end of the file, the function stops there. `forge demux` uses it for a file, and `Reader` for a pipe.
 
+**Text tracks.** `iclforge::containers::mp4::read_text_tracks` (`iclforge/containers/mp4/text.hpp`) reads the `tx3g`, `wvtt` and `text` tracks of a file, with the time of each sample. It gets the bytes through a function that reads at a position, and reads only `moov` and the text. The edit list changes the times. It does not read the samples of a fragmented file.
+
 **A protected track.** A track with an `enca` sample entry has Common Encryption (ISO/IEC 23001-7). The reader reads its `sinf` box, but never selects the track, and does not decrypt it or read a key.
 
 - If there is no other track, the error is `DemuxError::kProtectedTrack`. `describe_refusal(refused)` gives the track, its scheme, the original format and the default KID. `Reader::refused_tracks()` or `list_refused_tracks()` gives the list.
@@ -231,7 +235,7 @@ In two cases, the ATSC tables have no value for a substream, and the module writ
 
 `iclforge/containers/mpegts/reader.hpp` finds the packets, the PAT, the PMT and the audio stream, and gives the contents of the PES packets.
 
-If there is more than one programme, the reader uses the first one whose PMT has audio that it can read. `ReadOptions::program_number` selects a different one. The reader ignores a PAT or a PMT that is not current yet, and the second copy of a repeated packet.
+If there is more than one programme, the reader uses the first one whose PMT has audio that it can read. `ReadOptions::program_number` selects a different one. The reader ignores a PAT or a PMT that is not current yet, and the second copy of a repeated packet. `Reader::others()` lists the audio streams of the programme that it does not read, and `ReadOptions::elementary_pid` selects one of them.
 
 **The result is not one access unit at a time.** A PES packet can have one, more than one, or a part. If you put the contents together in sequence, you get the elementary stream:
 

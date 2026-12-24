@@ -1,0 +1,1 @@
+**There is no gap between two AC-4 items in Hearth.** Hearth removes the delay of the decoder at the start of an item (27 ms at frame rate index 13) and plays what the decoder holds at its end. `iclforge::ac4::Decoder::drain()` gives those samples to other programs.
