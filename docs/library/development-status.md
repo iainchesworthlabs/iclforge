@@ -218,7 +218,7 @@ We wrote this library from the TrueHD (MLP) Reference Specification, which is no
 | | Crucible | 🟡 | Medium | Important | A TrueHD 5.1 output mode, which you select. There is no recorded run with a receiver, and no Atmos in TrueHD |
 | | ESP32 sinks | 🟡 | Medium | Important | The ESP32-P4 and ESP32-S3 decode TrueHD with `CONFIG_ICLFORGE_TRUEHD`, the S3 only 2.0. The published images do not have the decoder. The ESP32-C6 does not have sufficient memory |
 | **Bindings** | C API: decode and encode | 🟢 | Medium | Important | `iclforge_truehd_*`. The output has the SHA-256 of FFmpeg. The examples are `examples/capi_decode_truehd.c` and `capi_encode_truehd.c` ([C API](c-api.md#truehd-and-mlp)) |
-| | Python, JavaScript (WebAssembly) and Rust bindings | 🟡 | Medium | Important | Probe, scan and decode. The encoder, the Atmos data and the metadata edits are not available |
+| | Python, JavaScript (WebAssembly) and Rust bindings | 🟡 | Medium | Important | Probe, scan, decode and encode. The Atmos data and the metadata edits are not available |
 | **Carriage** | MP4 `mlpa` / `dmlp` | 🟢 | Medium | Important | Write, fragment and read, in the layout of FFmpeg. We found no Dolby document for it ([TrueHD in the containers](muxing-and-sinks.md#truehd-in-the-containers)) |
 | | Matroska `A_TRUEHD` | 🟢 | Medium | Important | Write and read; compared with FFmpeg in the two directions |
 | | MPEG-TS `stream_type` 0x83 (Blu-ray profile) | 🟢 | Medium | Important | Written with the `HDMV` registration. Read with or without it, in packets of 188 and 192 bytes. DVB and ATSC are refused |
@@ -327,8 +327,8 @@ We wrote this library from the TrueHD (MLP) Reference Specification, which is no
 | **API** | C++23 `iclforge::ac3` | 🟢 | High | Essential | Encode, decode, examine and measure |
 | | Minimum-footprint decoder (`iclforge::ac3_minimal`) | 🟢 | Medium | Important | For microcontrollers and the ESP32 |
 | | Minimum-footprint AC-4 decoder (`iclforge::ac4` in `float`) | 🟡🔵 | Medium | Important | Static, without exceptions (`ICLFORGE_MINIMAL_AC4` with `ICLFORGE_MINIMAL_DECODER`). On the Cortex-M3, six streams give the same PCM as a computer, with 432 KB to 1.93 MB of heap. For the ESP32-P4 and the ESP32-S3, refer to the [AC-4 section](#ac-4-etsi-ts-103-190-1-2). The ESP32-C6 does not have sufficient memory with the Hearth sink ([ESP32-C6](../platforms/bare-metal/esp32-c6.md#on-the-board)). Accepted: Hearth sends PCM for the streams that a board cannot decode |
-| | C API (`iclforge::c`) | 🟢 | Medium | Important | Small and stable; also AC-4 with objects, and TrueHD |
-| | Python / Rust / WASM bindings | 🟢 | Medium | Important | Also AC-4 with objects. The wheels on PyPI (0.10.0b1 and older) do not have the AC-4 module, and the WASM package is not on npm |
+| | C API (`iclforge::c`) | 🟢 | Medium | Important | Small and stable; also TrueHD, and AC-4 with objects, substreams and presentations |
+| | Python / Rust / WASM bindings | 🟢 | Medium | Important | Also TrueHD, and AC-4 with objects, substreams and presentations. The wheels on PyPI (0.10.0b1 and older) do not have the AC-4 module. The npm package contains the compiled modules, but is not published |
 | **Verify** | Encoder/decoder mirror traces | 🟢 | High | Essential | AC-3 and E-AC-3 (`iclforge::ac3::verify`). AC-4 has a trace of the syntax (`iclforge/ac4/core/syntax.hpp`) |
 | | Research trace export (CSV / JSONL) | 🟢 | Low | Optional | `iclforge::ac3::verify` |
 | | Conformance / fuzz / quality gates | 🟢 | High | Essential | Refer to [Validation](../verification.md) |

@@ -36,7 +36,7 @@ When you drop a `.wav` file, the page does these steps:
 
 **Preview.** The page decodes the new stream with the module of the [decode demo](wasm-demo.md) and plays it. Thus you can listen to the encoded stream.
 
-The page encodes AC-3 and E-AC-3 only. The AC-4 encoder is in a separate module, `iclforge_wasm_ac4`, and has no demo page ([AC-4 module](platforms/wasm.md#ac-4-module)).
+The page encodes AC-3 and E-AC-3 only. AC-4 and TrueHD have their own pages: the [AC-4 demo](wasm-ac4-demo.md) and the [TrueHD demo](wasm-truehd-demo.md).
 
 ## Third-party notices
 

@@ -77,7 +77,6 @@ The decoder, the encoder, the IEC 61937 bursts, the programs and the ESP32 build
 | IEC 61937 bursts | All four burst types are complete, with passthrough on ALSA and Android. We found no receiver that accepts AC-4. |
 | Forge GUI | An AC-4 live session |
 | Hearth | Pro Logic II on the Decoder page, and the gap of about 27 ms between two AC-4 items |
-| Bindings | The substreams, presentations, loudness, DRC, downmix and dialogue groups of the encoder. The WebAssembly module has no demonstration page. |
 | ESP32-P4 | 5.1.4 with A-SPX in real time. It uses 0.94 to 1.15 of the time of a frame. |
 | ESP32-S3 | 5.1 with A-SPX or A-CPL in real time |
 | ESP32-C6 | The decoder needs 286,365 bytes, which the C6 does not have with Wi-Fi. Hearth sends it PCM. |
@@ -109,7 +108,7 @@ The substream for Atmos objects is **provisional**. No external program reads it
 | Hearth | A recorded run of MAT on WASAPI and Core Audio. On Android there is one run, in stereo, with a Shield Pro and one receiver. A network group does not start at the restart before a seek. |
 | Crucible | A recorded run of the TrueHD mode with a receiver |
 | ESP32 sinks | 5.1 on the ESP32-S3, which is too slow through the sink. The S3 lists only 2.0. The memory of the C6 is too small for the decoder. See [ESP32-S3](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/platforms/bare-metal/esp32-s3.md#truehd). |
-| Bindings | The encoder, the Atmos layer and the edits of metadata |
+| Bindings | The Atmos layer and the edits of metadata |
 | Comparison with Dolby Encoding Engine | The licence ended on 2026-11-06, so new comparisons need a new licence or other Dolby streams. The existing set is on the computer of the owner. |
 
 ### Crucible — cross-platform product (was UX12, Partial)

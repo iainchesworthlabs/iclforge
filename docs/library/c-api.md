@@ -395,11 +395,49 @@ iclforge_ac4_encoded_frame_array_destroy(frames, count);
 - `iclforge_ac4_media_timing` and `iclforge_ac4_samples_per_frame` give the timing of the track.
 - `iclforge_ac4_sync_frame` adds the sync word of Annex G.3.1 and an optional CRC, for an `.ac4` file or MPEG-2 TS.
 
-**More fields.** `iclforge_ac4_encoder_config_t` also has these. The library reads the arrays only during `iclforge_ac4_encoder_create()`.
+**More fields.** `iclforge_ac4_encoder_config_t` also has these. The library reads the arrays and the structures only during `iclforge_ac4_encoder_create()`.
 
 - `iframes`: the numbers of the frames that must be I-frames, from 0
 - `fragment_starts`: the starts of the MP4 fragments, in samples of the output
-- `experimental`: the flags `aspx_balance`, `aspx_varvar`, `aspx_interleave`, `coding_configs`, `seven_x`, `acpl`, `back_pair`, `ajcc` and `objects`.
+- `experimental`: the flags `aspx_balance`, `aspx_varvar`, `aspx_interleave`, `coding_configs`, `seven_x`, `acpl`, `back_pair`, `ajcc`, `objects`, `nine_x_4`, `drc_gains`, `three_zero`, `noise_fill`, `frame_rate_fraction` and `twenty_two_two`
+- `loudness`, `drc`, `downmix` and `dialogue`: the metadata of the stream. The stream has a group only if its pointer is not `NULL`.
+- `substreams` and `presentations`: the parts of the programme, and the mixes that a player can select.
+
+**Substreams and presentations.** This stream has music and effects, and a dialogue in two languages. The player selects the language:
+
+```c
+iclforge_ac4_substream_config_t parts[3];
+for (size_t i = 0; i < 3; ++i) {
+    iclforge_ac4_substream_config_init(&parts[i]);
+    parts[i].channels = i == 0 ? 2 : 1;
+    parts[i].has_content = 1;
+    parts[i].content = i == 0 ? ICLFORGE_AC4_CONTENT_MUSIC_AND_EFFECTS : ICLFORGE_AC4_CONTENT_DIALOGUE;
+}
+parts[1].language = "en";
+parts[2].language = "de";
+
+static const int english[] = {0, 1};  /* indices into `parts` */
+static const int german[] = {0, 2};
+iclforge_ac4_presentation_config_t mixes[2];
+for (size_t i = 0; i < 2; ++i) {
+    iclforge_ac4_presentation_config_init(&mixes[i]);
+    mixes[i].has_config = 1;
+    mixes[i].config = 0;  /* music and effects with dialogue */
+    mixes[i].substreams = i == 0 ? english : german;
+    mixes[i].substream_count = 2;
+}
+
+config.bitrate_kbps = 384;
+config.substreams = parts;
+config.substream_count = 3;
+config.presentations = mixes;
+config.presentation_count = 2;
+/* encode() now takes four channels: L, R, English, German */
+```
+
+Each structure has an `_init` function. Each optional value has a `has_` field, and the library ignores the value if that field is 0. [AC-4](ac4.md#encoding-a-stream) describes the same fields in C++.
+
+**Dialogue as a separate signal.** With `ICLFORGE_AC4_DIALOGUE_SOURCE_STEM`, use `iclforge_ac4_encoder_encode_dialogue()`. It takes the programme, and the dialogue in it.
 
 **Content signature.** `iclforge_ac4_sign_stream` and `iclforge_ac4_verify_stream` are for a raw `.ac4` stream. You supply the private key, the certificates and the trust anchors in memory, as PEM or DER. The library reads no files, and contains no key.
 
@@ -641,11 +679,9 @@ These functions are only in C++:
 | `oba_complexity_index` | `iclforge_atmos_encoder_t` sets it |
 | `last_dependent` (§E3.8.5) | `iclforge_eac3_access_unit_encoder_t` sets it. `iclforge_decoded_substream_last_dependent()` reads it. |
 
-**AC-4.** The encoder has one substream in one presentation. These are not in the C API:
+**AC-4.** The C API has all the configuration of the encoder. These are not in it:
 
-- the metadata for loudness, DRC, downmix and dialogue enhancement
-- more substreams and presentations, EMDF payloads and the syntax trace
-- the experimental flags `drc_gains`, `three_zero`, `nine_x_4`, `noise_fill`, `frame_rate_fraction` and `twenty_two_two`
+- the syntax trace of the encoder
 - in the decoder: the syntax trace, `Decoder::parse()`, `decode_by_block()`, `select_presentation()`, and the metadata other than loudness
 - the functions that examine a stream (`iclforge::ac4::scan`, `SyncFrameSplitter`, `parse_raw_frame`, `rfc6381_codec_string`, `cmaf_refusal` and the manifest functions).
 

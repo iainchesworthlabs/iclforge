@@ -461,7 +461,7 @@ c++ -std=c++23 player.cpp $(pkg-config --cflags --libs iclforge-ac4)
 
 `ICLFORGE_BUILD_AC4` builds the library, and is on by default. In vcpkg and Conan, it is off by default. Use `vcpkg install iclforge[ac4]`, or `-o "iclforge/*:ac4=True"`.
 
-**Bindings.** The [C](c-api.md#ac-4), [Python](python-api.md#ac-4), [Rust](rust-api.md#ac-4) and [WebAssembly](../platforms/wasm.md#ac-4-module) bindings have the decoder and the encoder, also for objects.
+**Bindings.** The [C](c-api.md#ac-4), [Python](python-api.md#ac-4), [Rust](rust-api.md#ac-4) and [WebAssembly](../platforms/wasm.md#ac-4-module) bindings have the decoder and all the configuration of the encoder. That includes the objects, the substreams and the presentations.
 
 **Android.** The build of the Shield application compiles the library, but the application does not use it.
 

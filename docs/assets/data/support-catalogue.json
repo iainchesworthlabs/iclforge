@@ -261,9 +261,9 @@
           "channel-based, immersive and object streams; same code, audio untested"
         ],
         "browser": [
-          "source",
+          "live",
           "ci",
-          "iclforge_wasm_ac4 module; no demo page yet"
+          "iclforge_wasm_ac4 module and a demo page"
         ],
         "android": [
           "source",
@@ -302,9 +302,9 @@
           "mono to 5.1, 5.1.4 and objects; same code, audio untested"
         ],
         "browser": [
-          "source",
+          "live",
           "ci",
-          "iclforge_wasm_ac4 module, objects included; no demo page yet"
+          "iclforge_wasm_ac4 module, objects and presentations included, and a demo page"
         ],
         "android": [
           "source",
@@ -330,22 +330,22 @@
         "windows": [
           "source",
           "ci",
-          "library, C and Python APIs, forge, forge-gui and Hearth"
+          "library, C, Python and Rust APIs, forge, forge-gui and Hearth"
         ],
         "linux": [
           "source",
           "ci",
-          "library, C and Python APIs, forge, forge-gui and Hearth; FFmpeg checks run here"
+          "library, C, Python and Rust APIs, forge, forge-gui and Hearth; FFmpeg checks run here"
         ],
         "macos": [
           "source",
           "ci",
-          "library, C and Python APIs, forge, forge-gui and Hearth"
+          "library, C, Python and Rust APIs, forge, forge-gui and Hearth"
         ],
         "browser": [
-          "source",
+          "live",
           "ci",
-          "iclforge_truehd module; no demo page"
+          "iclforge_truehd module and a demo page"
         ],
         "android": [
           "unavailable",
@@ -371,22 +371,22 @@
         "windows": [
           "source",
           "ci",
-          "library, C API, forge, forge-gui and Crucible's pinned mode"
+          "library, C, Python and Rust APIs, forge, forge-gui and Crucible's pinned mode"
         ],
         "linux": [
           "source",
           "ci",
-          "library, C API, forge, forge-gui and Crucible's pinned mode; FFmpeg checks run here"
+          "library, C, Python and Rust APIs, forge, forge-gui and Crucible's pinned mode; FFmpeg checks run here"
         ],
         "macos": [
           "source",
           "ci",
-          "library, C API, forge, forge-gui and Crucible's pinned mode"
+          "library, C, Python and Rust APIs, forge, forge-gui and Crucible's pinned mode"
         ],
         "browser": [
-          "unavailable",
-          "not-applicable",
-          "the WebAssembly module only decodes"
+          "live",
+          "ci",
+          "iclforge_truehd module and a demo page"
         ],
         "android": [
           "unavailable",
@@ -1804,17 +1804,17 @@
         [
           "AC-4 WebAssembly module",
           [
-            "source",
+            "live",
             "ci",
-            "decode and encode, objects included; no demo page"
+            "decode and encode, objects and presentations included, with a demo page"
           ]
         ],
         [
           "TrueHD WebAssembly module",
           [
-            "source",
+            "live",
             "ci",
-            "decode, probe and scan; no demo page"
+            "decode, probe, scan and encode, with a demo page"
           ]
         ],
         [
