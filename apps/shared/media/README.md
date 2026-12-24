@@ -2,11 +2,11 @@
 
 # app-media
 
-The media code the programs compile in: container input, stream playback, recording sinks, the AC-4 object renderer. Internal; compiled into Forge, Hearth and Crucible.
+The media code the programs compile in: container input, stream playback, recording sinks, the AC-4 object renderer, the QC report, the content signer. Internal; compiled into Forge, Hearth and Crucible.
 
 A app library, internal to the repository.
 
-- **Uses:** `ac3`, `ac4`, `containers`, `objects`, `render`, `truehd`
+- **Uses:** `ac3`, `ac4`, `base`, `containers`, `objects`, `render`, `truehd`
 - **Used by:** `forge`, `hearth`
 - **CI lanes:** windows, linux, macos
 

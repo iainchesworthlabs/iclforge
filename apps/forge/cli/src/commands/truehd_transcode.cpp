@@ -23,11 +23,15 @@
 #include "iclforge/truehd/io/major_sync.hpp"
 #include "truehd.hpp"
 
-// `transcode` of a TrueHD or MLP stream to AC-3 or E-AC-3: the decode of the presentation
+// `transcode` of a TrueHD or MLP stream to AC-3, E-AC-3 or AC-4: the decode of the presentation
 // truehd-presentation= names (the best by default, as `decode` chooses it) re-encoded by the
 // command that encodes a WAV for the target codec, so that the layout, the bitrate and the metadata
 // options mean what they mean there. There is no E-AC-3 to TrueHD (a lossless copy of a lossy
-// decode), and none to AC-4 from TrueHD here.
+// decode).
+//
+// AC-3 and AC-4 here stop at 5.1, and a 7.1 stream carries the producer's own 5.1 downmix in its
+// 6 channel presentation: that is what they take, unless an option says otherwise. A stereo AC-4
+// takes the 2 channel presentation in the same way.
 //
 // The stream's own dialogue norm is carried (stored_dialnorm): the 6 and 8 channel fields as the
 // dialnorm, the 2 channel field less 6, as two DEE encodes of one programme settle them
@@ -86,17 +90,52 @@ int run_transcode_truehd(std::span<const std::byte> stream, std::string_view in_
                          std::string_view layout, const Options& meta,
                          iclforge::ac3::plan::Codec target) {
     namespace plan = iclforge::ac3::plan;
-    if (target == plan::Codec::kAc4) {
-        fmt::println(stderr,
-                     "error: transcode writes AC-3 or E-AC-3 from {}, which is TrueHD or MLP; "
-                     "there is no TrueHD to AC-4 here, and no E-AC-3 to TrueHD",
-                     in_path);
-        return kExitUsage;
-    }
+    const bool to_ac4 = target == plan::Codec::kAc4;
     if (const int refused = check_options_applied(
             meta, {"truehd-presentation=", "truehd-check=", "dialnorm=", "codec=", "drc="});
         refused != kExitOk) {
         return refused;
+    }
+    const auto info = iclforge::truehd::probe_stream(stream);
+    if (to_ac4 && info && info->sample_rate != 48000 && info->sample_rate != 44100) {
+        fmt::println(stderr,
+                     "error: {} is at {} Hz, and AC-4 encoding takes 48 or 44.1 kHz; decode it and "
+                     "resample the WAV first",
+                     in_path, info->sample_rate);
+        return kExitUsage;
+    }
+    Options decode_meta = meta;
+    if (to_ac4 && !layout.empty()) {
+        // The AC-4 encoder codes the channels it is given, so the layout is the presentation that
+        // has it.
+        const bool stereo = layout == "stereo" || layout == "20" || layout == "2.0";
+        const bool surround = layout == "51" || layout == "5.1";
+        if (!stereo && !surround) {
+            fmt::println(stderr,
+                         "error: a transcode of TrueHD or MLP to AC-4 takes the layout stereo or "
+                         "51, the stream's own presentations (got '{}')",
+                         layout);
+            return kExitUsage;
+        }
+        const std::string_view named = stereo ? "2ch" : "6ch";
+        if (!meta.truehd_presentation.empty() && meta.truehd_presentation != named) {
+            fmt::println(stderr,
+                         "error: layout {} is the {} presentation, and truehd-presentation={} "
+                         "names another: give one of the two",
+                         layout, named, meta.truehd_presentation);
+            return kExitUsage;
+        }
+        decode_meta.truehd_presentation = named;
+    } else if (meta.truehd_presentation.empty() && layout.empty() && target != plan::Codec::kEac3) {
+        if (info && info->channels[2] > 6 && info->channels[1] != 0) {
+            decode_meta.truehd_presentation = "6ch";
+            if (!quiet_mode()) {
+                fmt::println(stderr,
+                             "note: {} channels have no {} coding here; taking the stream's own "
+                             "6ch presentation (truehd-presentation= names another)",
+                             info->channels[2], to_ac4 ? "AC-4" : "AC-3");
+            }
+        }
     }
 
     // The decode goes to a WAV that the encode command reads back; nothing of it is printed, since
@@ -115,7 +154,7 @@ int run_transcode_truehd(std::span<const std::byte> stream, std::string_view in_
     const bool was_verbose = verbose_mode();
     set_verbosity(true, false);
     DecodeLoss loss;
-    const int decoded = run_decode_truehd(stream, in_path, wav.string(), meta, loss);
+    const int decoded = run_decode_truehd(stream, in_path, wav.string(), decode_meta, loss);
     set_verbosity(was_quiet, was_verbose);
     const auto remove_wav = [&wav] {
         std::error_code ec;
@@ -129,7 +168,7 @@ int run_transcode_truehd(std::span<const std::byte> stream, std::string_view in_
     // DD+ path carries its source's, unless dialnorm= says otherwise (dialnorm=auto measures).
     Options encode_meta = meta;
     if (!meta.dialnorm_given) {
-        if (const auto stored = stored_dialnorm(stream, meta.truehd_presentation)) {
+        if (const auto stored = stored_dialnorm(stream, decode_meta.truehd_presentation)) {
             encode_meta.p.dialnorm = static_cast<decltype(encode_meta.p.dialnorm)>(*stored);
             if (!quiet_mode()) {
                 fmt::println(stderr,
@@ -145,6 +184,21 @@ int run_transcode_truehd(std::span<const std::byte> stream, std::string_view in_
                          "dialnorm=auto",
                          in_path);
         }
+    }
+    if (to_ac4) {
+        // ac4-encode reads its own spelling of the two values. A dialnorm this command read is a
+        // whole number of dB; AC-4 sends 0.25 dB steps, which dialnorm=auto keeps.
+        if (!encode_meta.p.measure_dialnorm) {
+            encode_meta.ac4enc.dialnorm_db = static_cast<double>(encode_meta.p.dialnorm);
+        }
+        if (meta.p.drc.has_value()) {
+            if (const auto id = profile_id_of(*meta.p.drc)) {
+                encode_meta.ac4enc.drc = ac4_profile_of(*id);
+            }
+        }
+        const int coded = run_ac4_encode(wav.string(), out_path, bitrate, encode_meta);
+        remove_wav();
+        return coded;
     }
     const int encoded = target == plan::Codec::kAc3
                             ? run_encode(wav.string(), out_path, bitrate, false, layout, encode_meta)

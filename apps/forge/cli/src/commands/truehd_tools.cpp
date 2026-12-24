@@ -19,6 +19,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "../exit_codes.hpp"
@@ -33,6 +34,7 @@
 #include "iclforge/truehd/io/metadata_edit.hpp"
 #include "iclforge/truehd/signing/evolution_signer.hpp"
 #include "probe_truehd.hpp"
+#include "qc_report.hpp"
 #include "truehd.hpp"
 #include "truehd_meaning.hpp"
 #include "truehd_signing.hpp"
@@ -401,7 +403,8 @@ int run_qc_truehd(std::span<const std::byte> stream, std::string_view in_path,
                   const Options& meta) {
     // preset= and the presentation the gates are judged on are applied; layout=, objects=,
     // programme= and the rest describe E-AC-3's or AC-4's soundfield and are refused by name.
-    if (const int refused = check_options_applied(meta, {"preset=", "truehd-presentation="});
+    if (const int refused =
+            check_options_applied(meta, {"preset=", "report=", "truehd-presentation="});
         refused != kExitOk) {
         return refused;
     }
@@ -462,6 +465,43 @@ int run_qc_truehd(std::span<const std::byte> stream, std::string_view in_path,
     const bool ending_ok = ending.violations() == 0;
     const bool integrity = units_ok && checks_ok && lossless_ok && rate_ok && ending_ok;
     fmt::println("integrity (TH spec 6.2 parity and CRC, 7.3 lossless check, 18 data rate):");
+    iclforge::apps::QcReport report{
+        .codec = sync.kind == th::StreamKind::kTrueHd ? "TrueHD" : "MLP",
+        .layout = layout.empty() ? "speakers not named" : layout,
+        .sample_rate_hz = rate,
+        .units = measured->units,
+        .unit_label = "access unit(s)",
+        .seconds = seconds,
+        .checks = {
+            {.name = "Access units",
+             .detail = fmt::format("{} read, {} byte(s) skipped, {} unreadable", measured->units,
+                                   measured->skipped_bytes, measured->decode_errors),
+             .pass = units_ok},
+            {.name = "Checks",
+             .detail = fmt::format("{} failed (check nibble, major sync, restart header, parity, "
+                                   "segment CRC)",
+                                   counters.check_failures),
+             .pass = checks_ok},
+            {.name = "Lossless check",
+             .detail = fmt::format("{} interval(s) ok, {} failed", counters.lossless_checks_ok,
+                                   counters.lossless_check_failures),
+             .pass = lossless_ok},
+            {.name = "Data rate",
+             .detail =
+                 rate_report.declared_bps == 0
+                     ? std::string{"the peak data rate field is 0: nothing to hold the stream to"}
+                     : fmt::format("{:.2f} Mbit/s declared, largest unit {:.2f} Mbit/s, {} unit(s) "
+                                   "start before the unit ahead has arrived",
+                                   static_cast<double>(rate_report.declared_bps) / 1e6,
+                                   static_cast<double>(rate_report.max_unit_rate_bps) / 1e6,
+                                   rate_report.violations),
+             .pass = rate_ok},
+            {.name = "Stream end",
+             .detail = fmt::format("{} terminator word(s) not in the last unit, {} illegal word(s) "
+                                   "after the last block, {} zero_samples count(s) of 4096 or more",
+                                   ending.in_non_last_unit, ending.illegal_words,
+                                   ending.zero_samples_too_large),
+             .pass = ending_ok}}};
     fmt::println("  access units         {} read, {} byte(s) skipped, {} unreadable  {}",
                  measured->units, measured->skipped_bytes, measured->decode_errors,
                  units_ok ? "PASS" : "FAIL");
@@ -556,10 +596,36 @@ int run_qc_truehd(std::span<const std::byte> stream, std::string_view in_path,
             fmt::println("    measurement-derived dialogue norm would be {}{}", implied,
                          implied == claimed ? " (matches)" : fmt::format(", not {}", claimed));
         }
+        iclforge::apps::QcReportProgramme programme{
+            .label = fmt::format("{} ({})", name,
+                                 loudness.layout.empty() ? "speakers not named" : loudness.layout),
+            .method = loudness.unnamed ? "none: the stream does not name the speakers"
+                                       : "BS.1770-5 Annex 3, by the speakers the major sync names",
+            .integrated_lkfs = loudness.integrated_lkfs,
+            .loudness_range_lu = loudness.loudness_range_lu,
+            .true_peak_dbtp = loudness.true_peak_dbtp,
+            .gated = judged};
+        if (has_meaning) {
+            programme.dialnorm_lkfs = 0.0 - static_cast<double>(claimed);
+            if (loudness.integrated_lkfs) {
+                programme.derived_dialnorm_lkfs =
+                    0.0 - static_cast<double>(
+                              iclforge::ac3::meta::dialnorm_from_lkfs(*loudness.integrated_lkfs));
+            }
+        }
+        report.programmes.push_back(std::move(programme));
         if (judged && !report_qc_gates("", loudness.integrated_lkfs, loudness.true_peak_dbtp,
                                        meta.qc_preset)) {
             gates_pass = false;
         }
+    }
+    if (sync.kind == th::StreamKind::kTrueHd) {
+        report.notes.emplace_back(
+            "The meaning of the embedded dialogue norm fields is provisional (libs/truehd/"
+            "ERRATA.md, questions 51 to 55).");
+    }
+    if (const int written = write_qc_reports(report, in_path, meta); written != kExitOk) {
+        return written;
     }
     return integrity && gates_pass ? kExitOk : kExitQcGate;
 }

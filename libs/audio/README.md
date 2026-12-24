@@ -2,7 +2,7 @@
 
 # audio
 
-Live capture, IEC 61937 passthrough delivery, shared-mode monitor playback and the OSC object-position source: the OS-specific audio code of the project. Internal; never installed.
+Live capture, IEC 61937 passthrough delivery, shared-mode monitor playback and the live object-position source (OSC, MIDI, a game controller): the OS-specific audio code of the project. Internal; never installed.
 
 A library, internal to the repository.
 

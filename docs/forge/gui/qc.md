@@ -56,6 +56,12 @@ Once a file has been measured, the dialog fills with:
       overall chip. `QcController::programmes()` iterates the whole table, so this list grows with
       it rather than with a count repeated here.
 
+## Saving the report
+
+**Save report…** writes what the dialog shows to a file, as `forge qc report=` does: `.html` for a
+person to read, or `.json` for a script (`iclforge.qc-report/1`). It carries every programme, the
+measurement and each preset's verdict, and the preset chosen below.
+
 ## Delivery preset
 
 A segmented control — **All presets**, **EBU R 128 s2**, **ATSC A/85**, **ATSC A/85 streaming**,

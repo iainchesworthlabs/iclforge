@@ -1,9 +1,13 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <array>
+#include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
@@ -14,11 +18,16 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <thread>
+#include <tuple>
 #include <sys/wait.h>
 
 #include <arpa/inet.h>
+#include <fcntl.h>
+#include <linux/joystick.h>
 #include <netinet/in.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
 #include <unistd.h>
 #include <vector>
 
@@ -122,6 +131,10 @@ std::vector<std::byte> read_bytes(const fs::path& path) {
         bytes[i] = static_cast<std::byte>(text[i]);
     }
     return bytes;
+}
+
+std::string quoted(const fs::path& path) {
+    return "\"" + path.string() + "\"";
 }
 
 bool contains(const std::string& text, std::string_view needle) {
@@ -514,6 +527,86 @@ TEST_CASE("live mode=atmos positions=osc runs with its OSC listener bound",
     CHECK(contains(out, "positions: OSC on 127.0.0.1:"));
     CHECK(contains(out, "positions: 0 datagrams"));
     CHECK(eac3_access_units(take) == 32);
+}
+
+// A FIFO stands in for the MIDI port's or the controller's device node, which an absolute path
+// names; libs/audio/tests/test_control_nodes_linux.cpp has the finer cases.
+TEST_CASE("live mode=atmos positions= takes a MIDI port and a game controller",
+          "[cli][audio-io][alsa-null][concurrency]") {
+    const auto dir = scratch_dir();
+    const auto node = dir / "position_node";
+    const auto take = dir / "live_control.ec3";
+    const auto log = dir / "live_control.log";
+    const auto run = [&](const std::string& scheme, std::span<const std::uint8_t> sent) {
+        fs::remove(node);
+        REQUIRE(::mkfifo(node.c_str(), 0600) == 0);
+        std::atomic_bool done{false};
+        std::thread device{[&] {
+            // Without O_NONBLOCK this would wait for ever if the program refused to start.
+            int fd = -1;
+            while (fd < 0 && !done.load()) {
+                fd = ::open(node.c_str(), O_WRONLY | O_NONBLOCK | O_CLOEXEC);
+                std::this_thread::sleep_for(std::chrono::milliseconds(2));
+            }
+            if (fd >= 0) {
+                std::ignore = ::write(fd, sent.data(), sent.size());
+                while (!done.load()) {
+                    std::this_thread::sleep_for(std::chrono::milliseconds(5));
+                }
+                ::close(fd);
+            }
+        }};
+        const auto rc =
+            run_cli(null_config(),
+                    "live \"" + take.string() + "\" 0 1 384 -2 -2 atmos positions=" + scheme + ":" +
+                        node.string(),
+                    log);
+        done.store(true);
+        device.join();
+        INFO(read_text(log));
+        CHECK(rc == 0);
+        CHECK(eac3_access_units(take) == 32);
+        return read_text(log);
+    };
+
+    // Object 1 (channel 2) hard left and to the back.
+    constexpr std::array<std::uint8_t, 5> kMidi{0xB1, 16, 0, 17, 127};
+    const auto midi = run("midi", kMidi);
+    CHECK(contains(midi, "positions: MIDI from " + node.string() + ", channels 1-2"));
+    CHECK(contains(midi, "positions: 2 control changes"));
+    CHECK(contains(midi, "0 dropped"));
+
+    // The right shoulder button, then the left stick hard over.
+    std::array<js_event, 2> events{};
+    events[0] = {.time = 0, .value = 1, .type = JS_EVENT_BUTTON, .number = 5};
+    events[1] = {.time = 0, .value = 32767, .type = JS_EVENT_AXIS, .number = 0};
+    std::array<std::uint8_t, sizeof(events)> bytes{};
+    std::memcpy(bytes.data(), events.data(), sizeof(events));
+    const auto pad = run("gamepad", bytes);
+    CHECK(contains(pad, "positions: game controller " + node.string()));
+    CHECK(contains(pad, "positions: the controller moves object 1"));
+    CHECK_FALSE(contains(pad, "positions: 0 controller moves"));
+    fs::remove(node);
+}
+
+TEST_CASE("live mode=atmos refuses a MIDI port or controller that is not there",
+          "[cli][audio-io][alsa-null][concurrency]") {
+    const auto dir = scratch_dir();
+    const auto take = dir / "live_no_control.ec3";
+    const auto log = dir / "live_no_control.log";
+    fs::remove(take);
+    for (const std::string positions :
+         {"midi:no-such-port", "gamepad:99", "midi:/dev/snd/midiC999D0"}) {
+        INFO(positions);
+        CHECK(run_cli(null_config(),
+                      "live \"" + take.string() + "\" 0 1 384 -2 -2 atmos positions=" + positions,
+                      log) != 0);
+        CHECK(contains(read_text(log), "error: positions=" + positions + " - "));
+        CHECK_FALSE(fs::exists(take));
+    }
+    CHECK(run_cli(null_config(),
+                  "live \"" + take.string() + "\" 0 1 384 -2 -2 atmos positions=midi:", log) != 0);
+    CHECK(contains(read_text(log), "needs a device"));
 }
 
 TEST_CASE("live resamples a second capture device into lockstep with the first",
@@ -951,6 +1044,40 @@ TEST_CASE("monitor decodes and plays an AC-4 stream to the end on the default ou
 // output from the first one's 5.1, so the mono unit after it read channels
 // that were not there.
 // ---------------------------------------------------------------------------
+
+TEST_CASE("play and monitor play a TrueHD stream to the end on the default output",
+          "[cli][live][alsa][truehd][concurrency]") {
+    const auto dir = scratch_dir();
+    const auto log = dir / "truehd_play.log";
+    const auto ac3 = dir / "truehd_play.ac3";
+    const auto wav = dir / "truehd_play.wav";
+    const auto thd = dir / "truehd_play.thd";
+    REQUIRE(run_cli(null_config(), "sine " + quoted(ac3) + " 1 192", log) == 0);
+    REQUIRE(run_cli(null_config(), "decode " + quoted(ac3) + " " + quoted(wav), log) == 0);
+    REQUIRE(run_cli(null_config(), "truehd-encode " + quoted(wav) + " " + quoted(thd), log) == 0);
+    for (const std::string command : {"play", "monitor"}) {
+        CAPTURE(command);
+        const int code = run_cli_bounded(null_config(), command + " " + quoted(thd), log, 60);
+        const auto text = read_text(log);
+        CAPTURE(text);
+        CHECK(code == 0);
+        CHECK(contains(text, "TrueHD"));
+        check_clean(text);
+    }
+    SECTION("follow=off is passthrough or nothing") {
+        const int code =
+            run_cli_bounded(null_config(), "play " + quoted(thd) + " follow=off", log, 60);
+        const auto text = read_text(log);
+        CAPTURE(text);
+        CHECK(code != 0);
+        CHECK(code != kTimedOut);
+        CHECK(contains(text, "error:"));
+    }
+    SECTION("an option play does not apply is refused by name") {
+        CHECK(run_cli_bounded(null_config(), "play " + quoted(thd) + " programme=1", log, 60) == 1);
+        CHECK(contains(read_text(log), "programme=1"));
+    }
+}
 
 TEST_CASE("monitor plays one programme of a stream that carries two, whichever is asked for",
           "[cli][audio-io][alsa-null][concurrency][programme]") {

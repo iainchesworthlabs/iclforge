@@ -1,5 +1,7 @@
 #include "qc_controller.hpp"
 
+#include <QFileInfo>
+#include <QSaveFile>
 #include <QVariantMap>
 
 #include <algorithm>
@@ -20,6 +22,7 @@
 #include "iclforge/ac3/meta/drc.hpp"
 #include "iclforge/ac3/meta/loudness.hpp"
 #include "iclforge/ac3/meta/qc.hpp"
+#include "iclforge/ac3/version.hpp"
 #include "iclforge/ac4/io/elementary.hpp"
 #include "iclforge/base/loudness.hpp"
 #include "iclforge/base/speaker.hpp"
@@ -31,6 +34,7 @@
 #include "ac4_sync_word.hpp"
 #include "iclforge/ac4/decoder/decoder.hpp"
 #include "container_input.hpp"
+#include "qc_report.hpp"
 
 using qc_detail::RawProgramme;
 using qc_detail::RawResult;
@@ -512,12 +516,15 @@ std::optional<RawResult> measure_truehd(const QString& path, QString& error) {
             programme.true_peak_dbtp = meter->true_peak_dbtp();
         }
         // The dialogue norm the major sync stores for this presentation (TH spec section 14; its
-        // meaning is provisional, libs/truehd/ERRATA.md questions 51 to 55), read as -n dBFS.
+        // meaning is provisional, libs/truehd/ERRATA.md questions 51 to 55), read as -n dBFS. The 2
+        // channel field holds the norm plus 6, which `forge qc` takes off too.
         const auto& meaning = sync.channel_meaning;
-        programme.dialnorm = sync.kind != th::StreamKind::kTrueHd ? 0
-                             : i == 0                              ? meaning.twoch_dialogue_norm
-                             : i == 1                              ? meaning.sixch_dialogue_norm
-                                                                   : meaning.eightch_dialogue_norm;
+        // Outside 1 to 31 the stream states no norm, and 0 stands for that.
+        const int norm = sync.kind != th::StreamKind::kTrueHd ? 0
+                         : i == 0                             ? meaning.twoch_dialogue_norm - 6
+                         : i == 1                             ? meaning.sixch_dialogue_norm
+                                                              : meaning.eightch_dialogue_norm;
+        programme.dialnorm = norm >= 1 && norm <= 31 ? norm : 0;
         result.programmes.push_back(std::move(programme));
         result.unit_count = info.units;
         result.seconds = static_cast<double>(info.frames) / static_cast<double>(info.sample_rate);
@@ -636,6 +643,94 @@ MeasureOutcome measure_file(const QString& path, std::optional<std::size_t> pres
     return outcome;
 }
 
+// The dialnorm the measured loudness would give, in AC-4's steps of 0.25 dB: a level, 0 to -31.75
+// dBFS. 0.0 - x so that 0 dB is not -0.
+double ac4_derived_dialnorm(double lkfs) {
+    return 0.0 - std::clamp(std::round(-lkfs * 4.0) / 4.0, 0.0, 31.75);
+}
+
+// The measurement as the report file holds it, judged as `forge qc` judges it: of a TrueHD stream's
+// presentations, the largest.
+iclforge::apps::QcReport report_of(const RawResult& result, int preset_index) {
+    iclforge::apps::QcReport report{.tool = "Forge " + std::string{iclforge::ac3::version_full},
+                                    .codec = result.codec_label.toStdString(),
+                                    .layout = result.layout_label.toStdString(),
+                                    .sample_rate_hz = result.sample_rate_hz,
+                                    .units = result.unit_count,
+                                    .unit_label = result.unit_label.toStdString(),
+                                    .seconds = result.seconds};
+    if (result.integrity_checked) {
+        report.checks.push_back({.name = "Integrity",
+                                 .detail = result.integrity_text.toStdString(),
+                                 .pass = result.integrity_ok});
+    }
+    if (result.ac4 && result.presentations.size() > 1) {
+        report.notes.push_back(
+            "Measured presentation: " +
+            result.presentations.value(static_cast<qsizetype>(result.presentation)).toStdString());
+    }
+    if (preset_index == 0) {
+        report.presets.assign(iclforge::ac3::meta::kQcPresetIds.begin(),
+                              iclforge::ac3::meta::kQcPresetIds.end());
+    } else {
+        report.presets.push_back(
+            iclforge::ac3::meta::kQcPresetIds[static_cast<std::size_t>(preset_index - 1)]);
+    }
+    for (std::size_t i = 0; i < result.programmes.size(); ++i) {
+        const RawProgramme& p = result.programmes[i];
+        iclforge::apps::QcReportProgramme programme{
+            .label = p.label.toStdString(),
+            .method = result.integrity_checked
+                          ? "BS.1770-5 Annex 3, by the speakers the major sync names"
+                          : "BS.1770 Annex 1, Table 3 weights over the Table 5.8 bed",
+            .integrated_lkfs = p.integrated_lkfs,
+            .loudness_range_lu = p.lra_lu,
+            .true_peak_dbtp = p.true_peak_dbtp,
+            .stated_lkfs = p.stated_lkfs,
+            .gated = !result.integrity_checked || i + 1 == result.programmes.size()};
+        if (p.ac4) {
+            programme.dialnorm_lkfs = p.ac4_dialnorm_dbfs;
+            if (p.integrated_lkfs) {
+                programme.derived_dialnorm_lkfs = ac4_derived_dialnorm(*p.integrated_lkfs);
+            }
+        } else {
+            // A TrueHD presentation may state no norm; the report then leaves it out.
+            if (!result.integrity_checked || p.dialnorm != 0) {
+                programme.dialnorm_lkfs = 0.0 - static_cast<double>(p.dialnorm);
+            }
+            if (p.integrated_lkfs) {
+                programme.derived_dialnorm_lkfs =
+                    0.0 - static_cast<double>(
+                              iclforge::ac3::meta::dialnorm_from_lkfs(*p.integrated_lkfs));
+            }
+            if (p.compr) {
+                programme.compr_db =
+                    iclforge::ac3::meta::to_db(iclforge::ac3::meta::compr_gain(*p.compr));
+            }
+        }
+        report.programmes.push_back(std::move(programme));
+    }
+    return report;
+}
+
+// Describes the measured file and writes the report; why it could not, or an empty string.
+QString write_report(iclforge::apps::QcReport report, const QString& measured, const QString& path,
+                     iclforge::apps::QcReportFormat format) {
+    if (!iclforge::apps::describe_qc_source(report, QFileInfo{measured}.filesystemFilePath())) {
+        return QStringLiteral("Could not read %1 again for the report.").arg(measured);
+    }
+    const std::string text = iclforge::apps::render_qc_report(report, format);
+    // Written whole or not at all, so that a failure leaves an earlier report as it was.
+    QSaveFile out{path};
+    if (!out.open(QIODevice::WriteOnly) ||
+        out.write(text.data(), static_cast<qint64>(text.size())) !=
+            static_cast<qint64>(text.size()) ||
+        !out.commit()) {
+        return QStringLiteral("Could not write %1: %2").arg(path, out.errorString());
+    }
+    return QString();
+}
+
 }  // namespace
 
 QcController::QcController(QObject* parent) : QObject(parent) {}
@@ -695,6 +790,8 @@ QVariantList QcController::programmes() const {
             p.compr ? iclforge::ac3::meta::to_db(iclforge::ac3::meta::compr_gain(*p.compr)) : 0.0;
         row[QStringLiteral("hasStatedLkfs")] = p.stated_lkfs.has_value();
         row[QStringLiteral("statedLkfs")] = p.stated_lkfs.value_or(0.0);
+        // A TrueHD presentation may state no norm, held as 0.
+        const bool states_dialnorm = !result_->integrity_checked || p.dialnorm != 0;
         if (p.ac4) {
             // AC-4's dialnorm in dB below full scale, in its steps of 0.25
             // (ETSI TS 103 190-1 clause 4.3.12.2.1), and the dialnorm the
@@ -714,15 +811,15 @@ QVariantList QcController::programmes() const {
                 has_loudness && has_dialnorm && implied == dialnorm;
         } else if (has_loudness) {
             const double claimed_lkfs = -static_cast<double>(p.dialnorm);
-            row[QStringLiteral("hasDialnorm")] = true;
+            row[QStringLiteral("hasDialnorm")] = states_dialnorm;
             row[QStringLiteral("dialnorm")] = p.dialnorm;
             row[QStringLiteral("claimedLkfs")] = claimed_lkfs;
             const int implied = iclforge::ac3::meta::dialnorm_from_lkfs(*p.integrated_lkfs);
             row[QStringLiteral("deltaDb")] = *p.integrated_lkfs - claimed_lkfs;
             row[QStringLiteral("impliedDialnorm")] = implied;
-            row[QStringLiteral("dialnormMatches")] = implied == p.dialnorm;
+            row[QStringLiteral("dialnormMatches")] = states_dialnorm && implied == p.dialnorm;
         } else {
-            row[QStringLiteral("hasDialnorm")] = true;
+            row[QStringLiteral("hasDialnorm")] = states_dialnorm;
             row[QStringLiteral("dialnorm")] = p.dialnorm;
             row[QStringLiteral("claimedLkfs")] = -static_cast<double>(p.dialnorm);
             row[QStringLiteral("deltaDb")] = 0.0;
@@ -803,7 +900,45 @@ void QcController::setPresentationIndex(int index) {
     }
 }
 
+void QcController::setReportText(const QString& text, bool failed) {
+    if (text == report_text_ && failed == report_failed_) {
+        return;
+    }
+    report_text_ = text;
+    report_failed_ = failed;
+    emit reportChanged();
+}
+
+void QcController::saveReport(const QUrl& url) {
+    const QString path = url.toLocalFile();
+    if (busy_ || !result_ || path.isEmpty()) {
+        return;
+    }
+    const auto format = iclforge::apps::qc_report_format(path.toStdString());
+    if (!format) {
+        setReportText(QStringLiteral("A report's name ends in .html or .json."), true);
+        return;
+    }
+    if (QFileInfo{path} == QFileInfo{file_path_}) {
+        setReportText(QStringLiteral("%1 is the file that was measured.").arg(path), true);
+        return;
+    }
+    busy_ = true;
+    emit busyChanged();
+    jobs_.run([this, path, measured = file_path_, format = *format,
+               report = report_of(*result_, preset_index_)]() mutable {
+        const QString error = write_report(std::move(report), measured, path, format);
+        QMetaObject::invokeMethod(this, [this, path, error] {
+            busy_ = false;
+            emit busyChanged();
+            setReportText(error.isEmpty() ? QStringLiteral("Report saved to %1").arg(path) : error,
+                          !error.isEmpty());
+        });
+    });
+}
+
 void QcController::measurePath(const QString& path) {
+    setReportText(QString(), false);
     busy_ = true;
     emit busyChanged();
     const std::optional<std::size_t> presentation =

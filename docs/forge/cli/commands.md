@@ -624,7 +624,7 @@ requirements ask for beside an Atmos one.
 | `probe` | What a stream *declares*, without rendering its audio: bsid, sample rate, layout, substream map, counts, duration, bit rate, metadata ranges, EMDF/OAMD/JOC, authenticity, per-frame CRC and coding-tool usage. Human table by default, or the `iclforge.probe/1` JSON document with `json=1`. An AC-4 stream gets its table of contents, frame rate, bit rate, I-frames and splices, and each presentation with the metadata the decoder reads of it. The input may be a Matroska, MP4 or MPEG-TS container, sniffed by content: the report then also says what the container declares of the track (codec ID, sample entry or descriptor, time scale, language), in the JSON document as `container`, which is `null` for a bare stream |
 | `levels` | Per-channel peak/RMS report — takes a WAV, a bare encoded stream, or a Matroska/MP4/MPEG-TS container carrying one; of an AC-4 stream, the presentation [`presentation=` and the rest](#ac-4-presentations-presentation-language-associated) choose, as coded |
 | `loudness` | BS.1770-4 gated loudness, reported as the `dialnorm` it implies: of a WAV; of an AC-3 or E-AC-3 stream's first programme, beside the `dialnorm` it carries; or of an AC-4 presentation as coded, in AC-4's steps of 0.25 dB, beside the stream's own. Bare or inside a container |
-| `qc` | Bitstream-aware loudness QC: decodes an already-encoded AC-3, E-AC-3, AC-4 or [TrueHD or MLP](#qc-of-a-truehd-or-mlp-stream) stream — bare, or inside a Matroska/MP4/MPEG-TS container — measures it with the real BS.1770-4/EBU Tech 3342 meter — the Table 5.8 bed by default, the whole rendered program with `layout=rendered`, or a dynamic-object-only programme's objects re-rendered onto a named layout with `objects=<layout>` (BS.1770-5 Annex 4) — and compares the result against the stream's own embedded `dialnorm`/`compr` and, optionally, a named delivery-spec gate. An AC-4 presentation is measured as coded (no output level, so no DRC) against its `dialnorm` and the loudness it states; `layout=` takes it too, and `objects=` does not (see below). One that decodes at 96 or 192 kHz is refused by name: the meter's K-weighting is made for 44.1 and 48 kHz |
+| `qc` | Bitstream-aware loudness QC: decodes an already-encoded AC-3, E-AC-3, AC-4 or [TrueHD or MLP](#qc-of-a-truehd-or-mlp-stream) stream — bare, or inside a Matroska/MP4/MPEG-TS container — measures it with the real BS.1770-4/EBU Tech 3342 meter — the Table 5.8 bed by default, the whole rendered program with `layout=rendered`, or a dynamic-object-only programme's objects re-rendered onto a named layout with `objects=<layout>` (BS.1770-5 Annex 4) — and compares the result against the stream's own embedded `dialnorm`/`compr` and, optionally, a named delivery-spec gate. An AC-4 presentation is measured as coded (no output level, so no DRC) against its `dialnorm` and the loudness it states; `layout=` takes it too, and `objects=` does not (see below). One that decodes at 96 or 192 kHz is refused by name: the meter's K-weighting is made for 44.1 and 48 kHz. `report=<file>` also writes the measurement and its verdicts to a file, `.json` for a script and `.html` for a person; give it twice for both. A gate that fails still writes it |
 
 ```bash
 forge decode out.ec3 out.wav
@@ -1041,10 +1041,10 @@ refuses an input that does not open with a major sync at byte 0, one that differ
 (`cut` refuses a damaged stream too: `forge probe` it first). They take bare `.thd` and `.mlp` streams (`demux` a container first) and
 no options. FFmpeg's strict decode of a cut is the same slice of the whole decode, and of a join the two decodes in order; `forge`'s own
 strict decode stops at a join (`truehd-check=lenient` goes on; [`libs/truehd/ERRATA.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/truehd/ERRATA.md)
-question 20 and entry 80). `record <out.thd> <seconds> <bitrate> <device> codec=truehd` takes a lossless stream of what the device hears (one to eight channels at 44.1, 48, 88.2, 96, 176.4 or 192 kHz, held as PCM for the take and coded when it ends, written as a bare `.thd`); `live` does not code TrueHD. `monitor` plays the decode of the presentation `truehd-presentation=` names, asking the output for the stream's own channel count and rate (a shared-mode device that does not take eight channels or 192 kHz says so, exit status 4). `transcode` reads a bare TrueHD or MLP stream (or a file with TrueHD alone) and writes AC-3 or E-AC-3: the decode of the presentation `truehd-presentation=` names, encoded as `encode` encodes a WAV, so the layout, the bitrate and the metadata mean what they mean there; the dialogue norm the stream stores for the presentation decoded is carried as the dialnorm (the 6 and 8 channel fields as they are, the 2 channel field less 6; a stream that stores 0, as FFmpeg's do, keeps the encoder's default), and `dialnorm=` or `dialnorm=auto` overrides it; it refuses AC-4, and nothing transcodes to TrueHD. `fmp4` and `play` do not read TrueHD and say so by name (exit status 1). In a file with
+question 20 and entry 80). `record <out.thd> <seconds> <bitrate> <device> codec=truehd` takes a lossless stream of what the device hears (one to eight channels at 44.1, 48, 88.2, 96, 176.4 or 192 kHz, held as PCM for the take and coded when it ends, written as a bare `.thd`); `live` does not code TrueHD. `monitor` plays the decode of the presentation `truehd-presentation=` names (with none named, the largest that the output has channels for: a stereo output gets the stream's own 2 channel presentation, and `best` plays the largest on any output), asking the output for the stream's own channel count and rate (a shared-mode device that does not take eight channels or 192 kHz says so, exit status 4). `transcode` reads a bare TrueHD or MLP stream (or a file with TrueHD alone) and writes AC-3 or E-AC-3: the decode of the presentation `truehd-presentation=` names, encoded as `encode` encodes a WAV, so the layout, the bitrate and the metadata mean what they mean there; the dialogue norm the stream stores for the presentation decoded is carried as the dialnorm (the 6 and 8 channel fields as they are, the 2 channel field less 6; a stream that stores 0, as FFmpeg's do, keeps the encoder's default), and `dialnorm=` or `dialnorm=auto` overrides it; AC-4 takes the same source, and for an 8 channel presentation, which it has no coding for here, the 6 channel one the stream carries beside it; nothing transcodes to TrueHD. `play` sends the stream in MAT bursts to an output that opens the eight-channel link; on any other it plays the decode, or AC-3 made from it where the output takes AC-3 and its PCM is stereo ([Following the sink](#following-the-sink)). `fmp4` does not read TrueHD and says so by name (exit status 1). In a file with
 several audio tracks the commands that read TrueHD take the first, and `transcode`, `qc`, `fmp4`, `monitor` and `play` take the
 first of another codec, so a Blu-ray remux with its TrueHD track first is read as its AC-3 or E-AC-3 track; a file with TrueHD
-alone is read by `transcode` and `qc` and refused by `fmp4`, `monitor` and `play`. The layouts
+alone is read by `transcode`, `qc`, `monitor` and `play` and refused by `fmp4`. The layouts
 are FFmpeg's, a single oracle in each direction, and nothing has been played into a receiver or a disc player
 ([`libs/containers/ERRATA.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/containers/ERRATA.md)).
 
@@ -1676,7 +1676,7 @@ Everything above takes PCM. These five take an already-encoded AC-3/E-AC-3 eleme
 
 | Command | What it does |
 |---|---|
-| `transcode` | Decode and re-encode. The only one here that re-encodes, because DD+ and DD are different codecs and nothing else bridges them — the route to an optical link or an AC-3-only HDMI sink, which had no route at all before. It also goes between AC-4 and AC-3 or E-AC-3, either way — see [below](#transcode-and-ac-4) |
+| `transcode` | Decode and re-encode. The only one here that re-encodes, because DD+ and DD are different codecs and nothing else bridges them — the route to an optical link or an AC-3-only HDMI sink, which had no route at all before. It also goes between AC-4 and AC-3 or E-AC-3, either way, and from TrueHD or MLP to any of the three — see [below](#transcode-and-ac-4) |
 | `metadata` | Rewrite `dialnorm`, `compr`, `bsmod`, `dsurmod` on an existing stream and re-stamp its CRCs (a TrueHD stream takes the `truehd-` options of its [channel meaning](#truehd-and-mlp) instead). The audio bytes are copied through untouched. A field the stream does not transmit is refused, naming `insert`; with `insert` an E-AC-3 stream gets the field added to every independent substream, and each syncframe that gains one grows by a word or two (the rate rises by about 16 bits a frame at most). An AC-3 stream cannot take it, nor can a frame with block start information or auxiliary data |
 | `normalize` | The measurement-driven case of the above: decode to measure BS.1770-4 integrated loudness, write the `dialnorm` ATSC A/85 §8 implies, change nothing else (for a TrueHD stream, [see below](#truehd-and-mlp)) |
 | `cut` | Extract on access-unit boundaries (a TrueHD or MLP stream: from the first major sync at or after the start) |
@@ -1889,7 +1889,7 @@ each OS.
 
 | Command | What it does |
 |---|---|
-| `devices` | Lists capture endpoints (microphones, playback-device loopbacks) |
+| `devices` | Lists capture endpoints (microphones, playback-device loopbacks), and, when there are any, the MIDI inputs and game controllers `live positions=` takes |
 | `outputs` | Lists render endpoints and whether each supports AC-3/E-AC-3 passthrough |
 | `identify` | Walks the identify tone across an output's speakers: pink noise on one rendered channel at a time, placed by the routing patch, so which speaker each channel reaches can be heard rather than assumed. The stream is opened at the device's own channel count and each rendered channel placed by the patch — see [`identify`](#identify-hearing-which-speaker-a-channel-reaches) below |
 | `record` | Captures from a device straight to a file, metering live. `layout=`/`codec=` choose the shape (any layout up to 7.1.4, AC-3 or E-AC-3; with `codec=ac4`, AC-4 in mono, stereo, 5.0 or 5.1), `container=` the wrapper (`raw`, `mkv`, `ts`, `spdif`, `fmp4`), `watchdog=` how long a silent device is tolerated. If the endpoint turns out to be bitstreaming IEC 61937 rather than delivering PCM (an HDMI/S/PDIF capture card, or a loopback of a player set to bitstream), `record` recognises that within about a quarter of a second and writes the **elementary stream** instead of encoding the bursts as if they were audio — see [passthrough capture](#passthrough-capture) below |
@@ -1906,7 +1906,7 @@ run alongside the file `live` always writes.
 `layout=` — stereo by default, anything up to 7.1.4 — placing them by direction the way `encode`
 places a file's; `atmos` pans capture channels into a 5.1 bed as objects, moving each one every
 frame the same way `atmos`'s synthetic orbit does, unless `positions=` names a real live position
-source instead — see **Live object positions over OSC** below. `layout=`/`codec=` describe a
+source instead — see **Live object positions** below. `layout=`/`codec=` describe a
 channel session only; `mode=atmos` always encodes the TS 103 420 shape and refuses either.
 
 **Take shape and durability.** `record` and `live` both take `layout=`, `codec=`,
@@ -1932,15 +1932,19 @@ start — `objects=<N>` sets the budget, `map=` binds capture channels to slots 
 it is carried silent rather than changing the object count a decoder read from the first access
 unit.
 
-**Live object positions over OSC.** `positions=<scheme>:[<bind>:]<port>` (`mode=atmos`
-only — refused with `mode=channels`, since there are no objects to place) swaps the built-in
-synthetic orbit for a real live position source: a show-control rig, a DAW, or any OSC 1.0 sender
-addressing this session's objects over UDP. The token is scheme-prefixed on purpose — only `osc`
-exists today, but a MIDI source (`positions=midi:...`) or a desktop game controller
-(`positions=gamepad:...`) can land as new schemes later without a grammar change. **Neither MIDI
-nor gamepad is implemented yet.**
+**Live object positions.** `positions=<source>` (`mode=atmos` only — refused with `mode=channels`,
+since there are no objects to place) swaps the built-in synthetic orbit for a real position source:
 
-`<bind>` is `local` (the default — binds `127.0.0.1`, loopback only), `any` (binds `0.0.0.0`,
+| `positions=` | Source |
+|---|---|
+| `osc:[<bind>:]<port>` | OSC 1.0 over UDP: a show-control rig, a DAW, or any other sender |
+| `midi:<device>` | [Control changes from a MIDI input](#positions-from-midi) |
+| `gamepad:<device>` | [A game controller](#positions-from-a-game-controller), one object at a time |
+
+`<device>` is an index or part of a name from `forge devices`. On Linux it may also be the path of
+a device node (`/dev/snd/midiC1D0`, `/dev/input/js0`).
+
+**OSC.** `<bind>` is `local` (the default — binds `127.0.0.1`, loopback only), `any` (binds `0.0.0.0`,
 every interface — a real security-relevant choice, not just a technical one: it opens the port to
 whatever else can already reach this machine, not just this process), or a dotted-quad IPv4
 literal. Never a hostname — there is no DNS resolution, so starting a session never blocks waiting
@@ -2012,6 +2016,48 @@ forge live out.ec3 0 60 192 -2 -2 atmos positions=osc:9000
 That starts a 60-second object session listening on loopback port 9000; the Python snippet above
 moves object 0 to `x=0.8, y=0.2, z=0.0` — front-right of the room, at listener height — while it
 runs.
+
+#### Positions from MIDI
+
+MIDI channel 1 is object 0, channel 2 object 1, and so on. Each control change moves one axis:
+
+| Controller | Moves |
+|---|---|
+| 16, 17, 18 (General Purpose 1 to 3) | x, y, z, over the same ranges as OSC's; 64 is the middle of the room |
+| 48, 49, 50 | the least significant halves of those three, for a sender with 14-bit controls |
+| 7 (Channel Volume) | the gain, 0 to 1 |
+| 19 (General Purpose 4) | the LFE send, 0 to 1 |
+| 121 (Reset All Controllers) | hands the object back to its starting point |
+
+Any other controller, and a channel with no object, is counted as dropped. An axis that no message
+has moved stays where the object started.
+
+```bash
+forge devices                                  # MIDI inputs (live mode=atmos positions=midi:<idx>)
+forge live out.ec3 0 60 384 -2 -2 atmos positions=midi:0
+forge live out.ec3 0 60 384 -2 -2 atmos positions=midi:nanokontrol
+```
+
+On Linux the source reads the kernel's raw MIDI node, so it needs no ALSA library and one program
+at a time can have the port. A DAW that has only a sequencer port reaches it through the
+`snd-virmidi` module. On Windows it is a WinMM input, and on macOS a CoreMIDI source.
+
+#### Positions from a game controller
+
+The left stick moves one object across the room: up is toward the front. The right stick moves it up
+and down. A stick sets a speed, two seconds from wall to wall when hard over, so the object stays
+where you leave it. The shoulder buttons choose the next or the previous object, and the right-hand
+face button (B, or circle) hands the object back. The status line names the object that is chosen.
+
+Linux reads the joystick interface (`/dev/input/js*`). Windows reads XInput, so a controller that
+does not present itself as an Xbox one needs a driver that does. macOS reads the controller as a HID
+device.
+
+When a MIDI port or a controller is unplugged, the session goes on: every object keeps its last
+position, a status line says that the device has gone, and the source opens it again when it is back.
+A device that is not there at the start refuses the session, as an OSC port in use does. Neither
+source has been used with a physical device by this project: the tests write to a stand-in for the
+device node on Linux, and the Windows and macOS layers are compiled only.
 
 **An AC-3-only receiver.** When the session's stream needs E-AC-3 but the chosen
 `passthrough_device` only bitstreams plain AC-3, `live` sends it a parallel 5.1 AC-3 encode of the

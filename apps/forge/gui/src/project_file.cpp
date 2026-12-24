@@ -303,9 +303,9 @@ Json capture_options(const Draft& d) {
 
 // ---- AC-4's options --------------------------------------------------------------------------
 // The AC-4 tab holds `ac4-encode`'s own words the same way: the line the window echoes for it
-// (EncoderController::ac4Tokens, which ac4_cli_tokens writes and ac4_apply_option reads back) is
-// the project's `options`, so that the tab and the file cannot differ about a spelling. A number is
-// written as one where the word is one ("dialnorm": 27.5, "frame-rate": 24) and as text where it
+// (EncoderController::ac4OptionTokens, which ac4_cli_tokens writes and ac4_apply_option reads back)
+// is the project's `options`, so that the tab and the file cannot differ about a spelling. A number
+// is written as one where the word is one ("dialnorm": 27.5, "frame-rate": 24) and as text where it
 // is not ("cmixlev": "+3", "frame-rate": "native").
 
 // `text` as a JSON number where it is a plain decimal one (digits, a fraction, a leading minus), and
@@ -323,8 +323,7 @@ Json word_value(const std::string& text) {
 
 Json capture_ac4_options(const Draft& d) {
     Json out = Json::object();
-    const QString line = d.get("ac4Tokens").toString();
-    for (const QString& token : line.split(QLatin1Char(' '), Qt::SkipEmptyParts)) {
+    for (const QString& token : d.get("ac4OptionTokens").toStringList()) {
         const qsizetype equals = token.indexOf(QLatin1Char('='));
         if (equals <= 0) {
             continue;

@@ -41,7 +41,7 @@ struct OptionToken {
     std::string_view summary;
 };
 
-constexpr std::array<OptionToken, 166> kOptionTokens{{
+constexpr std::array<OptionToken, 167> kOptionTokens{{
     {"couple", "enable channel coupling wherever this command encodes"},
     {"heavy", "§7.7.2 heavy compression"},
     {"heavy2", "Ch2's own heavy compression (layout 1+1)"},
@@ -211,13 +211,15 @@ constexpr std::array<OptionToken, 166> kOptionTokens{{
     {"bed-only", "decode: render an Atmos stream's 5.1 bed and skip its objects (§6 JOC "
                  "reconstruction needs ~233 KB of state; the bed does not)"},
     {"objects=", "live mode=atmos: the object-slot budget, 1..15"},
-    {"positions=", "live mode=atmos: osc:[<bind>:]<port> - a real live object-position source"},
+    {"positions=", "live mode=atmos: osc:[<bind>:]<port>, midi:<device> or gamepad:<device>"},
     {"downmix=", "live: off refuses an AC-3-only receiver instead of capping to 5.1 - "
                 "decode/monitor: loro, ltrt or mono fold the §7.8 output stage, auto follows "
                 "the stream's dmixmod"},
     {"follow=", "play: off refuses a sink that rejects the source format instead of "
                "transcoding to AC-3 or falling back to decoded PCM"},
     {"preset=", "qc: gate the measurement against a named delivery spec"},
+    {"report=", "qc: also write the measurement and its verdicts to a .json or .html file; repeat "
+                "it for both"},
     {"json=", "probe: emit the JSON document instead of the human table"},
     {"detail=", "probe: frames or blocks - add per-access-unit/per-block detail; TrueHD: evolution, structure, format or rate"},
     {"fallback-51", "fmp4: also write the object-stripped 5.1 companion rendition"},
@@ -333,8 +335,14 @@ void print_live_topic() {
     fmt::println("       'any' (0.0.0.0, explicit opt-in) or a dotted-quad IPv4 literal - never");
     fmt::println("       a hostname, so starting a session never blocks on DNS. A bind failure");
     fmt::println("       refuses the session outright rather than silently falling back to the");
-    fmt::println("       orbit. MIDI and a game controller are follow-ons under the same token");
-    fmt::println("       (positions=midi:..., positions=gamepad:...), not implemented yet.");
+    fmt::println("       orbit.");
+    fmt::println("live positions=midi:<device>: from MIDI control changes. MIDI channel n is");
+    fmt::println("       object n-1; controllers 16, 17 and 18 are x, y and z (48, 49 and 50");
+    fmt::println("       their fine halves), 7 the gain, 19 the LFE send, and 121 hands the");
+    fmt::println("       object back. <device> is an index or part of a name from 'devices'.");
+    fmt::println("live positions=gamepad:<device>: from a game controller, one object at a time.");
+    fmt::println("       The left stick moves it across the room, the right stick up and down;");
+    fmt::println("       the shoulder buttons choose the object, and B (circle) hands it back.");
     fmt::println("live capture2=<index>: the capture_device positional stays the session's");
     fmt::println("       clock master, paced exactly as it always has been; capture2= adds a");
     fmt::println("       second, independently-clocked device whose stream is resampled to");
@@ -595,8 +603,10 @@ void print_truehd_topic() {
     fmt::println("       fails. monitor plays the decode of the presentation truehd-presentation=");
     fmt::println("       names. cut starts at the first access unit with a major sync at or after");
     fmt::println("       the time asked and says the time it used; cat joins streams of one shape,");
-    fmt::println("       each opening with a major sync, and no byte is changed. fmp4 and play do");
-    fmt::println("       not read TrueHD or MLP and say so.");
+    fmt::println("       each opening with a major sync, and no byte is changed. play sends the");
+    fmt::println("       stream in MAT bursts to a receiver that takes TrueHD, and plays the");
+    fmt::println("       decode, or AC-3 made from it, on any other output. fmp4 does not read");
+    fmt::println("       TrueHD or MLP and says so.");
 }
 
 void print_ac4_decode_topic() {
@@ -1105,9 +1115,9 @@ void print_option_blocks(std::uint32_t mask) {
         fmt::println("  capture2=<index>  a second capture device, clock-conformed to the first "
                      "(see 'devices')");
         fmt::println("  objects=<N>       the object-slot budget for mode=atmos (1..15)");
-        fmt::println("  positions=osc:<port>");
+        fmt::println("  positions=osc:<port> | midi:<device> | gamepad:<device>");
         fmt::println("                    mode=atmos only: a real live object-position source "
-                     "(see 'help live' for the OSC address space)");
+                     "(see 'help live' for what each one sends)");
         fmt::println("  downmix=off       refuse an AC-3-only passthrough endpoint instead of "
                      "running the parallel 5.1 AC-3 leg");
     }
@@ -1125,6 +1135,9 @@ void print_option_blocks(std::uint32_t mask) {
         fmt::println("                    {}", iclforge::ac3::meta::kQcPresetNames);
         fmt::println("  preset=all        gate against every preset above");
         fmt::println("                    omitted: measure and report only, no gate");
+        fmt::println("  report=<file>     also write the measurement and its verdicts to a file:");
+        fmt::println("                    .json for a script, .html for a person; repeat it for");
+        fmt::println("                    both. Written when a gate fails too");
         fmt::println("  layout=bed        the default - meter the independent substream's own");
         fmt::println("                    Table 5.8 bed (BS.1770 Annex 1's basic algorithm)");
         fmt::println("  layout=rendered   meter the whole assembled program instead, every");

@@ -327,9 +327,9 @@ scene.set_orientation(iclforge::objects::oba::orientation_from_degrees(90, 0, 0)
 ### The live half: `SceneCursor`
 
 `SceneCursor` is the same timeline with per-object overrides an external source pushes in as
-they arrive — the seam a live position source and the GUI's live room plug into. OSC (below) is
-the one live source; the `positions=` token takes nothing else, and no MIDI or game-controller
-source exists.
+they arrive — the seam a live position source and the GUI's live room plug into. `forge live
+positions=` reads three: OSC (below), a MIDI input and a game controller. The last two are in the
+applications' audio library, and they push the same updates as OSC.
 
 ```cpp
 iclforge::objects::oba::SceneCursor cursor{std::move(scene)};

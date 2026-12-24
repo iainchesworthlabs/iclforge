@@ -159,6 +159,9 @@ suites, so **Before** reads "new".
 | QC: presentation picker | new | UI | Ac4Decode::test_qcMeasuresThePresentationItsPickerChooses |
 | Object page: presentations, bed and dynamic objects, the note that it exports nothing | new | UI | Ac4Decode::test_objectPageListsWhatTheDecoderReports, E2eAc4::test_rawStream… |
 | The AC-4 name filter of the QC, Inspect objects and Open stream file pickers | new | none | No case. The tests set the picker's `selectedFile` and accept it, so a name filter is not exercised. |
+| Layouts to 5.1.4 and the experimental ones behind their switch: the echoed line writes the page's bytes | new | logic | E2eAc4Substreams::test_layouts |
+| Substreams and presentations of several sources; sources of different lengths refused | new | UI | E2eAc4Substreams::test_substreamsAndPresentations, test_sourcesOfDifferentLengthsAreRefused |
+| Content signature with a key and certificates chosen on the page, verified by `forge ac4-verify` | new | UI | E2eAc4Substreams::test_theStreamIsSignedWithTheOperatorsKey |
 | AC-4 page settings → ac4-encode tokens and iclforge::ac4::EncoderConfig; presentation labels | new | logic | iclforge-forge-gui-tests [gui]: apps/forge/gui/tests/test_ac4_encode_settings.cpp (Qt-free) |
 
 ## AC-4 objects
@@ -206,6 +209,7 @@ objects `forge atmos-encode … codec=ac4` writes, so **Before** reads "new".
 |---|---|---|---|
 | "QC a stream…" → Choose file → per-preset PASS/FAIL that matches the measured numbers (words and colour) | logic | UI | E2eInspect::test_qcFromTheHeaderButtonShowsAVerdictPerPresetThatMatchesTheNumbers |
 | Delivery-preset segmented control narrows rows, meter band | logic | UI | E2eInspect::test_qcFromTheHeaderButton… ; QcPanel::test_presetControlOffersEveryPresetAndSelectsWhatItNames |
+| "Save report…" writes the page and the JSON | new | logic | QcPanel::test_saveReportWritesThePageAndTheJson |
 | QC of a non-stream shows the error | none | UI | E2eInspect::test_qcOnAFileThatIsNotAStreamSaysSoInTheDialog |
 | QC report data / preset constants | logic | logic | QcPanel::test_measuringRealFileIsAsyncAndReportsRealData, test_presetSelectionNarrowsToTheChosenPresetsRealNumbers |
 | The dialog shows the measurement: the summary line and one programme card | logic | logic | QcPanel::test_dialogRendersTheRealMeasurement |
@@ -278,9 +282,12 @@ controllers and the dialogs. Nothing is pressed in these rows: the tests call th
 |---|---|---|---|
 | Input mode File / Live | UI | UI | TiersAndFlows::test_firstRunCaptureSwitchesToTheLiveBranch |
 | Device rows, add/remove, cap, totals, channel labels | logic (hardware) | logic (hardware) | LiveMultiDevice::* (with whatever devices the machine has; `addCaptureDeviceButton` clicked) |
-| Start/Stop session gating, safety copy, OSC toggle, receiver combo | UI/logic (hardware) | UI/logic (hardware) | LiveSession::* (checkboxes clicked; no session actually started) |
+| Start/Stop session gating, safety copy, receiver combo | UI/logic (hardware) | UI/logic (hardware) | LiveSession::* (checkboxes clicked; no session actually started) |
 | Running a live session, recording, reconnect banner, layout switch mid-session, live objects | none (hardware) | none (hardware) | Needs a real capture device. The no-op paths are covered in LiveSession/LiveMultiDevice. |
-| A live session or the rail's Monitor with AC-4 as the codec is refused with a status line | new | none | No case. `startLiveSession` refuses before it looks at the capture device, so no device is needed to reach it. |
+| AC-4 from a capture device: a live session (raw, S/PDIF, MPEG-TS, fragmented MP4), Monitor, Record…, and the settings a take refuses | new | logic (ALSA's software devices) | LiveAc4::* (`tests/qml-live`, only where the build has the ALSA backend) |
+| "Move objects with": the choices, the controls of each, and the device list | new | logic | LiveSession::test_positionSourceIsOfferedForObjectsOnlyAndShowsItsOwnControls |
+| An OSC session listens; MIDI or a game controller with no device refuses the session | new | logic (ALSA's software devices) | LivePositions::* (`tests/qml-live`) |
+| Objects moved by a MIDI port or a controller in a running session | new | none (hardware) | Needs a device. Below the window: libs/audio/tests/test_control_nodes_linux.cpp |
 | The take a live session or Record… writes: raw stream, MPEG-TS, IEC 61937 WAV, Matroska, fragmented-MP4 folder, and each one's reporting of a bad destination, a full disk and an empty take | logic | logic | iclforge-forge-gui-tests [gui]: apps/shared/media/tests/test_recording_sink.cpp (19 cases, Qt-free; `RecordingSink` is shared with the CLI's `record`) |
 | The same take with AC-4 frames: raw, MPEG-TS, IEC 61937-14 bursts, fragments at I-frames; Matroska refused | new | logic | iclforge-forge-gui-tests [gui]: apps/shared/media/tests/test_recording_sink.cpp (4 cases) |
 | Receiver passthrough (Play to receiver) | none (hardware) | none (hardware) | Needs an S/PDIF/HDMI endpoint |

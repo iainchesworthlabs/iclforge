@@ -275,6 +275,28 @@ TEST_CASE("project command: AC-4 is ac4-encode with its own words, and MP4 is wr
                                    "iframe-interval=12"});
 }
 
+TEST_CASE("project command: AC-4's further sources are substreams, with no routing asked for",
+          "[project][command][ac4]") {
+    const Folder folder;
+    folder.touch("main.wav");
+    folder.touch("commentary.wav");
+    const auto doc = Json::parse(R"({
+        "sources": [{"path": "main.wav"}, {"path": "commentary.wav"}],
+        "encode": {"codec": "ac4", "bitrateKbps": 192,
+                   "options": {"substream2-content": "commentary", "presentation1": "1,2"}}
+    })");
+    const auto plan = project::command_plan(doc, request(folder));
+    REQUIRE(plan.has_value());
+    REQUIRE(plan->steps.size() == 1);
+    const auto& argv = plan->steps[0].argv;
+    REQUIRE(argv.size() == 7);
+    CHECK(argv[0] == "ac4-encode");
+    CHECK(argv[1] == g(folder.path() / "main.wav"));
+    CHECK(argv[4] == "substream2=" + g(folder.path() / "commentary.wav"));
+    CHECK(std::ranges::count(argv, "substream2-content=commentary") == 1);
+    CHECK(std::ranges::count(argv, "presentation1=1,2") == 1);
+}
+
 TEST_CASE("project command: AC-4 objects are atmos-encode with codec=ac4, as the window's line is",
           "[project][command]") {
     const Folder folder;
