@@ -1658,13 +1658,21 @@ class CommandLine(unittest.TestCase):
         self.assertIn("8996e5", self.lock.read_text("utf-8"))
         self.assertEqual(self.stand_in.plays, [])
 
-    def test_a_board_that_is_not_stopped_is_refused_and_the_lock_is_released(self) -> None:
+    def test_a_board_that_plays_is_refused_and_the_lock_is_released(self) -> None:
         self.stand_in.state = "playing"
         code, _, err = self.run_cli(*self.run_args("--lock", str(self.lock), "--session", "16d036"))
         self.assertEqual(code, 2)
-        self.assertIn("not 'stopped'", err)
+        self.assertIn("it is not idle", err)
         self.assertFalse(self.lock.exists())
         self.assertEqual(self.stand_in.plays, [])
+
+    def test_a_board_whose_last_play_ended_is_run(self) -> None:
+        for state in ("finished", "failed"):
+            self.stand_in.state = state
+            code, out, err = self.run_cli(
+                *self.run_args("--lock", str(self.lock), "--session", "16d036")
+            )
+            self.assertEqual((code, err), (0, ""), out)
 
     def test_a_board_of_another_profile_is_refused(self) -> None:
         other = StandIn("p4-rev1", standard())

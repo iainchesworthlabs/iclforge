@@ -91,6 +91,10 @@ FORMAT = 1
 LOG_REPLY_BYTES = 4096
 MAX_LOG_PAGES = 64
 
+# The states of GET /status with nothing playing. A board keeps "finished" or "failed" after a play
+# from a URL, also one an interrupted run left behind.
+IDLE_STATES = ("stopped", "finished", "failed")
+
 # The fields of GET /status the suite reads, by name. The network object is never one.
 STATUS_FIELDS = (
     "state",
@@ -115,7 +119,7 @@ CHECKLIST = (
     "  - read every lock file (python tools/hearth/bench.py status)",
     "  - ListAgents: is a peer building or testing near this board?",
     "  - no idf.py, esptool, ota.py or capture of this board is running",
-    "  - the board's /status is stopped (the suite checks that one)",
+    "  - the board's /status shows no play (the suite checks that one)",
 )
 
 # The booking is the bench's (bench.py): the suite and the flash tool take the same lines.
@@ -1306,8 +1310,8 @@ def cmd_run(args: argparse.Namespace) -> int:
                     boots.append(boot_budget_wait(board))
         hardware = check_identity(board, args.profile, args.profiles)
         before = board.status()
-        if before.get("state") != "stopped":
-            raise SuiteError(f"the board's /status is {before.get('state')!r}, not 'stopped'")
+        if before.get("state") not in IDLE_STATES:
+            raise SuiteError(f"the board's /status is {before.get('state')!r}: it is not idle")
         # What the board says it can carry: a row on a layout it cannot is its refusal, not a play.
         layouts = board.layout_options() if any(row.get("layout") for row in rows) else None
         if any(row.get("layout") for row in rows):
