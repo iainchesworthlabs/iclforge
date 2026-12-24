@@ -191,15 +191,17 @@ struct Ac4ObjectReading {
 
 std::expected<Session, std::string> Session::open(
     const std::string& path, const ItemLoader& loader, std::optional<int> programme,
-    const iclforge::ac4::PresentationChoice& presentation, TrackPreference track) {
+    const iclforge::ac4::PresentationChoice& presentation, TrackPreference track,
+    std::optional<std::uint64_t> container_track) {
     if (!loader) {
         return std::unexpected(std::string{"Nothing is set up to read items."});
     }
-    auto loaded = loader(path);
+    auto loaded = loader(path, container_track);
     if (!loaded) {
         return std::unexpected(std::move(loaded.error()));
     }
-    const bool offers_compressed = static_cast<bool>(loaded->compressed_track);
+    const bool offers_compressed =
+        !container_track && static_cast<bool>(loaded->compressed_track);
     if (track == TrackPreference::kCompressed && offers_compressed) {
         // The file's other track, if it reads; the one already loaded plays if it does not.
         if (auto other = loaded->compressed_track(); other) {

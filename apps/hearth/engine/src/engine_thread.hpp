@@ -187,6 +187,9 @@ public:
     // played says why in the same way a play_item() of it does.
     void add_and_play(std::vector<QueueItem> items);
     void insert(std::size_t index, QueueItem item);
+    // Which audio track of its file an item plays, by the id its container gives it, or unset for
+    // the automatic choice (Player::set_track()).
+    void set_track(std::size_t index, std::optional<std::uint64_t> track);
     void remove(std::size_t index);
     void move(std::size_t from, std::size_t to);
     void clear();

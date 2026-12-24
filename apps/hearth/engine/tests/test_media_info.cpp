@@ -738,6 +738,35 @@ TEST_CASE("media inspector: describes what it is asked for, on its own thread",
     CHECK(shelf.loads_of("a.ac3") == 2);
 }
 
+TEST_CASE("media inspector: another audio track of the same file is described afresh",
+          "[hearth][media-inspector][concurrency]") {
+    iclforge::ac3::EncoderConfig config;
+    config.bitrate_kbps = 192;
+    config.acmod = iclforge::ac3::Acmod::k2_0;
+    const std::vector<std::byte> shorter = ac3_stream(4, config);
+    const std::vector<std::byte> longer = ac3_stream(8, config);
+    std::atomic<int> loads{0};
+    MediaInspector inspector{
+        [&](const std::string&,
+            std::optional<std::uint64_t> track) -> std::expected<LoadedItem, std::string> {
+            ++loads;
+            return LoadedItem{.bytes = track == 2 ? longer : shorter};
+        }};
+    inspector.request("two.mkv");
+    inspector.sync();
+    REQUIRE(inspector.latest().has_value());
+    CHECK(inspector.latest()->stream_samples == 4 * 1536);
+    inspector.request("two.mkv", false, 2);
+    inspector.sync();
+    REQUIRE(inspector.latest().has_value());
+    CHECK(inspector.latest()->stream_samples == 8 * 1536);
+    // Each has its own place in the cache.
+    inspector.request("two.mkv");
+    inspector.sync();
+    CHECK(inspector.latest()->stream_samples == 4 * 1536);
+    CHECK(loads == 2);
+}
+
 TEST_CASE("media inspector: a newer request replaces one not yet started",
           "[hearth][media-inspector][concurrency]") {
     iclforge::ac3::EncoderConfig config;

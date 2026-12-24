@@ -2653,3 +2653,102 @@ TEST_CASE("player: choosing another karaoke reproduction reaches the playing ite
     CHECK(*boundary > 0);
     CHECK(*boundary < total);
 }
+
+namespace {
+
+// Two audio tracks in one file: "film" plays E-AC-3 of 440 Hz as track 1, which is the automatic
+// choice, and AC-3 of 660 Hz as track 2. "broken" has only a track 2 that reads.
+struct TwoTracks {
+    std::vector<std::byte> first = eac3_stream(40);
+    std::vector<std::byte> second = ac3_stream(40);
+
+    [[nodiscard]] ItemLoader loader() const {
+        return [this](const std::string& path,
+                      std::optional<std::uint64_t> track) -> std::expected<LoadedItem, std::string> {
+            if (track.value_or(1) == 2) {
+                return LoadedItem{.bytes = second};
+            }
+            if (path == "broken" || track.value_or(1) != 1) {
+                return std::unexpected("no such track in " + path);
+            }
+            return LoadedItem{.bytes = first};
+        };
+    }
+};
+
+[[nodiscard]] std::unique_ptr<Player> two_track_player(
+    const TwoTracks& file, const std::shared_ptr<FakeDevice::Log>& log) {
+    const auto layout = iclforge::render::OutputLayout::parse("5.1");
+    REQUIRE(layout.has_value());
+    return std::make_unique<Player>(std::make_unique<FakeDevice>(log, 8192), file.loader(), *layout);
+}
+
+}  // namespace
+
+TEST_CASE("player: an audio track chosen while its item plays goes on from the same place",
+          "[hearth][player][track]") {
+    const TwoTracks file;
+    const auto log = std::make_shared<FakeDevice::Log>();
+    const auto player = two_track_player(file, log);
+    player->add(item("film"));
+    player->play();
+    for (int i = 0; i < 40; ++i) {
+        player->pump();
+        advance(*log, 480);
+    }
+    REQUIRE(player->queue().items()[0].facts.codec == iclforge::hearth::ItemCodec::kEac3);
+    const auto before = player->position().heard;
+    REQUIRE(before > std::chrono::milliseconds{200});
+
+    REQUIRE(player->set_track(0, 2));
+    // The track it has is not a change.
+    CHECK_FALSE(player->set_track(0, 2));
+    CHECK_FALSE(player->set_track(1, 2));
+    CHECK(player->transport().state() == TransportState::kPlaying);
+    CHECK(player->queue().items()[0].facts.codec == iclforge::hearth::ItemCodec::kAc3);
+    CHECK(player->history().size() == 2);
+    player->pump();
+    advance(*log, 480);
+    player->pump();
+    // From the unit that covers the place, which can begin up to one unit (32 ms) before it.
+    const auto after = player->position().heard;
+    CHECK(after >= before - std::chrono::milliseconds{32});
+    CHECK(after <= before + std::chrono::milliseconds{64});
+    REQUIRE(play_out(*player, *log));
+}
+
+TEST_CASE("player: an audio track chosen for an item yet to play is the one that plays",
+          "[hearth][player][track]") {
+    const TwoTracks file;
+    const auto log = std::make_shared<FakeDevice::Log>();
+    const auto player = two_track_player(file, log);
+    player->add(item("film"));
+    player->add(item("film"));
+    player->play();
+    // Until the second item has been read ahead of its turn, as its first track.
+    for (int i = 0; i < 2000 && player->queue().items()[1].facts.codec !=
+                                    iclforge::hearth::ItemCodec::kEac3; ++i) {
+        player->pump();
+        advance(*log, 480);
+    }
+    REQUIRE(player->queue().items()[1].facts.codec == iclforge::hearth::ItemCodec::kEac3);
+    REQUIRE(player->set_track(1, 2));
+    REQUIRE(play_out(*player, *log));
+    CHECK(player->queue().items()[0].facts.codec == iclforge::hearth::ItemCodec::kEac3);
+    CHECK(player->queue().items()[1].facts.codec == iclforge::hearth::ItemCodec::kAc3);
+}
+
+TEST_CASE("player: an item that would not open is tried again with another audio track",
+          "[hearth][player][track]") {
+    const TwoTracks file;
+    const auto log = std::make_shared<FakeDevice::Log>();
+    const auto player = two_track_player(file, log);
+    player->add(item("broken"));
+    player->play();
+    REQUIRE_FALSE(player->queue().items()[0].playable());
+    REQUIRE(player->set_track(0, 2));
+    CHECK(player->queue().items()[0].playable());
+    player->play_item(0);
+    CHECK(player->transport().state() == TransportState::kPlaying);
+    REQUIRE(play_out(*player, *log));
+}

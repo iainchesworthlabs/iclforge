@@ -237,7 +237,12 @@ std::optional<audio::BitstreamFormat> Player::sent_stream(const Session& session
     return session.first_programme() ? session.facts().stream : std::nullopt;
 }
 
-std::expected<Session, std::string> Player::open_session(const std::string& path) const {
+std::expected<Session, std::string> Player::open_session(const QueueItem& item) const {
+    const std::string& path = item.path;
+    if (item.track) {
+        return Session::open(path, loader_, settings_.programme, presentation_choice(settings_),
+                             TrackPreference::kBest, item.track);
+    }
     const TrackPreference wanted = settings_.track;
     auto best = Session::open(path, loader_, settings_.programme, presentation_choice(settings_),
                               wanted == TrackPreference::kCompressed ? TrackPreference::kCompressed
@@ -1176,6 +1181,28 @@ void Player::clear() {
     }
 }
 
+bool Player::set_track(std::size_t index, std::optional<std::uint64_t> track) {
+    if (!queue_.set_track(index, track)) {
+        return false;
+    }
+    if (prepared_index_ == index) {
+        drop_prepared();
+    }
+    if (failed_next_ == index) {
+        // It failed as the track it was; the new one is tried when its turn comes.
+        failed_next_ = Queue::kNone;
+        failed_next_why_.clear();
+    }
+    if (index == queue_.current_index() && session_) {
+        reopen_for_track_ = true;
+        const std::string moved = refollow();
+        if (!moved.empty()) {
+            note(moved);
+        }
+    }
+    return true;
+}
+
 TransportOutcome Player::play_item(std::size_t index) {
     if (index >= queue_.size()) {
         return TransportOutcome{.state = transport_.state(),
@@ -1507,7 +1534,7 @@ std::string Player::refollow() {
     // one group the user has switched to from another already open.
     // And for a group, the bitstream: whether a presentation the listener has
     // chosen since still reaches the sinks that decode for themselves.
-    if (choice.mode == mode_ && choice.endpoint_id == choice_.endpoint_id &&
+    if (!reopen_for_track_ && choice.mode == mode_ && choice.endpoint_id == choice_.endpoint_id &&
         choice.group_name == choice_.group_name &&
         (mode_ != OutputMode::kNetworkGroup ||
          sent_stream(*session_) == transport_.open_format().stream)) {
@@ -1516,7 +1543,10 @@ std::string Player::refollow() {
         return {};
     }
     const bool paused = transport_.state() == TransportState::kPaused;
-    note(fmt::format("output changed: {}", choice.reason));
+    const bool for_track = reopen_for_track_;
+    if (!for_track) {
+        note(fmt::format("output changed: {}", choice.reason));
+    }
     close_output();
     session_.reset();
     seek_on_start_ = SeekOnStart{.item = item, .to = at.heard};
@@ -1529,17 +1559,20 @@ std::string Player::refollow() {
         if (paused && transport_.state() == TransportState::kPlaying) {
             perform(transport_.pause(), nullptr);
         }
-        return fmt::format("The output changed, and the item could not follow: {}", why);
+        return fmt::format("{}, and the item could not follow: {}",
+                           for_track ? "The track changed" : "The output changed", why);
     }
     if (paused && !pause_output()) {
         note("the output would not pause");
     }
-    return fmt::format("The output changed: {}", choice_.reason);
+    return for_track ? fmt::format("The track changed. {}", choice_.reason)
+                     : fmt::format("The output changed: {}", choice_.reason);
 }
 
 bool Player::start_session(std::size_t item) {
     // Whatever plays next has no tail to wait for yet.
     tail_waiting_ = false;
+    reopen_for_track_ = false;
     if (item >= queue_.size()) {
         drop_prepared();
         last_error_ = "That item is no longer in the queue.";
@@ -1547,16 +1580,17 @@ bool Player::start_session(std::size_t item) {
     }
     // The prepared session is only this item's if the queue has not been
     // edited under it since: an index names a place in the list, and the
-    // path is what says the same file is still there.
+    // path and the track are what say the same audio is still there.
     const bool prepared_here = prepared_ && prepared_index_ == item &&
-                               prepared_path_ == queue_.items()[item].path;
+                               prepared_path_ == queue_.items()[item].path &&
+                               prepared_track_ == queue_.items()[item].track;
     if (prepared_here) {
         session_ = std::move(prepared_);
         drop_prepared();
         return true;
     }
     drop_prepared();
-    auto opened = open_session(queue_.items()[item].path);
+    auto opened = open_session(queue_.items()[item]);
     if (!opened) {
         last_error_ = std::move(opened.error());
         return false;
@@ -2175,17 +2209,19 @@ std::size_t Player::prepare_next(PumpReport& report) {
         if (next == Queue::kNone) {
             return Queue::kNone;
         }
-        const std::string path = queue_.items()[next].path;
-        if (prepared_ && prepared_index_ == next && prepared_path_ == path) {
+        const QueueItem& entry = queue_.items()[next];
+        if (prepared_ && prepared_index_ == next && prepared_path_ == entry.path &&
+            prepared_track_ == entry.track) {
             return Queue::kNone;
         }
         drop_prepared();
-        auto opened = open_session(path);
+        auto opened = open_session(entry);
         if (opened) {
             queue_.set_facts(next, opened->facts());
             prepared_ = std::move(*opened);
             prepared_index_ = next;
-            prepared_path_ = path;
+            prepared_path_ = entry.path;
+            prepared_track_ = entry.track;
             return Queue::kNone;
         }
         std::string why = std::move(opened.error());

@@ -187,6 +187,15 @@ void Engine::insert(std::size_t index, QueueItem item) {
     });
 }
 
+void Engine::set_track(std::size_t index, std::optional<std::uint64_t> track) {
+    post([this, index, track](Player& player) {
+        note(fmt::format("audio track of {}: {}", named(player, index),
+                         track ? std::to_string(*track) : std::string{"automatic"}));
+        player.set_track(index, track);
+        return std::string{};
+    });
+}
+
 void Engine::remove(std::size_t index) {
     post([this, index](Player& player) {
         note(fmt::format("remove {}", named(player, index)));

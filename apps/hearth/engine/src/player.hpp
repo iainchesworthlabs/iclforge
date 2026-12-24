@@ -195,6 +195,12 @@ public:
     void remove(std::size_t index);
     bool move(std::size_t from, std::size_t to);
     void clear();
+    // Which audio track of its file `index` plays (QueueItem::track). The
+    // item playing goes on from where it had got to in the new track, through
+    // an output opened for it, so there is a gap; any other plays it when its
+    // turn comes. False, changing nothing, for an index out of range or the
+    // track it has. An item playing out its last units finishes as it is.
+    bool set_track(std::size_t index, std::optional<std::uint64_t> track);
     // Plays `index` from its start, as choosing it in the list does.
     TransportOutcome play_item(std::size_t index);
     // Stops whatever plays and makes `index` current without starting it, so
@@ -524,10 +530,11 @@ private:
                                    std::uint64_t start);
     // Queues the chunk in progress, if there is one: at 24 units, and when the item ends.
     void flush_truehd_chunk();
-    // Opens `path` as the settings say, which for a file with a TrueHD track first and a
+    // Opens `item` as the settings say, which for a file with a TrueHD track first and a
     // compressed one after it (settings_.track) includes which of the two plays: the compressed one
-    // where the output decision for it is a bitstream, else the TrueHD, decoded here.
-    [[nodiscard]] std::expected<Session, std::string> open_session(const std::string& path) const;
+    // where the output decision for it is a bitstream, else the TrueHD, decoded here. An item with a
+    // track of its own plays that one.
+    [[nodiscard]] std::expected<Session, std::string> open_session(const QueueItem& item) const;
     [[nodiscard]] HeldOutput held_output() const;
     // Why the prepared item cannot join the open output although the
     // transport would join it, or empty: another endpoint, or units the
@@ -656,6 +663,9 @@ private:
     OutputChoice choice_;
     // A decision to take again once a join has been heard (refollow()).
     bool refollow_pending_ = false;
+    // The item playing is to be opened again whatever the decision says, for a track chosen since
+    // it started (set_track()).
+    bool reopen_for_track_ = false;
     // A bitstream or a network group's packing: E-AC-3 units wait here until
     // they make six blocks. `packed_frames_` is how many content frames they
     // code, and `packed_spans_` whose they are - a bitstream's own; a
@@ -778,6 +788,7 @@ private:
     std::optional<Session> prepared_;
     std::size_t prepared_index_ = Queue::kNone;
     std::string prepared_path_;
+    std::optional<std::uint64_t> prepared_track_;
     std::optional<OutputChoice> prepared_choice_;
     // The next item, when it would not open and an item that fails stops
     // playback, and why: the transport hears of it once the current item has

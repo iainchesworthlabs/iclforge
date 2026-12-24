@@ -150,6 +150,7 @@ TEST_CASE("settings: the queue kept for the next start is the item being heard, 
                     queued("/srv/three.ac3", "Three")};
     status.queue[1].facts.sample_rate = 48000;
     status.queue[1].facts.unplayable_because = "not kept";
+    status.queue[1].track = 3;
     status.current = 2;
 
     // Heard: the item and the position the device has reached, which can
@@ -182,7 +183,9 @@ TEST_CASE("settings: the queue kept for the next start is the item being heard, 
     for (std::size_t i = 0; i < 3; ++i) {
         CHECK(read.items[i].path == heard.items[i].path);
         CHECK(read.items[i].title == heard.items[i].title);
+        CHECK(read.items[i].track == heard.items[i].track);
     }
+    CHECK(read.items[1].track == std::optional<std::uint64_t>{3});
     CHECK(read.current == 1);
     CHECK(read.position == 83456ms);
 

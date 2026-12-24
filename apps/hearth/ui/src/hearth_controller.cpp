@@ -152,6 +152,37 @@ constexpr int kPollMs = 60;
 [[nodiscard]] QVariantMap display_object_to_map(
     const iclforge::objects::oba::DisplayObject& object);
 
+// The tracks of the file Hearth can play, in the order of their ids: the one the facts describe and
+// the others in a codec it reads, less any that is protected.
+[[nodiscard]] QVariantList media_audio_tracks_to_list(const apps::ContainerFacts& facts) {
+    struct Row {
+        std::uint64_t id;
+        QString codec;
+        QString language;
+    };
+    std::vector<Row> tracks;
+    if (facts.track_codec) {
+        tracks.push_back({facts.track, to_qstring(apps::codec_name(*facts.track_codec)),
+                          QString::fromStdString(facts.language)});
+    }
+    for (const apps::OtherTrack& other : facts.other_tracks) {
+        if (other.codec && !other.protection) {
+            tracks.push_back({other.id, to_qstring(apps::codec_name(*other.codec)),
+                              QString::fromStdString(other.language)});
+        }
+    }
+    std::ranges::sort(tracks, {}, &Row::id);
+    QVariantList list;
+    for (const Row& track : tracks) {
+        QVariantMap row;
+        row[QStringLiteral("id")] = static_cast<qlonglong>(track.id);
+        row[QStringLiteral("codec")] = track.codec;
+        row[QStringLiteral("language")] = track.language;
+        list.push_back(row);
+    }
+    return list;
+}
+
 [[nodiscard]] QVariantMap media_container_to_map(const apps::ContainerFacts& facts) {
     QVariantMap map;
     if (facts.kind == apps::ContainerKind::kUnknown) {
@@ -163,6 +194,7 @@ constexpr int kPollMs = 60;
     map[QStringLiteral("codecId")] = QString::fromStdString(facts.codec_id);
     map[QStringLiteral("track")] = static_cast<int>(facts.track);
     map[QStringLiteral("language")] = QString::fromStdString(facts.language);
+    map[QStringLiteral("audioTracks")] = media_audio_tracks_to_list(facts);
     if (facts.sample_rate != 0) {
         map[QStringLiteral("sampleRate")] = facts.sample_rate;
     }
@@ -1510,6 +1542,7 @@ void keep_output(QSettings& store, const KeptOutput& chosen) {
     if (item.facts.bitrate_kbps) {
         row[QStringLiteral("bitrateKbps")] = *item.facts.bitrate_kbps;
     }
+    row[QStringLiteral("track")] = item.track ? static_cast<qlonglong>(*item.track) : qlonglong{-1};
     row[QStringLiteral("current")] = current;
     return row;
 }
@@ -1879,6 +1912,14 @@ void HearthController::removeAt(int index) {
     }
 }
 
+void HearthController::setItemTrack(int index, qlonglong track) {
+    if (engine_ && index >= 0) {
+        engine_->set_track(static_cast<std::size_t>(index),
+                           track < 0 ? std::nullopt
+                                     : std::optional<std::uint64_t>{static_cast<std::uint64_t>(track)});
+    }
+}
+
 void HearthController::addFiles(const QStringList& paths) {
     if (!engine_ || paths.isEmpty()) {
         return;
@@ -2038,15 +2079,19 @@ void HearthController::poll() {
     // currentMedia follows the item playing now.
     ICLFORGE_ZONE_BEGIN(poll_media_zone, "poll: media");
     QString new_now_playing_path;
+    std::optional<std::uint64_t> new_now_playing_track;
     if (status.current != iclforge::hearth::Queue::kNone && status.current < status.queue.size()) {
         new_now_playing_path = QString::fromStdString(status.queue[status.current].path);
+        new_now_playing_track = status.queue[status.current].track;
     }
-    if (new_now_playing_path != now_playing_path_) {
+    if (new_now_playing_path != now_playing_path_ || new_now_playing_track != now_playing_track_) {
         now_playing_path_ = new_now_playing_path;
+        now_playing_track_ = new_now_playing_track;
         current_media_.clear();
         emit currentMediaChanged();
         if (!now_playing_path_.isEmpty()) {
-            now_playing_inspector_->request(now_playing_path_.toStdString());
+            now_playing_inspector_->request(now_playing_path_.toStdString(), false,
+                                            now_playing_track_);
         }
     }
     if (const std::optional<iclforge::hearth::MediaInfo> latest = now_playing_inspector_->latest();
@@ -2070,12 +2115,17 @@ void HearthController::poll() {
             ? new_now_playing_path
             : QString::fromStdString(
                   status.queue[static_cast<std::size_t>(inspected_index_)].path);
-    if (new_inspected_path != inspected_path_) {
+    const std::optional<std::uint64_t> new_inspected_track =
+        inspected_index_ < 0 ? new_now_playing_track
+                             : status.queue[static_cast<std::size_t>(inspected_index_)].track;
+    if (new_inspected_path != inspected_path_ || new_inspected_track != inspected_track_) {
         inspected_path_ = new_inspected_path;
+        inspected_track_ = new_inspected_track;
         inspected_media_.clear();
         emit inspectedMediaChanged();
         if (!inspected_path_.isEmpty()) {
-            inspected_item_inspector_->request(inspected_path_.toStdString());
+            inspected_item_inspector_->request(inspected_path_.toStdString(), false,
+                                               inspected_track_);
         }
     }
     if (const std::optional<iclforge::hearth::MediaInfo> latest =

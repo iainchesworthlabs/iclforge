@@ -382,6 +382,10 @@ public:
     Q_INVOKABLE void seek(qlonglong ms);
     Q_INVOKABLE void playItem(int index);
     Q_INVOKABLE void removeAt(int index);
+    // Which audio track of its file an item plays, by the id the file gives
+    // it (inspectedMedia.container.audioTracks), or -1 for the automatic
+    // choice. The item playing goes on from where it is in the new track.
+    Q_INVOKABLE void setItemTrack(int index, qlonglong track);
     // A FileDialog/FolderDialog result or a DropArea drop.urls entry has no
     // toLocalFile() of its own once QML hands it to JavaScript - only a real
     // C++ QUrl does, which is what marshalling it through this invokable's
@@ -658,8 +662,12 @@ private:
     std::unique_ptr<iclforge::hearth::MediaInspector> inspected_item_inspector_;
     QVariantMap current_media_;
     QVariantMap inspected_media_;
+    // The item each inspector was last asked about: its path, and its chosen
+    // audio track (QueueItem::track).
     QString now_playing_path_;
+    std::optional<std::uint64_t> now_playing_track_;
     QString inspected_path_;
+    std::optional<std::uint64_t> inspected_track_;
     // -1 until inspectItem() is called with a real index: "follow
     // currentIndex", which also covers the queue being empty.
     int inspected_index_ = -1;

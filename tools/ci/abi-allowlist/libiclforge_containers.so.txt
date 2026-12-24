@@ -116,6 +116,7 @@ iclforge::containers::mpegts::Reader::Reader(iclforge::containers::mpegts::ReadO
 iclforge::containers::mpegts::Reader::Reader(iclforge::containers::mpegts::Reader&&)
 iclforge::containers::mpegts::Reader::finish(std::function<void (std::span<std::byte const, 18446744073709551615ul>)> const&)
 iclforge::containers::mpegts::Reader::operator=(iclforge::containers::mpegts::Reader&&)
+iclforge::containers::mpegts::Reader::others() const
 iclforge::containers::mpegts::Reader::payloads_read() const
 iclforge::containers::mpegts::Reader::push(std::span<std::byte const, 18446744073709551615ul>, std::function<void (std::span<std::byte const, 18446744073709551615ul>)> const&)
 iclforge::containers::mpegts::Reader::stream() const

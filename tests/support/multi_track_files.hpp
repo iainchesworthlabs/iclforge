@@ -31,6 +31,8 @@ struct Track {
     std::uint16_t channels = 6;
     // One access unit each, in order. The views must outlive the call that builds the file.
     std::vector<std::span<const std::byte>> units{};
+    // ISO 639-2; written by mpegts_file(), as the stream's language descriptor. Empty for none.
+    std::string_view language{};
 };
 
 // A TrueHD stream's access units. Each opens with a length of 12 bits after the check nibble, in
@@ -398,7 +400,17 @@ inline void put_bytes(Bytes& out, std::span<const std::byte> in) {
     for (std::size_t i = 0; i < tracks.size(); ++i) {
         put_u8(pmt_body, mpegts_stream_type(tracks[i].codec));
         put_u16(pmt_body, 0xE000U | (kFirstPid + static_cast<std::uint32_t>(i)));
-        put_u16(pmt_body, 0xF000);  // ES_info_length 0
+        if (tracks[i].language.size() != 3) {
+            put_u16(pmt_body, 0xF000);  // ES_info_length 0
+            continue;
+        }
+        put_u16(pmt_body, 0xF006);  // ES_info_length
+        put_u8(pmt_body, 0x0A);     // ISO_639_language_descriptor
+        put_u8(pmt_body, 4);
+        for (const char c : tracks[i].language) {
+            put_u8(pmt_body, static_cast<std::uint8_t>(c));
+        }
+        put_u8(pmt_body, 0);  // audio_type: undefined
     }
     Bytes pmt_payload{std::byte{0x00}};
     put_bytes(pmt_payload, with_section_header(0x02, pmt_body));

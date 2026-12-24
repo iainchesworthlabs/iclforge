@@ -101,16 +101,23 @@ struct ProtectionFacts {
     bool has_clear_entry = false;
 };
 
+// An audio codec a container's track can be in, as far as choosing a track goes.
+enum class TrackCodec : std::uint8_t { kAc3, kEac3, kAc4, kTruehd };
+
 // A track the file declares and the reader did not read: a picture, a subtitle track, a second
 // audio track. What its container says of it and nothing of its content, so that a person can be
 // told what else a file carries (a karaoke video's picture, a text track that holds its words).
 struct OtherTrack {
-    // MP4's track_ID or Matroska's TrackNumber.
+    // MP4's track_ID, Matroska's TrackNumber or MPEG-TS's elementary PID.
     std::uint64_t id = 0;
     // "audio", "video", "text" or "other".
     std::string kind{};
-    // MP4's first sample entry ("avc1", "tx3g", "wvtt") or Matroska's CodecID ("S_TEXT/UTF8").
+    // MP4's first sample entry ("avc1", "tx3g", "wvtt") or Matroska's CodecID ("S_TEXT/UTF8");
+    // empty for MPEG-TS, which names a stream by its stream_type.
     std::string codec_id{};
+    // The codec, for an audio track in one of the four a caller can ask for by the track's id
+    // (elementary_stream_from_bytes, StreamOptions::track).
+    std::optional<TrackCodec> codec = std::nullopt;
     std::string language{};
     // Set when the track is protected: it is not read, whatever its codec.
     std::optional<ProtectionFacts> protection = std::nullopt;
@@ -125,8 +132,10 @@ struct ContainerFacts {
     std::string codec_id{};
     // MP4's track_ID, Matroska's TrackNumber or MPEG-TS's elementary PID.
     std::uint64_t track = 0;
-    // ISO 639-2, as stored ("und" when the file names none); empty for
-    // MPEG-TS, whose language descriptor is not read.
+    // The codec, when it is one of TrackCodec's.
+    std::optional<TrackCodec> track_codec = std::nullopt;
+    // ISO 639-2, as stored ("und" when an MP4 or Matroska file names none;
+    // empty when an MPEG-TS programme map does not).
     std::string language{};
     // What the track holds: MP4 samples, Matroska frames or MPEG-TS PES
     // payloads.
@@ -142,7 +151,7 @@ struct ContainerFacts {
     std::size_t edits = 0;
     std::optional<CodecBox> codec_box = std::nullopt;
     // MP4 and Matroska: the tracks the file declares besides the one above, in file order, up to
-    // 64. Empty for a file with none, and for MPEG-TS, whose other streams are not listed.
+    // 64. MPEG-TS: the programme's other audio streams in a codec of TrackCodec.
     std::vector<OtherTrack> other_tracks{};
     // MPEG-TS: the programme, its PMT's PID, the stream_type, how the PMT
     // named the codec ("atsc_stream_type", "dvb_descriptor",
@@ -183,9 +192,6 @@ struct StreamTrim {
     std::uint64_t start = 0;
     std::optional<std::uint64_t> length = std::nullopt;
 };
-
-// An audio codec a container's track can be in, as far as choosing a track goes.
-enum class TrackCodec : std::uint8_t { kAc3, kEac3, kAc4, kTruehd };
 
 // The codecs a caller can use, which decides the track taken from a file that holds several
 // (a Blu-ray remux has TrueHD first and AC-3 or E-AC-3 after it): the first audio track whose
@@ -272,8 +278,12 @@ struct ElementaryStreamResult {
     std::optional<TrackCodec> codec = std::nullopt;
 };
 
-[[nodiscard]] ElementaryStreamResult elementary_stream_from_bytes(std::span<const std::byte> file,
-                                                                  const CodecSet& codecs = {});
+// `track` names one audio track by its id (ContainerFacts::track, OtherTrack::id), and is then the
+// one read, whatever `codecs` says; an id the file has no such track for is an error. It is not
+// looked at for a file that is no container.
+[[nodiscard]] ElementaryStreamResult elementary_stream_from_bytes(
+    std::span<const std::byte> file, const CodecSet& codecs = {},
+    std::optional<std::uint64_t> track = std::nullopt);
 
 // The trim an MP4 track's edit list describes, as elementary_stream_from_bytes
 // reads it: whole, with `note` empty, for a track with no edit list or only

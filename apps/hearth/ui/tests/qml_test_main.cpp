@@ -28,6 +28,7 @@
 #include <QVariantMap>
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <cstddef>
@@ -37,13 +38,17 @@
 #include <memory>
 #include <numbers>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
+
+#include "iclforge/ac3/io/elementary.hpp"
 
 #include "hearth_controller.hpp"
 #include "language_manager.hpp"
 #include "microphone_controller.hpp"
 #include "microphone_input.hpp"
+#include "multi_track_files.hpp"
 #include "network_controller.hpp"
 #include "test_room.hpp"
 
@@ -417,6 +422,40 @@ public:
         const QString to = dir.filePath(name);
         QFile::remove(to);
         return QFile::copy(from, to) ? to : QString();
+    }
+
+    // An MP4 in the scratch folder with the streams of two files as its audio tracks, 1 and 2, for
+    // a suite that chooses between them; returns its path, empty if either could not be read.
+    Q_INVOKABLE QString stageTwoTracks(const QString& first, const QString& second, const QString& name) {
+        namespace mt = iclforge::test::multi_track;
+        std::array<std::vector<std::byte>, 2> bytes;
+        std::array<mt::Track, 2> tracks;
+        const std::array<QString, 2> paths{first, second};
+        for (std::size_t i = 0; i < paths.size(); ++i) {
+            QFile file(paths[i]);
+            if (!file.open(QIODevice::ReadOnly)) {
+                return {};
+            }
+            const QByteArray read = file.readAll();
+            const auto view = std::as_bytes(std::span<const char>{read.constData(),
+                                                                  static_cast<std::size_t>(read.size())});
+            bytes[i].assign(view.begin(), view.end());
+            const auto scanned = iclforge::ac3::io::scan(bytes[i]);
+            if (!scanned) {
+                return {};
+            }
+            tracks[i].codec = scanned->kind == iclforge::ac3::io::StreamKind::kAc3 ? mt::Codec::kAc3
+                                                                                   : mt::Codec::kEac3;
+            tracks[i].units = scanned->access_units;
+        }
+        const auto muxed = mt::mp4_file(tracks);
+        const QString to = scratchPath(name);
+        QFile out(to);
+        if (!out.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+            return {};
+        }
+        const auto size = static_cast<qint64>(muxed.size());
+        return out.write(reinterpret_cast<const char*>(muxed.data()), size) == size ? to : QString();
     }
 
     // A fresh folder under the scratch folder, for a suite's own output files

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <chrono>
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
@@ -9,6 +10,8 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <type_traits>
+#include <utility>
 #include <vector>
 
 #include "iclforge/ac3/io/elementary.hpp"
@@ -118,8 +121,41 @@ struct LoadedItem {
     std::function<std::expected<LoadedItem, std::string>()> compressed_track{};
 };
 
-using ItemLoader =
-    std::function<std::expected<LoadedItem, std::string>(const std::string& path)>;
+// What reads an item, given to a session, a player or an inspector: a function of the item's path
+// and, for a file with several audio tracks, of the one to read (ContainerFacts::track). A function
+// of the path alone reads items that have no tracks to choose from, and refuses one that is asked
+// for.
+class ItemLoader {
+public:
+    using Result = std::expected<LoadedItem, std::string>;
+    using Track = std::optional<std::uint64_t>;
+
+    ItemLoader() = default;
+    template <typename Fn>
+        requires(!std::same_as<std::remove_cvref_t<Fn>, ItemLoader> &&
+                 (std::is_invocable_r_v<Result, Fn&, const std::string&, Track> ||
+                  std::is_invocable_r_v<Result, Fn&, const std::string&>))
+    ItemLoader(Fn fn) {  // NOLINT(google-explicit-constructor): a function is given as one.
+        if constexpr (std::is_invocable_r_v<Result, Fn&, const std::string&, Track>) {
+            load_ = std::move(fn);
+        } else {
+            load_ = [load = std::move(fn)](const std::string& path, Track track) mutable -> Result {
+                if (track) {
+                    return std::unexpected(std::string{"The item has no tracks to choose from."});
+                }
+                return load(path);
+            };
+        }
+    }
+
+    [[nodiscard]] explicit operator bool() const { return static_cast<bool>(load_); }
+    [[nodiscard]] Result operator()(const std::string& path, Track track = std::nullopt) const {
+        return load_(path, track);
+    }
+
+private:
+    std::function<Result(const std::string&, Track)> load_;
+};
 
 class Session {
 public:
@@ -145,11 +181,16 @@ public:
     // carry (which the item's note then says), the first plays. An AC-4
     // stream plays whichever presentation its decoder is set to, and
     // `presentation` is only what the item's facts describe: its channels.
+    // `container_track` is the audio track of the file to play, by its id; a
+    // file that has no such track does not open. Unset, the loader takes the
+    // first it can play, and `track` says whether a compressed one goes
+    // before it.
     [[nodiscard]] static std::expected<Session, std::string> open(
         const std::string& path, const ItemLoader& loader,
         std::optional<int> programme = std::nullopt,
         const iclforge::ac4::PresentationChoice& presentation = {},
-        TrackPreference track = TrackPreference::kBest);
+        TrackPreference track = TrackPreference::kBest,
+        std::optional<std::uint64_t> container_track = std::nullopt);
 
     // Movable: the access units are views of the item's own buffer, and a
     // moved vector keeps its buffer, so the views move with it.

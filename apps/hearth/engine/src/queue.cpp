@@ -133,6 +133,15 @@ std::size_t Queue::previous_index(bool repeat) const {
     return kNone;
 }
 
+bool Queue::set_track(std::size_t index, std::optional<std::uint64_t> track) {
+    if (index >= items_.size() || items_[index].track == track) {
+        return false;
+    }
+    items_[index].track = track;
+    items_[index].facts = ItemFacts{};
+    return true;
+}
+
 bool Queue::set_facts(std::size_t index, ItemFacts facts) {
     if (index >= items_.size()) {
         return false;
