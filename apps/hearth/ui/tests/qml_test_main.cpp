@@ -205,7 +205,8 @@ public:
     // outputGroupName). Null before useFakeRoom(). closeWindow() ends it: a case
     // closes the one it started, so that nothing of it is still running, or
     // still listening for the quit, at the next.
-    Q_INVOKABLE QObject* startAnotherWindow(const QStringList& without = {}, bool otherReceiver = false) {
+    Q_INVOKABLE QObject* startAnotherWindow(const QStringList& without = {}, bool otherReceiver = false,
+                                            int groupWaitMs = 0) {
         if (!room_) {
             return nullptr;
         }
@@ -224,7 +225,8 @@ public:
         another.window = std::make_unique<iclforge::hearth::ui::HearthController>();
         // Ours, not the script engine's to collect when the call returns.
         QQmlEngine::setObjectOwnership(another.window.get(), QQmlEngine::CppOwnership);
-        another.window->set_test_outputs(iclforge::hearth::uitest::outputs_for(another.room));
+        another.window->set_test_outputs(
+            iclforge::hearth::uitest::outputs_for(another.room, std::chrono::milliseconds{groupWaitMs}));
         another.window->start();
         QObject* started = another.window.get();
         windows_.push_back(std::move(another));

@@ -1894,19 +1894,41 @@ void HearthController::setGapless(bool on) {
 
 void HearthController::play() {
     if (engine_) {
-        engine_->play();
+        play_or_wait([this] { engine_->play(); });
+    }
+}
+
+void HearthController::play_or_wait(std::function<void()> play) {
+    if (output_group_name_.isEmpty() || output_group_ready_ || group_deadline_.hasExpired()) {
+        play();
+        return;
+    }
+    const bool waiting = waitingForGroup();
+    play_when_ready_ = std::move(play);
+    if (!waiting) {
+        log_.note("output: waiting for the group kept as the output to be ready");
+        emit stateChanged();
     }
 }
 
 void HearthController::pause() {
+    give_up_waiting();
     if (engine_) {
         engine_->pause();
     }
 }
 
 void HearthController::stop() {
+    give_up_waiting();
     if (engine_) {
         engine_->stop();
+    }
+}
+
+void HearthController::give_up_waiting() {
+    if (waitingForGroup()) {
+        play_when_ready_ = nullptr;
+        emit stateChanged();
     }
 }
 
@@ -1930,7 +1952,7 @@ void HearthController::seek(qlonglong ms) {
 
 void HearthController::playItem(int index) {
     if (engine_ && index >= 0) {
-        engine_->play_item(static_cast<std::size_t>(index));
+        play_or_wait([this, index] { engine_->play_item(static_cast<std::size_t>(index)); });
     }
 }
 
@@ -1959,7 +1981,15 @@ void HearthController::openAndPlay(const QStringList& paths) {
     if (!engine_ || paths.isEmpty()) {
         return;
     }
-    engine_->add_and_play(queue_items_from_paths(paths));
+    if (output_group_name_.isEmpty() || output_group_ready_ || group_deadline_.hasExpired()) {
+        engine_->add_and_play(queue_items_from_paths(paths));
+        return;
+    }
+    // Listed now, and played from the first of them once the group is ready.
+    engine_->sync();
+    const std::size_t first = engine_->status().queue.size();
+    engine_->add(queue_items_from_paths(paths));
+    play_or_wait([this, first] { engine_->play_item(first); });
 }
 
 void HearthController::addFolder(const QString& path) {
@@ -2048,6 +2078,13 @@ void HearthController::poll() {
                 .group_name = id,
                 .group_ready = ready});
         }
+    }
+    if (waitingForGroup() &&
+        (output_group_name_.isEmpty() || output_group_ready_ || group_deadline_.hasExpired())) {
+        // Ready, given up for another output, or out of time: the decision says which.
+        const std::function<void()> play = std::exchange(play_when_ready_, nullptr);
+        play();
+        emit stateChanged();
     }
     // Named spans inside this one function rather than nested scopes: it
     // runs sixteen times a second and does five unrelated jobs, and a
@@ -2552,6 +2589,10 @@ void HearthController::refreshOutputDevices() {
     }
 }
 
+// How long play waits after a start for the group kept as the output. A sink is found by mDNS and
+// connected within a few seconds of the window opening; one that is switched off never is.
+constexpr std::chrono::milliseconds kGroupWait{std::chrono::seconds{15}};
+
 void HearthController::watch_outputs() {
     if (!output_watch_) {
         return;
@@ -2625,6 +2666,7 @@ void HearthController::restore_kept_output() {
             // change once it is, and until then the decision refuses to play
             // rather than replace a group a person chose with a local output.
             selectOutputGroup(kept.id);
+            group_deadline_.setRemainingTime(test_outputs_ ? test_outputs_->group_wait : kGroupWait);
             return;
         case KeptOutputKind::kDefault: break;
     }

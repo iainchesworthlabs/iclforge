@@ -551,8 +551,9 @@ std::shared_ptr<FakeRoom> make_room(std::vector<FakeEndpoint> endpoints) {
 }
 
 std::shared_ptr<iclforge::hearth::ui::TestOutputs> outputs_for(
-    const std::shared_ptr<FakeRoom>& room) {
+    const std::shared_ptr<FakeRoom>& room, std::chrono::milliseconds group_wait) {
     auto outputs = std::make_shared<iclforge::hearth::ui::TestOutputs>();
+    outputs->group_wait = group_wait;
     outputs->make_pcm = [room] { return std::make_unique<RoomSink>(room); };
     outputs->make_bitstream = [room] { return std::make_unique<RoomLink>(room); };
     outputs->endpoints = [room](std::uint32_t /*sample_rate*/) {

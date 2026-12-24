@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QDeadlineTimer>
 #include <QObject>
 #include <QSettings>
 #include <QString>
@@ -9,6 +10,7 @@
 #include <QVariantList>
 #include <QtQmlIntegration>
 
+#include <functional>
 #include <memory>
 
 #include "diagnostic_log.hpp"
@@ -86,6 +88,10 @@ class HearthController : public QObject {
     // The output decision's own sentence (EngineStatus::output_reason), and
     // the latest note/error the transport or an item had to say.
     Q_PROPERTY(QString outputReason READ outputReason NOTIFY stateChanged)
+    // Play was asked for before the network group kept from an earlier start
+    // was ready, and starts when it is, or is refused as it would have been
+    // once it has had its time. pause() or stop() gives it up.
+    Q_PROPERTY(bool waitingForGroup READ waitingForGroup NOTIFY stateChanged)
     Q_PROPERTY(QString noteText READ noteText NOTIFY stateChanged)
     Q_PROPERTY(QString errorText READ errorText NOTIFY stateChanged)
     // Whether FirstRunDialog.qml has been dismissed once already. Persisted
@@ -352,6 +358,7 @@ public:
     void setGapless(bool on);
     [[nodiscard]] double volumeDb() const { return volume_db_; }
     [[nodiscard]] QString outputReason() const { return output_reason_; }
+    [[nodiscard]] bool waitingForGroup() const { return static_cast<bool>(play_when_ready_); }
     [[nodiscard]] QString noteText() const { return note_; }
     [[nodiscard]] QString errorText() const { return error_; }
     [[nodiscard]] bool firstRunSeen() const;
@@ -610,6 +617,11 @@ private:
     // The machine's outputs have changed: lists them again, has the engine
     // read them again, and chooses the receiver waited for once it is listed.
     void outputs_changed();
+    // Runs `play` now, or keeps it for poll() while the kept group is still
+    // to be found (waitingForGroup()). A later one takes the place of one
+    // that waits.
+    void play_or_wait(std::function<void()> play);
+    void give_up_waiting();
     // Saves the settings; while resumeQueue is on, the queue and its play
     // position; and the speaker setup (trim/delay/crossover/routing/layout)
     // unconditionally - connected to QCoreApplication::aboutToQuit, since a
@@ -712,6 +724,10 @@ private:
     // NetworkOutputStatus disagrees rather than every tick regardless.
     QString output_group_name_;
     bool output_group_ready_ = false;
+    // Until when play waits for the group kept from an earlier start, and what
+    // it does then; an expired deadline and an empty function outside that.
+    QDeadlineTimer group_deadline_{0};
+    std::function<void()> play_when_ready_;
     // The endpoint chosen as a receiver, empty for none
     // (selectPassthroughDevice()'s own store, as output_group_name_ is
     // selectOutputGroup()'s).

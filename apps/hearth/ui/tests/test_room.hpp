@@ -1,5 +1,6 @@
 #pragma once
 
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -87,7 +88,9 @@ class FakeRoom;
 // The TestOutputs over `room` - one PCM sink whose open() plays into
 // whichever endpoint the engine's output decision names, and one passthrough
 // sink whose open() is the room's link on an endpoint that takes a bitstream.
-[[nodiscard]] std::shared_ptr<iclforge::hearth::ui::TestOutputs> outputs_for(const std::shared_ptr<FakeRoom>& room);
+// `group_wait` is how long a play waits for a network group to be ready.
+[[nodiscard]] std::shared_ptr<iclforge::hearth::ui::TestOutputs> outputs_for(
+    const std::shared_ptr<FakeRoom>& room, std::chrono::milliseconds group_wait = std::chrono::milliseconds{0});
 [[nodiscard]] RoomReading read(const FakeRoom& room);
 [[nodiscard]] LinkReading read_link(const FakeRoom& room);
 // Whether the elementary stream the link has carried since it last opened is
