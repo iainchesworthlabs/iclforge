@@ -52,6 +52,7 @@ iclforge_add_test_binary(iclforge-ac3-tests PROJECT ac3 SOURCES
     core/test_frame.cpp
     decoder/test_latency.cpp
     decoder/test_live_downmix.cpp
+    decoder/test_mono_fold.cpp
     decoder/test_output_stage.cpp
     meta/test_loudness.cpp
     core/test_mantissas.cpp

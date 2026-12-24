@@ -351,6 +351,14 @@ meta::MixLevel read_surround_mix_level(BitReader& r) {
     return meta::valid_surround_mix_level(level) ? level : meta::MixLevel::kMinus1_5dB;
 }
 
+// The spans of a *_into or by-block caller that the output stage works in: the `coded` channels
+// just written, and after them the right channel that a stereo fold of a 1/0 programme fills.
+std::span<const std::span<float>> output_spans(std::span<const std::span<float>> external,
+                                               std::size_t coded, std::size_t outputs) {
+    const bool room = external.size() > coded && external[coded].size() >= external[0].size();
+    return external.first(outputs > coded && room ? coded + 1 : coded);
+}
+
 }  // namespace
 
 FrameDecoder::FrameDecoder() : impl_(std::make_unique<Impl>()) {}
@@ -645,8 +653,10 @@ std::optional<DecodedFrame> FrameDecoder::conceal(DecodeError error,
     if (external.empty()) {
         impl_->output_.apply(out.channels, out.acmod, out.lfe, levels, out.dialnorm, out.dialnorm2);
     } else {
-        impl_->output_.apply(external.first(static_cast<std::size_t>(nchans)), out.acmod, out.lfe,
-                      levels, out.dialnorm, out.dialnorm2);
+        const auto outputs =
+            output_channel_count(impl_->config_.output, out.acmod, out.lfe, levels.karaoke);
+        impl_->output_.apply(output_spans(external, static_cast<std::size_t>(nchans), outputs),
+                             out.acmod, out.lfe, levels, out.dialnorm, out.dialnorm2);
     }
     return out;
 }
@@ -1886,8 +1896,10 @@ std::expected<DecodedFrame, DecodeError> FrameDecoder::decode_frame_core(
         if (external.empty()) {
             impl_->output_.apply(out.channels, acmod, lfe, levels, dialnorm, dialnorm2);
         } else {
-            impl_->output_.apply(external.first(static_cast<std::size_t>(nchans)), acmod, lfe, levels,
-                          dialnorm, dialnorm2);
+            const auto outputs =
+                output_channel_count(impl_->config_.output, acmod, lfe, levels.karaoke);
+            impl_->output_.apply(output_spans(external, static_cast<std::size_t>(nchans), outputs),
+                                 acmod, lfe, levels, dialnorm, dialnorm2);
         }
     }
     return out;

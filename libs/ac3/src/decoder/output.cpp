@@ -930,7 +930,12 @@ void OutputStage::reset() {
 void OutputStage::apply(std::vector<std::vector<float>>& channels, Acmod acmod, bool lfe,
                         const MixLevels& levels, int dialnorm, std::optional<int> dialnorm2) {
     // The span form below is the whole implementation; this one only lends it
-    // views of the vectors and then trims them to what the fold left behind.
+    // views of the vectors and then trims them to what the fold left behind -
+    // or first adds the right channel that a stereo fold of 1/0 has to fill.
+    const std::size_t outputs = output_channel_count(config_, acmod, lfe, levels.karaoke);
+    if (!channels.empty() && channels.size() < outputs) {
+        channels.resize(outputs, std::vector<float>(channels.front().size()));
+    }
     views_.clear();
     views_.reserve(channels.size());
     for (auto& channel : channels) {
@@ -938,7 +943,7 @@ void OutputStage::apply(std::vector<std::vector<float>>& channels, Acmod acmod, 
     }
     apply(views_, acmod, lfe, levels, dialnorm, dialnorm2);
     if (!channels.empty()) {
-        channels.resize(output_channel_count(config_, acmod, lfe, levels.karaoke));
+        channels.resize(outputs);
     }
 }
 
@@ -980,7 +985,12 @@ void OutputStage::apply(std::span<const std::span<float>> channels, Acmod acmod,
         ICLFORGE_ZONE_SCOPED_N("output_dialnorm");
         const auto gain = static_cast<Scalar>(dialnorm_gain);
         const auto gain2 = static_cast<Scalar>(dialnorm2_gain);
-        for (std::size_t ch = 0; ch < channels.size(); ++ch) {
+        // A fold's inputs alone: past them is the right channel of a 1/0
+        // programme, which nothing has written yet.
+        const std::size_t coded =
+            static_cast<std::size_t>(fullbw_channel_count(acmod)) + (lfe ? 1U : 0U);
+        const std::size_t scaled = downmixing ? std::min(coded, channels.size()) : channels.size();
+        for (std::size_t ch = 0; ch < scaled; ++ch) {
             const auto& channel = channels[ch];
             scale(channel.data(), (dual_mono_ch2 && ch == 1) ? gain2 : gain, channel.size());
         }
@@ -1163,7 +1173,7 @@ void OutputStage::apply(std::span<const std::span<float>> channels,
         surround_sum_.resize(kFoldBlock);
     }
     // A stereo fold of a one-channel layout still forms its right channel,
-    // which RF mode's scan counts, but has nowhere to put it.
+    // which RF mode's scan counts, for a caller that gave nowhere to put it.
     const bool right_out = plan.stereo && channels.size() > 1;
     if (plan.stereo && !right_out) {
         out_right_.resize(kFoldBlock);

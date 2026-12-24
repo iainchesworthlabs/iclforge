@@ -928,6 +928,9 @@ struct Eac3Decoder::Impl {
     // apply_output's and flush()'s own views onto whichever channels are
     // being folded. A member so a steady-state decode allocates nothing.
     std::vector<std::span<float>> au_views_;
+    // The right channel of a stereo fold of a 1/0 programme, for the block form, whose other
+    // channels are views onto a substream's own. Empty until such a programme arrives.
+    std::vector<float> fold_right_;
     // §E3.8.5, for the access unit decode_access_unit_core is decoding: the
     // compr word of that unit's last dependent substream, which every Annex E
     // substream of the unit applies in place of its own. Disengaged outside
@@ -1545,6 +1548,14 @@ void ecpl_reconstruct_block(const Tail& tail, const std::array<Scalar, 256>& pre
                                             tail.cplendmant, coeffs[uch]);
         }
     }
+}
+
+// Whether the output stage makes two channels of one: a stereo fold of a programme that renders a
+// single channel, which leaves the second with nowhere to go unless the caller of the stage adds
+// it.
+bool stereo_fold_of_one(const OutputConfig& config, Acmod acmod, std::size_t rendered) {
+    return rendered == 1 && acmod != Acmod::kDualMono && config.target != DownmixTarget::kAsCoded &&
+           config.target != DownmixTarget::kMono;
 }
 
 }  // namespace
@@ -4496,6 +4507,9 @@ std::vector<DecodedSubstream> Eac3Decoder::flush() {
         return substream.strmtyp == StreamType::kDependent;
     });
     for (auto& substream : ready) {
+        if (stereo_fold_of_one(impl_->config_.output, substream.acmod, substream.channels.size())) {
+            substream.channels.emplace_back(substream.channels.front().size());
+        }
         // A local rather than impl_->au_views_: OutputStage keeps working storage
         // of its own and this is one call per stream, not a hot path.
         std::vector<std::span<float>> views;
@@ -4565,16 +4579,24 @@ void Eac3Decoder::apply_output(DecodedAccessUnit& out, std::span<const std::span
     if (impl_->config_.skip_reconstruction) {
         return;
     }
-    const auto slots =
-        out.channels.empty() ? static_cast<std::size_t>(out.layout.count) : out.channels.size();
     impl_->au_views_.clear();
     if (external.empty()) {
+        if (stereo_fold_of_one(impl_->config_.output, out.acmod, out.channels.size())) {
+            out.channels.emplace_back(out.channels.front().size());
+        }
         for (auto& channel : out.channels) {
             impl_->au_views_.emplace_back(channel);
         }
     } else {
-        for (std::size_t i = 0; i < slots && i < external.size(); ++i) {
+        // Dual mono has two channels and no layout to count them by.
+        const std::size_t rendered =
+            out.acmod == Acmod::kDualMono ? 2U : static_cast<std::size_t>(out.layout.count);
+        for (std::size_t i = 0; i < rendered && i < external.size(); ++i) {
             impl_->au_views_.emplace_back(external[i]);
+        }
+        if (stereo_fold_of_one(impl_->config_.output, out.acmod, rendered) && external.size() > 1 &&
+            external[1].size() >= external[0].size()) {
+            impl_->au_views_.emplace_back(external[1]);
         }
     }
     // `lfe` here is about the RENDERED layout, not the bed's own lfeon: a
@@ -5145,6 +5167,7 @@ std::expected<std::optional<DecodedAccessUnit>, DecodeError> Eac3Decoder::decode
 
     if (sink != nullptr) {
         std::array<std::span<float>, kMaxSlots> views{};
+        auto rendered = static_cast<std::size_t>(out.layout.count);
         for (auto& sub : substreams) {
             const auto locations = eac3::chanmap::expand(sub.location_map());
             if (static_cast<std::size_t>(locations.count) != sub.channels.size()) {
@@ -5158,9 +5181,13 @@ std::expected<std::optional<DecodedAccessUnit>, DecodeError> Eac3Decoder::decode
                 views[static_cast<std::size_t>(slot)] = sub.channels[static_cast<std::size_t>(i)];
             }
         }
+        if (stereo_fold_of_one(impl_->config_.output, lead.acmod, rendered)) {
+            impl_->fold_right_.resize(views[0].size());
+            views[1] = impl_->fold_right_;
+            rendered = 2;
+        }
         ICLFORGE_ZONE_END(assemble_zone);
-        emit_blocks(std::span<std::span<float>>(views).first(
-            static_cast<std::size_t>(out.layout.count)));
+        emit_blocks(std::span<std::span<float>>(views).first(rendered));
         return UnitResult(std::in_place, std::in_place, std::move(out));
     }
     const std::size_t samples = lead.channels.empty() ? 0 : lead.channels.front().size();
