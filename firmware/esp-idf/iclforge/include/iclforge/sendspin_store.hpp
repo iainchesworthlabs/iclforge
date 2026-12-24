@@ -62,7 +62,8 @@ class SendspinStore final : public iclforge::sendspin::handshake::ClientKeyring 
 
     [[nodiscard]] std::optional<iclforge::sendspin::handshake::PskCandidate> find(
         const iclforge::sendspin::crypto::Digest32& id,
-        std::optional<iclforge::sendspin::handshake::PskCategory> category) const override;
+        iclforge::sendspin::handshake::PskCategory category) const override;
+    [[nodiscard]] bool holds_record() const override;
 
     // Stores the record for `server_key` as the most recently used, replacing
     // any earlier one. At the capacity the least recently used record goes,

@@ -1,65 +1,42 @@
 # Tool comparison trend
 
-This page compares AC-3 and E-AC-3 encoders. AC-4 is not compared here. Its encoder is raced
-against Dolby's DEE encoder by `tools/checks/score_ac4_encode.py --gold`, which runs locally
-because DEE is licensed and never runs in CI; see [Validation](verification.md#ac-4). Its own
-scores, run by run, are [AC-4 encode quality](quality-trend.md#ac-4-encode-quality).
+This page compares the AC-3 and E-AC-3 encoders of ICL Forge, FFmpeg and Dolby DEE, for each nightly run on `main`. It also shows each E-AC-3 tool set, so you can see if one tool becomes better or worse. For each release, see [Landscape](landscape.md).
 
-The commit-level half of the external-encoder landscape comparison — see
-[Landscape](landscape.md) for the release-facing headline number. Each nightly run on
-`main` encodes the same eight fixed legs
-[`tools/generators/gen_external_baseline.py`](https://github.com/iainchesworthlabs/iclforge/blob/main/tools/generators/gen_external_baseline.py)
-measures FFmpeg's and Dolby DEE's encoders against, scores this build's own
-output through `forge`'s own decoder (no FFmpeg, no DEE, at CI time — see
-`tools/ci/quality_race.py`'s `trend` mode), and appends the numbers here. The
-job that computes them, FFmpeg Validate, runs nightly, so the series has a point a
-night, not one per merge. It
-exists to answer a narrower question than the landscape page: not "are we
-competitive with the outside world" but "did this specific Annex E tool get
-better or worse as the code changed" — one row per (leg, tool-set), not just
-the single black-box number a real user actually gets.
+AC-4 is not on this page. `tools/checks/score_ac4_encode.py --gold` compares its encoder with DEE, but only on a local computer, because DEE has a licence. See [Validation](verification.md#ac-4). [AC-4 encode quality](quality-trend.md#ac-4-encode-quality) has the scores from CI.
 
-The `landscape` row is E-AC-3's `auto` tools — the set this encoder picks
-from the per-channel rate *and the frame's own content* (see
-[Encoding E-AC-3](library/encoding-eac3.md#how-auto-chooses)), and so the
-configuration comparable to FFmpeg's/DEE's own automatic best-effort choices (AC-3 has no such toggle; coupling,
-rematrixing and delta bit allocation are unconditionally automatic there).
-It is the same encode as the `auto` variant row, which is why those two
-lines coincide exactly; the remaining rows are the forced sets `auto` is
-choosing between, which is what makes the cost of each one legible here.
-It carries `vs_ffmpeg`/`vs_dee` columns —
-the delta against the committed baseline's numbers for the *same* leg — that
-the other rows don't, since only `landscape` has a matching external number
-to compare against. A leg whose DEE score is marked unverified in
-[`testdata/external-baseline/manifest.json`](https://github.com/iainchesworthlabs/iclforge/blob/main/testdata/external-baseline/manifest.json)
-(see that file's own header) shows no `vs_dee` value rather than one
-computed against a number that was never real. At baseline version 2 that is the two
-64 kbit/s stereo legs, where DEE's stereo range starts at 96 kbit/s, and rows recorded
-against an earlier baseline keep the gap they were recorded with.
+Each run does these steps:
 
-Same two-tier regression check as [Quality trend](quality-trend.md): a soft
-one (0.5 dB below the trailing 10-run mean for the same leg/variant/branch)
-that only annotates a row, and a hard one (10 dB below) that fails the CI run
-that produced it — after the numbers are still recorded here. See
-`REGRESSION_DROP_DB`/`HARD_REGRESSION_DROP_DB` in
-`tools/ci/append_external_comparison_history.py`.
+1. Encode the eight legs that [`tools/generators/gen_external_baseline.py`](https://github.com/iainchesworthlabs/iclforge/blob/main/tools/generators/gen_external_baseline.py) also uses for FFmpeg and DEE.
+2. Decode them with the `forge` decoder, and calculate the scores (`trend` mode of `tools/ci/quality_race.py`).
+3. Add the numbers to the history.
 
-**MOS** is a perceptual-quality prediction alongside the waveform-level SNR —
-[ViSQOL](https://github.com/google/visqol)'s MOS-LQO (Mean Opinion Score -
-Listening Quality Objective) in audio mode, 1 (bad) to a ceiling around 4.75,
-via the `visqol-python` package (see `perceptual_score()` in
-`tools/ci/quality_race.py` for why ViSQOL over PEAQ and why that package
-specifically). It has a **soft** regression tier of its own — 0.15 below the
-trailing 10-run mean warns, and nothing about MOS ever fails a run. That
-asymmetry is deliberate: ViSQOL predicts a listening-test result rather than
-measuring the signal, it is scored on a bounded window where SNR spans the
-whole fixture, and it is bounded above at ~4.75 so it has nothing like SNR's
-dynamic range. `MOS_REGRESSION_DROP` carries the reasoning and the measured
-number behind 0.15.
+CI does not run the encoders of FFmpeg or DEE.
 
-Rows older than 2026-08-23 show `-` for MOS, on every leg and every variant.
-That is not a zero score: CI did not install `visqol-python` until then, so
-the column was never populated. Rows from that point on carry real numbers.
+**The rows.** Each row is one leg with one tool set:
+
+| Row | Tools |
+|---|---|
+| `landscape` | For E-AC-3, the `auto` set, which the encoder selects from the bit rate and the audio ([how `auto` selects](library/encoding-eac3.md#how-auto-chooses)). For AC-3, all the tools are automatic. |
+| `auto` | The same encode as `landscape`, so the two lines are equal |
+| The others | A fixed tool set. They show the sets that `auto` selects from. |
+
+**vs FFmpeg and vs DEE.** Only the `landscape` rows have these columns, because FFmpeg and DEE also select their tools. The values are the difference from the [external baseline](https://github.com/iainchesworthlabs/iclforge/blob/main/testdata/external-baseline/manifest.json) for the same leg.
+
+An empty `vs DEE` cell does not mean that the difference is zero. It means that the baseline has no DEE score for the leg. In baseline version 2 that is the two 64 kbit/s stereo legs, because the stereo range of DEE starts at 96 kbit/s.
+
+**Regression checks.** The checks compare each value with the mean of the last 10 runs of the same leg, tool set and branch:
+
+| Measure | Decrease | Result |
+|---|---|---|
+| SNR | 0.5 dB | A mark in the table |
+| SNR | 10 dB | The CI run fails, after it records the numbers |
+| MOS | 0.15 | A warning. MOS never makes a run fail. |
+
+The limits are in `tools/ci/append_external_comparison_history.py`.
+
+**MOS** is the MOS-LQO of [ViSQOL](https://github.com/google/visqol): a prediction of the listening quality, from 1 (bad) to about 4.75. ViSQOL predicts the answer of listeners, and scores only a part of each source. Thus its check is less strict than the SNR check. `perceptual_score()` in `tools/ci/quality_race.py` tells you why the project uses ViSQOL and not PEAQ.
+
+Rows before 2026-08-23 show `-` for MOS, because CI did not measure it then.
 
 <div id="tool-trend-app">
   <p class="tool-trend-status">Loading trend data…</p>
@@ -555,51 +532,19 @@ the column was never populated. Rows from that point on carry real numbers.
 
 ## Reading it
 
-Each row is one (commit, leg, tool-set) result. The **Chart** control picks
-what the lines represent, always within the single leg selected above. "By
-branch" (the default) plots a single focus variant (`landscape` by default —
-"Chart line" selector) as one point per commit per branch, against a shared
-calendar x-axis — this view answers "did *this* variant regress." "By
-variant" answers a different question instead: it un-folds a single branch
-(picked with the **Branch** control that replaces the branch checkboxes in
-this view) into one line per tool-set variant, so a variant drifting
-relative to its siblings — e.g. `cpl` alone trending down while `all` holds
-steady — is visible as its own line rather than something you'd only catch
-by toggling the focus variant one at a time. AC-3's only variant is
-`landscape`, so switching to "By variant" on an AC-3 leg draws a single line
-— the other ten simply have no points there. The table below can still show
-several variants' rows at once via the checkboxes regardless of which chart
-mode is active, so you can compare e.g. `none` against `all` without
-switching the chart back and forth.
+Each row is the result of one tool set in one leg, for one commit. The **Chart** control has two modes:
 
-`develop` and `main` behave exactly as on
-[Quality trend](quality-trend.md#reading-it): `main`'s full history is the
-default view, `develop`'s frozen pre-2026-08-25 history is available as an
-explicitly-labelled historical track (dashed, muted) via the same "Show
-historical" control, and a 🏷 badge marks a row whose commit was tagged as a
-release.
+| Mode | Lines | Use |
+|---|---|---|
+| **By branch** (default) | One tool set, which you select with **Chart line** | To see if that tool set becomes worse |
+| **By variant** | One line for each tool set | To see if one tool set changes and the others do not |
 
-**vs FFmpeg** / **vs DEE** are only populated on `landscape` rows — the
-delta between this build's own `auto`-tools E-AC-3 encode (or AC-3's
-automatic-everything encode) and the corresponding tool's number in the
-checked-in [external baseline](https://github.com/iainchesworthlabs/iclforge/blob/main/testdata/external-baseline/manifest.json)
-for that same leg, at the `baseline_version` recorded alongside it. A blank
-`vs DEE` cell on a `landscape` row means that leg's DEE score is marked
-unverified in the baseline manifest, not that the delta was zero — at
-baseline version 2 that is the two 64 kbit/s stereo legs, where DEE simply
-cannot encode: its stereo Dolby Digital Plus rate range starts at 96.
+AC-3 has only the `landscape` tool set, so **By variant** shows one line. The boxes above the table select the rows of the table in the two modes.
+
+`main` is the default view. The **Show historical** control adds the old `develop` branch as a dashed line, as on [Quality trend](quality-trend.md#reading-it). A 🏷 badge shows a commit that has a release tag.
 
 ## Where the data lives
 
-Same mechanism as [Quality trend](quality-trend.md#where-the-data-lives): a
-dedicated `quality-history` branch, `external-comparison-<branch>.jsonl`
-this time, written by a job in `_ci-core.yml`
-(`persist-external-comparison-trend`, called from `ci.yml`) downstream of
-`ffmpeg-validate`'s compute-only `trend` step, on `main` only. FFmpeg Validate
-runs in the nightly run and not after a merge, so the job publishes once a night.
+The data is in `external-comparison-main.jsonl` on the `quality-history` branch, the same as [Quality trend](quality-trend.md#where-the-data-lives). The job `persist-external-comparison-trend` in `_ci-core.yml` writes it after the `trend` step of FFmpeg Validate. That job runs each night on `main`, and not after a merge.
 
-`external-comparison-develop.jsonl` stopped gaining rows on 2026-08-24, the
-same migration to trunk-based development that froze
-[Quality trend](quality-trend.md#where-the-data-lives)'s `develop.jsonl` —
-see that page for the detail. It is kept as-is and is what the "Show
-historical" control above reads.
+`external-comparison-develop.jsonl` has the history of the old `develop` branch, up to 2026-08-24.

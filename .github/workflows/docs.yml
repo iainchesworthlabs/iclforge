@@ -178,7 +178,7 @@ jobs:
             sleep 30
           done
 
-      - uses: iainchesworthlabs/icl-common-infra/actions/setup-emscripten@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
+      - uses: iainchesworthlabs/icl-common-infra/actions/setup-emscripten@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
 
       # iclforge-wasm-decoder (WASM streaming decoder package, bindings/js/) has to be built before the
       # Emscripten rebuild below, which copies bindings/js/dist/ alongside the

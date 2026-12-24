@@ -1,4 +1,4 @@
-"""Slice 0: an aiosendspin 10.2.1 server plays an E-AC-3 stream, undecoded, to hearth-testsink.
+"""Slice 0: an aiosendspin 14.0.0 server plays an E-AC-3 stream, undecoded, to hearth-testsink.
 
 The gate of Phase 0, on loopback with no board, Home Assistant or Music
 Assistant: this server registers the `_iclforge_player@v1` role of tools/sendspin/ma_role, dials
@@ -15,7 +15,7 @@ hearth-testsink, pairs by the sink's SP:0 token, and
 Usage: python tools/sendspin/ma_role_harness.py --testsink PATH [--stream FILE] [--bursts N]
                                                 [--out DIR] [--verbose]
 
-Needs Python 3.12 or later, aiosendspin 10.2.1 and numpy (tools/sendspin/requirements.txt).
+Needs Python 3.12 or later, aiosendspin 14.0.0 and numpy (tools/sendspin/requirements.txt).
 """
 
 from __future__ import annotations

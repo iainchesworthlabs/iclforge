@@ -1,125 +1,89 @@
 # Using the libraries
 
-`iclforge::ac3` is the C++23 codec library used by Forge, Crucible, and Hearth. It encodes and
-decodes AC-3 and E-AC-3, including E-AC-3 streams with Dolby Atmos objects represented through
-Joint Object Coding (JOC). It also provides loudness metering, level analysis, and quality
-measurement. It links five libraries that know no codec: `iclforge::base`, `iclforge::dsp`,
-`iclforge::objects`, `iclforge::render` and `iclforge::containers::iec61937`. AC-4 has libraries of its own
-beside it, which share no code with it ([AC-4](ac4.md)). So does TrueHD and MLP ([TrueHD and MLP](truehd.md)), which links `iclforge::base` only.
+`iclforge::ac3` is the C++23 codec library that Forge, Crucible and Hearth use. It encodes and decodes AC-3 and E-AC-3. This includes E-AC-3 streams with Dolby Atmos objects in Joint Object Coding (JOC). It also measures loudness, levels and quality.
 
-Other targets provide container writing, IAB and ADM/BW64 reading, IAMF reading and writing, object signing,
-platform audio, and AC-4 decoding and encoding. Build and linkage requirements differ by target.
-[Capabilities](capabilities.md) lists supported formats and limits;
-[Development status](development-status.md) is the compact done / partial / not-started companion.
-[Validation](../verification.md) describes how output is checked.
+It links four libraries that contain no codec: `iclforge::base`, `iclforge::dsp`, `iclforge::objects` and `iclforge::render`. AC-4 has its own library ([AC-4](ac4.md)), and so do TrueHD and MLP ([TrueHD and MLP](truehd.md)). These two link `iclforge::base` only, and share no codec code with `iclforge::ac3`.
 
-Use this page to link the C++ library. Other interfaces are documented under the
-[C API](c-api.md), [Python](python-api.md), [Rust](rust-api.md), and
-[WebAssembly](../platforms/wasm.md) pages. Packages are listed under
-[Releasing](../releasing.md#what-gets-published).
+Other targets read and write containers, IAB, ADM/BW64 and IAMF, sign objects, and give access to the audio devices. Each target has its own rules for the build and the link.
 
-Every library has its own header directory, `src/<name>/include/iclforge/<name>/`, spelled
-`iclforge/<name>/...` in an `#include`; the [header map](header-map.md) lists what is where. The
-main codec headers are under `libs/ac3/include/iclforge/ac3/`, and the AC-4 headers under
-`libs/ac4/include/iclforge/ac4/`, by area as AC-3's are: `core/` (the table of contents), `io/`
-(the elementary stream and the carriage), `decoder/` and `encoder/`. The TrueHD headers are under
-`libs/truehd/include/iclforge/truehd/`, split the same way (`core/`, `io/`, `decoder/`, `encoder/`).
+- [Capabilities](capabilities.md) gives the formats and their limits.
+- [Development status](development-status.md) shows what is done, partial or not started.
+- [Validation](../verification.md) tells you how we examine the output.
 
-| CMake target | Purpose |
+This page is for a program that links the C++ library. For other languages, refer to the [C API](c-api.md), [Python](python-api.md), [Rust](rust-api.md) and [WebAssembly](../platforms/wasm.md). [Releasing](../releasing.md#what-gets-published) has the packages.
+
+## Targets and headers
+
+Each library has its headers in `libs/<name>/include/iclforge/<name>/`, and an `#include` uses `iclforge/<name>/...`. The [header map](header-map.md) shows which header has which function. The headers of the three codecs are in the subdirectories `core/`, `io/`, `decoder/` and `encoder/`. AC-3 has some more.
+
+| CMake target | Function |
 |---|---|
-| `iclforge::ac3` | AC-3 and E-AC-3 encoding and decoding, and EMDF object signing (see [Object signing](signing.md)); links the four libraries below it |
-| `iclforge::base`, `iclforge::dsp` | Bit I/O, the speaker vocabulary, the CPU probe, and the signing key with SHA-256 and HMAC-SHA-256; the FFT, the QMF bank and the sample-rate converter |
-| `iclforge::objects`, `iclforge::render` | The object-audio model and the Object Audio Metadata payload; layouts, routing and the renderer |
-| `iclforge::containers` | The codec-blind carriage, in parts: IEC 61937 burst packing and detection for AC-3, E-AC-3 and AC-4, and TrueHD's MAT (`iclforge::containers::iec61937`, always built); the Matroska, MP4 and MPEG-TS writers and readers (`::matroska`, `::mp4`, `::mpegts`), which carry TrueHD too; IAMF reading and writing, as OBUs, ISO-BMFF and fragments (`::iamf`, see [IAMF](iamf.md)) |
-| `iclforge::iab` | SMPTE ST 2098-2 IAB reading; see [IAB](iab.md) |
-| `iclforge::adm` | ADM/BW64 reading and writing, and the mapping between ADM objects and the Atmos encoder or decoder; opt-in with `ICLFORGE_BUILD_ADM=ON` |
-| `iclforge::ac4` | AC-4 decoding and encoding, the sync frames, table of contents and presentations both work through, and the AC-4 content signature; see [AC-4](ac4.md) and [Signing](signing.md#ac-4-content-signing) |
-| `iclforge::truehd` | TrueHD and MLP: the bitstream layer, a lossless decoder and a TrueHD encoder; links `iclforge::base` only; see [TrueHD and MLP](truehd.md) |
+| `iclforge::ac3` | Encodes and decodes AC-3 and E-AC-3, and signs the EMDF objects ([Object signing](signing.md)) |
+| `iclforge::base` | Bit reader and writer, WAV files, the names of the speakers, the CPU probe, the signing key, and SHA-256 and HMAC-SHA-256 |
+| `iclforge::dsp` | The FFT, the QMF bank and the sample-rate converter |
+| `iclforge::objects` | The model of the audio objects, and the Object Audio Metadata payload |
+| `iclforge::render` | Layouts, routing and the renderer |
+| `iclforge::containers` | The containers, in the five parts below. This library does not know the codecs. |
+| `iclforge::iab` | Reads and writes SMPTE ST 2098-2 IAB ([IAB](iab.md)) |
+| `iclforge::adm` | Reads and writes ADM/BW64, and maps ADM objects to and from Atmos. It is off by default (`ICLFORGE_BUILD_ADM=ON`). |
+| `iclforge::ac4` | Decodes and encodes AC-4, reads its sync frames, table of contents and presentations, and signs its content ([AC-4](ac4.md), [Signing](signing.md#ac-4-content-signing)) |
+| `iclforge::truehd` | Reads and decodes TrueHD and MLP, and encodes TrueHD ([TrueHD and MLP](truehd.md)) |
 
-`iclforge::adm` needs the root dependency manifest's `adm` feature
-(`-DVCPKG_MANIFEST_FEATURES=adm`) when building this repository with vcpkg, and is installed as a
-shared library. The packaged `iclforge` port has no `adm` feature and does not package it. The
-[ADM](adm.md) and [ADM bridge](adm-bridge.md) pages explain the dependency and linkage details.
+These are the parts of `iclforge::containers`:
 
-The AC-4 library is installed and exported as `iclforge::ac4_static` and `iclforge::ac4_shared`;
-the tables and transforms its decoder and encoder share are inside it, with no headers of their own
-([AC-4](ac4.md#linking) has the detail).
+| Part | Function |
+|---|---|
+| `iclforge::containers::iec61937` | IEC 61937 bursts for AC-3, E-AC-3 and AC-4, and the MAT bursts of TrueHD. Each build has this part. |
+| `iclforge::containers::matroska`, `::mp4`, `::mpegts` | Writers and readers for these containers, also for TrueHD |
+| `iclforge::containers::iamf` | Reads and writes IAMF as OBUs, ISO-BMFF and fragments ([IAMF](iamf.md)) |
 
-`iclforge::base_headers` (header-only) is built in-tree and not installed; `iclforge::audio` and
-`iclforge::sendspin` are not installed either (see the end of this page).
+**ADM.** With vcpkg, a build of this repository needs the `adm` feature for `iclforge::adm` (`-DVCPKG_MANIFEST_FEATURES=adm`). The `iclforge` port in vcpkg does not contain it. Refer to [ADM](adm.md) and [ADM bridge](adm-bridge.md).
 
-**In-tree** (this repo `add_subdirectory`'d into a larger build, or as a git submodule):
+**AC-4.** The package has it as `iclforge::ac4_static` and `iclforge::ac4_shared`. The tables and transforms that its decoder and encoder share are in the library, and have no public headers ([AC-4](ac4.md#linking)).
+
+**Not in the package:** `iclforge::base_headers` (headers only), `iclforge::audio` and `iclforge::sendspin`. [Audio devices](#audio-devices) has more about this.
+
+## Link from the source tree
+
+Use this if the repository is a git submodule, or if your build has it with `add_subdirectory`:
 
 ```cmake
 target_link_libraries(your_target PRIVATE iclforge::ac3)
 ```
 
-`iclforge::ac3` resolves to whichever of the static or shared build the enclosing project's
-`BUILD_SHARED_LIBS` asks for.
+`BUILD_SHARED_LIBS` in your project selects the static or the shared library.
 
-**Installed package**, from an `iclforge-dev-*` package (see
-[docs/releasing.md](../releasing.md#what-gets-published)) or a local `cmake --install`:
+## Link from an installed package
+
+Use an `iclforge-dev-*` package ([Releasing](../releasing.md#what-gets-published)), or the result of `cmake --install`:
 
 ```cmake
 find_package(iclforge REQUIRED)
 target_link_libraries(your_target PRIVATE iclforge::ac3_static)   # or iclforge::ac3_shared
 ```
 
-An installed package has no ambient `BUILD_SHARED_LIBS` default to resolve against, so it
-exports both variants explicitly rather than a bare `iclforge::ac3` — pick the one you want.
-The package has nothing for a consumer to find: no `find_dependency()` calls, no system or
-third-party library to resolve, static or shared. The codec is not dependency-free, though —
-`iclforge::ac3` and `iclforge::containers::mp4` use {fmt} for formatting (`cmake/Fmt.cmake`, and this repo's own
-`vcpkg.json`; it stands in for `<format>`, which NDK r26's libc++ did not implement). Both
-compile a private copy of it into their own object files (`FMT_HEADER_ONLY`, in its own inline
-namespace `fmt::ac3_private`, through the `iclforge::fmt_private` target wrapped in
-`$<BUILD_INTERFACE:...>`) and link no {fmt} library, so the export graph names none and the
-archive and the shared library each hold all of {fmt} that they call. That is what leaves the
-installed package with nothing to declare. A consumer needs no {fmt} of its own, and one that has
-its own, of any version, never binds to the private copy. It matters most for the static variants.
-A shared library takes a linked {fmt} in at its own link step, but an archive is not linked at
-all: one that had linked {fmt} would leave every consumer an unresolved `fmt::v12::vprint`, which
-only the same major version of {fmt} can supply.
+An installed package cannot know your `BUILD_SHARED_LIBS`. Thus it exports the two variants, and you select one.
 
-`iclforge::objects` takes in a second header-only library the same way: nlohmann/json
-(`cmake/NlohmannJson.cmake`), which tokenises an object scene file. It is linked through
-`$<BUILD_INTERFACE:iclforge::json>`, used in one source file and named by no header, so it too
-leaves the export graph with nothing to declare, and a consumer needs none of its own. Its type
-carries nlohmann's own ABI tag (`json_abi_v3_12_0_dp`), so a program that has the library of its
-own, of any version, cannot meet this copy.
+**Dependencies.** The package has no `find_dependency()` calls, and you do not have to find a system library or a different library. These three libraries are in the object files:
 
-`iclforge::base` takes in a third the same way: fast_float (`cmake/FastFloat.cmake`), which
-`iclforge::base::parse_double` reads decimal text with. It is linked through
-`$<BUILD_INTERFACE:iclforge::fast_float>`, used in one source file and named by no header; its
-functions are inline templates compiled into that object, so an archive has no undefined symbol for
-it and a consumer needs nothing of its own.
+| Library | Used by | Version conflicts |
+|---|---|---|
+| {fmt} (`cmake/Fmt.cmake`) | `iclforge::ac3`, `iclforge::containers` | It is a private copy, in the inline namespace `fmt::ac3_private`. |
+| nlohmann/json (`cmake/NlohmannJson.cmake`) | `iclforge::objects`, for object scene files | It is in one source file, and has its own ABI tag (`json_abi_v3_12_0_dp`). |
+| fast_float (`cmake/FastFloat.cmake`) | `iclforge::base`, in `parse_double` | It is in one source file, as inline templates. |
 
-What a static variant does leave to the consumer's link is the C++ runtime. A CMake project links
-an installed static `iclforge::` target with the C++ driver when it enables the CXX language, so a C
-program using `iclforge::c_static` needs `project(your_project LANGUAGES C CXX)`; that driver
-supplies libm as well. With only C enabled the link goes through the C driver and stops at C++
-runtime symbols such as `operator new`, although the exported target records that it holds C++
-objects (`IMPORTED_LINK_INTERFACE_LANGUAGES`). A build outside CMake gets them from the `.pc`
-files (see pkg-config below), or adds them to the link line itself (`-lstdc++ -lm` with libstdc++,
-`-lc++ -lm` with libc++).
+Your program can use its own copy of these libraries, in any version. We do not link {fmt} as a library, because a static archive cannot contain a linked library. Each program that used the archive would then need the same major version of {fmt}.
 
-`iclforge::adm` is the exception: it PRIVATE-embeds the third-party
-libbw64/libadm (Apache-2.0, FetchContent'd — see [ADM / BW64 reading](adm.md)), neither of which
-this project installs or exports in its own right, so the installed package only ever exports
-its **shared** variant (`iclforge::adm_shared`, plus the bare
-`iclforge::adm` alias — there is no `_static` counterpart here, unlike every
-other module on this page) regardless of `ICLFORGE_INSTALL_BOTH_LINKAGES`. A self-contained
-`.so` absorbs libbw64/libadm at its own build step; a static archive would leave a downstream
-consumer with unresolved symbols into a library this package doesn't ship. `iclforge::adm`
-still needs Boost at build time (see the note above) — that requirement doesn't go away just
-because the *installed* artifact is self-contained.
+**The C++ runtime.** A static library needs the C++ runtime from your link:
 
-**vcpkg.** A port lives in this repo at
-[`packaging/vcpkg-port/iclforge/`](https://github.com/iainchesworthlabs/iclforge/tree/main/packaging/vcpkg-port/iclforge) and is pending
-submission to the curated `microsoft/vcpkg` registry (see
-[docs/releasing.md](../releasing.md#vcpkg-port)) — until that lands, point vcpkg at it directly
-with `--overlay-ports`/`VCPKG_OVERLAY_PORTS` (works from any clone of this repo, no waiting on
-the upstream PR):
+- In a CMake project, enable the CXX language: `project(your_project LANGUAGES C CXX)`. This is also necessary for a C program that uses `iclforge::c_static`. If only C is enabled, the link stops at symbols such as `operator new`.
+- In other builds, use the `.pc` files ([pkg-config](#pkg-config)), or add `-lstdc++ -lm` (libstdc++) or `-lc++ -lm` (libc++).
+
+**The exception is `iclforge::adm`.** The package has only its shared variant (`iclforge::adm_shared`, and the alias `iclforge::adm`), whatever the value of `ICLFORGE_INSTALL_BOTH_LINKAGES`. The library contains libbw64 and libadm (Apache-2.0), which the package does not install. A shared library can contain them, but a static archive would leave unresolved symbols. To build `iclforge::adm`, you need Boost. To use the installed library, you do not.
+
+## vcpkg
+
+The port is in [`packaging/vcpkg-port/iclforge/`](https://github.com/iainchesworthlabs/iclforge/tree/main/packaging/vcpkg-port/iclforge). It is not in the `microsoft/vcpkg` registry yet ([Releasing](../releasing.md#vcpkg-port)). Until then, point vcpkg to a clone of this repository, with `--overlay-ports` or `VCPKG_OVERLAY_PORTS`:
 
 ```bash
 vcpkg install iclforge --overlay-ports=/path/to/iclforge/packaging/vcpkg-port
@@ -130,235 +94,161 @@ find_package(iclforge CONFIG REQUIRED)
 target_link_libraries(your_target PRIVATE iclforge::ac3)
 ```
 
-`iclforge::ac3` (with the object signer), the libraries it links (`base`, `dsp`, `objects`,
-`render`) and `iclforge::containers` with its IEC 61937 part are what the port installs by default.
-The containers' other parts and every other library are the port's features, and none is on by
-default (a curated-registry port's `default-features` may only
-cover behaviors, not additional public APIs/targets/binaries, and each of these is exactly that):
+By default, the port installs `iclforge::ac3`, the four libraries that it links, and `iclforge::containers` with its IEC 61937 part. The other libraries are features. None is on by default, because the registry does not permit default features that add public targets.
 
 | Feature | Targets |
 |---|---|
-| `matroska` | `iclforge::containers`'s Matroska part (`iclforge::containers::matroska`) |
-| `mp4` | `iclforge::containers`'s MP4 part (`iclforge::containers::mp4`) |
-| `mpegts` | `iclforge::containers`'s MPEG-TS part (`iclforge::containers::mpegts`) |
-| `capi` | `iclforge::c`, the C API (see [C API](c-api.md)) |
-| `ac4` | `iclforge::ac4` (see [AC-4](ac4.md)) |
-| `iab` | `iclforge::iab` (see [IAB](iab.md)) |
-| `iamf` | `iclforge::containers`'s IAMF part (`iclforge::containers::iamf`, see [IAMF](iamf.md)) |
+| `matroska` | `iclforge::containers::matroska` |
+| `mp4` | `iclforge::containers::mp4` |
+| `mpegts` | `iclforge::containers::mpegts` |
+| `capi` | `iclforge::c`, the C API ([C API](c-api.md)) |
+| `ac4` | `iclforge::ac4` ([AC-4](ac4.md)) |
+| `truehd` | `iclforge::truehd` ([TrueHD and MLP](truehd.md)) |
+| `iab` | `iclforge::iab` ([IAB](iab.md)) |
+| `iamf` | `iclforge::containers::iamf` ([IAMF](iamf.md)) |
 
-Opt in with `vcpkg install iclforge[matroska,mp4,mpegts]` for the three container writers, or any
-subset, such as `iclforge[ac4]` for AC-4 alone. `iclforge::adm` has no vcpkg
-feature — out of scope for this port, even though upstream installs and exports both
-(shared-only, see the note above). Once merged into `microsoft/vcpkg`, the same two snippets work
-with a plain `vcpkg install iclforge` — no `--overlay-ports` needed.
+For example, `vcpkg install iclforge[matroska,mp4,mpegts]` adds the three container writers, and `iclforge[ac4]` adds AC-4 only. There is no feature for `iclforge::adm`.
 
-**Conan.** A recipe lives in this repo at
-[`packaging/conan/`](https://github.com/iainchesworthlabs/iclforge/tree/main/packaging/conan)
-and is pending submission to ConanCenter (see
-[docs/releasing.md](../releasing.md#conan-recipe)) — until that lands, `conan create
-packaging/conan --version <tag>` from a clone of this repo builds it straight into your local
-Conan cache, after which a consumer's `conanfile.txt`/`conanfile.py` `requires = "iclforge/<tag>"`
-resolves it the same way a published package would. Same scope as the vcpkg port above, with an
-option for each of its features: `capi`, `ac4`, `iab` and `iamf` off by default like the port's
-(`-o "iclforge/*:ac4=True"` and the like to opt in), and `matroska`/`mp4`/`mpegts` on by default,
-where the port has them off (`-o "iclforge/*:matroska=False"` etc. to drop one).
-`tools/checks/check_packaging_versions.sh` holds the two recipes to the same components and the
-same `ICLFORGE_BUILD_<NAME>` options. The same two `find_package`/`target_link_libraries`
-snippets apply: the recipe installs `iclforge`'s own CMake package config rather than generating
-a second one, so a Conan consumer's CMakeLists.txt looks identical to a vcpkg or plain-installed
-one.
+## Conan
 
-**pkg-config.** Every installed library also gets its own `.pc` file,
-`${libdir}/pkgconfig/iclforge-<name>.pc` (`iclforge-base`, `-dsp`, `-objects`, `-render`,
-`-containers`, `-ac3`, `-iab`, `-adm`, `-ac4` and `-c`), for a non-CMake consumer:
+The recipe is in [`packaging/conan/`](https://github.com/iainchesworthlabs/iclforge/tree/main/packaging/conan). It is not in ConanCenter yet ([Releasing](../releasing.md#conan-recipe)). Until then, build it from a clone of this repository:
+
+1. Run `conan create packaging/conan --version <tag>`. This puts the package in your local Conan cache.
+2. In your `conanfile.txt` or `conanfile.py`, add `requires = "iclforge/<tag>"`.
+
+The recipe has one option for each feature of the vcpkg port:
+
+- `capi`, `ac4`, `truehd`, `iab` and `iamf` are off by default. To add one, use for example `-o "iclforge/*:ac4=True"`.
+- `matroska`, `mp4` and `mpegts` are on by default, which is different from the port. To remove one, use for example `-o "iclforge/*:matroska=False"`.
+
+`tools/checks/check_packaging_versions.sh` makes sure that the two recipes have the same components and `ICLFORGE_BUILD_<NAME>` options. The recipe installs the CMake package configuration of `iclforge`. Thus your CMakeLists.txt is the same as with vcpkg or an installed package.
+
+## pkg-config
+
+For a build without CMake, each installed library has a file `${libdir}/pkgconfig/iclforge-<name>.pc`. The names are `iclforge-base`, `-dsp`, `-objects`, `-render`, `-containers`, `-ac3`, `-ac4`, `-truehd`, `-iab`, `-adm` and `-c`:
 
 ```bash
 pkg-config --cflags --libs iclforge-ac3
 ```
 
-Picks whichever linkage was actually installed (the shared name when
-`ICLFORGE_INSTALL_BOTH_LINKAGES`/`BUILD_SHARED_LIBS` selected it, else the `_static`-suffixed
-one — matching what is actually on disk), and chains `Requires:` for a library that PUBLIC-
-links another (`iclforge-ac3` requires `iclforge-base`, `-dsp`, `-objects`, `-render` and
-`-iec61937`; `iclforge-ac3` requires `iclforge-ac3`; `iclforge-adm` requires
-`iclforge-ac3` and `iclforge-adm`). The `prefix=` line resolves relative to wherever the `.pc` file itself ends up
-(`pkg-config`'s own `${pcfiledir}`), so it works the same whether that's a real system install or
-an unpacked `iclforge-dev-*` archive.
+- The file names the shared library if that is installed, and the `_static` library if it is not.
+- `Requires:` names the libraries that a library links. For `iclforge-ac3`, these are `iclforge-base`, `-dsp`, `-objects` and `-render`. For `iclforge-adm`, they are `iclforge-objects` and `iclforge-iab`.
+- The `prefix=` line is relative to the position of the `.pc` file (`${pcfiledir}`). Thus it is also correct in an unpacked `iclforge-dev-*` archive.
 
-A `.pc` that names a static archive lists what the archive needs in `Requires.private` and
-`Libs.private`, and pkg-config puts those on the link line only when asked for `--static`. That is
-the mode for an install that holds only the static libraries, the shape a vcpkg or Conan package
-has:
+**Static libraries only.** A vcpkg or Conan package has this structure. Use `--static`, which adds the contents of `Requires.private` and `Libs.private` to the link line:
 
 ```bash
 cc consumer.c $(pkg-config --static --cflags --libs iclforge-c)
 ```
 
-`iclforge-c.pc` requires `iclforge-ac3` privately, because `libiclforge_c_static.a` calls into
-`libiclforge_ac3_static.a` (and `iclforge-ac4` where the C API carries AC-4). `iclforge-ac3.pc`,
-`iclforge-containers.pc`, `iclforge-containers.pc`, `iclforge-containers.pc`, `iclforge-containers.pc`,
-`iclforge-iab.pc` and `iclforge-ac4.pc` list the C++ runtime and libm in
-`Libs.private`. A C compiler does not link them by itself, and a C++ compiler does. The names are
-the ones CMake recorded for the compiler that built the archives: `-lstdc++ -lm` with libstdc++
-and `-lc++ -lm` with libc++ on Linux. `iclforge-ac3.pc` gets them through `iclforge-ac3`. A
-`.pc` that names a shared library has neither field: the library records what it needs, and
-`libiclforge_c.so` holds its own copy of the codec, so it does not pull in `libiclforge_ac3.so`.
-An install with both linkages, such as the `iclforge-dev-*` packages, names the shared libraries,
-and `--static` does not switch to the archives, so name them yourself: `-liclforge_c_static`,
-then the `_static` archive of each library its `Requires` chain names, a library before the ones
-it uses (`iclforge_ac3_static`, `iclforge_render_static`, `iclforge_objects_static`,
-`iclforge_dsp_static`, `iclforge_base_static` and `iclforge_containers_static`; a build with
-AC-4 adds `iclforge_ac4_static`), and `-lstdc++ -lm` at the end.
+- `iclforge-c.pc` names `iclforge-ac3` in `Requires.private`, and also `iclforge-ac4` and `iclforge-truehd` if the build has them.
+- A `.pc` file that names no other package lists the C++ runtime and libm in `Libs.private`. The names are those of the compiler that built the archives. On Linux, these are `-lstdc++ -lm` with libstdc++, and `-lc++ -lm` with libc++.
 
-Live audio — capture, monitor playback, IEC 61937 passthrough — is `iclforge::audio`
-(`libs/audio/`), a separate target `forge`/`forge-gui` link alongside `iclforge::ac3` for their own
-live-audio commands. It is **not** part of the distributed package: it isn't installed, isn't
-exported, and `find_package(iclforge)` says nothing about it. A consumer wanting live capture
-on their own platform provides their own audio I/O and feeds the resulting PCM to the codec API
-below directly — `iclforge::audio` exists to serve this project's own CLI/GUI, not as something a
-third party is expected to link.
+**Shared libraries.** The `.pc` file has neither field, because the library records what it needs. `libiclforge_c.so` contains its own copy of the codec, and does not load `libiclforge_ac3.so`.
 
-Nearly every code block in this section is an excerpt from a program in
-[`examples/`](https://github.com/iainchesworthlabs/iclforge/tree/main/examples) — see
-[Example programs](examples.md) for the full list. What the build compiles and `ctest` runs is
-the programs, not the excerpts: an example cannot stop working silently, but an excerpt is
-re-synced by hand and can drift. Each page's "Full program" link is the canonical form.
+**The two linkages together.** In this case, which includes the `iclforge-dev-*` packages, the `.pc` files name the shared libraries, and `--static` does not change that. To use the archives, name them yourself, with each library before the ones that it uses:
+
+1. `-liclforge_c_static`
+2. `iclforge_ac3_static`, `iclforge_render_static`, `iclforge_objects_static`, `iclforge_dsp_static`, `iclforge_containers_static`
+3. `iclforge_ac4_static` and `iclforge_truehd_static`, if the build has them
+4. `iclforge_base_static`
+5. `-lstdc++ -lm`.
+
+## Audio devices
+
+`iclforge::audio` (`libs/audio/`) captures audio, plays it, and sends IEC 61937 to a receiver. The applications in this repository link it. It is not in the package, and `find_package(iclforge)` does not find it. If your program needs live audio, supply your own audio input and output, and give the PCM to the codec.
 
 ## In this section
 
-- [Capabilities](capabilities.md) — what ships, with spec sections and limitations.
-- [Development status](development-status.md) — at-a-glance status across every codec and bitstream feature.
-- [Application coverage](application-coverage.md) — which applications expose each broad capability.
-- [Example programs](examples.md) — every `examples/` program, what it shows, and which page discusses it.
-- [Encoding AC-3](encoding-ac3.md) — `iclforge::ac3::FrameEncoder` and `EncoderConfig`.
-- [Encoding E-AC-3](encoding-eac3.md) — `iclforge::ac3::eac3::FrameEncoder` and wide layouts via `iclforge::ac3::eac3::AccessUnitEncoder`.
-- [Decoding](decoding.md) — scanning a stream with `iclforge::ac3::io::scan` and decoding it.
-- [Spatial & Atmos objects](spatial-and-atmos.md) — the plain-AC-3 object layer and `iclforge::ac3::oba::AtmosEncoder`.
-- [A worked scene — station broadcast](station-broadcast.md) — a complete 115-second authored Atmos scene built on the object APIs.
-- [Channel plans & routing](channel-plans-and-routing.md) — custom channel selections and multi-source assignment.
-- [Metadata](metadata.md) — loudness, DRC and downmix metadata.
-- [Muxing & sinks](muxing-and-sinks.md) — `iclforge::containers::matroska::mux`, `iclforge::containers::mp4::mux`, fMP4/CMAF + HLS/DASH
-  (`iclforge::containers::mp4::fragment`, `iclforge/containers/mp4/hls.hpp`, `iclforge/containers/mp4/dash.hpp`), metering, the IEC 61937/passthrough/monitor
-  sinks, and capture.
-- [File I/O](file-io.md) — reading and writing WAV.
-- [IAB (SMPTE ST 2098-2) reading](iab.md) — `iclforge::iab`, a standalone Immersive Audio
-  Bitstream reader, elementary `.iab` files and MXF Track Files alike (on by default).
-- [ADM / BW64 reading](adm.md) — `iclforge::adm`, a standalone BW64/RF64 + Audio Definition Model
-  parser (opt-in, `-DICLFORGE_BUILD_ADM=ON`).
-- [ADM → Atmos bridging](adm-bridge.md) — `iclforge::adm`, mapping the parsed ADM graph onto
-  `iclforge::ac3::oba::AtmosEncoder` (same opt-in flag).
-- [IAMF](iamf.md) — `iclforge::containers::iamf`, a standalone reader and writer: a decoded 7.1.4 programme
-  re-wrapped as a channel-based IAMF Audio Element, object-based Audio Elements with animated
-  positions, Opus, AAC-LC and FLAC packets carried, scalable channel layers reconstructed, ISO-BMFF,
-  raw OBU streams and fragments (on by default).
-- [AC-4](ac4.md) — `iclforge::ac4`, the decoder, the encoder and the inspector both work through:
-  the decoder's controls, the choice of presentation and what the decoder reports; the
-  encoder's configuration, substreams and presentations; and linking (on by default).
-- [Measuring quality](quality.md) — `iclforge::ac3::quality`, the decoded-domain distortion measure and the
-  tonality/masking model the encoder's decision search is judged on.
-- [Object signing](signing.md) — `iclforge::ac3::signing`, the EMDF protection tag.
-- [Header map](header-map.md) — the headers a caller normally reaches for, and what lives in each.
-- [API stability](api-stability.md) — the v1.0 freeze plan: header tiers, SemVer and deprecation
-  policy, and what's decided versus still deliberately deferred.
-- [C API](c-api.md) — `iclforge::c`, a stable, minimal C-callable surface over encode/decode for
-  bindings and embedding.
-- [Rust bindings](rust-api.md) — `iclforge-sys` (raw, `bindgen`-generated) plus the safe
-  `iclforge` crate, both over the C API.
-- [Python bindings](python-api.md) — the `iclforge` PyPI package, pybind11-direct over
-  `iclforge::ac3::FrameEncoder`/`FrameDecoder`/`Eac3Decoder`/`oba::AtmosEncoder`,
-  `eac3::FrameEncoder`/`AccessUnitEncoder` and, in a build from this tree, `iclforge::ac4::Decoder` and
-  `iclforge::ac4::Encoder`.
-- [WebAssembly](../platforms/wasm.md) — the `iclforge-wasm-decoder` package, built
-  from this tree and not on the npm registry: a
-  push-frame decode API, an AudioWorklet playback pipeline, and an hls.js/MSE bridge over the
-  decoder compiled to WASM, and wrappers for the AC-4 decoder and encoder.
+Most code blocks in this section are from a program in [`examples/`](https://github.com/iainchesworthlabs/iclforge/tree/main/examples) ([Example programs](examples.md)). The build compiles these programs and `ctest` runs them. It does not examine the code blocks, and they can thus be older than the program. If the two are different, use the program at the "Full program" link.
+
+**Status and examples**
+
+- [Capabilities](capabilities.md): the functions, with the sections of the specifications and the limits.
+- [Development status](development-status.md): the status of each codec and bitstream function.
+- [Application coverage](application-coverage.md): which application has which function.
+- [Example programs](examples.md): each program in `examples/`, and the page that describes it.
+
+**AC-3 and E-AC-3**
+
+- [Encoding AC-3](encoding-ac3.md): `iclforge::ac3::FrameEncoder` and `EncoderConfig`.
+- [Encoding E-AC-3](encoding-eac3.md): `iclforge::ac3::eac3::FrameEncoder`, and `AccessUnitEncoder` for wide layouts.
+- [Decoding](decoding.md): how to scan a stream with `iclforge::ac3::io::scan` and decode it.
+- [Spatial & Atmos objects](spatial-and-atmos.md): objects in ordinary AC-3, and `iclforge::ac3::oba::AtmosEncoder`.
+- [A worked scene — station broadcast](station-broadcast.md): a full Atmos scene of 115 seconds.
+- [Channel plans & routing](channel-plans-and-routing.md): special sets of channels, and more than one source.
+- [Metadata](metadata.md): loudness, DRC and downmix metadata.
+- [Measuring quality](quality.md): `iclforge::ac3::quality`, the measurements that the encoder uses in its search.
+- [Object signing](signing.md): `iclforge::ac3::signing`, the EMDF protection tag.
+
+**Other codecs**
+
+- [AC-4](ac4.md): the decoder and the encoder of `iclforge::ac4`, and the presentations.
+- [TrueHD and MLP](truehd.md): the reader, the lossless decoder and the encoder of `iclforge::truehd`.
+
+**Files and containers**
+
+- [Muxing & sinks](muxing-and-sinks.md): Matroska, MP4, CMAF with HLS and DASH, metering, the audio outputs and capture.
+- [File I/O](file-io.md): how to read and write WAV files.
+- [IAB (SMPTE ST 2098-2) reading](iab.md): `iclforge::iab`, for `.iab` files and MXF Track Files (on by default).
+- [ADM / BW64 reading](adm.md): the BW64/RF64 and Audio Definition Model parser of `iclforge::adm` (off by default).
+- [ADM → Atmos bridging](adm-bridge.md): how `iclforge::adm` maps ADM to `iclforge::ac3::oba::AtmosEncoder`.
+- [IAMF](iamf.md): `iclforge::containers::iamf`, a reader and a writer for channels, scalable layers and objects (on by default).
+
+**Interfaces**
+
+- [Header map](header-map.md): the headers that a program usually includes.
+- [API stability](api-stability.md): the plan for v1.0, with the header tiers and the rules for versions.
+- [C API](c-api.md): `iclforge::c`, for other languages and embedded use.
+- [Rust bindings](rust-api.md): the crates `iclforge-sys` and `iclforge`, on the C API.
+- [Python bindings](python-api.md): the `iclforge` package, with pybind11 directly on the C++ classes.
+- [WebAssembly](../platforms/wasm.md): the decoder as WASM, with an AudioWorklet and an hls.js bridge. The package is not in the npm registry.
 
 ## Conventions
 
-These hold across the whole API.
+These rules apply to the full API.
 
-**Errors are `std::expected`.** Nothing throws for a stream-level or configuration problem.
-`FrameError` covers encoding, `DecodeError` decoding, `ScanError` scanning, `WavError` file
-I/O, `MuxError` muxing. All five have a `describe()` returning a `std::string_view`. The AC-4
-libraries do the same with `iclforge::ac4::Error`, `iclforge::ac4::DecodeError` and `iclforge::ac4::EncodeError`, which are not
-`iclforge::ac3::DecodeError` and `iclforge::ac3::FrameError` under other names ([AC-4](ac4.md#errors)).
+**Errors are `std::expected`.** A problem in a stream or a configuration does not throw an exception.
 
-**Namespaces follow the libraries.** Everything is under `iclforge::`, and a library's public
-headers declare into the namespace named for it: `iclforge::ac3` for the AC-3, E-AC-3 and Atmos
-codec, `iclforge::ac4` for the AC-4 codec, and `iclforge::containers::mp4`, `iclforge::containers::matroska`,
-`iclforge::containers::mpegts`, `iclforge::containers::iamf`, `iclforge::iab` and `iclforge::adm` for the containers and
-the readers, which know nothing about AC-3, E-AC-3 or Atmos: they take frames as opaque bytes. The
-codec's sub-namespaces keep their names under its own: `iclforge::ac3::eac3`, `iclforge::ac3::oba`,
-`iclforge::ac3::io`, `iclforge::ac3::meta`, `iclforge::ac3::plan`, `iclforge::ac3::verify`,
-`iclforge::ac3::quality` and `iclforge::ac3::analysis`. The libraries split from it have a
-namespace of their own, `iclforge::base`, `iclforge::render`, `iclforge::dsp` and
-`iclforge::containers::iec61937`, and the objects library declares `iclforge::oba` and `iclforge::emdf`.
-Five names are declared both by another library under `iclforge::` and by the codec under
-`iclforge::ac3::`: `oba`, `emdf`, `render`, `internal` and `detail`. Inside `iclforge::ac3` an
-unqualified `oba::` is the codec's, so the objects library's `Position` is written
-`iclforge::objects::oba::Position` there. The directory and the header root say which library a header is
-in, and so does the namespace; `tools/checks/check_namespaces.py` holds the headers to it, with
-three exceptions it lists as debts (`BitReader` and `BitWriter` of `iclforge/base/`, and `dft512`
-of `iclforge/dsp/fft.hpp`, which are declared in `iclforge` itself).
+| Type | Used for |
+|---|---|
+| `FrameError` | Encode |
+| `DecodeError` | Decode |
+| `ScanError` | Scan of a stream |
+| `WavError` | WAV files |
+| `MuxError` | Containers |
 
-Within the AC-3 codec, AC-3 is the base case and lives in `iclforge::ac3` itself; E-AC-3 additions and
-overrides live in `iclforge::ac3::eac3`, nested rather than parallel. `iclforge::ac3::FrameEncoder` (AC-3) and
-`iclforge::ac3::eac3::FrameEncoder` (E-AC-3) sharing a class name across that boundary is this rule applied
-consistently — the same split the Python bindings mirror by putting the E-AC-3
-encoder in a real `eac3` submodule rather than a same-module name that would collide.
+Each has a function `describe()` that returns a `std::string_view`. The AC-4 library has its own `iclforge::ac4::Error`, `DecodeError` and `EncodeError`, which are different types ([AC-4](ac4.md#errors)).
 
-**Audio is `float`, nominally in [-1, 1).** Internally the transform runs in `double` in an
-ordinary build; `ICLFORGE_DECODE_SCALAR` and `ICLFORGE_ENCODE_SCALAR` choose `float` or, for the
-decoder, fixed point on parts that need it ([Building](../building.md)). The AC-4 decoder builds in
-`double` or `float` (a `fixed` request gives it `double`), and the AC-4 encoder always in `double`.
+**Namespaces follow the libraries.** A library declares its names in the namespace with its name, for example `iclforge::ac4`. The container parts have one each, for example `iclforge::containers::mp4`. The containers and the readers do not know the codecs, and take frames as bytes.
 
-**Channels are passed as `std::span<const std::span<const float>>`.** The inner spans must
-outlive the call. Build the outer vector once and refill the buffers underneath it — a fresh
-vector of spans per frame is a pure waste.
+- `iclforge::ac3` has these namespaces for its parts: `eac3`, `oba`, `io`, `meta`, `plan`, `verify`, `quality`, `signing` and `analysis`.
+- `iclforge::ac3` also has an `oba`, an `emdf` and a `render` of its own. In that namespace, `oba::` without a prefix is the one of the codec. Thus write `iclforge::objects::oba::Position` for the type of the objects library.
+- `iclforge::oba` and `iclforge::emdf` are old names for `iclforge::objects::oba` and `iclforge::objects::emdf`. We will remove them in a subsequent release.
+- `BitReader`, `BitWriter` and `dft512` are in `iclforge` itself. `tools/checks/check_namespaces.py` examines the headers and lists these exceptions.
 
-**Channel order is A/52 Table 5.8, not WAV order.** That is `L, C, R, SL, SR` with LFE last,
-against WAVE_FORMAT_EXTENSIBLE's `FL, FR, FC, LFE, BL, BR`. `iclforge::ac3::io::ac3_layout_for` and
-`iclforge::ac3::io::wav_channel_order` give you the permutation both ways; use them rather than writing
-it out again. A WAV that states its speakers (`WavData::channel_mask`) says more than its width does:
-`iclforge::ac3::plan::wav_mask_locations` and `plan::route` take it from there ([File I/O](file-io.md)).
-AC-4 uses neither: `iclforge::ac4::Decoder` writes `L, R, C, LFE, Ls, Rs` and then the
-layout's remaining pairs, each channel named in `DecodedFrame::speakers`, and `iclforge::ac4::Encoder` takes
-the same order.
+**E-AC-3 is in AC-3.** AC-3 is in `iclforge::ac3`, and the additions of E-AC-3 are in `iclforge::ac3::eac3`. Thus the two have a class with the name `FrameEncoder`. The Python package has the same structure.
 
-**Encoders are stateful and per-stream.** They carry MDCT overlap, the 44.1 kHz rate
-accumulator, and the DRC and heavy-compression controllers, all of which smooth across frames.
-One encoder per stream, fed in order. The decoders are stateful the same way (overlap-add and
-dither state). No encoder or decoder instance is safe for concurrent calls on the same
-instance — the headers note that per-frame scratch and history members are reused across
-calls — but separate instances share nothing and are independent.
+**Audio is `float`, usually from -1 to 1.** The transform uses `double` in an ordinary build. `ICLFORGE_DECODE_SCALAR` and `ICLFORGE_ENCODE_SCALAR` select `float`, or fixed point for the decoder ([Building](../building.md)). The AC-4 decoder uses `double` or `float` (for `fixed`, it uses `double`), and the AC-4 encoder always uses `double`.
 
-**Each `encode_frame` call takes exactly one frame of PCM per channel.** For AC-3 that is always
-`iclforge::ac3::kSamplesPerFrame` (1536); for E-AC-3 it is `FrameEncoder::samples_per_frame()`, which is
-1536 unless `FrameConfig::numblkscod` shortens the syncframe (256, 512 or 768 — see
-[Encoding E-AC-3](encoding-eac3.md)). Short-changing it is a programming error, not a runtime
-one.
+**Channels are `std::span<const std::span<const float>>`.** The memory of the inner spans must stay valid during the call. Make the outer vector one time, and fill the buffers again for each frame.
 
-**Every class with non-trivial state hides it behind a pimpl.** `struct Impl;
-std::unique_ptr<Impl> impl_;` is the only private member on `FrameEncoder`
-(both codecs), `FrameDecoder`, `Eac3Decoder`, `oba::AtmosEncoder`,
-`eac3::AccessUnitEncoder`, `meta::RangeController`/`HeavyCompressor`,
-`meta::LoudnessMeter`, `analysis::LevelMeter`, `iec61937::Eac3BurstPacker`, `iclforge::ac4::Decoder`,
-`iclforge::ac4::Encoder` and the three `io::Wav*` classes that started the pattern — adding a buffer or
-growing a scratch array changes only `Impl`, defined in the `.cpp`, so it is
-never an ABI break for a caller linking `iclforge::ac3_shared`. The plain
-config aggregates (`EncoderConfig`, `DecoderConfig`, `AtmosConfig`,
-`FrameConfig`, `AccessUnitConfig` and the AC-4 encoder's and decoder's own) are the deliberate exception: callers build
-them with designated initializers, so they stay ordinary value types rather
-than opaque handles, and that ergonomics is worth more than hiding four or
-five `double`s. Their layout is what `SameMajorVersion` actually has to
-promise once 1.0 ships: a config struct's fields are frozen at the release
-that adopts full-version `SOVERSION`, and a field added afterward needs either
-a major version bump or an additive extension point (a reserved trailing
-field, or a new sibling struct referenced by pointer) rather than an in-place
-insert, which would silently shift every later field's offset for anyone who
-has not recompiled. The `verify::*Trace*`/`FrameSyntax*` pointers a few of
-them carry (`EncoderConfig::trace`, `DecoderConfig::trace`/`eac3_trace`/
-`syntax`, `FrameConfig::trace`) are non-owning observers into internal
-instrumentation headers, not part of the frozen public surface themselves —
-adding, removing or retyping one of those pointers is not a promise this
-convention covers.
+**The channel sequence is that of A/52 Table 5.8, and not that of WAV.** It is `L, C, R, SL, SR`, with the LFE last. In a WAV file, it is `FL, FR, FC, LFE, BL, BR`.
+
+- To convert, use `iclforge::ac3::io::ac3_layout_for` and `iclforge::ac3::io::wav_channel_order`.
+- A WAV file can also name its speakers (`WavData::channel_mask`). `iclforge::ac3::plan::wav_mask_locations` and `plan::route` use that ([File I/O](file-io.md)).
+- AC-4 is different: `iclforge::ac4::Decoder` writes `L, R, C, LFE, Ls, Rs`, and then the other pairs. `DecodedFrame::speakers` names each channel. The AC-4 encoder uses the same sequence.
+
+**An encoder or decoder has the state of one stream.** The encoders keep the MDCT overlap, the count for 44.1 kHz, and the DRC and heavy compression controllers. The decoders keep the overlap and the dither state.
+
+- Use one object for each stream, and give it the frames in sequence.
+- Do not call the same object from two threads at the same time. Different objects share nothing.
+
+**`encode_frame` takes one full frame of PCM for each channel.** For AC-3, this is `iclforge::ac3::kSamplesPerFrame` (1536). For E-AC-3, it is `FrameEncoder::samples_per_frame()`. That is 1536, or 256, 512 or 768 if `FrameConfig::numblkscod` makes the syncframe shorter ([Encoding E-AC-3](encoding-eac3.md)). A smaller number of samples is a programming error, and the encoder does not report it.
+
+**Classes hide their state.** A class with state has one private member, `std::unique_ptr<Impl> impl_`. This applies to the encoders, the decoders, the meters, the controllers and the `Wav*` classes. Thus a change in the state does not change the ABI of the shared library.
+
+**Configurations are ordinary structures.** `EncoderConfig`, `DecoderConfig`, `AtmosConfig`, `FrameConfig`, `AccessUnitConfig` and those of AC-4 are not hidden, and you can use designated initializers.
+
+- Their layout is part of the ABI. From release 1.0, a new field needs a new major version, a reserved field at the end, or a new structure.
+- The `trace` and `syntax` pointers in some of them are for internal tests. They are not part of the stable interface, and we can change them at any time.

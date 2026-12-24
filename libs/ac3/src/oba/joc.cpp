@@ -538,6 +538,17 @@ template <typename Scalar>
 // coefficient scratch the mixing loop below fills once per block.
 constexpr std::size_t kMaxParameterBands = static_cast<std::size_t>(kNumBands.back());
 
+// The frame's shapes, for the six-block QMF frame that may come after it. `ramped` says whether
+// this one had a frame to ramp from; only keep_frame below says so, because only that keeps what
+// it ramped from. After any other, the next frame holds this one's last data point.
+void keep_shapes(const FrameParameters& params, bool ramped, ReconstructionState& state) {
+    state.previous_shapes.resize(static_cast<std::size_t>(params.objects));
+    for (int object = 0; object < params.objects; ++object) {
+        state.previous_shapes[static_cast<std::size_t>(object)] = params.shape(object);
+    }
+    state.previous_ramped = ramped;
+}
+
 // Domain::kMdctBand. Per-object band count, quantizer, sparse mode,
 // interpolation slope and data-point count - everything parse_payload can
 // now produce - applied inside the same block-granular MDCT reconstruction
@@ -879,6 +890,7 @@ constexpr std::size_t kMaxParameterBands = static_cast<std::size_t>(kNumBands.ba
     }
     state.previous_objects = objects;
     state.previous_channels = channels;
+    keep_shapes(params, false, state);
 
     return out;
 }
@@ -910,14 +922,9 @@ constexpr std::size_t kMaxParameterBands = static_cast<std::size_t>(kNumBands.ba
 // §6.6.5 interpolation, over its own slot count - into a FIFO, and each
 // emitted timeslot applies the coefficients scheduled kQmfDelaySlots
 // earlier, so the matrix rides the same delay line as the audio it applies
-// to. Where the 24-slot path replays its delayed tail as a linear blend of
-// two stored snapshots (its own comment explains that approximation), here
-// the full schedule survives and nothing needs blending.
-//
-// Deliberately a separate function rather than the 24-slot path generalised:
-// that path's tail approximation is pinned byte-for-byte by golden decode
-// hashes, and rebuilding it on this FIFO - though cleaner - would move every
-// existing six-block stream's output. Short frames have no such pins.
+// to. The 24-slot path needs no schedule: only the previous frame is ever in
+// its delay line, and that frame's shapes and data points say what every one
+// of its timeslots was mixed with.
 [[nodiscard]] std::vector<std::vector<float>> reconstruct_qmf_short(
     std::span<const std::span<const float>> bed, const FrameParameters& params,
     ReconstructionState& state, const int slots) {
@@ -1047,11 +1054,82 @@ constexpr std::size_t kMaxParameterBands = static_cast<std::size_t>(kNumBands.ba
     }
     state.previous_objects = objects;
     state.previous_channels = kNumChannels5X;
+    keep_shapes(params, false, state);
 
     return out;
 }
 
 using qmf_mix::MixRule;
+using qmf_mix::TailSource;
+
+// One data point of every object as ReconstructionState keeps it: a value for each (object,
+// channel, subband), so that a later frame can use it whatever bands that frame has. `matrix` is
+// params.matrix, or that matrix narrowed.
+template <typename Scalar>
+void keep_data_point(const FrameParameters& params, const Scalar* matrix, bool last,
+                     std::vector<recon_scalar_t>& into) {
+    constexpr auto kChannels = static_cast<std::size_t>(kNumChannels5X);
+    constexpr auto kWidth = static_cast<std::size_t>(kQmfSubbands);
+    into.assign(static_cast<std::size_t>(params.objects) * kChannels * kWidth, 0.0F);
+    for (int object = 0; object < params.objects; ++object) {
+        const auto shape = params.shape(object);
+        if (!shape.present) {
+            continue;
+        }
+        const auto& mapping = kSubbandToBand[static_cast<std::size_t>(shape.num_bands_idx)];
+        const auto bands = static_cast<std::size_t>(shape.bands());
+        const std::size_t point = last ? static_cast<std::size_t>(shape.data_points - 1) : 0;
+        const Scalar* row = matrix + params.object_offset(object) + point * kChannels * bands;
+        recon_scalar_t* kept = into.data() + static_cast<std::size_t>(object) * kChannels * kWidth;
+        for (std::size_t ch = 0; ch < kChannels; ++ch, row += bands, kept += kWidth) {
+            for (std::size_t k = 0; k < kWidth; ++k) {
+                kept[k] = static_cast<recon_scalar_t>(row[mapping[k]]);
+            }
+        }
+    }
+}
+
+// What the next six-block frame needs of this one: what it ramped from, its shapes, and its data
+// points. `ramped` is whether it had a frame to ramp from.
+template <typename Scalar>
+void keep_frame(const FrameParameters& params, const Scalar* matrix, bool ramped,
+                ReconstructionState& state) {
+    std::swap(state.older_matrix, state.previous_matrix);
+    std::swap(state.older_shapes, state.previous_shapes);
+    keep_data_point(params, matrix, true, state.previous_matrix);
+    keep_shapes(params, ramped, state);
+    if (std::ranges::any_of(state.previous_shapes,
+                            [](const ObjectShape& shape) { return shape.data_points > 1; })) {
+        keep_data_point(params, matrix, false, state.previous_first);
+    } else {
+        state.previous_first.clear();
+    }
+    state.previous_objects = params.objects;
+    state.previous_channels = kNumChannels5X;
+}
+
+// Which of the matrices keep_frame left a tail_ramp source is.
+[[nodiscard]] const recon_scalar_t* tail_matrix(const ReconstructionState& state,
+                                                TailSource source) {
+    switch (source) {
+        case TailSource::kOlder:
+            return state.older_matrix.data();
+        case TailSource::kFirst:
+            return state.previous_first.data();
+        case TailSource::kNothing:
+        case TailSource::kLast:
+            break;
+    }
+    return state.previous_matrix.data();
+}
+
+// Whether the frame before this one is known, so that its delayed tail can be finished as it
+// was sent: the same objects, by the same downmix.
+[[nodiscard]] bool tail_known(const FrameParameters& params, const ReconstructionState& state) {
+    return state.previous_objects == params.objects &&
+           state.previous_channels == kNumChannels5X &&
+           state.previous_shapes.size() == static_cast<std::size_t>(params.objects);
+}
 
 [[nodiscard]] std::vector<std::vector<float>> reconstruct_qmf(
     std::span<const std::span<const float>> bed, const FrameParameters& params,
@@ -1059,9 +1137,7 @@ using qmf_mix::MixRule;
     static_assert(dsp::kQmfSlotsPerFrame * dsp::kQmfHop == kSamplesPerFrame,
                   "the QMF hop has to divide the frame exactly");
 
-    // A short syncframe takes the explicit-delay path above; the ordinary
-    // six-block frame keeps this one, byte-identical to what it always
-    // produced.
+    // A short syncframe takes the explicit-delay path above.
     if (const int slots = static_cast<int>(bed[0].size()) / dsp::kQmfHop;
         slots != dsp::kQmfSlotsPerFrame) {
         return reconstruct_qmf_short(bed, params, state, slots);
@@ -1086,7 +1162,7 @@ using qmf_mix::MixRule;
     const bool has_previous = params.seq_count != 0 && state.previous_objects == objects &&
                               state.previous_channels == kNumChannels5X &&
                               state.previous_matrix.size() == previous_size;
-    const bool has_older = has_previous && state.older_matrix.size() == previous_size;
+    const bool has_tail = tail_known(params, state);
     if (state.previous_matrix.size() != previous_size) {
         state.previous_matrix.assign(previous_size, 0.0);
     }
@@ -1108,31 +1184,47 @@ using qmf_mix::MixRule;
         // §6.6.5's ramp, but over the timeslots this call actually EMITS
         // rather than the ones it analyses. The pair's kQmfDelay means the
         // first kQmfDelaySlots of them carry the previous frame's audio, so
-        // they finish out THAT frame's own ramp; only the rest belong to the
-        // frame just parsed. Getting this wrong is silent - it just applies
-        // every matrix 576 samples early on 37% of the audio - which is why
-        // the two cases are spelled out.
-        //
-        // The delayed tail (previous_frame) is replayed as a plain linear
-        // blend between two stored matrix snapshots, never per-object
-        // interpolation: by the time this call runs, the PREVIOUS frame's
-        // own ObjectShape (steep? how many data points?) is gone - only the
-        // numbers it produced survive in older_matrix/previous_matrix. This
-        // is not a regression - a plain blend is what this segment has
-        // always used, from before per-object shapes existed.
+        // they finish out THAT frame's own ramp, by that frame's shapes; only
+        // the rest belong to the frame just parsed. Getting this wrong is
+        // silent - it just applies every matrix 576 samples early on 37% of
+        // the audio - which is why the two cases are spelled out.
         const bool previous_frame = slot < dsp::kQmfDelaySlots;
-        const double tail_frac =
-            static_cast<double>(dsp::kQmfSlotsPerFrame - dsp::kQmfDelaySlots + slot + 1) /
-            static_cast<double>(dsp::kQmfSlotsPerFrame);
-        // This frame's own content is only ever visible here for its first
-        // (kQmfSlotsPerFrame - kQmfDelaySlots) timeslots; the rest of its
-        // 24-timeslot window falls into the delayed-tail branch of the NEXT
-        // call instead, the same approximation the plain blend above makes.
-        const int ts = slot - dsp::kQmfDelaySlots;
+        const int ts = previous_frame ? dsp::kQmfSlotsPerFrame - dsp::kQmfDelaySlots + slot
+                                      : slot - dsp::kQmfDelaySlots;
 
         for (int object = 0; object < objects; ++object) {
             const auto shape = params.shape(object);
             auto& synth = qmf.objects[static_cast<std::size_t>(object)];
+            const auto object_base = (static_cast<std::size_t>(object) *
+                                      static_cast<std::size_t>(kNumChannels5X)) *
+                                     static_cast<std::size_t>(kQmfSubbands);
+            if (previous_frame && has_tail) {
+                const qmf_mix::TailRamp tail = qmf_mix::tail_ramp(
+                    state.previous_ramped, state.previous_shapes[static_cast<std::size_t>(object)],
+                    ts);
+                std::ranges::fill(qmf.object_real, 0.0);
+                std::ranges::fill(qmf.object_imag, 0.0);
+                if (tail.from != TailSource::kNothing) {
+                    const recon_scalar_t* const from = tail_matrix(state, tail.from) + object_base;
+                    const recon_scalar_t* const to = tail_matrix(state, tail.to) + object_base;
+                    for (std::size_t c = 0; c < qmf.mix.size(); ++c) {
+                        const std::size_t row = c * static_cast<std::size_t>(kQmfSubbands);
+                        if (from == to) {
+                            qmf_mix::copy_previous(qmf.mix[c].data(), from + row);
+                        } else {
+                            qmf_mix::tail_blend(qmf.mix[c].data(), from + row, to + row,
+                                                tail.fraction);
+                        }
+                    }
+                    qmf_mix::combine(qmf.mix, qmf.bed_real, qmf.bed_imag, qmf.object_real.data(),
+                                     qmf.object_imag.data());
+                }
+                const std::span<float, dsp::kQmfHop> emitted{
+                    out[static_cast<std::size_t>(object)].data() + slot * dsp::kQmfHop,
+                    static_cast<std::size_t>(dsp::kQmfHop)};
+                synth.pull(qmf.object_real, qmf.object_imag, emitted);
+                continue;
+            }
             if (!shape.present) {
                 // Nothing coded this frame: still pull every slot, with a
                 // silent contribution, so the filter's own internal state
@@ -1166,7 +1258,10 @@ using qmf_mix::MixRule;
             constexpr int kHalfWindow = kQmfTimeslots / 2;
             const MixRule rule = [&] {
                 if (previous_frame) {
-                    return MixRule::kTailBlend;
+                    // Decoding starts at this frame, so nothing says what the
+                    // delayed audio was mixed with: this frame's first data
+                    // point stands in for it.
+                    return MixRule::kSteepFirst;
                 }
                 if (!has_previous) {
                     return MixRule::kFlat;
@@ -1186,9 +1281,6 @@ using qmf_mix::MixRule;
                 return MixRule::kSteepSecond;
             }();
 
-            const auto object_base = (static_cast<std::size_t>(object) *
-                                      static_cast<std::size_t>(kNumChannels5X)) *
-                                     static_cast<std::size_t>(kQmfSubbands);
             const std::uint8_t* const band_of = mapping.data();
             const auto bands = static_cast<std::size_t>(view.bands);
             for (int ch = 0; ch < kNumChannels5X; ++ch) {
@@ -1205,19 +1297,6 @@ using qmf_mix::MixRule;
                     return view.base + (static_cast<std::size_t>(view.channels) + c) * bands;
                 };
                 switch (rule) {
-                    case MixRule::kTailBlend:
-                        if (!has_previous) {
-                            qmf_mix::tail_blend<false, false>(m, dq0, band_of, nullptr, nullptr,
-                                                              tail_frac);
-                        } else if (!has_older) {
-                            qmf_mix::tail_blend<true, false>(m, dq0, band_of, previous, nullptr,
-                                                             tail_frac);
-                        } else {
-                            qmf_mix::tail_blend<true, true>(
-                                m, dq0, band_of, previous, state.older_matrix.data() + row,
-                                tail_frac);
-                        }
-                        break;
                     case MixRule::kFlat:
                         qmf_mix::spread(m, shape.data_points > 1 ? second_point() : dq0, band_of);
                         break;
@@ -1263,37 +1342,7 @@ using qmf_mix::MixRule;
         }
     }
 
-    // The move keeps this at one matrix copy a frame: older_matrix inherits
-    // the buffer previous_matrix is about to give up, then previous_matrix
-    // is rebuilt at subband resolution from this frame's own last data
-    // point - see reconstruct_mdct_band's own tail for why that resolution,
-    // not params.matrix's own (variable, per-object) one.
-    state.older_matrix = std::move(state.previous_matrix);
-    state.previous_matrix.assign(previous_size, 0.0);
-    for (int object = 0; object < objects; ++object) {
-        const auto shape = params.shape(object);
-        const auto& mapping = kSubbandToBand[static_cast<std::size_t>(shape.num_bands_idx)];
-        // One offset walk per object, not one per (channel, subband) -
-        // see FrameParameters::ObjectMatrixView.
-        const auto wb_view = params.object_view(object);
-        for (int ch = 0; ch < kNumChannels5X; ++ch) {
-            for (int subband = 0; subband < kQmfSubbands; ++subband) {
-                const std::size_t index =
-                    (static_cast<std::size_t>(object) *
-                         static_cast<std::size_t>(kNumChannels5X) +
-                     static_cast<std::size_t>(ch)) *
-                        static_cast<std::size_t>(kQmfSubbands) +
-                    static_cast<std::size_t>(subband);
-                state.previous_matrix[index] =
-                    static_cast<recon_scalar_t>(shape.present ? wb_view.at(shape.data_points - 1, ch,
-                                               mapping[static_cast<std::size_t>(subband)])
-                                  : 0.0);
-            }
-        }
-    }
-    state.previous_objects = objects;
-    state.previous_channels = kNumChannels5X;
-
+    keep_frame(params, params.matrix.data(), has_previous, state);
     return out;
 }
 
@@ -1310,6 +1359,8 @@ using qmf_mix::MixRule;
 [[nodiscard]] std::vector<std::vector<float>> reconstruct_qmf_single(
     std::span<const std::span<const float>> bed, const FrameParameters& params,
     ReconstructionState& state) {
+    using qmf_mix::single::Coefficients;
+    using qmf_mix::single::Ramp;
     static_assert(dsp::kQmfSlotsPerFrame * dsp::kQmfHop == kSamplesPerFrame,
                   "the QMF hop has to divide the frame exactly");
 
@@ -1334,7 +1385,7 @@ using qmf_mix::MixRule;
     const bool has_previous = params.seq_count != 0 && state.previous_objects == objects &&
                               state.previous_channels == kNumChannels5X &&
                               state.previous_matrix.size() == previous_size;
-    const bool has_older = has_previous && state.older_matrix.size() == previous_size;
+    const bool has_tail = tail_known(params, state);
     if (state.previous_matrix.size() != previous_size) {
         state.previous_matrix.assign(previous_size, 0.0F);
     }
@@ -1390,50 +1441,122 @@ using qmf_mix::MixRule;
     const auto object_task = [&](std::size_t object_index, std::size_t lane) {
         const int object = static_cast<int>(object_index);
         auto& scratch = qmf.lanes[lane];
-        auto& band_mix = scratch.band_mix;
         const auto shape = params.shape(object);
         auto& synth = qmf.objects[static_cast<std::size_t>(object)];
         float* const out_object = out[static_cast<std::size_t>(object)].data();
         const float* const base = object_base[static_cast<std::size_t>(object)];
-        // The object's data points are rows of `band_count` coefficients: [data point][channel]
-        // [band], so a channel's first data point starts at base + channel * band_count and
-        // its second a whole data point of channels further on.
-        const auto band_count =
-            static_cast<std::size_t>(object_bands[static_cast<std::size_t>(object)]);
-        const auto& mapping = kSubbandToBand[static_cast<std::size_t>(shape.num_bands_idx)];
-        const std::uint8_t* const band_of = mapping.data();
-        const auto object_row = (static_cast<std::size_t>(object) *
-                                 static_cast<std::size_t>(kNumChannels5X)) *
-                                static_cast<std::size_t>(kQmfSubbands);
-        // The coefficient previous_matrix/older_matrix keep is per subband; a band's subbands
-        // share one value (it was made from one), so the band's first subband stands for it.
-        std::array<int, 32> first_subband{};
-        for (int k = dsp::kQmfSubbands - 1; k >= 0; --k) {
-            first_subband[static_cast<std::size_t>(mapping[static_cast<std::size_t>(k)])] = k;
-        }
-        // Those first-subband coefficients by band, for every band of every channel: they are
-        // the same for all twenty-four slots, so they are read once here and not once a slot.
-        // 5 x 24 floats a snapshot (480 bytes each, on the stack).
-        qmf_mix::single::BandRows previous_band{};
-        qmf_mix::single::BandRows older_band{};
-        if (shape.present && has_previous) {
-            for (std::size_t c = 0; c < static_cast<std::size_t>(kNumChannels5X); ++c) {
-                for (std::size_t b = 0; b < band_count; ++b) {
-                    const std::size_t index =
-                        object_row + (c * static_cast<std::size_t>(kQmfSubbands)) +
-                        static_cast<std::size_t>(first_subband[b]);
-                    previous_band[c][b] = state.previous_matrix[index];
-                    if (has_older) {
-                        older_band[c][b] = state.older_matrix[index];
+        // The object's data points are rows of `bands` coefficients: [data point][channel][band].
+        const std::uint8_t* const band_of =
+            kSubbandToBand[static_cast<std::size_t>(shape.num_bands_idx)].data();
+        const auto bands = static_cast<std::size_t>(object_bands[object_index]);
+        const Coefficients first{.rows = base, .stride = bands, .bands = bands, .map = band_of};
+        const Coefficients second{
+            .rows = shape.data_points > 1 ? base + static_cast<std::size_t>(kNumChannels5X) * bands
+                                          : nullptr,
+            .stride = bands,
+            .bands = bands,
+            .map = band_of};
+        // The matrices kept from earlier frames hold a value per subband, and the subbands of a
+        // band share one, so the band's first subband stands for it - by the bands that matrix
+        // was sent in, which are not always this frame's. They are the same for all twenty-four
+        // slots, so they are read once here and not once a slot. 5 x 24 floats each (480 bytes,
+        // on the stack).
+        qmf_mix::single::BandRows older_rows{};
+        qmf_mix::single::BandRows previous_first_rows{};
+        qmf_mix::single::BandRows previous_rows{};
+        const auto kept = [&](const std::vector<recon_scalar_t>& stored,
+                              const std::vector<ObjectShape>& shapes,
+                              qmf_mix::single::BandRows& rows) {
+            constexpr std::size_t kObjectSize =
+                static_cast<std::size_t>(kNumChannels5X) * static_cast<std::size_t>(kQmfSubbands);
+            // An object that was absent left zeros, whatever the bands, and so does a frame that
+            // had other objects.
+            const bool sent = object_index < shapes.size() &&
+                              stored.size() == shapes.size() * kObjectSize &&
+                              shapes[object_index].present;
+            const ObjectShape& bands_of = sent ? shapes[object_index] : shape;
+            const auto& map = kSubbandToBand[static_cast<std::size_t>(bands_of.num_bands_idx)];
+            if (sent) {
+                const float* const matrix_rows = stored.data() + object_index * kObjectSize;
+                for (std::size_t c = 0; c < rows.size(); ++c) {
+                    for (std::size_t k = map.size(); k-- > 0;) {
+                        rows[c][map[k]] = matrix_rows[c * map.size() + k];
                     }
                 }
             }
-        }
+            return Coefficients{.rows = rows[0].data(),
+                                .stride = rows[0].size(),
+                                .bands = static_cast<std::size_t>(bands_of.bands()),
+                                .map = map.data()};
+        };
+        const bool tail_of_two = has_tail && state.previous_shapes[object_index].data_points > 1;
+        const Coefficients older = kept(state.older_matrix, state.older_shapes, older_rows);
+        const Coefficients previous_first =
+            tail_of_two ? kept(state.previous_first, state.previous_shapes, previous_first_rows)
+                        : Coefficients{};
+        const Coefficients previous =
+            kept(state.previous_matrix, state.previous_shapes, previous_rows);
 
         for (int slot = 0; slot < dsp::kQmfSlotsPerFrame; ++slot) {
             const std::span<float, dsp::kQmfHop> emitted{
                 out_object + slot * dsp::kQmfHop, static_cast<std::size_t>(dsp::kQmfHop)};
-            if (!shape.present) {
+            // Which of them this slot is mixed with, by the rule reconstruct_qmf spells out: the
+            // first kQmfDelaySlots slots this call emits finish the previous frame's own ramp,
+            // and the rest belong to the frame just parsed. No `from` is an object that frame
+            // did not code.
+            const Ramp ramp = [&]() -> Ramp {
+                if (slot < dsp::kQmfDelaySlots) {
+                    if (!has_tail) {
+                        return shape.present ? Ramp{&first, &first} : Ramp{};
+                    }
+                    const qmf_mix::TailRamp tail = qmf_mix::tail_ramp(
+                        state.previous_ramped, state.previous_shapes[object_index],
+                        dsp::kQmfSlotsPerFrame - dsp::kQmfDelaySlots + slot);
+                    const auto source = [&](TailSource which) -> const Coefficients* {
+                        switch (which) {
+                            case TailSource::kOlder:
+                                return &older;
+                            case TailSource::kFirst:
+                                return &previous_first;
+                            case TailSource::kLast:
+                                return &previous;
+                            case TailSource::kNothing:
+                                break;
+                        }
+                        return nullptr;
+                    };
+                    return {source(tail.from), source(tail.to), static_cast<float>(tail.fraction)};
+                }
+                if (!shape.present) {
+                    return {};
+                }
+                const Coefficients& last = shape.data_points > 1 ? second : first;
+                if (!has_previous) {
+                    return {&last, &last};
+                }
+                const int ts = slot - dsp::kQmfDelaySlots;
+                if (!shape.steep) {
+                    if (shape.data_points == 1) {
+                        return {&previous, &first,
+                                static_cast<float>(ts + 1) / static_cast<float>(kQmfTimeslots)};
+                    }
+                    if (ts < kHalfWindow) {
+                        return {&previous, &first,
+                                static_cast<float>(ts + 1) / static_cast<float>(kHalfWindow)};
+                    }
+                    return {&first, &second,
+                            static_cast<float>(ts - kHalfWindow + 1) /
+                                static_cast<float>(kQmfTimeslots - kHalfWindow)};
+                }
+                if (ts < shape.offset_ts[0]) {
+                    return {&previous, &previous};
+                }
+                if (shape.data_points == 1 || ts < shape.offset_ts[1]) {
+                    return {&first, &first};
+                }
+                return {&second, &second};
+            }();
+            if (ramp.from == nullptr) {
                 // Nothing coded: the filter still runs on silence, so its state drains
                 // through its own zero-input response as reconstruct_qmf has it - for the ten
                 // slots it takes to empty. After that its state is zero and so is its output,
@@ -1449,141 +1572,40 @@ using qmf_mix::MixRule;
                 continue;
             }
             qmf.silent_slots[object_index] = 0;
-            // The slot's place in the ramp, as reconstruct_qmf spells it out: the first
-            // kQmfDelaySlots slots this call emits finish the previous frame's own ramp as a
-            // plain blend of the two snapshots; the rest belong to the frame just parsed.
-            const bool previous_frame = slot < dsp::kQmfDelaySlots;
-            const float tail_frac =
-                static_cast<float>(dsp::kQmfSlotsPerFrame - dsp::kQmfDelaySlots + slot + 1) /
-                static_cast<float>(dsp::kQmfSlotsPerFrame);
-            const int ts = slot - dsp::kQmfDelaySlots;
-            const float frac_whole = static_cast<float>(ts + 1) / static_cast<float>(kQmfTimeslots);
-            const float frac_first = static_cast<float>(ts + 1) / static_cast<float>(kHalfWindow);
-            const float frac_second = static_cast<float>(ts - kHalfWindow + 1) /
-                                      static_cast<float>(kQmfTimeslots - kHalfWindow);
 
-            // pass 1: this slot's coefficient for each channel and band. Which rule applies
-            // depends on the object's shape and the slot only, so it is settled once here and
-            // each rule is a loop of its own over a channel's bands (qmf_mix::single) with
-            // nothing to decide inside it; the rules that only hold a value spread it over the
-            // subbands without forming it first. Every loop performs the float operations the
-            // per-band switch it replaces performed, in its order.
-            const MixRule rule = [&] {
-                if (previous_frame) {
-                    return MixRule::kTailBlend;
-                }
-                if (!has_previous) {
-                    return MixRule::kFlat;
-                }
-                if (!shape.steep) {
-                    if (shape.data_points == 1) {
-                        return MixRule::kSmoothWhole;
-                    }
-                    return ts < kHalfWindow ? MixRule::kSmoothFirst : MixRule::kSmoothSecond;
-                }
-                if (ts < shape.offset_ts[0]) {
-                    return MixRule::kSteepPrevious;
-                }
-                if (shape.data_points == 1 || ts < shape.offset_ts[1]) {
-                    return MixRule::kSteepFirst;
-                }
-                return MixRule::kSteepSecond;
-            }();
-            // Each channel's coefficient by band: a row formed here, or - for the rules that hold
-            // a value - the row it is held from, which pass 2 reads through the band mapping.
-            std::array<const float*, kNumChannels5X> band_rows{};
-            for (int ch = 0; ch < kNumChannels5X; ++ch) {
-                const auto c = static_cast<std::size_t>(ch);
-                float* const bm = band_mix[c].data();
-                const float* const dq0 = base + (c * band_count);
-                // The second data point's row is formed only where the rule reads it.
-                const auto second_point = [&] {
-                    return base + ((static_cast<std::size_t>(kNumChannels5X) + c) * band_count);
-                };
-                switch (rule) {
-                    case MixRule::kTailBlend:
-                        if (!has_previous) {
-                            qmf_mix::single::tail_blend<false, false>(bm, dq0, nullptr, nullptr,
-                                                                      tail_frac, band_count);
-                        } else if (!has_older) {
-                            qmf_mix::single::tail_blend<true, false>(
-                                bm, dq0, previous_band[c].data(), nullptr, tail_frac, band_count);
-                        } else {
-                            qmf_mix::single::tail_blend<true, true>(
-                                bm, dq0, previous_band[c].data(), older_band[c].data(), tail_frac,
-                                band_count);
-                        }
-                        band_rows[c] = bm;
-                        break;
-                    case MixRule::kFlat:
-                        band_rows[c] = shape.data_points > 1 ? second_point() : dq0;
-                        break;
-                    case MixRule::kSmoothWhole:
-                        qmf_mix::single::smooth_from_previous(bm, dq0, previous_band[c].data(),
-                                                              frac_whole, band_count);
-                        band_rows[c] = bm;
-                        break;
-                    case MixRule::kSmoothFirst:
-                        qmf_mix::single::smooth_from_previous(bm, dq0, previous_band[c].data(),
-                                                              frac_first, band_count);
-                        band_rows[c] = bm;
-                        break;
-                    case MixRule::kSmoothSecond:
-                        qmf_mix::single::smooth_between(bm, dq0, second_point(), frac_second,
-                                                        band_count);
-                        band_rows[c] = bm;
-                        break;
-                    case MixRule::kSteepPrevious:
-                        band_rows[c] = previous_band[c].data();
-                        break;
-                    case MixRule::kSteepFirst:
-                        band_rows[c] = dq0;
-                        break;
-                    case MixRule::kSteepSecond:
-                        band_rows[c] = second_point();
-                        break;
+            // pass 1: each channel's coefficients by band, formed here or, where the rule holds a
+            // value, read where they are; pass 2 spreads them through the band mapping. Two
+            // matrices sent in different bands have no band in common to form them by, and take a
+            // coefficient per subband.
+            std::array<const float*, kNumChannels5X> rows{};
+            const std::uint8_t* map = ramp.from->map;
+            for (std::size_t c = 0; c < rows.size(); ++c) {
+                const float* const from = ramp.from->row(c);
+                const float* const to = ramp.to->row(c);
+                if (ramp.from == ramp.to) {
+                    rows[c] = from;
+                } else if (ramp.from->map == ramp.to->map) {
+                    qmf_mix::single::blend(scratch.mix[c].data(), from, to, ramp.fraction,
+                                           ramp.from->bands);
+                    rows[c] = scratch.mix[c].data();
+                } else {
+                    qmf_mix::single::blend_subbands(scratch.mix[c].data(), from, ramp.from->map, to,
+                                                    ramp.to->map, ramp.fraction);
+                    rows[c] = scratch.mix[c].data();
+                    map = qmf_mix::single::kEverySubband.data();
                 }
             }
 
             // pass 2: §6.6.6's sum, subband by subband, over the five bed channels in order.
             qmf_mix::single::combine_banded(
-                band_rows, band_of, spectra.data() + static_cast<std::size_t>(slot) * kSlotStride,
+                rows, map, spectra.data() + static_cast<std::size_t>(slot) * kSlotStride,
                 scratch.object_real.data(), scratch.object_imag.data());
             synth.pull(scratch.object_real, scratch.object_imag, emitted);
         }
     };
     internal::run_lanes(state.executor, static_cast<std::size_t>(objects), object_task);
 
-    // The matrix to ramp from next frame: this frame's last data point at subband resolution.
-    state.older_matrix = std::move(state.previous_matrix);
-    state.previous_matrix.assign(previous_size, 0.0F);
-    for (int object = 0; object < objects; ++object) {
-        const auto shape = params.shape(object);
-        if (!shape.present) {
-            continue;
-        }
-        const auto& mapping = kSubbandToBand[static_cast<std::size_t>(shape.num_bands_idx)];
-        const float* const base = object_base[static_cast<std::size_t>(object)];
-        const int bands = object_bands[static_cast<std::size_t>(object)];
-        for (int ch = 0; ch < kNumChannels5X; ++ch) {
-            for (int subband = 0; subband < kQmfSubbands; ++subband) {
-                const std::size_t index =
-                    (static_cast<std::size_t>(object) * static_cast<std::size_t>(kNumChannels5X) +
-                     static_cast<std::size_t>(ch)) *
-                        static_cast<std::size_t>(kQmfSubbands) +
-                    static_cast<std::size_t>(subband);
-                state.previous_matrix[index] =
-                    base[((static_cast<std::size_t>(shape.data_points - 1) *
-                               static_cast<std::size_t>(kNumChannels5X) +
-                           static_cast<std::size_t>(ch)) *
-                          static_cast<std::size_t>(bands)) +
-                         static_cast<std::size_t>(mapping[static_cast<std::size_t>(subband)])];
-            }
-        }
-    }
-    state.previous_objects = objects;
-    state.previous_channels = kNumChannels5X;
-
+    keep_frame(params, matrix.data(), has_previous, state);
     return out;
 }
 

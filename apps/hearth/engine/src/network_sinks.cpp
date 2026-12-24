@@ -752,8 +752,8 @@ SinkFacts NetworkSinks::facts_locked(const std::string& instance, const Entry& e
         facts.iclforge_state = client.iclforge_state;
         if (client.iclforge_state.has_value()) {
             facts.required_lead_time_ms = static_cast<std::uint32_t>(client.iclforge_state->required_lead_time_ms);
-        } else if (client.player_state.has_value() && client.player_state->required_lead_time_ms.has_value()) {
-            facts.required_lead_time_ms = static_cast<std::uint32_t>(*client.player_state->required_lead_time_ms);
+        } else if (client.player_state.has_value()) {
+            facts.required_lead_time_ms = static_cast<std::uint32_t>(client.player_state->required_lead_time_ms);
         }
         // available (messaging.md, S6) is a player not reporting itself
         // ready until its time filter has converged - the nearest thing to
@@ -1356,6 +1356,7 @@ void NetworkSinks::on_client_goodbye(const std::string& client_id, ss::messages:
         case GoodbyeReason::kUnauthorized:
         case GoodbyeReason::kPairingRequired:
         case GoodbyeReason::kUnpaired:
+        case GoodbyeReason::kUnrecognized:
         default:
             // Not "someone else is using this sink" - on_client() and
             // on_client_gone() already cover what the row shows for these.
@@ -1404,7 +1405,6 @@ void NetworkSinks::on_pairing_ended(const std::string& client_id,
             pairing_error_ = "Another pairing attempt is already in progress.";
             break;
         case AbortReason::kMethodNotSupported:
-        case AbortReason::kPinLengthUnacceptable:
         default:
             pairing_error_ = "The sink could not complete pairing.";
             break;

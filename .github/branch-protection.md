@@ -1,259 +1,110 @@
 # Branch protection for `main`
 
-*Maintainer notes — repo administration; not published on the docs site.*
+*Maintainer notes about the administration of the repository. The documentation site does not show this page.*
 
-Trunk-based development (GitHub Flow): `main` is the only long-lived branch. Every topic
-branch (`feature/*`, `bugfix/*`, `hotfix/*`, `docs/*`, `chore/*`, Dependabot's
-`dependabot/**`) targets it directly and merges straight there — there is no separate
-integration branch, no promotion PR, and no sync-back step. Releases are tags cut from
-`main` (see `docs/releasing.md`). Short names are lowercase kebab-case; see
-`CONTRIBUTING.md`.
+The project uses trunk-based development (GitHub Flow). `main` is the only permanent branch. Each topic branch (`feature/*`, `bugfix/*`, `hotfix/*`, `docs/*`, `chore/*`, and `dependabot/**`) merges directly into it. Releases are tags on `main` (see `docs/releasing.md`). `CONTRIBUTING.md` gives the rules for the names.
 
-GitHub branch/repo security settings can't be expressed as a workflow file - they're applied
-in **Settings → Branches** (or **Settings → Rules → Rulesets**) by someone with admin rights
-on the repo. Configure a protection rule (or ruleset) for `main` with:
+A workflow file cannot contain these settings. An administrator sets them in **Settings → Branches** or in **Settings → Rules → Rulesets**. These are the recommended settings for `main`:
 
-- **Require a pull request before merging**
-  - Required approving review count: **0**
-  - Dismiss stale approvals when new commits are pushed
+| Setting | Value |
+|---|---|
+| <!-- ste-off -->**Require a pull request before merging**<!-- ste-on --> | On, with **0** approvals. New commits dismiss old approvals. |
+| <!-- ste-off -->**Require status checks to pass before merging**<!-- ste-on --> | `Branch Name`, `CI Status` and `Scan dependency diff` |
+| <!-- ste-off -->**Require branches to be up to date before merging**<!-- ste-on --> | Off. The merge queue does this. |
+| <!-- ste-off -->**Require conversation resolution before merging**<!-- ste-on --> | On |
+| <!-- ste-off -->**Do not allow bypassing the above settings**<!-- ste-on --> | On |
+| **Restrict who can push to matching branches** | On. Merges are only through pull requests. |
+| **Block force pushes** | On |
+| **Restrict deletions** | On |
 
-  Zero, not one: this is a solo-maintainer repo, and GitHub does not count an
-  author's own approval toward their own PR, so "require 1 approval" was
-  unsatisfiable through the normal merge button - PRs had to land via
-  `gh pr merge --admin`, bypassing the requirement rather than meeting it.
-  Dropping the count to 0 keeps "require a pull
-  request before merging" itself (still blocks direct pushes, still requires
-  every required status check below to pass, still dismisses stale approvals
-  if a second maintainer ever does leave one) while letting a green PR merge
-  through the normal button instead of only through an admin override.
-- **Require status checks to pass before merging**, selecting:
-  - `Branch Name` (from `pr-gate.yml`)
-  - `CI Status` (from `pr-gate.yml` - aggregates the gate's jobs and fails
-    closed: a job the plan asked for that was skipped is a failure)
-  - `Scan dependency diff` (from `dependency-review.yml`) - fails on a
-    moderate-or-worse known vulnerability newly introduced by the PR
-    (`vcpkg.json` or a GitHub Actions dependency)
+The number of approvals is 0 because the repository has one maintainer. GitHub does not count the approval of the author. With 1 approval, a pull request can merge only with `gh pr merge --admin`.
 
-  **Since 2026-09-29 these come from `pr-gate.yml`, not `ci.yml`.** A pull
-  request and each merge-queue entry run the gate: the static checks (one job,
-  `_static.yml`), Linux GCC (with the Qt GUI when the change touches it, and
-  always in the queue), and in the queue Windows MSVC and, for an entry that
-  changes `src/`, the performance and memory comparisons. `ci.yml` runs after the
-  merge, one run at a time: the legs a merge can break, and nightly and on
-  request the whole matrix. Its aggregate is named `Verify Status` so it can
-  never be mistaken for the required check on a commit both ran on. The names of
-  the three required checks did not change, so this needed no rule edit. See
-  [CI for many agents](../docs/ci-agentic.md).
+The mandatory checks have these functions:
 
-  The quarantine check (no `src/quarantine` in the tree) is not selected in its
-  own right - it is a step of the gate's static job, so it still gates every
-  merge through `CI Status`. `Analyze (C++)` was removed 2026-08-31: `codeql.yml`'s PR
-  trigger then `paths-ignore`d `docs/**`/`**/*.md`, so on a docs-only PR the
-  required context never reported and the PR sat green-but-BLOCKED forever (the
-  code-scanning ruleset section below records the fuller version of the same
-  trap). Since 2026-09 `codeql.yml` has no PR trigger at all - see
-  [Nightly analysis and other visible-only scanners](#nightly-analysis-and-other-visible-only-scanners)
-  below. "Require branches to be up to date" is off: the merge queue below
-  makes each entry up to date server-side, without the rebase treadmill that
-  setting used to cause.
-- **Require conversation resolution before merging**
-- **Do not allow bypassing the above settings** (applies rules to admins too)
-- **Restrict who can push to matching branches** - only allow merges via PR;
-  block direct pushes
-- **Block force pushes**
-- **Restrict deletions**
+| Check | Workflow | Function |
+|---|---|---|
+| `Branch Name` | `pr-gate.yml` | It examines the name of the branch. |
+| `CI Status` | `pr-gate.yml` | It collects the results of the jobs in the gate. It fails if a planned job did not run. |
+| `Scan dependency diff` | `dependency-review.yml` | It fails if the pull request adds a dependency with a known vulnerability of moderate severity or higher. |
 
-On 2026-09-30 the rule on `main` carries the three required checks, zero
-required approvals with stale approvals dismissed, and blocks force pushes and
-deletions. It does not require conversation resolution and is not enforced for
-administrators (`enforce_admins` is off, and the `merge-queue-main` ruleset
-lists the repository admin role as an always-bypass actor), and its only push
-restriction is the pull-request requirement. Turning the first two on is the
-repository admin's decision.
+On 2026-09-30, two of these settings were different on `main`. The rule does not need conversation resolution, and it does not apply to administrators (`enforce_admins` is off). The `merge-queue-main` ruleset also lets administrators bypass it. The administrator decides if these settings change.
 
 ### Which jobs feed `CI Status`
 
-`CI Status` needs the gate's own jobs and nothing else: `Plan`, `Branch Name`,
-`Static checks`, `Toolchain versions`, `Linux GCC` and, when the plan or the
-queue asks for them, `Windows MSVC` and `Compare`. It fails closed: a job the
-plan asked for that was skipped is a failure. The static job (`_static.yml`) holds the
-lint, the oracle scripts' unit tests, the documentation path check, the
-generated support matrices, the packaging, fixture and quarantine checks and
-patch attribution, so all of them gate every merge through `CI Status`.
+`CI Status` needs only the jobs of the gate:
 
-Nothing in `ci.yml` is a member: the post-merge legs, the nightly matrix, the
-coverage, the ABI gate, `Python coverage`, `Build wheels` (`wheels.yml`),
-`Build and test` (`npm.yml`) and `Pack and verify` (`esp-component.yml`) run
-after the merge and cannot block one. A failure there reaches
-`main-health.yml`, which opens a `main-red` issue naming the merges since the
-`verified` branch. None of that is a required check.
+- `Plan`, `Branch Name`, `Static checks`, `Toolchain versions` and `Linux GCC`.
+- `Windows MSVC` and `Compare`, when the plan or the queue asks for them.
 
-Two rules still hold:
+`Static checks` (`_static.yml`) is one job. It contains the lint, the unit tests of the scripts, the documentation paths and the support matrices. It also contains the checks of the packaging, the fixtures, the quarantine directory and the patch attribution.
 
-- Keep `CI Status`'s own `name:` stable. That rendered string is what the
-  required check above is selected by, and renaming it leaves every PR pending
-  until an admin edits the rule.
-- `Compare` (`_compare.yml`) runs in the queue for an entry that changes
-  `src/`: the encoder's speed and heap churn at the commit the entry is queued
-  on and at its head. Its measuring job (`Performance and memory vs
-  base`) is informational and carries `continue-on-error`, so a build that
-  flakes blocks nothing, and it must not be made required in its own right:
-  that would turn hosted-runner timing noise into a merge blocker. Its
-  verdicts reach `CI Status` through `Performance gate` and `Memory gate`, which
-  fail an entry whose workload takes twice as long or whose heap churn at least
-  doubles, unless its pull request carries `perf-regression-approved` or
-  `memory-regression-approved`.
+`ci.yml` runs after the merge, and its result is `Verify Status`. It cannot block a merge, and neither can `wheels.yml`, `npm.yml` and `esp-component.yml`. If one of them fails, `main-health.yml` opens a `main-red` issue with the merges since the `verified` branch. See [CI for many agents](../docs/ci-agentic.md).
 
-Ruleset edits are the repository admin's, not a pull request's. If any check
-is wanted as a required one, add it by its exact name as rendered.
+These two rules are important:
+
+- **Do not change the `name:` of `CI Status`.** The rule selects the check by this name. With a different name, all pull requests wait until an administrator edits the rule.
+- **Do not make `Performance and memory vs base` a mandatory check.** This job of `_compare.yml` measures the speed and the heap of the encoder on a shared runner, and its result has noise.
+
+`Performance gate` and `Memory gate` give the results of the comparison to `CI Status`. They fail if a workload takes two times as long, or if its heap traffic is two times as large. The labels `perf-regression-approved` and `memory-regression-approved` accept such a change. The comparison runs only in the queue, for a change to the code of a library.
+
+To add a mandatory check, use its exact name. Only an administrator can edit a ruleset.
 
 ## Merge queue
 
-With many topic branches open against `main` at once, "require branches to be up to date
-before merging" turns into a rebase treadmill: every merge invalidates every other open PR's
-up-to-date status, forcing a fresh rebase and a full CI re-run before the next one can land -
-this is exactly what happened during the 2026-08-24 concurrent-PR push under the old
-`develop`-as-integration-branch model, where PRs needed repeated rounds of rebase/re-run before
-landing. A repository ruleset (`merge-queue-main`, `target: branch`,
-`conditions.ref_name.include: refs/heads/main`, one `merge_queue` rule) fixes this the way
-GitHub intends: PRs enter the queue once their own checks and review pass, GitHub merges each
-entry against the current queue tip server-side and re-runs the required checks against that
-up-to-date state automatically, then merges when green - no manual rebase-and-rerun.
+The ruleset `merge-queue-main` puts each pull request in a queue after its checks pass. GitHub merges each entry with the latest `main` and runs the mandatory checks again. If they pass, it merges the entry. Thus you do not have to rebase a branch after each merge.
 
-Configured `merge_queue` rule parameters: `merge_method: MERGE` (matches
-this repo's real-merge-commit convention, not squash), `grouping_strategy:
-ALLGREEN`, `max_entries_to_build: 8` (2 to begin with, raised to 4 on
-2026-08-28 when the self-hosted fleet grew to 13 Linux / 7 Windows runners
-shared org-wide, see `docs/ci-self-hosted-runners.md`, and to 8 by the
-ruleset's last edit, on 2026-09-12; GitHub-hosted concurrency is still capped
-at 20 jobs account-wide on this org's Free plan, and the gate's jobs run on
-hosted runners, so building more queue entries at once than that pool can
-bear just adds to the same backlog the queue is meant to relieve),
-`max_entries_to_merge: 5`,
-`min_entries_to_merge: 1`, `min_entries_to_merge_wait_minutes: 5`,
-`check_response_timeout_minutes: 180` (raised from 60 on the same date: a
-queue entry's matrix legs can wait more than an hour for a fleet slot under
-load, and the default timed entries out before their checks reported). Re-tune
-`max_entries_to_build` if the fleet changes size or the account moves off
-the Free tier.
+| Parameter | Value |
+|---|---|
+| `merge_method` | `MERGE` |
+| `grouping_strategy` | `ALLGREEN` |
+| `max_entries_to_build` | 8 |
+| `max_entries_to_merge` | 5 |
+| `min_entries_to_merge` | 1 |
+| `min_entries_to_merge_wait_minutes` | 5 |
+| `check_response_timeout_minutes` | 180 |
 
-**The queue alone does not fix an oversubscribed account.** On
-2026-08-24, ~30 topic branches were open and pushing at once; even with only
-2 entries building at a time, each PR's *own* pre-queue `pull_request` CI run
-still competed for the same ~20-job account-wide ceiling and 3/2-runner
-self-hosted fleet, so hundreds of job requests queued behind a handful of
-running slots regardless of the queue's throttling. The queue serializes the
-*merge* step; it does not - and cannot - create more CI capacity. Keep the
-number of topic branches actively pushing at once roughly within what the
-fleet above can run concurrently; a burst larger than that will still back
-up no matter how the branches are named or which branch they target.
+The gate takes about a quarter of an hour. Thus an administrator can decrease `min_entries_to_merge_wait_minutes` to 1 and `check_response_timeout_minutes` to 60. If the number of runners changes, examine `max_entries_to_build` again. The GitHub Free plan has a maximum of 20 hosted jobs at the same time.
 
-**Every workflow that produces one of `main`'s required status checks must
-also trigger on the `merge_group` event**, not just `push`/`pull_request` -
-GitHub only runs workflows that opt into `merge_group` on the queue's
-temporary `gh-readonly-queue/main/...` ref, so a workflow missing that
-trigger never reports its check there and every queue entry sits until
-`check_response_timeout_minutes` expires. `pr-gate.yml` and
-`dependency-review.yml` carry it (see each workflow's own `merge_group`
-comment) - add it to anything else that later becomes a required check on
-`main`. The converse also holds: a workflow that produces no required check
-must NOT carry `merge_group`, or every queue entry burns a run of it for
-nothing - which is why `codeql.yml` and `msvc-analysis.yml` lost theirs in
-2026-09, and why `ci.yml` lost its on 2026-09-29 when the gate took over.
+**The queue does not increase the CI capacity.** The gate of each pull request also runs before the queue, on the same runners. Keep the number of active branches near the number that the runners can process (see `docs/ci-self-hosted-runners.md`).
 
-With a gate that finishes in about a quarter of an hour,
-`min_entries_to_merge_wait_minutes` (5) is a large share of each merge's
-latency, and `check_response_timeout_minutes` (180) is far longer than a
-healthy entry needs. Lowering the first to 1 and the second to 60 are ruleset
-edits for the repository admin, and both are still at 5 and 180.
+**A workflow with a mandatory check must also have the `merge_group` trigger.** GitHub runs only such workflows for the queue. Without the trigger, each entry waits until the timeout. `pr-gate.yml` and `dependency-review.yml` have it. Do not add the trigger to a different workflow, because it would then run for each entry without a purpose.
 
 ## Code-scanning gate (ruleset, disabled)
 
-A repository ruleset `code-scanning-gate-main` (`target: branch`,
-`refs/heads/main`, one `code_scanning` rule: PREfast at
-`errors_and_warnings`, CodeQL at `errors` alerts / `high_or_higher` security
-alerts) was created 2026-08-24 to block merges on new scanner findings and
-**disabled** on 2026-08-31. It still exists in that state (as of 2026-09-30);
-the analysis workflows moved to a nightly schedule in 2026-09. Why it was
-disabled: a
-`code_scanning` rule waits for every analysis category the target branch has
-previously seen, and `main` carries four CodeQL categories - `cpp`,
-`python`, `javascript-typescript` and `java-kotlin` - and at the time the
-last of those was produced only by `_build.yml`'s `build-android` job,
-which `ci.yml` gates behind `changes.outputs.code == 'true'`; `codeql.yml`
-and `msvc-analysis.yml` also `paths-ignore`d docs then. A docs-only PR
-therefore could never satisfy the rule and sat un-mergeable forever: no
-docs-only PR merged between the ruleset's creation and its disabling.
+The ruleset `code-scanning-gate-main` blocks a merge that has new alerts from PREfast or CodeQL. **It is disabled, and it must stay disabled.**
 
-Why it must stay disabled: since 2026-09 every CodeQL category - `cpp`,
-`python`, `javascript-typescript` and `java-kotlin`, the last having moved
-out of `build-android` into the nightly matrix - and the PREfast analysis
-are produced only by nightly runs on `refs/heads/main`, never on a PR merge
-commit or a merge-queue ref. A `code_scanning` rule would wait for an
-analysis of the PR merge commit in every category `main` has ever seen, so
-enabling it would block every PR - docs-only or not - on "Code scanning
-is waiting for results" indefinitely. If a merge-time analysis gate is ever
-wanted again, it has to come with per-PR analysis in every category, which
-this repo has deliberately moved away from.
+A `code_scanning` rule waits for an analysis in each category that `main` has: `cpp`, `python`, `javascript-typescript`, `java-kotlin` and PREfast. Only the nightly runs on `main` make these analyses. Thus the rule would block all pull requests. To use such a gate, the project must first analyse each pull request in all the categories.
 
 ## Nightly analysis and other visible-only scanners
 
-`codeql.yml`, `msvc-analysis.yml` (MSVC Code Analysis, `/analyze`),
-`static-analysis.yml` (clang-tidy) and `sonarcloud.yml` run nightly against
-`main` - cron times of 02:17 to 02:35 UTC, see `docs/ci-self-hosted-runners.md`
-"Nightly analysis window"; GitHub starts scheduled workflows four to six and a
-half hours after their cron time (see "The tiers" in
-[CI for many agents](../docs/ci-agentic.md)) - and none of them reports on a PR
-at all. The first three
-put their alerts in **Security → Code scanning** against `refs/heads/main`;
-because nothing reliably notifies anyone about a new default-branch alert,
-each workflow fails on findings since the previous nightly and opens or
-refreshes a `nightly-analysis` issue (one per engine, via
-icl-common-infra's `report-nightly-failure` action). Close the issue once the findings
-are fixed or dismissed with a justification. SonarCloud is the exception to
-the Security-tab part: its findings live in its own dashboard, and what fails
-the job is its quality gate on new code.
+These workflows run each night on `main`, and not on a pull request:
 
-`osv-scanner.yml`, `zizmor.yml` and `scorecard.yml` upload SARIF to
-**Security → Code scanning** but don't fail PR checks - triage their alerts
-there rather than via a required status check (see each workflow's header
-comment for why). `scorecard.yml`'s branch-protection sub-check scores more completely
-with a fine-grained PAT (read-only, "Administration: read") added as a repo
-secret named `SCORECARD_READ_TOKEN`; without it, that one sub-check just
-degrades gracefully instead of failing.
+| Workflow | Tool | Where the results are |
+|---|---|---|
+| `codeql.yml` | CodeQL | **Security → Code scanning** |
+| `msvc-analysis.yml` | MSVC Code Analysis (`/analyze`) | **Security → Code scanning** |
+| `static-analysis.yml` | clang-tidy | **Security → Code scanning** |
+| `sonarcloud.yml` | SonarCloud | The dashboard of SonarCloud. The job fails if the quality gate for new code fails. |
 
-`strip-footers.yml` removes tool attribution from pull request bodies, issues, comments and reviews. It is not
-a required check. It calls the shared workflow of `icl-common-infra`, so a new footer form is
-added there.
+The cron times are from 02:17 to 02:35 UTC, but GitHub starts the workflows some hours later. See "Nightly analysis window" in `docs/ci-self-hosted-runners.md` and "The tiers" in [CI for many agents](../docs/ci-agentic.md).
+
+If a workflow finds something new, it fails and opens or updates a `nightly-analysis` issue, one for each tool. Close the issue after you correct the findings, or after you dismiss them with a reason.
+
+`osv-scanner.yml`, `zizmor.yml` and `scorecard.yml` also send their results to **Security → Code scanning**. They do not fail a pull request. The branch-protection part of `scorecard.yml` is better with the secret `SCORECARD_READ_TOKEN`. This is a fine-grained token with "Administration: read".
+
+`strip-footers.yml` removes the attribution of tools from pull requests, issues, comments and reviews. It is not a mandatory check. It uses the shared workflow in `icl-common-infra`, so add a new type of footer there.
 
 ## Dependabot pull requests
 
-`dependabot-auto-merge.yml` flips the auto-merge bit on a routine (non-major)
-Dependabot PR; GitHub then puts it in the merge queue once every required check
-above passes, and the queue runs them again on the merged tree. Auto-merge has to
-be allowed repo-wide in **Settings → General → Pull Requests → Allow auto-merge**.
+`dependabot-auto-merge.yml` turns on auto-merge for a Dependabot pull request that is not a major update. After the mandatory checks pass, GitHub puts it in the queue. <!-- ste-off -->**Settings → General → Pull Requests → Allow auto-merge**<!-- ste-on --> must be on.
 
-The bit has to be set with a person's token, not the Actions `GITHUB_TOKEN`.
-Set by `GITHUB_TOKEN` it is inert under the merge queue: green Dependabot PRs sat
-unmerged for days with it on. And a queue entry created with `GITHUB_TOKEN` gets
-no `merge_group` run, so it would hang until the 180-minute check timeout and
-hold up the entries behind it. The workflow therefore reads the secret
-`MERGE_QUEUE_TOKEN`:
+The workflow needs a token of a person, in the secret `MERGE_QUEUE_TOKEN`. The `GITHUB_TOKEN` of Actions has no effect here, because a queue entry from it starts no `merge_group` run. To make the token:
 
-- Create a fine-grained personal access token for this repository only, with
-  **Contents** and **Pull requests** read and write, and an expiry you will
-  remember.
-- Store it under **Settings → Secrets and variables → Dependabot** as
-  `MERGE_QUEUE_TOKEN`. A Dependabot-triggered run reads that store, not the
-  Actions one.
-- Without it the job fails (`MERGE_QUEUE_TOKEN is not set`) and enables nothing,
-  so the PR shows a red **Enable auto-merge** check instead of sitting green and
-  unmerged. `GITHUB_TOKEN` is never used as a fallback: the bit it sets is inert,
-  and `gh pr merge --auto` does not replace a bit that is already set, so a PR
-  that took the fallback stays stuck after the secret is added. When the token
-  expires `gh pr merge` fails the same way: a run of red **Enable auto-merge**
-  checks on Dependabot PRs means rotating it, and then re-running the failed
-  jobs.
+1. Create a fine-grained personal access token for this repository only.
+2. Give it read and write access to **Contents** and **Pull requests**.
+3. Set an expiry date that you will remember.
+4. Keep it in **Settings → Secrets and variables → Dependabot** as `MERGE_QUEUE_TOKEN`. Do not use the store for Actions.
 
-A conflict is Dependabot's to rebase (`rebase-strategy` in
-`.github/dependabot.yml`), and the push runs the gate and this workflow again.
+Without the token, or after its expiry date, the **Enable auto-merge** check fails. Make a new token, and then run the failed jobs again.
+
+If a Dependabot pull request has a conflict, Dependabot rebases it (`rebase-strategy` in `.github/dependabot.yml`).

@@ -297,7 +297,6 @@ TEST_CASE("network sinks rows: pairing outcomes for the selected sink become the
     CHECK(error_after(AbortReason::kAttemptTimeout) == "Took too long. Pair again for a new code.");
     CHECK(error_after(AbortReason::kConcurrentAttempt) == "Another pairing attempt is already in progress.");
     CHECK(error_after(AbortReason::kMethodNotSupported) == "The sink could not complete pairing.");
-    CHECK(error_after(AbortReason::kPinLengthUnacceptable) == "The sink could not complete pairing.");
     CHECK(error_after(AbortReason::kUserCancelled).empty());
 
     // Ignored: no reason, a sink that is not selected, a client nothing knows.

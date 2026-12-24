@@ -1,82 +1,54 @@
 # Object signing (the EMDF protection tag)
 
-A clean-room Atmos stream from this encoder is a valid Atmos-in-E-AC-3 stream: the bed decodes
-everywhere, and the JOC/OAMD object metadata is spec-correct. But a **Dolby-licensed decoder**
-does one extra thing before it will reconstruct the objects — it checks a keyed authenticity tag
-carried in the stream's EMDF *protection* field. Without a valid tag it plays the plain 5.1 bed
-instead of the height-rendered objects (see [Atmos & JOC](atmos-joc.md#two-limitations)).
+An Atmos stream from this encoder is a correct Atmos stream in E-AC-3. All decoders play the bed, and the JOC and OAMD data follows the specification. But a **decoder with a Dolby licence** does one more check before it plays the objects. It examines a keyed tag in the *protection* field of the EMDF container. Without a correct tag, it plays the 5.1 bed and not the objects ([Atmos & JOC](atmos-joc.md#two-limitations)).
 
-`iclforge::ac3::signing` computes that tag.
+`iclforge::ac3::signing` calculates a tag for that field.
 
 ## The library has no key — you provide it
 
-This is the one thing to take away from this page:
+This is the most important fact on this page:
 
-> **`iclforge::ac3::signing` contains no key, and never will. Every user of the library supplies their own
-> key at runtime — this project's own tools included, and any consumer outside this project
-> equally.** The library cannot sign anything until *you* hand it a key.
+> **`iclforge::ac3::signing` contains no key, and never will. Each user of the library supplies their own key when the program runs. This includes the tools of this project.** The library cannot sign until *you* give it a key.
 
-That is a deliberate design boundary, not a gap to be filled later. The signer holds no embedded
-key, reads none from the build, and has no way to obtain or derive one. What it ships is only the
-*algorithm*:
+This is our decision, and not a missing function. The library contains no key, does not read one during the build, and cannot calculate one. It has only the *method*:
 
-| Part | Where it comes from | In the library? |
+| Part | Source | In the library? |
 |---|---|---|
-| **HMAC-SHA-256** | FIPS 180-4 / RFC 2104, public standards | Yes — `libs/base/src/crypto/`, dependency-free |
-| **What gets authenticated** — which frame regions feed the HMAC, and where the tag is written | The public container layout this codec already emits (`libs/objects/src/emdf.cpp`, the E-AC-3 syntax, TS 103 420) | Yes — `libs/ac3/src/signing/emdf_atmos_signer.cpp` |
-| **The key** | You provision it — exactly as a licensed tool (DEE) receives its own via iLok | **No — never** |
+| **HMAC-SHA-256** | FIPS 180-4 and RFC 2104, which are public standards | Yes, in `libs/base/src/crypto/`, without other libraries |
+| **The data in the tag,** and the position of the tag | The public layout of the container (`libs/objects/src/emdf.cpp`, the E-AC-3 syntax, TS 103 420) | Yes, in `libs/ac3/src/signing/emdf_atmos_signer.cpp` |
+| **The key** | You. A licensed tool (DEE) gets its key through iLok. | **No, never** |
 
-A stream signed with a key that does not match a given decoder's simply fails that decoder's check,
-exactly as an unsigned one does. Providing a key that a particular licensed decoder accepts — and
-being entitled to use it — is entirely the library user's responsibility, whether that user is this
-project or someone building on `iclforge::ac3::signing` elsewhere.
+If the key does not agree with that of a decoder, the check in that decoder fails, as for a stream without a signature. You are responsible for a key that a licensed decoder accepts, and for the right to use it.
 
 !!! note "The tag construction, precisely"
-    `tag = HMAC-SHA-256(key, A ‖ B)`, truncated to the primary protection field's width.
-    **A** is the frame bitstream with its framing/metadata/skip/CRC regions excised and the
-    remainder packed and padded to a 16-bit word. **B** is the EMDF container content with the
-    protection-tag bits zeroed. The tag is written into `protection_bits_primary` and `crc2` is
-    recomputed. Frames with no object container are left untouched.
+    `tag = HMAC-SHA-256(key, A ‖ B)`, cut to the width of the primary protection field.
+
+    - **A** is the bitstream of the frame without the framing, metadata, skip and CRC parts. The remainder is packed, with padding to a word of 16 bits.
+    - **B** is the contents of the EMDF container, with zeros in the bits of the tag.
+
+    The library writes the tag into `protection_bits_primary`, and calculates `crc2` again. It does not change a frame without an object container.
 
 ## Verifying a tag this signer wrote
 
-`iclforge::ac3::signing` also checks its own tag: `verify_atmos_frame`/`verify_atmos_stream` recompute the
-same HMAC over the same frame regions and compare it against what a frame's
-`protection_bits_primary` already holds, without modifying anything. That is useful for round-trip
-testing, catching tampering or corruption of this project's own signed test assets, and CI/delivery
-QC — **it is not an interoperability path to a real Dolby-licensed decoder**. Only that decoder's
-own proprietary auth gate decides whether a licensed player accepts a stream's objects; this
-library has no visibility into that gate at all, and checking this library's own tag says nothing
-about whether a Dolby decoder would too. See [What this is not](#what-this-is-not) below.
+`verify_atmos_frame` and `verify_atmos_stream` calculate the tag again and compare it with `protection_bits_primary`. They change nothing. Use them for tests, to find changes in your own signed files, and for the quality control of a delivery.
 
-A frame with no EMDF object container is neither "verified" nor "failed" — there is nothing in it
-to check — so `verify_atmos_frame` returns one of three outcomes, not a bool:
+**They do not tell you if a Dolby decoder accepts the stream.** Only that decoder can make this decision, and this library does not know its check ([What this is not](#what-this-is-not)).
+
+`verify_atmos_frame` returns one of three results:
 
 | `VerifyResult` | Meaning |
 |---|---|
-| `kNoContainer` | no EMDF object container in this frame — nothing to verify |
-| `kValid` | container present, tag matches the supplied key |
-| `kMismatch` | container present, tag does **not** match the supplied key |
+| `kNoContainer` | The frame has no EMDF object container, and there is nothing to verify |
+| `kValid` | There is a container, and the tag agrees with your key |
+| `kMismatch` | There is a container, and the tag does **not** agree with your key |
 
-`verify_atmos_stream` walks every syncframe and returns a `VerifySummary` (`valid` / `mismatch` /
-`no_container` counts) — the aggregate shape, mirroring `sign_atmos_stream`'s own frame-count
-return, rather than a per-frame vector callers would otherwise have to reduce themselves.
+`verify_atmos_stream` examines each syncframe, and returns a `VerifySummary` with the three numbers (`valid`, `mismatch`, `no_container`).
 
-A tag only vouches for what it covers, so `kValid` also requires that the frame's object layer *is*
-that container and nothing beside it. The tag hashes the container's content and the audio around
-it, and every skip field is excised from the authenticated message — so a second payload in
-another block's skip field, or bytes trailing the container in its own, would sit outside the tag.
-The signer's own encoder writes exactly one container in one block's skip field and nothing
-elsewhere; a frame that carries more than that is a `kMismatch` even when its tag matches, and so
-is a container that declares no primary protection field (Table H.2.5 reserves
-`protection_length_primary` `00`; there is no tag to match).
+**The container must be all of the object data.** The tag does not include the skip fields. Thus more data in the skip field of a different block, or after the container, is outside the tag. The encoder of this project writes only one container. A frame with more data is a `kMismatch`, also if its tag is correct. A container without a primary protection field is also a `kMismatch` (Table H.2.5 reserves that value).
 
 ### Several keys: the keyring
 
-An operator rarely has one key — a facility signs per show, per year or per customer, and a QC pass
-has to accept any of them. `verify_atmos_stream_any` / `verify_atmos_frame_any` take a list of
-keys and call a frame valid when **any** of them reproduces its tag. Signing is per frame, so a
-stream spliced from material signed under different keys verifies against a list that holds each.
+You can have more than one key, for example one for each show, year or customer. `verify_atmos_stream_any` and `verify_atmos_frame_any` take a list. A frame is correct if **one** of the keys gives its tag. The signature is for each frame. Thus you can verify a stream with parts that have different keys.
 
 ```cpp
 const std::vector<iclforge::base::crypto::SigningKey> ring{key_2025, key_2026};
@@ -85,14 +57,11 @@ const auto summary = iclforge::ac3::signing::verify_atmos_stream_any(stream, rin
 // how many frames key i accepted (the first accepting key is credited).
 ```
 
-A keyring adds no authority — every key in it is one the operator provisioned, exactly as for a
-single key. An empty list, or a list of empty keys, accepts nothing: a frame with a container is
-then a mismatch, never a pass.
+All the keys in the list are yours. If the list has no key, or only empty ones, each frame with a container is a mismatch.
 
 ## Using the library (any consumer)
 
-Any code that links `iclforge::ac3` gets a key-less signer and must construct a key to use it. The
-whole API surface is the key type plus the sign/verify calls:
+A program that links `iclforge::ac3` gets a signer without a key. You use the key type, and the functions to sign and to verify:
 
 ```cpp
 #include "iclforge/base/crypto/signing_key.hpp"
@@ -110,298 +79,162 @@ iclforge::ac3::signing::VerifySummary v = iclforge::ac3::signing::verify_atmos_s
 // v.valid == n, v.mismatch == 0, assuming `stream` and `key` are unchanged.
 ```
 
-Full program: [`examples/object_signing.cpp`](https://github.com/iainchesworthlabs/iclforge/blob/main/examples/object_signing.cpp)
-— encodes a two-object Atmos stream and signs it; see [Object signing](../library/signing.md)
-in the library reference for the rest of the API surface.
+Full program: [`examples/object_signing.cpp`](https://github.com/iainchesworthlabs/iclforge/blob/main/examples/object_signing.cpp). It encodes an Atmos stream with two objects and signs it. For the other functions, refer to [Object signing](../library/signing.md) in the library section.
 
-- `SigningKey` owns the key bytes and **zeroizes them on destruction**; it is never persisted.
-- An empty `SigningKey` (the default) signs nothing — `sign_atmos_stream` returns 0 and leaves the
-  stream untouched. There is no way to end up signed without having supplied a key.
-- `load_signing_key()` is a convenience resolver (a path argument, then `ICLFORGE_SIGNING_KEY_FILE`,
-  then an inline `ICLFORGE_SIGNING_KEY`) for tools that take a key from the environment; a library
-  consumer can ignore it and construct `SigningKey` directly from bytes it obtained however it likes.
-- **Key format: base64, a `0xHH` byte array, or raw bytes.** `decode_signing_key()` (which
-  `load_signing_key()` uses, and which you can call yourself on bytes you already hold)
-  base64-decodes its input when it is valid base64 — the form a GitHub secret must use, since a
-  secret is text and can't carry a raw binary key — then tries a comma/whitespace-separated
-  `0x56, 0x6c, 0xef, ...` byte array, the shape a disassembler or decompiler typically exports a
-  found secret in, and otherwise takes the content as raw key bytes. All three are unambiguous in
-  practice (the array form's `0x` prefixes and commas aren't valid base64 characters); **plain hex
-  with no `0x` prefix is not its own supported format** (a hex string is itself valid base64, so
-  the two can't be auto-distinguished). Content that is entirely hex/array-shaped characters (hex
-  digits, `x`, comma, brace/bracket punctuation) but still fails to parse as either recognized
-  format is refused outright, rather than silently taken as literal ASCII bytes: a mis-copied or
-  truncated array export looks nothing like a random binary key, and signing with the
-  wrong secret this way produces a stream that verifies fine against itself while a real decoder
-  rejects it — the exact failure mode this check exists to turn into a clear error instead. So one
-  base64 value works everywhere: as the CI secret, as `ICLFORGE_SIGNING_KEY`, or as a
-  `signing-key=` file — and a raw binary key file, or a copy-pasted `0xHH` array, decodes to the
-  same bytes.
+- `SigningKey` contains the key, and **sets it to zero when it is destroyed**. The library never saves it.
+- An empty `SigningKey` (the default) signs nothing. `sign_atmos_stream` returns 0 and does not change the stream.
+- `load_signing_key()` reads a key from a path, then from `ICLFORGE_SIGNING_KEY_FILE`, then from `ICLFORGE_SIGNING_KEY`. You can also make a `SigningKey` directly from your bytes.
 
-Everything below is just *how the two front ends in this repository supply their own key* — worked
-examples of the rule above, not additional machinery.
+**The format of the key** is base64, a list of `0xHH` bytes, or the bytes as they are. `decode_signing_key()` tries them in this sequence:
+
+- **Base64** is necessary for a GitHub secret, which can contain only text.
+- **A list** such as `0x56, 0x6c, 0xef` is the format that a disassembler writes.
+- **Hexadecimal text without `0x`** is not a format, because it is also correct base64.
+- **An incorrect list is an error.** If the text has only the characters of a list, but the library cannot read it, the library refuses it. If not, an incomplete copy would become an incorrect key. The stream would then be correct for this library and not for a real decoder.
+
+Thus the same base64 text is correct as a CI secret, in `ICLFORGE_SIGNING_KEY`, and in a `signing-key=` file.
+
+The next section shows how the applications in this repository get their key.
 
 ## How this project supplies its key
 
 ### Desktop CLI
 
-Signing is **off unless you both ask for it and provide a key**:
+`forge` signs only if you **ask for it and supply a key**:
 
 ```bash
 forge atmos out.ec3 8 448 4 6 objects sign-objects signing-key=/path/to/atmos.key
 ```
 
-- `sign-objects` requests signing.
-- `signing-key=<path>` names the key file (preferred — a path doesn't leak into `ps`/shell history).
-- Or, instead of `signing-key=`, set `ICLFORGE_SIGNING_KEY_FILE` (a path) or `ICLFORGE_SIGNING_KEY`
-  (the key inline, base64 or raw) — the same resolver order `load_signing_key()` uses.
+- `sign-objects` turns signing on.
+- `signing-key=<path>` is the file with the key. A path is better than the key itself, because it does not show the key in `ps` or in the shell history.
+- As an alternative, set `ICLFORGE_SIGNING_KEY_FILE` (a path) or `ICLFORGE_SIGNING_KEY` (the key as text).
 
-`sign-objects` with no key anywhere is a hard error (it won't silently ship an unsigned stream); no
-`sign-objects` leaves the container unsigned, and — because a decoder that validates the tag can
-refuse an unsigned-but-present container instead of falling back to the bed (the receiver in the
-[Raspberry Pi test](../platforms/raspberry-pi.md#live-hdmi-passthrough-to-a-real-receiver) fell
-back) — you'll usually want `mode bed51` there so the stream omits the container and plays as 5.1
-everywhere. See [CLI metadata options](../forge/cli/metadata-options.md).
+With `sign-objects` and no key, the command stops with an error. Without `sign-objects`, the container has no signature. A decoder that examines the tag can then refuse the stream. The receiver in the [Raspberry Pi test](../platforms/raspberry-pi.md#live-hdmi-passthrough-to-a-real-receiver) played the bed. If you do not sign, `mode bed51` is usually better. It writes no container, and all decoders play it as 5.1 ([Metadata options](../forge/cli/metadata-options.md)).
 
-`decode`/`monitor` have the mirror-image option, `verify-objects`, to check a stream's tag instead
-of writing one:
+**`verify-objects`** is an option of `decode` and `monitor`, and examines the tag:
 
 ```bash
 forge decode signed.ec3 out.wav verify-objects signing-key=/path/to/atmos.key
 ```
 
-- Checking is **just as opt-in as signing**: `verify-objects` is off by default, and a `decode` or
-  `monitor` invocation with no `verify-objects` plays a signed stream exactly like an unsigned one —
-  it never routes through the checker at all. `Eac3Decoder` itself never gains any knowledge of
-  `iclforge::ac3::signing`; the check runs separately, over the same raw stream bytes, and only when the
-  operator asks for it.
-- With `verify-objects` and a key, every frame's tag is checked and a summary is reported
-  (`N valid, M mismatched, K unsigned`). Any mismatch is a hard failure — the command refuses,
-  exactly like `sign-objects` refuses a request with no key — rather than decoding some frames and
-  silently skipping others: a signed stream is either verified or the command refuses, never a
-  silent partial pass.
-- `verify-objects` with no key anywhere is the same hard error `sign-objects` gives.
-- A frame with no object container (a plain AC-3/E-AC-3 stream, or an Atmos `bed51` stream) reports
-  as unsigned, not as a mismatch — there is nothing in it to check.
-- **`signing-key=` repeats.** Give it once per key and a frame is good under any of them; the
-  summary then says which key accepted how many (`object signature: 40 valid (key 1 (a.key) 30,
-  key 2 (b.key) 10), 0 mismatched, 0 unsigned frame(s)`). With paths given the environment
-  variables are not consulted, so an exported `ICLFORGE_SIGNING_KEY` cannot quietly widen the set.
-  `sign-objects` signs with exactly one key and refuses a second.
+- It is off by default. Without it, `forge` plays a signed stream as it plays any other. `Eac3Decoder` knows nothing about signatures.
+- It examines each frame and shows the result (`N valid, M mismatched, K unsigned`). If one tag is not correct, the command stops with an error. It never decodes only some of the frames.
+- Without a key, the command stops with an error.
+- A frame without an object container is unsigned, and not a mismatch.
+- **You can give `signing-key=` more than once.** A frame is correct with any of the keys, and the result shows the number of frames for each. If you give a path, `forge` does not read the environment variables. `sign-objects` accepts only one key.
 
-`gate-objects` is the other policy, the licensed one:
+**`gate-objects`** does what a licensed receiver does:
 
 ```bash
 forge decode show.ec3 out.wav gate-objects signing-key=/keys/2025.key signing-key=/keys/2026.key
 ```
 
-- A frame whose object layer verifies is decoded as objects; any other frame — unsigned, signed
-  under a key not in the set, or altered after signing — is decoded as its 5.1 **bed**, and the
-  command carries on and succeeds. That is what a licensed AVR does with a stream it cannot
-  authenticate, and the opposite of `verify-objects`, which refuses.
-- The decision is per syncframe, like the tag. A stream that is good for a stretch and unsigned
-  after it plays as objects and then as its bed.
-- It is built from the pieces above, not a second path into the decoder: a frame that does not
-  verify has its object layer **removed** by the same lossless rewrite `strip_objects` does (the
-  bed audio is bit-identical, no re-encode), and the decode runs over the result. `Eac3Decoder`
-  still never learns that signing exists, and the gated stream is an ordinary stream any decoder
-  plays.
-- **It fails closed.** A frame that carries an object layer this build can neither verify nor
-  remove (a shape outside the frame walker's scope) is an error, not a pass — passing it on would
-  play objects nothing authenticated. A stream with no object layer at all is not an error.
-- `gate-objects` and `verify-objects` cannot be combined: one says "refuse" and the other "play the
-  bed".
-- Like `verify-objects`, it needs a key and is a usage error on AC-4.
+- It decodes the objects of a frame with a correct tag. For all other frames, it decodes the 5.1 **bed** and continues.
+- The decision is for each syncframe. Thus a stream can start with objects and continue as a bed.
+- It **removes** the object data of a frame that is not correct, as `strip_objects` does. The audio of the bed does not change, and there is no new encode. Any decoder can play the result.
+- **If it cannot verify or remove the object data of a frame, the command stops with an error.** A stream without object data is not an error.
+- You cannot use it together with `verify-objects`.
+- It needs a key, and does not accept AC-4.
 
 ### Shield app (on-device signing)
 
-The Shield demo signs each frame on the device, so its key has to be present in the APK as a bundled
-asset, `app/src/main/assets/signing.key` — **gitignored, never committed**. It is materialized from
-the `ATMOS_SIGNING_KEY` repository secret at build time, and the app decodes it (base64 or raw)
-through the same `decode_signing_key()` the CLI uses:
+The Shield application signs each frame on the device. Thus its key is in the APK, as `app/src/main/assets/signing.key`. Git **ignores this file, and you must never commit it**. The application reads it with `decode_signing_key()`:
 
-- Both `ci.yml` and `release.yml` forward the secret to the `build-android` job, which writes the
-  base64 secret verbatim into the asset before the Gradle build. Signing is gated purely on the
-  secret being set — so **any** Shield build signs when it is, debug or release. With no secret (or
-  on a fork PR, where secrets don't flow) the step is skipped and the build is the safe, unsigned app.
-- Locally, drop your own `signing.key` (base64 or raw bytes) into `app/src/main/assets/` before
-  building.
+- **In CI,** `ci.yml` and `release.yml` give the secret `ATMOS_SIGNING_KEY` to the `build-android` job. The job writes it into the file before the Gradle build. Thus **each** build signs if the secret is there, also a debug build. Without the secret, or in a PR from a fork, the application does not sign.
+- **On your computer,** put your own `signing.key` (base64 or bytes) into `app/src/main/assets/` before the build.
 
-At startup the app loads the asset; present → the object container is emitted and signed, absent →
-the app streams the unsigned `bed51`-equivalent, always safe on any receiver.
+If the key is there, the application writes the object container and signs it. If not, it writes a stream like `bed51`, which each receiver can play.
 
 !!! warning "A signed APK contains the key"
-    On-device signing means the key ships **inside** any signed-build APK as that asset — and since
-    the secret gates every build, that includes the debug APK CI produces on each push, not just
-    releases. Anyone with such an APK can extract the key, so it is as sensitive as the key itself:
-    sideload it to your own device and never distribute it. See [Android](../platforms/android.md).
+    The key is **in** each APK of a build that signs. This includes the debug APK that CI makes for each push. Any person with the APK can get the key from it. Install it only on your own device, and never give it to other people. Refer to [Android](../platforms/android.md).
 
 ## Sibling: TrueHD Evolution
 
-TrueHD carries its object audio metadata in an **evolution frame** in the extra data of an access unit (TH spec §15.4, §16.1), and
-that frame has an `evo_protection()` field with the same shape as E-AC-3's EMDF one. `iclforge::truehd::signing`
-(`libs/truehd/include/iclforge/truehd/signing/evolution_signer.hpp`) gives it the capability set this page describes for E-AC-3: sign,
-verify against one key or a keyring, a key-free "is a tag present" check, and a gate that falls back to the bed. A TrueHD stream does
-not need any of it: a bed-only stream is valid with no evolution frame at all.
+TrueHD has its object metadata in an **evolution frame**, in the extra data of an access unit (TH spec §15.4, §16.1). That frame has a field `evo_protection()`, with the same structure as the EMDF field. `iclforge::truehd::signing` (`libs/truehd/include/iclforge/truehd/signing/evolution_signer.hpp`) has the same functions as those for E-AC-3. A TrueHD stream with only a bed needs no evolution frame.
 
 ```
 tag = HMAC-SHA-256( key, M ) [ : Np / 8 ]
 ```
 
-`Np` is the width of the primary protection field (1, 4 or 16 bytes, from its length code). **`M` is the whole access unit** with four
-regions zeroed and nothing else changed: the primary and secondary protection fields; the zero fill inside the evolution payload after
-the frame; the extra data's padding between the payload and its parity byte; and the parity byte. Everything else is covered: the
-unit's header word (its check nibble and length) and `input_timing`, the substream directory, the major sync with its CRC, every
-substream segment, and the evolution payload's version, key id, payload ids, configurations and bytes. So an edit to the object
-metadata, the major sync, the directory or the audio fails the tag, and an edit to the padding, the fill or the parity does not (it
-gives the extra data's own parity error). Signing writes the tag and recomputes the parity byte (TH spec §16.4); **no length, no payload
-size and no check nibble changes**, so a signed stream is exactly as long as the unsigned one. Nothing is carried from one unit to the
-next.
+`Np` is the width of the primary protection field: 1, 4 or 16 bytes. **`M` is the full access unit,** with zeros in only these parts:
 
-- **Sign after the last edit.** Because the major sync is covered, `forge metadata` with a channel-meaning edit and `sign-objects`
-  together edit first and sign second; editing a signed stream without signing again leaves its tags failing (and `forge` says so).
-- **Sole container.** Because the fill and the padding are outside the message, a frame is signed and verified only when the extra data
-  holds nothing else: no bytes after the container inside the payload, zero padding after it. A frame with more than that is a mismatch
-  even when the digest matches, and **signing refuses such a frame** (it returns false and changes nothing, rather than write a tag
-  that would then fail). That is one more condition than an empty key, no readable frame and a primary length code of 0.
-- **No stream signature.** A cut or a joint at unit boundaries leaves every tag valid, and the audio between the tags is covered only
-  unit by unit. This is a property of a per-frame tag. TrueHD spec §16.3.3 still holds: no TrueHD stream carries a whole-stream content
-  signature, and this library does not add one; there is no plan to. AC-4 has one, and it is a separate scheme.
+- the primary and secondary protection fields
+- the fill after the frame in the evolution payload
+- the padding between the payload and its parity byte
+- the parity byte.
 
-**This is iclforge's own scheme.** The coverage follows what is observed of the tag in streams from the Dolby tools (it reaches the
-object metadata, the major sync and the unit header and directory, and not the padding, the fill or the parity). The algorithm and the
-key of those tags are not public and are not derived or searched for here, and the construction is HMAC (RFC 2104) and SHA-256 (FIPS
-180-4) under **your** key: the library never embeds, derives or searches for one (`SigningKey`, the same `signing-key=` file or
-`ICLFORGE_SIGNING_KEY[_FILE]` as for E-AC-3). It cannot make a tag a licensed decoder accepts, and a `kValid` says only that the tag
-matches the key you supplied.
+Thus the tag includes all the other data. This is the header of the unit, `input_timing`, the substream directory, the major sync, the audio and the object metadata. A change to one of these makes the tag incorrect. After it writes the tag, the signer calculates the parity byte again (TH spec §16.4). **No length changes,** and thus the signed stream has the same size.
 
-**What a licensed Dolby decoder does with it.** It holds other keys, so it reads these tags as failing, as it reads an unsigned
-stream's. With the Atmos flag set in the major sync it enforces the tag: **two failing evolution frames in a row end the output about
-one access unit early per report, one failing frame is tolerated, a valid frame between failures resets the count, and a stream with
-few or no evolution frames is not affected.** The bed that is played is a bit-exact prefix of the bed. That is how the decoder treats a
-tag it does not hold the key for, and it is the operator's choice whether to sign (for this library's own check and gate), to leave
-the stream unsigned, or to gate it: `gate-objects` removes the object layer from every unit whose tag does not verify, which leaves a
-stream with no failing frame by construction (tested), and the bed plays full length.
+- **Sign after the last change.** If you use `forge metadata` with a new channel meaning and `sign-objects`, it changes the stream first and then signs. If you change a signed stream and do not sign it again, the tags are not correct, and `forge` tells you.
+- **Only one container.** The fill and the padding are not in the tag. Thus the library signs and accepts a frame only if the extra data has nothing else. **The signer refuses** a different frame, and changes nothing. It also refuses an empty key, a unit without a frame, and a primary length code of 0.
+- **No signature for the full stream.** If you cut or join a stream between units, all the tags stay correct. No TrueHD stream has a signature for the full stream (TH spec §16.3.3), and we do not plan one.
 
-**How strong the tag is.** The field is as wide as its length code says, and every stream observed has used one byte. A one-byte tag is
-accepted by a wrong key about once in 256 units, so on a stream of any length some unsigned or foreign frames pass by chance (2 of 63
-did on a real stream). It detects tampering and mix-ups; it does not authenticate, and the gate is no stronger than that per unit. The
-signer does not choose the width: it writes the tag into the field the unit has, and a wider field is a different stream variant for
-the writer of the stream to choose.
+**This method is from this project.** Its data is the same as the data that the tags of the Dolby tools include, as far as we can see. The algorithm and the key of those tags are not public, and we do not search for them. The method here is HMAC and SHA-256 with **your** key, from the same options and environment variables as for E-AC-3. It cannot make a tag that a licensed decoder accepts. `kValid` tells you only that the tag agrees with your key.
+
+**What a licensed Dolby decoder does with it.** It has other keys. Thus this tag is incorrect for it, as in a stream without a signature. If the Atmos flag is set in the major sync, the decoder enforces the tag:
+
+- After **two incorrect evolution frames in sequence**, it stops the output about one access unit early for each report.
+- It accepts one incorrect frame, and a correct frame starts the count again.
+- A stream with few or no evolution frames has no such effect.
+
+The part of the bed that it plays is correct, bit for bit. You can sign the stream for the checks of this library, leave it without a signature, or use `gate-objects`. `gate-objects` removes the object data of each unit with an incorrect tag. No incorrect frame then remains, and the full bed plays.
+
+**How strong the tag is.** All the streams that we examined have a field of one byte. With one byte, an incorrect key gives the correct tag in about one of 256 units (2 of 63 in one real stream). Thus the tag finds changes and errors, but is not a proof of the source. The signer uses the field that is in the unit, and does not change its width.
 
 | | Function (`iclforge::truehd::signing`) | `forge` |
 |---|---|---|
-| Sign, in place | `sign_evolution_unit`, `sign_evolution_stream` | `metadata <in> <out> sign-objects signing-key=<path>` (alone or with the channel-meaning edits, which come first); a stream written by an encoder that signs needs no second step |
-| Is a tag present, no key | `has_evolution_tag`, `count_evolution_tags` | `probe`: `protection tag present in N/M frame(s)`; JSON `truehd.evolution.protection.tagged_frames` |
-| Verify | `verify_evolution_unit`, `verify_evolution_stream` (`kNoContainer`, `kValid`, `kMismatch`) | `decode <in.thd> <out.wav> verify-objects signing-key=<path>`: a mismatch refuses the command |
-| Keyring | `verify_evolution_unit_any`, `verify_evolution_stream_any` | repeat `signing-key=`; the status line credits each key |
-| Licensed policy | `gate_evolution_stream` | `decode ... gate-objects signing-key=<path>` |
+| Sign | `sign_evolution_unit`, `sign_evolution_stream` | `metadata <in> <out> sign-objects signing-key=<path>`, alone or with the new channel meaning |
+| Is there a tag? (no key) | `has_evolution_tag`, `count_evolution_tags` | `probe`: `protection tag present in N/M frame(s)`, and `truehd.evolution.protection.tagged_frames` in the JSON |
+| Verify | `verify_evolution_unit`, `verify_evolution_stream` (`kNoContainer`, `kValid`, `kMismatch`) | `decode <in.thd> <out.wav> verify-objects signing-key=<path>`. A mismatch stops the command. |
+| More than one key | `verify_evolution_unit_any`, `verify_evolution_stream_any` | Give `signing-key=` more than once |
+| As a licensed receiver | `gate_evolution_stream` | `decode ... gate-objects signing-key=<path>` |
 
-`gate_evolution_stream` decides per access unit. A unit whose frame verifies is copied byte for byte; any other unit with extra data
-(unsigned, another key's, altered, unreadable) has its extra data rewritten to the padding-only form (header word zero and zero words;
-TH spec §16.2) and nothing else, so the substreams are untouched and the bed decodes bit-identically with no re-encode and no change of
-length. A gated unit's object channels (substream 3) have no metadata left to place them, so `gate-objects` refuses
-`truehd-presentation=all` when it gated anything; the other presentations read substreams 0 to 2. The gate fails closed: bytes that do
-not read as an access unit are an error, not a pass. `verify-objects` and `gate-objects` are not combinable, as for E-AC-3. Decode
-without either option reads no tag, as before.
+**`gate_evolution_stream`** makes a decision for each access unit. It copies a unit with a correct tag. In all other units, it replaces the extra data with padding (TH spec §16.2). The audio and the length do not change, and the bed decodes to the same bits.
 
-The container reading (`kEmdf` or `kSpec36`, ERRATA question 23) is still open; the tag's construction is the same under both and every
-function takes the reading as its last argument (`kEmdf` by default). `tools/references/truehd_evolution_signing.py` is an independent
-Python transcription; the C++ and Python signers write the same bytes (`libs/truehd/tests/signing/test_evolution_signer.cpp`). This is a
-new extension, not an interoperability claim.
+- Without metadata, the object channels (substream 3) have no positions. Thus `gate-objects` refuses `truehd-presentation=all` if it removed data. The other presentations use the substreams 0 to 2.
+- Bytes that are not an access unit are an error.
+- You cannot use `verify-objects` and `gate-objects` together. Without the two, the decoder reads no tag.
+
+The structure of the container is an open question (`kEmdf` or `kSpec36`, ERRATA question 23). The tag is the same for the two, and each function has the structure as its last argument (`kEmdf` by default). `tools/references/truehd_evolution_signing.py` is an independent version in Python, and writes the same bytes (`libs/truehd/tests/signing/test_evolution_signer.cpp`).
 
 ## Sibling: AC-4
 
-AC-4 objects carry no EMDF tag in this project. The AC-4 encoder writes its EMDF containers with no
-protection bytes (`libs/ac4/ERRATA.md`), and the decoder reconstructs objects without a key. See
-[AC-4](ac4.md).
+AC-4 objects have no EMDF tag in this project. The encoder writes its EMDF containers without protection bytes (`libs/ac4/ERRATA.md`), and the decoder needs no key ([AC-4](ac4.md)).
 
-AC-4 has its own, different signature, and it is not per frame or per object: **one** ECDSA P-256
-signature over the whole stream (SHA-256 of every byte before it), made with the operator's own
-private key and X.509 certificate chain, serialised with Thrift and written after the last sync
-frame of a raw `.ac4` file. The frames are not touched, so a signed file decodes as the unsigned one.
-The rest follows this page's stance:
+AC-4 has a different signature, which is for the full stream. It is **one** ECDSA P-256 signature of the SHA-256 of all the bytes before it. You make it with your own private key and X.509 certificate chain. It is after the last sync frame of a raw `.ac4` file, and the frames do not change.
 
-- It is opt-in everywhere: nothing signs or checks unless `ac4-sign`, `sign-content` (or the Forge
-  window's **Sign the stream with your own key**), `ac4-verify`,
-  `verify-content` or `check-content` is given, and a key, chain or trust option without the
-  command that uses it is refused rather than dropped.
-- The key and the chain are the operator's (`content-key=`, `content-chain=`, or
-  `ICLFORGE_CONTENT_KEY_FILE` / `ICLFORGE_CONTENT_KEY` and `ICLFORGE_CONTENT_CHAIN_FILE`), read at
-  run time, zeroized, never stored; no key, certificate or fingerprint of any issuer ships.
-- It has a strict mode and a report mode, as the EMDF tag has: `verify-content` refuses a stream
-  unless the signature, the chain and an anchor all check, `check-content` says what it finds and
-  carries on.
-- It cannot call a signature valid on its own say-so. The chain has to lead to a `trust-anchor=`
-  certificate or a `pin=` fingerprint the operator names. A signature that checks out against a chain
-  nothing the operator trusts vouches for is reported as `chain unanchored` (`ac4-verify` exits 6 and
-  `decode` exits 2, unless `unanchored-ok`), which says the file agrees with its own signature and nothing about who made it.
-- Certificates are judged at the time `verify-time=` names: now (the specification's, and the
-  default of `ac4-verify` and `verify-content`), the date the signer wrote (only as good as the
-  signer, and the default of `check-content`, which reports and carries on), a given instant or never.
-- The signature names who made it (publisher UUID and name, product, platform), as CS spec v2.6
-  section 5.3 describes. `ac4-sign` takes these as options and `ac4-verify` reports them. The
-  publisher UUID is the PACE account's and is not in the signing certificate, so it is compared with
-  nothing unless `expect-publisher-uuid=` names the accounts you accept; `verify-content` refuses a
-  UUID that is missing or that is none of them. Only a raw `.ac4` stream is signed: signing an MP4 is
-  out of scope (section 8.3.2) and is refused by name.
+- **It is optional.** Nothing signs or examines a stream without `ac4-sign`, `sign-content` (or **Sign the stream with your own key** in the Forge window), `ac4-verify`, `verify-content` or `check-content`. `forge` refuses a key, chain or trust option without one of these.
+- **The key and the chain are yours** (`content-key=`, `content-chain=`, or `ICLFORGE_CONTENT_KEY_FILE`, `ICLFORGE_CONTENT_KEY` and `ICLFORGE_CONTENT_CHAIN_FILE`). The library reads them when it runs, and never saves them. It contains no key, certificate or fingerprint.
+- **There are two modes.** `verify-content` refuses a stream if the signature, the chain or the anchor is not correct. `check-content` shows the result and continues.
+- **You must tell it what you trust,** with `trust-anchor=`, `pin=` or `trust-key=`. Without this, the result is `chain unanchored`. The file agrees with its own signature, but you do not know who made it. `ac4-verify` then returns 6, and `decode` returns 2, unless you use `unanchored-ok`.
+- **The time for the certificates** is in `verify-time=`. The default is the present time, and for `check-content` the date of the signature.
+- **The signer information** has the publisher, the product and the platform (CS spec v2.6 section 5.3). The publisher UUID is not in the certificate. Use `expect-publisher-uuid=` for the accounts that you accept. `verify-content` refuses a missing UUID, and one that is not in that list.
+- **Only a raw `.ac4` stream** can have a signature. `forge` refuses MP4 (section 8.3.2).
+- **Your signature is not that of Dolby.** It shows that a person with your key signed the stream, and that no byte changed after that. It does **not** connect to the root of Dolby or PACE, and this project has no key, certificate or fingerprint of the two. Thus a licensed Dolby decoder that looks for such a signature does not accept it.
+- **It does not encrypt or prevent copies.** A person can remove the signature, and the stream plays as before. The result is then `no-signature`.
+- **Keep the private key safe,** as you do with a key for code signing. The library clears its copies. But you must protect the file, the environment of the process and the core dumps.
 
-- **A bring-your-own-key signature is not Dolby's.** The signature chains to the certificates *you*
-  supply, so it proves one thing: the stream is the one whose holder of your key signed it, and not a
-  byte of it, or of the signer information, has changed since. It does **not** chain to Dolby's (or
-  PACE's) trust root, and this project ships no key, certificate or fingerprint of either, so a
-  licensed Dolby decoder, player or receiver that checks a content signature against Dolby's root
-  will not treat the stream as Dolby-authentic, and a signed file does not become "certified" by
-  being signed. What a verifier can conclude depends on what it trusts: with `trust-anchor=`,
-  `pin=` or `trust-key=` naming *your* signer it can say "valid" (your key signed this), with
-  nothing named it can only say `untrusted` (the file agrees with its own signature, which anyone
-  could have made with a key of their own). The signature carries no encryption and no protection
-  against copying; anyone who strips the trailer has an unsigned stream that plays the same, and
-  `no-signature` is how a verifier tells. Guard the private key as you would a code-signing key: the
-  library wipes its copies, but a key file, a process environment or a core dump is yours to protect.
-
-See [Signing](../library/signing.md#ac-4-content-signing) for the API, and `libs/ac4/ERRATA.md` for
-what was measured on a real signature and the questions still open.
+For the functions, refer to [Signing](../library/signing.md#ac-4-content-signing). `libs/ac4/ERRATA.md` has the measurements of a real signature and the open questions.
 
 ## Decode modes
 
-Three policies for decode into multi-channel / objects, all shipped:
+There are three modes to decode a stream with objects:
 
-| Mode | Intent | How |
+| Mode | Purpose | Use |
 |---|---|---|
-| **Unchecked** (default) | FOSS-style: reconstruct objects without checking the tag | Omit both options |
-| **Verify** | Multi-key HMAC QC; mismatch **fails** the command | `verify-objects` with one or several `signing-key=`; `verify_atmos_stream_any` (TrueHD: `verify_evolution_stream_any`) |
-| **Licensed** | AVR-like: match → reconstruct; mismatch / unsigned → **bed only**, decode continues | `gate-objects` with one or several `signing-key=`; `gate_atmos_stream` |
+| **Unchecked** (default) | Plays the objects and does not examine the tag | Neither of the two options |
+| **Verify** | Quality control with one or more keys. A mismatch **stops** the command. | `verify-objects` with `signing-key=`, `verify_atmos_stream_any` (TrueHD: `verify_evolution_stream_any`) |
+| **Licensed** | As a receiver: a correct tag gives the objects, and all others give **only the bed** | `gate-objects` with `signing-key=`, `gate_atmos_stream` (TrueHD: `gate_evolution_stream`) |
 
-Sign remains single-key (`sign-objects`). Keys are always operator-provisioned; nothing here forges
-a licensed decoder's secret.
+`sign-objects` always uses one key, and all the keys are yours.
 
-What no mode does is make a Dolby-licensed decoder accept a stream. That decoder checks its own
-tag with a key and construction this project does not have and will not ship — a stream this
-project signs plays as objects there only for someone who provisions that key, which is theirs
-to hold and to be entitled to use. The project's own object-unlock is therefore a personal-use
-path, never a shipped one; it is a known and accepted gap, not an open task.
+No mode makes a Dolby decoder accept a stream. That decoder uses its own key and method, which this project does not have and will not supply. A stream that you sign here plays as objects there only if you supply that key, and have the right to use it. We know this limit and accept it.
 
 ## What this is not
 
-- **Not content protection.** "Protection" in the EMDF `protection` field, and on this page, names an
-  authenticity tag that gates object decoding. It encrypts nothing. It has no relation to Common
-  Encryption (ISO/IEC 23001-7), to DRM, or to a Common Encryption key ID: the EMDF `key_id` selects
-  an authentication key and nothing more. An MP4 protected with Common Encryption is a separate
-  matter; the MP4 reader refuses such a track and says so.
-- **Not a key you get from us.** The library ships the machinery, never a key — see above. Whoever
-  uses it, in this project or outside it, brings their own and is responsible for being entitled to
-  use it.
-- **Not a reconstruction of Dolby's own tag algorithm.** The construction here is derived from the
-  public container layout, not from a licensed decoder. Whether a given decoder accepts a tag
-  depends on the key *you* supply matching that decoder's expectation.
-- **`verify-objects`/`verify_atmos_stream` are not a Dolby-decoder compatibility check either.**
-  They check this library's own tag, computed with a key *you* supply — useful for round-trip
-  testing and catching tampering in this project's own signed assets, but a `kValid` result says
-  nothing about whether any particular licensed decoder would accept the same stream, and a
-  `kMismatch` says nothing about why a licensed decoder might refuse one. Nothing in this project
-  reconstructs or replicates Dolby's own gate — see the opening paragraph above.
-- **Not required for object motion to be audible.** `AtmosEncoder` pans every object into the
-  transmitted 5.1 bed regardless of signing, so movement is audible on any decoder — signing is
-  what lets a validating decoder reconstruct the objects as *discrete, height-rendered* sources
-  rather than panned into the bed. See [Atmos & JOC](atmos-joc.md).
+- **It is not content protection.** The word "protection" in the EMDF field is the name of a tag. The tag encrypts nothing, and has no relation to Common Encryption (ISO/IEC 23001-7) or DRM. The EMDF `key_id` only selects a key for the tag. The MP4 reader refuses a track with Common Encryption and tells you so.
+- **You do not get a key from us.** The library has only the method. You bring your key, and you are responsible for the right to use it.
+- **It is not the algorithm of Dolby.** The method comes from the public layout of the container, and not from a licensed decoder.
+- **`verify-objects` and `verify_atmos_stream` are not a test for a Dolby decoder.** They examine the tag of this library with your key. The result tells you nothing about a licensed decoder.
+- **You do not need it to hear the movement of the objects.** `AtmosEncoder` always pans each object into the 5.1 bed, and all decoders play that. The tag lets a decoder that examines it play the objects as *separate sources with height* ([Atmos & JOC](atmos-joc.md)).

@@ -1,20 +1,18 @@
 # Crucible: feature coverage from the UI
 
-This file maps each user-facing feature of the Crucible window (`ui/assets/qml`) and
-the `CrucibleController` surface it drives to the Qt Quick Test cases
-(`ui/tests/qml/tst_*.qml`) that exercise it.
+This file lists each feature of the Crucible window (`ui/assets/qml`) and of `CrucibleController`.
+For each feature, it gives the Qt Quick Test cases (`ui/tests/qml/tst_*.qml`) that test it.
 
-- **UI**: a case drives the feature through the window's own control (a
-  click, a key, a drag, a combo-box pick, a dialog's OK) and checks the real
-  outcome: the engine's answer through the controller's poll, the settings
-  store on disk, or the page's own text.
+- **UI**: a case operates the control of the window with a click, a key or a
+  drag. Then it checks the real result: the answer of the engine, the settings
+  file, or the text of the page.
 - **Logic**: covered only by writing the controller property or calling the
   invokable or QML function directly, with no control pressed.
 - **None**: not covered.
 
-"Scripted machine" means the fake platform seams from `apps/crucible/engine/tests`
-(sessions, devices, default device, full-screen, silent device) that
-`ui/tests/qml_test_main.cpp` installs under the real controller and the real
+"Scripted machine" means the fake platform code from `apps/crucible/engine/tests`
+(sessions, devices, default device, full-screen, silent device).
+`ui/tests/qml_test_main.cpp` puts it below the real controller and the real
 engine. Because the default output there is a fake, the cases that move it
 ("Send applications…", Restore, first-run Send, the tray entries) are safe to
 press. On a real machine they would change the developer's own sound settings.
@@ -35,8 +33,8 @@ without `tst_`).
 | Suite wall time (`ctest -j2`) | about 11 s | about 15 s |
 
 The line-coverage and wall-time rows date from when the suites were added
-(2026-09-24). `crucible_controller.cpp` and the suites have not changed since,
-and the two figures have not been measured again.
+(2026-09-24). `crucible_controller.cpp` and the suites are the same since then,
+and there is no newer measurement.
 
 ## Window, header and status strip (`Main.qml`)
 
@@ -169,29 +167,29 @@ A headless session never shows the menu, so each entry is fired through its
 
 ## Cases without a feature row of their own
 
-36 of the 141 cases are not named in a row above. They check a property that
-sits under a feature (an accessible role, a default, a lookup rung, one
-platform's answer) rather than a feature of its own. The `about` and `language`
-suites are covered by their wildcards in rows 10 and 85. Cases that start the
-engine skip when it does not start, and the ones that need an application
-skip when the machine has no application with an audio session. A case that
+36 of the 141 cases are not named in a row above. They check a small
+part of a feature, such as an accessible role, a default, or the answer of one
+platform. The `about` and `language`
+suites are covered by their wildcards in rows 10 and 85. If the engine does
+not start, the cases that need it skip. If the machine has no application with
+an audio session, the cases that need one also skip. A case that
 belongs to one platform skips on the others.
 
 | Case | What it checks |
 |---|---|
 | accessibility::test_bedChipIsAButtonNamedForItsApplication | A bed chip has the Button role and its name holds the application's name. Its description changes when the application is full-screen. |
-| accessibility::test_stationsAreNamedGroupsAndCarryTheirWarning | Signal-path stations have the Grouping role. The name holds the station's kicker and title, the warning comes before the detail in the description, and the first station's warning follows where applications play. |
+| accessibility::test_stationsAreNamedGroupsAndCarryTheirWarning | Signal-path stations have the Grouping role. The name has the kicker and the title of the station. In the description, the warning is before the detail. The warning of the first station changes with the place where applications play. |
 | accessibility::test_listAndControlsCarryNames | The applications list has the List role and a name. The pin, bitrate and language boxes are named. The driver folder field is named by its row's label, and the Advanced toggle is a Button whose description changes with its state. |
-| accessibility::test_sizeSliderReportsARange | The size track has the Slider role, runs 0 to 1 in steps of 0.05, and with nothing selected is out of the tab chain and has no description. |
+| accessibility::test_sizeSliderReportsARange | The size track has the Slider role, and goes from 0 to 1 in steps of 0.05. With nothing selected, it is not in the tab chain and has no description. |
 | accessibility::test_announceKeepsTheLastMessageAndTicksItsSerial | An empty announcement says nothing. Each announcement keeps the last message and moves the serial, including the same text twice. It is polite unless it is asked to interrupt. |
-| accessibility::test_themePalettesMeetTheContrastFloors | For each of the three palettes in light and dark, text on the background is at least 7:1. Muted text, accent ink, the focus ring and control borders are at least 4.5:1, 4.5:1, 3:1 and 3:1 on both the background and the surface. The label on the accent fill (`accentText` on `accentFill`) is at least 4.5:1, and the fill and the brand accent are at least 3:1 against the background (the fill against the surface too). |
-| accessibility::test_theFillIsTheAccentWhereTheAccentAlreadyCarriesItsLabel | The fill is the accent itself in every palette and mode but Signal light, which is `#b82009` under white; Ink light keeps the background colour as its label. |
-| accessibility::test_systemPaletteFillCarriesItsLabelForAnyDesktopAccent | Across 1,440 desktop accents in both modes the derived fill and its label are at least 4.5:1 and the fill keeps the accent's hue; the desktop's own accent on this machine passes too. |
-| accessibility::test_filledControlsDrawTheFillAndItsLabel | A primary button, an icon button, the chosen segment and a ticked box are filled with `accentFill` and lettered in `accentText`; a plain button is not filled. |
+| accessibility::test_themePalettesMeetTheContrastFloors | For each of the three palettes in light and dark, text on the background is at least 7:1. Muted text, accent ink, the focus ring and control borders are at least 4.5:1, 4.5:1, 3:1 and 3:1 on both the background and the surface. The label on the accent fill (`accentText` on `accentFill`) is at least 4.5:1. The fill and the brand accent are at least 3:1 against the background. The fill is also at least 3:1 against the surface. |
+| accessibility::test_theFillIsTheAccentWhereTheAccentAlreadyCarriesItsLabel | The fill is the accent in each palette and mode, except Signal light. That fill is `#b82009` with white text. Ink light uses the background colour for its label. |
+| accessibility::test_systemPaletteFillCarriesItsLabelForAnyDesktopAccent | The test uses 1,440 desktop accents in the two modes. The calculated fill and its label are at least 4.5:1, and the fill has the hue of the accent. The accent of this machine also passes. |
+| accessibility::test_filledControlsDrawTheFillAndItsLabel | A primary button, an icon button, the selected segment and a selected box have the `accentFill` colour with `accentText`. A plain button has no fill. |
 | motion::test_aChoiceTheWindowDoesNotKnowReadsAsTheSystem | A motion choice the window has no name for follows the system's answer. |
 | accessibility::test_contrastCompositesTheAlphaItIsGiven | The contrast function composites a colour's alpha before it measures, so muted text scores lower than solid text. |
 | icons::test_iconNameResolvesThroughTheTheme | An icon name resolves through the fixture theme (Linux only). |
-| icons::test_desktopEntryByExec | With no icon name and no application id, the .desktop entry whose Exec names the binary supplies the icon, ahead of a NoDisplay entry with the same Exec (Linux only). |
+| icons::test_desktopEntryByExec | There is no icon name and no application id. The .desktop entry whose Exec has the name of the binary gives the icon. It comes before a NoDisplay entry with the same Exec (Linux only). |
 | icons::test_desktopEntryByWmClass | A .desktop entry whose StartupWMClass equals the application's name supplies the icon (Linux only). |
 | icons::test_desktopEntryByAppId | An application with only an application id finds the .desktop file of that name (Linux only). |
 | icons::test_themeByBinaryName | With no entry naming the application, an icon in the theme under the binary's name is used (Linux only). |
@@ -202,7 +200,7 @@ belongs to one platform skips on the others.
 | keyboard::test_focusRingShowsOnlyWithActiveFocus | Of two buttons, only the one holding the focus shows its ring. |
 | keyboard::test_focusRingIsOnEveryKindOfControl | A check, a bed chip and the room's key scope each carry a ring that shows only while they hold the focus. |
 | output::test_pinnedModeRoundTrips | The controller reads back each of the eight pin values (`atmos`, `ddplus`, `dd`, `truehd`, `pcm`, `headphones`, `stereo`, `auto`) as written. |
-| output::test_endpointTableIsAListEvenWithNoEngine | Before the engine starts, the endpoint table is an empty list, the mode key is empty and the engine is not running. |
+| output::test_endpointTableIsAListEvenWithNoEngine | Before the engine starts, the endpoint table is an empty list, the mode key is empty and the engine is off. |
 | output::test_pageRendersWithTheEngineStopped | The Signal path page renders at a non-zero size with the engine stopped. |
 | platform::test_windowsFollowsTheNotificationArea | Windows only. The controller's tray answer matches Qt's, and where there is no tray the reason names the notification area. |
 | platform::test_macosFollowsTheMenuBar | macOS only. The tray answer matches Qt's, and where there is none the reason names the menu bar and says that closing the window quits. |
@@ -214,11 +212,11 @@ belongs to one platform skips on the others.
 | room::test_splitTakesTwoSlotsAndMonoGivesOneBack | Split gives an application a width of 2 and a slot, mono gives it a width of 1, and the placed count stays the same. An object's size reads back as set and is clamped to 1. |
 | room::test_placementRoundTripsForAScriptedApplication | Placing an application at (0.25, 0.75) reads back within 0.02, and returning it puts it back in the bed. |
 | room::test_pairSidesPlaceOnTheirOwnAndResetToTheSpread | A split pair starts at the standard spread. Placing one side makes the pair custom, and resetting the pair returns it to the standard spread. |
-| settings::test_defaults | A fresh store gives pin `auto`, low latency off, codec bypass off, bitrate 0, theme `system`, palette `signal`, silent-device name "Crucible Silent Output", keep running on, move on launch off, no key path and the first-run dialog not yet seen. |
+| settings::test_defaults | A new store gives these values. Pin is `auto`, bitrate is 0, theme is `system` and palette is `signal`. The silent-device name is "Crucible Silent Output". Keep running is on. Low latency, codec bypass and move on launch are off. There is no key path, and the first-run dialog is not marked as seen. |
 | settings::test_settingsRoundTripAndNotify | Written settings read back and each write emits `settingsChanged`. Writing the same value again does not. |
 | settings::test_signingKeyPathIsRememberedNotTheKey | Loading a key file stores a local path (not a `file:` URL), and clearing the key empties it. |
 | settings::test_driverBlockReadsTheMachine | The silent-device facts the page shows are the right types. Where no silent device is needed, none is packaged or creatable. A driver folder is set and no driver action is in progress. |
-| settings::test_pageCarriesTheDiagnosticsButton | The "Save diagnostics…" button exists and is enabled. The outcome note is visible only once an export has run. |
+| settings::test_pageCarriesTheDiagnosticsButton | The "Save diagnostics…" button exists and is enabled. The result note is visible only after an export. |
 
 ## Still not covered, and why
 
@@ -235,35 +233,34 @@ belongs to one platform skips on the others.
    hidden on Linux, and a real install needs elevation. The Linux
    create/remove path is covered.
 4. **The engine-dependent halves of `room.qml` on a host with no audio
-   server**. The host the suites were written on had no PipeWire daemon, so
-   `start()` over the machine refuses and those cases skip, as designed. The
+   server**. The first host had no PipeWire daemon. There, `start()` refuses
+   and those cases skip, as designed. The
    same flows run over the scripted machine in `roomworkflow`.
 5. **`ui/main.cpp`** (0 %). This is the application entry point
    (`--shot`/`--page`, demo-store migration, tray wiring). It is not linked
    into the Qt Quick test binary.
 
 6. **The TrueHD 5.1 mode and the endpoint table's TRUEHD column** (row 95).
-   The real probe answers true for TrueHD only where the audio library opens its MAT link (a PipeWire sink that lists it, a Windows endpoint that accepts it, an ALSA device that is eight wide), and the
-   suites' endpoints (a scripted machine, or a CI runner with no such sink) never do, so
-   the mode is never chosen. The
-   pin entry, the tray entry and the pin's round trip are covered; the page in
-   the mode, the notes shown in it and the column's ticks are not, and wait for a
+   The mode needs an output that takes TrueHD in MAT. The scripted machine and the
+   CI runners have no such output, so the tests never select the mode. The tests
+   cover the pin entry, the tray entry and the saved pin. They do not cover the
+   page in this mode, its notes and the ticks of the column. Those need a
    receiver.
 
 ## UI defects found (both fixed)
 
 1. **Double-clicking a marker did not return the application to the bed**,
-   although the bed tray's hint says it does. A double-click arrives as press,
-   release, press, doubleClicked, release; the second press set
-   `marker.dragging`, so the final release sent the marker's position again
-   and the engine re-placed what it had just been asked to return.
+   although the bed tray's hint says it does. The second press
+   set `marker.dragging`. Thus the last release sent the position of the
+   marker again. The engine then put the application back in the room.
    `RoomView.qml`'s `onDoubleClicked` now clears `dragging` first.
+
    Regression: `roomworkflow::test_aMarkerDraggedInThePlanMovesAndADoubleClickReturnsIt`
-   (only the first click's release may send a move, and the application ends
+   (only the release of the first click sends a move, and the application ends
    in the bed).
 2. **Warning when the size track's application went away.** The size track
    left the tab chain (`activeFocusOnTab: page.selected !== null`) while it
-   still held the focus, which Qt refuses with "Cannot set activeFocusOnTab to
+   had the focus. Qt refuses this with "Cannot set activeFocusOnTab to
    false once item is the active focus item". It now drops the focus first, as
    `BedChip.qml` does. Regression:
    `roomworkflow::test_theSizeTrackGivesUpTheFocusWhenItsApplicationLeaves`

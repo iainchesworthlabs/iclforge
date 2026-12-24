@@ -15,7 +15,7 @@ if(TARGET iclforge_sendspin)
     # (libs/sendspin/src/json.cpp).
     iclforge_add_container_fuzzer(fuzz_sendspin_json iclforge::sendspin)
 
-    # iclforge::sendspin::Reassembler in both fragment forms, and the player@v1 and
+    # iclforge::sendspin::Reassembler, and the player@v1 and
     # _iclforge_player@v1 chunk parsers (libs/sendspin/src/frames.cpp, chunks.cpp).
     iclforge_add_container_fuzzer(fuzz_sendspin_frames iclforge::sendspin)
 
@@ -24,7 +24,7 @@ if(TARGET iclforge_sendspin)
     # (libs/sendspin/src/handshake.cpp).
     iclforge_add_container_fuzzer(fuzz_sendspin_handshake iclforge::sendspin)
 
-    # The core and pairing messages after the handshake, every reader in both dialects, with a
+    # The core and pairing messages after the handshake, every reader with a
     # check that what is written back reads and writes back to itself
     # (libs/sendspin/src/messages.cpp, pairing_messages.cpp).
     iclforge_add_container_fuzzer(fuzz_sendspin_messages iclforge::sendspin)

@@ -2,7 +2,7 @@
 
 # lyrics
 
-Timed lyrics: an LRC file, in UTF-8 or UTF-16, read into lines of timed words and written back, the file's place beside a media item, the stateless cursor that says which line and word a playing position is in, and the editing a tap timer needs (a line's start, a word's start, an estimate by letters). Standard library only, so that Hearth, Crucible, the sink firmware and the browser can all link it. Internal; never installed.
+Timed lyrics: it reads an LRC file (UTF-8 or UTF-16) into lines of timed words, and writes it. It finds the file for a media item, and gives the line and the word for a playing position. It also has the edit functions of a tap timer: the start of a line or a word, and an estimate from the letters. It uses only the standard library, so Hearth, Crucible, the sink firmware and the browser can link it. Internal; never installed.
 
 A library, internal to the repository.
 
@@ -15,8 +15,8 @@ A library, internal to the repository.
 
 - `include/iclforge/lyrics/`: the public headers
 - `src/`: the implementation and its private headers
-- `tests/`: its tests, one binary
-- `fuzz/`: its libFuzzer harnesses, with their seeds and regressions
+- `tests/`: the tests, in one program
+- `fuzz/`: the libFuzzer harnesses, with their seeds and regressions
 
 ## Build and test
 
@@ -25,8 +25,8 @@ cmake --preset config-linux-gcc && cmake --build --preset build-linux-gcc
 ctest --preset test-linux-gcc -L lyrics
 ```
 
-All the projects are in the one CMake build; `ctest -L` runs this project's tests alone.
+All the projects are in one CMake build. `ctest -L` runs only the tests of this project.
 
-The table of projects, what each uses and the rules it is held to:
+For the table of the projects and their rules, see
 [`tools/checks/projects.json`](../../tools/checks/projects.json) and the
 [projects page](../../docs/projects.md).

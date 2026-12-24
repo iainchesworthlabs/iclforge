@@ -180,14 +180,14 @@ double spx_attenuation(int spxattencod, int index) {
 namespace {
 
 template <typename Scalar>
-void spx_apply_notch_impl(std::span<Scalar> synth, int startmant, const BandLayout& bands,
+void spx_apply_notch_impl(std::span<Scalar> synth, int first_bin, const BandLayout& bands,
                           std::span<const bool> wrapflag, int spxattencod) {
     if (spxattencod < 0) {
         return;
     }
     const auto notch = [&](int centre) {
         for (int tap = 0; tap < kSpxAttenTaps; ++tap) {
-            const int at = centre - 2 + tap - startmant;
+            const int at = centre - 2 + tap - first_bin;
             if (at < 0 || at >= static_cast<int>(synth.size())) {
                 continue;
             }
@@ -200,9 +200,8 @@ void spx_apply_notch_impl(std::span<Scalar> synth, int startmant, const BandLayo
                 static_cast<Scalar>(spx_attenuation(spxattencod, tap));
         }
     };
-    notch(startmant);
-    for (int bnd = 1; bnd < bands.count; ++bnd) {
-        if (wrapflag[static_cast<std::size_t>(bnd)]) {
+    for (int bnd = 0; bnd < bands.count; ++bnd) {
+        if (bnd == 0 || wrapflag[static_cast<std::size_t>(bnd)]) {
             notch(bands.start[static_cast<std::size_t>(bnd)]);
         }
     }
@@ -210,14 +209,14 @@ void spx_apply_notch_impl(std::span<Scalar> synth, int startmant, const BandLayo
 
 }  // namespace
 
-void spx_apply_notch(std::span<double> synth, int startmant, const BandLayout& bands,
+void spx_apply_notch(std::span<double> synth, int first_bin, const BandLayout& bands,
                      std::span<const bool> wrapflag, int spxattencod) {
-    spx_apply_notch_impl<double>(synth, startmant, bands, wrapflag, spxattencod);
+    spx_apply_notch_impl<double>(synth, first_bin, bands, wrapflag, spxattencod);
 }
 
-void spx_apply_notch(std::span<float> synth, int startmant, const BandLayout& bands,
+void spx_apply_notch(std::span<float> synth, int first_bin, const BandLayout& bands,
                      std::span<const bool> wrapflag, int spxattencod) {
-    spx_apply_notch_impl<float>(synth, startmant, bands, wrapflag, spxattencod);
+    spx_apply_notch_impl<float>(synth, first_bin, bands, wrapflag, spxattencod);
 }
 
 double spx_noise_ratio(int band_start, int band_size, int endmant, int blend) {

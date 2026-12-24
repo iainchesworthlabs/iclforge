@@ -1,5 +1,4 @@
 #include <catch2/catch_test_macros.hpp>
-#include <catch2/generators/catch_generators.hpp>
 
 #include <array>
 #include <cstdint>
@@ -11,7 +10,6 @@
 #include <vector>
 
 #include "iclforge/sendspin/crypto.hpp"
-#include "iclforge/sendspin/dialect.hpp"
 #include "iclforge/sendspin/handshake.hpp"
 #include "iclforge/sendspin/json.hpp"
 #include "iclforge/sendspin/messages.hpp"
@@ -21,13 +19,12 @@
 
 // The pairing flows run between ClientPairing and ServerPairing directly, message by message:
 // the Pairing PSK Flow, the dynamic code in digits and as a QR token with a mistyped code and
-// its retry round, aiosendspin 9.1.1's dynamic code with no rounds, the static code behind its
+// its retry round, the static code behind its
 // window and the connection the window binds to, the round limit, the attempt timeout and
 // cancels from either side.
 
 namespace {
 
-using iclforge::sendspin::Dialect;
 using iclforge::sendspin::crypto::Digest32;
 using iclforge::sendspin::crypto::Key32;
 namespace flow = iclforge::sendspin::pairing_flow;
@@ -73,19 +70,16 @@ Digest32 hash_of(std::uint8_t seed) {
 }
 
 const m::PairMethodDescriptor kPskDescriptor{
-    .method = m::PairMethod::kPairingPsk, .locations = {}, .out_channels = {}, .formats = {}, .min_pin_length = 0};
+    .method = m::PairMethod::kPairingPsk, .locations = {}, .out_channels = {}, .formats = {}};
 const m::PairMethodDescriptor kDynamicDescriptor{.method = m::PairMethod::kDynamicCode,
                                                  .locations = {},
                                                  .out_channels = {m::OutChannel::kDisplay},
-                                                 .formats = {m::CodeFormat::kDigits, m::CodeFormat::kQrCode},
-                                                 .min_pin_length = 6};
+                                                 .formats = {m::CodeFormat::kDigits, m::CodeFormat::kQrCode}};
 const m::PairMethodDescriptor kStaticDescriptor{
-    .method = m::PairMethod::kStaticCode, .locations = {m::SecretLocation::kDevice}, .out_channels = {}, .formats = {},
-    .min_pin_length = 0};
+    .method = m::PairMethod::kStaticCode, .locations = {m::SecretLocation::kDevice}, .out_channels = {}, .formats = {}};
 
 // A client and a server pairing on one connection.
 struct Pairing {
-    Dialect dialect;
     iclforge::sendspin::noise::Suite suite = iclforge::sendspin::noise::Suite::kAesGcmSha256;
     flow::ClientPairingState state;
     ClientEvents events;
@@ -95,13 +89,11 @@ struct Pairing {
     flow::After client_after = flow::After::kContinue;
     flow::After server_after = flow::After::kContinue;
 
-    Pairing(Dialect d, hs::PskCategory matched, std::vector<m::PairMethodDescriptor> offered,
+    Pairing(hs::PskCategory matched, std::vector<m::PairMethodDescriptor> offered,
             std::string static_code = "12345678", Digest32 client_hash = hash_of(1), Digest32 server_hash = hash_of(1),
-            std::uint64_t connection = 1)
-        : dialect(d) {
+            std::uint64_t connection = 1) {
         client = std::make_unique<flow::ClientPairing>(
             flow::ClientPairingConfig{.suite = suite,
-                                      .dialect = dialect,
                                       .handshake_hash = client_hash,
                                       .matched = matched,
                                       .offered = std::move(offered),
@@ -109,7 +101,7 @@ struct Pairing {
                                       .connection = connection},
             state, events);
         server = std::make_unique<flow::ServerPairing>(flow::ServerPairingConfig{
-            .suite = suite, .dialect = dialect, .handshake_hash = server_hash, .matched = matched});
+            .suite = suite, .handshake_hash = server_hash, .matched = matched});
     }
 
     // Delivers `messages` to the server, and what the server answers to the client, until
@@ -169,9 +161,8 @@ std::string digits_of(const flow::Code& code) {
 }  // namespace
 
 TEST_CASE("pairing flow: the Pairing PSK Flow", "[sendspin][pairing_flow]") {
-    const Dialect dialect = GENERATE(Dialect::kSpecification, Dialect::kAiosendspin911);
-    Pairing pairing(dialect, hs::PskCategory::kPairing, {kPskDescriptor});
-    pairing.start({.method = m::PairMethod::kPairingPsk, .format = std::nullopt, .pin_length = 0, .languages = {}});
+    Pairing pairing(hs::PskCategory::kPairing, {kPskDescriptor});
+    pairing.start({.method = m::PairMethod::kPairingPsk, .format = std::nullopt});
     CHECK(pairing.server_after == flow::After::kPaired);
     CHECK(pairing.client_after == flow::After::kPaired);
     REQUIRE(pairing.events.paired.has_value());
@@ -179,10 +170,10 @@ TEST_CASE("pairing flow: the Pairing PSK Flow", "[sendspin][pairing_flow]") {
     CHECK(pairing.client->finished());
 }
 
-TEST_CASE("pairing flow: a server takes the specification's client/pair-init before the Pairing PSK's finalize",
+TEST_CASE("pairing flow: a server takes client/pair-init before the Pairing PSK's finalize",
           "[sendspin][pairing_flow]") {
     const m::PairingActivation activation{
-        .method = m::PairMethod::kPairingPsk, .format = std::nullopt, .pin_length = 0, .languages = {}};
+        .method = m::PairMethod::kPairingPsk, .format = std::nullopt};
     namespace pm = iclforge::sendspin::pairing_messages;
     const auto feed = [](Pairing& pairing, const std::string& text) {
         const Parsed parsed(text);
@@ -190,13 +181,15 @@ TEST_CASE("pairing flow: a server takes the specification's client/pair-init bef
     };
 
     SECTION("pair-init, then the client's finalize, pairs") {
-        Pairing pairing(Dialect::kSpecification, hs::PskCategory::kPairing, {kPskDescriptor});
+        Pairing pairing(hs::PskCategory::kPairing, {kPskDescriptor});
         pairing.server->activated(activation, 1);
-        const flow::Step init = feed(pairing, pm::write_client_pair_init({.pairing_index = 1, .commit_b = std::nullopt}));
+        flow::Step started = pairing.client->start(activation, 1, 0);
+        // The client sends both at once, without waiting for the server.
+        REQUIRE(started.messages.size() == 2);
+        const flow::Step init = feed(pairing, started.messages[0]);
         CHECK(init.after == flow::After::kContinue);
         CHECK(init.messages.empty());
-        flow::Step started = pairing.client->start(activation, 1, 0);
-        pairing.to_server(std::move(started.messages));
+        pairing.to_server({started.messages[1]});
         CHECK(pairing.server_after == flow::After::kPaired);
         CHECK(pairing.events.paired.has_value());
     }
@@ -204,25 +197,19 @@ TEST_CASE("pairing flow: a server takes the specification's client/pair-init bef
         for (const pm::ClientPairInit& bad :
              {pm::ClientPairInit{.pairing_index = 2, .commit_b = std::nullopt},
               pm::ClientPairInit{.pairing_index = 1, .commit_b = hash_of(3)}}) {
-            Pairing pairing(Dialect::kSpecification, hs::PskCategory::kPairing, {kPskDescriptor});
+            Pairing pairing(hs::PskCategory::kPairing, {kPskDescriptor});
             pairing.server->activated(activation, 1);
             CHECK(feed(pairing, pm::write_client_pair_init(bad)).after == flow::After::kClose);
         }
-    }
-    SECTION("a 9.1.1 client sends no init, and one is an error") {
-        Pairing pairing(Dialect::kAiosendspin911, hs::PskCategory::kPairing, {kPskDescriptor});
-        pairing.server->activated(activation, 1);
-        CHECK(feed(pairing, pm::write_client_pair_init({.pairing_index = 1, .commit_b = std::nullopt})).after ==
-              flow::After::kClose);
     }
 }
 
 TEST_CASE("pairing flow: a client sends client/pair-init before the Pairing PSK's finalize",
           "[sendspin][pairing_flow]") {
     const m::PairingActivation activation{
-        .method = m::PairMethod::kPairingPsk, .format = std::nullopt, .pin_length = 0, .languages = {}};
-    SECTION("the specification: init for this activation, then finalize") {
-        Pairing pairing(Dialect::kSpecification, hs::PskCategory::kPairing, {kPskDescriptor});
+        .method = m::PairMethod::kPairingPsk, .format = std::nullopt};
+    SECTION("init for this activation, then finalize") {
+        Pairing pairing(hs::PskCategory::kPairing, {kPskDescriptor});
         const flow::Step step = pairing.client->start(activation, 7, 0);
         CHECK(step.after == flow::After::kContinue);
         REQUIRE(step.messages.size() == 2);
@@ -234,14 +221,8 @@ TEST_CASE("pairing flow: a client sends client/pair-init before the Pairing PSK'
         CHECK_FALSE(read->commit_b.has_value());
         CHECK(Parsed(step.messages[1]).envelope->type == "client/pair-finalize");
     }
-    SECTION("the 9.1.1 dialect: the finalize alone, which that server requires") {
-        Pairing pairing(Dialect::kAiosendspin911, hs::PskCategory::kPairing, {kPskDescriptor});
-        const flow::Step step = pairing.client->start(activation, 1, 0);
-        REQUIRE(step.messages.size() == 1);
-        CHECK(Parsed(step.messages[0]).envelope->type == "client/pair-finalize");
-    }
     SECTION("both halves pair with the init in the stream") {
-        Pairing pairing(Dialect::kSpecification, hs::PskCategory::kPairing, {kPskDescriptor});
+        Pairing pairing(hs::PskCategory::kPairing, {kPskDescriptor});
         pairing.start(activation);
         CHECK(pairing.server_after == flow::After::kPaired);
         CHECK(pairing.client_after == flow::After::kPaired);
@@ -249,24 +230,24 @@ TEST_CASE("pairing flow: a client sends client/pair-init before the Pairing PSK'
 }
 
 TEST_CASE("pairing flow: pairing_psk needs the pairing PSK to have matched", "[sendspin][pairing_flow]") {
-    Pairing pairing(Dialect::kSpecification, hs::PskCategory::kSentinel, {kPskDescriptor, kDynamicDescriptor});
+    Pairing pairing(hs::PskCategory::kSentinel, {kPskDescriptor, kDynamicDescriptor});
     const flow::Step step = pairing.client->start(
-        {.method = m::PairMethod::kPairingPsk, .format = std::nullopt, .pin_length = 0, .languages = {}}, 1, 0);
+        {.method = m::PairMethod::kPairingPsk, .format = std::nullopt}, 1, 0);
     CHECK(step.after == flow::After::kEnded);
     REQUIRE(step.messages.size() == 1);
-    CHECK(step.messages[0] == R"({"type":"pair/abort","payload":{"reason":"method_not_supported"}})");
+    CHECK(step.messages[0] == R"({"type":"pair/abort","payload":{"pairing_index":1,"reason":"method_not_supported"}})");
     // And a code method is refused on the pairing PSK.
-    Pairing other(Dialect::kSpecification, hs::PskCategory::kPairing, {kPskDescriptor, kDynamicDescriptor});
+    Pairing other(hs::PskCategory::kPairing, {kPskDescriptor, kDynamicDescriptor});
     CHECK(other.client
-              ->start({.method = m::PairMethod::kDynamicCode, .format = m::CodeFormat::kDigits, .pin_length = 0, .languages = {}},
+              ->start({.method = m::PairMethod::kDynamicCode, .format = m::CodeFormat::kDigits},
                       1, 0)
               .after == flow::After::kEnded);
 }
 
 TEST_CASE("pairing flow: the dynamic code in digits, with a mistyped code and a second round",
           "[sendspin][pairing_flow]") {
-    Pairing pairing(Dialect::kSpecification, hs::PskCategory::kSentinel, {kPskDescriptor, kDynamicDescriptor});
-    pairing.start({.method = m::PairMethod::kDynamicCode, .format = m::CodeFormat::kDigits, .pin_length = 0, .languages = {}});
+    Pairing pairing(hs::PskCategory::kSentinel, {kPskDescriptor, kDynamicDescriptor});
+    pairing.start({.method = m::PairMethod::kDynamicCode, .format = m::CodeFormat::kDigits});
     REQUIRE(pairing.events.codes.size() == 1);
     const std::string code = digits_of(pairing.events.codes[0]);
     CHECK(code.size() == 6);
@@ -292,8 +273,8 @@ TEST_CASE("pairing flow: the dynamic code in digits, with a mistyped code and a 
 }
 
 TEST_CASE("pairing flow: the dynamic code as a QR token", "[sendspin][pairing_flow]") {
-    Pairing pairing(Dialect::kSpecification, hs::PskCategory::kSentinel, {kPskDescriptor, kDynamicDescriptor});
-    pairing.start({.method = m::PairMethod::kDynamicCode, .format = m::CodeFormat::kQrCode, .pin_length = 0, .languages = {}});
+    Pairing pairing(hs::PskCategory::kSentinel, {kPskDescriptor, kDynamicDescriptor});
+    pairing.start({.method = m::PairMethod::kDynamicCode, .format = m::CodeFormat::kQrCode});
     REQUIRE(pairing.events.codes.size() == 1);
     REQUIRE(std::holds_alternative<std::array<std::uint8_t, 24>>(pairing.events.codes[0]));
     // Digits are not what this attempt takes.
@@ -303,43 +284,12 @@ TEST_CASE("pairing flow: the dynamic code as a QR token", "[sendspin][pairing_fl
     CHECK(pairing.client_after == flow::After::kPaired);
 }
 
-TEST_CASE("pairing flow: aiosendspin 9.1.1's dynamic code, and no second round", "[sendspin][pairing_flow]") {
-    Pairing pairing(Dialect::kAiosendspin911, hs::PskCategory::kSentinel, {kPskDescriptor, kDynamicDescriptor});
-
-    SECTION("a pin_length below the client's minimum is refused") {
-        const flow::Step step = pairing.client->start(
-            {.method = m::PairMethod::kDynamicCode, .format = std::nullopt, .pin_length = 4, .languages = {}}, 1, 0);
-        REQUIRE(step.messages.size() == 1);
-        CHECK(step.messages[0] == R"({"type":"pair/abort","payload":{"reason":"pin_length_unacceptable"}})");
-    }
-    SECTION("eight digits") {
-        pairing.start({.method = m::PairMethod::kDynamicCode, .format = std::nullopt, .pin_length = 8, .languages = {"en"}});
-        REQUIRE(pairing.events.codes.size() == 1);
-        const std::string code = digits_of(pairing.events.codes[0]);
-        CHECK(code.size() == 8);
-        pairing.from_server(pairing.server->enter_code(code));
-        CHECK(pairing.server_after == flow::After::kPaired);
-        CHECK(pairing.client_after == flow::After::kPaired);
-        CHECK(*pairing.events.paired == pairing.server->long_term_psk());
-    }
-    SECTION("a mistyped code ends the attempt with pin_mismatch") {
-        pairing.start({.method = m::PairMethod::kDynamicCode, .format = std::nullopt, .pin_length = 6, .languages = {}});
-        std::string wrong = digits_of(pairing.events.codes[0]);
-        wrong[5] = wrong[5] == '0' ? '1' : '0';
-        pairing.from_server(pairing.server->enter_code(wrong));
-        CHECK(pairing.client_after == flow::After::kEnded);
-        CHECK(pairing.server_after == flow::After::kEnded);
-        CHECK(pairing.server->aborted() == iclforge::sendspin::pairing_messages::AbortReason::kCodeMismatch);
-        CHECK_FALSE(pairing.events.paired.has_value());
-    }
-}
-
 TEST_CASE("pairing flow: two different handshakes cannot pair, whatever code is typed", "[sendspin][pairing_flow]") {
     // A relay in the middle holds two handshakes with different hashes: the client derives its
     // code from one, and the server's CPace session id comes from the other.
-    Pairing pairing(Dialect::kSpecification, hs::PskCategory::kSentinel, {kPskDescriptor, kDynamicDescriptor}, "12345678",
+    Pairing pairing(hs::PskCategory::kSentinel, {kPskDescriptor, kDynamicDescriptor}, "12345678",
                     hash_of(1), hash_of(2));
-    pairing.start({.method = m::PairMethod::kDynamicCode, .format = m::CodeFormat::kDigits, .pin_length = 0, .languages = {}});
+    pairing.start({.method = m::PairMethod::kDynamicCode, .format = m::CodeFormat::kDigits});
     const std::string code = digits_of(pairing.events.codes[0]);
     for (int round = 0; round < 3; ++round) {
         pairing.from_server(pairing.server->enter_code(code));
@@ -350,10 +300,9 @@ TEST_CASE("pairing flow: two different handshakes cannot pair, whatever code is 
 }
 
 TEST_CASE("pairing flow: the static code behind its window", "[sendspin][pairing_flow]") {
-    const Dialect dialect = GENERATE(Dialect::kSpecification, Dialect::kAiosendspin911);
-    Pairing pairing(dialect, hs::PskCategory::kSentinel, {kPskDescriptor, kStaticDescriptor}, "20260915");
+    Pairing pairing(hs::PskCategory::kSentinel, {kPskDescriptor, kStaticDescriptor}, "20260915");
     pairing.now = 1'000'000;
-    pairing.start({.method = m::PairMethod::kStaticCode, .format = std::nullopt, .pin_length = 0, .languages = {}});
+    pairing.start({.method = m::PairMethod::kStaticCode, .format = std::nullopt});
     // No window yet: the client holds the attempt back and says so.
     CHECK(pairing.events.held_back == 1);
     CHECK(pairing.client->held_back());
@@ -378,9 +327,9 @@ TEST_CASE("pairing flow: five wrong static codes close the window", "[sendspin][
     flow::ClientPairingState shared;
     shared.open_window(0);
     for (int attempt = 0; attempt < 5; ++attempt) {
-        Pairing pairing(Dialect::kSpecification, hs::PskCategory::kSentinel, {kPskDescriptor, kStaticDescriptor}, "20260915");
+        Pairing pairing(hs::PskCategory::kSentinel, {kPskDescriptor, kStaticDescriptor}, "20260915");
         pairing.state = shared;
-        pairing.start({.method = m::PairMethod::kStaticCode, .format = std::nullopt, .pin_length = 0, .languages = {}},
+        pairing.start({.method = m::PairMethod::kStaticCode, .format = std::nullopt},
                       static_cast<std::uint32_t>(attempt + 1));
         REQUIRE(pairing.server->wants_code());
         pairing.from_server(pairing.server->enter_code(std::string("00000000")));
@@ -396,9 +345,9 @@ TEST_CASE("pairing flow: a window admits attempts only on the connection of its 
     flow::ClientPairingState shared;
     shared.open_window(0);
     const m::PairingActivation activation{
-        .method = m::PairMethod::kStaticCode, .format = std::nullopt, .pin_length = 0, .languages = {}};
+        .method = m::PairMethod::kStaticCode, .format = std::nullopt};
 
-    Pairing first(Dialect::kSpecification, hs::PskCategory::kSentinel, {kPskDescriptor, kStaticDescriptor}, "20260915",
+    Pairing first(hs::PskCategory::kSentinel, {kPskDescriptor, kStaticDescriptor}, "20260915",
                   hash_of(1), hash_of(1), 7);
     first.state = shared;
     first.start(activation);
@@ -408,7 +357,7 @@ TEST_CASE("pairing flow: a window admits attempts only on the connection of its 
     CHECK(first.state.window_open(1'000, 7));
     CHECK_FALSE(first.state.window_open(1'000, 8));
 
-    Pairing second(Dialect::kSpecification, hs::PskCategory::kSentinel, {kPskDescriptor, kStaticDescriptor}, "20260915",
+    Pairing second(hs::PskCategory::kSentinel, {kPskDescriptor, kStaticDescriptor}, "20260915",
                    hash_of(2), hash_of(2), 8);
     second.state = first.state;
     second.start(activation);
@@ -425,9 +374,9 @@ TEST_CASE("pairing flow: a window admits attempts only on the connection of its 
 }
 
 TEST_CASE("pairing flow: the round limit holds attempts back until the operator acts", "[sendspin][pairing_flow]") {
-    Pairing pairing(Dialect::kSpecification, hs::PskCategory::kSentinel, {kPskDescriptor, kDynamicDescriptor});
+    Pairing pairing(hs::PskCategory::kSentinel, {kPskDescriptor, kDynamicDescriptor});
     pairing.state.rounds_since_verified = flow::ClientPairingState::kRoundLimit - 1;
-    pairing.start({.method = m::PairMethod::kDynamicCode, .format = m::CodeFormat::kDigits, .pin_length = 0, .languages = {}});
+    pairing.start({.method = m::PairMethod::kDynamicCode, .format = m::CodeFormat::kDigits});
     std::string wrong = digits_of(pairing.events.codes[0]);
     wrong[0] = wrong[0] == '1' ? '2' : '1';
     pairing.from_server(pairing.server->enter_code(wrong));
@@ -435,9 +384,9 @@ TEST_CASE("pairing flow: the round limit holds attempts back until the operator 
     CHECK(pairing.state.holding_back());
 
     // The next attempt waits for the operator.
-    Pairing next(Dialect::kSpecification, hs::PskCategory::kSentinel, {kPskDescriptor, kDynamicDescriptor});
+    Pairing next(hs::PskCategory::kSentinel, {kPskDescriptor, kDynamicDescriptor});
     next.state = pairing.state;
-    next.start({.method = m::PairMethod::kDynamicCode, .format = m::CodeFormat::kDigits, .pin_length = 0, .languages = {}}, 2);
+    next.start({.method = m::PairMethod::kDynamicCode, .format = m::CodeFormat::kDigits}, 2);
     CHECK(next.events.held_back == 1);
     CHECK(next.events.codes.empty());
     next.state.reset_rounds();
@@ -449,24 +398,24 @@ TEST_CASE("pairing flow: the round limit holds attempts back until the operator 
 }
 
 TEST_CASE("pairing flow: the attempt timeout, cancels, and a leftover pairing_index", "[sendspin][pairing_flow]") {
-    Pairing pairing(Dialect::kSpecification, hs::PskCategory::kSentinel, {kPskDescriptor, kDynamicDescriptor});
-    pairing.start({.method = m::PairMethod::kDynamicCode, .format = m::CodeFormat::kDigits, .pin_length = 0, .languages = {}}, 3);
+    Pairing pairing(hs::PskCategory::kSentinel, {kPskDescriptor, kDynamicDescriptor});
+    pairing.start({.method = m::PairMethod::kDynamicCode, .format = m::CodeFormat::kDigits}, 3);
     CHECK(pairing.client->tick(flow::ClientPairing::kAttemptTimeout - 1).messages.empty());
     const flow::Step timeout = pairing.client->tick(flow::ClientPairing::kAttemptTimeout);
     CHECK(timeout.after == flow::After::kEnded);
     REQUIRE(timeout.messages.size() == 1);
-    CHECK(timeout.messages[0] == R"({"type":"pair/abort","payload":{"reason":"attempt_timeout"}})");
+    CHECK(timeout.messages[0] == R"({"type":"pair/abort","payload":{"pairing_index":3,"reason":"attempt_timeout"}})");
 
-    Pairing cancelled(Dialect::kSpecification, hs::PskCategory::kSentinel, {kPskDescriptor, kDynamicDescriptor});
-    cancelled.start({.method = m::PairMethod::kDynamicCode, .format = m::CodeFormat::kDigits, .pin_length = 0, .languages = {}});
+    Pairing cancelled(hs::PskCategory::kSentinel, {kPskDescriptor, kDynamicDescriptor});
+    cancelled.start({.method = m::PairMethod::kDynamicCode, .format = m::CodeFormat::kDigits});
     cancelled.from_server(cancelled.server->cancel());
     CHECK(cancelled.client_after == flow::After::kEnded);
     CHECK(cancelled.client->finished());
     CHECK(cancelled.client->aborted() == iclforge::sendspin::pairing_messages::AbortReason::kUserCancelled);
 
     // Cancelled on the device instead, while the code is emitted: the round still counts.
-    Pairing on_device(Dialect::kSpecification, hs::PskCategory::kSentinel, {kPskDescriptor, kDynamicDescriptor});
-    on_device.start({.method = m::PairMethod::kDynamicCode, .format = m::CodeFormat::kDigits, .pin_length = 0, .languages = {}});
+    Pairing on_device(hs::PskCategory::kSentinel, {kPskDescriptor, kDynamicDescriptor});
+    on_device.start({.method = m::PairMethod::kDynamicCode, .format = m::CodeFormat::kDigits});
     on_device.to_server(on_device.client->cancel().messages);
     CHECK(on_device.server->aborted() == iclforge::sendspin::pairing_messages::AbortReason::kUserCancelled);
     CHECK(on_device.server_after == flow::After::kEnded);
@@ -474,10 +423,9 @@ TEST_CASE("pairing flow: the attempt timeout, cancels, and a leftover pairing_in
 
     // A client/pair-init from an earlier activation is ignored; one from a later is an error.
     flow::ServerPairing server({.suite = iclforge::sendspin::noise::Suite::kChaChaPolySha256,
-                                .dialect = Dialect::kSpecification,
                                 .handshake_hash = hash_of(1),
                                 .matched = hs::PskCategory::kSentinel});
-    server.activated({.method = m::PairMethod::kStaticCode, .format = std::nullopt, .pin_length = 0, .languages = {}}, 2);
+    server.activated({.method = m::PairMethod::kStaticCode, .format = std::nullopt}, 2);
     const Parsed old(R"({"type":"client/pair-init","payload":{"pairing_index":1}})");
     CHECK(server.receive(old.envelope->type, old.envelope->payload).after == flow::After::kContinue);
     CHECK_FALSE(server.wants_code());

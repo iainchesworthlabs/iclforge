@@ -38,6 +38,7 @@ class WavOutput final : public sink::StreamOutput {
     // cannot decode, whose audio is then counted and dropped.
     bool start(const sendspin::messages::PlayerStream& stream) override;
     void clear() override;
+    void clear_from(std::int64_t local_time) override;
     void end() override;
     // One chunk to be played from `local_time`.
     void write(std::span<const std::uint8_t> frame, std::int64_t local_time) override;

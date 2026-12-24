@@ -10,6 +10,7 @@
 #include <iterator>
 #include <numbers>
 #include <span>
+#include <utility>
 #include <vector>
 
 #include "iclforge/base/bitreader.hpp"
@@ -1012,6 +1013,182 @@ TEST_CASE("OAMD reads a program shape build_payload never writes", "[oba][oamd]"
     CHECK(second.size.is_isotropic());
     CHECK(second.snap);
     CHECK(decoded->blocks[1].objects[1].active == false);
+}
+
+namespace {
+
+// A payload of `objects` dynamic objects (no bed, no LFE) whose oa_elements have
+// the given ids and contents. Each writer holds one element from after its
+// b_discard_unknown_element.
+std::vector<std::byte> payload_of_elements(
+    int objects, std::vector<std::pair<std::uint32_t, iclforge::BitWriter>> elements) {
+    iclforge::BitWriter w;
+    w.put(0, 2);                                            // oa_md_version_bits
+    w.put(static_cast<std::uint32_t>(objects - 1), 5);      // object_count_bits
+    w.put(1, 1);                                            // b_dyn_object_only_program
+    w.put(0, 1);                                            // b_lfe_present
+    w.put(0, 1);                                            // b_alternate_object_data_present
+    w.put(static_cast<std::uint32_t>(elements.size()), 4);  // oa_element_count_bits
+    for (auto& [id, contents] : elements) {
+        const std::size_t bits = contents.bit_count();
+        const std::size_t bytes = (bits + 1 + 7) / 8;  // + b_discard_unknown_element
+        REQUIRE(bytes <= 16);                          // oa_element_size_bits is a single group
+        const auto element = contents.take();
+        w.put(id, 4);                                     // oa_element_id_idx
+        w.put(static_cast<std::uint32_t>(bytes - 1), 4);  // oa_element_size_bits
+        w.put(0, 1);                                      // read_more
+        w.put(0, 1);                                      // b_discard_unknown_element
+        iclforge::BitReader r{element};
+        for (std::size_t bit = 0; bit < bits; ++bit) {
+            w.put(r.read_bit(), 1);
+        }
+        w.put(0, static_cast<int>(bytes * 8 - bits - 1));  // padding
+    }
+    return w.take();
+}
+
+// §5.5.5 up to the first object: `blocks` updates, 256 samples apart.
+void put_update_blocks(iclforge::BitWriter& e, int blocks) {
+    e.put(0, 2);                                       // sample_offset_code: 0
+    e.put(static_cast<std::uint32_t>(blocks - 1), 3);  // num_obj_info_blocks_bits
+    for (int blk = 0; blk < blocks; ++blk) {
+        e.put(static_cast<std::uint32_t>(blk * 8), 6);  // block_offset_factor
+        e.put(0, 2);                                    // ramp_duration_code
+    }
+    e.put(1, 1);  // b_reserved_data_not_present
+}
+
+// A block 0 for an active object in the middle of the room, with the given
+// object_gain_idx and the default priority.
+void put_first_block(iclforge::BitWriter& e, std::uint32_t gain_idx, std::uint32_t gain_bits = 0) {
+    e.put(0, 1);  // b_object_not_active
+    e.put(gain_idx, 2);
+    if (gain_idx == 2) {
+        e.put(gain_bits, 6);
+    }
+    e.put(1, 1);   // b_default_object_priority
+    e.put(31, 6);  // pos3D_X_bits
+    e.put(31, 6);  // pos3D_Y_bits
+    e.put(1, 1);   // pos3D_Z_sign_bits
+    e.put(0, 4);   // pos3D_Z_bits
+    e.put(0, 1);   // b_object_distance_specified
+    e.put(0, 3);   // zone_constraints_idx
+    e.put(1, 1);   // b_enable_elevation
+    e.put(0, 2);   // object_size_idx
+    e.put(0, 1);   // b_object_use_screen_ref
+    e.put(0, 1);   // b_object_snap
+    e.put(0, 1);   // b_additional_table_data_exists
+}
+
+// A later block that keeps its render info and states only its basic info's
+// status: 0 is Table 28's default, 2 its full reuse.
+void put_later_block(iclforge::BitWriter& e, std::uint32_t basic_status) {
+    e.put(0, 1);  // b_object_not_active
+    e.put(basic_status, 2);
+    e.put(2, 2);  // object_render_info_status_idx: reuse
+    e.put(0, 1);  // b_additional_table_data_exists
+}
+
+void put_inactive_block(iclforge::BitWriter& e) {
+    e.put(1, 1);  // b_object_not_active
+    e.put(0, 1);  // b_additional_table_data_exists
+}
+
+}  // namespace
+
+TEST_CASE("OAMD reads Table 28's default basic info as a silent object", "[oba][oamd]") {
+    iclforge::BitWriter e;
+    put_update_blocks(e, 3);
+    put_first_block(e, 0);
+    put_later_block(e, 0);  // -inf dB at priority 0
+    put_later_block(e, 2);  // and the same again
+    const auto decoded =
+        iclforge::objects::oba::parse_payload(payload_of_elements(1, {{1, std::move(e)}}));
+    REQUIRE(decoded.has_value());
+    REQUIRE(decoded->blocks.size() == 3);
+    CHECK(decoded->blocks[0].objects[0].active);
+    CHECK(decoded->blocks[0].objects[0].gain_db == 0.0);
+    CHECK(decoded->blocks[0].objects[0].priority == 1.0);
+    for (const std::size_t blk : {std::size_t{1}, std::size_t{2}}) {
+        CAPTURE(blk);
+        const auto& object = decoded->blocks[blk].objects[0];
+        CHECK_FALSE(object.active);
+        CHECK(object.gain_db == -49.0);
+        CHECK(object.priority == 0.0);
+        CHECK(object.position.x == 31.0 / 62.0);  // its render info is a separate matter
+    }
+}
+
+TEST_CASE("OAMD keeps an object silent for as long as its -inf dB gain is reused", "[oba][oamd]") {
+    // Object 0 goes silent by gain code, object 1 takes the previous object's gain, and object 2
+    // is not active at first, which leaves it Table 28's default to reuse.
+    iclforge::BitWriter e;
+    put_update_blocks(e, 2);
+    put_first_block(e, 1);
+    put_later_block(e, 2);
+    put_first_block(e, 3);
+    put_later_block(e, 2);
+    put_inactive_block(e);
+    put_later_block(e, 2);
+    const auto decoded =
+        iclforge::objects::oba::parse_payload(payload_of_elements(3, {{1, std::move(e)}}));
+    REQUIRE(decoded.has_value());
+    REQUIRE(decoded->blocks.size() == 2);
+    for (std::size_t blk = 0; blk < 2; ++blk) {
+        for (std::size_t object = 0; object < 3; ++object) {
+            CAPTURE(blk, object);
+            CHECK_FALSE(decoded->blocks[blk].objects[object].active);
+        }
+    }
+}
+
+TEST_CASE("OAMD's previous object gain is the previous object's own, sent or reused",
+          "[oba][oamd]") {
+    // In block 1 object 0 reuses its +6 dB without sending it, and object 1 asks for the gain of
+    // the object before it.
+    iclforge::BitWriter e;
+    put_update_blocks(e, 2);
+    put_first_block(e, 2, 9);  // +6 dB
+    put_later_block(e, 2);
+    put_first_block(e, 0);
+    e.put(0, 1);     // b_object_not_active
+    e.put(3, 2);     // object_basic_info_status_idx: mixed
+    e.put(0b01, 2);  // obj_basic_info, index 0 first: the gain alone
+    e.put(3, 2);     // object_gain_idx: the previous object's
+    e.put(2, 2);     // object_render_info_status_idx: reuse
+    e.put(0, 1);     // b_additional_table_data_exists
+    const auto decoded =
+        iclforge::objects::oba::parse_payload(payload_of_elements(2, {{1, std::move(e)}}));
+    REQUIRE(decoded.has_value());
+    CHECK(decoded->blocks[0].objects[1].gain_db == 0.0);
+    CHECK(decoded->blocks[1].objects[0].gain_db == 6.0);
+    CHECK(decoded->blocks[1].objects[1].gain_db == 6.0);
+    CHECK(decoded->blocks[1].objects[1].active);
+}
+
+TEST_CASE("OAMD reads the extended element of an object at -inf dB", "[oba][oamd]") {
+    // §5.5.14 and §5.5.15 leave out an object that is not active, and an object at -inf dB is
+    // active: it sends its bits, and the object after it is read from the right place.
+    iclforge::BitWriter e;
+    put_update_blocks(e, 1);
+    put_first_block(e, 1);
+    put_first_block(e, 0);
+    iclforge::BitWriter x;
+    x.put(1, 1);  // b_obj_div_block
+    x.put(1, 1);  // object 0: b_object_divergence
+    x.put(0, 2);  // object_div_mode
+    x.put(1, 2);  // object_div_table => 0.608529
+    x.put(1, 1);  // object 1
+    x.put(0, 2);
+    x.put(2, 2);  // => 0.704833
+    x.put(0, 1);  // b_ext_prec_pos_block
+    const auto decoded = iclforge::objects::oba::parse_payload(
+        payload_of_elements(2, {{1, std::move(e)}, {5, std::move(x)}}));
+    REQUIRE(decoded.has_value());
+    CHECK_FALSE(decoded->objects[0].active);
+    CHECK(decoded->objects[0].divergence == 0.608529);
+    CHECK(decoded->objects[1].active);
+    CHECK(decoded->objects[1].divergence == 0.704833);
 }
 
 TEST_CASE("OAMD skips an oa_element it does not recognise", "[oba][oamd]") {

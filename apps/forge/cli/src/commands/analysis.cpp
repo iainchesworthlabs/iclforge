@@ -288,6 +288,7 @@ std::optional<QcResult> measure_qc_eac3_bed(std::span<const std::byte> stream, i
 
     bool have_first = false;
     bool dual_mono = false;
+    std::size_t samples = 0;
     std::optional<iclforge::ac3::meta::LoudnessMeter> meter;
     std::optional<iclforge::ac3::meta::LoudnessMeter> meter_ch1;
     std::optional<iclforge::ac3::meta::LoudnessMeter> meter_ch2;
@@ -342,6 +343,8 @@ std::optional<QcResult> measure_qc_eac3_bed(std::span<const std::byte> stream, i
             }
         }
         ++result.unit_count;
+        // §E2.3.1.4: a frame codes 1, 2, 3 or 6 blocks, so its length is its own.
+        samples += sub.channels.front().size();
         if (dual_mono) {
             const std::array<std::span<const float>, 1> ch1{sub.channels[0]};
             const std::array<std::span<const float>, 1> ch2{sub.channels[1]};
@@ -406,9 +409,7 @@ std::optional<QcResult> measure_qc_eac3_bed(std::span<const std::byte> stream, i
         // NOLINTNEXTLINE(bugprone-unchecked-optional-access)
         result.programmes[0].true_peak_dbtp = meter->true_peak_dbtp();
     }
-    result.seconds = static_cast<double>(result.unit_count) *
-                     static_cast<double>(iclforge::ac3::kSamplesPerFrame) /
-                     static_cast<double>(result.sample_rate_hz);
+    result.seconds = static_cast<double>(samples) / static_cast<double>(result.sample_rate_hz);
     return result;
 }
 
@@ -454,6 +455,7 @@ std::optional<QcResult> measure_qc_eac3_rendered(std::span<const std::byte> stre
     result.rendered = true;
 
     bool have_first = false;
+    std::size_t samples = 0;
     std::optional<iclforge::ac3::meta::LoudnessMeter> meter;
 
     for (const auto& unit : *units) {
@@ -500,6 +502,7 @@ std::optional<QcResult> measure_qc_eac3_rendered(std::span<const std::byte> stre
                 QcProgrammeResult{.dialnorm = out.dialnorm, .compr = out.compr});
         }
         ++result.unit_count;
+        samples += out.channels.front().size();
         std::vector<std::span<const float>> views;
         views.reserve(out.channels.size());
         for (const auto& channel : out.channels) {
@@ -531,9 +534,7 @@ std::optional<QcResult> measure_qc_eac3_rendered(std::span<const std::byte> stre
     result.programmes[0].lra_lu = meter->loudness_range();
     // NOLINTNEXTLINE(bugprone-unchecked-optional-access)
     result.programmes[0].true_peak_dbtp = meter->true_peak_dbtp();
-    result.seconds = static_cast<double>(result.unit_count) *
-                     static_cast<double>(iclforge::ac3::kSamplesPerFrame) /
-                     static_cast<double>(result.sample_rate_hz);
+    result.seconds = static_cast<double>(samples) / static_cast<double>(result.sample_rate_hz);
     return result;
 }
 
@@ -1142,8 +1143,10 @@ bool wrap_eac3_units(std::span<const std::span<const std::byte>> units, std::uin
     if (units.empty()) {
         return false;
     }
-    const auto byte4 = std::to_integer<std::uint32_t>(units[0][4]);
-    rate_out = sample_rate_hz(static_cast<iclforge::ac3::SampleRate>(byte4 >> 6));
+    rate_out = iclforge::apps::unit_sample_rate_hz(units.front());
+    if (rate_out == 0) {
+        return false;
+    }
 
     iclforge::containers::iec61937::Eac3BurstPacker packer;
     for (const auto& unit : units) {
@@ -1281,7 +1284,7 @@ std::optional<StreamLoudness> measure_stream_loudness(std::span<const std::byte>
     // this measured before that option existed) runs, which is the point: a
     // stream's loudness must not depend on which command asked.
     std::optional<QcResult> result;
-    if (*bsid > 8) {
+    if (iclforge::apps::reads_as_access_units(stream)) {
         // §E2.3.1.2: measures the first programme the stream carries, the
         // same default `run_qc`'s own want_programme=std::nullopt case picks
         // via choose_programme - a caller of this function has no programme
@@ -1373,7 +1376,7 @@ int run_qc(std::string_view in_path, const Options& meta) {
     } else if (const auto bsid = iclforge::ac3::stream_bsid(stream); !bsid.has_value()) {
         fmt::println(stderr, "error: {} is too short to hold a syncframe", in_path);
         return kExitInput;
-    } else if (*bsid > 8) {
+    } else if (iclforge::apps::reads_as_access_units(stream)) {
         // §E2.3.1.2: one programme is measured - see measure_qc_eac3_bed's own
         // ingest() for why folding two into one meter reports a loudness
         // neither of them has.
@@ -1553,9 +1556,8 @@ int run_levels(std::string_view in_path, const Options& meta) {
 
     if (syncword) {
         // E-AC-3 has its own decoder here now, so this is no longer a wall to
-        // turn a wider syntax away at - bsid only decides which reader runs.
-        const auto bsid = iclforge::ac3::stream_bsid(bytes);
-        if (bsid.has_value() && *bsid > 8) {
+        // turn a wider syntax away at - the syntax only decides which reader runs.
+        if (iclforge::apps::reads_as_access_units(bytes)) {
             return run_levels_eac3(bytes, in_path, want_programme);
         }
         const auto frames = iclforge::ac3::split_frames(bytes);
@@ -1688,12 +1690,13 @@ int run_loudness(std::string_view in_path, const Options& meta) {
     }
     if (bytes.size() >= 6 && std::to_integer<int>(bytes[0]) == 0x0B &&
         std::to_integer<int>(bytes[1]) == 0x77) {
-        const auto bsid = iclforge::ac3::stream_bsid(bytes);
         const auto measured = measure_stream_loudness(bytes);
-        if (!bsid.has_value() || !measured.has_value()) {
+        if (!measured.has_value()) {
             return kExitInput;
         }
-        fmt::println("{}: {}", in_path, *bsid > 8 ? "E-AC-3, the first programme" : "AC-3");
+        fmt::println(
+            "{}: {}", in_path,
+            iclforge::apps::reads_as_access_units(bytes) ? "E-AC-3, the first programme" : "AC-3");
         if (!measured->integrated_lkfs.has_value()) {
             fmt::println("no audio above the -70 LKFS absolute gate: loudness undefined");
             return kExitRuntime;
@@ -1851,7 +1854,9 @@ int run_spdif(std::string_view in_path, std::string_view out_path, const Options
         fmt::println(stderr, "error: {} is too short to hold a syncframe", in_path);
         return kExitInput;
     }
-    const bool eac3 = *bsid > 8;
+    // An AC-3 core with E-AC-3 dependents (§E2.3.1.2) goes to a receiver whole, an
+    // access unit to an E-AC-3 burst: its dependents are no AC-3 frames to wrap.
+    const bool eac3 = iclforge::apps::reads_as_access_units(stream);
     warn_karaoke_not_applied(meta, "spdif",
                              "it wraps the coded stream in IEC 61937 bursts without decoding it");
 

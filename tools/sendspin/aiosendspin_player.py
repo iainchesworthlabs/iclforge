@@ -1,4 +1,4 @@
-"""A scripted Sendspin player on aiosendspin 9.1.1, standing in for Sendspin's reference player.
+"""A scripted Sendspin player on aiosendspin 14.0.0, standing in for Sendspin's reference player.
 
 A4's exit plays PCM, FLAC and Opus from Hearth's
 server to this player, which tools/sendspin/aiosendspin_exit.py runs. The player listens for a
@@ -7,9 +7,9 @@ takes player@v1 in the one codec it offers, and decodes every chunk with the SDK
 the server goes, it writes what it decoded to a WAV file and each chunk's timestamp and frame count
 to a CSV file.
 
-aiosendspin 9.1.1 decodes PCM and FLAC only, and refuses Opus in the formats a player offers (the
-extension page's C32). With --codec opus this player widens the SDK's list of decodable codecs
-before the client is made, and decodes Opus with the SDK's own PyAV decoder.
+aiosendspin's client decodes PCM and FLAC only, and refuses Opus in the formats a player offers.
+With --codec opus this player widens the SDK's list of decodable codecs before the client is made,
+and decodes Opus with the SDK's own PyAV decoder.
 
 Needs Python 3.12 or later and tools/sendspin/requirements.txt.
 """
@@ -25,6 +25,7 @@ import socket
 import sys
 import wave
 from dataclasses import dataclass, field
+from importlib.metadata import version
 from pathlib import Path
 
 from aiosendspin.audio.codecs import create_decoder
@@ -35,12 +36,7 @@ from aiosendspin.models.core import DeviceInfo
 from aiosendspin.models.player import ClientHelloPlayerSupport, SupportedAudioFormat
 from aiosendspin.models.types import AudioCodec, PlayerCommand, Roles
 from aiosendspin.noise.keys import Identity, generate_psk, psk_id_for
-from aiosendspin.noise.pairing_token import PSKPairingToken
-
-try:
-    from aiosendspin.noise.pairing_token import encode_psk_token
-except ImportError:  # 9.1.1 names it encode_token; 10.x renamed it with the version-1 token
-    from aiosendspin.noise.pairing_token import encode_token as encode_psk_token
+from aiosendspin.noise.pairing_token import PSKPairingToken, encode_psk_token
 from aiosendspin.noise.trust_store import InMemoryClientPairingStore, PairingPsk
 
 SAMPLE_RATE = 48000
@@ -50,7 +46,7 @@ PATH = "/sendspin"
 
 
 def allow_opus() -> None:
-    """Let the SDK offer and start Opus, which 9.1.1 refuses although PyAV decodes it (C32)."""
+    """Let the SDK offer and start Opus, which it refuses although PyAV decodes it."""
     widened = (*connection_module.DECODABLE_CODECS, AudioCodec.OPUS)
     connection_module.DECODABLE_CODECS = widened
     client_module.DECODABLE_CODECS = widened
@@ -76,7 +72,7 @@ class Received:
 
 
 class ScriptedPlayer:
-    """An aiosendspin 9.1.1 client with the player role, in one codec, waiting for a server."""
+    """An aiosendspin client with the player role, in one codec, waiting for a server."""
 
     def __init__(self, codec: AudioCodec, host: str, port: int, name: str) -> None:
         self.codec = codec
@@ -107,9 +103,6 @@ class ScriptedPlayer:
             allow_opus()
         store = InMemoryClientPairingStore()
         await store.set_pairing_psk(PairingPsk(psk_id_for(self.pairing_psk), self.pairing_psk))
-        # 9.1.1 lists volume and mute in the hello's support object, and takes none of them in
-        # client/state (C28).
-        commands = [PlayerCommand.VOLUME, PlayerCommand.MUTE]
         self._client = SendspinClient(
             self.identity,
             self.name,
@@ -118,7 +111,7 @@ class ScriptedPlayer:
             device_info=DeviceInfo(
                 product_name="aiosendspin scripted player",
                 manufacturer="ICL Forge",
-                software_version="aiosendspin 9.1.1",
+                software_version=f"aiosendspin {version('aiosendspin')}",
             ),
             player_support=ClientHelloPlayerSupport(
                 supported_formats=[
@@ -130,8 +123,8 @@ class ScriptedPlayer:
                     )
                 ],
                 buffer_capacity=8 * 1024 * 1024,
-                supported_commands=commands,
             ),
+            state_supported_commands=[PlayerCommand.VOLUME, PlayerCommand.MUTE],
         )
         self._client.add_stream_start_listener(lambda _message: self._on_stream_start())
         self._client.add_audio_chunk_listener(self._on_audio)
@@ -167,7 +160,9 @@ class ScriptedPlayer:
     def _on_stream_start(self) -> None:
         self.received.streams += 1
 
-    def _on_audio(self, timestamp_us: int, payload: bytes, audio_format: AudioFormat) -> None:
+    def _on_audio(
+        self, timestamp_us: int, payload: bytes, audio_format: AudioFormat, _send_ahead: int
+    ) -> None:
         pcm_format = audio_format.pcm_format
         key = (
             audio_format.codec,

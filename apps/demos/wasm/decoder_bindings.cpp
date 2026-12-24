@@ -424,14 +424,21 @@ class PushDecoder {
         const bool has_lfe =
             unit.layout.count > 0 &&
             unit.layout.index_of(iclforge::ac3::eac3::chanmap::Location::kLfe) >= 0;
+        fold_channel_count_ = static_cast<int>(iclforge::ac3::output_channel_count(
+            fold_.config(), unit.acmod, has_lfe, levels.karaoke));
+        // A stereo fold of a mono programme writes a second channel, which the decoder left none
+        // for.
+        for (auto ch = last_channel_count_; ch < static_cast<std::size_t>(fold_channel_count_);
+             ++ch) {
+            fold_views_.emplace_back(fold_scratch_[ch].data(),
+                                     static_cast<std::size_t>(last_frame_samples_));
+        }
         if (unit.layout.count > 0) {
             fold_.apply(fold_views_, unit.layout, unit.acmod, has_lfe, levels, unit.dialnorm,
                        unit.dialnorm2);
         } else {
             fold_.apply(fold_views_, unit.acmod, has_lfe, levels, unit.dialnorm, unit.dialnorm2);
         }
-        fold_channel_count_ = static_cast<int>(iclforge::ac3::output_channel_count(
-            fold_.config(), unit.acmod, has_lfe, levels.karaoke));
     }
 
     iclforge::ac3::Eac3Decoder decoder_;  // Default DecoderConfig: always raw/coded output.

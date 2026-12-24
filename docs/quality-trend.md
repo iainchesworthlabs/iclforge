@@ -1,54 +1,32 @@
 # Quality trend
 
-This page has three series. The first, from here to "Where the data lives", is the
-[gold-reference
-gate](https://github.com/iainchesworthlabs/iclforge/blob/main/tools/checks/verify_gold_reference.sh)'s
-(encode the checked-in golden 5.1 WAV, strict-decode with FFmpeg and with
-`forge`'s own decoder, delay-compensated SNR between the two), which covers
-AC-3 and E-AC-3, and its measure is Decode accuracy: how closely this decoder agrees with
-FFmpeg's. [AC-4 decode quality](#ac-4-decode-quality) is the second, scored
-against the source instead, and [AC-4 encode quality](#ac-4-encode-quality) the third: the
-encoder's own streams, decoded here and scored against the sources they were encoded from.
+This page has three series:
 
-Each run on `main` that gets through the gold-reference gate, the run after a merge
-and the nightly run, has its per-channel numbers appended to history
-instead of only living in that run's CI log, under the commit it ran on. A run after a
-merge covers every merge since the last one finished when they come faster than it does
-([CI for many agents](ci-agentic.md#after-the-merge)), so a commit in the
-middle of a burst has no point of its own. It turns the gate's own FFmpeg-oracle SNR check into a
-lightweight, trended quality signal — the gate itself runs on every pull request and every
-queue entry; what's below is what makes the *numbers*, not just the pass/fail,
-outlive the run that produced them.
+| Series | What it compares |
+|---|---|
+| Decode accuracy of AC-3 and E-AC-3 | The decoder of ICL Forge and the decoder of FFmpeg, for the same stream |
+| [AC-4 decode quality](#ac-4-decode-quality) | Dolby's AC-4 streams, decoded here, and their sources |
+| [AC-4 encode quality](#ac-4-encode-quality) | The streams of our AC-4 encoder, decoded here, and their sources |
 
-The gate's own thresholds are fixed floors that always fail CI outright, and
-there is now one **per channel** rather than one per fixture — each derived
-from that channel's own lowest measurement across every leg and every recorded
-commit (`tools/checks/derive_channel_floors.py`). `MIN_SNR_DB` in
-`verify_gold_reference.sh` remains the scalar fallback for any check with no
-derived vector. [Validation](verification.md#one-floor-per-channel-not-one-per-file)
-carries the derivation and the reason: one floor across six channels turned out
-to be one gate on the worst channel and 30-70 dB of dead slack on the rest.
-On top of that, the append step applies two trailing-baseline checks against
-each run's own leg/codec history: a soft one (0.5 dB below the trailing
-10-run mean) that only annotates a row below, never fails anything, and a
-hard one (10 dB below that mean) that *does* fail the run — after the
-numbers are still recorded here, so a big regression is never silently
-un-recorded just because it also failed. That failure is the `Publish quality
-trend` job in `_build.yml`, surfaced through `ci.yml`'s `build-and-test` call;
-it is not one of `_ci-core.yml`'s trend jobs. See `REGRESSION_DROP_DB` and
-`HARD_REGRESSION_DROP_DB` in `tools/ci/append_quality_history.py`.
+The first series comes from the [reference check](https://github.com/iainchesworthlabs/iclforge/blob/main/tools/checks/verify_gold_reference.sh). The check does these steps:
 
-Every point the chart plots is measured against `testdata/audio/reference_51.wav`,
-which is **synthesized** — `sin()`, pseudo-random noise and FIR smoothing,
-2.5 s long (the table also lists checks on other fixtures, marked below). That is the right choice for this page, which asks "did the
-round trip change" and needs the material to be identical across years of
-commits for the answer to mean anything. It is the wrong material for
-deciding an encoder policy: it carries a flat noise plateau across its whole
-top octave that no real programme material has, and tuning the encoder's
-bandwidth default against it once produced a measured 2.1 dB "win" that was
-purely an artefact of the fixture. Real speech and music fixtures exist for
-that question — see [Landscape](landscape.md) and
-[tools/generators/README.md](https://github.com/iainchesworthlabs/iclforge/blob/main/tools/generators/README.md).
+1. Encode the 5.1 reference file.
+2. Decode the stream with FFmpeg in strict mode, and with the `forge` decoder.
+3. Align the two results, and calculate the SNR between them for each channel.
+
+The check runs for each pull request. The history records only the runs on `main`: after a merge, and each night. One run can include more than one merge, so some commits have no record ([CI for many agents](ci-agentic.md#after-the-merge)).
+
+Three limits apply to each channel:
+
+| Limit | Result |
+|---|---|
+| The floor of the channel ([how CI calculates it](verification.md#one-floor-per-channel-not-one-per-file)) | The check fails |
+| 0.5 dB below the mean of its last 10 runs | A mark in the table |
+| 10 dB below that mean | The `Publish quality trend` job in `_build.yml` fails, after it records the numbers |
+
+If a check has no floors for each channel, it uses `MIN_SNR_DB` in `verify_gold_reference.sh`. The other limits are in `tools/ci/append_quality_history.py`.
+
+The chart uses only `testdata/audio/reference_51.wav`. It is 2.5 s of synthetic tones and noise. This is correct for a trend, because the source is always the same. Do not use it to set the options of an encoder, because real audio does not have flat noise at high frequencies. For real speech and music, see [Landscape](landscape.md) and [the generators README](https://github.com/iainchesworthlabs/iclforge/blob/main/tools/generators/README.md).
 
 <div id="quality-trend-app">
   <p class="quality-trend-status">Loading trend data…</p>
@@ -649,267 +627,118 @@ that question — see [Landscape](landscape.md) and
 
 ## Reading it
 
-Each row is one (commit, CI leg, codec) result — the gate runs on every
-`gold_reference` leg (`windows-msvc`, `windows-llvm`, `linux-gcc`,
-`linux-gcc-arm64`, `linux-llvm`, `macos-llvm` after a merge, and in the
-nightly run also `windows-msvc-arm64`, `linux-llvm-arm64` and
-`macos-llvm-x64`; not the ASan+UBSan leg, which stays
-diagnostic-only), so a single run contributes up to six rows per check after a
-merge and up to nine in the nightly run.
+Each row is the result of one check on one CI leg, for one commit. The check runs on these legs:
 
-The **Chart** control picks what the lines represent. "Worst of legs, by
-branch" (the default) plots the worst of the legs that ran per commit, one line
-per branch, against a shared calendar x-axis — a cross-leg floating-point
-difference (a ~62 dB vs. ~68 dB split, the arm64 legs below the x86-64 ones,
-is a known, expected effect of platform floating-point differences, explained
-in [Validation](verification.md#why-arm64-and-x86-64-disagree)) is expected and not itself a
-regression, so folding it away is deliberate here: this view answers "did
-*anything* regress," not "which platform." "By platform leg" answers that
-second question instead — it un-folds a single branch (picked with the
-**Branch** control that replaces the branch checkboxes in this view) into
-one line per leg, so a leg drifting relative to the others, or trending
-down over many commits while the rest hold steady, is visible as a shape in
-the chart rather than something you'd only catch by scanning the table leg
-by leg. Both views read the same underlying rows; nothing about which view
-is active changes what counts as a regression in the table below.
+| Run | Legs |
+|---|---|
+| After a merge | `windows-msvc`, `windows-llvm`, `linux-gcc`, `linux-gcc-arm64`, `linux-llvm`, `macos-llvm` |
+| Nightly | The legs above, and `windows-msvc-arm64`, `linux-llvm-arm64`, `macos-llvm-x64` |
 
-`main`'s recent window is the default view, with the full history used while
-it still fits that window. Before 2026-08-25's move to
-trunk-based development (see "Where the data lives" below), `develop` was
-the everyday integration branch nearly every commit landed on and `main`
-only advanced on a release promotion, so the two really were separate
-tracks rather than one delayed copy of the other — which is why this page
-used to plot them side by side by default. `develop` is retired now and its
-line stopped moving on its last commit before the migration; check **Show
-historical (develop, pre-2026-08-25)** to add that frozen history back into
-the chart and table as a dashed, muted secondary line, styled to read as
-archived rather than as a second live series. "By platform leg" offers the
-same choice through its **Track** selector.
+The **Chart** control has two modes:
 
-The **Codec** control scopes the table as well as the chart — picking
-`E-AC-3` shows only `eac3` rows, never an unrelated `ac3` row sorted in by
-date alone. Within that codec, the table still shows every **Check**:
-`verify_gold_reference.sh` can run more than one check per codec (e.g.
-`eac3`'s own baseline round-trip alongside `eac3_cplbndstrce0`, a real
-third-party FFmpeg bitstream used to regression-test an Annex E decode fix),
-and those checks compare fundamentally different things at deliberately
-different SNR floors — one is not a worse day for the other. A `†` marks
-any check that isn't that codec's primary, continuous series (the one the
-chart plots and the dropdown otherwise implies); hover it for why. Never
-read two different Check values as one continuous line, even when they
-share a Codec and a date range — a `†` row's own trailing baseline (used
-for the regression flag below) is computed only against its own check
-history, precisely so a steady 25 dB interop floor can't look like a crash
-relative to a steady 68 dB round-trip series, or vice versa.
+| Mode | Lines | Use |
+|---|---|---|
+| **Worst of legs** (default) | The worst leg of each commit | To see if something became worse |
+| **By platform leg** | One line for each leg | To see which platform became worse |
 
-The **worst channel** column names which of the six channels was worst
-(`L R C LFE Ls Rs`, the golden reference's WAV channel order), and hovering
-it shows every channel's number. In practice it is almost always one of the
-two surrounds (`Ls`/`Rs`) — 15-20 dB below the front channels, consistently,
-across every leg and commit recorded so far — which tracks with the encoder
-allocating fewer bits to the less-dominant surround channels, not a
-per-run fluke.
+The arm64 legs have lower values than the x86-64 legs. That is usual, and [Validation](verification.md#why-arm64-and-x86-64-disagree) tells you more.
 
-The **tightest margin** column is the one to watch, and it is deliberately a
-different question. Every channel is gated against its *own* floor now (see
-[Validation](verification.md#one-floor-per-channel-not-one-per-file) for how
-those floors are derived), and the channel closest to failing is not the
-channel with the lowest number — usually the reverse. The surrounds are lowest
-*and* have the lowest floors, so they typically sit further above their gate
-than a front channel does above its much higher one. Hovering shows every
-channel's margin.
+`main` is the default view. Before 2026-08-25, most commits went to a `develop` branch. To see its history as a dashed line, set **Show historical (develop, pre-2026-08-25)**. In the **By platform leg** mode, use the **Track** control.
 
-Rows written before per-channel floors show `—` here rather than a number.
-They were gated on one floor shared by all six channels, and
-back-computing a per-channel margin for them would make the history look like
-it carried a gate it did not have. The `worst channel` column is directly
-comparable across that boundary; this one is not, by construction.
+The **Codec** control applies to the chart and to the table. A codec can have more than one check in the table. For example, `eac3_cplbndstrce0` decodes a stream that FFmpeg made. A `†` shows a check that is not the primary check of the codec. Its values can be much lower, so do not compare two checks. CI compares each check only with its own history.
 
-A regression is now flagged when **any channel** falls 0.5 dB below its own
-trailing average, not only when the worst channel does. That closed a real
-hole: the worst channel was the same dither-dominated surround on every single
-run, so a front channel could fall a long way without the trend check ever
-looking at it.
+| Column | Meaning |
+|---|---|
+| **Worst channel** | The channel with the lowest SNR. It is almost always `Ls` or `Rs`, 15 to 20 dB below the front channels. The order is `L R C LFE Ls Rs`. |
+| **Tightest margin** | The channel that is nearest to its floor. Look at this column first. It is usually not the worst channel, because the surround channels also have lower floors. |
 
-A 🏷 badge marks a row whose commit was tagged as a GitHub release (fetched
-client-side from the GitHub API, best-effort — it silently shows nothing if
-that call is rate-limited or offline). Release tagging happens after the
-fact, on an existing `main` commit, so the badge is a join against the
-commit SHA already in quality-history, not a separate data source.
+Point at a value to see all the channels. Old rows show `—` for the margin, because they had one floor for all the channels.
+
+A 🏷 badge shows a commit that has a release tag. The page gets the tags from the GitHub API. If GitHub does not answer, there are no badges.
 
 ## The fixed-point decode has its own series too
 
-`_fixed`-suffixed checks are the gate run against a decoder built with
-`-DICLFORGE_DECODE_SCALAR=fixed` - Q7.24 integer arithmetic under a block
-exponent, the tier for a part with no FPU.
-It differs from the double decode at 121 dB and above on the gold streams
-(`tools/checks/check_decode_scalar_snr.py`, held to 110 in the same pass), which is as
-far below this gate's coding noise as the float32 decode's 139, so the same
-reading applies: the series exists to show the arithmetic contributes nothing
-this gate can see, and would show a lost bit the day it did. The pass is one of the
-`linux-gcc` leg's `scalar_variants` in `.github/ci/legs.jsonc`, which only the nightly run
-makes, so the series has a point a night rather than one for each run after a merge.
+Checks with the suffix `_fixed` use a decoder that has integer arithmetic (`-DICLFORGE_DECODE_SCALAR=fixed`). It is for a processor that has no floating-point unit. Its result agrees with the `double` decoder to 121 dB or better on the reference streams. `tools/checks/check_decode_scalar_snr.py` needs at least 110 dB.
+
+The difference is much smaller than the coding noise, so the series must agree with the primary series. It is part of `scalar_variants` of the `linux-gcc` leg in `.github/ci/legs.jsonc`, and runs only at night.
 
 ## The float32 decode has its own series
 
-`_float32`-suffixed checks are the same gate run against a decoder built with
-`-DICLFORGE_DECODE_SCALAR=float` — the arithmetic the minimum-footprint profile
-uses, and the arithmetic every fixture on both bare-metal legs is decoded
-through. Until that option existed the float32 path could not be built into
-anything with a CLI, so nothing here had ever measured it: `docs/building.md`
-carried a single hand-taken SNR figure and nothing re-derived it.
+Checks with the suffix `_float32` use a decoder that has `float` arithmetic (`-DICLFORGE_DECODE_SCALAR=float`). The minimum-footprint profile and the bare-metal devices use it.
 
-Measured against the double build, channel for channel, it comes out **the
-same to the resolution this gate reports** — 18.47, 45.63, 51.47, 54.67, 88.21,
-35.89, 36.45 dB and so on, identically. That is not the two decodes being
-bit-identical; they differ at about 139 dB
-(`tools/checks/check_decode_scalar_snr.py`). It is that this gate's SNR is
-dominated by *coding* noise 80 dB above that difference, so float32 contributes
-nothing measurable to the error budget the quality gate actually measures.
-
-The chart shows one line per codec (`check === codec`), so these sit in the
-history data rather than on it — the point of trending them is that a future
-change to the float32 path shows up as a divergence from the double series,
-which is a comparison no single figure in a document can make. This pass is also one
-of the nightly run's `scalar_variants`.
+The results are the same as for the `double` decoder, to the resolution of this check. The two decoders agree to about 139 dB. The coding noise is about 80 dB above that. If a change breaks the `float` decoder, this series becomes different from the primary series. It also runs only at night. The chart does not show it.
 
 ## The direct-form transforms and the float32 encoder have series too
 
-`_reference`-suffixed checks are the gate run with `mode=reference`: the spec's own
-direct-form transforms in place of the fast paths
-([Validation](verification.md#performance-and-reference-modes)). The `linux-gcc` leg makes
-this pass in the run after a merge as well as in the nightly run. `_encfloat`-suffixed
-checks are the gate run against an encoder built with `-DICLFORGE_ENCODE_SCALAR=float`, the
-arithmetic the ESP32-S3's minimum-footprint profile encodes in. A float encoder makes its
-own decisions and produces a different, equally valid stream, so these rows are held to the
-same floors as the double encoder's and `tools/checks/check_encode_scalar_quality.py` holds
-its worst channel to half a dB of the double encoder's. That pass is a nightly one too.
-Neither has a line on the chart.
+| Suffix | What it checks | Runs |
+|---|---|---|
+| `_reference` | `mode=reference`, which uses the transforms exactly as the standard gives them ([Validation](verification.md#performance-and-reference-modes)) | After a merge and nightly |
+| `_encfloat` | An encoder with `float` arithmetic (`-DICLFORGE_ENCODE_SCALAR=float`), as on the ESP32-S3 | Nightly |
+
+A `float` encoder makes different decisions, so its stream is different but also correct. It has the same floors as the `double` encoder. `tools/checks/check_encode_scalar_quality.py` checks that its worst channel is not more than 0.5 dB lower. The chart does not show these checks.
 
 ## Where the data lives
 
-Results are appended to a dedicated `quality-history` branch (`develop.jsonl`
-/ `main.jsonl`), not `gh-pages` — `mkdocs gh-deploy` replaces gh-pages'
-entire tree on every deploy, which would silently discard anything appended
-there outside of what `mkdocs build` itself generates. This page prefers each
-history's generated `.recent.jsonl` window and falls back to the full file,
-both fetched from `raw.githubusercontent.com`, so a new
-push shows up here without waiting on a docs deploy (which,
-per [docs.yml](https://github.com/iainchesworthlabs/iclforge/blob/main/.github/workflows/docs.yml),
-only runs on push to `main`).
+The history is in `main.jsonl` on the `quality-history` branch. The page reads the newest part (`main.recent.jsonl`) from `raw.githubusercontent.com`, and uses the full file if there is no such part. Thus the page shows new results without a new build of the site.
 
-`develop.jsonl` stopped gaining rows on 2026-08-24, `develop`'s last commit
-before the branch was retired in favour of trunk-based development. It is
-kept as-is — real project history, not deleted or rewritten — and is what
-the "Show historical" control above reads; every trigger that used to append
-to it now targets `main` only (`.github/workflows/ci.yml`'s and
-`_build.yml`'s push conditions, and the `--branch` argument
-`tools/ci/append_quality_history.py` is called with, both narrowed to `main`
-in the same migration).
+The branch is separate from `gh-pages`, because each build of the site replaces all of `gh-pages`. `develop.jsonl` has the old `develop` branch, up to 2026-08-24.
 
-History is written by the `Publish quality trend` job in `_build.yml`, which
-runs once the build legs of a run on `main` have passed, in the run after a
-merge and in the nightly run —
-never on a pull request or a queue entry, so unmerged work never pollutes the
-trend. A leg that a newer run on `main` gave way to leaves a gap in its own
-series and does not stop the rest being published; a leg that failed skips the
-publish. It reuses numbers the gate already computed rather than re-running the
-encode/decode pass, so — unlike a from-scratch perceptual pass, which would
-need a nightly cadence to bound cost — publishing after each run costs nothing
-extra to compute; only a JSON append and a git push are new.
+The `Publish quality trend` job in `_build.yml` writes the history when the build legs of a run on `main` pass. It uses the numbers that the check calculated. If a leg fails, the job does not run. If a newer run replaces a leg, only that leg has a gap. The job does not run for a pull request.
 
-`main`'s history has a real gap before 2026-08-10: `ci.yml`'s concurrency
-group used to key push runs on branch name alone with `cancel-in-progress`
-on, so a burst of merges landing within a build's runtime cancelled every
-run but the last, silently dropping the gold-reference gate — and this
-page's append step with it — before either finished. The specific commits
-lost to it were backfilled by hand rather than left blank. Since 2026-09-29
-the gap is by design instead: pushes to `main` are verified one at a time and a
-burst of merges is one run on the newest commit ([CI for many
-agents](ci-agentic.md#after-the-merge)), so a commit in the middle of a burst has no point of
-its own, and nothing was dropped.
-
-Two runs can still write here at once, for example the nightly run and a run
-after a merge. The run that pushes second is rejected, rebases onto the first,
-and meets a conflict: both runs added records to the end of the same file.
-[`tools/ci/resolve_history_conflict.py`](https://github.com/iainchesworthlabs/iclforge/blob/main/tools/ci/resolve_history_conflict.py)
-settles it by keeping both runs' records and writing the `.recent.jsonl`
-window again from the result, so what this page reads carries every run's
-numbers whichever run finishes first. Anything it cannot account for fails the
-publishing job rather than being guessed at, which is what happened to
-`main@681a083a` on 2026-09-18 before the script existed.
+Two runs can write at the same time, and then the second push fails. [`tools/ci/resolve_history_conflict.py`](https://github.com/iainchesworthlabs/iclforge/blob/main/tools/ci/resolve_history_conflict.py) keeps the records of the two runs. If it finds a conflict that it does not know, the job fails.
 
 ## AC-4 decode quality
 
-Everything above is AC-3 and E-AC-3. AC-4 has its own series, because its oracle is different:
-FFmpeg does not decode AC-4, so
-[`tools/checks/score_ac4_decode.py`](https://github.com/iainchesworthlabs/iclforge/blob/main/tools/checks/score_ac4_decode.py)
-decodes the Dolby Encoding Engine's AC-4 streams and scores each against the source it was encoded
-from ([Validation](verification.md#ac-4) describes how). Its measure is Decode accuracy against
-that source, not against another decoder. It runs in FFmpeg Validate, a nightly job, on the
-`linux-llvm` build, and its pinned floors fail that run. The same run writes the scores as a JSON
-artifact, and the `Publish external-encoder landscape trend` job, which follows it,
-appends one row per stream to `ac4-quality-main.jsonl` on the same `quality-history` branch, by
-[`tools/ci/append_ac4_quality_history.py`](https://github.com/iainchesworthlabs/iclforge/blob/main/tools/ci/append_ac4_quality_history.py):
-one set of rows per commit, however many nightly runs score it. It covers 10 of the 15 committed legs, described below the
-chart. The AC-4 encoder's own scores are the [next series](#ac-4-encode-quality); its race against
-the Dolby encoder runs locally and has none, and nor do AC-4's objects.
+FFmpeg does not decode AC-4, so this series compares with the source. [`tools/checks/score_ac4_decode.py`](https://github.com/iainchesworthlabs/iclforge/blob/main/tools/checks/score_ac4_decode.py) decodes the AC-4 streams of the Dolby Encoding Engine (DEE), and compares each channel with the source of the stream. [Validation](verification.md#ac-4) describes the method.
+
+The script runs each night in FFmpeg Validate, on the `linux-llvm` build. Its floors fail that run. Then the `Publish external-encoder landscape trend` job adds one row for each stream to `ac4-quality-main.jsonl`, with [`tools/ci/append_ac4_quality_history.py`](https://github.com/iainchesworthlabs/iclforge/blob/main/tools/ci/append_ac4_quality_history.py).
 
 <div id="ac4-quality-trend-app">
   <p class="quality-trend-status">Loading AC-4 decode quality…</p>
 </div>
 
-Each row is one DEE stream on one commit: the streams scored channel by channel against their
-source, 10 of the 15 committed legs (SIMPLE and A-SPX at 2.0 and 5.1, and immersive stereo). The
-A-CPL streams, scored through their downmixes, and the 5.1.4 streams, scored with their routing,
-are held to their floors in FFmpeg Validate but have no series. **Minimum SNR** is the
-stream's lowest full-band channel SNR against its source; the LFE is left out, since its SNR
-against the full-band source is about −2.3 dB on every 5.1 stream and its own floor holds it.
-**LSD** is the log-spectral distance and **MOS-LQO** ViSQOL's predicted listening score, all
-from the same scoring pass. The chart plots the worst stream for each commit
-on the chosen measure. A row is flagged when its SNR falls, or its LSD rises, 0.5 dB past that
-stream's own trailing ten-run mean. A hard regression (3 dB of SNR, or 2 dB of LSD) fails the
-job that publishes it after the numbers are pushed, as the AC-3 series does.
+Each row is one DEE stream for one commit. The series has 10 of the 15 streams in the repository: SIMPLE and A-SPX at 2.0 and 5.1, and immersive stereo. The A-CPL and 5.1.4 streams have floors in FFmpeg Validate, but no series.
+
+| Measure | Meaning |
+|---|---|
+| **Minimum SNR** | The lowest SNR of the full-band channels. It does not include the LFE, which has its own floor. |
+| **LSD** | The difference of the spectrum |
+| **MOS-LQO** | The listening quality that ViSQOL predicts |
+
+The chart shows the worst stream of each commit. The checks compare each value with the mean of the last ten runs of the same stream:
+
+| Change | Result |
+|---|---|
+| SNR lower by 0.5 dB, or LSD higher by 0.5 dB | A mark in the table |
+| SNR lower by 3 dB, or LSD higher by 2 dB | The job fails, after it records the numbers |
 
 ## AC-4 encode quality
 
-The encoder's counterpart of the series above, with this project's encoder's streams where that one
-has Dolby's. [`tools/checks/score_ac4_encode.py`](https://github.com/iainchesworthlabs/iclforge/blob/main/tools/checks/score_ac4_encode.py)
-encodes the committed programme fixtures with `forge ac4-encode`, decodes each stream with this
-project's decoder and scores it against the source it was encoded from, as the decode series
-scores Dolby's ([Validation](verification.md#ac-4) describes the checks). It runs in FFmpeg
-Validate, a nightly job, on the `linux-llvm` build, and its pinned floors fail that run. The same
-run writes the scores of the legs below as a JSON artifact, and the `Publish external-encoder
-landscape trend` job, which follows it, appends one row per leg to `ac4-encode-quality-main.jsonl`
-on the same `quality-history` branch, by
-[`tools/ci/append_ac4_encode_quality_history.py`](https://github.com/iainchesworthlabs/iclforge/blob/main/tools/ci/append_ac4_encode_quality_history.py).
-This is the series behind AC-4's line of the Listening quality card on the
-[home page](index.md) and on [Performance & quality](performance-quality.md).
+This series measures the AC-4 encoder of ICL Forge. [`tools/checks/score_ac4_encode.py`](https://github.com/iainchesworthlabs/iclforge/blob/main/tools/checks/score_ac4_encode.py) encodes speech, music and film audio with `forge ac4-encode`. It decodes the streams with our decoder, and compares the results with the sources. [Validation](verification.md#ac-4) describes the checks.
+
+The script runs each night in FFmpeg Validate, on the `linux-llvm` build. Its floors fail that run. Then the `Publish external-encoder landscape trend` job adds one row for each leg to `ac4-encode-quality-main.jsonl`, with [`tools/ci/append_ac4_encode_quality_history.py`](https://github.com/iainchesworthlabs/iclforge/blob/main/tools/ci/append_ac4_encode_quality_history.py). The Listening quality card on the [home page](index.md) and on [Performance & quality](performance-quality.md) uses this series for AC-4.
 
 <div id="ac4-encode-quality-trend-app">
   <p class="quality-trend-status">Loading AC-4 encode quality…</p>
 </div>
 
-Each row is one leg on one commit: 24 of the 72 legs `score_ac4_encode.py` scores. They are the
-programme legs, music, speech and film, at the options a rate alone gives: stereo and mono from 24
-to 256 kbps, 5.0 and 5.1 from 96 to 384 kbps, where the encoder itself picks SIMPLE, A-SPX or the
-A-CPL modes, and 5.1.4 from 192 to 768 kbps, scored in full decoding. The rest are held to their
-floors in FFmpeg Validate and have no series. The synthetic signals (tones, sweeps, noise,
-castanets, a panned source) are left out because a ViSQOL score of a sine or of white noise
-predicts no listener's answer: white noise at 192 kbps scores about 3.8 with nothing wrong. The legs
-that name an option (the experimental coding configurations, A-CPL and A-JCC modes by name) and
-the frame-rate legs, which are held to the index-13 stream of the same source, are left out as
-well.
+Each row is one leg for one commit. The series has 24 of the 72 legs that the script scores. In these legs, only the bit rate is set, and the encoder selects the coding mode:
 
-**MOS-LQO** is ViSQOL's predicted listening score, 1 to 5, of the decoded stream against its
-source. A lower rate scores lower by design, so a figure is read against its own leg's past and
-not against another leg's. **Minimum SNR** is the stream's lowest full-band channel SNR against
-its source, below the crossover where A-SPX carries the channel, with the LFE left out as in the
-decode series; an A-CPL leg has none, its SNRs being those of the downmixes its waveform codes.
-**LSD** is the log-spectral distance. The chart plots the worst leg for each commit on the chosen
-measure. A row is flagged when its MOS falls 0.1 under that leg's own trailing ten-run mean, the
-margin the scorer's floors sit under their first measurement. That tier only warns: the floors
-are what fail a run, and they fail it before the numbers are published.
+| Layout | Bit rates |
+|---|---|
+| Mono and stereo | 24 to 256 kbps |
+| 5.0 and 5.1 | 96 to 384 kbps |
+| 5.1.4, decoded fully | 192 to 768 kbps |
+
+The other legs have floors but no series. They use synthetic signals, a fixed coding mode or a different frame rate. A ViSQOL score of a tone or of noise does not predict the answer of a listener.
+
+| Measure | Meaning |
+|---|---|
+| **MOS-LQO** | The listening quality that ViSQOL predicts, from 1 to 5. A lower bit rate gives a lower score, so compare a leg only with itself. |
+| **Minimum SNR** | The lowest SNR of the full-band channels, below the frequency where A-SPX starts. It does not include the LFE. An A-CPL leg has no value. |
+| **LSD** | The difference of the spectrum |
+
+The chart shows the worst leg of each commit. If the MOS is 0.1 below the mean of the last ten runs of the leg, the table shows a mark. This check does not fail a run. The floors of the script do that.
 
 <script>
 (function () {

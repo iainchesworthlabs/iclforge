@@ -267,8 +267,9 @@ class MdnsAdvertiser final : public Advertiser {
 
 class MdnsBrowser final : public Browser {
    public:
-    MdnsBrowser(std::unique_ptr<Sockets> sockets, std::string_view service, BrowseListener& listener)
-        : sockets_(std::move(sockets)), state_(service), listener_(&listener) {
+    MdnsBrowser(std::unique_ptr<Sockets> sockets, std::string_view service, bool loopback,
+                BrowseListener& listener)
+        : sockets_(std::move(sockets)), state_(service, loopback), listener_(&listener) {
         thread_ = std::thread([this] { run(); });
     }
 
@@ -360,7 +361,9 @@ std::unique_ptr<Browser> browse(std::string service, BrowseListener& listener, O
     if (sockets->empty()) {
         return nullptr;
     }
-    return std::make_unique<MdnsBrowser>(std::move(sockets), service, listener);
+    const bool loopback = std::any_of(options.interfaces.begin(), options.interfaces.end(),
+                                      [](const std::string& address) { return address.starts_with("127."); });
+    return std::make_unique<MdnsBrowser>(std::move(sockets), service, loopback, listener);
 }
 
 }  // namespace iclforge::sendspin::discovery::mdns

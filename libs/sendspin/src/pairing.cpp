@@ -20,10 +20,9 @@ namespace {
     return {static_cast<const std::uint8_t*>(static_cast<const void*>(text.data())), text.size()};
 }
 
-[[nodiscard]] std::optional<Digest32> code_digest(std::string_view label, const Digest32& h,
-                                                  const Key32& nonce_a, const Key32& nonce_b) {
+[[nodiscard]] std::optional<Digest32> code_digest(const Digest32& h, const Key32& nonce_a, const Key32& nonce_b) {
     Digest32 digest{};
-    if (!crypto::sha256({bytes_of(label), Bytes(h), Bytes(nonce_a), Bytes(nonce_b)}, digest)) {
+    if (!crypto::sha256({bytes_of("sendspin-pairing-code-derive-v1"), Bytes(h), Bytes(nonce_a), Bytes(nonce_b)}, digest)) {
         return std::nullopt;
     }
     return digest;
@@ -52,32 +51,19 @@ std::optional<Digest32> commit(const Key32& nonce_b) {
     return out;
 }
 
-std::optional<std::string> derive_digits(Dialect dialect, const Digest32& h,
-                                         const Key32& nonce_a, const Key32& nonce_b,
-                                         int digits) {
-    const bool specification = dialect == Dialect::kSpecification;
-    if (specification ? digits != kSpecificationCodeDigits
-                      : (digits < kMinimumCodeDigits || digits > kMaximumCodeDigits)) {
-        return std::nullopt;
-    }
-    const std::optional<Digest32> digest =
-        code_digest(specification ? "sendspin-pairing-code-derive-v1" : "sendspin-pin-derive-v1",
-                    h, nonce_a, nonce_b);
+std::optional<std::string> derive_digits(const Digest32& h, const Key32& nonce_a, const Key32& nonce_b) {
+    const std::optional<Digest32> digest = code_digest(h, nonce_a, nonce_b);
     if (!digest) {
         return std::nullopt;
     }
-    std::uint64_t modulus = 1;
-    for (int i = 0; i < digits; ++i) {
-        modulus *= 10;
-    }
-    // The digest as a big-endian integer, reduced a byte at a time; below 10^12 * 256
-    // every intermediate fits in 64 bits.
+    constexpr std::uint64_t kModulus = 1'000'000;
+    // The digest as a big-endian integer, reduced a byte at a time.
     std::uint64_t remainder = 0;
     for (const std::uint8_t byte : *digest) {
-        remainder = ((remainder * 256U) + byte) % modulus;
+        remainder = ((remainder * 256U) + byte) % kModulus;
     }
-    std::string code(static_cast<std::size_t>(digits), '0');
-    for (int i = digits - 1; i >= 0 && remainder > 0; --i) {
+    std::string code(static_cast<std::size_t>(kCodeDigits), '0');
+    for (int i = kCodeDigits - 1; i >= 0 && remainder > 0; --i) {
         code[static_cast<std::size_t>(i)] = static_cast<char>('0' + (remainder % 10));
         remainder /= 10;
     }
@@ -87,8 +73,7 @@ std::optional<std::string> derive_digits(Dialect dialect, const Digest32& h,
 std::optional<std::array<std::uint8_t, 24>> derive_qr_code(const Digest32& h,
                                                            const Key32& nonce_a,
                                                            const Key32& nonce_b) {
-    const std::optional<Digest32> digest =
-        code_digest("sendspin-pairing-code-derive-v1", h, nonce_a, nonce_b);
+    const std::optional<Digest32> digest = code_digest(h, nonce_a, nonce_b);
     if (!digest) {
         return std::nullopt;
     }
@@ -97,15 +82,12 @@ std::optional<std::array<std::uint8_t, 24>> derive_qr_code(const Digest32& h,
     return code;
 }
 
-std::vector<std::uint8_t> pake_sid(Dialect dialect, const Digest32& h,
-                                   std::uint32_t pairing_index, std::uint32_t round) {
+std::vector<std::uint8_t> pake_sid(const Digest32& h, std::uint32_t pairing_index, std::uint32_t round) {
     const Bytes label = bytes_of("sendspin-pair-pake-v1");
     std::vector<std::uint8_t> sid(label.begin(), label.end());
     sid.insert(sid.end(), h.begin(), h.end());
     append_u32be(sid, pairing_index);
-    if (dialect == Dialect::kSpecification) {
-        append_u32be(sid, round);
-    }
+    append_u32be(sid, round);
     return sid;
 }
 

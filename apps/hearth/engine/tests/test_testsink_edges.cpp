@@ -208,7 +208,7 @@ struct Dialled {
 
     Dialled(const testsink::Sink& sink, const iclforge::sendspin::noise::KeyPair& identity,
             std::optional<hs::PskChoice> choice = std::nullopt)
-        : server({.identity = identity, .name = "Edge server", .languages = {}, .max_message_bytes = 1 << 22}, keys,
+        : server({.identity = identity, .name = "Edge server", .languages = {}, .source_codecs = {}, .max_message_bytes = 1 << 22}, keys,
                  events, clock) {
         if (choice) {
             keys.choice = *choice;
@@ -246,12 +246,12 @@ struct Dialled {
         });
     }
 
-    bool pair(m::PairMethod method, std::optional<m::CodeFormat> format, std::int32_t pin_length) {
+    bool pair(m::PairMethod method, std::optional<m::CodeFormat> format) {
         return call([&] {
             return server.activate({.activities = {m::Activity::kPairing},
                                     .active_roles = std::vector<std::string>{},
                                     .pairing = m::PairingActivation{
-                                        .method = method, .format = format, .pin_length = pin_length, .languages = {}}});
+                                        .method = method, .format = format}});
         });
     }
 };
@@ -346,7 +346,7 @@ TEST_CASE("test sink edges: a player's group name, commands and a cleared stream
     REQUIRE(server.events.wait([&] { return server.events.available; }, 15s));
 
     REQUIRE(server.call([&] {
-        return server.server.update_group({.playback_state = m::PlaybackState::kPlaying, .group_id = "g1", .group_name = "Kitchen"});
+        return server.server.update_group({.playback_state = m::PlaybackState::kPlaying, .group_id = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8", .group_name = "Kitchen"});
     }));
     CHECK(log.wait("group Kitchen"));
 
@@ -457,7 +457,7 @@ TEST_CASE("test sink edges: a dynamic code is shown as a QR token or grouped dig
 
     {
         Dialled server(**sink, identity);
-        REQUIRE(server.pair(m::PairMethod::kDynamicCode, m::CodeFormat::kQrCode, 0));
+        REQUIRE(server.pair(m::PairMethod::kDynamicCode, m::CodeFormat::kQrCode));
         REQUIRE(log.wait("PAIRING CODE SP:"));
         const auto token = log.code();
         REQUIRE(token.has_value());
@@ -469,7 +469,7 @@ TEST_CASE("test sink edges: a dynamic code is shown as a QR token or grouped dig
     }
     {
         Dialled server(**sink, identity);
-        REQUIRE(server.pair(m::PairMethod::kDynamicCode, m::CodeFormat::kDigits, 8));
+        REQUIRE(server.pair(m::PairMethod::kDynamicCode, m::CodeFormat::kDigits));
         // The code is grouped in two halves, whatever length the sink settled on.
         REQUIRE(eventually([&] {
             const auto code = log.code();
@@ -488,7 +488,7 @@ TEST_CASE("test sink edges: a dynamic code is shown as a QR token or grouped dig
     }
     {
         Dialled server(**sink, identity);
-        REQUIRE(server.pair(m::PairMethod::kDynamicCode, m::CodeFormat::kDigits, 6));
+        REQUIRE(server.pair(m::PairMethod::kDynamicCode, m::CodeFormat::kDigits));
         REQUIRE(server.events.wait([&] { return server.events.code_wanted; }));
         REQUIRE(server.call([&] { return server.server.cancel_pairing(); }));
         CHECK(log.wait("[3] pairing cancelled"));
@@ -508,7 +508,7 @@ TEST_CASE("test sink edges: a static code waits for the operator's window and th
     const auto identity = generated();
     Dialled server(**sink, identity);
 
-    REQUIRE(server.pair(m::PairMethod::kStaticCode, std::nullopt, 0));
+    REQUIRE(server.pair(m::PairMethod::kStaticCode, std::nullopt));
     REQUIRE(log.wait("pairing waits for the operator"));
     CHECK(server.events.wait([&] { return server.events.held_back; }));
 
@@ -536,7 +536,7 @@ TEST_CASE("test sink edges: a server that unpairs is forgotten, and the sink say
     std::optional<Key32> long_term;
     {
         Dialled pairing(**sink, identity, hs::PskChoice{.psk = token->pairing_psk, .category = hs::PskCategory::kPairing});
-        REQUIRE(pairing.pair(m::PairMethod::kPairingPsk, std::nullopt, 0));
+        REQUIRE(pairing.pair(m::PairMethod::kPairingPsk, std::nullopt));
         REQUIRE(log.wait("paired with server "));
         REQUIRE(pairing.events.wait([&] { return pairing.events.long_term_psk.has_value(); }));
         long_term = pairing.events.long_term_psk;

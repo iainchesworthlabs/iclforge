@@ -1,68 +1,47 @@
 # Listening test apparatus
 
-Everything needed to run one subjective listening session over the landscape
-legs, and to turn its answers back into the table on
-[`docs/landscape.md`](../../docs/landscape.md#listening-test) — which is also
-where the protocol lives. This directory is the machinery; that page is the
-method and the results.
+These tools make the audio for a listening test, and calculate the results. [Listening test](../../docs/landscape.md#listening-test) has the method and the results. There is no recorded listening test. All the quality values of the project are calculated, and the MOS-LQO of ViSQOL is also only a prediction.
 
-It exists because every quality number this project publishes is a waveform
-or model metric. `docs/verification.md` says no subjective listening test has
-been run, and ViSQOL's MOS-LQO — the closest thing here to a perceptual score
-— is a *prediction* of what a panel would say, not a panel.
-
-| | |
+| File | What it does |
 |---|---|
-| `gen_listening_stimuli.py` | builds the stimulus set for every leg of `testdata/external-baseline/manifest.json`: encodes with `forge`, decodes everything with FFmpeg, aligns, blinds, and writes the trials key. Needs numpy and an `ffmpeg` binary. |
-| `score_listening_test.py` | reads the key plus one response CSV per listener and prints the results table with confidence intervals. Stdlib-only — no build, no numpy, no FFmpeg. |
-| `responses/` | where filled-in response CSVs go. See its own README for the schema and for what has been run so far. |
+| `gen_listening_stimuli.py` | It makes the audio for each item of `testdata/external-baseline/manifest.json`. It encodes with `forge`, decodes all the streams with FFmpeg, aligns them and gives them blind names. It needs numpy and `ffmpeg`. |
+| `score_listening_test.py` | It reads the key and one CSV file for each listener, and prints the table with the confidence intervals. It needs only Python. |
+| `responses/` | The answers. Its README has the format. |
 
-Each script's own module docstring carries the reasoning behind its choices
-(why one decoder for every stimulus, why Wilson rather than Clopper–Pearson,
-what the BS.1534-3 anchors are for). This file is the operator's sequence.
+The docstring of each script has the reasons for its method.
 
 ## Running a session
 
-**1. Build `forge`**, then generate the stimuli:
+**1. Build `forge`**, and then make the audio:
 
 ```bash
 ICLFORGE_CLI=build/config-linux-llvm/bin/forge python3 tools/listening/gen_listening_stimuli.py --out listening-session
 ```
 
-Read what it prints. Two things it reports decide how the results can be
-read at all, and both are true of the material committed today:
+Read the messages of the script. Two of them change how you can use the results:
 
-- **Anchor viability.** BS.1534-3's low-pass anchors (3.5 and 7 kHz) only
-  anchor the scale if removing the band above the cutoff is audible, which the
-  script tests as at least 1% of the reference's energy above it. `reference_51.wav`
-  carries 0.059% of its energy above 3.5 kHz, so **both anchors are inaudible on
-  both 5.1 legs**, and a MUSHRA session there cannot be scaled against any other
-  panel's. Measured over the whole file, the music programme fixture has 0.50%
-  above 3.5 kHz and 0.019% above 7 kHz, so both fail there; the speech
-  fixture passes at 3.5 kHz (2.4%) and fails at 7 kHz (0.28%). The synthetic
-  stereo legs pass (27% and 5.9% of `reference_stereo.wav`). The script prints which legs fail; run
-  MUSHRA on a leg whose anchors pass and ABX on the others.
-- **Decoder complaints.** FFmpeg reports two out-of-range exponents decoding
-  DEE's own committed stereo stream. That is audible, and it is that decoder
-  reading that stream rather than DEE's encoder being worse — the flag rides
-  through to the results table so nobody draws the second conclusion from the
-  first.
+- **The anchors.** MUSHRA uses two low-pass anchors, at 3.5 and 7 kHz. A listener hears them only if the reference has sufficient energy above that frequency. The script needs at least 1%.
+- **The decoder messages.** FFmpeg reports two incorrect exponents in the stereo stream of DEE. You can hear this. It is a problem of the decoder, and does not show that DEE is worse. The results table has a mark for it.
 
-Pick the method to match the panel you actually have. `--method mushra` (the
-default) needs several listeners for its statistics to mean anything;
-`--method abx` works with one and still supports a real significance claim.
-`--render stereo` renders the 5.1 legs through FFmpeg's own downmix for a
-headphone session; every condition gets the same treatment, so the downmixer
-is a constant rather than a variable.
+| Reference | Energy above 3.5 kHz | Energy above 7 kHz | Anchors |
+|---|---|---|---|
+| `reference_51.wav` | 0.059% | - | The two fail |
+| `reference_stereo.wav` | 27% | 5.9% | The two pass |
+| The music programme | 0.50% | 0.019% | The two fail |
+| The speech programme | 2.4% | 0.28% | Only 3.5 kHz passes |
 
-**2. Listen.** For MUSHRA, `webmushra_config.yaml` is a starting point for a
-[webMUSHRA](https://github.com/audiolabs/webMUSHRA) interface; the
-blind-labelled WAVs beside it are a complete stimulus set that any player can
-drive. For ABX, `trials.csv` names which condition to play as A, as B and as
-X for each trial — do not open it in front of the listener.
+Use MUSHRA for an item whose anchors pass, and ABX for the others.
 
-Copy `responses_template.csv` once per listener, fill in the `listener`
-column and the answers, and put the copies in a `responses/` directory.
+| Option | Use |
+|---|---|
+| `--method mushra` (default) | For a group of listeners |
+| `--method abx` | For one listener or more |
+| `--render native` | 5.1 speakers |
+| `--render stereo` | Headphones. FFmpeg makes the same downmix for all the conditions. |
+
+**2. Listen.** For MUSHRA, `webmushra_config.yaml` is a start for [webMUSHRA](https://github.com/audiolabs/webMUSHRA). You can also play the WAV files with a different player. For ABX, `trials.csv` tells you which file is A, B and X. Do not let the listener see it.
+
+Copy `responses_template.csv` for each listener. Write the name in the `listener` column, add the answers, and put the copies into a `responses/` directory.
 
 **3. Score:**
 
@@ -70,28 +49,12 @@ column and the answers, and put the copies in a `responses/` directory.
 python3 tools/listening/score_listening_test.py --key listening-session/trials.csv --responses listening-session/responses/ --markdown-out results.md
 ```
 
-MUSHRA output applies BS.1534-3 post-screening (a listener who scored the
-hidden reference below 90 on more than 15% of trials is excluded, by name and
-with their numbers, not quietly). ABX output carries an exact one-sided
-binomial p-value against the 0.5 guessing rate.
+For MUSHRA, the tool removes a listener who gave the hidden reference less than 90 in more than 15% of the trials (BS.1534-3). It shows the name and the values. For ABX, it calculates an exact one-sided p-value against a guess rate of 0.5.
 
-**4. Land the results** in `docs/landscape.md`'s listening-test section,
-commit the response CSVs under `responses/`, and update the sentences that
-say no listening test has been run, in `docs/verification.md` and at the top
-of `docs/landscape.md`'s listening-test section — they stop being true at
-that point and not before.
+**4. Publish the results.** Put them in the listening test section of `docs/landscape.md`, and commit the CSV files to `responses/`. Then change the sentences in `docs/verification.md` and `docs/landscape.md` that say that there is no listening test.
 
 ## What a session needs from a person
 
-- **Listeners.** MUSHRA's statistics need a panel; BS.1534-3 assumes
-  experienced listeners and a session runs 20–30 minutes with training. ABX
-  with one listener is the fallback and answers a narrower question: not "how
-  much worse", only "could this listener tell them apart at all".
-- **Monitoring.** `--render native` presents the 5.1 legs as 5.1 and needs a
-  5.1 setup; `--render stereo` is the headphone path. Which one was used is
-  recorded in `session.json` and belongs in the results table — the two are
-  not the same experiment.
-- **A quiet room**, and levels set once and left alone for the whole session.
-  Level is a condition here: the stimuli are deliberately not re-gained,
-  because a level change introduced by the apparatus would be scored as an
-  artifact of the encoder.
+- **Listeners.** MUSHRA needs a group of experienced listeners, for 20 to 30 minutes with training. With one listener, use ABX. It answers only "can this listener hear a difference?".
+- **Speakers or headphones.** `session.json` contains the `--render` mode. Put it into the results table, because the two modes are different tests.
+- **A quiet room.** Set the level one time, and do not change it. The tools do not change the level of the audio, because a listener would hear that as an error of the encoder.

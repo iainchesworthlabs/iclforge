@@ -5,6 +5,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <fstream>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <optional>
@@ -22,7 +24,7 @@
 #include "truehd_test_support.hpp"
 
 // TrueHD sent as MAT to a local output:
-// the player packs a TrueHD item's access units 24 to a burst, the link opens as kMat at the item's
+// the player packs a TrueHD item's access units into bursts, the link opens as kMat at the item's
 // rate, two items at one rate join into one stream of bursts, a rate change reopens, and a seek
 // starts the bursts at the restart unit before the place asked for. The oracle is the item itself:
 // unwrapping the bursts gives back its access units, in order and unaltered.
@@ -240,6 +242,40 @@ TEST_CASE("truehd mat: two items at one rate join into one stream of bursts, a b
     expected.insert(expected.end(), second_units.begin(), second_units.end());
     CHECK(rig.link->bursts.size() == (expected.size() + 23) / 24);
     CHECK(units_in(rig.link->bursts) == expected);
+}
+
+TEST_CASE(
+    "truehd mat: an item of uneven timing keeps its place on the link, whatever number of units a "
+    "burst holds",
+    "[hearth][truehd][player][mat]") {
+    // Units 2 to 248 samples apart and up to 2,904 bytes long.
+    std::ifstream file(
+        std::string{ICLFORGE_GOLDEN_TRUEHD_DIR} + "/uneven/truehd_m51_s24_192k_uneven.thd",
+        std::ios::binary);
+    REQUIRE(file.good());
+    const std::string raw{std::istreambuf_iterator<char>{file}, std::istreambuf_iterator<char>{}};
+    const std::span<const std::byte> view = std::as_bytes(std::span{raw});
+    Library library;
+    library.files["a.thd"] = {view.begin(), view.end()};
+    library.files["b.thd"] = {view.begin(), view.end()};
+    Rig rig{library};
+    rig.player->queue().add(item("a.thd"));
+    rig.player->queue().add(item("b.thd"));
+    rig.player->play();
+    REQUIRE(rig.play_out());
+
+    CHECK(rig.link->opens == 1);
+    Units expected = units_of(library.files["a.thd"]);
+    REQUIRE(expected.size() == 144);
+    const Units once = expected;
+    expected.insert(expected.end(), once.begin(), once.end());
+    CHECK(units_in(rig.link->bursts) == expected);
+    // 160 samples to a unit at 192 kHz: each item is heard whole, and the second follows the first.
+    REQUIRE(rig.player->history().size() == 2);
+    CHECK(rig.player->history()[0].first_frame == 0);
+    CHECK(rig.player->history()[0].frames == 144 * 160);
+    CHECK(rig.player->history()[1].first_frame == 144 * 160);
+    CHECK(rig.player->history()[1].frames == 144 * 160);
 }
 
 TEST_CASE("truehd mat: an item at another rate reopens the link, and each item's units reach it whole",

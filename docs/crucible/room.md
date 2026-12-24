@@ -1,332 +1,297 @@
 # The room
 
-The Room page is where an application becomes an object. This page is what its rail and its
-pictures show, how an application is chosen, placed, sized and sent back to the bed, what the ten
-slots are, and what the keyboard does with all of it.
+On the Room page, you make an application into an object. This page explains the list and the views, how to place
+an application, the ten slots, and the keys.
 
-Two things it leaves to their own pages: which stream leaves the machine is
-[The signal path](signal-path.md), and the whole key map, the focus order and what a screen
-reader is told are [Keyboard and screen readers](accessibility.md).
+[The signal path](signal-path.md) explains which stream Crucible sends.
+[Keyboard and screen readers](accessibility.md) gives all the keys, the focus order and the announcements.
 
 ## The shape of the page
 
-The page is six numbered blocks, in the order the window numbers them.
+The page has six blocks with numbers.
 
-| Block | Where | What it holds |
+| Block | Position | What it contains |
 |---|---|---|
-| **01 APPLICATIONS** | left rail | every application the platform lets Crucible see, and the rule for what is in the list |
-| **02 ROOM** | centre | the plan and elevation views, or the 3D picture, and the selected application's card |
-| **03 BED** | centre, below | a chip for every application that is not placed |
-| **04 SIGNAL PATH** | right rail | the three stations in short, with the button that moves the default output |
-| **05 SIGNING** | right rail | whether a key is loaded, and which file it came from |
-| **06 LYRICS** | right rail, below | an `.lrc` imported against the selected application, and the line being sung |
+| **01 APPLICATIONS** | left rail | the applications that Crucible can find, and the rule for the list |
+| **02 ROOM** | centre | the plan and the elevation, or the 3D view, and the card of the selected application |
+| **03 BED** | centre, below | a chip for each application that you did not place |
+| **04 SIGNAL PATH** | right rail | the three stations, and the button that changes the default output |
+| **05 SIGNING** | right rail | if there is a key, and the name of its file |
+| **06 LYRICS** | right rail, below | the lyrics of the selected application, and the current line |
 
 ![The Room page: the applications list, the plan and elevation views with two applications placed, the bed, the signal path and the signing card](screenshots/crucible-room.png)
 
-*Hearth at slot 1 (front left, raised) and Microsoft Edge at slot 2 (rear right, ear level). This computer has no silent device installed, so the signal path says so.*
+*Hearth is in slot 1 (front left, high) and Microsoft Edge is in slot 2 (rear right, ear level). This computer has
+no silent device, and the signal path shows a warning.*
 
-`Ctrl+1` comes back to this page from anywhere in the window. The header above it carries the
-path as one line and the status strip below it carries the counters and the Start/Stop button;
-both belong to the window rather than to this page.
+Press `Ctrl+1` to go to this page. The header of the window shows the signal path in one line. The status strip shows
+the counters and the Start/Stop button.
 
 ## 01 The applications list
 
-**What is listed is not the same on every platform**, and the line under the list is the
-platform's own sentence rather than a general one.
+**The list is not the same on each platform.** The line below the list gives the rule of the platform.
 
-On **Windows**, every running application with a window is listed, and one with nothing to tap is
-greyed until it plays. A browser's windows and tabs share one entry. On **Linux**, an application
-is listed while it is playing: PipeWire gives it a stream when it starts making sound and takes
-the stream away when it stops, so the list follows the sound rather than the windows. The
-**macOS** seam is written to say both halves — listed while macOS is holding sound open for an
-application, greyed while nothing is coming out of it — and, below macOS 14.0, to say instead
-that Core Audio there cannot report which processes are using sound, so nothing can be listed
-(since the macOS floor became 14.4 no Mac shows that second sentence; the gate is still in the
-code); nobody has yet seen either sentence on a Mac. On all three, a placed application keeps its place
-while it runs, silent or not.
+- **Windows:** the list shows each application that has a window. An application without audio is grey until it plays.
+  The windows and tabs of a browser are one entry.
+- **Linux:** the list shows an application while it plays. PipeWire gives it a stream when its sound starts, and
+  removes the stream when its sound stops.
+- **macOS:** the list shows an application while macOS holds sound open for it. The application is grey while it makes
+  no sound. There is no recorded run on a Mac.
 
-The order is sound first, then applications with a session but no sound, then silent ones, and by
-name within each group. That means the rail reorders itself while you watch it. The selection is
-what decides and the list row follows the selection, never the other way about, so an application
-floating to the top does not take the arrow keys with it.
+On each platform, an application that you placed stays in the list while it runs.
 
-Each row carries the application's icon (or a monogram where no icon was found), its name, a tag
-reading **placed** or **full-screen**, a detail line, and a level bar spanning −60 to 0 dBFS. The
-detail line says the slot and the position — `slot 3 · 0.85, 0.15, +0.00`, or `slots 3+4` for a
-split pair — for a placed application, and for one in the bed it says `bed` and then why it is
-there: `full-screen`,
-`no audio`, `idle`, `no tap`, `background`.
+The applications with sound are first. Next are those with a session but no sound, and then those without a session.
+Each group is in the order of the names. The list can thus change its order while you look at it, but your selection
+stays on the same application.
 
-Two Behaviour settings decide who is in the list at all — applications with no audio, and
-background processes with no window of their own. Both are on the
-[Settings](settings.md#06-behaviour) page.
+Each row shows these items:
+
+- the icon of the application, or a letter if there is no icon
+- its name, and a tag: **placed** or **full-screen**
+- a level bar from −60 to 0 dBFS
+- a line of details. For an application that you placed, it is the slot and the position, for example
+  `slot 3 · 0.85, 0.15, +0.00`, or `slots 3+4` for a split pair. For one in the bed, it is `bed` and the reason:
+  `full-screen`, `no audio`, `idle`, `no tap` or `background`.
+
+Two settings select which applications are in the list: applications with no audio, and background processes with no
+window. See [Settings](settings.md#06-behaviour).
 
 ## 02 The room: plan and elevation
 
-Everything on this page says a position in the same three numbers.
+Three numbers give a position:
 
-| Axis | Runs from | to |
+| Axis | From | To |
 |---|---|---|
 | **x** | 0, the left of the room | 1, the right |
 | **y** | 0, in front of you | 1, behind you |
-| **z** | −1, the floor | +1, the ceiling, with 0 at ear level |
+| **z** | −1, the floor | +1, the ceiling. 0 is ear level |
 
-The **plan** is the room from above: front at the top, rear at the bottom, you as a diamond in
-the middle, and the five bed speakers — L, R, C, Ls and Rs — drawn as small squares so a
-placement has something to be near. The **elevation** is the room from the side: depth across it,
-front at the left and rear at the right, height up it, ceiling at the top and floor at the bottom,
-with ear level as the line through the middle. A stem drops from each marker to that line, which
-is how height reads at a glance.
+The **plan** shows the room from above, with the front at the top. You are the diamond in the middle. The small squares
+are the five bed speakers: L, R, C, Ls and Rs.
 
-The two sit side by side when the centre column can give each of them 240 px, and stack when it
-cannot; neither goes above 560 px, which is where the markers stop reading as a room. A narrow
-window shrinks the room rather than pushing the right rail off the edge, and a short one scrolls
-the centre column and the right rail, each on its own. The rail has a bar on its right edge while
-there is more of it below, and in a short window what is below is **06 LYRICS**.
+The **elevation** shows the room from the side, with the front at the
+left and the ceiling at the top. The line through the middle is ear level. A line from each marker to ear level shows
+its height.
 
-**Dragging.** Press a marker and it follows the mouse and tells the engine where it is on the way;
-let go and it stays where you dropped it. A drag in the plan sets x and y and leaves height alone;
-a drag in the elevation sets depth and height and leaves left-and-right alone. A marker that the
-engine moved glides over about 90 ms rather than jumping, and a marker you are dragging does not
-glide at all.
+If there is space for 240 px for each view, the two are adjacent. If not, one is above the other. The maximum is 560 px.
+In a narrow window, the room becomes smaller. In a short window, the centre column and the right rail scroll separately,
+and **06 LYRICS** is at the bottom of the rail.
 
-**Dropping a chip from the bed tray** places it. Dropped into the plan it lands where you dropped
-it, at ear level. Dropped into the elevation it takes that depth and that height and goes to the
-middle of the room left to right, because the elevation has no left-and-right axis to read.
+**To move an application, drag its marker.** The engine gets the position while you drag.
 
-**A split application draws three things**: a marker at the pair's centre, and one dot per side
-labelled L and R. Each dot drags on its own and the centre follows the midpoint of the two;
-dragging the centre moves both. Where a standard pair's two dots sit on top of each other in the
-elevation, they are nudged apart so both stay reachable.
+- In the plan, you change x and y. The height does not change.
+- In the elevation, you change the depth and the height. The left-right position does not change.
+
+If the engine moves a marker, the marker moves smoothly for 90 ms.
+
+**To place an application, drag its chip from the bed into a view.** In the plan, it goes to that position at ear level.
+In the elevation, it goes to that depth and height, in the middle between left and right.
+
+**A split application has three items**: a marker at the centre of the pair, and a dot for each side, L and R. You can drag
+each dot separately, and the marker stays in the middle. If you drag the marker, the two dots move. In the elevation, the
+view moves the dots apart when one would hide the other.
 
 ## The 3D view
 
 ![The Room page in its 3D view: the 7.1.4 speaker ring and the two placed applications as icons in the room](screenshots/crucible-room-3d.png)
 
-*The same placement in 3D.*
+*The same positions in 3D.*
 
-The 3D picture is compiled in when the Qt kit that built Crucible has Quick 3D, and left out when
-it does not; the **Plan + elevation / 3D** switch appears only where it is in. A build without it
-has the two flat views, no switch, and nothing missing from placement: the plan and the elevation
-place, move and return an application on their own. On Linux, Quick 3D is one of the optional pieces
-[Install](install.md#what-you-get-and-what-you-do-not) names.
+The build contains the 3D view only if its Qt has Quick 3D. The **Plan + elevation / 3D** switch then appears. If the
+build has no 3D view, you can do the same work in the plan and the elevation. On Linux, Quick 3D is an optional part
+([Install](install.md#what-you-get-and-what-you-do-not)).
 
-It draws you at the centre of the room and each placed application as a card carrying its own icon,
-turned to face the camera, at its object position; a split pair is two cards. Around them is a
-reference speaker layout — 5.1, 7.1 or 7.1.4, chosen under Settings → Appearance → 3D layout, with
-Auto drawing 5.1 while the stream is the bed only and 7.1.4 once objects are on. The floor layer
-is drawn as cabinets and the height layer as round in-ceiling units. Those speakers are there for
-reference. They are not a reading of what your endpoint has.
+You are at the centre of the room. Each application is a card with its icon, at the position of its object. A split pair
+has two cards.
 
-The picture is worked with the mouse:
+The view also shows a speaker layout: 5.1, 7.1 or 7.1.4. Select it in **Settings > Appearance > 3D layout**.
+These speakers are a reference only, and do not show what your endpoint has.
 
-- drag an application to move it across the floor at its own height;
-- hold `Shift`, or drag with the right button, to move it up and down instead;
-- drop a chip from the bed tray to place it at ear level under the pointer;
-- drag empty space to orbit the camera, which turns the room with the mouse;
-- the wheel zooms;
-- hovering a speaker names it in full.
+Use the mouse in this view:
 
-The camera has no keyboard route, which [Keyboard and screen readers](accessibility.md#what-is-still-mouse-only)
-records as a gap. The keys still move the chosen application and the picture follows them. The
-camera you set survives a visit to the plan views: the 3D view stays loaded once it has been
-shown.
+- To move an application at its height, drag it.
+- To move it up or down, hold `Shift` while you drag, or drag with the right button.
+- To place an application at ear level, drag its chip into the view.
+- To turn the camera, drag an empty area.
+- To zoom, turn the wheel.
+- To see the full name of a speaker, put the pointer on it.
 
-The cards are 3D models, which no accessibility bridge can reach. The picture's frame reports how
-many applications are placed and says that an application is chosen in the list and moved with the
-arrow keys, so nothing about placing depends on reaching a model.
+There is no key for the camera ([Keyboard and screen readers](accessibility.md#what-is-still-mouse-only)). The keys move the
+selected application, and the view shows this. When you go to a different view and return, the camera is the same.
+
+A screen reader cannot read the 3D cards. The frame of the view tells it how many applications there are. It also
+tells the user to select one in the list and to move it with the arrow keys.
 
 ## The selected application
 
-Choosing an application — a click on its row, a click on its marker, `Up` and `Down` in the list —
-brings up a card under the room with its name, where it sits, and the buttons that act on it.
+To select an application, click its row or its marker, or press `Up` and `Down` in the list. Its card then appears below
+the room, with its name, its position and these buttons:
 
 | Button | What it does |
 |---|---|
-| **Place in the room** | takes a slot and puts it in the centre; the same button reads **Send to bed** once it is placed |
-| **Centre** | back to the middle of the room at ear level |
-| **Split** / **Mono** | a stereo application as two objects, or as one again |
-| **Standard stereo** | shown only for a split pair whose sides were dragged apart; puts them back either side of the centre |
+| **Place in the room** | uses a slot and puts the application in the centre. After that, the button is **Send to bed** |
+| **Centre** | puts it in the middle of the room at ear level |
+| **Split** / **Mono** | makes a stereo application into two objects, or into one again |
+| **Standard stereo** | puts the two sides of a split pair back at their usual distance. It appears only after you drag them apart |
 
-Under them is a row of nine quick placements, for lining things up without a drag.
+Below these buttons are nine positions that you can select with one click:
 
-| Put | Goes to |
+| Put | Position |
 |---|---|
-| in front, behind | the centre line, a tenth of the room from the front wall or the back |
-| left, right | beside you, a tenth of the room from that wall, at ear level |
+| in front, behind | on the centre line, a tenth of the room from the front or rear wall |
+| left, right | adjacent to you, a tenth of the room from that wall, at ear level |
 | overhead | the middle of the room, near the ceiling (z +0.80) |
 | front left, front right, rear left, rear right | the four corners, 0.15 of the room from each wall, at ear level |
 
-**Size** is the last control on the card: a slider from a point to the whole room. It is the
-extent carried in the object's metadata for the receiver's renderer to spread the object over.
-The encoder's own bed render treats every object as a point, so size changes nothing you can hear
-in the modes where Crucible decodes its own stream again instead of handing it to a receiver. On
-the keyboard the slider steps 5% with `Left` and `Right`, 1% with `Shift`, and `Home` and `End`
-take it to a point and to the whole room.
+**Size** is a slider from a point to the full room. The metadata of the object carries the size, and the renderer of the
+receiver uses it. The bed of the encoder uses each object as a point. Thus the size has no effect in a mode where Crucible
+decodes its own stream. With the keyboard, `Left` and `Right` change it by 5%, or by 1% with `Shift`. `Home` sets a point,
+and `End` sets the full room.
 
-**Three ways back to the bed**: the Send to bed button, a double-click on the marker, or `Delete`
-or `Backspace` while the room has the keyboard. The bed tray's own line also offers dragging a
-marker back to it, and that fourth route does nothing today: the markers publish no drag, and the
-tray's drop area has no handler behind it. That was read off the source rather than tried on a
-machine, and one of the three above is the way to do it meanwhile.
+**There are three ways to put an application back in the bed**:
+
+- Click **Send to bed**.
+- Double-click the marker.
+- Press `Delete` or `Backspace` while the room has the focus.
+
+The text in the bed also tells you to drag a marker back to it. This does not operate at this time, because that part of the
+code is not complete.
 
 ## 03 The bed, and the ten slots
 
-The encoder carries fifteen dynamic objects and no separate bed input: its 5.1 bed is rendered
-*from* five of those fifteen, pinned to the L, R, C, Ls and Rs positions and snapped, so a
-renderer sends each to its nearest speaker. That leaves **ten slots for placed applications**, and
-the count is fixed when the stream starts rather than changing under it.
+The encoder carries fifteen dynamic objects and has no separate input for the bed. The bed uses five of the objects, at the
+L, R, C, Ls and Rs positions. The renderer sends each of these to its nearest speaker. Thus there are **ten slots for the
+applications that you place**. This number does not change while the stream runs.
 
-An application leaving the bed takes the lowest free slot. One returning to the bed frees its
-slot, and an idle slot carries silence. A split application holds two consecutive slots, left then
-right. An application that asks for a slot when none is free stays in the bed and its request is
-remembered: it takes the next slot that frees, without being asked again. The `N of 10 slots
-placed` line above the room is where the budget is visible.
+When you place an application, it gets the lowest free slot. When you send it back to the bed, the slot is free again, and
+carries silence. A split application uses two consecutive slots, left and then right. If there is no free slot, the
+application stays in the bed. When a slot becomes free, the application gets it automatically. The line `N of 10 slots placed`
+above the room shows how many you use.
 
-The bed tray is a chip per unplaced application, with a lock drawn on one that is full-screen.
-Drag a chip into either view to place it, or press `Enter` on it to put it in the centre of the
-room and take the keyboard there with it.
+The bed shows a chip for each application that you did not place. A chip with a lock is a full-screen application. Drag a chip
+into a view to place it, or press `Enter` on it to put it in the centre of the room.
 
-Movement is smoothed rather than stepped. Each positioned slot approaches its target with a
-first-order lag whose time constant is about three frames — roughly 100 ms at 32 ms frames — and a
-slot that has just been given an application fades in rather than switching on. A 32 ms jump in
-position is a click, and this is what stops it being one.
+A sudden change of position makes a click in the sound. To prevent this, each slot moves to its new position smoothly, with a
+time constant of three frames (100 ms with 32 ms frames). When a slot gets an application, its sound fades in.
 
 ## What height and depth do, and what they do not
 
-**With a signing key loaded, on an endpoint that takes E-AC-3 exclusively**, x, y, z and size
-leave as object metadata and the receiver's renderer puts the application where you put it. Those
-two conditions together are the Atmos row of the mode table on
-[The signal path](signal-path.md#what-the-mode-line-means), and that table says what your
-placements become in each of the other modes.
+**With a signing key, on an endpoint that accepts E-AC-3 exclusively**, the object metadata carries x, y, z and the size. The
+renderer of the receiver puts the application at your position. This is the Atmos mode in
+[the mode table](signal-path.md#what-the-mode-line-means). The table also shows what your positions become in the other modes.
 
-**Without a key**, the stream is the 5.1 bed alone. Your placements still pan: left and right
-between the five bed speakers, and depth still pans front to rear, because the bed has rear
-speakers to pan towards. Height does nothing and size does nothing, since both are carried only in
-object metadata, and there is none.
+**Without a key**, the stream is only the 5.1 bed. Left, right, front and rear operate, because the bed has speakers there. The
+height and the size have no effect, because only object metadata can carry them.
 
-The window says this in four places rather than leaving it to the receiver not to show: a notice
-above the room, a dimmed and captioned elevation view, the line under the size slider, and the
-`Page Up` announcement. Without a key Crucible sends no object metadata at all, because a decoder
-that validates the tag can refuse an unsigned object container outright. The mode table names
-that case DD+ 5.1, and
-[Troubleshooting](troubleshooting.md#placements-pan-but-height-does-nothing) says how to tell.
+The window tells you this in four places:
+
+- the note above the room
+- the dim elevation
+- the line below the size slider
+- the announcement for `Page Up`.
+
+The mode is then DD+ 5.1. See
+[Troubleshooting](troubleshooting.md#placements-pan-but-height-does-nothing).
 
 ## The full-screen rule
 
-The application that is full-screen in front is the bed, whatever you asked for it, because a
-full-screen game rendering 7.1 *is* the bed. It gives its slot back while it is full-screen and
-takes one again when it leaves. Its row carries a **full-screen** tag, its chip carries a lock and
-is not a tab stop, and a key that would move it says that it stays in the bed rather than doing
-nothing.
+The full-screen application in front always goes to the bed, because the 7.1 output of a full-screen game *is* the bed. Its slot
+is free while it is full-screen, and it gets a slot again after that. Its row has the tag **full-screen**, and its chip has a
+lock. If you press a key to move it, Crucible tells you that it stays in the bed.
 
-This is the one platform seam that a platform can be unable to answer at all, and the window says
-which case it is in rather than reporting that nothing is full-screen, which would be a different
-claim.
+Some platforms cannot tell Crucible which application is full-screen:
 
 | Platform | The rule |
 |---|---|
-| **Windows** | On. The shell is asked for the notification state, and the foreground window's process is taken from there. |
-| **Linux, X11** | On. Crucible reads `_NET_WM_STATE` and `_NET_WM_PID` on the active window through libxcb. A build configured without libxcb has no reader and says so. The reader is tested over a fake connection; no run in a real X11 session is recorded. |
-| **Linux, Wayland** | Off. A Wayland client is given no way to ask about another client's windows, and no portal exposes it. |
-| **Linux, no display** | Off. An ssh login or a container has no window manager to ask. |
-| **macOS** | Off, and written to be. `NSWorkspace` can't say which windows an application has, and AppKit gives no cross-application window query, so the seam reports it can't answer — a window session exists but won't say what's full-screen, or there's no window session at all. `CGWindowListCopyWindowInfo` against `CGDisplayBounds` would answer it and isn't written. Compiles on both macOS CI legs, which read the refusal; nothing has polled it on a Mac. |
+| **Windows** | On. Crucible asks the shell for the notification state, and gets the process of the window in front. |
+| **Linux, X11** | On. Crucible reads `_NET_WM_STATE` and `_NET_WM_PID` of the active window through libxcb. It is off in a build without libxcb. The tests use a simulated connection, and there is no recorded run in a real X11 session. |
+| **Linux, Wayland** | Off. A Wayland application cannot get data about the windows of other applications. |
+| **Linux, no display** | Off. An SSH session or a container has no window manager. |
+| **macOS** | Off. `NSWorkspace` and AppKit do not give this data. `CGWindowListCopyWindowInfo` with `CGDisplayBounds` could give it, but Crucible does not use them. |
 
-The note under the applications list is the reason in the platform's own words, so the rule being
-off is always attributed.
+The note below the applications list gives the reason.
 
 ## The keyboard route through the room
 
-The room is **one tab stop**, and it means the same thing whichever picture is on screen: the
-plan, the elevation and the 3D view draw the same room, so no key asks which one you are looking
-at.
+The room is **one tab stop**. The keys do the same thing in the plan, the elevation and the 3D view.
 
-The route through a placement is: `Tab` to the applications list, `Up` and `Down` to choose one,
-`Enter` to place it in the centre of the room and hand the keyboard to the room, then the arrows
-to move it.
+1. Press `Tab` until you are in the applications list.
+2. Press `Up` or `Down` to select an application.
+3. Press `Enter` to put it in the centre of the room. The focus goes to the room.
+4. Press the arrow keys to move it.
 
 | Key | In the room |
 |---|---|
-| `Left` `Right` | across the room, 0.05 of the width per press |
-| `Up` `Down` | towards the front and towards the back |
-| `Page Up` `Page Down` | up and down; it says so when height is carrying nothing |
-| `Shift` + arrow | the fine step, 0.01 |
-| `Ctrl` + arrow | the coarse step, 0.25 — a quarter of the room |
-| `Home` | back to the centre |
-| `Enter` `Space` | place one that is still in the bed; for one already placed, say where it is |
-| `Delete` `Backspace` | back to the bed |
-| `Plus` `Minus` | grow and shrink the object's size, 5% a press (`=` counts as `Plus`) |
+| `Left` `Right` | move it left or right by 0.05 of the width |
+| `Up` `Down` | move it to the front or to the back |
+| `Page Up` `Page Down` | move it up or down. If the height has no effect, the announcement tells you |
+| `Shift` + arrow | use the fine step, 0.01 |
+| `Ctrl` + arrow | use the coarse step, 0.25, which is a quarter of the room |
+| `Home` | put it in the centre |
+| `Enter` `Space` | place an application that is in the bed. If it is in the room, tell its position |
+| `Delete` `Backspace` | send it to the bed |
+| `Plus` `Minus` | increase or decrease the size by 5% (`=` is the same as `Plus`) |
 
-An application still in the bed starts from the centre, so one arrow press both places it and
-moves it. A press does not wait for the engine to answer before the next one is allowed: the room
-remembers where it last asked for this application to go, so two presses inside one poll add up
-instead of the second undoing the first.
-
-The rest of the map — the pages, the segmented controls, what is announced and in what order the
-window is walked — is [Keyboard and screen readers](accessibility.md).
+An application in the bed starts from the centre, so one arrow key places it and moves it. You do not have to wait between two
+key presses, because the room adds them.
 
 ## 06 Lyrics
 
-An `.lrc` file (UTF-8, or UTF-16 with a byte-order mark: what an editor saves as "Unicode", and so
-what a Hebrew or Yiddish file often is) can be imported against the selected application, and the
-right rail then shows the line being sung with the lines around it. The format is the one
-[Hearth reads](../karaoke/index.md#lyrics): `[mm:ss.xx]` for a line, `<mm:ss.xx>` before a word
-for a word-timed file, in which a word is **sung**, **being sung** (underlined and filled left to
-right) or **not yet sung**.
+You can import a lyrics file for the selected application. The right rail then shows the current line, and the lines before and
+after it. These are the file types:
+
+| File | Notes |
+|---|---|
+| `.lrc` | UTF-8, or UTF-16 with a byte-order mark. The [format](../karaoke/index.md#lyrics) is the same as in Hearth |
+| SubRip `.srt` | |
+| Advanced SubStation Alpha `.ass` | |
+| MIDI karaoke `.kar` | The words must be UTF-8 |
+| CD+G `.cdg` | A picture of 300 by 216 pixels, not text. Crucible identifies it by its extension |
+
+Crucible identifies the text files by their contents, not by their names. In an `.lrc` file, `[mm:ss.xx]` is the time of a line,
+and `<mm:ss.xx>` is the time of a word. If the words have times, the strip shows which words are complete. The current word has
+an underline that fills from left to right.
 
 ![The Room page with Hearth selected and its lyrics imported: under 06 Lyrics in the right rail, the file's name and line count, Start again, Stop and Follow the media session, the nudge buttons, the line before, the line being sung with one word filled, and the two lines after it](screenshots/crucible-lyrics.png)
 
-*"Auld Lang Syne" from the karaoke example, imported against Hearth, which is playing it. Hearth
-publishes no media session, so the strip was started by hand at 5.75 s, with `--lyrics
-"Hearth=examples/karaoke/auld-lang-syne/auld-lang-syne.lrc@00:05.75"`, and says that it cannot see
-a pause or a seek.*
+*"Auld Lang Syne" from the karaoke example, for Hearth. Hearth gives no media session, so the strip started at 5.75 s with
+`--lyrics "Hearth=examples/karaoke/auld-lang-syne/auld-lang-syne.lrc@00:05.75"`. The strip tells you that it cannot find a pause
+or a seek.*
 
-A **SubRip** `.srt`, an **Advanced SubStation Alpha** `.ass` script and a **MIDI karaoke** `.kar`
-file are imported the same way, and told apart by what is in them and not by their name, as Hearth
-does: a `.kar` carries no word of its encoding, so its words must be UTF-8.
+**Where the position comes from.** The audio of an application does not give the position in the song. Crucible gets it from the
+**media session** of the application. If there is none, you start the lyrics yourself.
 
-A **CD+G** `.cdg` file (the subcode of a karaoke disc, ripped on its own) is a picture and not
-text. It is imported by its extension, in any case, and drawn under the file's name as the disc
-draws it: 300 by 216 pixels, as large as fits in whole-pixel steps, against the same Start and the
-same nudge as an `.lrc`. Its words are pixels, so none are read as text, and the page says so.
+The media session is the data that the media controls of the system use:
 
-**Where the position comes from.** Crucible taps what an application plays, which tells it
-nothing of the song's place, so the position is the application's **media session** where it
-publishes one, and **start-and-nudge** where it does not.
+- Windows: the System Media Transport Controls (Windows 10, version 1809 or later)
+- Linux: MPRIS on the D-Bus session bus
+- macOS: the now-playing information.
 
-The media session is what the system's own media controls read: the System Media Transport
-Controls on Windows (Windows 10, version 1809 or later), MPRIS on the D-Bus session bus on Linux,
-and the now-playing information on macOS. The strip is matched to the application's session by its
-executable's name (a session names its source by the program's own identifier; Windows gives no
-process id), follows it from the moment lyrics are imported with no press of Start, and carries the
-player's position forward between reads, so **a pause and a seek in the player are followed**. The
-strip says whose session it follows and what track it is.
+Crucible finds the session by the name of the program. The strip follows the session immediately after the import, also when you
+pause or seek in the player. It shows the session and the track.
 
-- When no session is matched and some are playing, they are offered as buttons: choose the player.
-- **Start** is by hand: the strip runs from there on this window's own clock, and lets go of the
-  session until **Follow the media session** takes it back. A session that publishes no position
-  (a live stream) cannot be followed, and the strip says so.
-- If the session goes away (the player quits), the words **carry on by the clock from where they
-  were** and say so, instead of jumping or stopping.
-- If the session's track changes (its title, artist or length), the lyrics are **not** followed
-  against it: they were for the last. Import the lyrics for the new one, or follow it anyway.
-- The **-0.1 s** and **+0.1 s** buttons show the words earlier or later (up to ten seconds either
-  way) on top of either origin, which is what a slow player or a sluggish output needs.
-- **Stop** stops following and keeps the lyrics, and **Clear** drops them.
+- If no session agrees with the application but other sessions play, the strip shows a button for each one. Click your player.
+- **Start** starts the lyrics by hand, with the clock of the window. The strip then cannot follow a pause or a seek. Click
+  **Follow the media session** to use the session again.
+- A session without a position, for example a live stream, cannot control the lyrics. The strip tells you this.
+- If the session goes away, the lyrics continue with the clock, and the strip tells you.
+- If the track of the session changes, the lyrics stop, because they are for the previous track. Import the lyrics of the new
+  track, or tell the strip to follow it with these lyrics.
+- **-0.1 s** and **+0.1 s** show the words earlier or later, by a maximum of ten seconds. Use them if the output has a delay.
+- **Stop** stops the lyrics but keeps them. **Clear** removes them.
 
-What the strip follows can also be sent over OSC to a lighting or show-control rig
-([Settings, 08](settings.md#08-lyric-events-out)); it is off until it is turned on.
+Crucible can also send the position through OSC, for example to a lighting system. This is off by default. See
+[Settings, block 08](settings.md#08-lyric-events-out).
 
-Where the platform cannot read sessions, the strip says why and keeps Start and the nudge: a
-Linux build without Qt's D-Bus module, and **macOS**, whose only reader is a private framework that
-developers report macOS 15.4 and later withholds from programs Apple has not entitled (no Mac has
-run Crucible's reader). The sessions
-are read on a thread of their own, only while an application with lyrics is waiting on one;
-`ICLFORGE_CRUCIBLE_MEDIA_SESSIONS=off` turns the reading off.
+Some systems cannot give the sessions. The strip then tells you why, and you can use **Start** and the time buttons:
 
-By hand, it does not see a pause or a seek in the player, and the page says so beside the buttons.
+- a Linux build without the D-Bus module of Qt
+- **macOS**. The only interface is a private framework. Developers report that macOS 15.4 and later refuse it to programs without
+  an entitlement from Apple. There is no recorded run of this part on a Mac.
 
-Lyrics belong to the application of this session: they go when it leaves the list. An `.lrc` that
-cannot be read says why on the page (not UTF-8 or UTF-16, empty, no lyrics in it), and a file with
-no times is shown as imported and is not followed, because there is nothing to follow.
+Crucible reads the sessions only while an application with lyrics needs one. To set this function to off, set
+`ICLFORGE_CRUCIBLE_MEDIA_SESSIONS=off`.
 
+The lyrics go away when the application leaves the list. If Crucible cannot read an `.lrc` file, the page gives the
+reason. For example, the text is not UTF-8 or UTF-16, or the file has no lyrics. Crucible can import a file without times, but it cannot
+follow it.

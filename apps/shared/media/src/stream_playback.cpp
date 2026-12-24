@@ -49,6 +49,11 @@ bool reads_as_access_units(std::span<const std::byte> stream) {
     return bsid.has_value() && (*bsid > 8 || iclforge::ac3::has_eac3_extension_substreams(stream));
 }
 
+std::uint32_t unit_sample_rate_hz(std::span<const std::byte> unit) {
+    const auto header = iclforge::ac3::io::read_frame_header(unit);
+    return header.has_value() ? iclforge::ac3::sample_rate_hz(header->sample_rate) : 0;
+}
+
 std::expected<ProgrammeUnits, ProgrammeError> select_programme(std::span<const std::byte> stream,
                                                                std::optional<int> wanted) {
     auto ids = iclforge::ac3::programme_ids(stream);

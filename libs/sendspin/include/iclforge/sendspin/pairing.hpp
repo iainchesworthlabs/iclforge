@@ -9,16 +9,11 @@
 #include <vector>
 
 #include "iclforge/sendspin/crypto.hpp"
-#include "iclforge/sendspin/dialect.hpp"
 #include "iclforge/sendspin/noise.hpp"
 
 // The values Sendspin's pairing flows compute around CPace (pairing.md): pairing
 // tokens, the dynamic pairing code, the commitment to nonce_B, the CPace session
 // id and the wrapping of the long-term PSK and nonce_B.
-//
-// Where a value differs by dialect (dialect.hpp), its function takes one: aiosendspin
-// 9.1.1, which Music Assistant speaks, differs from the specification in the code's
-// derivation label and length, the session id (no round) and what it wraps.
 
 namespace iclforge::sendspin::pairing {
 
@@ -57,24 +52,17 @@ struct PairingPskToken {
 
 // --- The dynamic pairing code ----------------------------------------------------
 
-// SHA-256("sendspin-pair-commit-v1" || nonce_B), the same in both dialects.
+// SHA-256("sendspin-pair-commit-v1" || nonce_B).
 [[nodiscard]] std::optional<Digest32> commit(const Key32& nonce_b);
 
-inline constexpr int kSpecificationCodeDigits = 6;
-inline constexpr int kMinimumCodeDigits = 4;
-inline constexpr int kMaximumCodeDigits = 12;
+inline constexpr int kCodeDigits = 6;
 
-// The digits the client emits and the operator enters: SHA-256(label || h ||
-// nonce_A || nonce_B) as a big-endian integer modulo 10^digits, zero-padded. The
-// specification uses "sendspin-pairing-code-derive-v1" and six digits; aiosendspin
-// 9.1.1 uses "sendspin-pin-derive-v1" and the pin_length its server chose, from 4
-// to 12. Nothing for a length outside that range, or six in the specification's
-// dialect.
-[[nodiscard]] std::optional<std::string> derive_digits(Dialect dialect, const Digest32& h,
-                                                       const Key32& nonce_a,
-                                                       const Key32& nonce_b, int digits);
+// The digits the client emits and the operator enters: the digest
+// SHA-256("sendspin-pairing-code-derive-v1" || h || nonce_A || nonce_B) as a big-endian integer
+// modulo 10^6, zero-padded.
+[[nodiscard]] std::optional<std::string> derive_digits(const Digest32& h, const Key32& nonce_a, const Key32& nonce_b);
 
-// The specification's qr_code format: the first 24 bytes of the same digest.
+// The qr_code format: the first 24 bytes of the same digest.
 [[nodiscard]] std::optional<std::array<std::uint8_t, 24>> derive_qr_code(const Digest32& h,
                                                                         const Key32& nonce_a,
                                                                         const Key32& nonce_b);
@@ -84,15 +72,12 @@ inline constexpr int kMaximumCodeDigits = 12;
 inline constexpr std::string_view kServerAd = "server";
 inline constexpr std::string_view kClientAd = "client";
 
-// "sendspin-pair-pake-v1" || h || u32be(pairing_index), then || u32be(round) in the
-// specification's dialect only.
-[[nodiscard]] std::vector<std::uint8_t> pake_sid(Dialect dialect, const Digest32& h,
-                                                 std::uint32_t pairing_index,
-                                                 std::uint32_t round);
+// "sendspin-pair-pake-v1" || h || u32be(pairing_index) || u32be(round).
+[[nodiscard]] std::vector<std::uint8_t> pake_sid(const Digest32& h, std::uint32_t pairing_index, std::uint32_t round);
 
 enum class Wrapped : std::uint8_t {
     kLongTermPsk,  // "sendspin-pair-psk-wrap-v1"
-    kNonceB,       // "sendspin-pair-nonce-wrap-v1", the specification's dialect only
+    kNonceB,       // "sendspin-pair-nonce-wrap-v1"
 };
 
 // K_wrap = SHA-256(label || sid || ISK).

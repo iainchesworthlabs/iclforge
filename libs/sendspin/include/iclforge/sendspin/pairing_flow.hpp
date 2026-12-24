@@ -11,7 +11,6 @@
 
 #include "iclforge/sendspin/cpace.hpp"
 #include "iclforge/sendspin/crypto.hpp"
-#include "iclforge/sendspin/dialect.hpp"
 #include "iclforge/sendspin/handshake.hpp"
 #include "iclforge/sendspin/json.hpp"
 #include "iclforge/sendspin/messages.hpp"
@@ -20,7 +19,7 @@
 
 // Sendspin's pairing flows (pairing.md): the Pairing PSK Flow, the Dynamic Pairing Code Flow
 // with its rounds, and the Static Pairing Code Flow with its window, from the client's side
-// (ClientPairing) and the server's (ServerPairing), in both dialects.
+// (ClientPairing) and the server's (ServerPairing).
 //
 // Each object is one pairing attempt on one connection. It is given the pairing messages the
 // peer sends and the operator's or device's actions, and answers with the message texts to
@@ -105,7 +104,6 @@ struct ClientPairingState {
 
 struct ClientPairingConfig {
     noise::Suite suite = noise::Suite::kChaChaPolySha256;
-    Dialect dialect = Dialect::kSpecification;
     // The handshake hash of the connection's current keys.
     Digest32 handshake_hash{};
     // The PSK the connection's handshake matched.
@@ -197,7 +195,6 @@ class ClientPairing {
     std::optional<pairing_messages::AbortReason> aborted_;
     messages::PairMethod method_ = messages::PairMethod::kPairingPsk;
     std::optional<messages::CodeFormat> format_;
-    std::int32_t digits_ = 6;
     std::uint32_t pairing_index_ = 0;
     std::uint32_t round_ = 0;
     std::optional<std::int64_t> attempt_started_;
@@ -212,9 +209,11 @@ class ClientPairing {
 
 struct ServerPairingConfig {
     noise::Suite suite = noise::Suite::kChaChaPolySha256;
-    Dialect dialect = Dialect::kSpecification;
     Digest32 handshake_hash{};
     handshake::PskCategory matched = handshake::PskCategory::kSentinel;
+    // The pairing PSK the handshake matched, when `matched` is kPairing: a client may not deliver it
+    // back as the long-term PSK.
+    Key32 pairing_psk{};
 };
 
 class ServerPairing {
@@ -252,7 +251,7 @@ class ServerPairing {
 
    private:
     enum class State : std::uint8_t {
-        kInit,       // waiting for client/pair-init (code flows) or client/pair-finalize (PSK)
+        kInit,       // waiting for client/pair-init
         kCode,       // waiting for the operator's code
         kClientAuth, // server/pair-auth sent
         kConfirm,    // server/pair-confirm sent, waiting for client/pair-confirm
@@ -269,7 +268,6 @@ class ServerPairing {
     State state_ = State::kInit;
     messages::PairMethod method_ = messages::PairMethod::kPairingPsk;
     std::optional<messages::CodeFormat> format_;
-    std::int32_t digits_ = 6;
     std::uint32_t pairing_index_ = 0;
     std::uint32_t round_ = 0;
     std::optional<Digest32> commit_b_;
