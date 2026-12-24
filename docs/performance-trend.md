@@ -44,7 +44,9 @@ The memory series use names such as `ac3_51_encode` and `ecpl_51_encode`. Each d
 | AC-4 (`frame_rate_index` 13) | 2,048 | 42.67 ms |
 | TrueHD | 40 | 0.83 ms |
 
-**TrueHD.** The source has 24 bits. The low byte is a fixed random sequence, because the file has only 16 bits. The 7.1 rows repeat two channels. The rows at 96 and 192 kHz use the same samples at a higher rate. The encoder does most of its work one time for 128 units, so the maximum time is much higher than the mean. For a comparison with other encoders, see [TrueHD against FFmpeg and DEE](truehd-comparison.md). `iclforge-bench --truehd-fixtures` measures the streams in `testdata/truehd`, but CI does not use it.
+**TrueHD.** The file has only 16 bits, so the low byte of the 24-bit source is a fixed random sequence. The 7.1 rows repeat two channels, and the rows at 96 and 192 kHz use the same samples at a higher rate. The encoder does most of its work one time for 128 units, so the maximum time is much higher than the mean.
+
+For a comparison with other encoders, see [TrueHD against FFmpeg and DEE](truehd-comparison.md). `iclforge-bench --truehd-fixtures` measures the streams in `testdata/truehd`, but CI does not use it.
 
 **Source.** All the workloads use `testdata/audio/reference_51.wav`. A single tone is not a correct test, because it does not use coupling, rematrixing or short blocks. The file has 78 frames, so the tools read it more than one time.
 
