@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <ctime>
@@ -264,10 +265,11 @@ std::expected<void, MonitorError> MonitorSink::start(const std::string& /*device
     // device_id and channel_mask are accepted (the interface is shared with
     // the WASAPI/ALSA backends) but unused: AAudio has no way to name a
     // render endpoint by string id the way WASAPI does, and no channel-mask
-    // input below API 32 - shared-mode output is Android's current system
-    // route, and channel POSITION beyond a bare count is not something this
-    // preview path needs (it exists to sanity-check levels/timing, not to
-    // reproduce exact speaker placement).
+    // input below API 32. Shared-mode output is Android's current system
+    // route, and AAudio reads a bare count as Android's own mask for it:
+    // front left, front right, centre, LFE, back pair, side pair for six and
+    // eight channels, which is the ascending order of default_speakers()'s
+    // mask, the one a caller with no mask has used.
     if (running()) {
         return std::unexpected(MonitorError::kAlreadyRunning);
     }
@@ -286,9 +288,15 @@ std::expected<void, MonitorError> MonitorSink::start(const std::string& /*device
     AAudioStreamBuilder_setDirection(builder, AAUDIO_DIRECTION_OUTPUT);
     AAudioStreamBuilder_setSampleRate(builder, static_cast<std::int32_t>(sample_rate));
     AAudioStreamBuilder_setChannelCount(builder, static_cast<std::int32_t>(channels));
-    AAudioStreamBuilder_setFormat(builder, AAUDIO_FORMAT_PCM_FLOAT);
+    // More than two channels are heard as such only on a direct output, HDMI's: the mixer that
+    // takes the rest folds them to its own width. Android's audio policy looks for one that takes
+    // the format exactly, and 16-bit PCM is the format an HDMI output declares, so that is what a
+    // wide stream is opened at, and with no request for the fast mixer that a low latency is.
+    const bool wide = channels > 2;
+    AAudioStreamBuilder_setFormat(builder, wide ? AAUDIO_FORMAT_PCM_I16 : AAUDIO_FORMAT_PCM_FLOAT);
     AAudioStreamBuilder_setSharingMode(builder, AAUDIO_SHARING_MODE_SHARED);
-    AAudioStreamBuilder_setPerformanceMode(builder, AAUDIO_PERFORMANCE_MODE_LOW_LATENCY);
+    AAudioStreamBuilder_setPerformanceMode(
+        builder, wide ? AAUDIO_PERFORMANCE_MODE_NONE : AAUDIO_PERFORMANCE_MODE_LOW_LATENCY);
 
     AAudioStream* stream = nullptr;
     const aaudio_result_t open_result = AAudioStreamBuilder_openStream(builder, &stream);
@@ -321,8 +329,9 @@ std::expected<void, MonitorError> MonitorSink::start(const std::string& /*device
     impl_->running.store(true, std::memory_order_release);
     impl_->worker_stop_requested.store(false, std::memory_order_relaxed);
 
-    impl_->worker = std::thread([this, channels] {
+    impl_->worker = std::thread([this, channels, wide] {
         std::vector<float> chunk(static_cast<std::size_t>(kFramesPerWrite) * channels);
+        std::vector<std::int16_t> chunk16(wide ? chunk.size() : 0);
         bool device_running = true;
         // Set when the loop ends because the stream did - cut off from its
         // device, or taking nothing - rather than because stop() asked it to.
@@ -397,6 +406,12 @@ std::expected<void, MonitorError> MonitorSink::start(const std::string& /*device
                 std::fill(chunk.begin() + static_cast<std::ptrdiff_t>(got), chunk.end(), 0.0f);
                 impl_->underruns.fetch_add(1, std::memory_order_relaxed);
             }
+            if (wide) {
+                std::ranges::transform(chunk, chunk16.begin(), [](float sample) {
+                    return static_cast<std::int16_t>(
+                        std::lround(std::clamp(sample, -1.0F, 1.0F) * 32767.0F));
+                });
+            }
             // A blocking write can return short when its timeout expires,
             // and what it did not take is still this thread's to deliver -
             // dropping the tail would lose decoded audio silently and leave a
@@ -408,9 +423,11 @@ std::expected<void, MonitorError> MonitorSink::start(const std::string& /*device
             for (int attempt = 0; attempt < 50 && delivered < kFramesPerWrite &&
                                    !impl_->worker_stop_requested.load(std::memory_order_acquire);
                  ++attempt) {
+                const std::size_t from = static_cast<std::size_t>(delivered) * channels;
+                const void* const samples = wide ? static_cast<const void*>(chunk16.data() + from)
+                                                 : static_cast<const void*>(chunk.data() + from);
                 const auto written = AAudioStream_write(
-                    impl_->stream, chunk.data() + (static_cast<std::size_t>(delivered) * channels),
-                    kFramesPerWrite - delivered, kWriteTimeoutNanos);
+                    impl_->stream, samples, kFramesPerWrite - delivered, kWriteTimeoutNanos);
                 if (written < 0) {
                     break;
                 }

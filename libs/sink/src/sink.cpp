@@ -219,10 +219,12 @@ class Connection final : public sendspin::PlayerListener, public std::enable_sha
         switch (command.command) {
             case m::PlayerCommand::kVolume:
                 state_.volume = command.volume;
+                output_->set_volume(state_.volume.value_or(100), state_.muted.value_or(false));
                 log("volume " + std::to_string(command.volume));
                 break;
             case m::PlayerCommand::kMute:
                 state_.muted = command.mute;
+                output_->set_volume(state_.volume.value_or(100), state_.muted.value_or(false));
                 log(command.mute ? "muted" : "unmuted");
                 break;
             case m::PlayerCommand::kSetOutputDelay:
@@ -296,7 +298,8 @@ class Connection final : public sendspin::PlayerListener, public std::enable_sha
                                                                                  : "AC-4 ";
         // "to 7.1.4" when the program renders to a layout, and nothing when it does not (it hands the
         // bytes on, as the Android app does).
-        const std::string layout = sink_->options_.layout.empty() ? std::string{} : " to " + sink_->options_.layout;
+        const std::string rendered = iclforge_state_.layout.value_or(std::string{});
+        const std::string layout = rendered.empty() ? std::string{} : " to " + rendered;
         log("burst stream " + std::string(codec) + std::to_string(stream.sample_rate) + " Hz" + layout +
             (writing ? (bursts_->file().empty() ? std::string{} : " in " + bursts_->file().string())
                      : std::string(" (not written)")));
@@ -331,10 +334,14 @@ class Connection final : public sendspin::PlayerListener, public std::enable_sha
         switch (command.command) {
             case ac::Command::kVolume:
                 iclforge_state_.volume = command.volume;
+                bursts_->set_volume(iclforge_state_.volume.value_or(100),
+                                    iclforge_state_.muted.value_or(false));
                 log("volume " + std::to_string(command.volume));
                 break;
             case ac::Command::kMute:
                 iclforge_state_.muted = command.mute;
+                bursts_->set_volume(iclforge_state_.volume.value_or(100),
+                                    iclforge_state_.muted.value_or(false));
                 log(command.mute ? "muted" : "unmuted");
                 break;
             case ac::Command::kSetOutputDelay:
@@ -790,6 +797,11 @@ void Sink::accept(std::unique_ptr<sendspin::transport::Connection> transport) {
                           .software_version = {},
                           .mac_address = {}};
     config.supported_roles = {"player@v1"};
+    const Options::Rendering rendering =
+        options_.rendering_now ? options_.rendering_now()
+                               : Options::Rendering{.layout = options_.layout,
+                                                    .output_count = options_.output_count,
+                                                    .pcm_channels = options_.pcm_channels};
     std::vector<m::AudioFormat> formats;
     for (const m::Codec codec : options_.codecs) {
         if (codec == m::Codec::kOpus) {
@@ -797,7 +809,7 @@ void Sink::accept(std::unique_ptr<sendspin::transport::Connection> transport) {
                 {.codec = codec, .channels = 2, .sample_rate = 48000, .bit_depth = 16});
             continue;
         }
-        for (const std::int32_t channels : options_.pcm_channels) {
+        for (const std::int32_t channels : rendering.pcm_channels) {
             formats.push_back(
                 {.codec = codec, .channels = channels, .sample_rate = 48000, .bit_depth = 16});
             formats.push_back(
@@ -840,7 +852,7 @@ void Sink::accept(std::unique_ptr<sendspin::transport::Connection> transport) {
         ac::Support support;
         support.data_types = data_types;
         support.sample_rates = options_.sample_rates;
-        support.outputs.count = options_.output_count;
+        support.outputs.count = rendering.output_count;
         support.outputs.bit_depth = 32;
         support.outputs.bit_depths = {32};
         support.layout_grammar = 1;
@@ -876,8 +888,8 @@ void Sink::accept(std::unique_ptr<sendspin::transport::Connection> transport) {
         support.requests = options_.requests;
         config.iclforge_support = std::move(support);
         // What the sink's streams are rendered to, as its own page would say.
-        if (!options_.layout.empty()) {
-            config.iclforge_state.layout = options_.layout;
+        if (!rendering.layout.empty()) {
+            config.iclforge_state.layout = rendering.layout;
         }
         config.iclforge_state.volume = 100;
         config.iclforge_state.muted = false;

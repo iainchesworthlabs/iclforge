@@ -13,320 +13,222 @@
 #include <utility>
 #include <vector>
 
-#include "frame_device.hpp"
 #include "platform/process.hpp"
 #include "hearth_player.hpp"
-#include "scheduled_sink.hpp"
+#include "iclforge/lyrics/lyrics.hpp"
+#include "iclforge/lyrics/stage.hpp"
+#include "iclforge/sink/lyric_frame.hpp"
+#include "lyric_console.hpp"
 
-// hearth-player (apps/hearth/player): the scheduler that plays each burst when the server said, on
-// a device that is a model and a clock that is a variable; and the whole player, over loopback,
-// played E-AC-3 bursts by hearth-testserver into the null device.
+// hearth-player (apps/hearth/player): the whole player, over loopback, played by hearth-testserver
+// into the null device, and what it prints of a song's words. The scheduler and the outputs it
+// plays through are libs/sink's, and so are their tests.
 
 namespace {
 
 namespace fs = std::filesystem;
 namespace hp = iclforge::hearth::player;
+namespace lyrics = iclforge::lyrics;
+using iclforge::sink::LyricFrame;
 
-constexpr std::uint32_t kRate = 48000;
-constexpr std::uint16_t kChannels = 2;
-
-// A device that keeps what it was given and plays it at the time the test sets.
-class ModelDevice final : public hp::FrameDevice {
+class Quiet final : public hp::PlayerLog {
    public:
-    bool open(std::uint32_t /*sample_rate*/, std::uint16_t /*channels*/) override {
-        is_open = true;
-        ++opens;
-        return true;
-    }
-    void close() override { is_open = false; }
-    bool submit(std::span<const float> interleaved) override {
-        if (full) {
-            return false;
-        }
-        frames += interleaved.size() / kChannels;
-        for (const float sample : interleaved) {
-            if (sample == 0.0F) {
-                ++zero_samples;
-            }
-        }
-        return true;
-    }
-    [[nodiscard]] std::uint64_t pending_frames() const override { return frames > played ? frames - played : 0; }
-    void flush() override {
-        played = frames;
-        ++flushes;
-    }
-    [[nodiscard]] std::uint64_t underruns() const override { return 0; }
-    [[nodiscard]] bool running() const override { return is_open; }
-
-    bool is_open = false;
-    bool full = false;
-    int opens = 0;
-    int flushes = 0;
-    std::uint64_t frames = 0;
-    std::uint64_t played = 0;
-    std::uint64_t zero_samples = 0;
+    void line(std::string_view /*text*/) override {}
 };
 
-struct Rig {
-    Rig() {
-        auto owned = std::make_unique<ModelDevice>();
-        device = owned.get();
-        hp::ScheduledPcmSink::Options options;
-        options.thread = false;
-        options.settle_bursts = 1;
-        options.hold = &hold;
-        sink = std::make_unique<hp::ScheduledPcmSink>(std::move(owned), [this] { return now_us; }, options);
-        REQUIRE(sink->open(kRate, kChannels));
+// A player on a loopback port that plays to `layout`'s speakers on the null device, and
+// hearth-testserver playing to it with `arguments`.
+struct Loopback {
+    explicit Loopback(const std::string& name, const std::string& layout = "2.0")
+        : scratch(fs::path{ICLFORGE_TEST_SCRATCH_DIR} /
+                  ("hearth_player_" + name + "_" + iclforge::test::platform::process_id())) {
+        fs::remove_all(scratch);
+        fs::create_directories(scratch);
+        hp::PlayerOptions options;
+        options.name = "Loopback player";
+        options.address = "127.0.0.1";
+        options.port = 0;
+        options.advertise = false;
+        options.state_directory = scratch / "state";
+        options.device = "null";
+        options.layout = layout;
+        auto started = hp::Player::start(options, log);
+        REQUIRE(started.has_value());
+        player = std::move(*started);
     }
 
-    // One burst of 1536 frames of 0.5, due at `due_us`.
-    void burst(std::int64_t due_us, std::uint64_t first_frame) {
-        sink->burst(due_us, first_frame, 1536);
-        sink->write(std::vector<float>(1536 * kChannels, 0.5F));
-    }
-    // The device plays what it holds until now, as a clock would.
-    void advance(std::int64_t to_us) {
-        owed += static_cast<double>(to_us - now_us) * skew * kRate / 1'000'000.0;
-        const auto whole = static_cast<std::uint64_t>(owed);
-        owed -= static_cast<double>(whole);
-        device->played = std::min(device->frames, device->played + whole);
-        now_us = to_us;
+    [[nodiscard]] int serve(const std::string& arguments) const {
+        const std::string command = std::string("\"") + ICLFORGE_TESTSERVER_EXE +
+                                    "\" --player ws://127.0.0.1:" + std::to_string(player->port()) +
+                                    "/sendspin --token " + player->pairing_token() + " " +
+                                    arguments + " --state \"" + (scratch / "server").string() +
+                                    "\" --timeout 20 --report \"" +
+                                    (scratch / "report.json").string() + "\" > \"" +
+                                    (scratch / "server.log").string() + "\" 2>&1";
+        return iclforge::test::platform::run_shell(command);
     }
 
-    // The device's clock against the sink's: below 1 it is slow, as a sound card's crystal can be.
-    double skew = 1.0;
-    double owed = 0.0;
-    std::int64_t now_us = 1'000'000;
-    iclforge::sendspin::pairing_flow::OutputHold hold;
-    ModelDevice* device = nullptr;
-    std::unique_ptr<hp::ScheduledPcmSink> sink;
+    fs::path scratch;
+    Quiet log;
+    std::unique_ptr<hp::Player> player;
 };
+
+[[nodiscard]] std::string quoted(const std::string& path) {
+    return "\"" + path + "\"";
+}
+
+// A frame of a song with word times, two words into its second line.
+[[nodiscard]] LyricFrame sung_frame() {
+    LyricFrame frame;
+    frame.item = 1;
+    frame.streaming = true;
+    frame.mode = lyrics::StageMode::kLine;
+    frame.position_ms = 65'500;
+    frame.length_ms = 180'000;
+    frame.title = "Leave Her, Johnny";
+    frame.artist = "Trad.";
+    frame.timed = true;
+    frame.current = {.text = "leave her Johnny"};
+    frame.word_timed = true;
+    frame.words = {"leave ", "her ", "Johnny"};
+    frame.words_sung = 1;
+    frame.word = 1;
+    frame.before = {{.text = "the line before"}};
+    frame.after = {{.text = "the next line"}, {.text = "and the one after"}};
+    frame.line_number = 2;
+    frame.line_count = 12;
+    return frame;
+}
 
 }  // namespace
-
-TEST_CASE("hearth player: nothing reaches the device before its horizon", "[hearth][player]") {
-    Rig rig;
-    rig.burst(rig.now_us + 1'000'000, 0);
-    CHECK_FALSE(rig.sink->pump());
-    CHECK(rig.device->frames == 0);
-    CHECK(rig.sink->stats().pending_frames == 1536);
-    rig.advance(rig.now_us + 900'000);
-    CHECK(rig.sink->pump());
-    CHECK(rig.sink->idle());
-}
-
-TEST_CASE("hearth player: the first burst is placed by silence and later bursts need none", "[hearth][player]") {
-    Rig rig;
-    const std::int64_t due = rig.now_us + 20'000;
-    rig.burst(due, 0);
-    rig.burst(due + 32'000, 1536);
-    rig.burst(due + 64'000, 3072);
-    CHECK(rig.sink->pump());
-    const hp::PlayStats stats = rig.sink->stats();
-    CHECK(stats.measured == 3);
-    CHECK(stats.corrected == 0);
-    CHECK(stats.silence_frames == 20 * kRate / 1000);
-    CHECK(stats.dropped_frames == 0);
-    CHECK(stats.worst_sync_error_us == 0);
-    CHECK(rig.device->frames == (20 * kRate / 1000) + (3 * 1536));
-    CHECK(rig.device->zero_samples == static_cast<std::uint64_t>(stats.silence_frames) * kChannels);
-}
-
-TEST_CASE("hearth player: a stream is silent, in its own time, while the outputs are held for pairing",
-          "[hearth][player]") {
-    Rig rig;
-    iclforge::sendspin::pairing_flow::ClientPairingState pairing;
-    pairing.hold = &rig.hold;
-    pairing.open_window(rig.now_us);
-    const std::int64_t due = rig.now_us;
-    rig.burst(due, 0);
-    CHECK(rig.sink->pump());
-    CHECK(rig.device->frames == 1536);
-    CHECK(rig.device->zero_samples == 1536 * kChannels);
-
-    pairing.close_window();
-    rig.burst(due + 32'000, 1536);
-    CHECK(rig.sink->pump());
-    CHECK(rig.device->frames == 2 * 1536);
-    CHECK(rig.device->zero_samples == 1536 * kChannels);
-    CHECK(rig.sink->stats().corrected == 0);
-    CHECK(rig.sink->stats().silence_frames == 0);
-}
-
-TEST_CASE("hearth player: a burst that is late is trimmed to its time and counted", "[hearth][player]") {
-    Rig rig;
-    const std::int64_t due = rig.now_us + 50'000;
-    rig.burst(due, 0);
-    REQUIRE(rig.sink->pump());
-    // The second burst is sent for 32 ms after the first, but arrives 28 ms after it should have
-    // been playing: the device holds nothing, so it would be heard at "now".
-    rig.advance(due + 60'000);
-    rig.burst(due + 32'000, 1536);
-    REQUIRE(rig.sink->pump());
-    const hp::PlayStats stats = rig.sink->stats();
-    CHECK(stats.corrected == 1);
-    CHECK(stats.dropped_frames > 0);
-    CHECK(stats.sync_error_us > 25'000);
-}
-
-TEST_CASE("hearth player: clear drops what is waiting and flushes the device", "[hearth][player]") {
-    Rig rig;
-    rig.burst(rig.now_us + 80'000, 0);
-    REQUIRE(rig.sink->pump());
-    rig.burst(rig.now_us + 5'000'000, 1536);
-    rig.sink->clear(3072);
-    CHECK(rig.device->flushes == 1);
-    CHECK(rig.sink->idle());
-    // The stream carries on from the next burst, placed afresh.
-    rig.burst(rig.now_us + 100'000, 3072);
-    CHECK(rig.sink->pump());
-    CHECK(rig.sink->stats().corrected == 0);
-}
-
-TEST_CASE("hearth player: clear from a time keeps what plays before it", "[hearth][player]") {
-    Rig rig;
-    const std::int64_t due = rig.now_us + 1'000'000;
-    rig.burst(due, 0);
-    rig.burst(due + 32'000, 1536);
-    rig.burst(due + 64'000, 3072);
-
-    SECTION("a time inside the second burst") {
-        rig.sink->clear_from(due + 48'000);
-        CHECK(rig.sink->stats().pending_frames == 1536 + 768);
-        CHECK(rig.device->flushes == 0);
-        // The next burst follows on from what is kept, under the stream's own count of frames.
-        rig.burst(due + 48'000, 3 * 1536);
-        rig.advance(due - 20'000);
-        CHECK(rig.sink->pump());
-        const hp::PlayStats stats = rig.sink->stats();
-        CHECK(stats.corrected == 0);
-        CHECK(stats.dropped_frames == 0);
-        CHECK(rig.device->frames == static_cast<std::uint64_t>(stats.silence_frames) + (2 * 1536) + 768);
-    }
-    SECTION("a time before everything waiting") {
-        rig.sink->clear_from(due - 1);
-        CHECK(rig.sink->stats().pending_frames == 0);
-    }
-    SECTION("a time after everything waiting") {
-        rig.sink->clear_from(due + 96'000);
-        CHECK(rig.sink->stats().pending_frames == 3 * 1536);
-    }
-}
-
-TEST_CASE("hearth player: a full device is waited on, not dropped", "[hearth][player]") {
-    Rig rig;
-    rig.burst(rig.now_us + 20'000, 0);
-    rig.device->full = true;
-    CHECK_FALSE(rig.sink->pump());
-    CHECK_FALSE(rig.sink->idle());
-    rig.device->full = false;
-    CHECK(rig.sink->pump());
-    CHECK(rig.sink->idle());
-}
-
-TEST_CASE("hearth player: the null device refuses frames past its capacity and reports its queue", "[hearth][player]") {
-    hp::NullDevice device(4800);
-    REQUIRE(device.open(kRate, kChannels));
-    CHECK(device.submit(std::vector<float>(4000 * kChannels, 0.0F)));
-    CHECK_FALSE(device.submit(std::vector<float>(2000 * kChannels, 0.0F)));
-    CHECK(device.pending_frames() <= 4000);
-    device.flush();
-    CHECK(device.pending_frames() == 0);
-    CHECK(device.underruns() == 0);
-}
 
 TEST_CASE("hearth player: the name and the state directory are the computer's, not the repository's", "[hearth][player]") {
     CHECK(hp::default_player_name().starts_with("hearth-pc-"));
     CHECK(hp::default_state_directory().filename() == "hearth-player");
 }
 
-TEST_CASE("hearth player: wider speakers are listed for PCM, and in the order a sound device takes", "[hearth][player]") {
-    hp::PlayerOptions options;
-    CHECK(options.pcm_channels == std::vector<std::int32_t>{2});
-    REQUIRE(options.set_speakers("7.1"));
-    CHECK(options.layout == "L,R,C,LFE,Lrs,Rrs,Ls,Rs");
-    CHECK(options.output_count == 8);
-    CHECK(options.pcm_channels == std::vector<std::int32_t>{8, 2});
-    CHECK_FALSE(options.set_speakers("7.1.4"));
-    CHECK(options.output_count == 8);
-    REQUIRE(options.set_speakers("2.0"));
-    CHECK(options.output_count == 2);
-    CHECK(options.pcm_channels == std::vector<std::int32_t>{2});
-}
-
 TEST_CASE("hearth player: hearth-testserver plays demo.ec3 to it over loopback with nothing invalid or late",
           "[hearth][player][websocket]") {
-    const bool surround = GENERATE(false, true);
-    class Quiet final : public hp::PlayerLog {
-       public:
-        void line(std::string_view /*text*/) override {}
-    } log;
-    const fs::path scratch = fs::path{ICLFORGE_TEST_SCRATCH_DIR} / ("hearth_player_" + iclforge::test::platform::process_id());
-    fs::remove_all(scratch);
-    hp::PlayerOptions options;
-    options.name = "Loopback player";
-    options.address = "127.0.0.1";
-    options.port = 0;
-    options.advertise = false;
-    options.state_directory = scratch / "state";
-    options.device = "null";
-    REQUIRE(options.set_speakers(surround ? "5.1" : "2.0"));
-    auto player = hp::Player::start(options, log);
-    REQUIRE(player.has_value());
+    const Loopback loopback("demo");
+    CHECK(loopback.serve("--play " + quoted(ICLFORGE_DEMO_EC3)) == 0);
 
-    const fs::path report = scratch / "report.json";
-    const std::string command = std::string("\"") + ICLFORGE_TESTSERVER_EXE + "\" --play \"" + ICLFORGE_DEMO_EC3 +
-                                "\" --player ws://127.0.0.1:" + std::to_string((*player)->port()) +
-                                "/sendspin --token " + (*player)->pairing_token() + " --state \"" +
-                                (scratch / "server").string() + "\" --timeout 20 --report \"" + report.string() +
-                                "\" > \"" + (scratch / "server.log").string() + "\" 2>&1";
-    fs::create_directories(scratch);
-    CHECK(iclforge::test::platform::run_shell(command) == 0);
-
-    const auto totals = (*player)->totals();
+    const auto totals = loopback.player->totals();
     CHECK(totals.burst_streams >= 1);
     CHECK(totals.bursts > 100);
-    const hp::PlayerStatus status = (*player)->status();
+    const hp::PlayerStatus status = loopback.player->status();
     CHECK(status.invalid == 0);
     CHECK(status.play.underruns == 0);
     CHECK(status.play.corrected == 0);
     CHECK(status.codec == "eac3");
     CHECK(status.objects > 0);
-    CHECK(status.objects_placed == false);  // folded: neither layout has heights to place into
-    CHECK(status.channels == (surround ? 6 : 2));
+    CHECK(status.objects_placed == false);  // folded: a stereo layout has no heights to place into
 }
 
-TEST_CASE("hearth player: a stream that ended lets the device go once it has played out", "[hearth][player]") {
-    Rig rig;
-    rig.burst(rig.now_us + 20'000, 0);
-    REQUIRE(rig.sink->pump());
-    rig.sink->close();
-    rig.sink->pump();
-    CHECK(rig.device->is_open);  // the last frames are still queued in it
-    rig.advance(rig.now_us + 200'000);
-    rig.sink->pump();
-    CHECK_FALSE(rig.device->is_open);
+TEST_CASE("hearth player: a layout with heights places the objects",
+          "[hearth][player][websocket]") {
+    const Loopback loopback("heights", "5.1.4");
+    CHECK(loopback.player->layout() == "5.1.4");
+    CHECK(loopback.serve("--play " + quoted(ICLFORGE_DEMO_EC3)) == 0);
+    const hp::PlayerStatus status = loopback.player->status();
+    CHECK(status.invalid == 0);
+    CHECK(status.channels == 10);
+    CHECK(status.objects > 0);
+    CHECK(status.objects_placed);
 }
 
-TEST_CASE("hearth player: a device clock that runs slow is followed, not left to drift", "[hearth][player]") {
-    // 300 ppm slow: over two minutes the queue grows by 36 ms, more than the coarse correction's
-    // tolerance, and the drift must be taken up in small steps well before that.
-    Rig rig;
-    rig.skew = 1.0 - 300e-6;
-    const std::int64_t first = rig.now_us + 20'000;
-    const std::int64_t end = first + 120'000'000;
-    std::uint64_t next = 0;
-    while (rig.now_us < end) {
-        while (first + static_cast<std::int64_t>(next) * 32'000 - rig.now_us < 500'000) {
-            rig.burst(first + static_cast<std::int64_t>(next) * 32'000, next * 1536);
-            ++next;
-        }
-        rig.advance(rig.now_us + 4'000);
-        rig.sink->pump();
+TEST_CASE("hearth player: TrueHD and AC-4 arrive undecoded and play",
+          "[hearth][player][websocket]") {
+    SECTION("TrueHD 5.1") {
+        const Loopback loopback("truehd", "5.1");
+        // Once through: a file that is played again from its start has a gap in its timing at the
+        // seam.
+        CHECK(loopback.serve("--play " +
+                             quoted(ICLFORGE_GOLDEN_TRUEHD_DIR "/truehd_m51_s24.thd")) == 0);
+        const hp::PlayerStatus status = loopback.player->status();
+        CHECK(status.codec == "truehd");
+        CHECK(status.invalid == 0);
+        CHECK(loopback.player->totals().burst_frames > 9'000);
     }
-    const hp::PlayStats stats = rig.sink->stats();
-    CHECK(stats.measured > 3000);
-    CHECK(std::llabs(stats.worst_sync_error_us) < 8'000);
-    CHECK(stats.trimmed_frames > 0);
+    SECTION("AC-4 stereo") {
+        const Loopback loopback("ac4");
+        const fs::path file =
+            fs::path{ICLFORGE_GOLDEN_EXTERNAL_BASELINE_DIR} / "ac4-stereo-64" / "dee.ac4";
+        CHECK(loopback.serve("--seconds 1 --play " + quoted(file.string())) == 0);
+        const hp::PlayerStatus status = loopback.player->status();
+        CHECK(status.codec == "ac4");
+        CHECK(status.invalid == 0);
+        CHECK(loopback.player->totals().burst_frames > 40'000);
+    }
+}
+
+TEST_CASE("hearth player: PCM and Opus arrive over player@v1 and play",
+          "[hearth][player][websocket]") {
+    const Loopback loopback("pcm");
+    const std::string codec = GENERATE("", "--opus ");
+    CHECK(loopback.serve("--pcm " + codec + "--tone --seconds 1") == 0);
+    const hp::PlayerStatus status = loopback.player->status();
+    CHECK(status.codec == (codec.empty() ? "pcm" : "opus"));
+    CHECK(status.invalid == 0);
+    CHECK(loopback.player->totals().frames > 40'000);
+}
+
+TEST_CASE("hearth player: a layout that is not one is refused", "[hearth][player]") {
+    Quiet log;
+    hp::PlayerOptions options;
+    options.state_directory = fs::path{ICLFORGE_TEST_SCRATCH_DIR} / "hearth_player_refused";
+    options.device = "null";
+    options.layout = "five.one";
+    const auto player = hp::Player::start(options, log);
+    REQUIRE_FALSE(player.has_value());
+    CHECK(player.error().find("five.one") != std::string::npos);
+}
+
+TEST_CASE("hearth player: the words are printed a line at a time, once each",
+          "[hearth][player][lyrics]") {
+    hp::LyricLines lines;
+    LyricFrame frame = sung_frame();
+    CHECK(lines.next(frame) == std::vector<std::string>{"song: Trad. - Leave Her, Johnny",
+                                                        "lyric 1:05  leave her Johnny"});
+    frame.position_ms += 400;
+    CHECK(lines.next(frame).empty());
+    // Between two lines there is nothing to print.
+    frame.mode = lyrics::StageMode::kGap;
+    CHECK(lines.next(frame).empty());
+
+    frame.mode = lyrics::StageMode::kLine;
+    frame.line_number = 3;
+    frame.duet = true;
+    frame.second_singer = "Bosun";
+    frame.current = {.text = "for the voyage", .singer = lyrics::Singer::kSecond};
+    CHECK(lines.next(frame) == std::vector<std::string>{"lyric 1:05  Bosun: for the voyage"});
+    // A seek back sings the line again.
+    frame.position_ms -= 20'000;
+    CHECK(lines.next(frame) == std::vector<std::string>{"lyric 0:45  Bosun: for the voyage"});
+
+    frame.streaming = false;
+    CHECK(lines.next(frame).empty());
+}
+
+TEST_CASE("hearth player: the live view sets the words already sung apart and never wraps",
+          "[hearth][player][lyrics]") {
+    LyricFrame frame = sung_frame();
+    CHECK(hp::lyric_rows(frame, 79) ==
+          std::vector<std::string>{
+              "1:05 / 3:00  \x1b[1mTrad. - Leave Her, Johnny\x1b[0m",
+              "\x1b[2m  the line before\x1b[0m",
+              "\x1b[1m> \x1b[0m\x1b[1;36mleave \x1b[0m\x1b[1;36mher \x1b[0m\x1b[1mJohnny\x1b[0m",
+              "  the next line", "  and the one after"});
+    // Characters are counted, not bytes, and what a server sends cannot steer the console.
+    frame.after = {{.text = "\xD7\xA9\xD7\x9C\xD7\x95\xD7\x9D"}, {.text = "\x1b[2Jgone\x07"}};
+    const std::vector<std::string> narrow = hp::lyric_rows(frame, 5);
+    REQUIRE(narrow.size() == 5);
+    CHECK(narrow[3] == "  \xD7\xA9\xD7\x9C\xD7\x95");
+    CHECK(narrow[4] == "  [2J");
+
+    frame.mode = lyrics::StageMode::kGap;
+    frame.instrumental = true;
+    frame.count_in = 3;
+    CHECK(hp::lyric_rows(frame, 79)[2] == "  * * * ");
+    frame.mode = lyrics::StageMode::kNoLyrics;
+    CHECK(hp::lyric_rows(frame, 79).empty());
 }

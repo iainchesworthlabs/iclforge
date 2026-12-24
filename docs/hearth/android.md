@@ -1,9 +1,9 @@
 # Hearth for Android
 
-Hearth for Android is a Sendspin sink for Android TV. It pairs with the [desktop player](desktop-player.md) and gets a stream from it. It then sends the AC-3, E-AC-3 or TrueHD stream to the AV receiver on the HDMI output, as a bitstream. If the item is a karaoke stream with a lyrics file, the app shows the words in time on the TV.
+Hearth for Android is a Sendspin sink for Android TV. It pairs with the [desktop player](desktop-player.md) and gets a stream from it. If the AV receiver on the HDMI output accepts the format, the app sends it the AC-3, E-AC-3 or TrueHD stream as a bitstream. If not, the app decodes the stream. If the item is a karaoke stream with a lyrics file, the app shows the words in time on the TV.
 
-!!! note "Status on 2026-11-04: you must build it from the source"
-    No release has the app, and it is not in an app store. CI builds a debug APK and runs its tests on an emulator.
+!!! note "Status on 2026-12-24: no release has the app"
+    We tested the bitstream output on a Shield. There is no test on a TV box of the decode on the device, or of PCM, FLAC and Opus. On an emulator, the app decoded an AC-3 stream and played PCM. CI builds the app and runs its tests on an emulator. The release workflow makes an APK, but no release has one at this time. The app is not in an app store.
 
     The app has no decoder. If a stream comes as PCM, FLAC or Opus, the app accepts it, but there is no sound. The app does not list AC-4.
 
@@ -13,11 +13,14 @@ The tests of the app made the pictures on this page at 1080p. They are not photo
 
 ## What you need
 
-- **An Android TV box with an HDMI connection to an AV receiver** that decodes Dolby Digital and Dolby Digital Plus. The app does not play through the speakers of a TV. We tested it on an NVIDIA Shield TV (2019, Android 11) with an Onkyo TX-RZ740.
+- **An Android TV box.** An AV receiver on its HDMI output that decodes Dolby formats gets the bitstream. If there is only a TV, or the receiver refuses a format, the app decodes. We tested it on an NVIDIA Shield TV (2019, Android 11) with an Onkyo TX-RZ740.
 - **A computer with Hearth** on the same network, to pair with the app and send a stream.
-- **To build it:** a [vcpkg](https://github.com/microsoft/vcpkg) checkout, the Android SDK with NDK 26.1 and CMake 3.31.6, and `adb`.
+- **To build it:** a [vcpkg](https://github.com/microsoft/vcpkg) checkout, the Android SDK with NDK 28.2.13676358 and CMake 3.31.6, and `adb`.
 
 ## Build and install
+
+A release that carries the app has it as `iclforge-hearth-android-<version>.apk`. Install it with
+`adb install -r`. To build it:
 
 ```sh
 export VCPKG_ROOT=/path/to/vcpkg
@@ -53,14 +56,18 @@ The first build also builds the native libraries, which takes about 25 minutes. 
 
 | Hearth sends | What happens |
 |---|---|
-| AC-3 or E-AC-3 | The app sends it to the receiver as IEC 61937 bursts, each at its correct time. The receiver decodes it and shows the format. |
-| TrueHD | The app sends it to the receiver as MAT, if the output accepts the eight-channel track |
-| PCM, FLAC or Opus | The app accepts it, but there is no sound. Hearth sends these to a sink that cannot take a stream as it is. |
-| AC-4 | The sink does not list it. Thus Hearth decodes it and sends PCM, and there is no sound. |
+| AC-3 or E-AC-3, and the output accepts it | The app sends it to the receiver as IEC 61937 bursts, each at its correct time. The receiver decodes it and shows the format. |
+| TrueHD, and the output accepts the eight-channel track | The app sends it to the receiver as MAT |
+| AC-3, E-AC-3 or TrueHD, and the output refuses it | The app decodes it, and puts the objects on the speakers |
+| AC-4 | The app decodes it. We did not find a receiver that decodes AC-4 through this path. |
+| PCM, FLAC or Opus | The app plays it |
+| A karaoke stream, with a selection of vocals in Hearth | The app decodes it, because a receiver plays all the vocals in the stream |
 
-While a stream plays, the bottom of the screen shows its format and how it goes to the receiver. An example is "Dolby Digital 5.1 · Passing through".
+The app renders what it decodes to the PCM that the HDMI output accepts: 7.1, 5.1 or stereo. It examines the output when no stream plays, and tells each server when the server connects. PCM with more than two channels goes to the HDMI output with 16 bits.
 
-The receiver decodes the stream. Thus, for a karaoke stream, it plays all the vocals in the stream. The selection on the Karaoke page of Hearth has no effect on this TV.
+If you select vocals while the receiver gets the bitstream, the app starts to decode that stream. There is a short gap while Android opens the other output. If you then remove the selection, the next stream goes to the receiver again.
+
+While a stream plays, the bottom of the screen shows its format and how it goes to the output. An example is "Dolby Digital 5.1 · Passing through". If the app decodes, the text has "Decoded here".
 
 ## The lyric screen
 
@@ -91,7 +98,7 @@ For an item with no lyrics, the header shows the name from Hearth, with the posi
 The four directions move the focus, and the centre button operates a control. **Back** closes the sheet, and it also closes after eight seconds.
 
 - **Lyric delay:** shows the words later or earlier, in steps of 50 ms, with a maximum of one second. If the sheet is closed, the left and right buttons change it.
-- **Vocals:** Both, V1, V2 or None. The app sends this selection to Hearth. It changes the Karaoke page of Hearth and what the decoding members of the group play. This TV plays the stream as coded, and the sheet tells you so.
+- **Vocals:** Both, V1, V2 or None, while a stream plays. The app sends this selection to Hearth, and Hearth makes the decision. If Hearth accepts it, each sink of the group that decodes obeys it. This app then decodes the stream.
 - **Text size:** S, M or L.
 
 The app keeps the delay and the text size.
@@ -100,8 +107,8 @@ The app keeps the delay and the text size.
 
 | Screen | When it shows | What it tells you |
 |---|---|---|
-| **Starting** | The sink did not start yet, the box has no network address, or the HDMI output does not accept the formats | The name, what the app waits for, and what to examine |
-| **Idle** | Nothing plays | The name, the address, the paired server, a pairing code if a server asks for one, and the formats that the output accepts |
+| **Starting** | The sink did not start yet, or the box has no network address | The name, what the app waits for, and what to examine |
+| **Idle** | Nothing plays | The name, the address and the paired server. A pairing code, while you permit pairing. The formats that the output accepts, or that the app decodes all formats |
 | **Attention** | The sink did not start, or the receiver refused a stream. Also if the HDMI link stopped and did not come back in 20 seconds. | What occurred and what to do, in one sentence. Above lyrics, it is a banner at the bottom. |
 
 ![An attention banner at the foot of the lyric screen, with the line being sung dimmed above it](screenshots/android-status-attention.png)
@@ -119,12 +126,11 @@ On 2026-10-12, an NVIDIA Shield TV (2019) with an Onkyo TX-RZ740 played two prog
 | AC-3 5.1, 448 kbit/s, 121 s | Dolby Audio - DD, 48 kHz, 5.1 ch | 3,790 of 3,792 | 0 |
 | E-AC-3 5.1, 256 kbit/s, 121 s | Dolby Audio - DD+, 48 kHz, 5.1 ch | 3,792 of 3,792 | 0 |
 
-There is no recorded test with the desktop window as the source, an Atmos stream or a different receiver. There is also none with a telephone that reads the QR code. The [README of the app](https://github.com/iainchesworthlabs/iclforge/blob/main/apps/hearth/android/README.md#a-run-on-a-shield-and-a-receiver-phase-1e) has all the data of the tests, and the effect of an HDMI link that stops.
+There is no test on a TV box of the decode on the device, or of PCM, FLAC and Opus. There is no recorded test with the desktop window as the source, an Atmos stream or a different receiver. There is also none with a telephone that reads the QR code. The [README of the app](https://github.com/iainchesworthlabs/iclforge/blob/main/apps/hearth/android/README.md#a-run-on-a-shield-and-a-receiver-phase-1e) has all the data of the tests, and the effect of an HDMI link that stops.
 
 ## What it does not do
 
-- **Decode on the device.** The app needs a receiver, and the karaoke selection does not change what the TV plays.
-- **Play PCM, FLAC or Opus.** The app accepts such a stream, but there is no sound.
-- **Play AC-4.** We did not find a receiver that decodes AC-4 through this path, and thus the sink does not list it.
+- **Send AC-4 to a receiver.** The app decodes it.
+- **Render to more speakers than 7.1.** The HDMI output of Android accepts no wider PCM here. Thus the app puts height objects on the 7.1 speakers. A receiver that gets the bitstream does its own rendering.
 - **Use a microphone.** The microphone and the pitch score are in the [desktop player](../karaoke/index.md#sing-into-a-microphone).
-- **Come as a package.** You build it from the source and install it with `adb`.
+- **Come from an app store.** You install it with `adb`.

@@ -102,14 +102,17 @@ const std::string kAudio(200'000, 'a');
 Bytes song(bool live) {
     const Bytes header = element(0x1A45DFA3, string(0x4282, "matroska"));
     const Bytes info = element(0x1549A966, number(0x2AD7B1, 500'000, 4));  // half a millisecond
-    const Bytes tracks = element(
-        0x1654AE6B,
-        join({track(1, 2, "A_AC3"),
-              track(2, 17, "S_TEXT/ASS", join({string(0x63A2, "[Script Info]"), string(0x22B59C, "eng")})),
-              // Compressed blocks are not text.
-              track(3, 17, "S_TEXT/UTF8", element(0x6D80, element(0x6240, element(0x5034, {})))),
-              track(4, 17, "S_TEXT/UTF8", join({string(0x22B59D, "de-CH"), string(0x22B59C, "ger")})),
-              track(5, 17, "S_VOBSUB")}));
+    const Bytes tracks =
+        element(0x1654AE6B,
+                join({track(1, 2, "A_AC3"),
+                      track(2, 17, "S_TEXT/ASS",
+                            join({string(0x63A2, "[Script Info]"), string(0x22B59C, "eng")})),
+                      // Blocks compressed with bzip2 (ContentCompAlgo 1) are not text.
+                      track(3, 17, "S_TEXT/UTF8",
+                            element(0x6D80, element(0x6240, element(0x5034, number(0x4254, 1))))),
+                      track(4, 17, "S_TEXT/UTF8",
+                            join({string(0x22B59D, "de-CH"), string(0x22B59C, "ger")})),
+                      track(5, 17, "S_VOBSUB")}));
     const Bytes first = element(
         0x1F43B675,
         join({number(0xE7, 2000), block(0xA3, 1, 0, kAudio),
@@ -186,4 +189,73 @@ TEST_CASE("matroska text: a file without text is left at its first cluster, and 
     const auto few = matroska::read_text_tracks(reader(whole), whole.size(), limits);
     REQUIRE(few.size() == 2);
     CHECK(few[0].cues.size() + few[1].cues.size() == 1);
+}
+
+TEST_CASE("matroska text: compressed cues are unpacked", "[matroska][text][compressed]") {
+    // From zlib by way of Python: "The rain in Spain, the rain in Spain" and "[Script Info]".
+    const auto bytes = [](std::initializer_list<int> values) {
+        std::string out;
+        for (const int value : values) {
+            out.push_back(static_cast<char>(value));
+        }
+        return out;
+    };
+    const std::string cue =
+        bytes({0x78, 0xDA, 0x0B, 0xC9, 0x48, 0x55, 0x28, 0x4A, 0xCC, 0xCC, 0x53, 0x00, 0xA2, 0xE0,
+               0x02, 0x20, 0x43, 0x47, 0xA1, 0x04, 0x5D, 0x08, 0x00, 0xE3, 0x2F, 0x0C, 0x67});
+    const std::string script =
+        bytes({0x78, 0xDA, 0x8B, 0x0E, 0x4E, 0x2E, 0xCA, 0x2C, 0x28, 0x51, 0xF0,
+               0xCC, 0x4B, 0xCB, 0x8F, 0x05, 0x00, 0x21, 0xF4, 0x04, 0xDA});
+    const auto encodings = [](const Bytes& encoding) {
+        return element(0x6D80, element(0x6240, encoding));
+    };
+    const auto compression = [](const Bytes& body) { return element(0x5034, body); };
+    const Bytes tracks = element(
+        0x1654AE6B,
+        // ContentCompAlgo left out is zlib. ContentEncodingScope 3 is the blocks and the header.
+        join({track(1, 17, "S_TEXT/ASS",
+                    join({string(0x63A2, script),
+                          encodings(join({compression({}), number(0x5032, 3)}))})),
+              track(2, 17, "S_TEXT/ASS",
+                    join({string(0x63A2, "[Script Info]"),
+                          encodings(compression(
+                              join({number(0x4254, 3), string(0x4255, "Dialogue: ")})))})),
+              // ContentEncryption, and two compressions one over the other.
+              track(3, 17, "S_TEXT/UTF8", encodings(element(0x5035, {}))),
+              track(4, 17, "S_TEXT/UTF8",
+                    element(0x6D80, join({element(0x6240, compression({})),
+                                          element(0x6240, compression({}))}))),
+              // The CodecPrivate alone.
+              track(5, 17, "S_TEXT/ASS",
+                    join({string(0x63A2, script),
+                          encodings(join({number(0x5032, 2), compression({})}))}))}));
+    const Bytes cluster = element(
+        0x1F43B675, join({number(0xE7, 0), block(0xA3, 1, 0, cue), block(0xA3, 1, 10, "not zlib"),
+                          block(0xA3, 2, 20, "one"), block(0xA3, 3, 30, "secret"),
+                          block(0xA3, 4, 40, cue), block(0xA3, 5, 50, "two")}));
+    const Bytes file = join({element(0x1A45DFA3, string(0x4282, "matroska")),
+                             element(0x18538067, join({tracks, cluster}))});
+
+    const std::vector<TextTrack> read = matroska::read_text_tracks(reader(file), file.size());
+    REQUIRE(read.size() == 3);
+    CHECK(read[0].id == 1);
+    CHECK(text(read[0].header) == "[Script Info]");
+    // The damaged block is left out.
+    REQUIRE(read[0].cues.size() == 1);
+    CHECK(text(read[0].cues[0].data) == "The rain in Spain, the rain in Spain");
+    CHECK(read[1].id == 2);
+    CHECK(text(read[1].header) == "[Script Info]");
+    REQUIRE(read[1].cues.size() == 1);
+    CHECK(text(read[1].cues[0].data) == "Dialogue: one");
+    CHECK(read[2].id == 5);
+    CHECK(text(read[2].header) == "[Script Info]");
+    REQUIRE(read[2].cues.size() == 1);
+    CHECK(text(read[2].cues[0].data) == "two");
+
+    // max_cue_bytes holds for the text that comes out.
+    iclforge::containers::TextReadLimits limits;
+    limits.max_cue_bytes = 36;
+    CHECK(matroska::read_text_tracks(reader(file), file.size(), limits)[0].cues.size() == 1);
+    limits.max_cue_bytes = 35;
+    CHECK(matroska::read_text_tracks(reader(file), file.size(), limits)[0].cues.empty());
 }

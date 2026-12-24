@@ -15,6 +15,7 @@ namespace iclforge::containers::mp4 {
 
 namespace {
 
+using manifest_detail::average_bandwidth_bps;
 using manifest_detail::peak_bandwidth_bps;
 using manifest_detail::segment_infos;
 using manifest_detail::segment_seconds;
@@ -96,9 +97,11 @@ std::string build_hls_master_playlist(std::span<const HlsRendition> renditions,
         }
     }
     std::uint64_t bandwidth = 0;
+    std::uint64_t average = 0;
     for (const auto& rendition : renditions) {
-        bandwidth = std::max(
-            bandwidth, peak_bandwidth_bps(rendition.segments, timescale_of(rendition.track)));
+        const std::uint32_t timescale = timescale_of(rendition.track);
+        bandwidth = std::max(bandwidth, peak_bandwidth_bps(rendition.segments, timescale));
+        average = std::max(average, average_bandwidth_bps(rendition.segments, timescale));
     }
 
     std::string out;
@@ -129,8 +132,9 @@ std::string build_hls_master_playlist(std::span<const HlsRendition> renditions,
     // point at, so the #EXT-X-STREAM-INF URI below is the SAME media
     // playlist the default #EXT-X-MEDIA line names - real audio-only HLS
     // assets (podcasts, music) use exactly this self-referencing pattern.
-    out += fmt::format("#EXT-X-STREAM-INF:BANDWIDTH={},CODECS=\"{}\",AUDIO=\"audio\"\n", bandwidth,
-                       hls_codec_string(renditions[default_index].track));
+    out += fmt::format(
+        "#EXT-X-STREAM-INF:BANDWIDTH={},AVERAGE-BANDWIDTH={},CODECS=\"{}\",AUDIO=\"audio\"\n",
+        bandwidth, average, hls_codec_string(renditions[default_index].track));
     out += fmt::format("{}\n", renditions[default_index].media_playlist_uri);
     return out;
 }

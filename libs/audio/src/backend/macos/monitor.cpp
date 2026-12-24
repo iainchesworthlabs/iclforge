@@ -48,6 +48,7 @@
 
 #include "iclforge/audio/playback_counter.hpp"
 #include "iclforge/audio/ring_buffer.hpp"
+#include "iclforge/audio/speakers.hpp"
 #include "coreaudio_names.hpp"
 #include "coreaudio_support.hpp"
 
@@ -110,6 +111,10 @@ struct MonitorSink::Impl {
     // on why this lives here rather than as a lambda capture.
     std::vector<float> scratch;
     std::vector<float> channel_scratch;
+    // For each device channel, the stream channel that goes there (device_order()), and room for
+    // one frame while the IOProc reorders a block.
+    std::vector<std::size_t> order;
+    std::vector<float> frame;
     // Frames handed to the device since the last start() or flush(); only the
     // IOProc touches it.
     std::uint64_t handed_over = 0;
@@ -277,14 +282,14 @@ void MonitorSink::stop() {
 }
 
 std::expected<void, MonitorError> MonitorSink::start(const std::string& device_id,
-                                                      std::uint32_t sample_rate,
-                                                      std::uint16_t channels,
-                                                      std::uint32_t /*channel_mask*/, bool /*low_latency*/) {
-    // channel_mask is a WASAPI speaker mask with no HAL counterpart - a HAL
-    // stream carries a channel COUNT and the driver's own documented
-    // channel order, the same reason platform/alsa/monitor.cpp also accepts
-    // and ignores it. Kept in the signature rather than removed because the
-    // header is shared with the Windows backend, which does use it.
+                                                     std::uint32_t sample_rate,
+                                                     std::uint16_t channels,
+                                                     std::uint32_t channel_mask,
+                                                     bool /*low_latency*/) {
+    // A HAL stream carries a channel count only, and its channels are in the
+    // device's own order. The layout the device prefers says which speaker
+    // each one is, and the IOProc puts the caller's channels in that order. A
+    // device that does not say gets them as they are.
     if (running()) {
         return std::unexpected(MonitorError::kAlreadyRunning);
     }
@@ -353,6 +358,9 @@ std::expected<void, MonitorError> MonitorSink::start(const std::string& device_i
     // resizes this one per call, and the first such call would otherwise
     // allocate on Apple's realtime I/O thread.
     impl_->channel_scratch.reserve(4096);
+    impl_->order = device_order(channel_mask != 0 ? channel_mask : default_speakers(channels),
+                                coreaudio::output_channel_speakers(device));
+    impl_->frame.assign(channels, 0.0F);
     impl_->submitted.store(0, std::memory_order_relaxed);
     impl_->rendered.store(0, std::memory_order_relaxed);
     impl_->underruns.store(0, std::memory_order_relaxed);
@@ -438,6 +446,7 @@ std::expected<void, MonitorError> MonitorSink::start(const std::string& device_i
                       impl->scratch.end(), 0.0f);
             impl->underruns.fetch_add(1, std::memory_order_relaxed);
         }
+        reorder(impl->scratch, impl->order, impl->frame);
 
         if (impl->interleaved) {
             coreaudio::float_to_samples(impl->scratch, impl->format,

@@ -134,7 +134,7 @@ std::expected<std::unique_ptr<TruehdPcmSource>, std::string> TruehdPcmSource::op
         }
         trim = track.trim;
         source->info_.trim_note = std::move(track.trim_note);
-        source->bytes_ = std::make_shared<iclforge::apps::ExtentSource>(std::move(file), std::move(track.extents));
+        source->bytes_ = iclforge::apps::track_source(std::move(file), std::move(track));
     }
     source->info_.container = kind;
     if (const std::string problem = source->scan(); !problem.empty()) {

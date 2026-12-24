@@ -151,6 +151,9 @@ class PassthroughOutput : public BurstStreamOutput {
     void write(const sendspin::BurstChunk& chunk, std::int64_t local_time) override;
     void set_karaoke(sendspin::player::Karaoke, sendspin::player::KaraokeVocals,
                      const std::array<double, 3>&) override {}
+    // Coded bits have no volume to change, but a muted stream is null bursts in its bursts' places:
+    // the link keeps its time and its lock, and the receiver plays nothing.
+    void set_volume(std::int32_t volume, bool muted) override;
     [[nodiscard]] OutputCounts counts() const override;
     [[nodiscard]] const std::filesystem::path& file() const override { return no_file_; }
     [[nodiscard]] const std::optional<sendspin::player::DecoderReport>& decoder() const override {
@@ -204,6 +207,7 @@ class PassthroughOutput : public BurstStreamOutput {
     std::optional<LinkFormat> format_;
     bool streaming_ = false;
     bool paused_ = false;
+    bool muted_ = false;
     std::int64_t ended_at_us_ = 0;
     std::vector<std::byte> null_burst_;
     std::deque<Pending> pending_;

@@ -3,7 +3,7 @@
 The library `iclforge::truehd` has a reader, a lossless decoder and an encoder for two types of elementary stream:
 
 - Dolby TrueHD (`0xF8726FBA`), for Blu-ray and HD DVD
-- MLP (`0xF8726FBB`), for DVD-Audio (reader and decoder only).
+- MLP (`0xF8726FBB`), for DVD-Audio. The encoder writes one substream of 1 to 6 channels.
 
 The main header is `iclforge/truehd/decoder/decoder.hpp`. The bitstream layer is in `iclforge/truehd/core/` and `iclforge/truehd/io/`. The code is from the *Dolby TrueHD (MLP) Reference Specification*, v3.9, of the project owner ("TH spec" in the code). The library links `iclforge::base` only. It decodes and writes the Atmos substream, but this is provisional, because no other software reads our streams. `forge` handles the object audio metadata, with `iclforge::objects`.
 
@@ -188,7 +188,7 @@ The sample rates are 48, 96 and 192 kHz, all with a 7.1 bed. At 192 kHz, this is
 ```
 forge probe stream.thd [json=1]
 forge decode stream.thd out.wav [truehd-presentation=best|2ch|6ch|8ch|all] [truehd-check=strict|lenient]
-forge truehd-encode in.wav out.thd|out.mkv|out.mp4|out.ts [truehd-downmix=...] [truehd-restart=N] [verify] ...
+forge truehd-encode in.wav out.thd|out.mlp|out.mkv|out.mp4|out.ts [truehd-downmix=...] [truehd-restart=N] [verify] ...
 forge levels|loudness|mkv|mp4|ts|spdif|unspdif|demux|remux  stream.thd ...
 ```
 
@@ -203,7 +203,7 @@ The last line shows commands that read a TrueHD or MLP stream in the same way as
 | Check | What it includes | Compared with |
 |---|---|---|
 | The strict decode of FFmpeg (`-err_detect crccheck+bitstream+buffer+explode`), for streams from its `truehd` and `mlp` encoders | 25 fixtures in `testdata/truehd/`: 1 to 6 channels, 44.1 to 192 kHz, 16, 20 and 24 bits, TrueHD and MLP. We used 19 more during the development of the decoder. | FFmpeg, sample for sample |
-| The strict decode of FFmpeg, for streams from the **encoder** of this library (`tools/checks/verify_truehd_encode_interop.py`, the encode legs of the codec matrix, and the gold-reference gate) | 43 cases: 1 to 8 channels, 44.1 to 192 kHz, 16, 20 and 24 bits. Music, speech, 5.1 programmes, and difficult synthetic signals such as full-scale squares, impulses, silence and noise. Also the downmix presentations, restart intervals of 1, 8 and 128 units, and lengths that are not full units. | FFmpeg, sample for sample: 43 of 43 |
+| The strict decode of FFmpeg, for streams from the **encoder** of this library (`tools/checks/verify_truehd_encode_interop.py`, the encode legs of the codec matrix, and the gold-reference gate) | 54 cases: 1 to 8 channels, 44.1 to 192 kHz, 16, 20 and 24 bits. Music, speech, 5.1 programmes, and difficult synthetic signals such as full-scale squares, impulses, silence and noise. Also the downmix presentations, restart intervals of 1, 8 and 128 units, and lengths that are not full units. 11 of the cases are MLP. | FFmpeg, sample for sample: 54 of 54 |
 | `tools/ci/fuzz_truehd_encoder_space.py` (random configurations with difficult PCM), and the libFuzzer harness `fuzz_truehd_encode` | All the configurations of the encoder | FFmpeg, sample for sample |
 | `tools/references/truehd_syntax.py`, an independent transcription | The same 25 fixtures, and the hand-built streams | Only the agreement of the two transcriptions |
 | Hand-built streams (`tools/references/truehd_writer.py`, and `tools/checks/verify_truehd_interop.py --handbuilt`) | 33 streams with the functions below | FFmpeg: the full signal of 19 streams, and the bed of four more. The manifest tells you what FFmpeg does with the other 10. |
@@ -238,7 +238,8 @@ For the DEE streams, ALTER means that an option of DEE changes the audio. There 
 
 **In the encoder:**
 
-- It does not write MLP, an IIR filter, a negative output shift, heavy DRC or a block data CRC. It writes LSB bypass and noise only with `kBedMatrices`. It refuses `ExperimentalTools::iir` and `lsb_bypass`, with a reason.
+- It writes MLP (`EncoderConfig::kind`) with one substream only. It refuses a downmix, a stereo mode and a channel meaning for MLP. MLP has no end-of-stream marker, thus a decode can have zero samples at its end, to fill the last access unit. Entry 103 has the layouts, and the fields that come from the streams of FFmpeg.
+- It does not write an IIR filter, a negative output shift, heavy DRC or a block data CRC. It writes LSB bypass and noise only with `kBedMatrices`. It refuses `ExperimentalTools::iir` and `lsb_bypass`, with a reason.
 - It has no model of the 30,000-byte FIFO of §18.1. If you ask for a restart interval of 1 unit, it uses that for the full stream, which §7.5 does not permit.
 - Its streams are larger than those of FFmpeg in these conditions: 192 kHz (order 4 against the order 7 of FFmpeg), full-scale square waves, a restart interval of 1, and downmix presentations.
 

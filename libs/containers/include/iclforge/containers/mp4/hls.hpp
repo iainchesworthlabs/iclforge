@@ -121,7 +121,9 @@ struct HlsRendition {
 // BANDWIDTH (a REQUIRED EXT-X-STREAM-INF attribute) is the largest of the
 // renditions' peak segment bit rates (RFC 8216 §4.3.4.2, §4.1): a client plays
 // exactly one of them, so the variant needs the bandwidth of whichever it might
-// pick. Over a live window it is the peak of the segments in the window. CODECS
+// pick. Over a live window it is the peak of the segments in the window.
+// AVERAGE-BANDWIDTH is the largest of their average segment bit rates in the same
+// way; it is optional in the RFC, and Apple's authoring specification asks for it. CODECS
 // comes from the default rendition's track.
 [[nodiscard]] ICLFORGE_CONTAINERS_EXPORT std::string build_hls_master_playlist(
     std::span<const HlsRendition> renditions, const HlsOptions& options = {});

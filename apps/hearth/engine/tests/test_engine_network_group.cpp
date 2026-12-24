@@ -1338,8 +1338,11 @@ TEST_CASE(
     const std::optional<iclforge::render::OutputLayout> layout =
         iclforge::render::OutputLayout::parse(testsink::SinkOptions{}.layout);
     REQUIRE(layout.has_value());
+    const std::string file = only_file(scratch / "burst" / "out", "bursts-", ".wav").string();
+    // The sink counts the last burst before it finishes the file at the stream's end.
+    REQUIRE(read_wav_holding(file, expected).has_value());
     iclforge::ac3::io::WavStreamReader wav;
-    REQUIRE(wav.open(only_file(scratch / "burst" / "out", "bursts-", ".wav").string()).has_value());
+    REQUIRE(wav.open(file).has_value());
     REQUIRE(static_cast<std::size_t>(wav.channels()) == layout->slots());
     std::vector<std::vector<float>> heard(layout->slots(),
                                           std::vector<float>(iclforge::ac3::kSamplesPerBlock));

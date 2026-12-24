@@ -3,24 +3,34 @@
 #include <cstdint>
 #include <expected>
 #include <filesystem>
-#include <functional>
 #include <memory>
 #include <string>
-#include <string_view>
 
-#include "frame_device.hpp"
+#include "iclforge/sendspin/iclforge_player.hpp"
+#include "iclforge/sink/frame_device.hpp"
+#include "iclforge/sink/lyric_frame.hpp"
+#include "iclforge/sink/playing_outputs.hpp"
+#include "iclforge/sink/scheduled_sink.hpp"
 #include "iclforge/sink/sink.hpp"
-#include "scheduled_sink.hpp"
 
-// hearth-player (docs/hearth/player.md): a Sendspin player for a computer. libs/sink's sink waits
-// for servers and pairs with them as the test sink does; what is here is where the streams go: the
-// coded ones (AC-3 and E-AC-3, objects included) decoded by libs/sink's DecodingBurstOutput and
-// rendered to the computer's speakers, PCM, FLAC and Opus decoded as player@v1 says, and both played, each frame at
-// the time the server gave it, by a ScheduledPcmSink over an output device.
+// hearth-player (docs/hearth/player.md): a Sendspin player for a computer, on Windows, Linux and
+// macOS. libs/sink's sink waits for servers and pairs with them as the test sink does, and its
+// playing outputs (iclforge/sink/playing_outputs.hpp) decode what it is sent, render it to the
+// speakers' layout and play it. What is here is the program's: its options, its name and where it
+// keeps its identity.
 
 namespace iclforge::hearth::player {
 
-class PlayerOutputs;
+using sink::CodeMethod;
+using sink::DeviceEntry;
+using sink::DeviceFactory;
+using sink::FrameDevice;
+using sink::list_devices;
+using sink::NullDevice;
+using sink::PlayStats;
+using sink::ScheduledPcmSink;
+using PlayerLog = sink::Log;
+using PlayerStatus = sink::PlayingStatus;
 
 // "hearth-pc-<host>": the name a computer advertises unless it is given one.
 [[nodiscard]] std::string default_player_name();
@@ -28,52 +38,36 @@ class PlayerOutputs;
 // directory, never the repository.
 [[nodiscard]] std::filesystem::path default_state_directory();
 
-using PlayerLog = sink::Log;
-using sink::CodeMethod;
-
-// Makes the device one stream plays to.
-using DeviceFactory = std::function<std::unique_ptr<FrameDevice>()>;
-
 struct PlayerOptions : sink::Options {
     PlayerOptions() {
         name = default_player_name();
         product_name = "hearth-player";
-        // Every coded format the decoder reads here except AC-4, which this build's renderer
-        // folds but the owner's demo does not need yet.
-        data_types = {sendspin::player::DataType::kAc3, sendspin::player::DataType::kEac3};
+        // Every coded format the decoder reads: AC-3, E-AC-3, AC-4 and TrueHD, the default.
+        // Every karaoke setting the decoder has.
+        karaoke = true;
+        karaoke_eac3 = true;
+        lyrics_max_bytes = sendspin::player::kMaxLyricsBytes;
+        // What is playing, for the lyrics' heading.
+        other_roles = {"metadata@v1"};
         layout = "2.0";
-        output_count = 2;
         required_lead_time_ms = 500;
         min_buffer_ms = 200;
     }
 
     // The output device: an endpoint id from --list-devices, "null" for one that plays to
-    // nowhere in real time, or empty for the default endpoint.
+    // nowhere in real time, or empty for the default endpoint. `layout` is the speakers it plays
+    // to, in the layout grammar, or "auto" for the ones the device says it has; start() works out
+    // `output_count` and `pcm_channels` from it.
     std::string device;
-    // The computer's speakers: "2.0", "5.1" or "7.1". What is not stereo is rendered to `layout` in
-    // the order a sound device takes its channels in, and PCM and FLAC are listed at that width too.
-    // False, with nothing changed, for any other text.
-    [[nodiscard]] bool set_speakers(std::string_view speakers);
     // Gain in dB on everything played (negative to be quiet); 0 plays it as decoded.
     double gain_db = 0.0;
-};
-
-// What the status line says.
-struct PlayerStatus {
-    std::string state = "idle";
-    std::string codec;
-    std::int32_t channels = 0;
-    std::int32_t objects = 0;
-    bool objects_placed = false;
-    PlayStats play;
-    std::uint64_t invalid = 0;
-    std::uint64_t bursts = 0;
 };
 
 class Player {
    public:
     // Starts the player; `device` makes one device for each stream played, so a test can give it a
-    // fake. The default is the WASAPI endpoint (or the null device) PlayerOptions::device names.
+    // fake. The default is the endpoint (or the null device) PlayerOptions::device names. An error
+    // for a layout that is not one.
     [[nodiscard]] static std::expected<std::unique_ptr<Player>, std::string> start(PlayerOptions options,
                                                                                    PlayerLog& log,
                                                                                    DeviceFactory device = {});
@@ -90,14 +84,18 @@ class Player {
     void cancel_pairing();
     [[nodiscard]] sink::Sink::Totals totals() const;
     [[nodiscard]] PlayerStatus status() const;
+    // The layout everything is rendered to: what PlayerOptions::layout came to.
+    [[nodiscard]] std::string layout() const;
+    // The words of what is playing now, for the console.
+    [[nodiscard]] sink::LyricFrame lyric_frame() const;
     // One line for the console.
     [[nodiscard]] std::string status_line() const;
 
    private:
-    explicit Player(std::unique_ptr<PlayerOutputs> outputs);
+    explicit Player(std::unique_ptr<sink::PlayingOutputs> outputs);
 
     // Declared first, so that it outlives the sink.
-    std::unique_ptr<PlayerOutputs> outputs_;
+    std::unique_ptr<sink::PlayingOutputs> outputs_;
     std::unique_ptr<sink::Sink> core_;
 };
 

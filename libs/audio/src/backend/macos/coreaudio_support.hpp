@@ -266,20 +266,19 @@ template <typename T>
     }
 }
 
-// Which speakers a device's channels are, for RenderDeviceInfo::speakers, from
-// the layout it prefers for its output scope. Three forms reach this: a
-// bitmap, which is WAVE's own mask already (kAudioChannelBit_Left == 1 ==
-// SPEAKER_FRONT_LEFT, and so on up); a list of channel descriptions, whose
-// labels map one at a time; and a layout tag, which names an arrangement
-// without listing it and needs AudioToolbox to expand - not linked here, so a
-// tagged layout reports nothing rather than a guess. 0 means "cannot say".
-[[nodiscard]] inline std::uint32_t output_speakers(AudioObjectID device) {
+// Which speaker each of a device's output channels is, in the device's own channel order, from the
+// layout it prefers for its output scope. Three forms reach this: a bitmap, which is WAVE's own
+// mask already (kAudioChannelBit_Left == 1 == SPEAKER_FRONT_LEFT, and so on up), with the channels
+// in the order of its bits; a list of channel descriptions, whose labels map one at a time; and a
+// layout tag, which names an arrangement without listing it and needs AudioToolbox to expand - not
+// linked here, so a tagged layout reports nothing rather than a guess. Empty means "cannot say".
+[[nodiscard]] inline std::vector<std::uint32_t> output_channel_speakers(AudioObjectID device) {
     const auto addr =
         address(kAudioDevicePropertyPreferredChannelLayout, kAudioDevicePropertyScopeOutput);
     UInt32 size = 0;
     if (AudioObjectGetPropertyDataSize(device, &addr, 0, nullptr, &size) != noErr ||
         size < sizeof(AudioChannelLayout)) {
-        return 0;
+        return {};
     }
     // AudioChannelLayout's trailing mChannelDescriptions array needs the
     // struct's own alignment, so the buffer is backed by std::max_align_t for
@@ -288,25 +287,43 @@ template <typename T>
                                           sizeof(std::max_align_t));
     auto* layout = reinterpret_cast<AudioChannelLayout*>(storage.data());
     if (AudioObjectGetPropertyData(device, &addr, 0, nullptr, &size, layout) != noErr) {
-        return 0;
+        return {};
     }
+    std::vector<std::uint32_t> speakers;
     if (layout->mChannelLayoutTag == kAudioChannelLayoutTag_UseChannelBitmap) {
-        return layout->mChannelBitmap & audio::kSpeakerAllPositions;
+        const std::uint32_t mask = layout->mChannelBitmap & audio::kSpeakerAllPositions;
+        for (std::uint32_t speaker = 1; speaker <= audio::kSpeakerAllPositions; speaker <<= 1) {
+            if ((mask & speaker) != 0) {
+                speakers.push_back(speaker);
+            }
+        }
+        return speakers;
     }
     if (layout->mChannelLayoutTag != kAudioChannelLayoutTag_UseChannelDescriptions) {
-        return 0;
+        return {};
     }
-    std::uint32_t speakers = 0;
+    speakers.reserve(layout->mNumberChannelDescriptions);
     for (UInt32 i = 0; i < layout->mNumberChannelDescriptions; ++i) {
         const std::uint32_t speaker = speaker_of_label(layout->mChannelDescriptions[i].mChannelLabel);
         if (speaker == 0) {
             // A channel this vocabulary cannot place - a discrete or
             // ambisonic label - makes the whole map unusable for routing.
-            return 0;
+            return {};
         }
+        speakers.push_back(speaker);
+    }
+    return speakers;
+}
+
+// The same speakers as one mask, for RenderDeviceInfo::speakers. 0 means "cannot say", which covers
+// a layout that gives two channels one speaker.
+[[nodiscard]] inline std::uint32_t output_speakers(AudioObjectID device) {
+    const std::vector<std::uint32_t> channels = output_channel_speakers(device);
+    std::uint32_t speakers = 0;
+    for (const std::uint32_t speaker : channels) {
         speakers |= speaker;
     }
-    return audio::speaker_count(speakers) == layout->mNumberChannelDescriptions ? speakers : 0;
+    return audio::speaker_count(speakers) == channels.size() ? speakers : 0;
 }
 
 [[nodiscard]] inline std::vector<AudioObjectID> device_list() {

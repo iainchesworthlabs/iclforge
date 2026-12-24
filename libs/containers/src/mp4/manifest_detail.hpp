@@ -89,4 +89,19 @@ namespace iclforge::containers::mp4::manifest_detail {
     return static_cast<std::uint64_t>(std::ceil(peak));
 }
 
+// The average segment bit rate, in bits/second, which is what HLS's AVERAGE-BANDWIDTH holds: RFC
+// 8216 section 4.1 has it as the sizes of all the segments over the duration of the playlist.
+[[nodiscard]] inline std::uint64_t average_bandwidth_bps(std::span<const SegmentInfo> segments,
+                                                         std::uint32_t timescale) {
+    std::uint64_t bytes = 0;
+    double seconds = 0.0;
+    for (const SegmentInfo& segment : segments) {
+        bytes += segment.byte_size;
+        seconds += segment_seconds(segment, timescale);
+    }
+    return seconds > 0.0
+               ? static_cast<std::uint64_t>(std::ceil(static_cast<double>(bytes) * 8.0 / seconds))
+               : 0;
+}
+
 }  // namespace iclforge::containers::mp4::manifest_detail

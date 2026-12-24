@@ -15,7 +15,7 @@ import kotlin.math.max
 
 /**
  * The screens a sink has when there are no words to show: S0 starting
- * ("waiting for the network" or "for the receiver", and what to check), S1 idle (the name large, the
+ * ("waiting for the network", and what to check), S1 idle (the name large, the
  * address and network, who it is paired with or waiting for, the code a server asked to pair by, and the
  * formats the route takes) and S10 attention (one sentence of what happened and what the person can
  * do). Over the lyric view S10 is drawn on a transparent ground, so the last lyric shows dimmed behind it.
@@ -50,7 +50,7 @@ class StatusView(context: Context) : View(context) {
     private val fonts = Fonts(context.assets)
 
     var content: Content = Content(
-        StatusScreens.Choice(StatusScreens.Kind.STARTING, StatusScreens.Waiting.NETWORK),
+        StatusScreens.Choice(StatusScreens.Kind.STARTING),
         name = "", where = null, status = SinkStatus.EMPTY, formats = emptyList(), error = null, note = null,
     )
         set(value) {
@@ -215,23 +215,16 @@ class StatusView(context: Context) : View(context) {
             }
             StatusScreens.Kind.STARTING -> {
                 put(layoutOf(content.name, 72f, u, widthPx, 600, Tokens.TEXT, 1), 16f)
-                val waiting = content.choice.waiting
                 put(
                     layoutOf(
-                        context.getString(
-                            if (waiting == StatusScreens.Waiting.RECEIVER) R.string.starting_receiver
-                            else R.string.starting_network,
-                        ),
+                        context.getString(R.string.starting_network),
                         48f, u, widthPx, 600, Tokens.ACCENT, 2,
                     ),
                     16f,
                 )
                 put(
                     layoutOf(
-                        context.getString(
-                            if (waiting == StatusScreens.Waiting.RECEIVER) R.string.starting_receiver_hint
-                            else R.string.starting_network_hint,
-                        ),
+                        context.getString(R.string.starting_network_hint),
                         Tokens.SMALL_U * 1.25f, u, widthPx, 400, Tokens.MUTED, 4,
                     ),
                 )
@@ -286,6 +279,11 @@ class StatusView(context: Context) : View(context) {
         }
     }
 
+    /** What becomes of a coded stream here: the formats the receiver is sent as they are, or none of them. */
+    private fun routeLine(): String =
+        if (content.formats.isEmpty()) context.getString(R.string.decodes_here)
+        else context.getString(R.string.passes_through, content.formats.joinToString(" · "))
+
     private fun drawIdle(canvas: Canvas, u: Float, left: Float, fullWidthPx: Int, startY: Float) {
         // A server that asked for the QR form of its code is shown the QR, large, at the right; the
         // words keep the rest of the width.
@@ -328,10 +326,8 @@ class StatusView(context: Context) : View(context) {
             playing != null -> {
                 val server = playing.serverName.ifEmpty { context.getString(R.string.a_server) }
                 put(layoutOf(context.getString(R.string.paired_with, server), 40f, u, widthPx, 400, Tokens.TEXT, 2), 12f)
-                if (content.formats.isNotEmpty()) {
-                    put(layoutOf(context.getString(R.string.passes_through, content.formats.joinToString(" · ")),
-                        Tokens.SMALL_U * 1.25f, u, widthPx, 400, Tokens.MUTED, 2), 12f)
-                }
+                put(layoutOf(routeLine(),
+                    Tokens.SMALL_U * 1.25f, u, widthPx, 400, Tokens.MUTED, 2), 12f)
                 if (content.firstRun) {
                     put(layoutOf(context.getString(R.string.group_hint),
                         Tokens.SMALL_U * 1.25f, u, widthPx, 400, Tokens.MUTED, 3), 12f)
@@ -345,10 +341,8 @@ class StatusView(context: Context) : View(context) {
                     ),
                     Tokens.SMALL_U * 1.25f, u, widthPx, 400, Tokens.MUTED, 3,
                 ), 24f)
-                if (content.formats.isNotEmpty()) {
-                    put(layoutOf(context.getString(R.string.passes_through, content.formats.joinToString(" · ")),
-                        Tokens.SMALL_U * 1.25f, u, widthPx, 400, Tokens.MUTED, 2), 12f)
-                }
+                put(layoutOf(routeLine(),
+                    Tokens.SMALL_U * 1.25f, u, widthPx, 400, Tokens.MUTED, 2), 12f)
             }
         }
     }

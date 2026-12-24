@@ -109,13 +109,14 @@ We compared it with the `-ac 2` output of FFmpeg.
 | Other bytes before the first major sync | Ignored (a maximum of 64 KiB), with a warning | Two streams with such bytes |
 | Heavy DRC in the restart header | Not read | The specification does not put it there |
 | Encoder: 1 to 8 channels, 44.1 to 192 kHz, 16, 20 and 24 bits, FIR prediction, matrices, extra data, self-check | Written (`forge truehd-encode`, `iclforge_truehd_encoder_*`) | FFmpeg, sample for sample (43 cases and a fuzz test) |
+| Encoder: MLP, 1 to 6 channels in one substream, 44.1 to 192 kHz, 16, 20 and 24 bits | Written (`forge truehd-encode` with a `.mlp` output, C++ library). The C API does not write it. | FFmpeg, sample for sample (11 cases) |
 | Encoder: the presentations with 2 and 6 channels as downmixes (`DownmixMode::kStandard`) | Written | FFmpeg for the full presentation. There is no reference for the downmix. |
-| Encoder: IIR filter, LSB bypass, negative output shift, heavy DRC, noise, MLP | Refused with a reason | No reference |
+| Encoder: IIR filter, LSB bypass, negative output shift, heavy DRC, noise | Refused with a reason | No reference |
 | Containers: MP4, Matroska, MPEG-TS (Blu-ray), IEC 61937 MAT | Written and read | FFmpeg, bit for bit. There is no reference to read MAT. |
 | `forge`: `decode`, `probe`, `levels`, `loudness`, `mkv`, `mp4`, `ts`, `spdif`, `unspdif`, `demux`, `remux`, `truehd-encode`, `truehd-atmos` | Available | FFmpeg, in three CI checks |
 | `forge`: `metadata`, `normalize`, `qc`, and the channel meaning in `probe` and `truehd-encode` (TH spec §14) | Available, provisional | FFmpeg for the audio. There is no reference for the meaning of the values. |
 | `forge`: `monitor`, `transcode` (to AC-3 or E-AC-3), and project files | Available | The tests of `forge` |
-| `forge`: `play`, `fmp4`, `transcode` to AC-4, and an MLP encode | Refused (exit status 1) with a reason | No reference |
+| `forge`: `play`, `fmp4`, `transcode` to AC-4 | Refused (exit status 1) with a reason | No reference |
 | C API: decode and encode | `iclforge_truehd_*` | The SHA-256 of FFmpeg |
 | Atmos: substream 3 (16 channels), the object metadata and the evolution frame | Provisional. Refer to the text below. | The lossless check of the stream, a Python version, and FFmpeg for the bed. For substream 3 and the metadata, there is **no reference** outside this project (`libs/truehd/ERRATA.md` entries 60 to 64). |
 | A tag in the evolution frame | Available (`iclforge::truehd::signing`, and `sign-objects`, `verify-objects` and `gate-objects` in `forge`), with your own key. It is not the method of Dolby ([Object signing](../concepts/object-signing.md#sibling-truehd-evolution)). | A Python version that writes the same bytes |
@@ -188,7 +189,7 @@ In Python, use `ac3.verify.trace_to_csv` or `trace_to_json_lines`. For Parquet, 
 
 | Component | Function |
 |---|---|
-| `iclforge::containers::matroska` | Writes and reads Matroska with one track. There is no codec ID for AC-4, or for an AC-3 core with E-AC-3 dependents, and the module refuses these. The reader refuses an encrypted track (`kEncryptedTrack`), and a track with compressed frames (`kCompressedTrack`). |
+| `iclforge::containers::matroska` | Writes and reads Matroska with one track. There is no codec ID for AC-4, or for an AC-3 core with E-AC-3 dependents, and the module refuses these. The reader refuses an encrypted track (`kEncryptedTrack`), and decompresses a track that uses zlib or header stripping. |
 | `iclforge::containers::mp4` | Writes and reads MP4. Refer to the list below. |
 | `iclforge::containers::mp4::fragment`, `hls.hpp`, `dash.hpp` | Fragmented MP4 (CMAF) with the manifests for HLS and DASH, with the correct codec strings and the Atmos data. A playlist can have an Atmos and a 5.1 version. AC-4 follows TS 103 190-2 Annex H. `forge fmp4` uses this. |
 | `iclforge::containers::mpegts` | Writes and reads an MPEG-2 transport stream with one programme, in the DVB, the ATSC or the Blu-ray profile. The Blu-ray profile can write an `.m2ts` file, and an AC-3 core with TrueHD. AC-4 is only in DVB. The reader gives the service data of the PMT, and refuses a scrambled stream (`kScrambled`). A multiplex with more services is [out of scope](https://github.com/iainchesworthlabs/iclforge/blob/main/ROADMAP.md#out-of-scope). |

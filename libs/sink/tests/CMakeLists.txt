@@ -9,9 +9,13 @@ iclforge_add_test_binary(iclforge-sink-tests PROJECT sink SOURCES
     test_passthrough_truehd.cpp
     test_decoding_output.cpp
     test_decoding_output_truehd.cpp
+    test_playing_outputs.cpp
+    test_route_output.cpp
+    test_scheduled_sink.cpp
     test_end_to_end.cpp)
 
-target_link_libraries(iclforge-sink-tests PRIVATE iclforge::sink iclforge::sink_passthrough iclforge::sink_decode iclforge::sink_harness
+target_link_libraries(iclforge-sink-tests PRIVATE iclforge::sink iclforge::sink_passthrough iclforge::sink_decode iclforge::sink_play
+    iclforge::sink_harness
     iclforge::sendspin iclforge::containers iclforge::ac3 iclforge::render)
 
 # test_lyric_frame_golden.cpp reads the conformance fixtures (lyric-frames/) and the karaoke examples
