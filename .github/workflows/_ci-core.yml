@@ -306,7 +306,7 @@ jobs:
   # Whether it also belongs in the run after a merge is the owner's call once its time is known.
   #
   # The last step runs tools/dev/qt-sandbox-setup.sh for Hearth's private prefix, so that script's
-  # pinned downloads, their checksums and the repository's httplib patch are exercised every night
+  # pinned downloads and their checksums are exercised every night
   # and cannot rot unseen. It writes outside the workspace and does not touch the build above.
   #
   # The floors in coverage_report.sh's qt_components table are provisional until this job's first
@@ -415,9 +415,8 @@ jobs:
           path: build/config-linux-gcc-coverage-qt/coverage*.html
 
       # Hearth's private prefix, built by the script a developer with no vcpkg uses: it downloads
-      # mbedTLS, cpp-httplib and mdns.h, checks each against its pinned SHA-256, applies the
-      # repository's httplib patch and writes the package files. --no-apt and --no-qt because this
-      # job has both already. A failure here means a pin, a URL or the patch has gone stale.
+      # mbedTLS, cpp-httplib and mdns.h, checks each against its pinned SHA-256, and writes
+      # the package files. --no-apt and --no-qt because this job has both already. A failure here means a pin or a URL has gone stale.
       - name: Qt sandbox script, Hearth prefix
         shell: bash
         run: bash tools/dev/qt-sandbox-setup.sh --no-apt --no-qt "${RUNNER_TEMP}/qt-sandbox"
