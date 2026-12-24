@@ -79,7 +79,7 @@ The list must be empty, or you must understand each alert. Then correct it, or d
 
 The analysis tools run each night on `main`, at about 08:30 UTC ([Self-hosted CI runners](ci-self-hosted-runners.md#nightly-analysis-window)). Thus they did not examine the merges of the same day. Wait for the next night, or start them: `gh workflow run codeql.yml`, `msvc-analysis.yml`, `static-analysis.yml` and `sonarcloud.yml`. If there is an open `nightly-analysis` issue, examine it before you tag. Also look at the [SonarCloud dashboard](https://sonarcloud.io/project/overview?id=iainchesworthlabs_ac3forge), because it has results that the list does not.
 
-**The changelog.** Each change has a fragment in [`changelog.d/`](https://github.com/iainchesworthlabs/iclforge/tree/main/changelog.d). Make a release pull request from the branch `chore/release-x.y.z`, and run these commands in it:
+**The changelog.** Each change has a fragment in [`changelog.d/`](https://github.com/iainchesworthlabs/iclforge/tree/main/changelog.d). Make a release pull request from the branch `chore/release-x-y-z` (the name of a branch cannot have a dot), and run these commands in it:
 
 ```bash
 python3 tools/release/changelog_tool.py pending        # read what will be written
