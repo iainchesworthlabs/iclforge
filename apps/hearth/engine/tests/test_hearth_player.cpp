@@ -2,14 +2,19 @@
 #include <catch2/generators/catch_generators.hpp>
 
 #include <algorithm>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <fstream>
+#include <future>
+#include <iterator>
 #include <memory>
 #include <mutex>
 #include <span>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -30,6 +35,7 @@ namespace fs = std::filesystem;
 namespace hp = iclforge::hearth::player;
 namespace lyrics = iclforge::lyrics;
 using iclforge::sink::LyricFrame;
+using namespace std::chrono_literals;
 
 class Quiet final : public hp::PlayerLog {
    public:
@@ -44,7 +50,6 @@ struct Loopback {
                   ("hearth_player_" + name + "_" + iclforge::test::platform::process_id())) {
         fs::remove_all(scratch);
         fs::create_directories(scratch);
-        hp::PlayerOptions options;
         options.name = "Loopback player";
         options.address = "127.0.0.1";
         options.port = 0;
@@ -52,12 +57,20 @@ struct Loopback {
         options.state_directory = scratch / "state";
         options.device = "null";
         options.layout = layout;
+        start();
+        // The same port if it starts again.
+        options.port = player->port();
+    }
+
+    // Starts the player, or starts it again as it was.
+    void start() {
         auto started = hp::Player::start(options, log);
         REQUIRE(started.has_value());
         player = std::move(*started);
     }
 
-    [[nodiscard]] int serve(const std::string& arguments) const {
+    // `made` is told once the command line is, after which this reads nothing of the player.
+    [[nodiscard]] int serve(const std::string& arguments, std::promise<void>* made = nullptr) const {
         const std::string command = std::string("\"") + ICLFORGE_TESTSERVER_EXE +
                                     "\" --player ws://127.0.0.1:" + std::to_string(player->port()) +
                                     "/sendspin --token " + player->pairing_token() + " " +
@@ -65,10 +78,14 @@ struct Loopback {
                                     "\" --timeout 20 --report \"" +
                                     (scratch / "report.json").string() + "\" > \"" +
                                     (scratch / "server.log").string() + "\" 2>&1";
+        if (made != nullptr) {
+            made->set_value();
+        }
         return iclforge::test::platform::run_shell(command);
     }
 
     fs::path scratch;
+    hp::PlayerOptions options{};
     Quiet log;
     std::unique_ptr<hp::Player> player;
 };
@@ -170,6 +187,56 @@ TEST_CASE("hearth player: PCM and Opus arrive over player@v1 and play",
     CHECK(status.codec == (codec.empty() ? "pcm" : "opus"));
     CHECK(status.invalid == 0);
     CHECK(loopback.player->totals().frames > 40'000);
+}
+
+TEST_CASE("hearth player: hearth-testserver waits for a player that goes away, and it plays on",
+          "[hearth][player][websocket]") {
+    Loopback loopback("absence");
+    const bool pcm = GENERATE(false, true);
+    const bool paused = GENERATE(false, true);
+    CAPTURE(pcm, paused);
+    const std::string arguments = (pcm ? "--pcm --tone" : "--play " + quoted(ICLFORGE_DEMO_EC3)) +
+                                  " --seconds 6 --keep-for 20" + (paused ? " --pause-while-away" : "");
+    // The command line is made before the player goes: serve() reads its port and token.
+    std::promise<void> made;
+    std::future<int> served = std::async(std::launch::async, [&] { return loopback.serve(arguments, &made); });
+    made.get_future().wait();
+    const auto playing = [&] {
+        const auto totals = loopback.player->totals();
+        return totals.frames + totals.burst_frames > 48'000;
+    };
+    for (int look = 0; look < 1500 && !playing(); ++look) {
+        std::this_thread::sleep_for(20ms);
+    }
+    REQUIRE(playing());
+    loopback.player.reset();
+    loopback.start();
+    CHECK(served.get() == 0);
+
+    // The new player's own count: most of what was left of the six seconds.
+    const auto totals = loopback.player->totals();
+    CHECK(totals.frames + totals.burst_frames > 96'000);
+    std::ifstream in(loopback.scratch / "report.json");
+    const std::string report{std::istreambuf_iterator<char>{in}, std::istreambuf_iterator<char>{}};
+    CAPTURE(report);
+    CHECK(report.contains("\"absences\":[{\"lost_s\":"));
+    CHECK_FALSE(report.contains("\"back_s\":null"));
+}
+
+TEST_CASE("hearth player: hearth-testserver ends the run when a player stays away",
+          "[hearth][player][websocket]") {
+    Loopback loopback("lost");
+    const std::string keep = GENERATE("", " --keep-for 2");
+    CAPTURE(keep);
+    std::promise<void> made;
+    std::future<int> served =
+        std::async(std::launch::async, [&] { return loopback.serve("--pcm --tone --seconds 6" + keep, &made); });
+    made.get_future().wait();
+    for (int look = 0; look < 1500 && loopback.player->totals().frames < 24'000; ++look) {
+        std::this_thread::sleep_for(20ms);
+    }
+    loopback.player.reset();
+    CHECK(served.get() == 3);
 }
 
 TEST_CASE("hearth player: a layout that is not one is refused", "[hearth][player]") {
