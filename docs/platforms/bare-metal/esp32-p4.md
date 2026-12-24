@@ -419,7 +419,22 @@ This change moved the PCM of streams with A-CPL by some parts in 10<sup>7</sup>.
 
 The decoder reads the syntax of the next frame on the second core, while it reconstructs the current frame. The caller gives the two frames to `Decoder::decode(frame, next)` or `decode_by_block(frame, next, sink)`. The HTTP player thus keeps one frame, and decodes it when the next one arrives. The Sendspin player does not wait: it gives the next frame only if its ring already holds it. The `read_ahead` field of the `sendspin.stream` line counts these frames. The PCM, `metadata()` and `presentations()` are the same as without `next`. The second task has a stack of 24 KB in internal RAM on this part, and the syntax uses a maximum of 13.2 KB.
 
-This is the current result of all twenty plays (2026-10-11):
+**With the A-CPL modules on the two cores, and the read-ahead of the Sendspin player,** these are the median times of a frame, as a part of real time (2026-12-25, the kit at 400 MHz, 3 plays from a URL with the null sink, 2 plays from a server with the I2S sink):
+
+| Stream | Source | Before | After |
+|---|---|---:|---:|
+| `514-tones-256`, to 5.1.4 | URL | 1.227 | 1.159 |
+| `514-tones-512`, to 5.1.4 | URL | 1.210 | 1.189 |
+| `514-tones-768`, to 5.1.4 | URL | 0.974 | 0.899 |
+| `51-music-128`, to 5.1 | URL | 0.618 | 0.588 |
+| `51-music-128`, to 5.1 | Server | 0.664 | 0.618 |
+| `51-music-192`, to 5.1 | Server | 0.602 | 0.594 |
+| `51-music-384`, to 5.1 | Server | 0.484 | 0.455 |
+| `51-film-96`, to 5.1 | Server | 0.711 | 0.679 |
+
+The PCM hashes of the four URL streams are the same before and after. The 5.1.4 streams at 256 and 512 kbit/s are still too slow.
+
+This is the result of all twenty plays on 2026-10-11:
 
 | Stream | Codec mode | To | One core, x real time | Two cores, x real time | us/frame | Slowest frame ms |
 |---|---|---|---:|---:|---:|---:|
