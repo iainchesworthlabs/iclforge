@@ -164,7 +164,7 @@ whether or not the two files share a key.
 | `sdkconfig.s3-dcache` | `s3-n16r8` | A 64 KB data cache |
 | `sdkconfig.ac4` | the S3 and P4 profiles | The AC-4 decoder, both decode stacks at 40,960 bytes, a frame's per-channel stages on both cores |
 | `sdkconfig.c6` | C6 | The target, 160 MHz, QIO flash, 4 MB of flash with `partitions_c6.csv`, no core pinning |
-| `sdkconfig.sendspin-c6` | C6 | The player sized for a part with no PSRAM: a 49,152-byte Sendspin ring, 4,096-byte chunks, a 24,576-byte Sendspin decode stack, no lyrics and no delay lines, two coded channels at most, 16-bit I2S slots, the floor under which an HTTP play is refused, Opus, Wi-Fi's code kept out of IRAM, and no object reconstruction, so that an Atmos stream plays as its bed |
+| `sdkconfig.sendspin-c6` | C6 | The player sized for a part with no PSRAM: a 49,152-byte Sendspin ring, 4,864-byte chunks, a 24,576-byte Sendspin decode stack, no lyrics and no delay lines, two coded channels at most, 16-bit I2S slots, the floor under which an HTTP play is refused, Opus, Wi-Fi's code kept out of IRAM, and no object reconstruction, so that an Atmos stream plays as its bed |
 | `sdkconfig.flash16mb` | `c6-16mb` | 16 MB of flash with `partitions.csv` |
 | `sdkconfig.p4` | P4 | The target, chip revisions v1.x, 360 MHz, QIO flash, the wide I2S sink and its pins, PSRAM usable by `malloc`, code run from PSRAM, the hosted Wi-Fi buffers in PSRAM, the low-power SRAM kept out of the heap |
 | `sdkconfig.p4-rev3` | `p4-rev3` | Chip revisions v3.01 to v3.99, 400 MHz, the bootloader's log level at Warn so that it fits its window |

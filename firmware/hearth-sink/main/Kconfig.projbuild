@@ -838,7 +838,10 @@ config ICLFORGE_EXAMPLE_SENDSPIN_MAX_CHUNK_BYTES
         An E-AC-3 burst at the bitstream's ceiling is 24,585 bytes with its
         header, and 150 ms of 24-bit stereo PCM 21,613. A shape that plays
         only small streams can take less, and the decode task's buffer for
-        one chunk shrinks with it.
+        one chunk shrinks with it. A server that does not know the limit
+        (aiosendspin) sends 25 ms of PCM a chunk: 4,813 bytes of 16-bit
+        stereo and 7,213 of 24-bit. The player lists 24-bit PCM only where
+        7,213 fits.
 
 config ICLFORGE_EXAMPLE_SENDSPIN_DECODE_STACK_BYTES
     int "Stack for the Sendspin decode task, bytes"

@@ -31,6 +31,7 @@
 #include "iclforge/render/trim_delay.hpp"
 #include "iclforge/sendspin/iclforge_player.hpp"
 #include "iclforge/sendspin/base64url.hpp"
+#include "iclforge/sendspin/chunks.hpp"
 #include "iclforge/sendspin/messages.hpp"
 #include "iclforge/sendspin/noise.hpp"
 #include "iclforge/sendspin/pairing.hpp"
@@ -228,6 +229,14 @@ std::atomic<bool> g_name_pending{false};
                           .format = std::nullopt};
 }
 
+// Whether a chunk of `bit_depth`-bit stereo PCM from a server that does not know this board's limit
+// fits it. The specification has no field for the limit (`max_chunk_bytes` is the _iclforge role's),
+// and aiosendspin cuts PCM into 25 ms chunks.
+[[nodiscard]] constexpr bool pcm_chunk_fits(std::size_t bit_depth) {
+    constexpr std::size_t kFrames = kSampleRate / 40;
+    return ss::kAudioChunkHeaderBytes + (kFrames * 2 * (bit_depth / 8)) <= kMaxChunkBytes;
+}
+
 [[nodiscard]] ac::Support support(const iclforge::BurstPlayer& player) {
     ac::Support s;
     s.data_types = {ac::DataType::kAc3, ac::DataType::kEac3};
@@ -368,9 +377,11 @@ std::atomic<bool> g_name_pending{false};
         .codec = m::Codec::kPcm, .channels = 2, .sample_rate = 48000, .bit_depth = 24};
     const m::AudioFormat pcm16{
         .codec = m::Codec::kPcm, .channels = 2, .sample_rate = 48000, .bit_depth = 16};
-    std::vector<m::AudioFormat> formats = sink_slot_bits() <= 16
-                                              ? std::vector<m::AudioFormat>{pcm16, pcm24}
-                                              : std::vector<m::AudioFormat>{pcm24, pcm16};
+    // 24-bit PCM only where its chunks fit: a listed format is one a server may choose.
+    std::vector<m::AudioFormat> formats{pcm16};
+    if constexpr (pcm_chunk_fits(24)) {
+        formats.insert(sink_slot_bits() <= 16 ? formats.end() : formats.begin(), pcm24);
+    }
     if (iclforge::BurstPlayer::decodes_opus()) {
         formats.push_back(
             {.codec = m::Codec::kOpus, .channels = 2, .sample_rate = 48000, .bit_depth = 16});

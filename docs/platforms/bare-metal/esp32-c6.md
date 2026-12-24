@@ -250,6 +250,11 @@ lists 24-bit first is sent shorter ones at the same byte limit, which is why it 
 Hearth sends a sink whose buffer holds under a second of the stream PCM in units of at most
 10 ms, 2,000 bytes of 16-bit stereo, where it used to fill the board's 4,096-byte limit.
 
+aiosendspin, which Music Assistant uses, cuts PCM into 25 ms chunks and has no field for a board's
+limit. A chunk of 16-bit stereo is 4,813 bytes with its header, so the board takes chunks of up to
+4,864 bytes. It refused every one while the limit was 4,096. A 24-bit chunk is 7,213 bytes, which
+would take 4.7 KB more of the heap that the coded paths need, so the board lists 16-bit PCM alone.
+
 ### Opus from a server
 
 libopus 1.6.1 in fixed point (`FIXED_POINT`, no float API, `-O2`), decoding 48 kHz stereo 20 ms

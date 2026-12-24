@@ -21,10 +21,12 @@
 # to 4,792 bytes - the fragmented-heap failure IRAM options being off was meant to avoid,
 # back once the ring leaves it this little room. 48 KB is the trade kept: a real
 # improvement with no allocation failure seen. See docs/platforms/bare-metal/esp32-c6.md.
-# 4 KB takes an AC-3 burst at 640 kbit/s. The decode task used 12.9 KB of its stack. No
+# A chunk of 4,864 bytes takes an AC-3 burst at 640 kbit/s and the 25 ms of 16-bit stereo PCM that
+# aiosendspin sends (4,813 bytes with its header; at 4,096 the board refused every one). Two buffers
+# are this size. 24-bit PCM's 7,213 bytes do not fit, so the board does not list it. The decode task used 12.9 KB of its stack. No
 # delay lines: a server that sets a delay is refused.
 CONFIG_ICLFORGE_EXAMPLE_SENDSPIN_RING_BYTES=49152
-CONFIG_ICLFORGE_EXAMPLE_SENDSPIN_MAX_CHUNK_BYTES=4096
+CONFIG_ICLFORGE_EXAMPLE_SENDSPIN_MAX_CHUNK_BYTES=4864
 CONFIG_ICLFORGE_EXAMPLE_SENDSPIN_LYRICS_MAX_BYTES=0
 CONFIG_ICLFORGE_EXAMPLE_SENDSPIN_DECODE_STACK_BYTES=24576
 CONFIG_ICLFORGE_EXAMPLE_SENDSPIN_MAX_DELAY_MS=0
