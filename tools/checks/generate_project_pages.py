@@ -47,20 +47,28 @@ KIND_TITLE = {
 }
 
 INTRODUCTION = f"""\
-The repository is a monorepo of projects: libraries under `libs/`, the programs of each product
-under `apps/`, the code several programs compile in under `apps/shared/`, the language bindings
-under `bindings/`, the firmware under `firmware/`, and the examples and cross-project tests. Every
-one is a row of [`tools/checks/projects.json`]({TABLE_URL}), which says what it may use;
-`check_layering.py` holds every `#include` and every CMake link line of the tree to it, and the CI
-planners read the same rows to decide what a change builds ([CI lane partitions](ci-lanes.md)).
-This page is generated from it.
+The repository contains many projects:
 
-A library uses only libraries. A program, a binding, a firmware project and an example use
-libraries (a program also the shared code, a firmware project also the firmware library it is
-built on) and never another program or firmware project, and no library uses a program. An
-*internal* project is never installed, and no installed header includes one. A header another
-project includes is under the project's `include/` or a directory its row exposes. Each project's
-tests are beside it, and `ctest -L <project>` runs them.
+- The libraries are in `libs/`.
+- The programs of each product are in `apps/`, and the code that they share is in `apps/shared/`.
+- The language bindings are in `bindings/`, and the firmware is in `firmware/`.
+- The examples and the tests for more than one project have their own directories.
+
+Each project is a row of [`tools/checks/projects.json`]({TABLE_URL}), which gives the projects that
+it can use. `check_layering.py` compares each `#include` and each CMake link line with this table.
+The CI planners use the same rows to decide what to build ([CI lane partitions](ci-lanes.md)). A
+script makes this page from the table.
+
+These are the rules:
+
+- A library uses only libraries.
+- A program, a binding, a firmware project and an example use libraries. They do not use a program.
+- A program can also use the shared code. A firmware project can also use its firmware library.
+- An *internal* project is never installed, and no installed header includes it.
+- A project includes a header only from the `include/` directory of another project, or from a
+  directory that its row exposes.
+
+The tests of a project are in its directory. To run them, use `ctest -L <project>`.
 """
 
 
@@ -99,13 +107,13 @@ def page(table: Table) -> str:
         out.append(f'    {i}(["{p.name}"])' if p.internal else f'    {i}["{p.name}"]')
     for p in sorted(libraries, key=lambda r: r.name):
         out.extend(f"    {ids[p.name]} --> {ids[used]}" for used in p.may_use if used in ids)
-    out += ["```", "", "An arrow is *uses*; a rounded box is an internal library.", ""]
+    out += ["```", "", "An arrow means *uses*. A box with round ends is an internal library.", ""]
     if table.exceptions:
         out += [
             "## What the table allows by name",
             "",
-            "Uses the kinds forbid and the tree has on purpose, each with its reason. One that",
-            "excuses nothing fails the check.",
+            "These uses are exceptions to the rules, each with its reason. An exception that is not",
+            "necessary fails the check.",
             "",
             "| From | To | Where | Why |",
             "|---|---|---|---|",
@@ -140,8 +148,8 @@ def readme(table: Table, p: Project, has_tests: bool) -> str:
             "",
             f"- `include/iclforge/{p.name}/`: the public headers",
             "- `src/`: the implementation and its private headers",
-            "- `tests/`: its tests, one binary",
-            "- `fuzz/`: its libFuzzer harnesses, with their seeds and regressions",
+            "- `tests/`: the tests, in one program",
+            "- `fuzz/`: the libFuzzer harnesses, with their seeds and regressions",
         ]
     out += ["", "## Build and test", "", "```sh"]
     out += ["cmake --preset config-linux-gcc && cmake --build --preset build-linux-gcc"]
@@ -149,10 +157,10 @@ def readme(table: Table, p: Project, has_tests: bool) -> str:
         out += [f"ctest --preset test-linux-gcc -L {p.name}"]
     out += ["```", ""]
     out += [
-        "All the projects are in the one CMake build"
-        + ("; `ctest -L` runs this project's tests alone." if has_tests else "."),
+        "All the projects are in one CMake build."
+        + (" `ctest -L` runs only the tests of this project." if has_tests else ""),
         "",
-        "The table of projects, what each uses and the rules it is held to:",
+        "For the table of the projects and their rules, see",
         "[`tools/checks/projects.json`](../../tools/checks/projects.json) and the",
         "[projects page](../../docs/projects.md).",
         "",
