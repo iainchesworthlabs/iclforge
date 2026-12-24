@@ -25,6 +25,7 @@
 #include "encoder_controller.hpp"
 #include "stream_player_controller.hpp"
 #include "language_manager.hpp"
+#include "qml_garbage.hpp"
 #include "settings_migration.hpp"
 #include "window_memory.hpp"
 
@@ -655,6 +656,8 @@ int run_smoke_open(QQmlApplicationEngine& engine, const QString& stream_path, co
 }  // namespace
 
 int main(int argc, char* argv[]) {
+    // Before any engine is made, or Qt can free what the window still uses.
+    iclforge::theme::collect_qml_garbage_in_one_go();
     QGuiApplication app(argc, argv);
     QGuiApplication::setApplicationName(QStringLiteral("forge-gui"));
     QGuiApplication::setOrganizationName(QStringLiteral("iclforge"));
