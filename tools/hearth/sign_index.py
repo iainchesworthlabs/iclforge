@@ -111,9 +111,12 @@ def choose_algorithm(key: Any, requested: str) -> str:
             return "rsa-pkcs1-sha256"
         if requested == "rsa-pss-sha256":
             return requested
-    elif isinstance(key, ec.EllipticCurvePrivateKey) and key.curve.name == "secp256r1":
-        if requested in ("auto", "ecdsa-p256-sha256"):
-            return "ecdsa-p256-sha256"
+    elif (
+        isinstance(key, ec.EllipticCurvePrivateKey)
+        and key.curve.name == "secp256r1"
+        and requested in ("auto", "ecdsa-p256-sha256")
+    ):
+        return "ecdsa-p256-sha256"
     raise SignError(f"the key cannot make a {requested!r} signature (RSA, or ECDSA P-256)")
 
 

@@ -1,0 +1,8 @@
+# Advisories accepted for the locks in this directory because no fixed release exists. OSV-Scanner
+# (.github/workflows/osv-scanner.yml) reads this file and reports each one again after its date.
+# Remove an entry as soon as a fixed release is out and the lock has it.
+
+[[IgnoredVulns]]
+id = "GHSA-rr9w-vmjp-9cg9"
+ignoreUntil = 2027-03-31
+reason = "Pillow, no fixed release (13.0.0 is the newest). Only ImageMath's divide and modulo are affected, and nothing in this repository calls ImageMath."
