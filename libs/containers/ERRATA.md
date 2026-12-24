@@ -127,6 +127,10 @@ caller sets it (the library does not know the stream's depth: the major sync doe
     Tracks / TrackEntry: CodecID = 'A_TRUEHD', Audio: Channels = 6, SamplingFrequency = 48000.0, BitDepth = 24
     Cluster: SimpleBlock ... flags=0x80 payload[656] first=1148ffd8f8726fba   (and 0x00 for the 15 units after)
 
+FFmpeg writes MLP as `A_MLP`, one unit to a block in the same way, and the reader takes both names. A track with a
+`ContentCompression` of zlib or header stripping gives the same units as an uncompressed one: FFmpeg and the reader
+agree on E-AC-3 files that were compressed by hand in each way.
+
 ## MPEG-TS (stream_type 0x83)
 
 **C8.** TH spec §21.2: stream_type 0x83. FFmpeg writes it with no descriptor, in PES packets of stream_id `0xBD` with a

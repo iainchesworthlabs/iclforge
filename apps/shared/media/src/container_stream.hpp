@@ -88,6 +88,9 @@ struct StreamedTrack {
     std::optional<TrackCodec> codec = std::nullopt;
     // Where the track lies. Empty for a file that is not a container, and for a transport stream.
     ExtentMap extents;
+    // The stream itself, for a Matroska track whose frames the file holds compressed: `extents` is
+    // empty then. track_source gives a reader for either.
+    std::shared_ptr<ByteSource> unpacked;
     // The file is a container this does not read in windows (MPEG-TS): the caller reads it whole
     // and uses elementary_stream_from_bytes.
     bool whole_file = false;
@@ -109,9 +112,13 @@ struct StreamOptions {
 [[nodiscard]] StreamedTrack index_container_track(ByteSource& file, const CodecSet& codecs = {},
                                                   const StreamOptions& options = {});
 
+// The track's stream, to read from: where it lies in `file`, or its unpacked bytes.
+[[nodiscard]] std::shared_ptr<ByteSource> track_source(std::shared_ptr<ByteSource> file,
+                                                       StreamedTrack track);
+
 // The track's stream in memory, byte for byte what elementary_stream_from_bytes gives for the same
 // file (AC-4 samples wrapped in sync frames). For a track that is small enough to hold; a TrueHD
-// track is read through an ExtentSource instead.
+// track is read through track_source instead.
 [[nodiscard]] std::vector<std::byte> read_track_bytes(ByteSource& file, const StreamedTrack& track);
 
 }  // namespace iclforge::apps

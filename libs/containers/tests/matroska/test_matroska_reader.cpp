@@ -4,6 +4,8 @@
 #include <bit>
 #include <cstddef>
 #include <cstdint>
+#include <expected>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -149,9 +151,12 @@ struct TrackSpec {
     std::string language{"eng"};
     bool float32_rate = false;
     // A ContentEncodings element: with a ContentEncryption (AES, a key ID) when `encrypted`, with
-    // a ContentCompression (header stripping) alone when `compressed`.
+    // `compressed` ContentCompressions alone, each in a ContentEncoding of its own.
     bool encrypted = false;
-    bool compressed = false;
+    int compressed = 0;
+    // ContentCompAlgo, left out when it has no value, and ContentCompSettings, left out when empty.
+    std::optional<std::uint64_t> comp_algo = 3;
+    Bytes comp_settings{};
     // ContentEncodingScope; the element is left out when 0, and its default is 1 (the frames).
     std::uint64_t encoding_scope = 1;
 };
@@ -171,29 +176,39 @@ Bytes track_entry(const TrackSpec& spec) {
     put_string_element(entry, kCodecId, spec.codec_id);
     put_string_element(entry, kLanguage, spec.language);
     put_element(entry, kAudio, audio);
-    if (spec.encrypted || spec.compressed) {
+    if (spec.encrypted || spec.compressed > 0) {
         // ContentEncodings > ContentEncoding > ContentEncodingOrder, Scope, Type and then the
         // ContentEncryption (ContentEncAlgo 5 = AES, ContentEncKeyID) or ContentCompression
-        // (ContentCompAlgo 3 = header stripping). Ids as the Matroska specification has them.
-        Bytes encoding;
-        put_uint_element(encoding, 0x5031, 0);
-        if (spec.encoding_scope != 0) {
-            put_uint_element(encoding, 0x5032, spec.encoding_scope);
-        }
-        if (spec.encrypted) {
-            put_uint_element(encoding, 0x5033, 1);
-            Bytes encryption;
-            put_uint_element(encryption, 0x47E1, 5);
-            put_element(encryption, 0x47E2, frame_of(16, 0x6B));
-            put_element(encoding, 0x5035, encryption);
-        } else {
-            put_uint_element(encoding, 0x5033, 0);
-            Bytes compression;
-            put_uint_element(compression, 0x4254, 3);
-            put_element(encoding, 0x5034, compression);
-        }
+        // (ContentCompAlgo 0 = zlib, 3 = header stripping; ContentCompSettings). Ids as the
+        // Matroska specification has them.
         Bytes encodings;
-        put_element(encodings, 0x6240, encoding);
+        for (int order = 0; order < std::max(spec.compressed, 1); ++order) {
+            Bytes encoding;
+            put_uint_element(encoding, 0x5031, static_cast<std::uint64_t>(order));
+            if (spec.encrypted) {
+                put_uint_element(encoding, 0x5033, 1);
+                Bytes encryption;
+                put_uint_element(encryption, 0x47E1, 5);
+                put_element(encryption, 0x47E2, frame_of(16, 0x6B));
+                put_element(encoding, 0x5035, encryption);
+            } else {
+                put_uint_element(encoding, 0x5033, 0);
+                Bytes compression;
+                if (spec.comp_algo) {
+                    put_uint_element(compression, 0x4254, *spec.comp_algo);
+                }
+                if (!spec.comp_settings.empty()) {
+                    put_element(compression, 0x4255, spec.comp_settings);
+                }
+                put_element(encoding, 0x5034, compression);
+            }
+            // After what it applies to, where a reader that acted on the compression as it met it
+            // would have missed it.
+            if (spec.encoding_scope != 0) {
+                put_uint_element(encoding, 0x5032, spec.encoding_scope);
+            }
+            put_element(encodings, 0x6240, encoding);
+        }
         put_element(entry, 0x6D80, encodings);
     }
 
@@ -1051,18 +1066,248 @@ TEST_CASE("Matroska refuses an audio track that declares ContentEncryption",
     }
 }
 
-TEST_CASE("Matroska refuses an audio track that compresses its frames",
+namespace {
+
+// zlib streams of the data unpacked_data() names, from zlib 1.x by way of Python: one for each kind
+// of block in RFC 1951 section 3.2.3, one whose copies reach back 30,200 bytes and run 258 at a
+// time, and one of several blocks with an empty stored one between them.
+constexpr std::string_view kStored =
+    "7801013C00C3FFC67E816B4BFBE2FB54F6BDDF7C1CE18701BF31DE56720F4767668759AA883C59EA56137BD2"
+    "85A1D83C54552F37AE655BDA027998CCE31A768E5FD999C5FD1E7D";
+constexpr std::string_view kFixed =
+    "7801636064666264666064620692CC40C4C404E2313032308165981840C24C40014606066646064620868831"
+    "3003000B78005D";
+constexpr std::string_view kDynamic =
+    "78DA15503712004108C288E2FFFF7B7B163630A48B9DCE8D6169D77226F23083862D6E5DA1DB9BDA292BDBC8"
+    "4DAB474996E763397C8BD142BACABCBD9B1528E9A19C104CF104906A6664712A57B634BBC07023AA6E301E76"
+    "7A4A712CBC939CA2F0B3EEB9CBB5158BC2E89EAF37570D4DC2E8A6CA60A763BAD0445E4CEAAE391DAC465159"
+    "EDCAB0111F5750A28C86DE89BE5F799F3BD6A2C7FD82E6D6DAE419E00FB17C7BB4F8C7DBF679A1D5B6E6F53A"
+    "E305B137D4557046E0A13D70FD0ABEDFF172F3AD8631E11F0D7FD5649FFBF38909FB008C5A0826";
+constexpr std::string_view kFar =
+    "78DAEDDDDB8DC3300C04403E70FDB79CA56AC8FD0433311C99A4564905EED9DD9A9EEDEECD6DABF35029DFD7"
+    "4EA53F35D32965EC169556A57B9FAC6EB4BB6E77CDBBFAF2329D98990BACC9A6AC2E27C31772F16FC7F65E75"
+    "DED993665A7B1BA65EF18DA67A0989BA9FF0923274A7E79CFC81140000000000000000000000000000000000"
+    "000000000000000000000000BEA37FE4BDAF7FF00F3E0A0C0E3F";
+constexpr std::string_view kTwoBlocks =
+    "78DA1C8D5B0A00400802CBD4BCFF8937163F041FCC5A39B9C7020A62776596A75E4D88F0DC28D9448F4622FC"
+    "FB4EC1C541CCA10B69449B9A7674BB2EC02306C2269B65ADFAA23B4E923AB89A57EC516BC1A3ED030000FFFF"
+    "1D8CC11103410CC2580386FE2B3E274F344806C68359C44532FBE4CA23064299D6736C22D67A1ABB8D068FD4"
+    "6A4165DAB5825DEF89F9C195FA17D0C7CB49DEABD8209FE183F702789D2B56BD61BE58FA00FAC904F5";
+
+// Bytes below `values` from a linear congruential generator (C's example rand).
+Bytes noise(std::size_t count, std::uint32_t seed, std::uint32_t values) {
+    Bytes out;
+    std::uint32_t x = seed;
+    for (std::size_t i = 0; i < count; ++i) {
+        x = (x * 1103515245U + 12345U) & 0x7FFFFFFFU;
+        put_u8(out, static_cast<std::uint8_t>((x >> 16U) % values));
+    }
+    return out;
+}
+
+Bytes from_hex(std::string_view hex) {
+    Bytes out;
+    const auto digit = [](char c) { return c <= '9' ? c - '0' : c - 'A' + 10; };
+    for (std::size_t i = 0; i < hex.size(); i += 2) {
+        put_u8(out, static_cast<std::uint8_t>(digit(hex[i]) * 16 + digit(hex[i + 1])));
+    }
+    return out;
+}
+
+struct Packed {
+    std::string_view name;
+    std::string_view hex;
+    Bytes data;
+};
+
+std::vector<Packed> packed_frames() {
+    Bytes far = noise(200, 4, 4);
+    far.resize(far.size() + 30'000);
+    put_bytes(far, noise(200, 4, 4));
+    far.insert(far.end(), 600, std::byte{0x05});
+    return {{"stored", kStored, noise(60, 1, 256)},
+            {"fixed codes", kFixed, noise(60, 2, 4)},
+            {"dynamic codes", kDynamic, noise(400, 3, 12)},
+            {"far copies", kFar, far},
+            {"two blocks", kTwoBlocks, noise(300, 5, 9)}};
+}
+
+// The verdict of the streaming Reader over `file`, in chunks of 7 bytes.
+std::expected<std::vector<Bytes>, iclforge::containers::matroska::DemuxError> stream(
+    const Bytes& file) {
+    iclforge::containers::matroska::Reader reader{};
+    std::vector<Bytes> got;
+    const auto sink = [&got](std::span<const std::byte> frame) {
+        got.emplace_back(frame.begin(), frame.end());
+    };
+    for (std::size_t offset = 0; offset < file.size(); offset += 7) {
+        const auto take = std::min<std::size_t>(7, file.size() - offset);
+        const auto pushed =
+            reader.push(std::span<const std::byte>{file}.subspan(offset, take), sink);
+        if (!pushed.has_value()) {
+            return std::unexpected(pushed.error());
+        }
+    }
+    if (const auto done = reader.finish(); !done.has_value()) {
+        return std::unexpected(done.error());
+    }
+    return got;
+}
+
+}  // namespace
+
+TEST_CASE("Matroska puts back the bytes that header stripping left off every frame",
+          "[matroska][reader][compressed]") {
+    using iclforge::containers::matroska::Compression;
+    // mkvmerge's own choice for AC-3 for some years: the syncword.
+    const Bytes syncword{std::byte{0x0B}, std::byte{0x77}};
+    const auto whole = [&](std::size_t size, std::uint8_t fill) {
+        Bytes frame = syncword;
+        put_bytes(frame, frame_of(size, fill));
+        return frame;
+    };
+    const std::vector<Bytes> expected{whole(62, 0xEE), whole(62, 0xEF), whole(62, 0xF0)};
+
+    for (const std::uint64_t scope : {0U, 1U, 3U}) {
+        INFO("ContentEncodingScope " << scope << " (0: left out)");
+        const TrackSpec track{.codec_id = "A_AC3",
+                              .compressed = 1,
+                              .comp_settings = syncword,
+                              .encoding_scope = scope};
+        // A block of one frame and a block of two in a lace, which strips each frame in it.
+        Bytes laced;
+        put_u8(laced, 1);
+        put_bytes(laced, frame_of(62, 0xEF));
+        put_bytes(laced, frame_of(62, 0xF0));
+        Bytes cluster;
+        put_uint_element(cluster, kClusterTimestamp, 0);
+        put_element(cluster, kSimpleBlock, block_payload(1, 0, 0x80, frame_of(62, 0xEE)));
+        put_element(cluster, kSimpleBlock, block_payload(1, 32, 0x84, laced));
+        Bytes segment;
+        put_element(segment, kTracks, track_entry(track));
+        put_element(segment, kCluster, cluster);
+        Bytes file = ebml_header();
+        put_element(file, kSegment, segment);
+
+        auto out = iclforge::containers::matroska::demux(file);
+        REQUIRE(out.has_value());
+        CHECK(out->track.compression == Compression::kHeaderStripping);
+        CHECK(owned(out->frames) == expected);
+        // The frames stay good when the result is moved and the file has gone.
+        file.assign(file.size(), std::byte{0});
+        const auto moved = std::move(*out);
+        CHECK(owned(moved.frames) == expected);
+    }
+
+    // With no ContentCompSettings nothing was left off.
+    const auto bare = iclforge::containers::matroska::demux(
+        file_of({TrackSpec{.compressed = 1}}, {{1, frame_of(62, 0xEE)}}));
+    REQUIRE(bare.has_value());
+    CHECK(owned(bare->frames) == std::vector<Bytes>{frame_of(62, 0xEE)});
+}
+
+TEST_CASE("Matroska unpacks frames that zlib packed", "[matroska][reader][compressed]") {
+    using iclforge::containers::matroska::Compression;
+    std::vector<std::pair<std::uint64_t, Bytes>> blocks;
+    std::vector<Bytes> expected;
+    for (const Packed& frame : packed_frames()) {
+        blocks.emplace_back(1, from_hex(frame.hex));
+        expected.push_back(frame.data);
+    }
+    // ContentCompAlgo 0, by the element or by its default.
+    for (const std::optional<std::uint64_t> algo : {std::optional<std::uint64_t>{0}, {}}) {
+        const auto file = file_of({TrackSpec{.compressed = 1, .comp_algo = algo}}, blocks);
+        const auto out = iclforge::containers::matroska::demux(file);
+        REQUIRE(out.has_value());
+        CHECK(out->track.compression == Compression::kZlib);
+        CHECK(owned(out->frames) == expected);
+        const auto streamed = stream(file);
+        REQUIRE(streamed.has_value());
+        CHECK(*streamed == expected);
+
+        // The offsets are those of the bytes in the file.
+        iclforge::containers::matroska::Reader reader{};
+        std::size_t index = 0;
+        REQUIRE(reader
+                    .push_at(file,
+                             [&](std::span<const std::byte> frame, std::uint64_t at) {
+                                 REQUIRE(index < blocks.size());
+                                 CHECK(Bytes(frame.begin(), frame.end()) == expected[index]);
+                                 const Bytes& stored = blocks[index++].second;
+                                 REQUIRE(at + stored.size() <= file.size());
+                                 CHECK(std::equal(stored.begin(), stored.end(),
+                                                  file.begin() + static_cast<std::ptrdiff_t>(at)));
+                             })
+                    .has_value());
+        CHECK(index == blocks.size());
+    }
+}
+
+TEST_CASE("Matroska refuses a zlib frame that is damaged or too long",
+          "[matroska][reader][compressed]") {
+    using iclforge::containers::matroska::DemuxError;
+    using iclforge::containers::matroska::ReadOptions;
+    const TrackSpec zlib{.compressed = 1, .comp_algo = 0};
+    for (const Packed& frame : packed_frames()) {
+        CAPTURE(frame.name);
+        const Bytes good = from_hex(frame.hex);
+        // Cut anywhere, and with any byte changed: the check value or the format finds it.
+        for (std::size_t at = 0; at < good.size(); ++at) {
+            CAPTURE(at);
+            const Bytes cut(good.begin(), good.begin() + static_cast<std::ptrdiff_t>(at));
+            const auto short_one =
+                iclforge::containers::matroska::demux(file_of({zlib}, {{1, cut}}));
+            REQUIRE_FALSE(short_one.has_value());
+            CHECK(short_one.error() == DemuxError::kMalformed);
+            Bytes bad = good;
+            bad[at] ^= std::byte{0x41};
+            const auto damaged = iclforge::containers::matroska::demux(file_of({zlib}, {{1, bad}}));
+            // A changed byte that gives the same data is no damage (a bit no code uses).
+            if (damaged.has_value()) {
+                CHECK(owned(damaged->frames) == std::vector<Bytes>{frame.data});
+            } else {
+                CHECK(damaged.error() == DemuxError::kMalformed);
+            }
+        }
+    }
+
+    // max_element_bytes is what a frame may unpack to, and max_unpacked_bytes all of them.
+    const auto frames = packed_frames();
+    const Bytes far = from_hex(frames[3].hex);
+    const std::uint64_t size = frames[3].data.size();
+    const auto file = file_of({zlib}, {{1, far}, {1, far}});
+    for (const std::uint64_t limit : {size, size - 1, size - 600, std::uint64_t{190}}) {
+        CAPTURE(limit);
+        const auto out =
+            iclforge::containers::matroska::demux(file, ReadOptions{.max_element_bytes = limit});
+        CHECK(out.has_value() == (limit >= size));
+        if (!out.has_value()) {
+            CHECK(out.error() == DemuxError::kLimitExceeded);
+        }
+    }
+    CHECK(iclforge::containers::matroska::demux(file, ReadOptions{.max_unpacked_bytes = 2 * size})
+              .has_value());
+    const auto over = iclforge::containers::matroska::demux(
+        file, ReadOptions{.max_unpacked_bytes = 2 * size - 1});
+    REQUIRE_FALSE(over.has_value());
+    CHECK(over.error() == DemuxError::kLimitExceeded);
+}
+
+TEST_CASE("Matroska refuses a track compressed in a way it does not undo",
           "[matroska][reader][compressed]") {
     using iclforge::containers::matroska::DemuxError;
     using iclforge::containers::matroska::ReadOptions;
     const std::vector<std::pair<std::uint64_t, Bytes>> blocks{{1, frame_of(62, 0xEE)},
                                                               {1, frame_of(62, 0xEF)}};
 
-    SECTION("the frames are in the scope, by the element or by its default") {
-        for (const std::uint64_t scope : {0U, 1U, 3U}) {
-            INFO("ContentEncodingScope " << scope << " (0: left out)");
-            const auto file =
-                file_of({TrackSpec{.compressed = true, .encoding_scope = scope}}, blocks);
+    SECTION("bzip2, LZO, Zstandard, twice over, or a header longer than any frames share") {
+        for (const TrackSpec& track :
+             {TrackSpec{.compressed = 1, .comp_algo = 1},
+              TrackSpec{.compressed = 1, .comp_algo = 2},
+              TrackSpec{.compressed = 1, .comp_algo = 4},
+              TrackSpec{.compressed = 2, .comp_algo = 0},
+              TrackSpec{.compressed = 1, .comp_settings = frame_of(1025, 0x0B)}}) {
+            const auto file = file_of({track}, blocks);
             const auto out = iclforge::containers::matroska::demux(file);
             REQUIRE_FALSE(out.has_value());
             CHECK(out.error() == DemuxError::kCompressedTrack);
@@ -1074,22 +1319,49 @@ TEST_CASE("Matroska refuses an audio track that compresses its frames",
     }
 
     SECTION("compression of the CodecPrivate alone leaves the frames as they are") {
-        const auto file = file_of({TrackSpec{.compressed = true, .encoding_scope = 2}}, blocks);
+        const auto file = file_of({TrackSpec{.compressed = 1, .encoding_scope = 2}}, blocks);
         const auto out = iclforge::containers::matroska::demux(file);
         REQUIRE(out.has_value());
         CHECK(owned(out->frames) == std::vector<Bytes>{frame_of(62, 0xEE), frame_of(62, 0xEF)});
     }
 
-    SECTION("a plain audio track beside it is read") {
-        const auto file = file_of({TrackSpec{.number = 1, .compressed = true},
+    SECTION("a plain audio track beside it is read, with nothing of the other's put on it") {
+        const auto file = file_of({TrackSpec{.number = 1, .compressed = 1, .comp_algo = 1},
+                                   TrackSpec{.number = 3,
+                                             .codec_id = "A_AAC",
+                                             .compressed = 1,
+                                             .comp_settings = frame_of(4, 0x77)},
                                    TrackSpec{.number = 2, .codec_id = "A_AC3", .channels = 2}},
                                   {{1, frame_of(62, 0xEE)}, {2, frame_of(32, 0x21)}});
         const auto out = iclforge::containers::matroska::demux(file);
         REQUIRE(out.has_value());
         CHECK(out->track.track_number == 2);
         CHECK(owned(out->frames) == std::vector<Bytes>{frame_of(32, 0x21)});
-        REQUIRE(out->skipped.size() == 1);
+        REQUIRE(out->skipped.size() == 2);
         CHECK(out->skipped[0].track_number == 1);
+    }
+}
+
+TEST_CASE("Matroska selects AC-3 by its older names, and MLP", "[matroska][reader]") {
+    using iclforge::containers::matroska::AutoSelect;
+    using iclforge::containers::matroska::DemuxError;
+    using iclforge::containers::matroska::ReadOptions;
+    struct Case {
+        std::string codec_id;
+        AutoSelect without;
+    };
+    for (const Case& c : {Case{"A_AC3/BSID9", {.ac3 = false}}, Case{"A_AC3/BSID10", {.ac3 = false}},
+                          Case{"A_MLP", {.truehd = false}}}) {
+        CAPTURE(c.codec_id);
+        const auto file = file_of({TrackSpec{.codec_id = c.codec_id}}, {{1, frame_of(62, 0xEE)}});
+        const auto out = iclforge::containers::matroska::demux(file);
+        REQUIRE(out.has_value());
+        CHECK(out->track.codec_id == c.codec_id);
+        CHECK(owned(out->frames) == std::vector<Bytes>{frame_of(62, 0xEE)});
+        const auto passed_over =
+            iclforge::containers::matroska::demux(file, ReadOptions{.auto_select = c.without});
+        REQUIRE_FALSE(passed_over.has_value());
+        CHECK(passed_over.error() == DemuxError::kNoAudioTrack);
     }
 }
 

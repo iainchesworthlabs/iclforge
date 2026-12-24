@@ -1183,6 +1183,41 @@ TEST_CASE("MP4 seekable read refuses what is not an MP4", "[mp4][reader]") {
     }
 }
 
+TEST_CASE("MP4 is read whatever box leads the file", "[mp4][reader]") {
+    const std::vector<Bytes> frames{frame_of(310, 0x11), frame_of(320, 0x22)};
+    const iclforge::containers::mp4::AudioTrack track{
+        .codec_id = std::string{iclforge::containers::mp4::kCodecEac3},
+        .sample_rate = 48000,
+        .channels = 6,
+        .samples_per_frame = 1536,
+        .codec_config = atmos_dec3(),
+        .language = "und"};
+    // Fragments: their sample data is found from the moof, so a box ahead of the file moves
+    // nothing.
+    const auto out = iclforge::containers::mp4::fragment(track, views_of(frames));
+    REQUIRE(out.has_value());
+    for (const char* type : {"free", "skip", "wide", "sidx", "ssix", "emsg", "prft", "pdin"}) {
+        CAPTURE(type);
+        Bytes file = box(type, frame_of(12, 0));
+        file.insert(file.end(), out->init_segment.begin(), out->init_segment.end());
+        for (const auto& segment : out->media_segments) {
+            file.insert(file.end(), segment.bytes.begin(), segment.bytes.end());
+        }
+        const auto read = iclforge::containers::mp4::demux(file);
+        REQUIRE(read.has_value());
+        CHECK(read->samples.size() == frames.size());
+        const auto seekable = read_seekable(file);
+        REQUIRE(seekable.has_value());
+        CHECK(seekable->samples == frames);
+    }
+    // A box that no file begins with is still not one.
+    Bytes other = box("trak", frame_of(12, 0));
+    other.insert(other.end(), out->init_segment.begin(), out->init_segment.end());
+    const auto refused = iclforge::containers::mp4::demux(other);
+    REQUIRE_FALSE(refused.has_value());
+    CHECK(refused.error() == iclforge::containers::mp4::DemuxError::kNotIsobmff);
+}
+
 TEST_CASE("MP4 refuses what is not an MP4", "[mp4][reader]") {
     SECTION("empty input") {
         const auto out = iclforge::containers::mp4::demux({});

@@ -79,6 +79,16 @@ constexpr std::uint32_t kTenc = fourcc("tenc");
 constexpr std::uint32_t kMlpaEntry = fourcc("mlpa");  // Dolby TrueHD; ERRATA C1
 constexpr std::uint32_t kDmlp = fourcc("dmlp");
 
+// The top-level boxes a file can begin with. ftyp or styp comes first in a well-formed file
+// (ISO/IEC 14496-12 section 4.3), and there are writers that put media, or space kept for later,
+// ahead of it: free, skip and QuickTime's wide, and in a segment of a stream the index and messages
+// that lead it (sidx, ssix, emsg, prft). apps/shared/media/src/container_input.cpp has the same
+// list.
+constexpr std::array kLeadingBoxes{kFtyp,          kStyp,          kMoov,          kMoof,
+                                   kMdat,          fourcc("free"), fourcc("skip"), fourcc("wide"),
+                                   fourcc("sidx"), fourcc("ssix"), fourcc("emsg"), fourcc("prft"),
+                                   fourcc("pdin")};
+
 // Boxes that are pure containers: the walk descends into them rather than
 // buffering them whole, which is what keeps a moov of any size from being
 // held in one piece.
@@ -1239,9 +1249,7 @@ std::expected<void, DemuxError> walk(ReaderState& s, std::span<const std::byte> 
         // occurs in the wild too, so the test is "is this one of the box
         // types a file can start with", not "is it ftyp".
         if (!s.saw_box) {
-            const bool plausible = box.type == kFtyp || box.type == kStyp || box.type == kMoov ||
-                                   box.type == kMoof || box.type == kMdat;
-            if (!plausible) {
+            if (!std::ranges::contains(kLeadingBoxes, box.type)) {
                 return std::unexpected(DemuxError::kNotIsobmff);
             }
             s.saw_box = true;
