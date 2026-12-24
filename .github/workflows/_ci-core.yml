@@ -178,7 +178,7 @@ jobs:
       - name: Install GCC 16
         run: bash .github/toolchain/02-gcc-toolchain.sh
 
-      - uses: ./.github/actions/setup-vcpkg
+      - uses: iainchesworthlabs/icl-common-infra/actions/setup-vcpkg@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
         with:
           vcpkg-commit: ${{ inputs.vcpkg_commit }}
 
@@ -281,11 +281,11 @@ jobs:
       # Saved even when a step above failed, so the packages vcpkg had already
       # built survive for the next attempt (actions/cache's own post-job save
       # runs only on success). continue-on-error: a cache that cannot be saved
-      # must never be what fails the job. See .github/actions/save-vcpkg-cache.
+      # must never be what fails the job. See icl-common-infra's save-vcpkg-cache.
       - name: Save vcpkg caches
         if: always()
         continue-on-error: true
-        uses: ./.github/actions/save-vcpkg-cache
+        uses: iainchesworthlabs/icl-common-infra/actions/save-vcpkg-cache@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
 
   # The coverage job above for the three Qt applications: the C++ of apps/forge/gui, apps/crucible/ui
   # and apps/hearth/ui, which that job cannot measure because it has no Qt kit and builds no window
@@ -357,7 +357,7 @@ jobs:
       - name: Install GCC 16
         run: bash .github/toolchain/02-gcc-toolchain.sh
 
-      - uses: ./.github/actions/setup-vcpkg
+      - uses: iainchesworthlabs/icl-common-infra/actions/setup-vcpkg@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
         with:
           vcpkg-commit: ${{ inputs.vcpkg_commit }}
 
@@ -369,7 +369,7 @@ jobs:
       # against a newer glibc than the container). PIP_BREAK_SYSTEM_PACKAGES because this image's
       # pip refuses a system-scope install (PEP 668) and the action installs aqtinstall with
       # pip; the container is thrown away at the end of the job. The action exports QT_ROOT_DIR,
-      # which cmake/FindQt6.cmake reads, and the library path the offscreen tests load Qt from.
+      # which cmake/icl/FindQt6.cmake reads, and the library path the offscreen tests load Qt from.
       - name: Install Qt (prebuilt)
         uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
         env:
@@ -432,7 +432,7 @@ jobs:
       - name: Save vcpkg caches
         if: always()
         continue-on-error: true
-        uses: ./.github/actions/save-vcpkg-cache
+        uses: iainchesworthlabs/icl-common-infra/actions/save-vcpkg-cache@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
 
   # The library with ICLFORGE_BUILD_TRUEHD=OFF and the tests on: the C API's stand-ins for the TrueHD
   # functions (libs/capi/src/truehd_absent.cpp) and the test that holds them to answering "unsupported"
@@ -476,7 +476,7 @@ jobs:
       - name: Install GCC 16
         run: bash .github/toolchain/02-gcc-toolchain.sh
 
-      - uses: ./.github/actions/setup-vcpkg
+      - uses: iainchesworthlabs/icl-common-infra/actions/setup-vcpkg@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
         with:
           vcpkg-commit: ${{ inputs.vcpkg_commit }}
 
@@ -514,7 +514,7 @@ jobs:
       - name: Save vcpkg caches
         if: always()
         continue-on-error: true
-        uses: ./.github/actions/save-vcpkg-cache
+        uses: iainchesworthlabs/icl-common-infra/actions/save-vcpkg-cache@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
 
   # iclforge::adm (libs/adm) is opt-in - ICLFORGE_BUILD_ADM defaults OFF, unlike every other
   # library component (see the root CMakeLists.txt's own option() and libs/adm/CMakeLists.txt's
@@ -598,7 +598,7 @@ jobs:
       - name: Install GCC 16
         run: bash .github/toolchain/02-gcc-toolchain.sh
 
-      - uses: ./.github/actions/setup-vcpkg
+      - uses: iainchesworthlabs/icl-common-infra/actions/setup-vcpkg@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
         with:
           vcpkg-commit: ${{ inputs.vcpkg_commit }}
           # Distinct archives-cache key: this is the only job that enables
@@ -701,11 +701,11 @@ jobs:
       # Saved even when a step above failed, so the packages vcpkg had already
       # built survive for the next attempt (actions/cache's own post-job save
       # runs only on success). continue-on-error: a cache that cannot be saved
-      # must never be what fails the job. See .github/actions/save-vcpkg-cache.
+      # must never be what fails the job. See icl-common-infra's save-vcpkg-cache.
       - name: Save vcpkg caches
         if: always()
         continue-on-error: true
-        uses: ./.github/actions/save-vcpkg-cache
+        uses: iainchesworthlabs/icl-common-infra/actions/save-vcpkg-cache@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
   # iclforge::sendspin (libs/sendspin): ICLFORGE_BUILD_HEARTH
   # defaults ON (root CMakeLists.txt), with vcpkg's "hearth" feature - cpp-httplib, mdns, mbedTLS,
   # libFLAC and Opus - selected by default too, via CMakePresets.json's "core" fragment. Every
@@ -751,7 +751,7 @@ jobs:
       - name: Install GCC 16
         run: bash .github/toolchain/02-gcc-toolchain.sh
 
-      - uses: ./.github/actions/setup-vcpkg
+      - uses: iainchesworthlabs/icl-common-infra/actions/setup-vcpkg@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
         with:
           vcpkg-commit: ${{ inputs.vcpkg_commit }}
           # This job's install set adds the hearth feature's ports; see
@@ -857,11 +857,11 @@ jobs:
       # Saved even when a step above failed, so the packages vcpkg had already
       # built survive for the next attempt (actions/cache's own post-job save
       # runs only on success). continue-on-error: a cache that cannot be saved
-      # must never be what fails the job. See .github/actions/save-vcpkg-cache.
+      # must never be what fails the job. See icl-common-infra's save-vcpkg-cache.
       - name: Save vcpkg caches
         if: always()
         continue-on-error: true
-        uses: ./.github/actions/save-vcpkg-cache
+        uses: iainchesworthlabs/icl-common-infra/actions/save-vcpkg-cache@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
   # An ABI gate for the shared libraries, over the
   # linux-llvm-shared build. Two independent checks, both against
   # config-linux-llvm-shared (already Debug - has DWARF - and
@@ -966,7 +966,7 @@ jobs:
           if command -v sudo >/dev/null 2>&1; then sudo -E bash .github/toolchain/03-llvm-toolchain.sh
           else bash .github/toolchain/03-llvm-toolchain.sh; fi
 
-      - uses: ./.github/actions/setup-vcpkg
+      - uses: iainchesworthlabs/icl-common-infra/actions/setup-vcpkg@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
         with:
           vcpkg-commit: ${{ inputs.vcpkg_commit }}
 
@@ -1187,11 +1187,11 @@ jobs:
       # Saved even when a step above failed, so the packages vcpkg had already
       # built survive for the next attempt (actions/cache's own post-job save
       # runs only on success). continue-on-error: a cache that cannot be saved
-      # must never be what fails the job. See .github/actions/save-vcpkg-cache.
+      # must never be what fails the job. See icl-common-infra's save-vcpkg-cache.
       - name: Save vcpkg caches
         if: always()
         continue-on-error: true
-        uses: ./.github/actions/save-vcpkg-cache
+        uses: iainchesworthlabs/icl-common-infra/actions/save-vcpkg-cache@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
 
   # FFmpeg as an independent oracle (CONTRIBUTING.md's "Oracles" list, #2),
   # automated - previously a manual/developer-only practice. Builds forge
@@ -1272,7 +1272,7 @@ jobs:
       - name: Install LLVM ${{ inputs.llvm_version }}
         run: bash .github/toolchain/03-llvm-toolchain.sh
 
-      - uses: ./.github/actions/setup-vcpkg
+      - uses: iainchesworthlabs/icl-common-infra/actions/setup-vcpkg@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
         with:
           vcpkg-commit: ${{ inputs.vcpkg_commit }}
 
@@ -1728,11 +1728,11 @@ jobs:
       # Saved even when a step above failed, so the packages vcpkg had already
       # built survive for the next attempt (actions/cache's own post-job save
       # runs only on success). continue-on-error: a cache that cannot be saved
-      # must never be what fails the job. See .github/actions/save-vcpkg-cache.
+      # must never be what fails the job. See icl-common-infra's save-vcpkg-cache.
       - name: Save vcpkg caches
         if: always()
         continue-on-error: true
-        uses: ./.github/actions/save-vcpkg-cache
+        uses: iainchesworthlabs/icl-common-infra/actions/save-vcpkg-cache@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
   # Persists ffmpeg-validate's landscape-trend numbers (see that job's own
   # comment) to the quality-history branch, same mechanism as
   # persist-performance-trend beside it - one job downstream of a single

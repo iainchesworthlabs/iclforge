@@ -227,7 +227,7 @@ jobs:
     # 9-second job deciding where the real work runs is worthless if it
     # itself queues for hours behind saturated hosted runners - observed
     # 2026-08-28. Fork PRs stay on GitHub-hosted unconditionally: this job
-    # checks out the fork's merge ref and runs ./.github/actions/decide-runner
+    # checks out the fork's merge ref and runs icl-common-infra's actions/decide-runner
     # FROM that checkout, i.e. fork-controlled code.
     runs-on: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && fromJSON('["ubuntu-latest"]') || fromJSON(vars.CONTROL_RUNNER_JSON || '["ubuntu-latest"]') }}
     permissions:
@@ -240,7 +240,7 @@ jobs:
         with:
           persist-credentials: false
       - id: decide
-        uses: ./.github/actions/decide-runner
+        uses: iainchesworthlabs/icl-common-infra/actions/decide-runner@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
         with:
           os-label: Linux
           hosted-json: '["ubuntu-latest"]'
@@ -698,7 +698,7 @@ jobs:
       - name: Install GCC 16
         run: bash .github/toolchain/02-gcc-toolchain.sh
 
-      - uses: ./.github/actions/setup-vcpkg
+      - uses: iainchesworthlabs/icl-common-infra/actions/setup-vcpkg@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
         with:
           vcpkg-commit: ${{ needs.toolchain-versions.outputs.vcpkg_commit }}
 
@@ -965,11 +965,11 @@ jobs:
       # Saved even when a step above failed, so the packages vcpkg had already
       # built survive for the next attempt (actions/cache's own post-job save
       # runs only on success). continue-on-error: a cache that cannot be saved
-      # must never be what fails the job. See .github/actions/save-vcpkg-cache.
+      # must never be what fails the job. See icl-common-infra's save-vcpkg-cache.
       - name: Save vcpkg caches
         if: always()
         continue-on-error: true
-        uses: ./.github/actions/save-vcpkg-cache
+        uses: iainchesworthlabs/icl-common-infra/actions/save-vcpkg-cache@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
 
   # A SECOND iclforge-bench series, on arm64 (PR-time performance comparison).
   #
@@ -1035,7 +1035,7 @@ jobs:
       - name: Install GCC 16
         run: bash .github/toolchain/02-gcc-toolchain.sh
 
-      - uses: ./.github/actions/setup-vcpkg
+      - uses: iainchesworthlabs/icl-common-infra/actions/setup-vcpkg@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
         with:
           vcpkg-commit: ${{ needs.toolchain-versions.outputs.vcpkg_commit }}
 
@@ -1070,11 +1070,11 @@ jobs:
       # Saved even when a step above failed, so the packages vcpkg had already
       # built survive for the next attempt (actions/cache's own post-job save
       # runs only on success). continue-on-error: a cache that cannot be saved
-      # must never be what fails the job. See .github/actions/save-vcpkg-cache.
+      # must never be what fails the job. See icl-common-infra's save-vcpkg-cache.
       - name: Save vcpkg caches
         if: always()
         continue-on-error: true
-        uses: ./.github/actions/save-vcpkg-cache
+        uses: iainchesworthlabs/icl-common-infra/actions/save-vcpkg-cache@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
 
   # The one verdict for this run. It is not a required check: branch protection
   # points at pr-gate.yml's `CI Status`, and this one is named differently so the

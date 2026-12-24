@@ -170,7 +170,7 @@ comes from.
 | `python` | `bindings/python/`, `examples/python/` | `core` (not after a merge) |
 | `npm` | `bindings/js/` (the package's own unit tests) | nothing - see below |
 | `ci_self` | `.github/workflows/`, `.github/actions/`, `.github/toolchain/` | - |
-| `docs` | `docs/`, any `*.md`, `LICENSE`, `mkdocs.yml` | - |
+| `docs` | `docs/`, `product-pages/`, any `*.md`, `LICENSE`, `mkdocs.yml` | - |
 
 `apps/forge/cli/`, `apps/forge/gui/`, `apps/shared/`, `apps/crucible/`, `apps/hearth/` and the
 notices of the products (`notices/crucible/`, `notices/hearth/`, `notices/fragments/`,
@@ -386,7 +386,7 @@ other script under `tools/ci`.
 Two composite actions were pulled out of the old cross-OS `build` job's step list, so the
 three-way split below (each platform its own file) does not duplicate them:
 
-- `.github/actions/build-leg` - the toolchain assert, `./.github/actions/setup-vcpkg`, Configure,
+- `.github/actions/build-leg` - the toolchain assert, icl-common-infra's `setup-vcpkg`, Configure,
   Build and Test steps every matrix leg runs. Called once per leg, unconditionally, from all three
   of `_ci-windows.yml`/`_ci-linux.yml`/`_ci-macos.yml`, and from the two jobs of `pr-gate.yml`.
 - `.github/actions/gold-reference-gate` - the single canonical
@@ -490,6 +490,23 @@ workflows is one coherent "does this package still build and pass its own tests"
 shape `build-and-test` folds `_build.yml`'s dozen-plus jobs into. `needs.wheels.result` answering
 "success" or "failure" is as informative as `needs.build-and-test.result` is for the C++ matrix.
 
+## Shared actions from icl-common-infra
+
+The actions that are not specific to this repository (`setup-vcpkg`, `save-vcpkg-cache`,
+`setup-msvc-env`, `setup-emscripten`, `decide-runner`, `report-nightly-failure`,
+`prune-actions-cache`), the Dependabot auto-merge workflow and the CMake modules in `cmake/icl/`
+come from [icl-common-infra](https://github.com/iainchesworthlabs/icl-common-infra). Every `uses:`
+line names one commit, with its tag in the comment, and `cmake/icl/SOURCE` records the same
+commit. The static job fails when they differ. Dependabot leaves these pins alone; to move to a
+new tag, check it out and run:
+
+```sh
+git clone --branch v0.1.48 https://github.com/iainchesworthlabs/icl-common-infra ../icl-common-infra
+python3 tools/ci/repin.py --infra ../icl-common-infra --version v0.1.48
+```
+
+Do not edit `cmake/icl/` here. Change icl-common-infra and move the pin.
+
 ## The vcpkg caches
 
 `setup-vcpkg` restores two caches (the built archives, `~/.cache/vcpkg/archives`,
@@ -512,10 +529,12 @@ of them away and the next attempt started from nothing.
   `cache-key-suffix` (`adm`, `hearth`, ...) or `core`: jobs whose install sets
   differ keep their own, because two concurrent jobs sharing one would each
   restore the other's newest entry and rebuild their own extras every run.
+- **Only `main` saves.** A push, scheduled or manual run on `main` writes the caches; a pull
+  request, a merge-queue entry and a tag only restore. An entry is readable from its own ref and
+  from `main`'s, so one saved anywhere else spends quota that almost nothing can use.
 - **Nothing is saved** when no archive was added since the restore, or when an
   identical key is already readable from the ref (an exact-key lookup that
-  downloads nothing). A merge-queue entry that started from an older generation
-  used to store its own full copy of a set `main` already had.
+  downloads nothing).
 - Archives are never garbage-collected (vcpkg has no notion of "no longer
   used"), so a lineage only grows until the pin or the manifest changes and
   starts a new one; `cache-hygiene.yml` removes the superseded generations and
@@ -552,13 +571,13 @@ The repository's Actions cache quota is 10 GB, and GitHub evicts the least
 recently used entries once it is exceeded, with no regard for which of them took
 an hour to build. A cache entry is readable only from its own ref, a pull
 request's base and the default branch, so an entry whose ref is gone can never
-be restored. `cache-hygiene.yml` runs `tools/ci/prune-actions-cache.sh` when a
+be restored. `cache-hygiene.yml` runs icl-common-infra's `prune-actions-cache` action when a
 pull request closes and after each post-merge `CI` or `PR Gate` run on `main`,
 and removes:
 
 - entries of a closed pull request, a deleted branch, or a merge-queue entry
-  that has landed (a queue ref saves its own Qt install and vcpkg set, 450-530
-  MB each, that nothing but that entry can read);
+  that has landed (a queue ref saves its own Qt install, 450-530 MB, that
+  nothing but that entry can read);
 - superseded generations: per ref and cache version, the newest of each
   family (`ccache-<job>-<os>-<arch>-<sha>`, `vcpkg[-downloads]-<os>-<arch>-<pin>-<manifest>[-<suffix>]`,
   the Qt installs) is kept and older ones go, unless something read them in the
@@ -567,6 +586,5 @@ and removes:
 On 2026-10-13 that was 10 of 31 entries and 5.1 of 11.2 GB, mostly the previous
 commit's two ccache entries (1.1 and 1.9 GB). A manual dispatch is a dry run
 unless `dry_run` is unticked, and `purge` takes a key prefix to reset one cache
-(for example `vcpkg-Windows-`); the next run on it builds from cold. The same
-script and workflow shape are used by cubeulator, aqualink-automate and
-CountdownSolver.
+(for example `vcpkg-Windows-`); the next run on it builds from cold. The rules
+are in `scripts/prune_actions_cache.sh` of icl-common-infra.

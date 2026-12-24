@@ -139,7 +139,7 @@ class ConservativeDefaultTest(unittest.TestCase):
         self.assertEqual(hits, dict.fromkeys(gate.LANES, True))
 
     def test_shared_action_change_lights_every_lane(self):
-        hits = gate.classify([".github/actions/setup-vcpkg/action.yml"])
+        hits = gate.classify([".github/actions/opus-tarball/action.yml"])
         self.assertEqual(hits, dict.fromkeys(gate.LANES, True))
 
 
@@ -148,6 +148,10 @@ class DocsOnlyChangeTest(unittest.TestCase):
 
     def test_docs_only_change_lights_only_docs(self):
         hits = gate.classify(["docs/ci-lanes.md"])
+        self.assertEqual(lit(hits, *ALL_LANES), {"docs"})
+
+    def test_the_product_pages_light_only_docs(self):
+        hits = gate.classify(["product-pages/pages/index.html"])
         self.assertEqual(lit(hits, *ALL_LANES), {"docs"})
 
     def test_root_markdown_file_counts_as_docs(self):

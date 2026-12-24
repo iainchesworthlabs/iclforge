@@ -10,7 +10,7 @@
 #   - the same for a vcpkg set saved on a queue ref, and for every older
 #     vcpkg / downloads generation a manifest or vcpkg-commit bump left behind.
 #
-# tools/ci/prune-actions-cache.sh holds the rules and explains each. A cache
+# icl-common-infra's scripts/prune_actions_cache.sh holds the rules and explains each. A cache
 # entry is readable only from its own ref, a pull request's base and the default
 # branch, so an entry whose ref is gone can never be restored again.
 #
@@ -18,16 +18,15 @@
 # catches up.
 #
 # Trust: `workflow_run` runs with a write token in the context of the default
-# branch. As in main-health.yml, this job checks out main and nothing else, runs
-# only code from main, takes nothing from the triggering run, and the
-# pull-request-controlled part of that run is excluded by the `branches` filter.
+# branch. This job checks out nothing, runs only the pinned shared action, takes
+# nothing from the triggering run, and the pull-request-controlled part of that run is excluded by the `branches` filter.
 name: Cache hygiene
 
 on:
   # After a post-merge run finished saving its caches: that is when a new
   # generation exists and the one before it is superseded. (A push trigger would
   # prune before the new generation is saved and leave two behind.)
-  # zizmor: ignore[dangerous-triggers] see the trust note above: main's own code only, nothing from the event
+  # zizmor: ignore[dangerous-triggers] see the trust note above: a pinned action only, nothing from the event
   workflow_run:
     workflows: [ CI, PR Gate ]
     types: [ completed ]
@@ -71,26 +70,12 @@ jobs:
     timeout-minutes: 15
     permissions:
       actions: write # delete cache entries (gh cache delete)
-      contents: read # check out the script
+      contents: read # list the branches and tags that still exist
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # main, whatever triggered it: a pull_request run would otherwise run
-          # the script as the PR's branch has it.
-          ref: ${{ github.event.repository.default_branch }}
-          persist-credentials: false
-          sparse-checkout: tools/ci/prune-actions-cache.sh
-          sparse-checkout-cone-mode: false
-
+      # A pinned commit of icl-common-infra, so nothing of this repository is checked out or run.
       - name: Prune
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GITHUB_REPOSITORY: ${{ github.repository }}
+        uses: iainchesworthlabs/icl-common-infra/actions/prune-actions-cache@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
+        with:
           # A manual run defaults to a dry run; every other trigger deletes.
-          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && '1' || '' }}
-          PURGE: ${{ github.event_name == 'workflow_dispatch' && inputs.purge || '' }}
-        run: |
-          args=()
-          if [ -n "$DRY_RUN" ]; then args+=(--dry-run); fi
-          if [ -n "$PURGE" ]; then args+=(--purge "$PURGE"); fi
-          bash tools/ci/prune-actions-cache.sh "${args[@]}"
+          dry-run: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+          purge: ${{ github.event_name == 'workflow_dispatch' && inputs.purge || '' }}

@@ -209,7 +209,7 @@ put their alerts in **Security → Code scanning** against `refs/heads/main`;
 because nothing reliably notifies anyone about a new default-branch alert,
 each workflow fails on findings since the previous nightly and opens or
 refreshes a `nightly-analysis` issue (one per engine, via
-`.github/actions/report-nightly-failure`). Close the issue once the findings
+icl-common-infra's `report-nightly-failure` action). Close the issue once the findings
 are fixed or dismissed with a justification. SonarCloud is the exception to
 the Security-tab part: its findings live in its own dashboard, and what fails
 the job is its quality gate on new code.
@@ -222,7 +222,7 @@ with a fine-grained PAT (read-only, "Administration: read") added as a repo
 secret named `SCORECARD_READ_TOKEN`; without it, that one sub-check just
 degrades gracefully instead of failing.
 
-`strip-footers.yml` removes tool attribution from a pull request body after each save. It is not
+`strip-footers.yml` removes tool attribution from pull request bodies, issues, comments and reviews. It is not
 a required check. It calls the shared workflow of `icl-common-infra`, so a new footer form is
 added there.
 

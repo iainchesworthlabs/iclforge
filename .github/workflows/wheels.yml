@@ -96,7 +96,7 @@ jobs:
         with:
           persist-credentials: false
       - id: windows
-        uses: ./.github/actions/decide-runner
+        uses: iainchesworthlabs/icl-common-infra/actions/decide-runner@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
         with:
           os-label: Windows
           hosted-json: '["windows-latest"]'
