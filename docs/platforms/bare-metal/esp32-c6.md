@@ -178,7 +178,7 @@ These are the buffers of the Hearth sink for a 2.0 layout. All are in internal R
 
 The decoder uses the same memory for each frame. Thus the changes in the free heap during a play come from Wi-Fi and the network stack.
 
-**The block buffers have the size of the layout in use.** Before, they had the size of the largest layout (16 slots and 8 outputs), which is 34,816 bytes. The new size gives 26,624 bytes back for 2.0, and 23,552 for 2.1. In 12 E-AC-3 plays each on a board (2026-12-24, with a ring of 49,152 bytes), the lowest free heap was 83.7 KB at 2.0 and 59.8 KB at 2.1. A change to 5.1 and back during a play left 51.6 KB. If there is no memory for a new layout, the board keeps the layout that it has.
+**The block buffers have the size of the layout in use.** Before, they had the size of the largest layout (16 slots and 8 outputs), which is 34,816 bytes. The new size gives 26,624 bytes back for 2.0, and 23,552 for 2.1. In 12 E-AC-3 plays each on a board (2026-12-24, with a ring of 49,152 bytes), the lowest free heap was 83.7 KB at 2.0 and 59.8 KB at 2.1. A change to 5.1 and back during a play left 51.6 KB. With the ring of 65,536 bytes and the larger TCP window, the figures are 49.6 KB, 17.7 KB and 33.2 KB. No play had a glitch. If there is no memory for a new layout, the board keeps the layout that it has.
 
 **A layout with more than two channels needs a larger DMA queue.** The line then sends TDM with 8 slots. With 16-bit slots, the queue is 49,152 bytes, which is 36,864 more than for 2.0. With the old block buffers and a 2.1 layout, the lowest free heap in 12 E-AC-3 plays was 5.8 KB, and the median was 23.7 KB. If the board has two speakers, set its layout to 2.0.
 
@@ -196,7 +196,8 @@ These are the breaks in 12 plays of 15 s from aiosendspin 14 for each build (202
 
 - With a mailbox of 6, a play could break 7 to 38 times. A full mailbox refuses a segment, and the server sends it again after about 250 ms.
 - The long breaks of 1 s and more came with pings of 0.4 to 1.7 s, so the link itself had stopped. No ring that fits can cover that.
-- The third build had no ping over 60 ms, and lost up to 0.37 s in one break. The ring is thus larger now. There is no recorded measurement with the ring of 64 KB.
+- The third build had no ping over 60 ms, and lost up to 0.37 s in one break. The ring is thus larger now.
+- With the ring of 64 KB, 3 of 12 plays of 60 s had a break, against 7 of 12 for the third build. In each of the three, a ping took 505 to 1,214 ms, so the link itself had stopped.
 
 These older results are from one afternoon at -60 dBm, with `hearth-testserver --pcm --tone` and a 15 s tone. The quality of the link changed from minute to minute:
 
