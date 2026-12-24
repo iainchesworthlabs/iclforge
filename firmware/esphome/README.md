@@ -1,20 +1,14 @@
 # ICL Forge for ESPHome
 
-An ESPHome external component that pulls ICL Forge into an ESP-IDF build and
-exposes a decoder plus the streaming framer.
+This is an external component for ESPHome. It adds ICL Forge to an ESP-IDF build, with a decoder and a framer for streams.
 
 ## What this is, and is not
 
-**Is:** the plumbing. `IclForgeComponent` owns an `iclforge::ac3::FrameDecoder` and an
-`iclforge::ac3::io::AccessUnitAccumulator`; you feed it bytes and take planar float PCM
-back. `FrameDecoder` reads AC-3 alone: an E-AC-3 stream (bsid above 8), Atmos
-included, is framed but not decoded, and `decode()` then returns null with
-`failed()` set. There is no AC-4 here either.
+**It connects the library.** `IclForgeComponent` has an `iclforge::ac3::FrameDecoder` and an `iclforge::ac3::io::AccessUnitAccumulator`. You give it bytes, and it gives you PCM in `float`, with one buffer for each channel.
 
-**Is not:** a `media_player` or a `speaker` source. ESPHome's `speaker` platform
-is ESP-IDF-only, so the frameworks are compatible and that is the obvious next
-step — but it is a component in its own right, and shipping the plumbing first
-lets it be built against something that already works.
+**It decodes only AC-3.** It frames an E-AC-3 stream (bsid above 8), but it does not decode it. `decode()` then returns null, and `failed()` is true. The same is true for Atmos. The component has no AC-4 decoder.
+
+**It is not a `media_player` or a `speaker` source.** The `speaker` platform of ESPHome also uses ESP-IDF, so such a component is possible later.
 
 ## Using it
 
@@ -37,66 +31,39 @@ iclforge:
   buffer_size: 16384
 ```
 
-Two refs are in play and they are not the same thing. The `external_components`
-`ref` picks the version of *this ESPHome component*; `iclforge:`'s `version:`
-picks the version of *the library* it fetches. Pin both to tags for anything you
-intend to keep working.
+This configuration has two versions:
 
-The component fetches the ESP-IDF component from `firmware/esp-idf/iclforge`, where the
-repository has it since the monorepo layout. A tag made before then keeps it at
-`esp-idf/iclforge` (v0.10.0-beta.1 does), so `version:` has to name a ref after the change: `main`,
-or the first release made from it.
+| Setting | What it selects |
+|---|---|
+| `ref` in `external_components` | The version of this ESPHome component |
+| `version` in `iclforge` | The version of the library |
 
-`buffer_size` is the framer's working buffer. The floor of 4,160 bytes is one
-syncframe plus the header of the next, which is what deciding where an access
-unit ends requires; below that no access unit can ever be assembled. 16 KB is
-the size to use when the stream's shape is not known in advance — it holds an
-independent substream plus three dependents, the shape of an Atmos access unit,
-which the framer can hold and `FrameDecoder` cannot decode.
+Set the two to tags if the project must continue to operate.
+
+The component gets the ESP-IDF component from `firmware/esp-idf/iclforge`. Release v0.11.0-beta.1 and later releases have this directory. In v0.10.0-beta.1, the directory was `esp-idf/iclforge`, so you cannot use that version here.
+
+`buffer_size` is the buffer of the framer. The minimum is 4,160 bytes: one syncframe and the header of the next. Use 16 KB if you do not know the stream. This holds an independent substream and three dependent substreams, as in an Atmos access unit.
 
 ## Which chips
 
-**Tested on the ESP32-S3 only.** CI validates the configuration for an S3 board
-(`esp32-s3-devkitc-1`) and compiles nothing, and no ESPHome build of the
-component has been run on another part. What it wraps is the ESP-IDF
-component, whose manifest lists the ESP32-S3, ESP32-C3, ESP32-C6 and ESP32-P4:
-the decode arithmetic follows the part, `float` on the S3 and the P4 and fixed
-point on the C3 and C6
-([`docs/platforms/bare-metal/esp32-s3.md`](../../docs/platforms/bare-metal/esp32-s3.md#the-esp-idf-component)).
-The original ESP32 and the S2 are not in the manifest.
+**The only tested chip is the ESP32-S3.** CI examines the configuration for `esp32-s3-devkitc-1`, but it does not compile it. There is no recorded build of the component for a different chip.
+
+The ESP-IDF component is for the ESP32-S3, ESP32-C3, ESP32-C6 and ESP32-P4. It decodes in `float` on the S3 and the P4, and in fixed point on the C3 and the C6 ([the S3 page](../../docs/platforms/bare-metal/esp32-s3.md#the-esp-idf-component)). The first ESP32 and the ESP32-S2 are not in its list.
 
 ## Memory
 
-The probe's AC-3 rows peak at 47,772 to 58,645 bytes of heap, in the block form
-of the decoder; this component uses the whole-frame form and has not been
-measured. The part has 304,680 bytes of internal SRAM free under QEMU before
-ESPHome's own components and WiFi take their share, which is why PSRAM is worth
-having on a board that will also run WiFi — the library does not require it,
-but ESPHome is not the only thing on the part.
+In the probe, the AC-3 decoder uses 47,772 to 58,645 bytes of heap. The probe decodes in blocks, and this component decodes full frames. There is no recorded measurement of the component.
 
-The S3 decodes AC-3 5.1 in real time on a board (0.31x of a frame in the probe's
-timing runs of 2026-09-09 to 2026-09-11; [the S3 page](../../docs/platforms/bare-metal/esp32-s3.md#timing)
-has the table). It has not been timed through this component.
+The S3 has 304,680 bytes of internal SRAM free on QEMU, before ESPHome and Wi-Fi start. The library does not need PSRAM. But if the board also uses Wi-Fi, a board with PSRAM is better.
+
+The S3 decodes AC-3 5.1 in 0.31 of real time in the probe ([the S3 page](../../docs/platforms/bare-metal/esp32-s3.md#timing)). There is no recorded time for this component.
 
 ## Why a git dependency and not the registry
 
-ICL Forge is not published to the ESP Component Registry yet — see
-[`.github/workflows/esp-component.yml`](../../.github/workflows/esp-component.yml)
-for why that publish job is deliberately not armed. ESPHome's
-`add_idf_component` writes `git:`, `version:` and `path:` straight into the
-generated `idf_component.yml`, which is the form the IDF component manager wants
-for a component living in a subdirectory of a repository, so nothing is blocked
-on publishing.
+ICL Forge is not in the ESP Component Registry. [`.github/workflows/esp-component.yml`](../../.github/workflows/esp-component.yml) gives the reason. `add_idf_component` in ESPHome writes `git:`, `version:` and `path:` into the generated `idf_component.yml`. The component manager of ESP-IDF can thus get the component from a subdirectory of the repository.
 
 ## Validation
 
-`esphome config` runs over
-[`tests/iclforge-test.yaml`](tests/iclforge-test.yaml) in CI, against a **local**
-source pointing at the working tree. That exercises the schema and `to_code` —
-including the `add_idf_component` call, whose signature is not covered by any
-stability promise. CI also asserts that a `buffer_size` no access unit fits in
-is *rejected*, because a bound that never rejects is not a bound.
+CI runs `esphome config` on [`tests/iclforge-test.yaml`](tests/iclforge-test.yaml), with the component from the working tree. This examines the schema and `to_code`, which calls `add_idf_component`. CI also makes sure that ESPHome refuses a `buffer_size` that is too small.
 
-CI does not compile the firmware: that would clone ICL Forge at the configured
-ref and build the whole IDF project, which says nothing about the code under
-review because the ref it fetched is not that code.
+CI does not compile the firmware. Such a build would get ICL Forge from the configured version, and not from the change in review.

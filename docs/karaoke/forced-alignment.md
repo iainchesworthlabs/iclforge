@@ -1,75 +1,54 @@
 # Timing a song with a forced aligner
 
-Hearth's [timing window](../hearth/index.md#timing-the-lyrics) makes a file's word times from your
-key presses. A **forced aligner** makes them from the sound: it takes a recording and the words that
-are sung in it, and returns a start and an end for each word. This page is a recipe for using one
-outside iclforge, writing its answer as the enhanced `.lrc` file the [karaoke
-guide](index.md#the-file) describes, and bringing that file into Hearth to be checked.
+In the [timing window](../hearth/index.md#timing-the-lyrics) of Hearth, you set the times of the words with the keyboard. A **forced aligner** finds them from the sound. Its input is a recording and the words of the song, and its output is a start and an end for each word. This page shows you how to use an aligner, write its output as an enhanced `.lrc` file ([the file](index.md#the-file)), and examine that file in Hearth.
 
-iclforge neither ships nor depends on an aligner. The repository holds no model and no script that
-imports one; the script below is on this page and nowhere in the tree.
+iclforge does not contain an aligner and does not need one. The repository has no model, and the script below is on this page only.
 
-!!! note "What was run, and what was not"
-    The recipe was run on 2026-10-12 on Windows 11 with Python 3.13.14, on the CPU, with
-    **WhisperX 3.8.6** (alignment) and **Demucs 4.1.0** (vocal separation), on one recording. Every
-    number in [What one run produced](#what-one-run-produced) is from that run. The other tools in
-    [the table](#the-tools) are described from their own README or package page as read on the same
-    day, and none of them was installed. macOS and Linux were not tried. The result was not listened
-    to: there is no reference timing for the recording, so nothing here says the times are right.
+!!! note "What we ran"
+    We ran this procedure on 2026-10-12 on Windows 11 with Python 3.13.14, on the CPU. The tools were **WhisperX 3.8.6** (alignment) and **Demucs 4.1.0** (vocal separation), with one recording. All the numbers in [What one run produced](#what-one-run-produced) are from that run.
+
+    We did not install the other tools in [the table](#the-tools). Their data is from their README or package page on the same day. There is no recorded test on macOS or Linux. We did not listen to the result, and there is no reference timing for the recording. Thus this page does not say that the times are correct.
 
 ## What an aligner does, and what it cannot tell you
 
-- **It assumes the words are what is sung, in the order given.** It spreads them over the audio and
-  returns times whatever the audio holds. A verse sung differently, or a line missing from the text,
-  gets times that look like any other.
-- **The models are trained on speech.** Singing stretches vowels across notes and holds words, and
-  a music bed under the voice is something the model was not trained to ignore. Both are where an
-  aligner is least reliable.
-- **A score is the model's confidence, not the time's accuracy.** In the run below, the first word
-  of the run on the whole song scores 0.75 and starts 2.9 seconds before the vocal stem's first
-  word, in a stretch where the stem is quiet.
-- **The only check is listening.** That is what Hearth's timing window is for.
+- **It uses the words that you give, in their sequence.** It puts them on the audio, and gives times for all audio. If the singer sings a different verse, or the text does not have a line, the times look the same as correct ones.
+- **The models learned from speech.** A singer holds vowels for the length of a note, and there is music below the voice. An aligner is least reliable in these conditions.
+- **A score is the confidence of the model, and not the accuracy of the time.** In the run on the full song, the first word has a score of 0.75. But it starts 2.9 seconds before the first word of the vocal stem, in a quiet part.
+- **To examine the times, you must listen.** Use the timing window of Hearth.
 
 ## Where the vocal comes from
 
-An aligner does best on the voice alone. Where the voice comes from depends on what you have:
+An aligner operates best on the voice only. How you get the voice depends on what you have:
 
 | You have | What to do |
 |---|---|
-| A recording of the whole song | Separate the vocal with Demucs ([step 2](#2-separate-the-vocal)) |
-| The parts of a karaoke stream you are making in the Forge GUI | Give the aligner the **Vocal 1** file as it is: there is no bed to remove |
-| A karaoke stream, and not its parts | Decode the stream **as coded** and take the V1 channel (below) |
+| A recording of the full song | Separate the vocal with Demucs ([step 2](#2-separate-the-vocal)) |
+| The parts of a karaoke stream that you make in the Forge GUI | Use the **Vocal 1** file. It has no music. |
+| A karaoke stream, without its parts | Decode the stream **as coded** and use the V1 channel (below) |
 
-For a 3/2 stream (a backing, a melody guide and two vocals), `forge decode` with no `karaoke`
-argument writes five channels in WAV order, L R C Ls Rs, and V1 is the fourth:
+A 3/2 stream has a backing, a melody guide and two vocals. `forge decode` without `karaoke` writes five channels in the WAV sequence, L R C Ls Rs. V1 is the fourth:
 
 ```text
 forge decode song.ac3 parts.wav
 ffmpeg -i parts.wav -af "pan=mono|c0=c3" vocal1.wav
 ```
 
-`c4` is V2. This was run on the repository's `examples/karaoke/auld-lang-syne/auld-lang-syne.ac3`,
-and the levels of the channels it wrote matched what `forge decode` prints for the centre and the
-left surround. The other coding
-modes name their channels as [the Forge GUI guide](../forge/gui/karaoke.md#the-four-steps) lists
-(`L R S`, `L R C S`, `L R Ls Rs`) and were not run. The example's vocals are generated tones and not
-singing, so it was not aligned.
+`c4` is V2. We ran this on `examples/karaoke/auld-lang-syne/auld-lang-syne.ac3` in the repository. The channel levels agreed with the levels that `forge decode` shows for the centre and the left surround. We did not align this example, because its vocals are tones.
+
+[The Forge GUI guide](../forge/gui/karaoke.md#the-four-steps) gives the channels of the other coding modes (`L R S`, `L R C S`, `L R Ls Rs`). There is no recorded test of them.
 
 ## The tools
 
-| Tool | Licence | Install | Languages | What it writes | Run here |
+| Tool | Licence | Installation | Languages | Output | Run here |
 |---|---|---|---|---|---|
-| **WhisperX 3.8.6** | Code BSD-2-Clause. The alignment model is a separate file with its own licence; the English one is wav2vec 2.0 base, MIT | `pip`; Python 3.10 to 3.13 (3.14 is excluded); `ffmpeg` on the path; a GPU wants CUDA 12.8 | 41 with a default model in this version: English, French, German, Spanish and Italian from torchaudio, and 36 from Hugging Face, Hebrew among them and Yiddish not. Any wav2vec 2.0 CTC model by name | Python lists of words with a start, an end and a score | **Yes** |
-| **Demucs 4.1.0** | Code MIT. The weights are on Hugging Face and the model page states no licence | `pip`; Python 3.10 or later | Not language-bound | `vocals.wav` and `no_vocals.wav` (or four stems) | **Yes** |
-| syncalong 2.0.1 | MIT | `pip install "syncalong[whisper]"`, and the `vocal-separation` extra for Demucs | Whisper's | Line-level `.lrc` only: its documentation describes `[mm:ss.xx]` per line and no word tags | No |
-| Montreal Forced Aligner 3.4.3 | MIT; pretrained models separately | conda-forge (Miniforge); acoustic models come from `mfa model download acoustic <name>`, and a pronunciation dictionary is needed too | Many; its models are trained on speech corpora | Not checked | No |
-| ctc-forced-aligner | Code BSD-2-Clause; the default model is **CC-BY-NC 4.0** (not for commercial use) | `pip` from GitHub | More than 1,100 (its README's count), the text romanised | JSON of words with start and end | No |
-| stable-ts | MIT; the repository was archived on 2026-05-30 | `pip` | Whisper's | SRT, VTT, ASS, TSV, JSON; no LRC | No |
+| **WhisperX 3.8.6** | Code: BSD-2-Clause. The alignment model has its own licence. The English one is wav2vec 2.0 base, MIT. | `pip`, with Python 3.10 to 3.13 (not 3.14) and `ffmpeg` on the path. A GPU needs CUDA 12.8. | 41 with a default model: English, French, German, Spanish and Italian from torchaudio, and 36 from Hugging Face. These include Hebrew but not Yiddish. You can also name a wav2vec 2.0 CTC model. | Python lists of words with a start, an end and a score | **Yes** |
+| **Demucs 4.1.0** | Code: MIT. The weights are on Hugging Face, and their page gives no licence. | `pip`, with Python 3.10 or later | All | `vocals.wav` and `no_vocals.wav` (or four stems) | **Yes** |
+| syncalong 2.0.1 | MIT | `pip install "syncalong[whisper]"`, and the `vocal-separation` extra for Demucs | The languages of Whisper | `.lrc` with times for lines only. Its documentation has no word tags. | No |
+| Montreal Forced Aligner 3.4.3 | MIT. The models are separate. | conda-forge (Miniforge). Get the acoustic models with `mfa model download acoustic <name>`. It also needs a pronunciation dictionary. | Many. The models learned from speech. | Not examined | No |
+| ctc-forced-aligner | Code: BSD-2-Clause. The default model is **CC-BY-NC 4.0** (not for commercial use). | `pip` from GitHub | More than 1,100 (from its README), with the text in Roman letters | JSON with a start and an end for each word | No |
+| stable-ts | MIT. The repository went to an archive on 2026-05-30. | `pip` | The languages of Whisper | SRT, VTT, ASS, TSV and JSON, but not LRC | No |
 
-Of the pages read, only syncalong's mentions music: its documentation says it turns off
-conditioning on the previous text to avoid repetition loops on songs with repeated choruses.
-WhisperX's README lists what it cannot time (words whose characters the model has no label for) and
-overlapping speech, and does not mention singing or music.
+Of these pages, only the one for syncalong tells you about music. It sets the conditioning on the previous text to off, to prevent loops in songs with a repeated chorus. The README of WhisperX lists what the tool cannot time: words with characters that the model does not know, and overlapping speech. It does not tell you about singing or music.
 
 ## The recipe
 
@@ -81,43 +60,36 @@ aligner\Scripts\activate
 pip install whisperx==3.8.6 demucs==4.1.0
 ```
 
-On macOS and Linux the second line is `source aligner/bin/activate`.
+On macOS and Linux, the second line is `source aligner/bin/activate`.
 
-What happened on the machine used: pip took about 35 minutes, most of it resolving. WhisperX pins
-`huggingface-hub` below 1.0, and pip backtracked through the 5.x releases of `transformers` before
-settling on 4.57.6; adding `transformers<5` to the command was not tried. The environment came to
-2.2 GB. PyPI's `torch` for Windows is the CPU build (2.8.0); the GPU build comes from PyTorch's own
-index and was not used.
+On our computer, pip took about 35 minutes. WhisperX needs `huggingface-hub` below 1.0, and pip examined the 5.x releases of `transformers` before it selected 4.57.6. We did not try `transformers<5` in the command. The environment used 2.2 GB. For Windows, the `torch` on PyPI is the CPU build (2.8.0). The GPU build is in the index of PyTorch, and we did not use it.
 
-The first run of each tool downloads its data, so a machine with no network cannot run it:
+Each tool gets its data at the first run, and thus the computer needs a network:
 
-| What | Size | From | By |
+| Data | Size | From | Tool |
 |---|---|---|---|
-| wav2vec 2.0 base, fine-tuned on 960 hours of LibriSpeech (`wav2vec2_fairseq_base_ls960_asr_ls960.pth`) | 360 MB | `download.pytorch.org` | WhisperX, through torchaudio |
-| `punkt_tab`, NLTK's sentence-splitter data | 4.3 MB | `raw.githubusercontent.com` (the `nltk_data` repository) | WhisperX, on its first align |
+| wav2vec 2.0 base, trained on 960 hours of LibriSpeech (`wav2vec2_fairseq_base_ls960_asr_ls960.pth`) | 360 MB | `download.pytorch.org` | WhisperX, through torchaudio |
+| `punkt_tab`, which NLTK uses to find sentences | 4.3 MB | `raw.githubusercontent.com` (the `nltk_data` repository) | WhisperX, at the first alignment |
 | `htdemucs`, the separation weights (`955717e8.safetensors`) | 80 MB | `huggingface.co`, repository `adefossez/HTDemucs` | Demucs |
 
 ### 2. Separate the vocal
 
-Skip this if you already have the voice alone. Demucs was given a 44.1 kHz stereo WAV:
+If you have the voice only, go to step 3. We gave Demucs a 44.1 kHz stereo WAV file:
 
 ```text
 ffmpeg -i song.ogg -ar 44100 -ac 2 song.wav
 python -m demucs.separate --two-stems=vocals -d cpu -o separated song.wav
 ```
 
-It writes `separated/htdemucs/song/vocals.wav` and `no_vocals.wav`. On the CPU of the machine used
-(a 16-core Ryzen 9 shared with other jobs) it took 109 seconds for 87.5 seconds of audio, with the
-weights' download in that.
+It writes `separated/htdemucs/song/vocals.wav` and `no_vocals.wav`. For 87.5 seconds of audio, it took 109 seconds on a CPU with 16 cores (a Ryzen 9, which also did other work). This includes the download of the weights.
 
 ### 3. The words
 
-A UTF-8 text file, one lyric line to a line. Blank lines are ignored, so a blank line between verses
-is fine. The words are split on spaces and kept exactly as written, punctuation included.
+Write a UTF-8 text file with one lyric line on each line. You can put blank lines between verses. The script divides the words at the spaces, and keeps the punctuation.
 
 ### 4. Align, and write the `.lrc`
 
-Save this as `align_lyrics.py`:
+Save this script as `align_lyrics.py`:
 
 ```python
 """Align a plain lyrics file to a vocal recording and write an enhanced LRC file.
@@ -197,71 +169,59 @@ if __name__ == "__main__":
     main()
 ```
 
-Then:
+Then run it:
 
 ```text
 python align_lyrics.py separated/htdemucs/song/vocals.wav lyrics.txt song.lrc words.json
 ```
 
-Each line of the `.lrc` is the line's first word's time, then a `<mm:ss.xx>` tag before each word,
-and a last tag with no text after it that ends the line's last word, which is what an enhanced `.lrc`
-uses for the end of a line. The script gives the whole text to the aligner as one segment, so the
-aligner finds where the lines fall; it does not need line times to begin with.
+Each line of the `.lrc` file starts with the time of its first word. There is a `<mm:ss.xx>` tag before each word, and a last tag without text, which gives the end of the last word. The script gives all the text to the aligner as one segment. Thus the aligner finds the lines, and does not need times for them.
 
 ### 5. Open it in Hearth
 
-Put the file beside the stream under the stream's name (`song.ac3` and `song.lrc`), open the stream
-and choose the Karaoke page. The Lyrics card says `song.lrc, word-timed`, and the words are filled
-as they are sung.
+1. Put the file adjacent to the stream, with the same name (`song.ac3` and `song.lrc`).
+2. Open the stream and select the Karaoke page. The Lyrics card shows `song.lrc, word-timed`, and the words fill in time with the song.
+3. Click **Time the lyrics…** to open the timing window. The words from the aligner show as solid, and not as estimates.
 
-**Time the lyrics...** then opens the window with the aligner's word times as they are, drawn as set
-and not as guesses. It corrects them a line at a time or a word at a time:
+**To correct a line,** select it, and listen from there. Press **Stamp again** when its first word starts, or move it with **-10 ms** and **+10 ms**. The words of the line move with it.
 
-- **A line.** Choose it to play from it, listen, and press **Stamp again** at the moment its first
-  word starts, or move it with **-10 ms** and **+10 ms**. The line's words move with it.
-- **A word.** Click the word that is wrong. It is outlined, the item is cued 1.5 s before it, and the
-  window says which word it is and when it starts. Play, and press `Space` as the word starts (in
-  the **Words** pass the next `Space` is for that word, once, with the reaction time taken off),
-  or press **Stamp again** at that moment, or move it with **-10 ms** and **+10 ms**. Nothing else
-  moves: its line and the line's other words keep their times. A word stays between its
-  neighbours, so to put one past the next word, move the next word first. Clicking the line lets the
-  word go, and the buttons are the line's again.
-- The word pass skips a word that already has a time, which is every word of this file, so with no
-  word chosen `Space` has nothing to press there. Pressing all the words in the window means starting
-  without the aligner's times: move the `.lrc` away and reopen the stream, and the window asks for a
-  text file. A word can also be corrected by editing its `<mm:ss.xx>` tag in the file, which is text.
-- **Save** writes the word starts and keeps the first file as `song.lrc.bak`. It does not write the
-  tag after a line's last word, so after a save that word runs to the next line.
+**To correct a word,** click it. The window shows its name and its start, and the item goes to 1.5 s before it. Then do one of these:
 
-The window's steps are in [Timing the lyrics](../hearth/index.md#timing-the-lyrics).
+- Play the item and press `Space` when the word starts, in the **Words** pass. Hearth subtracts the reaction time.
+- Press **Stamp again** when the word starts.
+- Move it with **-10 ms** and **+10 ms**.
+
+The line and its other words do not move. A word stays between the words before and after it. To move it past the next word, move the next word first. Click the line to use the buttons for the line again.
+
+**These points are different for a file from an aligner:**
+
+- The Words pass goes past each word that has a time, which is all the words here. Thus `Space` has no function until you select a word.
+- To time all the words yourself, move the `.lrc` file to a different folder and open the stream again. The window then asks for a text file.
+- You can also change a `<mm:ss.xx>` tag in a text editor.
+- **Save** writes the starts of the words and keeps the initial file as `song.lrc.bak`. It does not write the tag after the last word of a line. Thus that word then continues to the next line.
+
+[Timing the lyrics](../hearth/index.md#timing-the-lyrics) gives all the steps of the window.
 
 ## What one run produced
 
-**The recording.** *Over The River And Through The Wood*, arranged and performed by Grant Raymond
-Barrett (Wikimedia Commons user Grantyny), February 2006, licensed
-[CC BY 3.0](https://creativecommons.org/licenses/by/3.0). The poem is Lydia Maria Child's, 1845. It
-is [`File:Over The River And Through The Wood.ogg`](https://commons.wikimedia.org/wiki/File:Over_The_River_And_Through_The_Wood.ogg)
-on Wikimedia Commons: Vorbis, 44.1 kHz, 87.5 s, 1,186,146 bytes, SHA-1
-`ddb6810814ec00ee7bdbb43c2e10f431a12b66fe`. The words are the ones on that file's description page:
-9 stanzas, 43 lines, 210 words. The recording is not in this repository.
+**The recording** is *Over The River And Through The Wood*, <!-- ste-off -->arranged and performed<!-- ste-on --> by Grant Raymond Barrett (Wikimedia Commons user Grantyny), February 2006. Its licence is [CC BY 3.0](https://creativecommons.org/licenses/by/3.0). The poem is by Lydia Maria Child, 1845.
 
-**The same lyrics, aligned twice:** on the Demucs vocal stem, and on the song as released with its
-bed in it. The times below are from the aligner's own words file.
+The file is [`File:Over The River And Through The Wood.ogg`](https://commons.wikimedia.org/wiki/File:Over_The_River_And_Through_The_Wood.ogg) on Wikimedia Commons: Vorbis, 44.1 kHz, 87.5 s, 1,186,146 bytes, SHA-1 `ddb6810814ec00ee7bdbb43c2e10f431a12b66fe`. The words are from its description page: 9 stanzas, 43 lines and 210 words. The recording is not in this repository.
 
-| | On the vocal stem | On the song as released |
+**We aligned the same lyrics two times:** on the vocal stem from Demucs, and on the full song. The times are from the file of the aligner.
+
+| | On the vocal stem | On the full song |
 |---|---|---|
-| First word starts, last word ends | 9.58 s, 85.08 s | 6.66 s, 82.94 s |
+| Start of the first word, end of the last word | 9.58 s, 85.08 s | 6.66 s, 82.94 s |
 | Score, median (10th percentile) | 0.85 (0.65) | 0.47 (0.27) |
-| Words scoring under 0.30 | 2 | 26 |
-| A word's length, shortest, median, longest | 40 ms, 180 ms, 1,520 ms | 60 ms, 200 ms, 2,361 ms |
-| Words in a stretch where the stem is more than 30 dB under its median | 0 | 1 (the first word) |
-| Time, on the CPU | 98 s, with the model and data downloads | 40 s |
+| Words with a score below 0.30 | 2 | 26 |
+| Length of a word: shortest, median, longest | 40 ms, 180 ms, 1,520 ms | 60 ms, 200 ms, 2,361 ms |
+| Words in a part where the stem is more than 30 dB below its median | 0 | 1 (the first word) |
+| Time on the CPU | 98 s, with the downloads | 40 s |
 
-The times are those of a machine that was running other jobs. The stem run repeated afterwards, with
-nothing left to download, took 141 s and wrote a byte-identical file, so the output is repeatable
-and the time is not a measure of anything.
+The computer also did other work, and thus the run times are not a benchmark. A second run on the stem took 141 s without downloads, and wrote the same file, byte for byte.
 
-The first lines of the file written from the stem:
+These are the first lines of the file from the stem:
 
 ```text
 [00:09.58]<00:09.58>Over <00:09.80>the <00:09.96>river, <00:10.36>and <00:10.50>through <00:10.94>the <00:11.10>wood,<00:11.34>
@@ -269,51 +229,35 @@ The first lines of the file written from the stem:
 [00:13.62]<00:13.62>The <00:13.78>horse <00:14.02>knows <00:14.20>the <00:14.34>way<00:14.66>
 ```
 
-**Where the two runs disagree.** Median difference of a word's start is 20 ms and the 90th percentile
-is 320 ms; 37 words differ by more than 100 ms and 29 by more than 250 ms, in ten stretches of one to
-six words, 15 earlier on the song and 14 later. The largest are the first word, which the run on the
-song put 2.92 s early, in a part where the vocal stem is quiet (its score there is 0.75), and the last
-word, 1.12 s early.
+**The difference between the two runs.** The median difference in the start of a word is 20 ms, and the 90th percentile is 320 ms. 37 words have a difference of more than 100 ms. 29 have a difference of more than 250 ms, in ten groups of one to six words. In the run on the song, 15 of these are earlier and 14 are later. The largest differences are:
 
-**Where the stem run is least sure.** Its two lowest scores are in "Through the white and drifted
-snow." the first time it comes, at 15.8 s: 0.27 for "Through" and 0.00 for "the", a word 60 ms
-long. The line comes again at 68 s, where "Through" scores 0.45, the fourth lowest of the song. The
-run on the song puts that line's words 0.4 to 0.8 s later than the stem run the first time and 0.3
-to 0.5 s later the second. The four shortest words are all "a", at 40 to 50 ms. The longest are the last two words, at 1.3 and 1.5 s.
+- the first word, which is 2.92 s early in the run on the song, in a quiet part of the stem (its score is 0.75)
+- the last word, which is 1.12 s early.
 
-**What these numbers do not show.** They do not show that the stem run's times are right. They show
-that the aligner was more confident on the stem, that none of its words falls in a stretch where the
-stem is more than 30 dB under the median level of its words, and that the one word that could be
-checked against the stem (the first) was far out on the song. Scores are lower on the song as
-released because the model hears a bed it was not trained on, whether or not the times are worse.
-No stanza stood out in the scores as sung differently from the text; that was read from the scores
-and not by ear.
+**The least reliable words in the run on the stem.** The two lowest scores are in the line "Through the white and drifted snow." at 15.8 s: 0.27 for "Through", and 0.00 for "the", which is 60 ms long.
 
-**What Hearth read.** The `.lrc` was read with `iclforge::lyrics::read_lyrics`, the reader Hearth
-uses, built from the repository's `libs/lyrics` sources: 43 lines, all word-timed, 210 words, none
-going backwards or of no length, and `find_lyrics_file` paired it with a stream of the same name. A
-round trip through `write_lrc`, which is what the window's **Save** calls, kept every word and its
-start and dropped the tag after each line's last word. The timing window itself was not opened on
-this file: what it does with a word-timed file is from its controller's code and the test that
-holds it (`a file that is timed opens as given`). Correcting one word of such a file is held by
-`tst_karaoke_timing.qml`, which opens a three-line enhanced `.lrc` of that shape (a time for each
-line and a tag before each word), chooses a word, and checks what a press, a stamp again and a nudge
-do to it and to nothing else; it runs offscreen and not on a display.
+The line comes again at 68 s, and there "Through" has 0.45, the fourth lowest score. The run on the song puts these words 0.4 to 0.8 s later the first time, and 0.3 to 0.5 s later the second time. The four shortest words are all "a" (40 to 50 ms). The last two words are the longest (1.3 and 1.5 s).
+
+**What these numbers show.** They do not show that the times from the stem are correct. They show these points:
+
+- The aligner had more confidence on the stem.
+- No word from the stem run is in a part where the stem is more than 30 dB below its median.
+- The one word that we could compare with the stem (the first) was very wrong in the run on the song.
+
+The scores on the full song are lower because the model did not learn from music. This is so whether the times are better or worse. No stanza had scores that show a difference between the singer and the text, but we did not listen to it.
+
+**What Hearth read.** We read the file with `iclforge::lyrics::read_lyrics`, which Hearth uses. It found 43 lines with word times and 210 words. No word went back in time or had no length. `find_lyrics_file` found the file for a stream with the same name. `write_lrc`, which **Save** uses, kept each word and its start, and removed the tag after the last word of each line.
+
+We did not open the timing window with this file. Its functions on this page are from the code of its controller and from two tests:
+
+- `a file that is timed opens as given`
+- `tst_karaoke_timing.qml`, which opens an enhanced `.lrc` of three lines and selects a word. It examines the effect of a press, a new stamp and a move on that word and on the others. It runs offscreen, and not on a display.
 
 ## Limits
 
-- **One song, one language, one model.** The English model is trained on read speech. Hebrew has a
-  default model in WhisperX 3.8.6 and Yiddish does not; neither was run.
-- **A bed costs accuracy.** On this song, separating first moved 29 of 210 words by a quarter of a
-  second or more, one by nearly three seconds. Whether separation always helps was not tested.
-  Separation can also remove or smear a vocal, and Demucs's own model page states no licence for
-  its weights.
-- **The text has to be what is sung.** A repeat the singer takes and the text does not have, or the
-  reverse, moves every word after it. Check the text against the recording before aligning.
-- **A held word is one long word.** A word sung across a long note takes the whole of it (1.5 s for
-  the last word of this song), and where the voice stops is the aligner's guess.
-- **The installation is large and slow to resolve,** and a new release of any of its parts can
-  change the result. The versions are the ones stated above.
-- **Correction in Hearth is by ear, a line or a word at a time.** The window does not re-align a
-  stretch, so a run of wrong words is a press or a nudge for each, or a nudge of the line when the
-  whole line is early or late. See [step 5](#5-open-it-in-hearth).
+- **We used one song, one language and one model.** The English model learned from persons who read a text. WhisperX 3.8.6 has a default model for Hebrew but not for Yiddish. There is no recorded test of Hebrew.
+- **Music decreases the accuracy.** On this song, the separation moved 29 of 210 words by a quarter of a second or more, and one by almost three seconds. We did not test whether separation always helps. It can also remove or change a part of a vocal. The page of the Demucs model gives no licence for its weights.
+- **The text must be the same as the song.** If the singer repeats a part that the text does not have, or the opposite, all the words after it move. Compare the text with the recording first.
+- **A long note is one long word.** The word includes the full note (1.5 s for the last word of this song), and the aligner estimates its end.
+- **The installation is large and slow.** A new release of one of its parts can change the result. This page gives the versions that we used.
+- **You correct the file by ear, one line or one word at a time.** The window does not align a part again. If a full line is early or late, move the line. See [step 5](#5-open-it-in-hearth).

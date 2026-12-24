@@ -2,7 +2,7 @@
 
 # app-text-encoding
 
-The legacy code pages a lyrics file can be read in, converted to UTF-8 by the operating system (MultiByteToWideChar, iconv) as the decoder libs/lyrics asks a program for. Internal; linked by forge and the Forge GUI.
+The old code pages of lyrics files. The operating system converts them to UTF-8 (MultiByteToWideChar, iconv), for the decoder interface of libs/lyrics. Internal; linked by forge and the Forge GUI.
 
 A app library, internal to the repository.
 
@@ -17,8 +17,8 @@ cmake --preset config-linux-gcc && cmake --build --preset build-linux-gcc
 ctest --preset test-linux-gcc -L app-text-encoding
 ```
 
-All the projects are in the one CMake build; `ctest -L` runs this project's tests alone.
+All the projects are in one CMake build. `ctest -L` runs only the tests of this project.
 
-The table of projects, what each uses and the rules it is held to:
+For the table of the projects and their rules, see
 [`tools/checks/projects.json`](../../../tools/checks/projects.json) and the
 [projects page](../../../docs/projects.md).
