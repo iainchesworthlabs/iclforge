@@ -137,6 +137,7 @@ void PassthroughOutput::reset_clock_locked() {
 bool PassthroughOutput::start(const ac::StreamStart& stream) {
     const std::lock_guard lock(mutex_);
     pending_.clear();
+    reset_mat_locked();
     decoder_.reset();
     streaming_ = false;
     first_placed_ = false;
@@ -180,6 +181,7 @@ bool PassthroughOutput::start(const ac::StreamStart& stream) {
 void PassthroughOutput::clear() {
     const std::lock_guard lock(mutex_);
     pending_.clear();
+    reset_mat_locked();
     if (format_ && link_->is_open()) {
         link_->flush();
         reset_clock_locked();
@@ -190,6 +192,7 @@ void PassthroughOutput::end() {
     const std::lock_guard lock(mutex_);
     streaming_ = false;
     pending_.clear();
+    reset_mat_locked();
     ended_at_us_ = now_us_();
 }
 
@@ -200,6 +203,7 @@ void PassthroughOutput::set_paused(bool paused) {
     }
     paused_ = paused;
     pending_.clear();
+    reset_mat_locked();
     if (format_ && link_->is_open()) {
         link_->pause(paused);
         if (!paused) {
@@ -223,7 +227,7 @@ void PassthroughOutput::write(const sendspin::BurstChunk& chunk, std::int64_t lo
     }
     offset_us_ = offset;
     if (format_->data_type == ac::DataType::kTruehd) {
-        write_truehd_locked(chunk, local_time);
+        write_truehd_locked(chunk);
         return;
     }
     if (!decoder_) {
@@ -251,7 +255,7 @@ void PassthroughOutput::write(const sendspin::BurstChunk& chunk, std::int64_t lo
     pending_.push_back({.burst = std::move(*burst), .due_us = local_time});
 }
 
-void PassthroughOutput::write_truehd_locked(const sendspin::BurstChunk& chunk, std::int64_t local_time) {
+void PassthroughOutput::write_truehd_locked(const sendspin::BurstChunk& chunk) {
     const std::optional<std::size_t> units = sendspin::count_truehd_units(chunk.chunk.data);
     if (!units || *units > iec::kMatAccessUnitsPerFrame) {
         // parse_burst_chunk() refuses these, so this is a caller that did not ask it.
@@ -263,33 +267,50 @@ void PassthroughOutput::write_truehd_locked(const sendspin::BurstChunk& chunk, s
         // output does not read: the report names the data type and nothing more.
         decoder_ = ac::DecoderReport{.data_type = ac::DataType::kTruehd, .substreams = 1};
     }
-    // One chunk is one burst: its units go into a MAT frame, and a chunk of fewer than 24 (the end
-    // of an item, where a sink joins at a chunk) leaves the rest of the frame's slots empty.
+    const std::int64_t period_us = frames_to_us(format_->frames_per_burst);
+    const std::int64_t timestamp_us = chunk.chunk.timestamp_us;
+    if (mat_packer_.pending() != 0) {
+        const std::int64_t moved_us = timestamp_us - mat_next_us_;
+        if (moved_us >= period_us / 2 || moved_us <= -period_us / 2) {
+            // Chunks are missing, or the server went to another place: this one does not follow on.
+            flush_mat_locked();
+        } else {
+            mat_burst_us_ += moved_us;
+        }
+    }
+    if (mat_packer_.pending() == 0) {
+        mat_burst_us_ = timestamp_us;
+    }
+    mat_next_us_ = timestamp_us + (static_cast<std::int64_t>(*units) * period_us /
+                                   static_cast<std::int64_t>(iec::kMatAccessUnitsPerFrame));
+
     const std::span<const std::byte> payload = std::as_bytes(chunk.chunk.data);
-    iec::MatPacker packer;
-    std::optional<std::vector<std::byte>> burst;
     std::size_t at = 0;
     for (std::size_t unit = 0; unit < *units; ++unit) {
         const std::size_t words = (static_cast<std::size_t>(std::to_integer<unsigned>(payload[at]) & 0x0FU) << 8U) |
                                   std::to_integer<unsigned>(payload[at + 1]);
-        auto packed = packer.push(payload.subspan(at, words * 2));
+        auto packed = mat_packer_.push(payload.subspan(at, words * 2));
         if (!packed) {
             ++counts_.dropped;
+            reset_mat_locked();
             return;
         }
         if (packed->has_value()) {
-            burst = std::move(**packed);
+            pending_.push_back({.burst = std::move(**packed), .due_us = mat_burst_us_ + offset_us_.value_or(0)});
+            mat_burst_us_ += period_us;
         }
         at += words * 2;
     }
-    if (!burst) {
-        burst = packer.flush();
+}
+
+void PassthroughOutput::flush_mat_locked() {
+    if (std::optional<std::vector<std::byte>> burst = mat_packer_.flush()) {
+        pending_.push_back({.burst = std::move(*burst), .due_us = mat_burst_us_ + offset_us_.value_or(0)});
     }
-    if (!burst || burst->size() != format_->burst_bytes) {
-        ++counts_.dropped;
-        return;
-    }
-    pending_.push_back({.burst = std::move(*burst), .due_us = local_time});
+}
+
+void PassthroughOutput::reset_mat_locked() {
+    mat_packer_ = {};
 }
 
 bool PassthroughOutput::streaming() const {
@@ -352,6 +373,12 @@ void PassthroughOutput::fill_slots_locked(std::int64_t now_us) {
             origin_us_ ? *origin_us_ + frames_to_us(static_cast<std::uint64_t>(taken))
                        : opened_at_us_ + options_.start_latency_us + frames_to_us(static_cast<std::uint64_t>(taken));
         const bool placing = moving_ && origin_us_ && streaming_ && !paused_;
+        if (placing && pending_.empty() && mat_packer_.pending() != 0 &&
+            mat_burst_us_ + offset_us_.value_or(0) <= slot_us + period_us / 2) {
+            // TrueHD's last burst is due and no chunk came after it: an item's end, or a server that
+            // is late.
+            flush_mat_locked();
+        }
         if (placing) {
             // A burst more than half its length late cannot be on time in a slot, and is dropped
             // rather than played late: alignment with the group is what a pass-through member keeps.
@@ -401,6 +428,7 @@ void PassthroughOutput::pump() {
         // meanwhile is dropped, and counted as such: a run on a Shield whose HDMI link dropped every
         // 20 s showed a quarter of the bursts missing with no late or dropped burst reported. While
         // the stream is open the link is tried again, since the route comes back with the display.
+        flush_mat_locked();
         counts_.dropped += pending_.size();
         pending_.clear();
         if (streaming_ && now - reopened_at_us_ >= options_.reopen_period_us) {

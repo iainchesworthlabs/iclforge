@@ -17,9 +17,9 @@
 #include "iclforge/sendspin/iclforge_player.hpp"
 #include "iclforge/sink/passthrough.hpp"
 
-// The pass-through output on TrueHD: a chunk of
-// up to 24 access units becomes one MAT burst for the link, which is eight channels wide at 192 kHz
-// (176.4 kHz for the 44.1 kHz family), and goes in the slot it is due in between null bursts. The
+// The pass-through output on TrueHD: the access units of a stream's chunks, up to 24 to a chunk,
+// become MAT bursts for the link, which is eight channels wide at 192 kHz (176.4 kHz for the 44.1
+// kHz family), and each goes in the slot it is due in between null bursts. The
 // oracle is the access units themselves: the real bursts the link was given unwrap to them, in
 // order and unaltered. The link is a model of the Shield's AudioTrack, as test_passthrough.cpp's.
 
@@ -41,7 +41,8 @@ struct Clock {
 
 class MatLink final : public sink::BurstLink {
    public:
-    explicit MatLink(Clock& clock) : clock_(&clock) {}
+    explicit MatLink(Clock& clock, std::uint32_t frames_per_burst = kFramesPerBurst)
+        : clock_(&clock), frames_per_burst_(frames_per_burst) {}
 
     std::expected<void, std::string> open(const sink::LinkFormat& format) override {
         if (refuse) {
@@ -75,7 +76,7 @@ class MatLink final : public sink::BurstLink {
             return std::nullopt;
         }
         const std::uint64_t played = played_frames();
-        const std::uint64_t total = accepted_.size() * static_cast<std::uint64_t>(kFramesPerBurst);
+        const std::uint64_t total = accepted_.size() * static_cast<std::uint64_t>(frames_per_burst_);
         return sink::LinkPosition{.frames_played = played, .frames_queued = total > played ? total - played : 0};
     }
     void flush() override {
@@ -100,11 +101,13 @@ class MatLink final : public sink::BurstLink {
             return 0;
         }
         const auto steps = static_cast<std::uint64_t>((clock_->now - start_us_) / kBurstUs);
-        return std::min<std::uint64_t>(steps * kFramesPerBurst, accepted_.size() * static_cast<std::uint64_t>(kFramesPerBurst));
+        return std::min<std::uint64_t>(steps * frames_per_burst_,
+                                       accepted_.size() * static_cast<std::uint64_t>(frames_per_burst_));
     }
-    [[nodiscard]] std::size_t taken_bursts() const { return static_cast<std::size_t>(played_frames() / kFramesPerBurst); }
+    [[nodiscard]] std::size_t taken_bursts() const { return static_cast<std::size_t>(played_frames() / frames_per_burst_); }
 
     Clock* clock_;
+    std::uint32_t frames_per_burst_;
     bool open_ = false;
     bool started_ = false;
     std::int64_t start_us_ = 0;
@@ -186,7 +189,7 @@ ac::StreamStart truehd_stream(std::int32_t rate) {
 
 }  // namespace
 
-TEST_CASE("passthrough truehd: a chunk of access units is one MAT burst, written in its slot between null bursts",
+TEST_CASE("passthrough truehd: chunks of access units become MAT bursts, written in their slots between null bursts",
           "[sink][passthrough][truehd]") {
     const std::vector<Unit> units = units_of_fixture("truehd_cat_st48_s24.thd");
     const std::size_t chunks = units.size() / 24;
@@ -239,7 +242,7 @@ TEST_CASE("passthrough truehd: a chunk of access units is one MAT burst, written
     CHECK(counts.late == 0);
 }
 
-TEST_CASE("passthrough truehd: a chunk of fewer than 24 units is a burst with the rest of its slots empty",
+TEST_CASE("passthrough truehd: a chunk of fewer than 24 units is a burst with the rest of it empty",
           "[sink][passthrough][truehd]") {
     const std::vector<Unit> units = units_of_fixture("truehd_cat_st48_s24.thd");
     Clock clock;
@@ -255,8 +258,67 @@ TEST_CASE("passthrough truehd: a chunk of fewer than 24 units is a burst with th
     REQUIRE(real.size() == 2);
     CHECK(real[1].size() == iec::kMatBurstBytes);
     const std::vector<Bytes> unwrapped = unwrap(real);
-    REQUIRE(unwrapped.size() == 29);  // the empty slots yield nothing
+    REQUIRE(unwrapped.size() == 29);  // the padding yields nothing
     CHECK(unwrapped[28].size() == units[28].size());
+}
+
+TEST_CASE("passthrough truehd: a stream of uneven timing is packed across its chunks, as the whole stream is",
+          "[sink][passthrough][truehd]") {
+    // Units 2 to 248 samples apart and up to 2,904 bytes long: some start in one burst and end in
+    // the next, so a chunk packed by itself is not a burst of the stream.
+    const std::vector<Unit> units = units_of_fixture("uneven/truehd_m51_s24_192k_uneven.thd");
+    REQUIRE(units.size() == 144);
+    std::vector<std::span<const std::byte>> views;
+    for (const Unit& unit : units) {
+        views.push_back(std::as_bytes(std::span{unit}));
+    }
+    const auto whole = iec::wrap_mat_stream(views);
+    REQUIRE(whole.has_value());
+
+    Clock clock;
+    MatLink link{clock, 3840};
+    sink::PassthroughOutput out{link, [&clock] { return clock.now; }};
+    REQUIRE(out.start(truehd_stream(192000)));
+    for (std::size_t chunk = 0; chunk < 6; ++chunk) {
+        write_units(out, units, chunk * 24, 24, 600'000 + static_cast<std::int64_t>(chunk) * kBurstUs);
+    }
+    for (; clock.now <= 1'800'000; clock.now += 4'000) {
+        out.pump();
+    }
+    Bytes carrier;
+    for (const Bytes& burst : real_bursts(link.accepted())) {
+        carrier.insert(carrier.end(), burst.begin(), burst.end());
+    }
+    CHECK(carrier == *whole);
+    CHECK(out.counts().dropped == 0);
+}
+
+TEST_CASE("passthrough truehd: a chunk that does not follow on starts a burst at its own time",
+          "[sink][passthrough][truehd]") {
+    const std::vector<Unit> units = units_of_fixture("truehd_cat_st48_s24.thd");
+    Clock clock;
+    MatLink link{clock};
+    sink::PassthroughOutput out{link, [&clock] { return clock.now; }};
+    REQUIRE(out.start(truehd_stream(48000)));
+    write_units(out, units, 0, 24, 600'000);
+    write_units(out, units, 24, 24, 620'000);
+    // Two chunks are missing, and the time of the one after them says so.
+    write_units(out, units, 96, 24, 680'000);
+    for (; clock.now <= 1'800'000; clock.now += 4'000) {
+        out.pump();
+    }
+    const auto null = iec::null_burst(iec::kMatBurstBytes);
+    REQUIRE(null.has_value());
+    std::vector<std::size_t> slots;
+    for (std::size_t i = 0; i < link.accepted().size(); ++i) {
+        if (link.accepted()[i] != *null) {
+            slots.push_back(i);
+        }
+    }
+    REQUIRE(slots.size() == 3);
+    CHECK(slots[1] == slots[0] + 1);
+    CHECK(slots[2] == slots[0] + 4);
+    CHECK(out.counts().dropped == 0);
 }
 
 TEST_CASE("passthrough truehd: the link's carrier follows the rate, and a rate TrueHD has no link at is refused",
