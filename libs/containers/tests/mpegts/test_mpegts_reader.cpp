@@ -151,7 +151,7 @@ Bytes pmt_section(std::uint16_t program_number, std::span<const EsSpec> streams,
 
     Bytes body;
     put_u16(body, program_number);
-    put_u8(body, static_cast<std::uint8_t>(0xC1U | (version << 1U)));
+    put_u8(body, static_cast<std::uint8_t>(0xC1U | (static_cast<unsigned>(version) << 1U)));
     put_u8(body, 0x00);
     put_u8(body, 0x00);
     put_u16(body, 0xE100);  // PCR_PID
