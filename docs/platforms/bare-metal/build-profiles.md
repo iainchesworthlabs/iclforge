@@ -156,7 +156,7 @@ whether or not the two files share a key.
 
 | Fragment | In | What it sets |
 |---|---|---|
-| `sdkconfig.defaults` | every profile | Optimisation for size, an 8,192-byte main task stack, 16 MB of flash, the `partitions.csv` table with two application slots, bootloader rollback, 240 MHz |
+| `sdkconfig.defaults` | every profile | Optimisation for size, an 8,192-byte main task stack, 16 MB of flash, the `partitions.csv` table with two application slots, bootloader rollback, 240 MHz, TLS as a client only, no WPA-Enterprise on a chip with its own radio |
 | `sdkconfig.hw` | every profile | The console on the chip's USB-Serial-JTAG port |
 | `sdkconfig.psram` | S3 | Octal PSRAM at 80 MHz, usable by `malloc`, with allocations of 16 KB and over tried there first; the I2S DMA queue; a 32 KB instruction cache; the HTTP play's decode stack in PSRAM; no core dump |
 | `sdkconfig.sendspin` | every profile | The Sendspin player, Wi-Fi, the HTTP source and the control surface on port 80, nothing played at boot, 16 sockets, the decode task on core 1 and lwIP on core 0 |
@@ -164,7 +164,7 @@ whether or not the two files share a key.
 | `sdkconfig.s3-dcache` | `s3-n16r8` | A 64 KB data cache |
 | `sdkconfig.ac4` | the S3 and P4 profiles | The AC-4 decoder, both decode stacks at 40,960 bytes, a frame's per-channel stages on both cores |
 | `sdkconfig.c6` | C6 | The target, 160 MHz, QIO flash, 4 MB of flash with `partitions_c6.csv`, no core pinning |
-| `sdkconfig.sendspin-c6` | C6 | The player sized for a part with no PSRAM: a 49,152-byte Sendspin ring, 4,096-byte chunks, a 24,576-byte Sendspin decode stack, no lyrics and no delay lines, two coded channels at most, 16-bit I2S slots, the floor under which an HTTP play is refused, Opus, and Wi-Fi's code kept out of IRAM |
+| `sdkconfig.sendspin-c6` | C6 | The player sized for a part with no PSRAM: a 49,152-byte Sendspin ring, 4,096-byte chunks, a 24,576-byte Sendspin decode stack, no lyrics and no delay lines, two coded channels at most, 16-bit I2S slots, the floor under which an HTTP play is refused, Opus, Wi-Fi's code kept out of IRAM, and no object reconstruction, so that an Atmos stream plays as its bed |
 | `sdkconfig.flash16mb` | `c6-16mb` | 16 MB of flash with `partitions.csv` |
 | `sdkconfig.p4` | P4 | The target, chip revisions v1.x, 360 MHz, QIO flash, the wide I2S sink and its pins, PSRAM usable by `malloc`, code run from PSRAM, the hosted Wi-Fi buffers in PSRAM, the low-power SRAM kept out of the heap |
 | `sdkconfig.p4-rev3` | `p4-rev3` | Chip revisions v3.01 to v3.99, 400 MHz, the bootloader's log level at Warn so that it fits its window |
@@ -331,7 +331,7 @@ exits 0.
 | Where | When | What it holds |
 |---|---|---|
 | PR Gate, the static checks (`_static.yml`) | Every pull request and merge-queue entry | `check-docs`; the tools' own tests, which hold `profiles.json` to the workflow's build steps, to the release rules in `tools/ci/check_firmware_package.py` and to the baselines; and `check-change` for the Kconfig ([below](#a-new-kconfig-key)) |
-| PR Gate, the `ESP32 profiles` job (`_profiles.yml`) | A pull request that changes `firmware/hearth-sink/`, `firmware/esp-idf/` or the two profile tools; every merge-queue entry and push to `main` | Every profile configured with `idf.py reconfigure` in the `espressif/idf:v6.1` container and passed to `verify`: the fragments, the identity, the locked values and the unplaced keys. Nothing is compiled, so no budget is judged |
+| PR Gate, the `ESP32 profiles` job (`_profiles.yml`) | A pull request that changes `firmware/hearth-sink/`, `firmware/esp-idf/` or the two profile tools; every merge-queue entry and push to `main` | Every profile configured with `idf.py reconfigure` in the `espressif/idf:v6.1.1` container and passed to `verify`: the fragments, the identity, the locked values and the unplaced keys. Nothing is compiled, so no budget is judged |
 | The build jobs of `_build.yml`, called by `ci.yml` | After a merge to `main` whose changes reach the ESP builds, in the nightly run and in a dispatched run | Each profile built, measured with `idf.py size` and passed to `verify` with the budgets; the release images packaged |
 
 The `ESP32 profiles` job is where a pull request that changes a fragment's value or the default of
@@ -471,7 +471,7 @@ Two more places help:
 
 ## Building a board from its profile
 
-These are CI's commands. They need ESP-IDF v6.1 and a checkout of the repository. Give each
+These are CI's commands. They need ESP-IDF v6.1.1 and a checkout of the repository. Give each
 profile its own build directory and its own `sdkconfig` in it, as below: ESP-IDF otherwise keeps
 one `sdkconfig` in the project directory, and a second profile's build inherits the first's.
 Build one profile at a time from one checkout, because the component manager downloads into the

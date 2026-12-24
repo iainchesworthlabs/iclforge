@@ -296,6 +296,14 @@ set(ICLFORGE_BUILD_FUZZERS OFF CACHE BOOL "" FORCE)
 set(ICLFORGE_BUILD_AC4 OFF CACHE BOOL "" FORCE)
 set(ICLFORGE_BUILD_TRUEHD OFF CACHE BOOL "" FORCE)
 
+# Object reconstruction, on unless the project turns it off (CONFIG_ICLFORGE_OBJECTS): the ESP32-C6
+# sink does, since the part cannot reconstruct objects in real time and the code is about 90 KB of flash.
+if(CONFIG_ICLFORGE_OBJECTS)
+    set(ICLFORGE_MINIMAL_OBJECTS ON CACHE BOOL "" FORCE)
+else()
+    set(ICLFORGE_MINIMAL_OBJECTS OFF CACHE BOOL "" FORCE)
+endif()
+
 # The AC-4 decoder is the one addition to that list, behind a switch that is off
 # by default. ICLFORGE_BUILD_AC4 above stays off, since it also builds the
 # encoder, the applications and the tests; ICLFORGE_MINIMAL_AC4 is the root's

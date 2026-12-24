@@ -282,6 +282,16 @@ if(ICLFORGE_MINIMAL_TRUEHD AND NOT ICLFORGE_MINIMAL_DECODER)
         "and needs ICLFORGE_MINIMAL_DECODER=ON (a full build has ICLFORGE_BUILD_TRUEHD).")
 endif()
 
+# Object reconstruction (TS 103 420 clause 6's JOC and the QMF bank it runs through) in the same
+# profile. On by default. Off, the decoder reads a stream's object metadata and plays its bed, as
+# DecoderConfig::skip_object_reconstruction has it do, and the archive carries no reconstruction:
+# about 90 KB of flash on an ESP32-C6, which takes six and a half times real time to reconstruct four
+# objects and has no use for it. firmware/esp-idf/iclforge/CMakeLists.txt sets it from
+# CONFIG_ICLFORGE_OBJECTS.
+option(ICLFORGE_MINIMAL_OBJECTS
+    "Minimum-footprint decoder profile only: build the object reconstruction (OFF plays an Atmos stream's bed)"
+    ON)
+
 # Where a frame's time goes, on a target that cannot run Tracy. Routes the
 # library's ICLFORGE_ZONE_SCOPED_N() markers - the same ones ICLFORGE_ENABLE_TRACY
 # turns into Tracy zones - to two functions the APPLICATION supplies (see

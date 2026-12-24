@@ -84,6 +84,13 @@ Packed for the component registry, the archive carries `libs/ac3` and `cmake` in
 directory, staged by [`tools/packaging/pack_esp_component.py`](../../../tools/packaging/pack_esp_component.py);
 the component's own CMake finds the library either way.
 
+## Object reconstruction
+
+`CONFIG_ICLFORGE_OBJECTS` (on by default) builds the reconstruction of an E-AC-3 Atmos stream's
+objects. Turn it off on a part that cannot do it in real time, such as the
+[ESP32-C6](../../../docs/platforms/bare-metal/esp32-c6.md): the player then plays the stream's bed,
+with the same samples as `PlayerConfig::Objects::kNever`, and the image is about 90 KB smaller.
+
 ## AC-4
 
 `CONFIG_ICLFORGE_AC4` (`idf.py menuconfig`, off by default) builds the AC-4 inspector, core and
@@ -113,7 +120,7 @@ sources only when it was packed with `pack_esp_component.py --with-ac4`.
 | [`examples/i2s_player`](examples/i2s_player/README.md) | Decodes a fixture linked into the image and plays it out of an I2S DAC, printing per-lap timing from the DAC's own clock. The measurement anyone with a board can repeat. |
 | [`firmware/hearth-sink`](../../hearth-sink/README.md), beside the component and naming it as its dependency | Bytes from a flash partition, an SD card, a FAT volume in flash or an HTTP body over WiFi, through the incremental framer, rendered onto a configured layout - stereo, 5.1, 7.1.4 with the objects placed - to an I2S or TDM DAC; a `capture` sink for CI. With `sdkconfig.sendspin` it is a Sendspin player that takes updates over its network. How a real player gets its audio. |
 
-Both are built by CI under `espressif/idf:v6.1`, in the `esp` lane of `ci.yml`, which runs after a
+Both are built by CI under `espressif/idf:v6.1.1`, in the `esp` lane of `ci.yml`, which runs after a
 merge to main that changes the ESP32 trees or a tree its component ships, and nightly
 ([the lane table](../../../docs/ci-lanes.md#lane-table)). `hearth_sink` runs under QEMU there in seven
 shapes, one of which renders a height-object stream onto 7.1.4 and checks every slot's level

@@ -46,6 +46,7 @@
 #include "iclforge/render/trim_delay.hpp"
 #include "iclforge/sendspin/chunks.hpp"
 #include "iclforge/sendspin/iclforge_player.hpp"
+#include "objects_build.hpp"
 #include "opus_stream.hpp"
 
 #include "iclforge/access_units.hpp"
@@ -439,8 +440,9 @@ struct BurstPlayer::Impl {
 
     // Everything that follows from the layout and the decoder's settings.
     void configure(const OutputLayout& new_layout, const iclforge::ac3::DecoderConfig& decoder, iclforge::ac3::DownmixTarget fold,
-                   iclforge::ac3::render::ObjectsPolicy objects, double crossover_hz, const std::optional<Routing>& new_routing,
+                   iclforge::ac3::render::ObjectsPolicy wanted_objects, double crossover_hz, const std::optional<Routing>& new_routing,
                    std::optional<std::span<const double>> trims, std::optional<std::span<const double>> delays) {
+        const iclforge::ac3::render::ObjectsPolicy objects = iclforge::buildable_objects(wanted_objects);
         layout = new_layout;
         serving = iclforge::ac3::render::serve(layout, fold, objects);
         objects_always = objects == iclforge::ac3::render::ObjectsPolicy::kAlways;
