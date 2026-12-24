@@ -124,8 +124,8 @@ constexpr std::array<OptionToken, 169> kOptionTokens{{
     {"strict",
      "decode: exit 2 if a frame or unit was lost after the first one that decoded. The output "
      "still has all that decoded. A lost unit is an AC-4 frame that waits for an I-frame, a "
-     "concealed unit, or a TrueHD unit that a lenient decode dropped. Without strict, such a "
-     "decode exits 0 with a warning."},
+     "concealed unit, a TrueHD unit that a lenient decode dropped, or a last frame that is cut "
+     "off. Without strict, such a decode exits 0 with a warning."},
     {"quiet", "print no status: only the errors and the payload"},
     {"verbose", "always print the progress line on stderr"},
     {"drc=", "§7.7.1 DRC profile (encode) or partial-compression scale (decode)"},
@@ -169,8 +169,9 @@ constexpr std::array<OptionToken, 169> kOptionTokens{{
      "speaker layout, and write that as the output WAV. The layout is a name such as 7.1.4, or a "
      "list such as L,R,C,LFE,Ls,Rs,Lrs,Rrs (provisional)."},
     {"truehd-bed=",
-     "truehd-atmos: the 7.1 bed as a WAV (L R C LFE Ls Rs Lrs Rrs), with the length and rate of "
-     "the objects. Without it, the renderer puts the objects on 7.1 for the bed."},
+     "truehd-atmos: the 7.1 bed as a WAV, with the length and rate of the objects. The channel "
+     "mask gives the speakers. Without a mask, the order is L R C LFE Ls Rs Lrs Rrs. Without "
+     "this option, the renderer puts the objects on 7.1 for the bed."},
     {"truehd-objects-lfe=",
      "truehd-atmos: on (the default) uses the first channel of the objects WAV as the LFE. off "
      "makes each channel an object."},

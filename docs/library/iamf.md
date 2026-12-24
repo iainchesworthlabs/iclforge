@@ -82,6 +82,7 @@ Each field is from the IAMF v2.0.0 specification, and the code in `libs/containe
 | **Metadata OBUs** | ITU-T T.35 and IAMF tags, in the Descriptors and in a Temporal Unit |
 
 - **Loudness.** The library does not measure it. You supply the values in `AudioTrack::stereo_loudness` and `layout_714_loudness`.
+- **Shared parameters.** Two or more definitions can use one `parameter_id` if they have the same type and the same `ParamDefinition`. One Parameter Block then applies to all of them. If the definitions are not the same, `write_descriptors()` gives `kBadDescriptor`. Each recon gain definition must have its own `parameter_id`.
 - **Unknown parameters.** The reader ignores a block with an unknown `parameter_id` or animation type, as the specification tells it to do.
 - **Trim.** `AudioTrack::trim_start_samples` and `trim_end_samples` become the trim of the Audio Frames, shorter IA Samples, and an `edts`/`elst` box. If a programme does not fill its last frame, the writer adds samples and trims them.
 

@@ -89,6 +89,14 @@ void put_empty_basic_and_extended_sus1(BitWriter& w) {
     w.flag(false);  // b_event_probability
 }
 
+// The same for sus_ver 0, whose basic_metadata() starts with the dialogue level.
+void put_empty_basic_and_extended_sus0(BitWriter& w) {
+    w.put(0, 7);    // dialnorm_bits
+    w.flag(false);  // b_more_basic_metadata
+    w.flag(false);  // b_channels_classifier
+    w.flag(false);  // b_event_probability
+}
+
 }  // namespace
 
 // --- basic_metadata() -------------------------------------------------------
@@ -415,6 +423,41 @@ TEST_CASE("metadata fails when tools_metadata_size disagrees with the tools read
     });
     REQUIRE_FALSE(result.has_value());
     CHECK(result.error().error == DecodeError::kInvalidStream);
+}
+
+// One encoder counts no bits for tools it does not send, though the flags that say so are there.
+TEST_CASE("metadata takes a tools_metadata_size of 0 when no tools are sent",
+          "[ac4][decoder][metadata]") {
+    // The two flags of sus_ver 0 are b_drc_present and b_de_data_present; sus_ver 1 has the second.
+    const auto read_flags = [](int sus_ver, bool de_present) {
+        BitWriter w;
+        if (sus_ver == 0) {
+            put_empty_basic_and_extended_sus0(w);
+        } else {
+            put_empty_basic_and_extended_sus1(w);
+        }
+        w.put(0, 7);    // tools_metadata_size_value
+        w.flag(false);  // b_more_bits
+        if (sus_ver == 0) {
+            w.flag(false);  // b_drc_present
+        }
+        w.flag(de_present);  // b_de_data_present
+        w.flag(false);       // b_emdf_payloads_substream, or the first bit of de_data
+        w.put(0, 32);        // more than any of the elements above can want
+        Recorder rec;
+        std::size_t end = 0;
+        MetadataState state;
+        Metadata out;
+        return read_with(w, rec, end, [&](BitReader& r) {
+            return iclforge::ac4::detail::parse_metadata(
+                r, context(ch_mode::kStereo, sus_ver, true), state, out);
+        });
+    };
+    CHECK(read_flags(0, false).has_value());
+    CHECK(read_flags(1, false).has_value());
+    // Dialogue enhancement that is there has to be counted.
+    CHECK_FALSE(read_flags(0, true).has_value());
+    CHECK_FALSE(read_flags(1, true).has_value());
 }
 
 TEST_CASE("metadata reads an inline emdf_payloads_substream()", "[ac4][decoder][metadata]") {

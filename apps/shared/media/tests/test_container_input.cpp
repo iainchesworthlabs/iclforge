@@ -17,6 +17,7 @@
 #include "iclforge/ac3/encoder/silent_frame.hpp"
 #include "iclforge/ac3/io/dec3.hpp"
 #include "iclforge/ac3/io/elementary.hpp"
+#include "iclforge/ac4/encoder/encoder.hpp"
 #include "container_input.hpp"
 #include "container_stream.hpp"
 #include "iclforge/containers/matroska/matroska.hpp"
@@ -155,6 +156,103 @@ TEST_CASE("elementary_stream_from_bytes leaves a bare elementary stream untouche
     CHECK(result.container.codec_id.empty());
     CHECK(result.container.samples == 0);
     CHECK_FALSE(result.container.codec_box.has_value());
+}
+
+TEST_CASE("elementary_stream_from_bytes keeps the whole frames of a recording cut at both ends",
+          "[containers][io2]") {
+    namespace ts = iclforge::containers::mpegts;
+    const auto frame = iclforge::ac3::build_silent_stereo_frame({.bitrate_kbps = 192});
+    REQUIRE(frame.has_value());
+    Bytes stream;
+    for (int i = 0; i < 4; ++i) {
+        stream.insert(stream.end(), frame->begin(), frame->end());
+    }
+    const std::size_t size = frame->size();
+    const Bytes recorded(stream.begin() + 100, stream.end() - 60);
+    const Bytes whole(stream.begin(), stream.begin() + static_cast<std::ptrdiff_t>(2 * size));
+
+    const auto bare = iclforge::apps::elementary_stream_from_bytes(recorded);
+    CHECK(bare.error.empty());
+    CHECK(bare.bytes == whole);
+    CHECK(bare.cut.skipped == size - 100);
+    CHECK(bare.cut.dropped == size - 60);
+    CHECK(
+        iclforge::apps::cut_ends_note(bare.cut) ==
+        "The first whole frame starts at byte 668, and the bytes before it are left out. The last "
+        "708 bytes hold no whole frame and are left out.");
+
+    // Whole ends: nothing left out, and nothing said.
+    const auto same = iclforge::apps::elementary_stream_from_bytes(stream);
+    CHECK(same.bytes == stream);
+    CHECK(iclforge::apps::cut_ends_note(same.cut).empty());
+
+    // A transport stream whose first PES packet starts in the middle of a frame.
+    const std::vector<Bytes> units{Bytes(stream.begin() + 100, stream.begin() + 868),
+                                   Bytes(stream.begin() + 868, stream.end())};
+    ts::AudioTrack track;
+    track.codec = ts::AudioCodec::kAc3;
+    const auto file = ts::mux(track, units);
+    REQUIRE(file.has_value());
+    const auto recording = iclforge::apps::elementary_stream_from_bytes(*file);
+    CHECK(recording.error.empty());
+    CHECK(recording.cut.skipped == size - 100);
+    CHECK(recording.cut.dropped == 0);
+    CHECK(recording.bytes.size() == 3 * size);
+}
+
+TEST_CASE("keep_whole_frames finds the first AC-4 frame and leaves other files alone",
+          "[containers][io2]") {
+    using iclforge::apps::keep_whole_frames;
+    iclforge::ac4::EncoderConfig config;
+    config.channels = 2;
+    config.bitrate_kbps = 64;
+    auto encoder = iclforge::ac4::Encoder::create(config);
+    REQUIRE(encoder.has_value());
+    const std::vector<float> silence(12000);
+    const std::array<std::span<const float>, 2> views{silence, silence};
+    const auto frames = encoder->encode(views);
+    REQUIRE(frames.has_value());
+    REQUIRE(frames->size() >= 3);
+    Bytes stream;
+    std::size_t first = 0;
+    for (const auto& raw : *frames) {
+        const auto framed = iclforge::ac4::sync_frame(raw.raw_ac4_frame, true);
+        stream.insert(stream.end(), framed.begin(), framed.end());
+        first = first == 0 ? framed.size() : first;
+    }
+
+    Bytes late(stream.begin() + 10, stream.end());
+    const auto cut = keep_whole_frames(late);
+    CHECK(cut.skipped == first - 10);
+    CHECK(cut.dropped == 0);
+    CHECK(late == Bytes(stream.begin() + static_cast<std::ptrdiff_t>(first), stream.end()));
+
+    // Its readers stop at a cut last frame by themselves, and say so.
+    Bytes early(stream.begin(), stream.end() - 10);
+    const Bytes before = early;
+    CHECK(keep_whole_frames(early).dropped == 0);
+    CHECK(early == before);
+
+    // A WAV whose samples hold a whole AC-3 frame is a WAV, and bytes with no frame are not
+    // touched.
+    const auto frame = iclforge::ac3::build_silent_stereo_frame({.bitrate_kbps = 192});
+    REQUIRE(frame.has_value());
+    Bytes wav(44, std::byte{0});
+    const std::string_view riff = "RIFF";
+    const std::string_view wave = "WAVE";
+    std::ranges::copy(std::as_bytes(std::span{riff}), wav.begin());
+    std::ranges::copy(std::as_bytes(std::span{wave}), wav.begin() + 8);
+    for (int i = 0; i < 3; ++i) {
+        wav.insert(wav.end(), frame->begin(), frame->end());
+    }
+    const std::size_t wav_size = wav.size();
+    CHECK(keep_whole_frames(wav).skipped == 0);
+    CHECK(wav.size() == wav_size);
+    Bytes noise(5000, std::byte{0x55});
+    CHECK(keep_whole_frames(noise).skipped == 0);
+    CHECK(noise.size() == 5000);
+    Bytes nothing;
+    CHECK(keep_whole_frames(nothing).skipped == 0);
 }
 
 TEST_CASE("elementary_stream_from_bytes reports what each container says about its track",

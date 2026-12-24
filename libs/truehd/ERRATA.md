@@ -133,7 +133,7 @@ with `--handbuilt`, on the hand-built streams, whose manifest says what FFmpeg d
     BACK_RIGHT are Lrs Rrs when the file also has side speakers (the usual 7.1 mask) and Ls Rs when it has none (the usual 5.1
     mask is front, LFE and back), FRONT_LEFT_OF_CENTER and its right are Lc Rc, BACK_CENTER is Cs, TOP_CENTER is Ts, and
     TOP_FRONT_LEFT, TOP_FRONT_CENTER and TOP_FRONT_RIGHT are Lvh, Cvh and Rvh. The top back speakers have no TrueHD channel
-    and are refused. A file with no mask is taken in the order `decode` writes (the default layout for its count). Is that
+    and are refused. A file with no mask is taken in the order of the default layout for its count (L R C LFE Ls Rs Lrs Rrs). Is that
     the reading a disc authoring flow expects, in particular Ls Rs for a 5.1 whose WAV says back, and Lvh Rvh for the front
     heights? **Provisional, owner to confirm.**
 17. **The speakers of the loudness measurement (§13.1; `forge loudness`).** The BS.1770-5 Annex 3 weights are keyed on

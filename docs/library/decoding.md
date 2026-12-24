@@ -27,6 +27,7 @@ fmt::printf("%s, %u Hz, %d channels, %zu access units\n",
 - **`ScannedStream::channels`** is the number of channels that the stream **renders**. For E-AC-3, this includes the `chanmap` of each dependent substream, and is not only the bed.
 - **`access_units`** has one span for each AC-3 syncframe. For E-AC-3, a span is an independent substream with its dependents.
 - **`iclforge::ac3::stream_bsid`** reads only the `bsid`, which is at bit 40 in the two formats. It tells you which format the frame has.
+- **`whole_access_units`** is for a file with cut ends. `scan` refuses a stream that starts or stops in the middle of a frame. Call `whole_access_units(stream)` first, and give its `bytes` to `scan`. The result also has the number of bytes that it left out at the start (`skipped`) and at the end (`dropped`). If the last frame was not complete, `frame_cut_off` is true.
 
 ## A stream that arrives in pieces: `iclforge::ac3::io::AccessUnitAccumulator`
 

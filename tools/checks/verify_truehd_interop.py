@@ -69,11 +69,27 @@ def run_decoder(command, path, scratch):
     return out.read_bytes(), ""
 
 
+# The WAV mask bits of the speakers TrueHD has, in the order a stream carries their channels (TH
+# spec section 13.1): L R C LFE Ls Rs Lvh Rvh Lc Rc Lrs Rrs Cs Ts Cvh.
+STREAM_ORDER_BITS = [
+    0x1, 0x2, 0x4, 0x8, 0x200, 0x400, 0x1000, 0x4000, 0x40, 0x80, 0x10, 0x20, 0x100, 0x800, 0x2000,
+]  # fmt: skip
+
+
+def stream_columns(mask):
+    """For each channel of a WAV with this mask, which channel of the stream it is."""
+    in_stream = [bit for bit in STREAM_ORDER_BITS if mask & bit]
+    return [in_stream.index(bit) for bit in sorted(in_stream)]
+
+
 def wav_as_s32le(data):
-    """A 24-bit PCM WAV's samples as 32-bit little-endian words (the sample in the top 3 bytes)."""
+    """A 24-bit PCM WAV's samples as 32-bit little-endian words (the sample in the top 3 bytes).
+
+    They are in the order the stream carries the channels: a WAV with a mask has them in the order
+    of its bits."""
     if data[:4] != b"RIFF" or data[8:12] != b"WAVE":
         raise ValueError("not a WAV file")
-    offset, bits = 12, 0
+    offset, bits, mask = 12, 0, 0
     while offset + 8 <= len(data):
         tag, size = (
             data[offset : offset + 4],
@@ -82,6 +98,8 @@ def wav_as_s32le(data):
         body = offset + 8
         if tag == b"fmt ":
             bits = int.from_bytes(data[body + 14 : body + 16], "little")
+            if size >= 40:
+                mask = int.from_bytes(data[body + 20 : body + 24], "little")
         elif tag == b"data":
             if bits != 24:
                 raise ValueError(f"{bits}-bit WAV, expected 24")
@@ -89,7 +107,10 @@ def wav_as_s32le(data):
             out = bytearray()
             for at in range(body, body + size - 2, 3):
                 out += b"\x00" + data[at : at + 3]
-            return bytes(out)
+            columns = stream_columns(mask)
+            if columns == sorted(columns):
+                return bytes(out)
+            return in_stream_order(bytes(out), len(columns), columns)
         offset = body + size + (size & 1)
     raise ValueError("no data chunk")
 
@@ -229,7 +250,7 @@ def ffmpeg_major():
 
 def in_stream_order(pcm, channels, columns):
     """32-bit interleaved PCM whose column k holds the stream's channel columns[k], put back in the
-    stream's order (FFmpeg returns the channels of a 7 or 8 channel stream in its own order)."""
+    stream's order (FFmpeg and `forge decode` return a 7 or 8 channel stream in the WAV's order)."""
     words = [pcm[i : i + 4] for i in range(0, len(pcm), 4)]
     out = [b""] * len(words)
     for frame in range(0, len(words), channels):

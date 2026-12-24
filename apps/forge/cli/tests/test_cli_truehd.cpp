@@ -1013,6 +1013,11 @@ void patch_mask(const fs::path& path, std::uint32_t mask) {
               static_cast<std::streamsize>(bytes.size()));
 }
 
+// The channel mask a WAVE_FORMAT_EXTENSIBLE file states.
+std::uint32_t channel_mask_of(const fs::path& path) {
+    return static_cast<std::uint32_t>(le(read_bytes(path), 40, 4));
+}
+
 std::string digest_of(const Wav& wav) {
     return hex(iclforge::base::crypto::sha256(wav.s32le));
 }
@@ -1107,19 +1112,18 @@ TEST_CASE("truehd-encode reads the speakers of the WAV's channel mask",
         REQUIRE(run_cli("truehd-encode \"" + wav.string() + "\" \"" + stream.string() + "\" verify",
                         log) == 0);
         REQUIRE(run_cli("decode \"" + stream.string() + "\" \"" + out.string() + "\"", log) == 0);
-        CHECK(read_text(log).find("(L R C LFE Ls Rs Lrs Rrs)") != std::string::npos);
-        // decode writes the stream's order, L R C LFE Ls Rs Lrs Rrs: the WAV's with its back pair
-        // (columns 4 and 5) and its side pair (6 and 7) swapped.
+        // The stream has L R C LFE Ls Rs Lrs Rrs; decode writes the WAV's own order and states it.
+        CHECK(read_text(log).find("(L R C LFE Lrs Rrs Ls Rs)") != std::string::npos);
         const Wav decoded = read_wav(out);
         REQUIRE(decoded.channels == 8);
+        CHECK(channel_mask_of(out) == 0x63F);
         REQUIRE(decoded.s32le.size() == samples.size() * 4);
-        constexpr std::array<std::size_t, 8> kWavOfStream{0, 1, 2, 3, 6, 7, 4, 5};
         bool equal = true;
         for (std::size_t n = 0; n < kFrames && equal; ++n) {
             for (std::size_t c = 0; c < 8 && equal; ++c) {
                 const auto got =
                     static_cast<std::int32_t>(le(decoded.s32le, (n * 8 + c) * 4, 4)) >> 8;
-                equal = got == samples[n * 8 + kWavOfStream[c]];
+                equal = got == samples[n * 8 + c];
             }
         }
         CHECK(equal);

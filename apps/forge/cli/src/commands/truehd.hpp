@@ -192,7 +192,7 @@ int run_qc_truehd(std::span<const std::byte> stream, std::string_view in_path, c
 
 // `truehd-encode`: the PCM in a WAV, coded losslessly as TrueHD (iclforge::truehd::Encoder) into a
 // bare .thd, or wrapped as .mkv, .mp4 or a Blu-ray .ts. The WAV's channel mask names its speakers
-// (libs/truehd/ERRATA.md, open question 16); a WAV with none is taken in the order `decode` writes
+// (libs/truehd/ERRATA.md, open question 16); a WAV with none is taken in TrueHD's own order
 // (L R C LFE Ls Rs Lrs Rrs). "-" as the output is a bare stream on stdout.
 int run_truehd_encode(std::string_view in_path, std::string_view out_path, const Options& meta);
 

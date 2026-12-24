@@ -1001,8 +1001,13 @@ ParseResult parse_metadata(BitReader& r, const SubstreamContext& ctx, MetadataSt
     }
     // Part 1 clause 4.3.12.1.1: the size in bits of the DRC and dialogue
     // enhancement metadata, which is exactly what lies between here and the
-    // size field.
-    if (r.bit_position() - tools_start != tools_metadata_size) {
+    // size field. A size of 0 is also taken where all that was read is the
+    // flags that say there is neither (libs/ac4/ERRATA.md, "A
+    // tools_metadata_size of 0").
+    const std::size_t tools_bits = r.bit_position() - tools_start;
+    const std::size_t absent_flags = ctx.sus_ver == 0 ? 2 : 1;  // b_drc_present, b_de_data_present
+    if (tools_bits != tools_metadata_size &&
+        !(tools_metadata_size == 0 && tools_bits == absent_flags)) {
         return fail(DecodeError::kInvalidStream,
                     "tools_metadata_size does not match the drc_frame() and dialog_enhancement() "
                     "read");

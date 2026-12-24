@@ -33,12 +33,14 @@
 #include "iclforge/objects/placement.hpp"
 #include "iclforge/objects/scene.hpp"
 #include "iclforge/render/layout.hpp"
+#include "iclforge/truehd/core/format.hpp"
 #include "iclforge/truehd/encoder/encoder.hpp"
 #include "iclforge/truehd/encoder/layout.hpp"
 #include "iclforge/truehd/encoder/ratectl.hpp"
 #include "iclforge/truehd/io/metadata_edit.hpp"
 #include "truehd.hpp"
 #include "truehd_encode.hpp"
+#include "truehd_encode_core.hpp"
 #include "truehd_objects.hpp"
 #include "truehd_rate.hpp"
 #include "truehd_signing.hpp"
@@ -61,6 +63,9 @@ constexpr std::size_t kObjectChannels = 16;
 constexpr std::uint64_t kFrameSamples = th::kOamdFrameSamples;
 constexpr int kUnitSamples = 40;
 constexpr std::string_view kBedLayout = "L,R,C,LFE,Ls,Rs,Lrs,Rrs";
+constexpr std::array<th::Channel, kBedChannels> kBedSpeakers = {
+    th::Channel::kL,  th::Channel::kR,  th::Channel::kC,   th::Channel::kLfe,
+    th::Channel::kLs, th::Channel::kRs, th::Channel::kLrs, th::Channel::kRrs};
 
 // An even fan around the room at ear height, as atmos-encode places the channels of a file that
 // have no direction of their own; each object at unity gain, since a TrueHD object is lossless and
@@ -319,6 +324,7 @@ int run_truehd_atmos(std::string_view objects_path, std::string_view out_path,
     // (libs/render) from the same metadata the stream carries, so that a decoder that plays the bed
     // and one that plays the objects play the same programme (ERRATA.md entry 64).
     std::optional<iclforge::ac3::io::WavData> bed_wav;
+    std::vector<std::size_t> bed_order;  // the WAV channel each channel of the bed is taken from
     if (!meta.thd_bed_path.empty()) {
         auto bed = read_wav_arg(meta.thd_bed_path);
         if (!bed) {
@@ -334,6 +340,25 @@ int run_truehd_atmos(std::string_view objects_path, std::string_view out_path,
                          meta.thd_bed_path, kBedChannels, objects_path);
             return kExitInput;
         }
+        // The mask names the speakers, as it does for truehd-encode; a file with none is in the
+        // bed's own order.
+        const auto layout = iclforge::apps::truehd_encode::layout_of(*bed);
+        if (!layout) {
+            fmt::println(stderr, "error: {}: {}", meta.thd_bed_path, layout.error());
+            return kExitInput;
+        }
+        if (layout->assignment != 0 &&
+            !std::ranges::equal(th::channels_of_assignment(layout->assignment), kBedSpeakers)) {
+            fmt::println(stderr,
+                         "error: {}: the WAV's channel mask does not name the speakers of the bed "
+                         "(L R C LFE Ls Rs Lrs Rrs)",
+                         meta.thd_bed_path);
+            return kExitInput;
+        }
+        for (const std::string& warning : layout->warnings) {
+            fmt::println(stderr, "warning: {}: {}", meta.thd_bed_path, warning);
+        }
+        bed_order = layout->wav_index;
         bed_wav = std::move(*bed);
     }
 
@@ -481,16 +506,12 @@ int run_truehd_atmos(std::string_view objects_path, std::string_view out_path,
     for (std::size_t i = 0; i < channels; ++i) {
         identity[i] = i;
     }
-    std::vector<std::size_t> bed_identity(kBedChannels);
-    for (std::size_t i = 0; i < kBedChannels; ++i) {
-        bed_identity[i] = i;
-    }
     for (std::uint64_t frame = 0; frame * kFrameSamples < frames; ++frame) {
         const std::size_t begin = static_cast<std::size_t>(frame * kFrameSamples);
         const std::size_t end = std::min<std::size_t>(frames, begin + kFrameSamples);
         interleave_wav(*objects_wav, identity, begin, end, object_pcm);
         if (bed_wav) {
-            interleave_wav(*bed_wav, bed_identity, begin, end, bed_pcm);
+            interleave_wav(*bed_wav, bed_order, begin, end, bed_pcm);
         } else {
             // The updates as a reader finds them in the frame's payload (positions to the steps the
             // payload codes), so that the bed is what a renderer of the objects makes of the

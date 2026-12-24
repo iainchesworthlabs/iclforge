@@ -396,7 +396,7 @@ constexpr std::array<Command, 50> kCommands{{
     {"truehd-encode", 3, "<in.wav> <out.thd|out.mkv|out.mp4|out.ts|out.m2ts>",
      "Encodes 1 to 8 channels of 16 or 24 bit PCM to a lossless TrueHD stream. The rate is 44.1, "
      "48, 88.2, 96, 176.4 or 192 kHz. The speakers come from the channel mask of the WAV. Without "
-     "a mask, the order is that of decode (L R C LFE Ls Rs Lrs Rrs). src=, map= and offset= put "
+     "a mask, the order is that of TrueHD (L R C LFE Ls Rs Lrs Rrs). src=, map= and offset= put "
      "the channels of more than one WAV at TrueHD channels. The output is a bare stream, or "
      "Matroska, MP4 or a Blu-ray transport stream for a .mkv, .mp4, .ts or .m2ts name. A decode gives "
      "the same samples, bit for bit, and the strict decode of FFmpeg does too. Each restart "

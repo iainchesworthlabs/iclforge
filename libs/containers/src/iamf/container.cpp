@@ -658,10 +658,25 @@ struct TrackTables {
     std::uint64_t media_duration = 0;
     std::optional<EditList> edit;
     std::vector<SampleRange> samples;
+    std::uint64_t sample_bytes = 0;  // of all of `samples`
     std::uint32_t trex_duration = 0;
     std::uint32_t trex_size = 0;
     std::uint32_t trex_flags = 0;
 };
+
+// Adds a sample that lies inside the file. A track's samples together are no larger than the file,
+// so a table of a few bytes that states a huge number of them, or many that name the same bytes,
+// cannot take more memory than the file accounts for.
+[[nodiscard]] bool add_sample(std::span<const std::byte> data, TrackTables& tables,
+                              const SampleRange& sample) {
+    if (sample.offset > data.size() || sample.size > data.size() - sample.offset ||
+        sample.size > data.size() - tables.sample_bytes) {
+        return false;
+    }
+    tables.sample_bytes += sample.size;
+    tables.samples.push_back(sample);
+    return true;
+}
 
 // A FullBox's version and flags, and the body offset after them.
 struct FullHeader {
@@ -779,7 +794,8 @@ struct FullHeader {
         }
         const std::uint32_t fixed = be32(data, header->body);
         const std::uint32_t count = be32(data, header->body + 4);
-        if (fixed == 0 && static_cast<std::uint64_t>(count) * 4 > stsz->end - header->body - 8) {
+        if (fixed == 0 ? static_cast<std::uint64_t>(count) * 4 > stsz->end - header->body - 8
+                       : static_cast<std::uint64_t>(count) * fixed > data.size()) {
             return std::unexpected(Error::kBadBox);
         }
         for (std::uint32_t i = 0; i < count; ++i) {
@@ -878,8 +894,11 @@ struct FullHeader {
         }
         std::uint64_t offset = chunk_offsets[chunk];
         for (std::uint32_t j = 0; j < per_chunk && sample < sizes.size(); ++j, ++sample) {
-            tables.samples.push_back({offset, sizes[sample], sample < durations.size() ? durations[sample] : 0,
-                                      !sync[sample]});
+            if (!add_sample(data, tables,
+                            {offset, sizes[sample],
+                             sample < durations.size() ? durations[sample] : 0, !sync[sample]})) {
+                return std::unexpected(Error::kBadBox);
+            }
             offset += sizes[sample];
         }
     }
@@ -1087,6 +1106,11 @@ struct FullHeader {
                 first_flags = be32(data, at);
                 at += 4;
             }
+            // A Temporal Unit is never empty, and nothing else would limit a count of empty
+            // samples.
+            if (count != 0 && (header->flags & 0x200U) == 0 && default_size == 0) {
+                return std::unexpected(Error::kBadBox);
+            }
             for (std::uint32_t i = 0; i < count; ++i) {
                 SampleRange sample;
                 sample.duration = default_duration;
@@ -1123,7 +1147,9 @@ struct FullHeader {
                 sample.offset = next_offset;
                 sample.non_sync = (flags & 0x00010000U) != 0;
                 next_offset += sample.size;
-                tables.samples.push_back(sample);
+                if (!add_sample(data, tables, sample)) {
+                    return std::unexpected(Error::kBadBox);
+                }
             }
         }
     }
@@ -1244,9 +1270,7 @@ constexpr std::size_t kMaxIaTracks = 64;
         track.info.timescale = tables.timescale;
         track.info.edit = tables.edit;
         for (const SampleRange& sample : tables.samples) {
-            if (sample.offset > file.size() || sample.size > file.size() - sample.offset) {
-                return std::unexpected(Error::kBadBox);
-            }
+            // add_sample() has held it to the file.
             auto unit = read_temporal_unit(track.sequence,
                                            file.subspan(static_cast<std::size_t>(sample.offset), sample.size));
             if (!unit.has_value()) {

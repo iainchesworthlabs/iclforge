@@ -1254,9 +1254,10 @@ truehd-encode (after the positional arguments):
 
 ```text
 truehd-atmos (after the positional arguments; provisional; the input is a WAV of object channels or an ADM master):
-  truehd-bed=FILE   the 7.1 bed as a WAV (L R C LFE Ls Rs Lrs Rrs), with the length and
-                    rate of the objects. Without it, the renderer puts the objects on
-                    7.1 for the bed.
+  truehd-bed=FILE   the 7.1 bed as a WAV, with the length and rate of the objects. The
+                    channel mask gives the speakers. Without a mask, the order is
+                    L R C LFE Ls Rs Lrs Rrs. Without this option, the renderer puts
+                    the objects on 7.1 for the bed.
   truehd-objects-lfe=on|off
                     on (the default) uses the first channel of the objects WAV as the
                     LFE. off makes each channel an object.

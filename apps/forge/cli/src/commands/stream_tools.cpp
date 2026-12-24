@@ -24,6 +24,7 @@
 #include "../support.hpp"
 #include "ac4_channels.hpp"
 #include "analysis.hpp"
+#include "container_input.hpp"
 #include "iclforge/ac3/analysis/levels.hpp"
 #include "iclforge/ac3/core/eac3_tables.hpp"
 #include "iclforge/ac3/core/types.hpp"
@@ -63,10 +64,15 @@ using iclforge::apps::ac4_meter_rank;
 // produced rather than accumulating.
 namespace {
 
-// `bytes`, read from `path`, scanned.
+// `bytes`, read from `path`, cut down to its whole frames and scanned.
 std::optional<LoadedStream> scan_loaded(std::vector<std::byte> bytes, std::string_view path) {
     LoadedStream loaded;
     loaded.bytes = std::move(bytes);
+    if (const auto note =
+            iclforge::apps::cut_ends_note(iclforge::apps::keep_whole_frames(loaded.bytes));
+        !note.empty()) {
+        fmt::println(stderr, "note: {}: {}", path, note);
+    }
     auto scanned = iclforge::ac3::io::scan(loaded.bytes);
     if (!scanned.has_value()) {
         fmt::println(stderr, "error: {}: {}", path, iclforge::ac3::io::describe(scanned.error()));

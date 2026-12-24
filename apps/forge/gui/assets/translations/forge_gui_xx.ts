@@ -4362,8 +4362,8 @@
             <translation>[Clõsé ~~]</translation>
         </message>
         <message>
-            <source>Codes a WAV file losslessly as TrueHD: the stream decodes to exactly the samples that went in. The WAV's channel mask names the speakers; a file with none is taken in the order forge decode writes. The output is a bare .thd stream, or Matroska (.mkv), MP4 (.mp4) or a Blu-ray transport stream (.m2ts, .ts), whichever its name asks for.</source>
-            <translation>[Cõdés à WÀV fîlé lõssléssly às TrûéHD: thé stréàm décõdés tõ éxàctly thé sàmplés thàt wént în. Thé WÀV's chànnél màsk nàmés thé spéàkérs; à fîlé wîth nõné îs tàkén în thé õrdér fõrgé décõdé wrîtés. Thé õûtpût îs à bàré .thd stréàm, õr Màtrõskà (.mkv), MP4 (.mp4) õr à Blû-rày trànspõrt stréàm (.m2ts, .ts), whîchévér îts nàmé àsks fõr. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+            <source>Codes a WAV file losslessly as TrueHD: the stream decodes to exactly the samples that went in. The WAV's channel mask names the speakers; a file with none is taken in the order L R C LFE Ls Rs Lrs Rrs. The output is a bare .thd stream, or Matroska (.mkv), MP4 (.mp4) or a Blu-ray transport stream (.m2ts, .ts), whichever its name asks for.</source>
+            <translation>[Cõdés à WÀV fîlé lõssléssly às TrûéHD: thé stréàm décõdés tõ éxàctly thé sàmplés thàt wént în. Thé WÀV's chànnél màsk nàmés thé spéàkérs; à fîlé wîth nõné îs tàkén în thé õrdér L R C LFÉ Ls Rs Lrs Rrs. Thé õûtpût îs à bàré .thd stréàm, õr Màtrõskà (.mkv), MP4 (.mp4) õr à Blû-rày trànspõrt stréàm (.m2ts, .ts), whîchévér îts nàmé àsks fõr. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
             <source>Choose WAV…</source>

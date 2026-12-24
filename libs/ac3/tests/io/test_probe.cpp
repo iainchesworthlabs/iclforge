@@ -9,6 +9,7 @@
 #include <span>
 #include <sstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "iclforge/ac3/core/eac3_tables.hpp"
@@ -17,6 +18,7 @@
 #include "iclforge/ac3/decoder/syntax_trace.hpp"
 #include "iclforge/ac3/encoder/eac3_frame.hpp"
 #include "iclforge/ac3/encoder/encoder.hpp"
+#include "iclforge/ac3/encoder/silent_frame.hpp"
 #include "iclforge/ac3/io/elementary.hpp"
 #include "iclforge/ac3/io/metadata_edit.hpp"
 #include "iclforge/ac3/io/probe.hpp"
@@ -574,6 +576,57 @@ TEST_CASE("AccessUnitReader delimits access units the way the format defines the
         CHECK(report->rendered_channels == 8);
         CHECK(report->layout.count == 8);
     }
+}
+
+TEST_CASE("AccessUnitReader gives every whole unit before the place it stops", "[io][probe]") {
+    namespace cm = iclforge::ac3::eac3::chanmap;
+    // How many units come out of the first `size` bytes, and where the reader then fails.
+    const auto walk = [](std::span<const std::byte> stream) {
+        std::string raw(reinterpret_cast<const char*>(stream.data()), stream.size());  // NOLINT
+        std::istringstream in{raw};
+        iclforge::ac3::io::AccessUnitReader reader{in};
+        std::size_t units = 0;
+        auto unit = reader.next();
+        for (; unit.has_value() && !unit->empty(); unit = reader.next()) {
+            ++units;
+        }
+        CHECK_FALSE(unit.has_value());
+        return std::pair{units, reader.byte_offset()};
+    };
+
+    const auto one = iclforge::ac3::build_silent_stereo_frame({.bitrate_kbps = 192});
+    REQUIRE(one.has_value());
+    const auto wide = iclforge::ac3::eac3::build_silent_access_unit(
+        {.independent = {.bitrate_kbps = 448, .acmod = iclforge::ac3::Acmod::k3_2, .lfe = true},
+         .dependents = {
+             {.bitrate_kbps = 224, .acmod = iclforge::ac3::Acmod::k2_2, .chanmap = cm::k71Rear}}});
+    REQUIRE(wide.has_value());
+    const std::vector<std::byte> legacy_unit{one->begin(), one->end()};
+    const std::vector<std::byte> wide_unit{wide->bytes.begin(), wide->bytes.end()};
+    const std::size_t bed = wide->substream(0).size();
+    for (const auto& unit : {legacy_unit, wide_unit}) {
+        CAPTURE(unit.size());
+        std::vector<std::byte> stream;
+        for (int i = 0; i < 4; ++i) {
+            stream.insert(stream.end(), unit.begin(), unit.end());
+        }
+        // Cut in the fourth unit, in its header or past it.
+        for (const std::size_t left : {std::size_t{1}, std::size_t{5}, std::size_t{100}}) {
+            CHECK(walk(std::span{stream}.first(3 * unit.size() + left)) ==
+                  std::pair{std::size_t{3}, std::uint64_t{3 * unit.size()}});
+        }
+        // Sync lost after the third.
+        std::vector<std::byte> lost = stream;
+        lost[3 * unit.size()] = std::byte{0};
+        CHECK(walk(lost) == std::pair{std::size_t{3}, std::uint64_t{3 * unit.size()}});
+    }
+    // A unit whose dependent substream is cut is not whole.
+    std::vector<std::byte> stream;
+    for (int i = 0; i < 3; ++i) {
+        stream.insert(stream.end(), wide_unit.begin(), wide_unit.end());
+    }
+    CHECK(walk(std::span{stream}.first(2 * wide_unit.size() + bed + 40)) ==
+          std::pair{std::size_t{2}, std::uint64_t{2 * wide_unit.size() + bed}});
 }
 
 TEST_CASE("MinMax keeps absent and zero apart", "[io][probe]") {

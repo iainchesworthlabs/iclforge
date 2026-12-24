@@ -1,0 +1,1 @@
+**AC-4 streams that give a metadata size of 0 now decode.** One encoder writes `tools_metadata_size` 0 when a frame has no dynamic range control and no dialogue enhancement, and every frame of its streams was refused. A size that does not agree with the metadata in any other way is still refused.

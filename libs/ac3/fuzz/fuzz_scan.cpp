@@ -1,5 +1,6 @@
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <span>
 #include <vector>
 
@@ -30,7 +31,15 @@
 // reports, and so does the insert into an AC-3 frame.
 extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size) {
     const std::span<const std::byte> bytes{reinterpret_cast<const std::byte*>(data), size};
-    (void)iclforge::ac3::io::scan(bytes);
+    const bool scans = iclforge::ac3::io::scan(bytes).has_value();
+
+    // What whole_access_units leaves out and what it keeps are the stream, and a stream that scans
+    // is kept whole.
+    const auto whole = iclforge::ac3::io::whole_access_units(bytes);
+    if (whole.skipped + whole.bytes.size() + whole.dropped != size ||
+        (scans && whole.bytes.size() != size)) {
+        std::abort();
+    }
 
     if (size < 8) {
         return 0;

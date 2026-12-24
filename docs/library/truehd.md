@@ -194,7 +194,7 @@ forge levels|loudness|mkv|mp4|ts|spdif|unspdif|demux|remux  stream.thd ...
 
 The last line shows commands that read a TrueHD or MLP stream in the same way as AC-3. The [command reference](../forge/cli/commands.md#truehd-and-mlp) has each command and option, and the commands that refuse TrueHD.
 
-- `decode` writes a 24-bit PCM WAV file, with the channels in the sequence of the stream. If that is also the WAV sequence (as for 5.1), the file has a channel mask.
+- `decode` writes a 24-bit PCM WAV file with a channel mask, and the channels are in the WAV sequence. For 7.1, this sequence has the back pair (Lrs Rrs) before the side pair (Ls Rs), and the stream has the side pair first. A layout with a speaker that has no WAV mask bit stays in the sequence of the stream, without a mask.
 - A strict decode stops with exit status 2 at a failed check, or if the reader must look for the next unit. `truehd-check=lenient` counts these and continues.
 - `probe` describes the stream and examines the header, the directory, the parity and the CRC of each unit. If one fails, the exit status is 1.
 
