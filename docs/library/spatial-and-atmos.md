@@ -2,9 +2,7 @@
 
 ## The spatial object layer
 
-`iclforge/render/spatial.hpp`. Mono sources placed on the ITU-R BS.775 ring, rendered to a 5.1
-bed. This is the plain-AC-3 object path: the output is an ordinary 5.1 stream and *nothing
-survives about where the object was*.
+`iclforge/render/spatial.hpp` puts mono sources on the ring of ITU-R BS.775, and renders them to a 5.1 bed. Use it for objects in plain AC-3. The output is a usual 5.1 stream, *without data about the positions*.
 
 ```cpp
 iclforge::spatial::BedRenderer renderer;
@@ -12,11 +10,7 @@ iclforge::spatial::BedRenderer renderer;
 const std::size_t object = renderer.add_object({.azimuth_deg = 0.0, .gain = 0.7});
 ```
 
-Rendering is clocked at the 256-sample block, because that is the rate automation runs at;
-gains ramp linearly within a block, so moving an object does not click. The render path itself
-does not allocate. Neither do `pan_ring` and `pan_direction`: their working storage is on the
-stack, sized to Table E2.5's widest ring, because a part rendering objects calls them once per
-object per frame and the minimum-footprint probe counts every allocation.
+The renderer operates on blocks of 256 samples, which is the rate of the automation. The gains change linearly in a block. Thus an object that moves does not cause a click. The render functions, `pan_ring` and `pan_direction` do not allocate memory.
 
 ```cpp
 // One full turn every two seconds.
@@ -36,20 +30,13 @@ renderer.render_block(audio, block_out);
 
 Full program: [`examples/spatial_objects.cpp`](https://github.com/iainchesworthlabs/iclforge/blob/main/examples/spatial_objects.cpp).
 
-`pan_azimuth(deg)` and `pan_room(x, y)` expose the panner directly if you want the gains
-without the renderer. Both are energy-normalized pairwise (VBAP on the horizontal ring),
-Σg² = 1.
+For only the gains, use `pan_azimuth(deg)` or `pan_room(x, y)`. The two use pairs of speakers with constant energy (VBAP on the horizontal ring, Σg² = 1).
 
-There is no `z`. A 5.1 ring has no height speakers, so a raised source folds onto the ring at
-its azimuth, at full level. Objects never reach the LFE by panning — `lfe_send` is the only
-route.
+There is no `z`, because a 5.1 ring has no height speakers. A high source is on the ring at its azimuth, at its full level. An object goes to the LFE only through `lfe_send`.
 
 ## Objects with metadata: `iclforge::ac3::oba::AtmosEncoder`
 
-`iclforge/ac3/oba/atmos.hpp`. The same objects, but their positions survive: the output is one ordinary
-5.1 E-AC-3 stream with OAMD and JOC payloads riding beside it in an EMDF container
-(TS 102 366 Annex H, carried in a block skip field). A decoder that knows about neither plays
-the bed unchanged, at full level — that is the design target, not a fallback.
+With `iclforge/ac3/oba/atmos.hpp`, the positions stay in the stream. The output is one 5.1 E-AC-3 stream. The OAMD and JOC data is in an EMDF container in a block skip field (TS 102 366 Annex H). A decoder that does not know this data plays the full 5.1 bed.
 
 ```cpp
 constexpr int kObjects = 3;
@@ -75,8 +62,7 @@ const auto unit = encoder.encode_frame(views, placement);
 
 ### Extent and rendering constraints
 
-An object is not necessarily a point. `ObjectPlacement` also carries TS 103 420 §5.6.1's
-extent and rendering-constraint fields, all of which reach OAMD:
+An object can be larger than a point. `ObjectPlacement` also has the size and the rendering constraints of TS 103 420 §5.6.1, and the encoder writes them all to OAMD:
 
 ```cpp
 placement[obj] = {
@@ -107,70 +93,46 @@ placement[obj] = {
 };
 ```
 
-These are **transmitted, not applied by the encoder**. §4.3 makes the renderer, not the decoder,
-responsible for turning an extent into loudspeaker feeds, and the 5.1 downmix this encoder
-builds is a point-source VBAP pan by construction — a downmix that spread the object would
-then be spread *again* by the receiving renderer. So a sized object is transmitted as sized and
-folded into the bed as a point, which is the split used.
+**The encoder sends these properties, and does not apply them.** In §4.3, the renderer makes the speaker signals from the size. If the downmix of the encoder also applied the size, the effect would be there two times. Thus the 5.1 bed has each object as a point.
 
-The renderer that plays the objects back — `iclforge::render::LayoutRenderer`, what Hearth, the
-ESP32 player and `forge decode`'s AC-4 object rendering go through — is where they are applied,
-from the `DisplayObject` that `describe_objects` returns. §5.2 fixes what each property means, and
-Table A.7 which zones each speaker is in, so the renderer follows the meaning rather than
-inventing one:
+`iclforge::render::LayoutRenderer` applies them, from the `DisplayObject` that `describe_objects` returns. Hearth, the ESP32 player and the AC-4 object rendering of `forge decode` use this renderer. It follows §5.2 and the speaker zones of Table A.7:
 
-| Property | What the renderer does |
+| Property | Operation of the renderer |
 |---|---|
-| **Channel lock** (`snap`, §5.2.5) | The one speaker nearest the object, at unit gain: "constrained to a single speaker", no panning between. It wins over size. |
-| **Zone constraints** (§5.2.6, Tables 20 and 21) | The speakers in an excluded zone are taken out of the set the object is panned over, so the object moves rather than gets quieter. A surround pair is the back zone in a 5.X layout and the side zone in a larger one (Table A.7 note 2); the Top-Bottom zone answers to `b_enable_elevation` alone. A constraint no speaker of the layout satisfies (a stereo room asked for "surround only") cannot be honoured and the object plays unconstrained. |
-| **Size** (§5.2.2) | The cuboid `width`/`depth`/`height` describe, centred on the position, in room units, rendered as that cuboid sampled at the centre and the two ends of each axis it extends along (27 points at most), each point panned and their powers averaged: more speakers at the same level, never louder. |
+| **Channel lock** (`snap`, §5.2.5) | The object is in the one nearest speaker at unit gain. This has priority over the size. |
+| **Zone constraints** (§5.2.6, Tables 20 and 21) | The renderer does not use the speakers of an excluded zone, and moves the object to the others at the same level. A surround pair is in the back zone in a 5.X layout, and in the side zone in a larger one. `b_enable_elevation` controls the Top-Bottom zone. If no speaker is permitted, the renderer ignores the constraint. |
+| **Size** (§5.2.2) | The renderer uses a maximum of 27 points in the volume of `width`, `depth` and `height`. It pans each point, and calculates the mean power. The object is in more speakers, but is not louder. |
 
-An object that says none of this — a point, no lock, no zone, elevation allowed, which is what a
-bed channel always is — renders exactly as it did before the renderer read any of it. Object
-**divergence** (§5.2.7) is carried and reported but not applied: the standard gives the amount
-and says nothing of where the two objects it makes should sit, so there is nothing to follow.
+A bed channel is always a point without these properties. The renderer does not apply the **divergence** of an object (§5.2.7), but the stream and the report have it. The standard does not give the positions of its two objects.
 
-`Keyframe` carries the same four fields. `size` interpolates between keyframes the way position
-and gain do (BS.2076-2 §10.3 lists width/height/depth among its interpolatable parameters);
-`snap`, `zone` and `enable_elevation` do not — they are discrete decisions with no meaningful
-halfway point, so `evaluate()` holds the earlier keyframe's value until the later one is reached.
+`Keyframe` has the same four fields. `size` changes gradually between keyframes, as position and gain do (BS.2076-2 §10.3). `snap`, `zone` and `enable_elevation` change only at the next keyframe.
 
 Full program: [`examples/atmos_objects.cpp`](https://github.com/iainchesworthlabs/iclforge/blob/main/examples/atmos_objects.cpp).
 
 | `AtmosConfig` | Default | Notes |
 |---|---|---|
-| `sample_rate` | `k48000` | Handed straight to the bed's own `eac3::FrameConfig`; nothing in the object layer reads it. |
-| `bitrate_kbps` | 448 | Per substream, as everywhere else. The object metadata competes with the mantissas for the same frame, so an object stream needs headroom a plain 5.1 stream does not. |
-| `dialnorm` | 31 | 1–31 (§5.4.2.8), as on the plain encoders. |
-| `num_bands_idx` | 4 | Index into `oba::joc::kNumBands` (Table 50). More bands cost codewords without giving the matrix anything new to say. |
-| `fine_quant` | `false` | §6.3.3.7's half-step quantizer, roughly one more bit per coefficient. Worth it when objects are nearly degenerate. |
-| `fast_mdct` | `true` | The §7.9.4 fast forward MDCT for the whole object encode: the bed's substream (via `eac3::FrameConfig::fast_mdct`) **and** the per-object `band_energy` transforms feeding the reconstruction-matrix solve. `false` forces the direct §8.2.3.2 reference form everywhere, for validation — the CLI spells that `fast-mdct=off` on the `atmos*` commands. |
-| `joc_domain` | `oba::joc::Domain::kQmf` | Where the reconstruction matrix is estimated. `kQmf` is §7.1's 64-band complex filterbank — what §6.6.6 describes and what a licensed decoder reconstructs in. `kMdctBand` is the 256-bin MDCT approximation this project used before it had a filterbank: cheaper, about 5 dB worse per object, and only correct against a decoder told the same thing. CLI: `joc-domain=mdct`. |
+| `sample_rate` | `k48000` | For the `eac3::FrameConfig` of the bed. |
+| `bitrate_kbps` | 448 | For each substream. The object data uses a part of the frame, and thus the stream needs more than a plain 5.1 stream. |
+| `dialnorm` | 31 | 1 to 31 (§5.4.2.8). |
+| `num_bands_idx` | 4 | A position in `oba::joc::kNumBands` (Table 50). More bands use more bits, and do not make the matrix more accurate. |
+| `fine_quant` | `false` | The half-step quantizer of §6.3.3.7, with about one more bit for each coefficient. Use it if the objects are almost the same. |
+| `fast_mdct` | `true` | The fast MDCT of §7.9.4 for the bed and for the matrix. `false` selects the direct calculation, for tests. In the CLI, this is `fast-mdct=off`. |
+| `joc_domain` | `oba::joc::Domain::kQmf` | The domain of the matrix. `kQmf` is the filterbank of §7.1 with 64 complex bands, as in a licensed decoder. `kMdctBand` is an approximation with less calculation. It is about 5 dB worse for each object, and the decoder must use the same setting. In the CLI, this is `joc-domain=mdct`. |
 
-At most 16 objects (`oba::joc::kMaxObjects`, per TS 103 420 §8.3.2.2). `encoder.bed()` returns the
-5.1 bed the last frame encoded — what a legacy decoder hears, and the thing most worth
-checking — and `encoder.parameters()` the pre-quantization reconstruction matrix.
+There is a maximum of 16 objects (`oba::joc::kMaxObjects`, TS 103 420 §8.3.2.2). `encoder.bed()` gives the 5.1 bed of the last frame, which an older decoder plays. `encoder.parameters()` gives the matrix before the quantization.
 
-The matrix is the minimum mean-square estimate `M = P Dᵀ (D P Dᵀ + εI)⁻¹`. Because the encoder
-built the downmix it knows `D` exactly rather than estimating it, which makes the solve
-near-exact for well-separated objects. `P` — each object's per-band power — is read off §7.1's
-complex QMF, which is the domain the decoder will apply the result in; see
-[which domain the matrix lives in](../concepts/atmos-joc.md#which-domain-the-matrix-lives-in).
-Two limits are structural, not bugs: objects sharing a direction cannot be separated by any
-linear combination of the bed, and Dolby's decoder will not treat these as objects at all. Both
-are covered in [Atmos & JOC](../concepts/atmos-joc.md#two-limitations).
+The matrix is the minimum mean-square estimate `M = P Dᵀ (D P Dᵀ + εI)⁻¹`. The encoder made the downmix, and thus knows `D` exactly. For objects with sufficient distance between them, the result is almost exact. `P` is the power of each object in each band, from the QMF of §7.1 ([Which domain the matrix lives in](../concepts/atmos-joc.md#which-domain-the-matrix-lives-in)).
+
+There are two limits, and they are not errors ([Atmos & JOC](../concepts/atmos-joc.md#two-limitations)):
+
+- No calculation can separate objects that have the same direction.
+- The decoder of Dolby does not accept these objects as objects.
 
 ## Channel-based-immersive (CBI) beds
 
-Everything above assumes objects: free-floating placements an application authors. A CBI
-programme is the other shape TS 103 420 allows — a *bed*, a fixed speaker layout (5.1.4, 7.1.4,
-9.1.6) coded through OAMD+JOC exactly like objects but anchored to speaker labels rather than
-positions, `program.dynamic_objects == 0` throughout. It is what Dolby's own DEE encoder produces
-from `--input-format cbi_wav`, and it is what most channel-based-immersive Atmos content actually
-is — see [Atmos & JOC](../concepts/atmos-joc.md#oamd)'s "a programme need not be objects" note.
+TS 103 420 also has a second type of programme, with only a *bed*. This is a fixed speaker layout (5.1.4, 7.1.4, 9.1.6) in OAMD and JOC. Its channels have speaker labels and not positions, and `program.dynamic_objects` is 0. The DEE encoder of Dolby makes it with `--input-format cbi_wav`. Most Atmos content that is channel-based uses it ([Atmos & JOC](../concepts/atmos-joc.md#oamd)).
 
-`AtmosEncoder` has a second constructor for it, taking a `BedProgram` (the Table 12 bed
-assignment) instead of an object count:
+For this, `AtmosEncoder` has a second constructor. It takes a `BedProgram` (the bed of Table 12), and not a number of objects:
 
 ```cpp
 using iclforge::objects::oba::bed;
@@ -179,56 +141,35 @@ const std::uint16_t layout = bed::kLR | bed::kC | bed::kLfe | bed::kLsRs |
 iclforge::ac3::oba::AtmosEncoder encoder{{.bitrate_kbps = 448}, iclforge::ac3::oba::BedProgram{.bed = layout}};
 ```
 
-`encode_bed_frame` replaces `encode_frame`: no `ObjectPlacement` to supply, because a bed
-channel's position comes from its label, not an argument (TS 103 420 §5.5.9) — just one span of
-audio per channel, in `iclforge::objects::oba::bed_labels(layout)`'s own order (LFE included, at whichever
-position that order puts it):
+Use `encode_bed_frame`, and not `encode_frame`. There is no `ObjectPlacement`, because the label gives the position (TS 103 420 §5.5.9). Give one span for each channel, in the sequence of `iclforge::objects::oba::bed_labels(layout)`, with the LFE in its position there:
 
 ```cpp
 // channels.size() == iclforge::objects::oba::bed_channel_count(encoder.program()).
 const auto unit = encoder.encode_bed_frame(channels);
 ```
 
-Every channel but the LFE is folded onto the 5-channel ring at its own fixed, speaker-implied
-position and reconstructed by JOC from there — the base ring channels (L, C, R, Ls, Rs) at unity,
-since they physically **are** the downmix, and every other bed channel (Lb/Rb, the height pairs,
-Lw/Rw) at a small fixed downmix attenuation, a non-normative encoder policy choice (see
-`kExtensionDownmixScale` in `atmos.cpp`) that a JOC-aware decoder undoes exactly, the same way it
-already undoes an authored object's own gain. The LFE feeds the bed's own LFE channel directly,
-unpanned — it is not a JOC object either way (§6.3.2.2 bypasses it for a bed programme exactly as
-it does for a dynamic-object one).
+**The downmix.** Each channel other than the LFE goes to the ring of five channels at the position of its speaker, and JOC reconstructs it. L, C, R, Ls and Rs have unit gain. The others (Lb and Rb, the height pairs, Lw and Rw) have a small constant attenuation. This is our own selection (`kExtensionDownmixScale` in `atmos.cpp`), and a JOC decoder removes it exactly. The LFE goes directly to the LFE of the bed, and is not a JOC object (§6.3.2.2).
 
-The channel order is checked against real DEE-produced streams for all three layouts
-(`libs/ac3/tests/oba/test_dee_joc_fixture.cpp`: `dee_joc_514.ec3` by tone, `dee_joc_714.ec3` and
-`dee_joc_916.ec3` one channel at a time). Table 12's order and the order a production tool takes
-its input in are different permutations at 9.1.6 — the wides are last in the bed and follow the
-rears at the input — and the objects come back as the bed's labels say. `forge atmos-cbi` is the
-CLI surface — see [CLI commands](../forge/cli/commands.md).
+**The sequence of the channels.** We compared it with real DEE streams for the three layouts, in `libs/ac3/tests/oba/test_dee_joc_fixture.cpp`. For 9.1.6, the sequence of Table 12 is different from the input sequence of a production tool. The wide channels are last in the bed, but come after the rears at the input. The objects of the decoder have the labels of the bed.
+
+In the CLI, use `forge atmos-cbi` ([CLI commands](../forge/cli/commands.md)).
 
 ## Getting the objects back: `oba::joc::reconstruct`
 
-`Eac3Decoder` reconstructs object audio into `DecodedSubstream::object_audio` whenever a frame
-carries JOC, using `DecoderConfig::joc_domain` — `kQmf` by default, the same pair the encoder
-estimated in. The result **lags the bed**, and by how much depends on the domain:
+If a frame has JOC, `Eac3Decoder` puts the audio of the objects in `DecodedSubstream::object_audio`. `DecoderConfig::joc_domain` selects the domain, with `kQmf` as the default. The audio of the objects is **later than the bed**:
 
 ```cpp
 // 256 samples of encode+decode, plus the JOC transform pair's own delay.
 const int delay = 256 + iclforge::objects::oba::joc::reconstruction_delay(config.joc_domain);
 ```
 
-`oba::joc::reconstruction_delay()` returns 576 for `kQmf` (the filterbank's 640-tap window less one
-64-sample hop) and 256 for `kMdctBand`. Ask it rather than hard-coding either: code that compares
-reconstructed objects against a known source and gets the shift wrong measures the latency
-instead of the reconstruction, and still looks plausible.
+`oba::joc::reconstruction_delay()` returns 576 for `kQmf` (the window of 640 taps less one step of 64 samples), and 256 for `kMdctBand`. Always use this function, and not a constant. If you compare the objects with the source and the shift is incorrect, the result is wrong, but can look correct.
 
-The filterbank is usable on its own as `iclforge::dsp::QmfAnalysis` / `QmfSynthesis` (`iclforge/dsp/qmf.hpp`)
-— 64 complex subbands, one timeslot per 64 samples, perfect reconstruction.
+You can also use the filterbank separately: `iclforge::dsp::QmfAnalysis` and `QmfSynthesis` in `iclforge/dsp/qmf.hpp`. It has 64 complex bands, one time slot for each 64 samples, and perfect reconstruction.
 
 ## Scripted motion: `iclforge::objects::oba::motion`
 
-`iclforge/objects/motion.hpp`. `AtmosEncoder::encode_frame` always took a fresh `ObjectPlacement` per
-call; what this adds is a shared way to say *where* an object is at a given moment, so a caller
-stops reimplementing that per-frame math independently the way `atmos_objects.cpp` does.
+`AtmosEncoder::encode_frame` takes a new `ObjectPlacement` for each call. `iclforge/objects/motion.hpp` calculates it from a path and a time:
 
 ```cpp
 // A closed-form orbit - evaluated exactly rather than decimated into
@@ -254,25 +195,13 @@ const auto unit = encoder.encode_frame(views, placement);
 
 Full program: [`examples/scripted_object_motion.cpp`](https://github.com/iainchesworthlabs/iclforge/blob/main/examples/scripted_object_motion.cpp).
 
-`ObjectPath` is a `std::variant` of the two kinds behind one `evaluate(time_s)` interface, so a
-caller doesn't need to know which one it holds. It is the *per-object* layer: one object, one
-path, no notion of a scene. `forge atmos`'s built-in orbit and `live`'s `atmos` mode use it
-directly; anything with more than one object and a file to load from wants `ObjectScene` below.
+`ObjectPath` is a `std::variant` of the two types, with one `evaluate(time_s)`. It is for one object. The orbit of `forge atmos` and the `atmos` mode of `live` use it. For more than one object with a file, use `ObjectScene`.
 
 ## The scene: `iclforge::objects::oba::ObjectScene`
 
-`iclforge/objects/scene.hpp`. `AtmosEncoder::encode_frame` takes one `ObjectPlacement` per object per
-frame and nothing more, so every caller that wanted a *scene* — objects with names, a bed
-assignment, automation, a file it can be saved to and reloaded from — used to build its own.
-`forge atmos-path` grew a keyframe-file grammar; the GUI's timeline grew a parallel one it
-exports in that grammar; the station-broadcast example hard-coded a cue table in C++. This is
-the one description they share.
+`iclforge/objects/scene.hpp` describes a full *scene*. It has objects with names, a bed, the automation, and a file format. `forge atmos-path`, the timeline of the GUI and the station broadcast example share it.
 
-It is **metadata and authoring**, deliberately. A scene says where an object is at a moment in
-time; turning that into speaker feeds is the encoder's job, and a room-corrected render is
-[Cavern](https://github.com/VoidXH/Cavern)'s rather than this project's. `Orientation` below is the
-same kind of thing: it rewrites the coordinates that go into OAMD, so what reaches the
-bitstream is an ordinary scene that happens to have been turned.
+A scene has **only metadata**. It tells you the position of an object at a time. The encoder makes the audio of the bed from it. For a render that is adapted to a room, use a program such as [Cavern](https://github.com/VoidXH/Cavern). `Orientation` turns the scene before the encoder gets it, and the bitstream is that of a usual scene.
 
 ```cpp
 using iclforge::objects::oba::Interpolation;
@@ -295,30 +224,26 @@ Full program: [`examples/scripted_object_motion.cpp`](https://github.com/iainche
 
 ### Interpolation and ramp semantics
 
-Each automation point states how the segment that *starts* at it reaches the next one, so one
-object can hold, then slide, then ease without being split into three:
+Each point sets how the object moves to the next point:
 
 | `Interpolation` | Between two points |
 |---|---|
-| `kHold` | Step. The value stays this point's until the next point's instant, then jumps. Mostly for gain gating and cue-accurate teleports — a position step is audible as a click in the panning. |
-| `kLinear` (default) | Straight line, component by component. Exactly what `KeyframePath` has always done, which is why a scene built from a legacy keyframe file evaluates to the same doubles that file always produced. |
-| `kSmooth` | Smoothstep, `f*f*(3-2f)`: the value leaves and arrives with zero slope. For where a linear ramp corners audibly. |
+| `kHold` | A step. The value stays until the time of the next point. Use it to turn a gain on or off, or for an immediate move. You can hear a step in the position as a click. |
+| `kLinear` (default) | A straight line for each value. `KeyframePath` does the same, and thus an older keyframe file gives exactly the same values. |
+| `kSmooth` | `f*f*(3-2f)`: the value starts and stops gradually. Use it where you can hear the corners of a straight line. |
 
-Outside the authored range, both ends **hold**: an object sits still before its first cue and
-stays put after its last, rather than extrapolating into the wall or going silent. An object
-with one point never moves. Callers evaluate at the frame's **end** time — every encode loop in
-this repository does — because `AtmosEncoder` ramps its bed between successive frames'
-placements, so the placement handed in is the value that ramp arrives *at*.
+Before the first point and after the last, the value stays constant. An object with one point never moves.
+
+Calculate the position at the **end** of the frame. `AtmosEncoder` moves its bed from the last placement to the new one during the frame, and arrives at the new one at the end.
 
 ### Orientation
 
-`Orientation` rotates the whole scene about the room's centre on the way out of `evaluate()`.
-Angles are radians (`orientation_from_degrees()` converts); rotation runs in a centred cube —
-x and y mapped from `[0,1]` to `[-1,+1]`, z already centred per §4.2.1 — applied yaw, then
-pitch, then roll, and mapped back with a clamp to the room. Positive yaw turns the scene
-clockwise seen from above, positive pitch raises the front, positive roll raises the right. An
-all-zero `Orientation` is an *exact* no-op, not a rotation by zero, so an un-turned scene's
-positions are bit-identical to the authored doubles.
+`Orientation` turns the full scene around the centre of the room, in the output of `evaluate()`:
+
+- The angles are in radians, and `orientation_from_degrees()` converts them.
+- The sequence is yaw, pitch, roll. A position outside the room moves to its limit.
+- A positive yaw turns the scene clockwise, as you see it from above. A positive pitch lifts the front, and a positive roll lifts the right.
+- If all the angles are zero, the positions do not change by one bit.
 
 ```cpp
 scene.set_orientation(iclforge::objects::oba::orientation_from_degrees(90, 0, 0));  // front wall → right wall
@@ -326,10 +251,7 @@ scene.set_orientation(iclforge::objects::oba::orientation_from_degrees(90, 0, 0)
 
 ### The live half: `SceneCursor`
 
-`SceneCursor` is the same timeline with per-object overrides an external source pushes in as
-they arrive — the seam a live position source and the GUI's live room plug into. OSC (below) is
-the one live source; the `positions=` token takes nothing else, and no MIDI or game-controller
-source exists.
+`SceneCursor` is the same timeline, but an external source can replace the position of an object while the program runs. OSC (the next section) is the only live source. There is no source for MIDI or a game controller.
 
 ```cpp
 iclforge::objects::oba::SceneCursor cursor{std::move(scene)};
@@ -338,19 +260,11 @@ cursor.sample_into(seconds, placement);   // overridden objects report the pushe
 cursor.release(0);                        // back to the authored timeline
 ```
 
-Latest-value-wins, with nothing interpolated between updates, deliberately: a controller's
-update rate is not the frame rate, guessing an intermediate position would invent motion nobody
-authored, and `AtmosEncoder` already ramps its bed between the placements it is handed — which
-is the right place for that smoothing, since it is the thing that knows the frame boundary. The
-scene's orientation applies to pushed placements too, so a live object and its authored
-neighbours never end up in different rooms.
+The last value is the one in use, and the cursor calculates no values between two updates. A controller has a different rate from the frames, and `AtmosEncoder` already makes the movement smooth. The orientation of the scene also applies to these positions.
 
 ### The OSC wire form
 
-`iclforge/objects/scene_osc.hpp`. A third reader of a per-object update, beside the JSON and
-keyframe-text forms above. Where those two AUTHOR a timeline up front, this one feeds
-`SceneCursor` while a session is running: parse one UDP datagram from a show-control rig or a
-DAW into zero or more updates, merge each onto the object's current placement, push the result.
+`iclforge/objects/scene_osc.hpp` reads updates from OSC messages, for example from a show controller or a DAW. It gives them to `SceneCursor` during a session. It reads one UDP packet, and returns zero or more updates. Add each to the present placement of its object:
 
 ```cpp
 // Stands in for one UDP datagram addressed to /object/0/xyz, as a show-
@@ -379,53 +293,24 @@ for (const auto& update : iclforge::objects::oba::parse_osc_packet(datagram, &st
 
 Full program: [`examples/osc_object_control.cpp`](https://github.com/iainchesworthlabs/iclforge/blob/main/examples/osc_object_control.cpp).
 
-Address patterns match LITERALLY — no OSC glob (`?`/`*`/`[]`/`{}`) matching — with `<n>` the
-0-based object index:
+The addresses must be exact, because the OSC patterns (`?`, `*`, `[]`, `{}`) are not available. `<n>` is the number of the object, from 0:
 
 | Address | Type tag | Meaning |
 |---|---|---|
-| `/object/<n>/xyz` | `,fff` | Position, the same room-coordinate convention `Position`/the keyframe grammar use per §4.2.1: x∈[0,1], y∈[0,1], z∈[-1,1]. |
-| `/object/<n>/gain` | `,f` | Linear gain — matches `ObjectPlacement::gain`, not dB. |
-| `/object/<n>/lfe` | `,f` | Linear LFE send. |
-| `/object/<n>/release` | `,` (no args) | Hand to `SceneCursor::release(object)` instead of `apply()`/`push()` — there is no placement to merge, only a request to stop overriding. |
+| `/object/<n>/xyz` | `,fff` | The position in the room (§4.2.1): x and y from 0 to 1, and z from -1 to 1. |
+| `/object/<n>/gain` | `,f` | The linear gain, as in `ObjectPlacement::gain`, and not dB. |
+| `/object/<n>/lfe` | `,f` | The linear LFE send. |
+| `/object/<n>/release` | `,` (no args) | Call `SceneCursor::release(object)`. The object goes back to its timeline. |
 
-`apply()` is the piece worth understanding before wiring this up, because it encodes a real
-correctness rule rather than a convenience. `SceneCursor::push()` replaces a *whole*
-`ObjectPlacement`, so routing a position-only OSC message straight through a
-default-constructed placement would silently reset that object's gain to 1.0 and drop its
-`lfe_send` — destroying whatever gain law the caller already has running for it. `apply()`
-merges the wire update onto a *base* placement instead — typically
-`cursor.scene().evaluate(object, time_s)`, this object's currently-authored value — so every
-field the OSC message didn't touch carries through unchanged.
+**Always use `apply()`.** `SceneCursor::push()` replaces the *full* placement. If you push an update that has only a position, the gain becomes 1.0 and the LFE send becomes 0. `apply()` puts the update on a *base* placement, usually `cursor.scene().evaluate(object, time_s)`. The other fields then stay as they are.
 
-The other half of the rule is about position, and it is easy to get backwards: `apply()` never
-reuses `base`'s position as the merged position, even when the incoming update carries none of
-its own. That is deliberate, not an oversight. `ObjectScene::evaluate()` has *already* rotated
-the position it hands back (the scene's `Orientation`, applied on the way out of `evaluate()`),
-and `SceneCursor::sample_into()` rotates a *pushed* placement's position again on the way to the
-encoder. Push a once-already-rotated position back in and a non-identity `Orientation` rotates
-it twice. So a gain- or lfe-only update that arrives before this object has ever had a position
-pushed has nothing safe to push yet — `apply()` returns `std::nullopt` in that case, meaning
-"nothing ready to push." A caller wiring this up for real is responsible for remembering that
-update against the object and re-applying it once a position finally arrives.
+**`apply()` does not use the position of the base.** `ObjectScene::evaluate()` already turned that position by the `Orientation`, and `SceneCursor::sample_into()` turns a pushed position again. Thus, if an update has only a gain or an LFE send, and the object did not get a position before, `apply()` returns `std::nullopt`. Keep this update, and apply it when a position arrives.
 
-This header is pure, portable, zero-socket, zero-thread code — no I/O of any kind — and is
-fuzzed (`libs/objects/fuzz/fuzz_osc_parse.cpp`) and unit-tested (`libs/objects/tests/test_scene_osc.cpp`) accordingly.
-The actual UDP listener, `iclforge::audio::LivePositionSource`, is a separate, app-serving-only piece
-and is **not** part of this installed library, for the same reason the rest of `iclforge::audio`
-isn't (see [Using the libraries](index.md)'s note on live audio); `forge live mode=atmos
-positions=osc:[<bind>:]<port>` is where a reader can see it wired up end to end over a real
-socket.
+This header has no sockets, threads or I/O. It has a fuzz test (`libs/objects/fuzz/fuzz_osc_parse.cpp`) and unit tests (`libs/objects/tests/test_scene_osc.cpp`). The UDP receiver is `iclforge::audio::LivePositionSource`, which is not in the installed library ([Using the libraries](index.md)). For an example with a real socket, use `forge live mode=atmos positions=osc:[<bind>:]<port>`.
 
 ### The serialised form
 
-`to_json()` / `scene_from_json()`. **JSON, not YAML**: {fmt} (linked into this library for text
-formatting generally) formats a number, it is not a parser for either document format, so
-whichever this is still has to be read and written by code in this repository, and RFC 8259 is a
-grammar small enough to implement completely and be sure of where YAML 1.2's is not — a
-hand-rolled "YAML subset" would accept and reject files no other YAML tool agrees with, which is
-worse than not offering YAML. Both other front ends already have a JSON reader to hand (Qt's,
-Python's) if they ever want to read a scene without linking this library.
+`to_json()` writes a scene, and `scene_from_json()` reads it. The format is JSON and not YAML, because the library has its own reader. RFC 8259 is small, and thus the reader is complete. A part of YAML is not compatible with other YAML tools.
 
 ```json
 {
@@ -443,91 +328,53 @@ Python's) if they ever want to read a scene without linking this library.
 }
 ```
 
-Numbers are written short-round-tripped (the shortest decimal that reads back as the same
-`double`), one automation point per line and members in a fixed order, so a scene under version
-control shows real edits rather than formatting churn, and a save/load cycle is bit-exact. The
-reader is strict about what it does not recognise — an unknown member is an error, because a
-hand-authored file's likeliest fault is a misspelled key and silently defaulting `"gian"` to
-`1.0` would be wrong in a way nothing reports. Forward compatibility rides on the
-`iclforge_scene` version number instead. `orientation` accepts `yaw_deg`/`pitch_deg`/`roll_deg`
-in place of the radian spellings (but never both for one axis). `bed` names TS 103 420 Table 12
-channel labels — `"lr"`, `"c"`, `"lfe"`, `"ls_rs"`, `"lb_rb"`, `"tfl_tfr"`, `"tsl_tsr"`,
-`"tbl_tbr"`, `"lw_rw"`, `"lfe2"` — and an empty array means a dynamic object.
+- **Numbers** have the shortest decimal form that gives the same `double`. Each point is on one line, and the sequence of the fields is constant. Thus a version control system shows only the real changes.
+- **An unknown field is an error.** If the reader ignored an incorrect name such as `"gian"`, the gain would be 1.0 without a message. The version in `iclforge_scene` is for future formats.
+- **`orientation`** also accepts `yaw_deg`, `pitch_deg` and `roll_deg`, but not the two units for one axis.
+- **`bed`** has the labels of TS 103 420 Table 12: `"lr"`, `"c"`, `"lfe"`, `"ls_rs"`, `"lb_rb"`, `"tfl_tfr"`, `"tsl_tsr"`, `"tbl_tbr"`, `"lw_rw"` and `"lfe2"`. An empty list is a dynamic object.
 
-`scene_objects_from_keyframe_text()` / `to_keyframe_text()` read and write the older
-whitespace-column grammar `forge atmos-path` has always taken, unchanged including its
-diagnostics — see [CLI → Commands](../forge/cli/commands.md). `read_scene()` and `scene_from_text()`
-take either, told apart by whether the first non-whitespace character is `{`, so a path argument
-keeps working whichever form the file is in.
+**The older keyframe text.** `scene_objects_from_keyframe_text()` and `to_keyframe_text()` read and write the columns of `forge atmos-path` ([CLI commands](../forge/cli/commands.md)). `read_scene()` and `scene_from_text()` accept the two formats. If the first character is `{`, the text is JSON.
 
-The keyframe form is *indexed and sparse* — a file may mention objects 0 and 2 and say nothing
-about 1 — and what object 1 should then be is the caller's policy, not the library's:
-`atmos-path` fans it out at room centre under its inverse-root gain law, `atmos-encode` keeps
-that channel's existing static placement. That is why `read_scene()` returns raw
-`SceneContents` with the gaps still empty; fill them, then `ObjectScene::create`.
-`scene_from_text()` is the convenience for a caller with no policy of its own.
+**Missing objects.** A keyframe file can have the objects 0 and 2, and not 1. Your program must select what object 1 does. For example, `atmos-path` puts it in the centre of the room, and `atmos-encode` keeps the static position of that channel. Thus `read_scene()` returns a `SceneContents` with the empty positions. Fill them, and then call `ObjectScene::create`.
+
+If you do not need this, use `scene_from_text()`.
 
 ### Not in the C API or the Python bindings
 
-Both expose `AtmosEncoder`, and `ObjectScene` does not follow it there. Its shape has settled:
-`SceneCursor` is the seam a live position source plugs into (OSC, above, is one), and both of those
-surfaces are candidates for the coming API freeze, where an experimental type would be a lasting
-commitment. Exposing half of it (say, the serialisation free functions but not the type) would be
-worse than exposing none: a C caller would get a scene it could load and not evaluate. Load and
-save the JSON form from either language and hand the resulting placements to the existing encoder
-bindings.
+The two bindings have `AtmosEncoder`, but not `ObjectScene`. Their interfaces will become stable, and we do not want an experimental type there. A part of the type is also of no use, because a program could load a scene but not calculate its positions. In these languages, read and write the JSON, and give the placements to the encoder.
 
-This layer backs `forge atmos-path` and `atmos-encode`'s optional scene argument, the GUI's
-object-path export, and the [station broadcast](station-broadcast.md) scene's ten authored
-objects.
+`forge atmos-path`, the scene option of `atmos-encode`, the export of the GUI and the [station broadcast](station-broadcast.md) scene use this layer.
 
 ### The same authoring for AC-4 objects
 
-The AC-4 object encoder ([AC-4 § Encoding objects](ac4.md#encoding-objects)) takes each object's
-PCM and its metadata over time in `iclforge::ac4::ObjectProperties`, and reads no scene format. The
-applications feed it the layers on this page and the ADM and IAB bridges: `forge atmos-encode`,
-`atmos-adm` and `atmos-iab` with `codec=ac4`, and the Forge GUI's encoder page, turn each object's
-authored position and gain into one metadata update a frame
-(`apps/shared/media/src/ac4_objects_core.hpp`). `ObjectScene`, `motion.hpp` and `AtmosEncoder` know nothing
-of AC-4.
+The [AC-4 object encoder](ac4.md#encoding-objects) takes the PCM and an `iclforge::ac4::ObjectProperties` for each object. It reads no scene format. The applications use the layers on this page, and the bridges for ADM and IAB. They make one metadata update for each frame (`apps/shared/media/src/ac4_objects_core.hpp`). These are `forge atmos-encode`, `atmos-adm` and `atmos-iab` with `codec=ac4`, and the encoder page of Forge GUI. `ObjectScene`, `motion.hpp` and `AtmosEncoder` do not know AC-4.
 
 ## Objects-or-nothing: `AtmosConfig::emit_object_metadata`
 
-Whether to emit the EMDF object container (OAMD + JOC) at all. On by default: an object-aware
-decoder gets the objects, and one that ignores the container plays the 5.1 bed underneath it —
-the design target. Turning it off is the *only* way to keep the bed playable on a decoder that
-**validates** `emdf_protection` (see [Object signing](../concepts/object-signing.md)): such a
-decoder treats the container's sync word as a commitment to object decoding and refuses the
-whole stream if the tag doesn't check out, rather than falling back. With no container there is
-no sync word to find, so it decodes the bed as ordinary 5.1. The choice is objects-or-nothing,
-never both.
+This field selects if the stream has the EMDF container with OAMD and JOC. It is on by default. A decoder that knows objects plays them, and a decoder that ignores the container plays the 5.1 bed.
+
+Some decoders **examine** `emdf_protection` ([Object signing](../concepts/object-signing.md)). If the tag is not correct, such a decoder can refuse the full stream. For such a decoder, turn the container off. The stream then has only the 5.1 bed. You must select one of the two, because a stream cannot have the two behaviours.
 
 ```cpp
 iclforge::ac3::oba::AtmosEncoder encoder{{.bitrate_kbps = 448, .emit_object_metadata = false}, kObjects};
 ```
 
-Turning it off drops TS 103 420 §8.3.1's `addbsi` object marker along with the container, so the
-stream doesn't *advertise* an object layer either. That marker (`flag_ec3_extension_type_a` plus
-§8.3.2.2's `complexity_index_type_a`) is the only thing a reader has to go on: it is what
-`iclforge::ac3::io::scan` reports as `ScannedStream::oba_complexity_index`, what
-`iclforge::ac3::io::build_codec_config_box` turns into the `dec3` box's Dolby Atmos extension, what
-`forge fmp4` writes as an HLS `CHANNELS="<N>/JOC"` attribute, and what FFmpeg keys its
-"Dolby Digital Plus + Dolby Atmos" profile off. Left in, all four would claim objects that were
-never encoded — the same empty-promise this mode exists to avoid.
+This also removes the object marker of TS 103 420 §8.3.1 from `addbsi` (`flag_ec3_extension_type_a` and `complexity_index_type_a`). If it stayed, the stream would announce objects that it does not have. These use the marker:
 
-Full program: [`examples/atmos_fallback.cpp`](https://github.com/iainchesworthlabs/iclforge/blob/main/examples/atmos_fallback.cpp)
-— encodes the same objects both ways and confirms both decode as an ordinary 5.1 bed.
+- `ScannedStream::oba_complexity_index`, from `iclforge::ac3::io::scan`
+- the Atmos extension of the `dec3` box, from `iclforge::ac3::io::build_codec_config_box`
+- the `CHANNELS="<N>/JOC"` attribute in the HLS playlist of `forge fmp4`
+- the "Dolby Digital Plus + Dolby Atmos" text of FFmpeg.
 
-The stream size is unaffected either way — this is CBR, so `frmsiz` follows `bitrate_kbps`
-regardless of what rides in the skip field. What differs is where those bits *go*: with the
-container left out, the frame's rate control gives the freed skip-field bytes back to the
-mantissas, so the two configurations' decoded bed is close but not bit-identical.
+Full program: [`examples/atmos_fallback.cpp`](https://github.com/iainchesworthlabs/iclforge/blob/main/examples/atmos_fallback.cpp). It encodes the same objects with and without the container, and decodes the two as a 5.1 bed.
+
+The size of the stream does not change, because the bit rate is constant. Without the container, the bed gets the remaining bits. Thus the two beds are almost the same, but not bit for bit.
 
 ---
 
-See also: [Encoding E-AC-3](encoding-eac3.md) — Atmos objects ride inside an ordinary E-AC-3
-stream; [Object signing](../concepts/object-signing.md) — what makes a validating decoder
-accept the container in the first place; [A worked scene: the station broadcast](station-broadcast.md)
-— a complete 115-second authored scene built on this API, from synthesis to `.ec3`;
-[ADM → Atmos bridging](adm-bridge.md) — mapping a professional ADM BWF master's beds and objects
-onto this same `ObjectPath`/`AtmosEncoder` surface.
+Refer also to:
+
+- [Encoding E-AC-3](encoding-eac3.md), for the stream that contains the objects
+- [Object signing](../concepts/object-signing.md), for decoders that examine the tag
+- [A worked scene: the station broadcast](station-broadcast.md), for a complete scene of 115 seconds
+- [ADM → Atmos bridging](adm-bridge.md), for the beds and objects of an ADM BWF master.
