@@ -1,0 +1,44 @@
+---
+title: Hearth: a surround sound player for speakers, receivers and the network
+description: Hearth plays AC-3, E-AC-3, AC-4 and TrueHD on this computer, on an AV receiver, or on a group of network speakers.
+---
+<section class="icl-hero icl-hero--app"><div class="icl-wrap">
+  <h1>Hearth</h1>
+  <p class="icl-lead">Play surround sound on this computer, on an AV receiver, or on speakers across the network.</p>
+  <ul class="icl-tags"><li>Windows</li><li>Linux</li><li>ESP32</li><li>Android TV</li></ul>
+  <div class="icl-actions"><a class="icl-button" href="app:downloads/#hearth">Download Hearth</a></div>
+</div></section>
+
+<section class="icl-section" aria-labelledby="player"><div class="icl-wrap">
+  <h2 id="player">The desktop player</h2>
+  <p>This page is a summary. The <a href="https://iainchesworthlabs.github.io/iclforge/hearth/desktop-player/">documentation</a> has the details.</p>
+  <p><img src="repo:docs/hearth/screenshots/hearth-play.png" alt="The Play page of Hearth: a queue of three files, the levels of each channel, the loudness and the path of the signal"></p>
+  <ul class="icl-points">
+    <li><h3>Formats</h3><p>Plays AC-3, E-AC-3 with or without Atmos objects, AC-4, TrueHD and MLP. It also opens the audio in MP4, Matroska and MPEG-TS files.</p></li>
+    <li><h3>This computer</h3><p>Decodes the stream and plays it on the speakers that you have.</p></li>
+    <li><h3>An AV receiver</h3><p>Sends AC-3 and E-AC-3 to the receiver without a change. It can also send TrueHD. We have tested that with one receiver, from Linux.</p></li>
+    <li><h3>The network</h3><p>Plays in time on a group of network speakers with the Sendspin protocol.</p></li>
+  </ul>
+</div></section>
+
+<section class="icl-section icl-section--tint" aria-labelledby="sinks"><div class="icl-wrap">
+  <h2 id="sinks">Network speakers</h2>
+  <p>Hearth has firmware for ESP32-S3, ESP32-C6 and ESP32-P4 boards. A board with this firmware receives the sound for its channels from Hearth and plays it. You can <a href="https://iainchesworthlabs.github.io/iclforge/hearth/sink-installer/">install the firmware from a browser</a> with a USB cable.</p>
+  <p>The <a href="https://iainchesworthlabs.github.io/iclforge/hearth/sink-speakers/">guide to speakers</a> says how to connect them, and the <a href="https://iainchesworthlabs.github.io/iclforge/hearth/sink-firmware/">firmware guide</a> says which board does what.</p>
+  <h3>Android TV</h3>
+  <p>Hearth for Android sends the stream to the AV receiver that is connected to an Android TV box. There is no download for it. You must <a href="https://iainchesworthlabs.github.io/iclforge/hearth/android/">build it from the source</a>.</p>
+</div></section>
+
+<section class="icl-section" aria-labelledby="karaoke"><div class="icl-wrap">
+  <h2 id="karaoke">Karaoke</h2>
+  <p><img src="repo:docs/karaoke/screenshots/hearth-karaoke-page.png" alt="The Karaoke page of Hearth with the words of Auld Lang Syne and the settings for the voices"></p>
+  <p>Hearth shows the words in time with the music. It reads LRC, SRT, ASS, KAR and CD+G files. You can sing into a microphone and record a take. The <a href="https://iainchesworthlabs.github.io/iclforge/karaoke/">karaoke guide</a> says how to make and play a song.</p>
+</div></section>
+
+<section class="icl-section icl-section--tint" aria-labelledby="limits"><div class="icl-wrap">
+  <h2 id="limits">Limits</h2>
+  <ul>
+    <li>There is no package of Hearth for macOS. It builds from the source.</li>
+    <li>The window has seven languages: English, German, Spanish, French, Arabic, Hebrew and Yiddish. A computer made the translations.</li>
+  </ul>
+</div></section>

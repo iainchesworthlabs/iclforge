@@ -60,7 +60,7 @@ TABLE = project_graph.load_table()
 # The lanes a Linux C++ build gate has something to say about.
 BUILT_LANES = frozenset(("core", "linux"))
 
-DOCS_PREFIXES = ("docs/", "docs-snippets/", "overrides/", "assets/")
+DOCS_PREFIXES = ("docs/", "docs-snippets/", "overrides/", "assets/", "product-pages/")
 DOCS_ROOT_FILES = ("LICENSE", "mkdocs.yml")
 DOCS_SUFFIX = ".md"
 

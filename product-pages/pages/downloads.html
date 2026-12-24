@@ -1,0 +1,52 @@
+---
+title: Download ICL Forge
+description: Which file to download for Forge, Hearth, Crucible and the library on Windows, Linux and macOS, and how to check it.
+---
+<section class="icl-hero icl-hero--app"><div class="icl-wrap">
+  <h1>Downloads</h1>
+  <p class="icl-lead">All files are on the releases page on GitHub. The releases until now are beta versions.</p>
+  <div class="icl-actions"><a class="icl-button" href="https://github.com/iainchesworthlabs/iclforge/releases">Go to the releases</a></div>
+</div></section>
+
+<div class="icl-prose">
+  <p>In the names below, <code>&lt;version&gt;</code> is the number of the release. Older releases, up to 0.10.0-beta.1, use the name <code>ac3forge</code> and do not have all of these files.</p>
+
+  <h2 id="forge">Forge</h2>
+  <ul>
+    <li><strong>Windows:</strong> <code>iclforge-&lt;version&gt;-win64.exe</code> is an installer with Forge and Hearth. The <code>.zip</code> file needs no installation. The <code>win-arm64</code> files have only the command-line program.</li>
+    <li><strong>Linux:</strong> packages for Debian and Ubuntu (<code>.deb</code>) and for Fedora (<code>.rpm</code>), and archives, for x86_64 and aarch64. For x86_64 there is also an AppImage of the desktop program.</li>
+    <li><strong>macOS:</strong> a <code>.dmg</code> file for macOS 14.4 or later, for Apple and Intel processors.</li>
+  </ul>
+
+  <h2 id="hearth">Hearth</h2>
+  <ul>
+    <li><strong>Windows:</strong> the installer above, or the <code>iclforge-hearth</code> file for <code>win64</code>.</li>
+    <li><strong>Linux:</strong> the <code>iclforge-hearth</code> packages and archives for x86_64 and aarch64.</li>
+    <li><strong>ESP32 boards:</strong> use the <a href="https://iainchesworthlabs.github.io/iclforge/hearth/sink-installer/">installer in the browser</a>, or the firmware files of the release.</li>
+  </ul>
+
+  <h2 id="crucible">Crucible</h2>
+  <ul>
+    <li><strong>Windows:</strong> the <code>iclforge-crucible</code> file for <code>win64</code>. Read the <a href="https://iainchesworthlabs.github.io/iclforge/crucible/install/">installation page</a> first.</li>
+    <li><strong>Linux:</strong> the <code>iclforge-crucible</code> archive or <code>.deb</code> package for x86_64 and aarch64.</li>
+  </ul>
+
+  <h2 id="library">Library</h2>
+  <ul>
+    <li><strong>C and C++:</strong> the <code>iclforge-dev</code> files.</li>
+    <li><strong>Python:</strong> <code>pip install iclforge</code>.</li>
+  </ul>
+
+  <h2 id="warnings">Warnings from Windows and macOS</h2>
+  <p>The programs do not have a code signature from Microsoft or Apple. Windows and macOS can show a warning when you open them. Check the file first, as the next section says.</p>
+
+  <h2 id="check">Check a file</h2>
+  <p>Each release has a list of SHA-512 sums, a signature for that list, and a record of the build. To see that a file came from our build, use the GitHub command-line program:</p>
+  <pre class="icl-install" tabindex="0"><code>gh attestation verify &lt;file&gt; --repo iainchesworthlabs/iclforge</code></pre>
+  <p>To check the sums, download the file, <code>SHA512SUMS</code> and <code>SHA512SUMS.asc</code> to the same directory:</p>
+  <pre class="icl-install" tabindex="0"><code>gpg --verify SHA512SUMS.asc SHA512SUMS
+sha512sum --check --ignore-missing SHA512SUMS</code></pre>
+
+  <h2 id="source">Build from the source</h2>
+  <p>The <a href="https://iainchesworthlabs.github.io/iclforge/quickstart/">quick start</a> has the commands for Windows and Linux. <a href="https://iainchesworthlabs.github.io/iclforge/building/">Building from source</a> has all the options.</p>
+</div>
