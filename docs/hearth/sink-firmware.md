@@ -1,17 +1,13 @@
 # Sink firmware: install, update, go back
 
-Every tagged release publishes `hearth_sink` built for five boards, so a board can be set up and
-kept up to date without ESP-IDF. CI packages the images whenever its `esp` lane runs, which is
-after a merge to main that changes the ESP32 trees or a tree its component ships, and nightly
-([the lane table](../ci-lanes.md#lane-table)); the release workflow attaches them to the GitHub
-release. This guide is for someone with a board and a release. It covers:
+Each tagged release has `hearth_sink` images for five types of board. Thus you can set up and update a board without ESP-IDF. This guide is for a person with a board and a release. It tells you:
 
-- which image a board takes, and checking a download;
-- installing a new board, and moving a board that runs an older build;
-- updating over the network, what the board does during an update, and going back;
+- which image a board needs, and how to do a check of a download
+- how to install a new board, or a board with an older build
+- how to update through the network, what the board does, and how to go back
 - what to do when a board does not come back.
 
-To build the firmware yourself instead, see [An ESP32-S3 sink](sink-esp32-s3.md#build-and-flash).
+To build the firmware, see [An ESP32-S3 sink](sink-esp32-s3.md#build-and-flash). CI makes the images when its `esp` lane runs, which is each night and after some merges to main ([the lane table](../ci-lanes.md#lane-table)). The release workflow adds them to the GitHub release.
 
 !!! note "The images are for development and are not signed"
     Each step checks the images for damage, but the images have no signature. All persons on the network of a
@@ -23,91 +19,76 @@ To build the firmware yourself instead, see [An ESP32-S3 sink](sink-esp32-s3.md#
 | Image | For |
 |---|---|
 | `hearth-sink-esp32s3` | An ESP32-S3 with 16 MB of flash and 8 MB of octal PSRAM, such as the ESP32-S3-DevKitC-1-N16R8 |
-| `hearth-sink-esp32c6` | Any ESP32-C6 module; it uses a 4 MB partition table |
+| `hearth-sink-esp32c6` | All ESP32-C6 modules. It uses a 4 MB partition table. |
 | `hearth-sink-esp32c6-16mb` | An ESP32-C6 with 16 MB of flash |
 | `hearth-sink-esp32p4-rev1` | An ESP32-P4 of silicon revision v1.x, such as the DFRobot FireBeetle 2 |
 | `hearth-sink-esp32p4-rev3` | An ESP32-P4 of silicon revision v3.x with a 7-inch panel, such as the ESP32-P4X-Function-EV-Board ([An ESP32-P4 sink](sink-esp32-p4.md)) |
 
-The two P4 images refuse each other's chips: one for v1.x silicon will not start on v3.x and the
-other way round, which is why a release carries both. The P4 reaches Wi-Fi through its onboard
-ESP32-C6, whose own firmware these images do not change.
+A P4 image for one silicon revision does not start on the other, and thus a release has the two. The P4 uses the ESP32-C6 on its board for Wi-Fi. These images do not change the firmware of that C6.
 
-**Telling boards apart.** Over USB, `esptool chip-id` names the chip and its revision, and
-`esptool flash-id` gives the flash size. A board already on the network reports both:
-`http://<board>/hardware` gives its chip, revision and PSRAM, and `http://<board>/firmware` its
-flash size and partition table. [`ota.py`](#updating-over-the-network) chooses the image for each
-board from these, so a board updated over the network never needs this table.
+**To find which board you have:**
 
-Each image is published as four files, with `<version>` the release's tag:
+- **With USB:** `esptool chip-id` shows the chip and its revision, and `esptool flash-id` shows the size of the flash.
+- **On the network:** `http://<board>/hardware` shows the chip, the revision and the PSRAM. `http://<board>/firmware` shows the size of the flash and the partition table.
 
-| File | What it is for |
+[`ota.py`](#updating-over-the-network) reads the network data and selects the image for each board.
+
+Each image has four files, where `<version>` is the tag of the release:
+
+| File | Function |
 |---|---|
-| `<image>-<version>.bin` | The app image, for an update over the network |
-| `<image>-<version>-factory.bin` | The whole flash from address 0, for a new board. It also erases the board's settings |
-| `<image>-<version>-parts.zip` | The same pieces as separate files with a `flash_args`, for a board already in use. Its settings are kept |
-| `<image>-<version>-elf.zip` | The ELF, for reading a crash's backtrace or core dump |
+| `<image>-<version>.bin` | The app image, for an update through the network |
+| `<image>-<version>-factory.bin` | The full flash from address 0, for a new board. It also erases the settings of the board. |
+| `<image>-<version>-parts.zip` | The same parts as separate files, with a `flash_args`, for a board that is in use. It keeps the settings. |
+| `<image>-<version>-elf.zip` | The ELF file, to read the backtrace or the core dump of a crash |
 
-`hearth-sink-manifest.json` describes all five images for the tools.
+`hearth-sink-manifest.json` describes the five images for the tools.
 
 ## Checking a download
 
-Every release has a `SHA512SUMS` file. In the directory you downloaded into:
+Each release has a `SHA512SUMS` file. In the directory of the download:
 
 ```bash
 sha512sum --check --ignore-missing SHA512SUMS
 ```
 
-Each file also has a build provenance attestation, which says which repository, workflow and
-commit built it:
+Each file also has a build provenance attestation. It shows which repository, workflow and commit built the file:
 
 ```bash
 gh attestation verify hearth-sink-esp32s3-v0.11.0-factory.bin --repo iainchesworthlabs/iclforge
 ```
 
-When a release is GPG-signed, each file has a `.asc` signature beside it, and the release carries
-`iclforge-signing-key.asc`. [Releasing](../releasing.md) says how the signing works.
+If a release has a GPG signature, each file has an `.asc` file, and the release has `iclforge-signing-key.asc`. [Releasing](../releasing.md) tells you about the signatures.
 
-`ota.py push --release` and the [browser installer](sink-installer.md) check what they download
-against the release's manifest and `SHA512SUMS` before they write anything.
+`ota.py push --release` and the [browser installer](sink-installer.md) compare the download with the manifest and `SHA512SUMS` before they write.
 
 ## A new board
 
-**In the browser:** [the installer](sink-installer.md) writes the image over USB from Chrome, Edge
-or Firefox 151 and later, and then gives the board its network over Improv. Choose to erase a new
-board.
+**In the browser.** [The installer](sink-installer.md) writes the image through USB from Chrome, Edge, or Firefox 151 and later. It then gives the board its network with Improv. Select the option to erase a new board.
 
-**With esptool:** write the factory image at address 0, from any computer with Python:
+**With esptool.** Write the factory image at address 0, from a computer with Python:
 
 ```bash
 pip install esptool
 esptool --port PORT write-flash 0x0 hearth-sink-esp32s3-v0.11.0-factory.bin
 ```
 
-`PORT` is the board's serial port, such as `COM5` or `/dev/ttyACM0`. Then give the board its
-network over Improv, as [Join a network](sink-esp32-s3.md#join-a-network) describes. A new board
-is called `hearth-` followed by the last six hex digits of its MAC address.
+`PORT` is the serial port of the board, such as `COM5` or `/dev/ttyACM0`. Then give the board its network with Improv ([Join a network](sink-esp32-s3.md#join-a-network)). The name of a new board is `hearth-` and the last six hexadecimal digits of its MAC address.
 
 ## A board running an older build
 
-A board that runs a build from before the two-slot flash layout, or any other build, moves to the
-release over USB once. Its name, network and pairings are kept, since neither way erases the
-board's settings (its NVS partition):
+A board with a different build, or one from before the flash layout with two slots, needs one install through USB. The board keeps its name, network and pairings, because these methods do not erase its settings (the NVS partition):
 
-- **In the browser:** [the installer](sink-installer.md), choosing not to erase;
-- **with esptool:** unpack the image's `-parts.zip` and, in that directory, run
-  `esptool --port PORT write-flash @flash_args`.
+- **In the browser:** use [the installer](sink-installer.md), and do not erase the board.
+- **With esptool:** extract the `-parts.zip` of the image. In that directory, run `esptool --port PORT write-flash @flash_args`.
 
-After that, updates go over the network.
+After that, you can update through the network.
 
 ## Updating over the network
 
-Any one of these sends a board a new app image. The board checks it and restarts into it on trial
-([below](#what-the-board-does-during-an-update)).
+Each of these methods sends a new app image to a board. The board does a check of the image and restarts with it on trial ([below](#what-the-board-does-during-an-update)).
 
-- **`ota.py`**, from this repository's `tools/hearth/`, is one Python file with nothing to install.
-  It finds the boards on the network, gives each the image that fits it, checks every download
-  against the release's manifest and `SHA512SUMS`, and waits for each board to accept its image
-  or go back:
+- **`ota.py`**, in `tools/hearth/` of this repository, is one Python file with nothing to install. It finds the boards, selects the image for each, and compares each download with the manifest and `SHA512SUMS`. Then it waits until each board accepts its image or goes back:
 
     ```bash
     python ota.py push --release latest --all
@@ -115,52 +96,33 @@ Any one of these sends a board a new app image. The board checks it and restarts
     python ota.py status --all
     ```
 
-    `--all` finds boards by mDNS and needs the `zeroconf` Python package; `--host` names a board
-    by its address or `.local` name. Boards are updated one at a time, and a board that goes back
-    stops the rest.
-- **The board's page,** `http://<board>/`: **Update firmware…** under Firmware, with the image's
-  `.bin`. The page reads the image's head first and refuses a file for another chip or project.
-- **hearth,** the desktop app: the **Firmware** tab of a paired sink's settings page.
-- **curl:** `curl -T hearth-sink-esp32s3-v0.11.0.bin http://hearth-eb2c64.local/firmware`.
-  This does no checks of its own; the board still makes all of its own.
+    `--all` finds the boards with mDNS and needs the Python package `zeroconf`. `--host` gives the address or the `.local` name of one board. The tool updates one board at a time. If a board goes back, the tool stops and does not update the others.
 
-Name a board by its IP address or its own `.local` name: the board refuses firmware addressed to
-any other name.
+- **The page of the board,** `http://<board>/`: use **Update firmware…** in Firmware, with the `.bin` file of the image. The page reads the start of the file first, and refuses a file for a different chip or project.
+
+- **`hearth`,** the desktop app: use the **Firmware** tab on the settings page of a paired sink.
+
+- **curl:** `curl -T hearth-sink-esp32s3-v0.11.0.bin http://hearth-eb2c64.local/firmware`. This does no checks, but the board does all of its own.
+
+Use the IP address of the board, or its own `.local` name. The board refuses firmware for a different name.
 
 ## What the board does during an update
 
-1. **Flash mode.** The board stops what it plays, says goodbye to its Sendspin server and stops
-   answering settings changes. It writes the image into the slot it is not running, and checks
-   what it wrote before it answers.
-2. **The trial.** It restarts into the new image, which is on trial. The image is accepted once
-   the board has held a network address, its web server and its Sendspin player together for 30
-   seconds, within 5 minutes of starting.
-3. **Or it goes back.** If the image does not get there, panics or resets before it is accepted,
-   the board boots the image it ran before, and reports why. A power cut during the trial also
-   brings the previous image back.
+1. **Flash mode.** The board stops the playback, disconnects from its Sendspin server, and accepts no settings. It writes the image into the slot that is not in use. It does a check of the image before it answers.
+2. **The trial.** The board restarts with the new image. The image must keep its network address, web server and Sendspin player for 30 seconds. The limit for this is 5 minutes after the start. The board then accepts the image.
+3. **The rollback.** If the image fails its trial, panics or resets, the board starts the earlier image and reports why. A power failure during the trial also brings the earlier image back.
 
-`ota.py` prints each stage. It then says the board was **updated**, **rolled back** (with the
-board's reason), or **did not come back** (with what to try). An upload that breaks off on the
-way, or that a restart of the board cuts short, is sent once more, with the board's own account
-of what happened. A push that fails does not leave the board waiting in flash mode: the tool
-tells it to go back to what it runs. The page shows the same in its
-Firmware section, and hearth in its Firmware tab. Every board keeps its recent console output,
-and the C6 and the P4 also keep a crash's core dump, both readable over the network; the board's
-[README](https://github.com/iainchesworthlabs/iclforge/blob/main/firmware/hearth-sink/README.md)
-covers them.
+`ota.py` shows each step. The result is **updated**, **rolled back** (with the reason) or **did not come back** (with what to do). If an upload stops before its end, the tool sends it one more time. If it fails again, the tool tells the board to leave flash mode and use its current image. The page and `hearth` show the same data.
+
+Each board keeps its recent console output, and the C6 and the P4 also keep the core dump of a crash. You can read them through the network ([README](https://github.com/iainchesworthlabs/iclforge/blob/main/firmware/hearth-sink/README.md)).
 
 ## Going back
 
-- **Roll back** on the board's page or in hearth, or `python ota.py rollback --host <board>`.
-  The board restarts into the image in its other slot, which then has a trial of its own.
-- **An older release,** pushed as any other: `python ota.py push --release <tag> --host <board>`.
+- **To use the image in the other slot,** select **Roll back** on the page of the board or in `hearth`. You can also run `python ota.py rollback --host <board>`. The board restarts with that image, which then has its own trial.
+- **To use an older release,** send it as usual: `python ota.py push --release <tag> --host <board>`.
 
 ## When a board does not come back
 
-1. **Cycle its power while the new image is on trial.** A reset before the image is accepted
-   boots the previous one. Then `python ota.py status --host <board>` says what it runs.
-2. **Failing that, USB:** [the installer](sink-installer.md) without erasing, or the release's
-   `-parts.zip` with `esptool write-flash @flash_args`.
-3. **If the board does not answer on USB either,** put it into the chip's download mode: hold
-   BOOT, press and release RESET, then release BOOT. That mode is in the chip's ROM, which nothing
-   can overwrite, so it is always there. After flashing, press RESET once.
+1. **Set the power of the board to off and on while the new image is on trial.** The board then starts the earlier image. Run `python ota.py status --host <board>` to see its image.
+2. **If that does not help, use USB.** Use [the installer](sink-installer.md) without the erase option. As an alternative, use the `-parts.zip` of the release with `esptool write-flash @flash_args`.
+3. **If the board does not answer on USB,** set the chip to its download mode. Hold BOOT, press and release RESET, then release BOOT. This mode is in the ROM of the chip, and thus it is always available. After the flash, press RESET one time.

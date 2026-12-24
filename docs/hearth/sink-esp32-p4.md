@@ -215,7 +215,7 @@ A tap on a grey control has no effect, and `prefs::set_value()` refuses the chan
 |---|---|---|---|
 | Screen without lyrics: speakers, title, clock, meters, dark, off | `now-view` | `/now-playing` | The board has a screen. *Clock* needs a clock, *meters* needs a screen of 240 x 240 or more and the Sendspin player, and *dark* needs touch. |
 | Dim after: 1, 5, 15, 30 minutes, 1, 2, 4 hours, never | `dim-after` | `/dim-after` | The board has a screen with touch |
-| When nothing is playing: stay lit, dim, clock, dark | `idle-view` | `/idle-view` | The board has a screen with touch (*clock* needs a clock) |
+| <!-- ste-off -->When nothing is playing<!-- ste-on -->: stay lit, dim, clock, dark | `idle-view` | `/idle-view` | The board has a screen with touch (*clock* needs a clock) |
 | Speakers style: glow, pulse | `speakers-style` | `/speakers-style` | The board has a screen. It is grey while the selected view does not show the speakers. |
 | Brightness: 10% to 100%, in steps of ten | `brightness` | `/brightness` | The board controls the backlight of its screen |
 | Clock hours: 24 or 12 | `clock-hours` | `/clock-format` | The board has a screen and keeps the time |
