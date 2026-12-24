@@ -4,8 +4,9 @@ Hearth plays AC-3, E-AC-3, E-AC-3 with Atmos objects, and AC-4 through this comp
 HDMI or S/PDIF receiver, or synchronised network sinks. The desktop player, `hearth`, decodes a
 stream for its local outputs, passes AC-3 and E-AC-3 to a receiver chosen in its output picker,
 and plays a stream to a group of network sinks over Sendspin, a protocol for synchronised network
-audio. `hearth_sink` is the firmware for the ESP32 boards that join such a group, and
-[Hearth for Android](android.md) is a sink for Android TV that hands the stream to an AV receiver.
+audio. Three sinks can join such a group: `hearth_sink`, the firmware for the ESP32 boards,
+[hearth-player](player.md), a program without a window for Windows, Linux and macOS, and
+[Hearth for Android](android.md), which plays on an Android TV box or through its AV receiver.
 
 [Using the desktop player](desktop-player.md) walks through the window with a picture of each
 page. This page is the reference.
@@ -16,8 +17,8 @@ page. This page is the reference.
     into MAT bursts of 24 access units on an eight-channel link: automatically through ALSA and PipeWire, which a receiver has been run through,
     and through any other platform's output when Bitstream is chosen in the Output picker. The receiver takes a few seconds to lock on the
     first burst, so the first seconds of an item are silent on it. A network sink that lists `truehd` is sent the stream's access
-    units, 24 to a chunk, and decodes them itself (tested against the Hearth test sink only); every other sink is sent PCM or Opus,
-    converted to a rate it lists. Hearth for Android and the ESP32 sinks do not take TrueHD. The decode is lossless and 24 bits wide, and what reaches the output is float32
+    units, 24 to a chunk, and decodes them itself (hearth-player and the test sink decode it; Hearth for Android hands it to the receiver or decodes it); every other sink is sent PCM or Opus,
+    converted to a rate it lists. The decode is lossless and 24 bits wide, and what reaches the output is float32
     through the operating system's mixer, so it is not a bit-exact path. What the library has is in [TrueHD and MLP](../library/truehd.md); the roadmap row is
     [TrueHD and E-AC-3 as equals](https://github.com/iainchesworthlabs/iclforge/blob/main/ROADMAP.md#truehd-and-e-ac-3-as-equals-proposed).
 
@@ -570,7 +571,8 @@ programmes as PCM.
 | [ESP32-C6](../platforms/bare-metal/esp32-c6.md) | Fixed-point decoder; `hearth_sink`'s Sendspin player, stereo only | All decode fixtures run on a board; a stereo Sendspin group with an ESP32-S3 played ten minutes with no underruns on either board ([setup guide](https://github.com/iainchesworthlabs/iclforge/blob/main/firmware/hearth-sink/README.md#on-the-esp32-c6)). CI builds the Sendspin player for this part, for the 4 MB and the 16 MB flash layouts, and does not run it: ESP-IDF's RISC-V QEMU emulates the ESP32-C3 and no other part |
 | [ESPHome](../platforms/bare-metal/esphome.md) | An external component wrapping the ESP32-S3 decoder | Config-checked in CI against the manifest; not yet a `media_player` or `speaker` source |
 | Windows, Linux and macOS | `hearth` (the desktop window, Qt 6.8+) with its engine and Network page; `hearth-testsink`, `hearth-testserver` and `hearth-render` development tools | Engine and Sendspin interoperability tests run in CI, and the window builds there on all three platforms; each committed AC-4 test stream that the decoder accepts plays through the engine sample for sample as the library decodes it |
-| Android TV | [Hearth for Android](android.md), a Sendspin sink that passes AC-3 and E-AC-3 to the receiver on its HDMI output | One recorded run on an NVIDIA Shield TV (2019) into an Onkyo TX-RZ740: AC-3 5.1 and E-AC-3 5.1 for two minutes each with no underrun, sent by the test server. CI builds a debug APK and runs its tests on an emulator |
+| Windows, Linux and macOS | [hearth-player](player.md), a Sendspin sink with no window: every format Hearth sends, to a speaker layout, with the words of a karaoke item in the terminal | Tests play each format over the loopback to a model of a sound device, in CI on each platform |
+| Android TV | [Hearth for Android](android.md), a Sendspin sink that passes AC-3, E-AC-3 and TrueHD to the receiver on its HDMI output, and decodes what the receiver does not take | Decoding on the device has not been run on a box. Passing through: one recorded run on an NVIDIA Shield TV (2019) into an Onkyo TX-RZ740: AC-3 5.1 and E-AC-3 5.1 for two minutes each with no underrun, sent by the test server. CI builds a debug APK and runs its tests on an emulator |
 
 The desktop player's passthrough uses the same path as `forge play`. That command has played the
 AC-3, E-AC-3 and signed Atmos stream shapes listed there to a receiver through a Raspberry Pi 4B
@@ -582,10 +584,9 @@ The window's own use of it is tested against a stand-in link
 ## Hearth for Android
 
 Hearth for Android is a Sendspin sink for Android TV. It pairs with the desktop player, passes the
-AC-3 or E-AC-3 stream it is sent to the AV receiver on the box's HDMI output, and shows a karaoke
-item's lyrics in time. It is built from source; no release carries it, and it does not decode on
-the device, so a stream that reaches it as PCM is not heard. [Hearth for Android](android.md) has
-the build, the pairing, the screens and what has been run.
+stream it is sent to the AV receiver on the box's HDMI output where the receiver takes the format, decodes
+it where it does not, and shows a karaoke item's lyrics in time. No release carries it yet.
+[Hearth for Android](android.md) has the build, the pairing, the screens and what has been run.
 
 ## What it does not do
 
@@ -618,6 +619,7 @@ the build, the pairing, the screens and what has been run.
 ## Where to go next
 
 - [Using the desktop player](desktop-player.md) — the window, page by page, with pictures.
+- [hearth-player](player.md) — a computer as a sink, with no window.
 - [Hearth for Android](android.md) — the sink for Android TV.
 - [Karaoke](../karaoke/index.md) — playing, timing, singing and making karaoke streams.
 - [An ESP32-S3 sink](sink-esp32-s3.md) — build, flash, configure, and pair a board.

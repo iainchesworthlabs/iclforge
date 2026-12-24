@@ -3,7 +3,7 @@
 A Sendspin **sink** for Android TV: it is advertised on the network, paired with from Hearth, and
 plays what Hearth sends it. It shares one screen design with the desktop Hearth and the ESP32-P4X panel.
 
-**State: phases 0 to 3, and the protocol additions D6, D7 and D8.** The service, the advertisement,
+**State: phases 0 to 5, and the protocol additions D6, D7 and D8.** The service, the advertisement,
 the listener, the pairing records and the pass-through output are here: an AC-3 or E-AC-3 stream a
 Hearth sends is rebuilt into the IEC 61937 bursts it came from and written to the receiver, between
 null bursts, in the slot each is due in, and [one run on a Shield and a receiver](#a-run-on-a-shield-and-a-receiver-phase-1e)
@@ -19,9 +19,17 @@ TrueHD (2026-11-04): a server that lists `truehd` is sent the stream's access un
 burst, and the pass-through backend writes it to an `ENCODING_IEC61937` track on the 7.1 mask through the bridge's `openLink()`. The app lists `truehd` only when the
 route's `isLinkSupported()` is true. It is built and its packing is tested on the host; on 2026-11-04 a Shield Pro was sent stereo 48 kHz TrueHD for 40 s and an Onkyo TX-RZ740 reported TrueHD.
 
-What it does not do yet: decode locally for karaoke (phase 4), and play `player@v1`'s PCM, FLAC and
-Opus (5): a stream of those is accepted and dropped. AC-4 is not listed: nothing has shown a receiver decoding it over
-this route. Phases 4 and 5 are still to come.
+**Decoding on the device (phases 4 and 5, 2026-12-24).** A coded stream is passed through where the route
+takes its format, and is decoded here where it does not, for AC-4 (nothing has shown a receiver decoding
+it over this route), and while the server asks for a karaoke reproduction, since a receiver plays every
+vocal. `libs/sink`'s `RouteOutput` settles it at the start of a stream, and moves the stream when a karaoke
+choice changes in the middle of it, handing on the bursts that are still to be heard. `player@v1`'s PCM,
+FLAC and Opus are played. The decoded samples go to an AAudio stream through `libs/audio`, timed by the
+same scheduler as [hearth-player](../../../docs/hearth/player.md), at 7.1, 5.1 or 2.0 as
+`PassthroughBridge.pcmChannels()` finds the route takes; the service reads it when no stream plays, and
+each connection is told the layout when it is made. A pass-through track holds the HDMI device, so it is
+let go before the PCM stream opens. This has been built and tested off the device only: it has not been
+run on a Shield.
 
 | Part | Where |
 |---|---|
@@ -44,8 +52,13 @@ cd apps/hearth/android
 
 `app/src/main/cpp/CMakeLists.txt` puts vcpkg in front of the NDK's toolchain and says why; the first
 build compiles the ports (about 25 minutes cold) and vcpkg's binary cache keeps them after. The NDK
-(26.1) and CMake (3.31.6) are pinned in `app/build.gradle.kts`, and the SDK's path is in
-`local.properties`, which is not committed.
+(28.2.13676358) and CMake (3.31.6) are pinned in `app/build.gradle.kts`, and the SDK's path is in
+`local.properties`, which is not committed. The APK carries `assets/NOTICES.txt`, the third-party
+notices CMake writes when the native side configures (`notices/hearth/sink.cmake`).
+
+`:app:assembleRelease` is the release build: `arm64-v8a` alone, without the harness, signed with the
+keystore the four `ANDROID_KEY*` variables name, or with the debug one. A release run of CI publishes it
+as `iclforge-hearth-android-<version>.apk`.
 
 Install on a TV box with `adb install -r app/build/outputs/apk/debug/app-debug.apk`. The sink is
 `Hearth on <the box's name>`; a server's `_sendspin._tcp` browse finds it, and the pairing code it
@@ -75,9 +88,9 @@ by `StatusScreens.choose()` from what the app knows:
 
 | Screen | When | Says |
 |---|---|---|
-| **S10 attention** | the sink did not start; the receiver would not take a stream (`isDirectPlaybackSupported` false at an open); the link dropped under a stream (`ERROR_DEAD_OBJECT`) and has not opened again within 20 s | one sentence of what happened and what to do; over a lyric it is a banner at the foot and the line being sung stays above it, dimmed |
-| **S0 starting** | the sink is not up, or the box has no address (waiting for the network); or the HDMI route takes neither burst form (waiting for the receiver) | the name, what it waits for, and what to check |
-| **S1 idle** | otherwise | the name large, the address, the port and the kind of network; "Paired with *server*", or "Waiting for a server" and how to choose this sink; and **the code a server asked to pair by, large, in the accent**; the formats the route takes ("Passes through Dolby Digital · Dolby Digital Plus") |
+| **S10 attention** | the sink did not start; the receiver would not take a stream; the link dropped under a stream (`ERROR_DEAD_OBJECT`) and has not opened again within 20 s | one sentence of what happened and what to do; over a lyric it is a banner at the foot and the line being sung stays above it, dimmed |
+| **S0 starting** | the sink is not up, or the box has no address (waiting for the network) | the name, what it waits for, and what to check |
+| **S1 idle** | otherwise | the name large, the address, the port and the kind of network; "Paired with *server*", or "Waiting for a server" and how to choose this sink; and **the code a server asked to pair by, large, in the accent**; the formats the route takes ("Passes through Dolby Digital · Dolby Digital Plus"), or "Decodes every format here" when it takes none |
 
 What they read: the core's `Sink::status()` (who is connected and for what, the pairing code, the number
 of paired servers; `NativeSink.statusJson()`), the active network's address and kind
@@ -100,7 +113,6 @@ the sink streams, so a long-time sink's idle screen is not nagging. It is held b
 ![A paired sink that has never played: "To play, add this sink to a group on Hearth's Network page" under the formats it passes through](../../../docs/hearth/screenshots/android-idle-first-run.png)
 
 ![The idle screen: the sink's name, its address, the code a server asked for in the accent, and Quit](../../../docs/hearth/screenshots/android-status-idle-code.png)
-![The starting screen: the name and what it is waiting for](../../../docs/hearth/screenshots/android-status-starting.png)
 ![An attention banner over the dimmed lyric](../../../docs/hearth/screenshots/android-status-attention.png)
 
 `StatusScreenTest` holds the choice (a table of what outranks what), the news's twenty seconds and the
@@ -155,21 +167,18 @@ V1, V2 and None. The centre on one asks the server for it (`NativeSink.requestVo
 request), as the capable
 reproduction with those vocals for V1, V2 and None, since the choice of vocals is read by that
 reproduction alone, and as the aware reproduction for Both, which plays both voices as the song's mix
-does (`sink::vocals_request`, the owner's call of 2026-10-13). It is advice with no answer: the row fills what was asked and not what is playing, and **this sink hands the
-receiver the coded bits, so it plays every vocal whatever the server decides** (the spec's SS7). What a
-press changes is what the server's own screens show and what the group's decoding members play, and it
-changes nothing this TV hears until the app decodes for itself (phase 4); the row says so beside the
-buttons while the route is passing through. The server applies it only when the sink is in the group it
+does (`sink::vocals_request`, the owner's call of 2026-10-13). It is advice with no answer: the row fills what was asked and not what is playing, and **a receiver plays every
+vocal of the coded bits it is handed** (the spec's SS7), so when the server answers with a choice of vocals
+this sink takes the stream away from the receiver and decodes it here. The row says so beside the buttons
+while the route is passing through. The server applies it only when the sink is in the group it
 is playing to. It was held by the focus walk on the Shield; a press reaching a real server's Karaoke page
 has not been run.
-
-![The controls sheet with the vocals row: Both, V1 filled as asked, V2 and None, and beside them the note that this TV plays as coded](../../../docs/hearth/screenshots/android-lyric-sheet-vocals.png)
 
 ![The controls sheet: the delay's minus and plus, the three text sizes with the large one filled and the focus ring on it, the line being sung above](../../../docs/hearth/screenshots/android-lyric-sheet.png)
 
 **The route chip (D6).** While a stream is open the footer's first chip says how it leaves this sink:
-"Passing through" when the output hands the coded bits to the receiver (what this app's output always
-does), "Decoded here" for an output that decodes. It is the extension role's `output` state, which the
+"Passing through" when the output hands the coded bits to the receiver, "Decoded here" when it
+decodes. It is the extension role's `output` state, which the
 sink core sends to the server in `client/state` and puts in its own status (`Sink::Status::Peer::output`,
 `NativeSink.statusJson()`'s `"output"`), and it is absent, and so is the chip, with no stream open, with
 one the output did not take (the receiver's route was gone at the start), and for a sink that does not

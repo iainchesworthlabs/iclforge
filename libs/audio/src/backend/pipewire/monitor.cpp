@@ -30,6 +30,7 @@
 
 #include "iclforge/audio/playback_counter.hpp"
 #include "iclforge/audio/ring_buffer.hpp"
+#include "iclforge/audio/speakers.hpp"
 #include "pipewire_support.hpp"
 
 namespace iclforge::audio {
@@ -394,12 +395,10 @@ void MonitorSink::stop() {
 }
 
 std::expected<void, MonitorError> MonitorSink::start(const std::string& device_id,
-                                                      std::uint32_t sample_rate,
-                                                      std::uint16_t channels,
-                                                      std::uint32_t /*channel_mask*/, bool /*low_latency*/) {
-    // channel_mask is a WASAPI speaker mask with no PipeWire counterpart -
-    // see the ALSA backend's identical note on this parameter. Accepted and
-    // ignored rather than removed, since the header is shared.
+                                                     std::uint32_t sample_rate,
+                                                     std::uint16_t channels,
+                                                     std::uint32_t channel_mask,
+                                                     bool /*low_latency*/) {
     if (running()) {
         return std::unexpected(MonitorError::kAlreadyRunning);
     }
@@ -462,6 +461,10 @@ std::expected<void, MonitorError> MonitorSink::start(const std::string& device_i
     info.format = SPA_AUDIO_FORMAT_F32;
     info.channels = channels;
     info.rate = sample_rate;
+    // The session manager maps channels to the sink by these names. Without
+    // them it can only pair the channels by number.
+    iclforge::pipewire::name_channels(
+        info, channel_mask != 0 ? channel_mask : default_speakers(channels));
 
     std::array<std::uint8_t, 1024> pod_buffer{};
     spa_pod_builder builder{};

@@ -10,6 +10,8 @@
 #include <string>
 #include <utility>
 
+#include "iclforge/audio/speakers.hpp"
+
 // The handful of things capture.cpp, monitor.cpp and passthrough.cpp all need
 // from libasound, kept in one place so the three cannot drift.
 //
@@ -243,6 +245,53 @@ void for_each_pcm(snd_pcm_stream_t stream, Visitor&& visit) {
         return -1;
     }
     return static_cast<int>(value);
+}
+
+// The SPEAKER_* bit an ALSA channel position names (iclforge::audio::speakers.hpp).
+// 0 for the positions that are not a speaker - SND_CHMAP_NA (a channel to
+// leave alone), MONO, and the two "unknown" values - and for a position
+// WAVEFORMATEXTENSIBLE has no bit for.
+[[nodiscard]] inline std::uint32_t speaker_of_position(unsigned int position) {
+    switch (position) {
+        case SND_CHMAP_FL:
+            return audio::kSpeakerFrontLeft;
+        case SND_CHMAP_FR:
+            return audio::kSpeakerFrontRight;
+        case SND_CHMAP_FC:
+            return audio::kSpeakerFrontCentre;
+        case SND_CHMAP_LFE:
+            return audio::kSpeakerLowFrequency;
+        case SND_CHMAP_RL:
+            return audio::kSpeakerBackLeft;
+        case SND_CHMAP_RR:
+            return audio::kSpeakerBackRight;
+        case SND_CHMAP_FLC:
+            return audio::kSpeakerFrontLeftOfCentre;
+        case SND_CHMAP_FRC:
+            return audio::kSpeakerFrontRightOfCentre;
+        case SND_CHMAP_RC:
+            return audio::kSpeakerBackCentre;
+        case SND_CHMAP_SL:
+            return audio::kSpeakerSideLeft;
+        case SND_CHMAP_SR:
+            return audio::kSpeakerSideRight;
+        case SND_CHMAP_TC:
+            return audio::kSpeakerTopCentre;
+        case SND_CHMAP_TFL:
+            return audio::kSpeakerTopFrontLeft;
+        case SND_CHMAP_TFC:
+            return audio::kSpeakerTopFrontCentre;
+        case SND_CHMAP_TFR:
+            return audio::kSpeakerTopFrontRight;
+        case SND_CHMAP_TRL:
+            return audio::kSpeakerTopBackLeft;
+        case SND_CHMAP_TRC:
+            return audio::kSpeakerTopBackCentre;
+        case SND_CHMAP_TRR:
+            return audio::kSpeakerTopBackRight;
+        default:
+            return 0;
+    }
 }
 
 }  // namespace iclforge::alsa

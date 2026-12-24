@@ -222,34 +222,6 @@ bool probe(const std::string& name, std::uint32_t carrier, unsigned channels = k
     return configure(handle, carrier, channels, /*burst_frames=*/0, /*commit=*/false);
 }
 
-// The SPEAKER_* bit an ALSA channel position names (iclforge::audio::speakers.hpp).
-// 0 for the positions that are not a speaker - SND_CHMAP_NA (a channel to
-// leave alone), MONO, and the two "unknown" values - and for a position
-// WAVEFORMATEXTENSIBLE has no bit for.
-std::uint32_t speaker_of_position(unsigned int position) {
-    switch (position) {
-        case SND_CHMAP_FL: return kSpeakerFrontLeft;
-        case SND_CHMAP_FR: return kSpeakerFrontRight;
-        case SND_CHMAP_FC: return kSpeakerFrontCentre;
-        case SND_CHMAP_LFE: return kSpeakerLowFrequency;
-        case SND_CHMAP_RL: return kSpeakerBackLeft;
-        case SND_CHMAP_RR: return kSpeakerBackRight;
-        case SND_CHMAP_FLC: return kSpeakerFrontLeftOfCentre;
-        case SND_CHMAP_FRC: return kSpeakerFrontRightOfCentre;
-        case SND_CHMAP_RC: return kSpeakerBackCentre;
-        case SND_CHMAP_SL: return kSpeakerSideLeft;
-        case SND_CHMAP_SR: return kSpeakerSideRight;
-        case SND_CHMAP_TC: return kSpeakerTopCentre;
-        case SND_CHMAP_TFL: return kSpeakerTopFrontLeft;
-        case SND_CHMAP_TFC: return kSpeakerTopFrontCentre;
-        case SND_CHMAP_TFR: return kSpeakerTopFrontRight;
-        case SND_CHMAP_TRL: return kSpeakerTopBackLeft;
-        case SND_CHMAP_TRC: return kSpeakerTopBackCentre;
-        case SND_CHMAP_TRR: return kSpeakerTopBackRight;
-        default: return 0;
-    }
-}
-
 // What the endpoint itself renders, for RenderDeviceInfo's channels, speakers
 // and sample_rates. All three come from one open: this probe is intrusive
 // (see probe() above - ALSA has no IsFormatSupported), so the device is held
@@ -307,7 +279,7 @@ EndpointFacts endpoint_facts(const std::string& name) {
             }
             std::uint32_t speakers = 0;
             for (unsigned int i = 0; i < map.channels; ++i) {
-                speakers |= speaker_of_position(map.pos[i]);
+                speakers |= alsa::speaker_of_position(map.pos[i]);
             }
             if (speaker_count(speakers) == map.channels) {
                 facts.speakers = speakers;

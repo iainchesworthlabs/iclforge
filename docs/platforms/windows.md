@@ -400,7 +400,8 @@ An x64 installer built from main (`iclforge-<version>-win64.exe`) carries `forge
 `hearth`; the one in v0.10.0-beta.1, the latest release, predates Hearth's packaging and
 carries the first two. The Start Menu folder has an entry for `forge-gui`, one for `hearth`, and
 a "forge command prompt" with the install's `bin` on `PATH`. The ZIP splits by component: the
-runtime archive, an `iclforge-dev-*` library archive, an `iclforge-hearth-*` archive and an
+runtime archive, an `iclforge-dev-*` library archive, an `iclforge-hearth-*` archive, an
+`iclforge-hearth-player-*` archive ([the sink with no window](../hearth/player.md)) and an
 `iclforge-crucible-*` archive, of which the release has the first two. Crucible stays out of the
 installer while its driver is test-signed (`cmake/CPackProjectConfig.cmake`).
 

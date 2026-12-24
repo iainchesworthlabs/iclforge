@@ -72,10 +72,6 @@
       "commit": "da375d5cd8ac22c493c6688f457d1d283a558001",
       "what": "the tree whose tests drew the picture: the commit that last changed it, 2026-10-12"
     },
-    "2868404eb": {
-      "commit": "2868404eb9c728ecb342177d28e4ce65cfbfd5a9",
-      "what": "the tree whose tests drew the picture: the commit that last changed it, 2026-10-13"
-    },
     "5a89f61fa": {
       "commit": "5a89f61fafbbad4c104c54a1def853fc61a73055",
       "what": "the tree whose tests drew the picture: the commit that last changed it, 2026-10-12"
@@ -1165,12 +1161,6 @@
       "build": "da375d5cd"
     },
     {
-      "path": "docs/hearth/screenshots/android-lyric-sheet-vocals.png",
-      "program": "the Hearth for Android app's instrumented tests",
-      "by_hand": "Drawn by the Android app's own tests at 1920 by 1080, with no display and no server (apps/hearth/android/README.md, \"How it is checked\"): build and install the debug app and its tests, run them with `adb shell am instrument -w com.iainchesworthlabs.hearth.test/androidx.test.runner.AndroidJUnitRunner` (LyricViewRenderTest, LyricConformanceTest, LyricControlsTest, StatusScreenTest and QrCodeTest write the pictures), then `adb pull /sdcard/Android/data/com.iainchesworthlabs.hearth/files/lyric-renders`. This file is one of those renders, copied under this name. Needs an Android device or emulator.",
-      "build": "2868404eb"
-    },
-    {
       "path": "docs/hearth/screenshots/android-lyric-sheet.png",
       "program": "the Hearth for Android app's instrumented tests",
       "by_hand": "Drawn by the Android app's own tests at 1920 by 1080, with no display and no server (apps/hearth/android/README.md, \"How it is checked\"): build and install the debug app and its tests, run them with `adb shell am instrument -w com.iainchesworthlabs.hearth.test/androidx.test.runner.AndroidJUnitRunner` (LyricViewRenderTest, LyricConformanceTest, LyricControlsTest, StatusScreenTest and QrCodeTest write the pictures), then `adb pull /sdcard/Android/data/com.iainchesworthlabs.hearth/files/lyric-renders`. This file is one of those renders, copied under this name. Needs an Android device or emulator.",
@@ -1190,12 +1180,6 @@
     },
     {
       "path": "docs/hearth/screenshots/android-status-idle-code.png",
-      "program": "the Hearth for Android app's instrumented tests",
-      "by_hand": "Drawn by the Android app's own tests at 1920 by 1080, with no display and no server (apps/hearth/android/README.md, \"How it is checked\"): build and install the debug app and its tests, run them with `adb shell am instrument -w com.iainchesworthlabs.hearth.test/androidx.test.runner.AndroidJUnitRunner` (LyricViewRenderTest, LyricConformanceTest, LyricControlsTest, StatusScreenTest and QrCodeTest write the pictures), then `adb pull /sdcard/Android/data/com.iainchesworthlabs.hearth/files/lyric-renders`. This file is one of those renders, copied under this name. Needs an Android device or emulator.",
-      "build": "54fd33f78"
-    },
-    {
-      "path": "docs/hearth/screenshots/android-status-starting.png",
       "program": "the Hearth for Android app's instrumented tests",
       "by_hand": "Drawn by the Android app's own tests at 1920 by 1080, with no display and no server (apps/hearth/android/README.md, \"How it is checked\"): build and install the debug app and its tests, run them with `adb shell am instrument -w com.iainchesworthlabs.hearth.test/androidx.test.runner.AndroidJUnitRunner` (LyricViewRenderTest, LyricConformanceTest, LyricControlsTest, StatusScreenTest and QrCodeTest write the pictures), then `adb pull /sdcard/Android/data/com.iainchesworthlabs.hearth/files/lyric-renders`. This file is one of those renders, copied under this name. Needs an Android device or emulator.",
       "build": "54fd33f78"

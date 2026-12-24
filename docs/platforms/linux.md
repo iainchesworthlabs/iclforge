@@ -283,7 +283,8 @@ with `-DICLFORGE_BUILD_GUI=ON`, so released Linux packages include `forge-gui`; 
 has also been produced and inspected on Raspberry Pi hardware (see
 [Raspberry Pi](raspberry-pi.md#verified-configuration)). The packages split by component:
 `iclforge` (`forge` and `forge-gui`), `libiclforge0`, `libiclforge-dev` (`iclforge-devel` as an
-RPM) and, from main on, `iclforge-hearth`; Crucible's `iclforge-crucible` comes from its own
+RPM) and, from main on, `iclforge-hearth` and `iclforge-hearth-player`
+([the sink with no window](../hearth/player.md), which needs no Qt); Crucible's `iclforge-crucible` comes from its own
 PipeWire pass. v0.10.0-beta.1, the latest release, has the first three for both architectures
 and the x86_64 AppImage; the Hearth and Crucible packages are in no release yet. See
 [Packaging](../building.md#packaging).

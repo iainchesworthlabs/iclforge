@@ -183,6 +183,65 @@ SpeakerOrder speaker_order(std::span<const Location> layout) {
     return order;
 }
 
+std::vector<std::size_t> device_order(std::uint32_t mask, std::span<const std::uint32_t> device) {
+    if (device.empty() || (mask & ~kSpeakerAllPositions) != 0 ||
+        speaker_count(mask) != device.size()) {
+        return {};
+    }
+    std::uint32_t named = 0;
+    for (const std::uint32_t speaker : device) {
+        named |= speaker;
+    }
+    constexpr std::uint32_t kBacks = kSpeakerBackLeft | kSpeakerBackRight;
+    constexpr std::uint32_t kSides = kSpeakerSideLeft | kSpeakerSideRight;
+    // The one surround pair of a stream, where the device gives its one pair the other name.
+    const bool backs_at_sides =
+        (mask & (kBacks | kSides)) == kBacks && (named & (kBacks | kSides)) == kSides;
+    const bool sides_at_backs =
+        (mask & (kBacks | kSides)) == kSides && (named & (kBacks | kSides)) == kBacks;
+
+    std::vector<std::size_t> order(device.size(), kNoStreamChannel);
+    std::size_t channel = 0;
+    for (std::uint32_t speaker = 1; speaker <= kSpeakerAllPositions; speaker <<= 1) {
+        if ((mask & speaker) == 0) {
+            continue;
+        }
+        std::uint32_t wanted = speaker;
+        if (backs_at_sides && (speaker & kBacks) != 0) {
+            wanted = speaker == kSpeakerBackLeft ? kSpeakerSideLeft : kSpeakerSideRight;
+        } else if (sides_at_backs && (speaker & kSides) != 0) {
+            wanted = speaker == kSpeakerSideLeft ? kSpeakerBackLeft : kSpeakerBackRight;
+        }
+        const auto at = std::find(device.begin(), device.end(), wanted);
+        if (at == device.end()) {
+            return {};
+        }
+        order[static_cast<std::size_t>(at - device.begin())] = channel;
+        ++channel;
+    }
+    for (std::size_t i = 0; i < order.size(); ++i) {
+        if (order[i] != i) {
+            return order;
+        }
+    }
+    return {};
+}
+
+void reorder(std::span<float> interleaved, std::span<const std::size_t> order,
+             std::span<float> frame) {
+    const std::size_t channels = order.size();
+    if (channels == 0 || frame.size() < channels) {
+        return;
+    }
+    for (std::size_t at = 0; at + channels <= interleaved.size(); at += channels) {
+        const std::span<float> samples = interleaved.subspan(at, channels);
+        std::copy(samples.begin(), samples.end(), frame.begin());
+        for (std::size_t i = 0; i < channels; ++i) {
+            samples[i] = order[i] == kNoStreamChannel ? 0.0F : frame[order[i]];
+        }
+    }
+}
+
 std::uint32_t default_speakers(std::uint16_t channels) {
     // Only the widths one arrangement fits. Ten channels is 5.1.4 or 7.1.2 and
     // fourteen is 7.1.6 or 9.1.4; a device that does not say which cannot be

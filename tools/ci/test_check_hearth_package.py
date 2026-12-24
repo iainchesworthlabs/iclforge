@@ -344,5 +344,73 @@ class NoticesContentTest(unittest.TestCase):
             self.assertIn("missing NOTICES.txt", out)
 
 
+# The sections every program has, without the firmware's (LVGL and what follows it).
+PLAYER_NOTICES = ("Hearth 0.10.0 - third-party notices\n"
+                  + THIRDPARTY_SECTIONS[:THIRDPARTY_SECTIONS.index("LVGL")])
+
+
+def player_archive(directory, name, members):
+    """hearth-player's archive under `name`, holding `members` (path to text)."""
+    path = os.path.join(directory, name)
+    if name.endswith(".zip"):
+        with zipfile.ZipFile(path, "w") as archive:
+            for member, text in members.items():
+                archive.writestr(member, text)
+    else:
+        with tarfile.open(path, "w:gz") as archive:
+            for member, text in members.items():
+                info = tarfile.TarInfo("./" + member)
+                info.size = len(text.encode("utf-8"))
+                archive.addfile(info, io.BytesIO(text.encode("utf-8")))
+    return path
+
+
+class PlayerPackageTest(unittest.TestCase):
+    """hearth-player's own package: the program, its documents, and no Qt."""
+
+    LINUX = "iclforge-hearth-player-0.10.0-Linux-x86_64.tar.gz"
+    WINDOWS = "iclforge-hearth-player-0.10.0-win64.zip"
+
+    def members(self, program="bin/hearth-player"):
+        return {
+            program: "",
+            gate.PLAYER_DOC + "NOTICES.txt": PLAYER_NOTICES,
+            gate.PLAYER_DOC + "LICENSE.txt": "",
+            gate.PLAYER_DOC + "copyright": PLAYER_NOTICES,
+        }
+
+    def check(self, name, members):
+        with tempfile.TemporaryDirectory() as directory:
+            return run(player_archive(directory, name, members))
+
+    def test_good_shapes_pass(self):
+        code, out = self.check(self.LINUX, self.members())
+        self.assertEqual(code, 0, out)
+        windows = self.members("bin/hearth-player.exe")
+        del windows[gate.PLAYER_DOC + "copyright"]
+        code, out = self.check(self.WINDOWS, windows)
+        self.assertEqual(code, 0, out)
+
+    def test_each_missing_file_fails(self):
+        for name in self.members():
+            members = self.members()
+            del members[name]
+            code, out = self.check(self.LINUX, members)
+            self.assertEqual(code, 1, name)
+            self.assertIn(name, out)
+
+    def test_qt_fails(self):
+        members = self.members("bin/hearth-player.exe") | {"bin/Qt6Core.dll": ""}
+        code, out = self.check(self.WINDOWS, members)
+        self.assertEqual(code, 1)
+        self.assertIn("bin/Qt6Core.dll", out)
+
+    def test_notices_without_a_library_fail(self):
+        members = self.members()
+        members[gate.PLAYER_DOC + "NOTICES.txt"] = PLAYER_NOTICES.replace("Opus 1.", "")
+        code, _ = self.check(self.LINUX, members)
+        self.assertEqual(code, 1)
+
+
 if __name__ == "__main__":
     unittest.main()

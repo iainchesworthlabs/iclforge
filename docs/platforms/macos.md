@@ -38,7 +38,7 @@
 | Core Audio process tap | Written, compiled, **never created at runtime** |
 | Crucible | Compiles and is exercised by the CI suites; the application has never been launched on a Mac |
 | AC-4 | Decoded and encoded by `forge` and `forge-gui` in the same code the other platforms run. Core Audio defines no AC-4 format, so AC-4 can reach an output only as decoded PCM, and nothing on macOS has played a sound. v0.10.0-beta.1, the latest release, predates the AC-4 decoder and encoder |
-| Packaging | A universal `.dmg` carrying `forge` and `forge-gui`, a Homebrew cask for the GUI and a source formula for the CLI; the cask has not been installed end to end on a Mac. Hearth and Crucible are in no macOS release package |
+| Packaging | A universal `.dmg` carrying `forge` and `forge-gui`, a Homebrew cask for the GUI and a source formula for the CLI; the cask has not been installed end to end on a Mac. `hearth-player` has a universal `.zip` of its own, from the next release. Hearth's window and Crucible are in no macOS release package |
 
 The two build variants feed one universal end-user package. Entries marked **Source** or
 **In development** remain unconfirmed for sound hardware.
@@ -79,7 +79,8 @@ never went away; the nightly run does it, since the run after a merge leaves tha
 just isn't what a release publishes any more — see [Packaging](#packaging) below and
 [docs/releasing.md](../releasing.md#what-gets-published). The two install trees the universal
 job merges are the `runtime` component only, `forge` and `forge-gui`, so the release `.dmg` carries
-neither Hearth nor Crucible. v0.10.0-beta.1 (2026-09-01) is the first release built by that job.
+neither Hearth nor Crucible. The same job merges [hearth-player](../hearth/player.md) into a universal
+`.zip` of its own. v0.10.0-beta.1 (2026-09-01) is the first release built by that job.
 
 ## Audio backend: CoreAudio
 

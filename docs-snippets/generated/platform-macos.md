@@ -9,6 +9,7 @@
 | Forge GUI | **Source**<br>built and tested in CI<br>native arm64 | **Source**<br>built and tested in CI<br>native x86_64 | **Published**<br>built and tested in CI<br>DMG; never used on a Mac |
 | Crucible | **In development**<br>built and tested in CI<br>builds and tests | **In development**<br>built and tested in CI<br>builds and tests | **Unavailable**<br>no package |
 | Hearth desktop player | **In development**<br>built and tested in CI<br>Qt/QML window with six pages, built in CI; no macOS release package | **In development**<br>built and tested in CI<br>Qt/QML window with six pages, built in CI; no macOS release package | **Unavailable**<br>no package |
+| hearth-player (Sendspin sink) | **Next release**<br>built and tested in CI<br>network sink with no window; tests run in CI, not run on a Mac | **Next release**<br>built and tested in CI<br>network sink with no window; tests run in CI, not run on a Mac | **Next release**<br>built and tested in CI<br>one universal ZIP |
 | Live capture and PCM monitor | **Source**<br>build only<br>Core Audio; no audio run | **Source**<br>build only<br>Core Audio; no audio run | **Unavailable** |
 | IEC 61937 output | **Source**<br>build only<br>no receiver run | **Source**<br>build only<br>no receiver run | **Unavailable** |
 | AC-4 decode and encode | **Source**<br>built and tested in CI<br>forge and forge-gui; audio untested | **Source**<br>built and tested in CI<br>forge and forge-gui; audio untested | **Next release**<br>built and tested in CI<br>the DMG carries forge and forge-gui |

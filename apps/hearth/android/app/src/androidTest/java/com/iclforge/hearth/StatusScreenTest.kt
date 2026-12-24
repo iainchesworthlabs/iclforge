@@ -24,35 +24,30 @@ class StatusScreenTest : RenderTestBase() {
         running: Boolean = true,
         startError: String? = null,
         address: String? = "192.168.1.253",
-        routeReady: Boolean = true,
         linkNews: LinkHealth.Kind? = null,
-        streaming: Boolean = false,
-    ) = StatusScreens.Inputs(running, startError, address, routeReady, linkNews, streaming)
+        decoding: Boolean = false,
+    ) = StatusScreens.Inputs(running, startError, address, linkNews, decoding)
 
     // --- which screen -------------------------------------------------------------------------
 
     @Test
     fun theScreenFollowsWhatThePersonCanDoSomethingAboutFirst() {
-        // Idle: running, an address, a route.
+        // Idle: running, an address.
         assertEquals(StatusScreens.Kind.IDLE, StatusScreens.choose(inputs()).kind)
-        // No network, then no receiver.
-        val noNetwork = StatusScreens.choose(inputs(address = null))
-        assertEquals(StatusScreens.Kind.STARTING, noNetwork.kind)
-        assertEquals(StatusScreens.Waiting.NETWORK, noNetwork.waiting)
-        val noReceiver = StatusScreens.choose(inputs(routeReady = false))
-        assertEquals(StatusScreens.Kind.STARTING, noReceiver.kind)
-        assertEquals(StatusScreens.Waiting.RECEIVER, noReceiver.waiting)
-        // A sink that has not started is waiting for the network's sake until it has.
-        assertEquals(StatusScreens.Waiting.NETWORK, StatusScreens.choose(inputs(running = false)).waiting)
-        // A stream that loses the route is the link's news, not "waiting for the receiver".
-        assertEquals(StatusScreens.Kind.IDLE, StatusScreens.choose(inputs(routeReady = false, streaming = true)).kind)
+        // No network, and a sink that has not started.
+        assertEquals(StatusScreens.Kind.STARTING, StatusScreens.choose(inputs(address = null)).kind)
+        assertEquals(StatusScreens.Kind.STARTING, StatusScreens.choose(inputs(running = false)).kind)
         // Attention outranks them: a start error, then a refusal, then a lost link.
         val notStarted = StatusScreens.choose(inputs(startError = "port in use", address = null))
         assertEquals(StatusScreens.Attention.NOT_STARTED, notStarted.attention)
-        val refused = StatusScreens.choose(inputs(linkNews = LinkHealth.Kind.REFUSED, routeReady = false))
+        val refused = StatusScreens.choose(inputs(linkNews = LinkHealth.Kind.REFUSED))
         assertEquals(StatusScreens.Attention.REFUSED, refused.attention)
-        val lost = StatusScreens.choose(inputs(linkNews = LinkHealth.Kind.LOST, streaming = true))
+        val lost = StatusScreens.choose(inputs(linkNews = LinkHealth.Kind.LOST))
         assertEquals(StatusScreens.Attention.LOST, lost.attention)
+        // A stream that is decoded here plays whatever the link has just said.
+        for (news in LinkHealth.Kind.entries) {
+            assertEquals(StatusScreens.Kind.IDLE, StatusScreens.choose(inputs(linkNews = news, decoding = true)).kind)
+        }
     }
 
     @Test
@@ -108,6 +103,7 @@ class StatusScreenTest : RenderTestBase() {
             StreamFormat.Report("eac3", 7, lfe = true, objects = 0, objectsPlaced = false),
             found.playingFor?.decoder,
         )
+        assertEquals("Dolby TrueHD", StreamFormat.name(StreamFormat.Report("truehd", 0, lfe = false, objects = 0, objectsPlaced = false)))
         assertEquals("Dolby Digital Plus 5.1", found.playingFor?.decoder?.let(StreamFormat::name))
     }
 
@@ -231,10 +227,8 @@ class StatusScreenTest : RenderTestBase() {
 
     @Test
     fun theStartingScreenSaysWhatItWaitsForInTheAccent() {
-        val network = draw("s0-starting-network", content(StatusScreens.Choice(StatusScreens.Kind.STARTING, StatusScreens.Waiting.NETWORK)))
-        val receiver = draw("s0-starting-receiver", content(StatusScreens.Choice(StatusScreens.Kind.STARTING, StatusScreens.Waiting.RECEIVER)))
+        val network = draw("s0-starting-network", content(StatusScreens.Choice(StatusScreens.Kind.STARTING)))
         assertTrue(count(network, stage, Tokens.ACCENT, tolerance = 3) > 600)
-        assertTrue(count(receiver, stage, Tokens.ACCENT, tolerance = 3) > 600)
     }
 
     @Test

@@ -12,7 +12,7 @@ platforms, see [Building from source](../building.md) and the other pages in thi
 
 | | |
 |---|---|
-| What runs here | Shield Atmos Demo only. Neither `forge` nor `forge-gui` is ported |
+| What runs here | Shield Atmos Demo, and [Hearth for Android](../hearth/android.md), a network sink. Neither `forge` nor `forge-gui` is ported |
 | Live Atmos out HDMI passthrough | Confirmed on real 2017 Shield hardware, into an AV receiver |
 | Object motion from the controller | Confirmed moving; nobody has listened to check a flyover arrives overhead |
 | Capture | None. The app plays; it records nothing |
@@ -883,12 +883,13 @@ repository root. A clean build with vcpkg's binary cache warm took 2 minutes 7 s
 first, cold, builds the ports: about 25 minutes); the debug APK is 4.3 MB and the release APK 3.5 MB,
 each `libiclforge_hearth_jni.so` and `libc++_shared.so`.
 
-What it does today, measured on a 2017 Shield (Android 11) on 2026-10-12: it starts a foreground
+What its first build did, measured on a 2017 Shield (Android 11) on 2026-10-12: it starts a foreground
 service that advertises `Hearth on SHIELD` as `_sendspin._tcp` on port 8928 through `NsdManager` (a
 Hearth on the LAN connected within a second), and a `hearth-testserver` on the build machine paired
 with it by the dynamic code the screen shows and played `testdata/external-baseline/ac3-51-448/ffmpeg.ac3`
 twice through: **158 bursts played of 158, 0 underruns, 0 late, 0 dropped, 0 invalid**. The output
-counts the bursts and drops them; the pass-through output is the next phase. `iclforge-sink-tests`,
+of that build counted the bursts and dropped them; [Hearth for Android](../hearth/android.md) has what
+the app plays now. `iclforge-sink-tests`,
 cross-built by that preset and run on the same Shield, passes (6 cases, 108 assertions), which
 includes a server pairing by the code the sink shows.
 

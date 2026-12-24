@@ -2,7 +2,7 @@
 
 # hearth
 
-Hearth: the reference player: its engine (the queue, the transport, the output decision), the Qt application, and the test sink and test server.
+Hearth: the reference player: its engine (the queue, the transport, the output decision), the Qt application, hearth-player (the sink with no window), and the test sink and test server.
 
 A app.
 

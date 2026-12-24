@@ -118,6 +118,9 @@ struct Recording {
         std::array<double, 3> levels{};
     };
     std::vector<Karaoke> karaoke;
+    // Each volume and mute given to either output, in order.
+    std::vector<std::pair<std::int32_t, bool>> stream_volumes;
+    std::vector<std::pair<std::int32_t, bool>> burst_volumes;
     // What the burst output answers to start(), and what it says its streams do (D6).
     bool burst_takes = true;
     std::optional<ac::Output> burst_output;
@@ -151,6 +154,10 @@ class FakeStream final : public iclforge::sink::StreamOutput {
         const std::lock_guard lock(recording_->mutex);
         recording_->chunks.emplace_back(frame.begin(), frame.end());
         recording_->chunk_times.push_back(local_time);
+    }
+    void set_volume(std::int32_t volume, bool muted) override {
+        const std::lock_guard lock(recording_->mutex);
+        recording_->stream_volumes.emplace_back(volume, muted);
     }
     [[nodiscard]] iclforge::sink::OutputCounts counts() const override {
         const std::lock_guard lock(recording_->mutex);
@@ -193,6 +200,10 @@ class FakeBursts final : public iclforge::sink::BurstStreamOutput {
                      const std::array<double, 3>& levels_db) override {
         const std::lock_guard lock(recording_->mutex);
         recording_->karaoke.push_back({.reproduction = reproduction, .vocals = vocals, .levels = levels_db});
+    }
+    void set_volume(std::int32_t volume, bool muted) override {
+        const std::lock_guard lock(recording_->mutex);
+        recording_->burst_volumes.emplace_back(volume, muted);
     }
     [[nodiscard]] iclforge::sink::OutputCounts counts() const override {
         const std::lock_guard lock(recording_->mutex);
@@ -241,13 +252,19 @@ class Keys final : public hs::ServerKeyring {
 
 class Events final : public iclforge::sendspin::ServerListener {
    public:
-    void on_hello(const m::ClientHello& /*hello*/) override { update([&] { ++hellos; }); }
+    void on_hello(const m::ClientHello& hello) override {
+        update([&] {
+            ++hellos;
+            last_hello = hello;
+        });
+    }
     void on_state(const m::ClientState& state) override {
         update([&] {
             available = state.available;
             if (state.iclforge) {
                 ++iclforge_states;
                 iclforge_output = state.iclforge->output;
+                iclforge_layout = state.iclforge->layout;
             }
         });
     }
@@ -278,6 +295,8 @@ class Events final : public iclforge::sendspin::ServerListener {
     }
 
     int hellos = 0;
+    m::ClientHello last_hello;
+    std::optional<std::string> iclforge_layout;
     bool available = false;
     bool code_wanted = false;
     bool paired = false;
@@ -430,6 +449,81 @@ TEST_CASE("sink: a connection asks the program for its outputs and a PCM stream 
     CHECK(std::abs(recording.chunk_times[2] - recording.chunk_times[1] - 10'000) < 1'000);
     CHECK(recording.ended == 1);
     CHECK(recording.burst_started.empty());
+}
+
+TEST_CASE("sink: a volume and a mute reach the output of the role they were set on",
+          "[sink][websocket]") {
+    const fs::path dir = scratch("volume");
+    Recording recording;
+    FakeOutputs outputs(recording);
+    Lines log;
+    auto sink = iclforge::sink::Sink::start(options_in(dir), outputs, log);
+    REQUIRE(sink.has_value());
+    const iclforge::sendspin::noise::KeyPair identity = generated();
+    using Heard = std::vector<std::pair<std::int32_t, bool>>;
+    {
+        Dialled server(**sink, identity);
+        REQUIRE(server.play({"player@v1"}));
+        REQUIRE(server.events.wait([&] { return server.events.available; }, 15s));
+        REQUIRE(server.call([&] {
+            return server.server.command({.command = m::PlayerCommand::kVolume, .volume = 40});
+        }));
+        REQUIRE(server.call([&] {
+            return server.server.command({.command = m::PlayerCommand::kMute, .mute = true});
+        }));
+        CHECK(log.wait("muted"));
+        const std::lock_guard lock(recording.mutex);
+        CHECK(recording.stream_volumes == Heard{{40, false}, {40, true}});
+        CHECK(recording.burst_volumes.empty());
+    }
+    {
+        Dialled server(**sink, identity);
+        REQUIRE(server.play({std::string(ac::kRole)}));
+        REQUIRE(server.events.wait(
+            [&] { return server.events.available && server.events.iclforge_states > 0; }, 15s));
+        ac::CommandMessage command;
+        command.command = ac::Command::kVolume;
+        command.volume = 55;
+        REQUIRE(server.call([&] { return server.server.iclforge_command(command); }));
+        CHECK(log.wait("volume 55"));
+        const std::lock_guard lock(recording.mutex);
+        CHECK(recording.stream_volumes.size() == 2);
+        CHECK(recording.burst_volumes == Heard{{55, false}});
+    }
+}
+
+TEST_CASE("sink: each connection states what the program renders to when it is made",
+          "[sink][websocket]") {
+    const fs::path dir = scratch("rendering");
+    Recording recording;
+    FakeOutputs outputs(recording);
+    Lines log;
+    iclforge::sink::Options options = options_in(dir);
+    options.layout = "7.1.4";  // not used: rendering_now answers instead
+    std::atomic<bool> receiver{false};
+    options.rendering_now = [&receiver]() -> iclforge::sink::Options::Rendering {
+        if (receiver) {
+            return {.layout = "5.1", .output_count = 6, .pcm_channels = {2, 6}};
+        }
+        return {.layout = "2.0", .output_count = 2, .pcm_channels = {2}};
+    };
+    auto sink = iclforge::sink::Sink::start(std::move(options), outputs, log);
+    REQUIRE(sink.has_value());
+    const iclforge::sendspin::noise::KeyPair identity = generated();
+    for (const bool plugged_in : {false, true}) {
+        INFO("receiver plugged in: " << plugged_in);
+        receiver = plugged_in;
+        Dialled server(**sink, identity);
+        REQUIRE(server.play({std::string(ac::kRole)}));
+        REQUIRE(server.events.wait([&] { return server.events.iclforge_states > 0; }, 15s));
+        CHECK(server.events.iclforge_layout == (plugged_in ? "5.1" : "2.0"));
+        const m::ClientHello& hello = server.events.last_hello;
+        REQUIRE(hello.iclforge_support.has_value());
+        CHECK(hello.iclforge_support->outputs.count == (plugged_in ? 6 : 2));
+        REQUIRE(hello.player_support.has_value());
+        const auto wide = [](const m::AudioFormat& format) { return format.channels == 6; };
+        CHECK(std::ranges::any_of(hello.player_support->supported_formats, wide) == plugged_in);
+    }
 }
 
 TEST_CASE("sink: a burst stream and its karaoke settings reach the burst output", "[sink][websocket]") {

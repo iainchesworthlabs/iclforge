@@ -739,7 +739,7 @@ components instead of `runtime`) but is best-effort - see `package-macos-univers
 `_build.yml` - so it may be missing from a given release; check that job's log if it's absent.
 
 What a release carries, and which leg builds it. The first five rows are the library and Forge's
-`forge`/`forge-gui` and the sixth is the Shield app; the last three are Crucible's own
+`forge`/`forge-gui` and the sixth is the Shield app; the rows after it are the two Hearth sinks, and the last three are Crucible's own
 component, a separate download on both platforms that have one, and on both Linux
 architectures. The `.AppImage` and the conformance-vector bundle are not CPack products and are
 described after the table.
@@ -752,6 +752,10 @@ described after the table.
 | Linux | aarch64 (Raspberry Pi 4/5 and other arm64 targets) | linux-gcc-arm64 | `.tar.gz`, `.zip`, `.deb`, `.rpm` | same split as x86_64, above |
 | macOS | arm64 + x86_64 (universal) | macos-llvm + macos-llvm-x64, merged by `package-macos-universal` | `.dmg` | `.zip`, best-effort (see above) |
 | Android (Shield) | arm64 (NDK) | build-android | `.apk` | none - Shield links `iclforge::ac3`/`iclforge::audio` in-tree, it isn't a `find_package(iclforge)` consumer |
+| Android TV (Hearth for Android) | arm64 (NDK) | build-android-hearth | `iclforge-hearth-android-*.apk` | none, same reason |
+| hearth-player, Windows | x64 | windows-msvc | `iclforge-hearth-player-*-win64.zip` | none - the `hearth_player` component is one program and its licences |
+| hearth-player, Linux | x86_64 and aarch64 | linux-gcc and linux-gcc-arm64 | `iclforge-hearth-player-*-Linux-<arch>.tar.gz` and `.zip`, `iclforge-hearth-player_*.deb`, `.rpm` | none, same reason |
+| hearth-player, macOS | arm64 + x86_64 (universal) | macos-llvm + macos-llvm-x64, merged by `package-macos-universal` | `iclforge-hearth-player-*-Darwin.zip` | none, same reason |
 | Crucible, Windows | x64 | windows-msvc | `iclforge-crucible-*-win64.zip` | none - the `crucible` component carries no headers or CMake config |
 | Crucible, Linux | x86_64 | linux-llvm | `iclforge-crucible-*-Linux-x86_64.tar.gz`, `iclforge-crucible_*_amd64.deb` | none, same reason |
 | Crucible, Linux | aarch64 | linux-llvm-arm64 | `iclforge-crucible-*-Linux-aarch64.tar.gz`, `iclforge-crucible_*_arm64.deb` | none, same reason |
@@ -845,6 +849,12 @@ in a Linux build, not just a CMake reading - the pre-split `.deb` was, on inspec
 package silently bundling `forge` together with the *entire* SDK (headers, static archives, and
 the CMake package config all thrown in beside the binary), which this split also fixes as a
 side effect.
+
+`hearth-player` ([the sink with no window](hearth/player.md)) is its own component because it needs no
+Qt: a headless computer takes it alone. `tools/ci/check_hearth_package.py` reads its archive on each
+platform and refuses one that has no notices or that carries Qt. Hearth for Android's `.apk` is built,
+signed and staged as the Shield app's is, by a job that is still `continue-on-error`; the release's
+completeness check asks for the file, so a release does not publish without it.
 
 The Shield `.apk` is signed with a real release keystore when one is provisioned (see
 "Provisioning the Android release keystore" below; the four `ANDROID_KEY*` secrets are set on

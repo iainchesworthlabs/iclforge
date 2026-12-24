@@ -677,6 +677,36 @@ jobs:
           hdiutil create -volname iclforge -srcfolder merged -ov -format UDZO -o "$dmg"
           shasum -a 512 "$dmg" > "$dmg.sha512"
 
+      # hearth-player for both architectures (apps/hearth/player/CMakeLists.txt's install rules). The
+      # artifacts carry no file modes, so the program is made executable again; lipo leaves each
+      # slice's own ad-hoc signature as it was.
+      - name: Download hearth-player's install trees
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: macos-install-player-*
+          path: player
+          merge-multiple: false
+
+      - name: Merge and package hearth-player
+        shell: bash
+        env:
+          VERSION_TAG_INPUT: ${{ inputs.version_tag }}
+        run: |
+          set -euo pipefail
+          arm=player/macos-install-player-arm64
+          x64=player/macos-install-player-x64
+          diff -r "$arm/share" "$x64/share"
+          mkdir -p merged-player/bin
+          cp -R "$arm/share" merged-player/share
+          lipo -create "$arm/bin/hearth-player" "$x64/bin/hearth-player" -output merged-player/bin/hearth-player
+          chmod +x merged-player/bin/hearth-player
+          lipo merged-player/bin/hearth-player -verify_arch arm64 x86_64
+          version_tag="${VERSION_TAG_INPUT:-v0.0.0-dev}"
+          zip_name="iclforge-hearth-player-${version_tag#v}-Darwin.zip"
+          ( cd merged-player && zip -qry "../${zip_name}" . )
+          python3 tools/ci/check_hearth_package.py "$zip_name"
+          shasum -a 512 "$zip_name" > "$zip_name.sha512"
+
       # Best-effort dev archive: library+libruntime installed and lipo-merged
       # the same way as the runtime tree above, packaged as a plain .zip
       # (macOS's own CPACK_GENERATOR carries ZIP, not TGZ - see
@@ -765,6 +795,8 @@ jobs:
             iclforge-*-Darwin.dmg.sha512
             iclforge-dev-*-Darwin.zip
             iclforge-dev-*-Darwin.zip.sha512
+            iclforge-hearth-player-*-Darwin.zip
+            iclforge-hearth-player-*-Darwin.zip.sha512
           if-no-files-found: error
 
   # Windows ARM64 / reach builds (Reach): a self-contained AppImage for forge-gui, so a user on a
@@ -1724,7 +1756,7 @@ jobs:
         continue-on-error: true
         uses: iainchesworthlabs/icl-common-infra/actions/save-vcpkg-cache@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
 
-  # Hearth for Android's debug APK and its instrumented tests: the Gradle project at
+  # Hearth for Android's debug APK, its instrumented tests and, on a release run, its release APK: the Gradle project at
   # apps/hearth/android, whose native build puts vcpkg in front of the
   # NDK's toolchain (app/src/main/cpp/CMakeLists.txt), which is the part build-android above cannot
   # do. The instrumented tests run the pass-through path (a server session, a loopback WebSocket, the
@@ -1804,6 +1836,69 @@ jobs:
             -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio
             -no-boot-anim -camera-back none
           script: ./gradlew :app:connectedDebugAndroidTest --console=plain
+
+      # The release APK, as build-android above makes the Shield app's, with the same keystore
+      # secrets (absent: AGP's debug keystore). arm64-v8a only, without the harness.
+      - name: Decode release keystore
+        if: inputs.do_package
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "No ANDROID_KEYSTORE_BASE64 secret provisioned - assembleRelease will fall back to the debug keystore."
+            exit 0
+          fi
+          keystore_path="$RUNNER_TEMP/iclforge-hearth-release.keystore"
+          base64 -d <<<"$ANDROID_KEYSTORE_BASE64" > "$keystore_path"
+          {
+            echo "ANDROID_KEYSTORE_PATH=$keystore_path"
+            echo "ANDROID_KEYSTORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD"
+            echo "ANDROID_KEY_ALIAS=$ANDROID_KEY_ALIAS"
+            echo "ANDROID_KEY_PASSWORD=$ANDROID_KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+
+      - name: Build release APK
+        if: inputs.do_package
+        env:
+          VERSION_TAG_INPUT: ${{ inputs.version_tag }}
+        working-directory: apps/hearth/android
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./gradlew :app:assembleRelease --console=plain
+
+      # Its third-party notices are part of the package, as they are of the desktop ones.
+      - name: Stage release APK
+        if: inputs.do_package
+        shell: bash
+        env:
+          VERSION_TAG_INPUT: ${{ inputs.version_tag }}
+        run: |
+          set -euo pipefail
+          version="${VERSION_TAG_INPUT:-0.0.0-dev}"
+          apk="iclforge-hearth-android-${version}.apk"
+          mkdir -p packages
+          cp apps/hearth/android/app/build/outputs/apk/release/app-release.apk "packages/$apk"
+          entries="$(unzip -Z1 "packages/$apk")"
+          for want in assets/NOTICES.txt lib/arm64-v8a/libiclforge_hearth_jni.so; do
+            grep -qxF "$want" <<<"$entries" || { echo "::error::$apk has no $want"; exit 1; }
+          done
+          ( cd packages && sha512sum "$apk" > "$apk.sha512" )
+
+      - name: Upload package artifacts
+        if: inputs.do_package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages-android-hearth
+          path: |
+            packages/*.apk
+            packages/*.apk.sha512
+          if-no-files-found: error
 
       # Saved even when a step above failed, so the packages vcpkg had already
       # built survive for the next attempt (actions/cache's own post-job save
