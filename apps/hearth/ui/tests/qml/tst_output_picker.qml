@@ -500,6 +500,56 @@ TestCase {
         compare(TestServices.device().open, false);
     }
 
+    // The receiver chosen is switched on with the picker shut: it is listed as taking a bitstream,
+    // and the next item is sent to it as one.
+    function test_aChosenReceiverSwitchedOnIsSeenWithThePickerShut() {
+        TestServices.setEndpointPassthrough("fake-receiver", false);
+        const win = openWindow();
+        HearthController.selectPassthroughDevice("fake-receiver");
+        HearthController.setLayoutText("5.1");
+        // Ten of the watch's readings (20 ms here), so that it has read the receiver as off.
+        wait(200);
+        TestServices.setEndpointPassthrough("fake-receiver", true);
+        // The list is read again with nobody asking.
+        tryVerify(function() {
+            return HearthController.outputDevices.some(function(row) {
+                return row.id === "fake-receiver" && row.supportsEac3;
+            });
+        }, 10000, "the outputs were not read again");
+        HearthController.openAndPlay([firstAc3]);
+        tryVerify(function() { return TestServices.link().open; }, 10000, HearthController.outputReason);
+        compare(TestServices.link().endpoint, "fake-receiver");
+    }
+
+    // The receiver chosen last time is not there at the start, and is plugged in while an item
+    // plays: it is chosen again, and the item moves to it. A choice made meanwhile stands.
+    function test_theReceiverChosenLastTimeIsChosenAgainWhenItAppears() {
+        const win = openWindow();
+        playToTheReceiver(win);
+        HearthController.stop();
+
+        const later = TestServices.startAnotherWindow(["fake-receiver"]);
+        verify(later !== null);
+        compare(later.passthroughDeviceId, "");
+        later.openAndPlay([firstAc3]);
+        tryCompare(later, "currentDeviceId", "fake-speakers", 10000);
+        TestServices.plugIntoWindow(later, "fake-receiver");
+        tryCompare(later, "passthroughDeviceId", "fake-receiver", 10000);
+        tryVerify(function() { return later.outputFormat.mode === "bitstream"; }, 10000, later.outputReason);
+        compare(later.currentDeviceId, "fake-receiver");
+        TestServices.closeWindow(later);
+
+        const chooses = TestServices.startAnotherWindow(["fake-receiver"]);
+        verify(chooses !== null);
+        chooses.selectOutputDevice("fake-headphones");
+        TestServices.plugIntoWindow(chooses, "fake-receiver");
+        // refreshOutputDevices() lists it, so that the watch has something to have missed.
+        chooses.refreshOutputDevices();
+        wait(200);
+        compare(chooses.passthroughDeviceId, "");
+        TestServices.closeWindow(chooses);
+    }
+
     // A group made on the Network page is a row in the picker's network
     // section (FEATURE_COVERAGE.md row 91): Play here pins playback to it,
     // the reopened picker starts on it, and a device row picked again moves

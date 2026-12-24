@@ -85,6 +85,12 @@ public:
         return endpoints_;
     }
 
+    // An output plugged in.
+    void add(FakeEndpoint endpoint) {
+        const std::scoped_lock lock(mutex_);
+        endpoints_.push_back(std::move(endpoint));
+    }
+
     // Whether `id` says it takes a bitstream from here on: a receiver switched
     // on, or off. What is open stays open, as a real link does until it is told.
     bool set_passthrough(const std::string& id, bool takes) {
@@ -556,6 +562,17 @@ std::shared_ptr<iclforge::hearth::ui::TestOutputs> outputs_for(
         }
         return readings;
     };
+    outputs->descriptor = [room](const std::string& id) -> iclforge::hearth::OutputWatch::Descriptor {
+        for (const FakeEndpoint& endpoint : room->endpoints()) {
+            if (endpoint.id == id) {
+                return endpoint.passthrough
+                           ? iclforge::hearth::OutputWatch::Descriptor{audio::SinkAudioCapabilities{
+                                 .pcm = true, .ac3 = true, .eac3 = true, .pcm_sample_rates_hz = {}}}
+                           : std::unexpected(audio::EdidError::kNoEdid);
+            }
+        }
+        return std::unexpected(audio::EdidError::kDeviceNotFound);
+    };
     outputs->enumerate = [room]() -> decltype(audio::enumerate_render_devices()) {
         std::vector<audio::RenderDeviceInfo> devices;
         for (const FakeEndpoint& endpoint : room->endpoints()) {
@@ -589,6 +606,10 @@ bool link_carried(const FakeRoom& room, const std::vector<std::string>& paths, b
 
 void reset_peak(FakeRoom& room) {
     room.reset_peak();
+}
+
+void plug_in(FakeRoom& room, FakeEndpoint endpoint) {
+    room.add(std::move(endpoint));
 }
 
 bool set_passthrough(FakeRoom& room, const std::string& id, bool takes) {

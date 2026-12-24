@@ -100,6 +100,8 @@ void reset_peak(FakeRoom& room);
 // Whether endpoint `id` says it takes AC-3 and E-AC-3 as a bitstream from here
 // on, as a receiver switched on or off does. False for an id the room lacks.
 bool set_passthrough(FakeRoom& room, const std::string& id, bool takes);
+// An output plugged in while the room is in use.
+void plug_in(FakeRoom& room, FakeEndpoint endpoint);
 // The device clock's rate against real time (1.0 = real time).
 void set_speed(FakeRoom& room, double speed);
 // The level of the tone at `hz` in rendered slot `slot`, in dB against full

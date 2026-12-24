@@ -16,6 +16,7 @@
 namespace iclforge::hearth {
 class Engine;
 class MediaInspector;
+class OutputWatch;
 struct MediaInfo;
 class SettingsStore;
 class PairingStore;
@@ -603,6 +604,12 @@ private:
     // receiver the machine does not list now. Called once, from start(), before
     // anything can play.
     void restore_kept_output();
+    // Tells output_watch_ which outputs to read: those listed, and the
+    // receiver chosen or waited for.
+    void watch_outputs();
+    // The machine's outputs have changed: lists them again, has the engine
+    // read them again, and chooses the receiver waited for once it is listed.
+    void outputs_changed();
     // Saves the settings; while resumeQueue is on, the queue and its play
     // position; and the speaker setup (trim/delay/crossover/routing/layout)
     // unconditionally - connected to QCoreApplication::aboutToQuit, since a
@@ -622,6 +629,10 @@ private:
     // body - not left to field order - since it owns a thread that must not
     // outlive anything its report lambda touches.
     std::unique_ptr<iclforge::hearth::DiagnosticsHttpServer> diagnostics_server_;
+    // Finds a receiver switched on during use (output_watch.hpp). Null before
+    // start(), and under test outputs that have no descriptors. Stopped in the
+    // destructor body too: its thread posts to this object.
+    std::unique_ptr<iclforge::hearth::OutputWatch> output_watch_;
 
     // The process-wide note ring the engine and this controller share -
     // given to the engine in start() so a diagnostics export carries what it
@@ -705,6 +716,9 @@ private:
     // (selectPassthroughDevice()'s own store, as output_group_name_ is
     // selectOutputGroup()'s).
     QString passthrough_device_id_;
+    // The receiver kept from an earlier start that was not listed at this one,
+    // until it is listed or another output is chosen.
+    QString awaited_receiver_id_;
     QVariantList speaker_is_lfe_;
     QString layout_text_;
     bool layout_has_height_ = false;

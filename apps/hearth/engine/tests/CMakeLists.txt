@@ -23,6 +23,7 @@ iclforge_add_test_binary(iclforge-hearth-tests PROJECT hearth SOURCES
     test_network_view.cpp
     test_output_decision.cpp
     test_output_selector.cpp
+    test_output_watch.cpp
     test_performance.cpp
     test_play_meters.cpp
     test_player.cpp

@@ -19,6 +19,7 @@ add_library(hearth_engine STATIC
     src/network_view.cpp
     src/output_decision.cpp
     src/output_selector.cpp
+    src/output_watch.cpp
     src/passthrough_sink.cpp
     src/performance.cpp
     src/play_meters.cpp

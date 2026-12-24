@@ -59,6 +59,7 @@
 #include "item_loader.hpp"
 #include "mat_status.hpp"
 #include "media_inspector.hpp"
+#include "output_watch.hpp"
 #include "network_output_status.hpp"
 #include "output_decision.hpp"
 #include "output_selector.hpp"
@@ -1708,6 +1709,8 @@ HearthController::~HearthController() {
     // before returning, and nothing else here is torn down while that
     // thread could still be running.)
     diagnostics_server_.reset();
+    // Its thread posts to this object.
+    output_watch_.reset();
 }
 
 QString HearthController::versionDetails() const {
@@ -1809,6 +1812,20 @@ void HearthController::start() {
         iclforge::hearth::ui::make_file_item_loader());
     inspected_item_inspector_ = std::make_unique<iclforge::hearth::MediaInspector>(
         iclforge::hearth::ui::make_file_item_loader());
+    // A receiver switched on, or plugged in, while the window is open.
+    if (!test_outputs_ || test_outputs_->descriptor) {
+        iclforge::hearth::OutputWatch::Options timing;
+        iclforge::hearth::OutputWatch::Sources sources;
+        if (test_outputs_) {
+            timing = {.poll = std::chrono::milliseconds{20}, .settle = std::chrono::milliseconds{20}};
+            sources = {.descriptor = test_outputs_->descriptor, .platform_events = false};
+        }
+        output_watch_ = std::make_unique<iclforge::hearth::OutputWatch>(
+            timing, std::move(sources), [this] {
+                QMetaObject::invokeMethod(this, [this] { outputs_changed(); }, Qt::QueuedConnection);
+            });
+        watch_outputs();
+    }
     engine_->set_gapless(loaded.playback.gapless);
     engine_->set_on_failure(loaded.playback.on_failure);
     if (loaded.playback.resume_queue) {
@@ -2520,6 +2537,7 @@ void HearthController::refreshOutputDevices() {
     // clickable as if it still could.
     keep_held_link_marks(rows, output_devices_, device_id_, output_format_);
     output_devices_ = std::move(rows);
+    watch_outputs();
     emit outputDevicesChanged();
     // The engine decides against readings of its own, which it keeps from the
     // first item it decided at a sample rate until it is told the outputs
@@ -2531,6 +2549,43 @@ void HearthController::refreshOutputDevices() {
     // of the same endpoints do not run at once.
     if (engine_) {
         engine_->refresh_outputs();
+    }
+}
+
+void HearthController::watch_outputs() {
+    if (!output_watch_) {
+        return;
+    }
+    // Every output listed, for the picker's marks, and the receiver chosen or waited for, which is
+    // known before anything has been listed.
+    std::vector<std::string> ids;
+    ids.reserve(static_cast<std::size_t>(output_devices_.size()) + 1);
+    for (const QVariant& row : std::as_const(output_devices_)) {
+        ids.push_back(row.toMap().value(QStringLiteral("id")).toString().toStdString());
+    }
+    const QString receiver =
+        passthrough_device_id_.isEmpty() ? awaited_receiver_id_ : passthrough_device_id_;
+    if (!receiver.isEmpty() && std::ranges::find(ids, receiver.toStdString()) == ids.end()) {
+        ids.push_back(receiver.toStdString());
+    }
+    output_watch_->watch(std::move(ids));
+}
+
+void HearthController::outputs_changed() {
+    if (!engine_) {
+        return;
+    }
+    // The list, and the engine's own readings with it: what is playing moves to a chosen receiver
+    // that now takes it.
+    refreshOutputDevices();
+    const auto listed = [this] {
+        return std::ranges::any_of(std::as_const(output_devices_), [this](const QVariant& row) {
+            return row.toMap().value(QStringLiteral("id")).toString() == awaited_receiver_id_;
+        });
+    };
+    if (!awaited_receiver_id_.isEmpty() && listed()) {
+        log_.note("output: the receiver kept as the output is listed now, and is chosen again");
+        selectPassthroughDevice(QString(awaited_receiver_id_));
     }
 }
 
@@ -2551,8 +2606,8 @@ void HearthController::restore_kept_output() {
             // the receiver switched off or unplugged, the stream would be
             // bitstreamed to whichever other output takes it. Decoded to the
             // default output is where a window with nothing chosen starts. What
-            // is kept stays as it is, so the receiver is the choice again at
-            // the next start it is there for.
+            // is kept stays as it is, so the receiver is the choice again once
+            // it is listed: outputs_changed(), or the next start.
             const auto devices = test_outputs_ ? test_outputs_->enumerate()
                                                : iclforge::audio::enumerate_render_devices();
             if (devices.has_value() && lists_endpoint(*devices, kept.id)) {
@@ -2561,6 +2616,7 @@ void HearthController::restore_kept_output() {
             }
             log_.note("output: the receiver kept as the output (" + kept.id.toStdString() +
                       ") is not listed, so playback starts decoded to the default output");
+            awaited_receiver_id_ = kept.id;
             break;
         }
         case KeptOutputKind::kGroup:
@@ -2582,6 +2638,8 @@ void HearthController::selectOutputDevice(const QString& deviceId) {
     output_group_name_.clear();
     output_group_ready_ = false;
     passthrough_device_id_.clear();
+    awaited_receiver_id_.clear();
+    watch_outputs();
     keep_output(settings_, KeptOutput{.kind = KeptOutputKind::kDevice, .id = deviceId});
     emit stateChanged();
     engine_->set_output_preferences(
@@ -2597,6 +2655,8 @@ void HearthController::selectPassthroughDevice(const QString& deviceId) {
     output_group_name_.clear();
     output_group_ready_ = false;
     passthrough_device_id_ = deviceId;
+    awaited_receiver_id_.clear();
+    watch_outputs();
     keep_output(settings_, KeptOutput{.kind = KeptOutputKind::kPassthrough, .id = deviceId});
     emit stateChanged();
     // The endpoint, and no mode: the decision takes it with the best mode it
@@ -2613,6 +2673,8 @@ void HearthController::selectOutputGroup(const QString& groupId) {
     }
     output_group_name_ = groupId;
     passthrough_device_id_.clear();
+    awaited_receiver_id_.clear();
+    watch_outputs();
     if (groupId.isEmpty()) {
         output_group_ready_ = false;
         // Where playback starts is what is kept: a group given up is the

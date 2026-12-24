@@ -231,6 +231,18 @@ public:
         return started;
     }
 
+    // Plugs the standard endpoint `id` into the room of a window startAnotherWindow() started
+    // without it.
+    Q_INVOKABLE void plugIntoWindow(QObject* window, const QString& id) {
+        for (const AnotherWindow& another : windows_) {
+            for (auto& endpoint : standard_endpoints()) {
+                if (another.window.get() == window && endpoint.id == id.toStdString()) {
+                    iclforge::hearth::uitest::plug_in(*another.room, std::move(endpoint));
+                }
+            }
+        }
+    }
+
     Q_INVOKABLE void closeWindow(QObject* window) {
         std::erase_if(windows_, [window](const AnotherWindow& another) { return another.window.get() == window; });
     }
