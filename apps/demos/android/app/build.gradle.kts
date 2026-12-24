@@ -274,10 +274,10 @@ configurations.all {
             "io.netty:netty-resolver:4.2.22.Final",
             "io.netty:netty-transport:4.2.22.Final",
             "io.netty:netty-transport-native-unix-common:4.2.22.Final",
-            "com.google.protobuf:protobuf-java:4.36.2",
+            "com.google.protobuf:protobuf-java:4.37.0",
             // The same release train as protobuf-java above: protobuf-kotlin 4.36.2 depends on
             // protobuf-java 4.36.2, so the pair stays matched (GHSA-735f-pc8j-v9w8).
-            "com.google.protobuf:protobuf-kotlin:4.36.2",
+            "com.google.protobuf:protobuf-kotlin:4.37.0",
             "commons-io:commons-io:2.22.0",
             // The lint tool's own copies (androidLintTool). All four are build-time only, not in
             // the APK, and each was reported by OSV-Scanner with the fixed version below.
