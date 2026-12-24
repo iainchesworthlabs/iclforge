@@ -454,9 +454,13 @@ test.describe('restarting and going back', () => {
         // least most of the polls read it.
         await expect.poll(reads).toBeGreaterThanOrEqual(before + 3);
         // A minute on, the same image still running: back to reading it only
-        // when there is a reason to.
-        await page.clock.runFor(61000);
-        await nextPoll();
+        // when there is a reason to. The clock goes poll by poll: moved past
+        // all of them together, it is past the time limit of a request that is
+        // out, and the page stops reading for that failure instead.
+        for (let i = 0; i < 60; i += 1) {
+            await nextPoll();
+        }
+        // A read that was out at the last of them has its answer by the next poll.
         await nextPoll();
         const settled = reads();
         await nextPoll();
