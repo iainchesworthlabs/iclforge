@@ -194,9 +194,9 @@ Card {
         objectName: "microphoneHeadphones"
         Layout.fillWidth: true
         text: qsTr("I am wearing headphones")
-        note: qsTr("Through open speakers the microphone hears the backing as well as you, and the "
-                  + "score can read as nearly perfect for no singing. The score is shown only when "
-                  + "you say you are wearing headphones.")
+        note: qsTr("With open speakers, the microphone also hears the backing. Then the score "
+                   + "can be almost perfect when you do not sing. Thus the score is visible only "
+                   + "when you say that you use headphones.")
         checked: MicrophoneController.headphones
         onToggled: function(on) { MicrophoneController.headphones = on; }
     }
@@ -522,7 +522,8 @@ Card {
         objectName: "microphoneSilent"
         Layout.fillWidth: true
         visible: root.on && MicrophoneController.silentSeconds >= 1.5
-        text: qsTr("No sound from the microphone. It may be muted, or the wrong input is chosen.")
+        text: qsTr("No sound from the microphone. Make sure that it is not muted, and that the "
+                   + "input is correct.")
         color: Theme.textMuted
         font.pixelSize: Theme.fontSmall
         wrapMode: Text.WordWrap
@@ -583,7 +584,7 @@ Card {
         visible: root.on && MicrophoneController.referenceStatus === "ready"
         text: {
             if (root.score.withheld === true) {
-                return qsTr("Say you are wearing headphones to see a score.");
+                return qsTr("To see a score, say that you use headphones.");
             }
             if (root.score.percent === undefined || root.score.percent < 0) {
                 return qsTr("Sing a few notes to get a score.");
@@ -651,10 +652,9 @@ Card {
         Layout.fillWidth: true
         //: The key is the song's musical key (its tonality), not a cryptographic key.
         text: qsTr("Score against my key")
-        note: qsTr("If you sing the whole song a little sharp or flat of the tune, judge the shape of "
-                   + "your melody instead: your own key is taken from your first sung notes and "
-                   + "allowed for. It is off each time Hearth starts, and the card says when it is "
-                   + "in use.")
+        note: qsTr("If you sing all the song a little sharp or flat, this scores the shape of "
+                   + "your melody. Hearth finds your key from your first notes and corrects for "
+                   + "it. It is off each time Hearth starts, and the card shows when it is on.")
         checked: MicrophoneController.ownKey
         onToggled: function(on) { MicrophoneController.ownKey = on; }
     }
@@ -665,7 +665,8 @@ Card {
         text: MicrophoneController.keyShiftCents === 0
               //: The key is the singer's musical key (tonality), not a cryptographic key.
               ? qsTr("Waiting for a few sung notes to find your key.")
-              : qsTr("Scored against your key: you are about %1 cents %2 the tune's, and that is allowed for.")
+              : qsTr("The score uses your key. You are about %1 cents %2 the tune, and the score "
+                     + "corrects for that.")
                     .arg(Math.round(Math.abs(MicrophoneController.keyShiftCents)))
                     //: 'sharp of' and 'flat of' fill %2 of "you are about %1 cents %2 the tune's": higher than, lower than. Fragments, not sentences.
                     .arg(MicrophoneController.keyShiftCents > 0 ? qsTr("sharp of") : qsTr("flat of"))

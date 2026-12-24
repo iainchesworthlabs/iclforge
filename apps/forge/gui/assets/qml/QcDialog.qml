@@ -96,7 +96,9 @@ Dialog {
         Text {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
-            text: qsTr("Decodes an already-encoded file and measures it the same way “forge qc” does — the stream's own claims, checked against what is actually in it, not the source that made it.")
+            text: qsTr("Decodes an encoded file and measures it in the same way as “forge qc”. "
+                       + "It compares the values that the stream gives with its real contents, not "
+                       + "with the source.")
             font.pixelSize: Theme.fontSmall
             color: Theme.neutral700
         }

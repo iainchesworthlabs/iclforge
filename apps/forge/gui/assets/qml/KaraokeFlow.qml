@@ -764,9 +764,10 @@ ColumnLayout {
                     }
                     Text {
                         Layout.fillWidth: true
-                        text: qsTr("Give each part its own file. The stream is built from what you supply: "
-                                   + "a melody guide and one or two vocals go in the places a centre and "
-                                   + "surrounds would be, and the backing stays left and right.")
+                        text: qsTr("Give each part its own file. The stream has only the parts "
+                                   + "that you supply. A melody guide goes in the centre, and one "
+                                   + "or two vocals go in the surrounds. The backing stays left "
+                                   + "and right.")
                         wrapMode: Text.WordWrap
                         font.pixelSize: Theme.fontNormal
                         color: Theme.neutral700
@@ -905,8 +906,9 @@ ColumnLayout {
                                     Layout.fillWidth: true
                                     text: flow.singleUrl.length > 0
                                           ? flow.fileNameOf(flow.singleUrl)
-                                          : qsTr("A WAV whose speakers are already named L C R Ls Rs "
-                                                 + "(or L R S, L C R S, L R Ls Rs), with an LFE if it has one.")
+                                          : qsTr("A WAV that has the speaker names L C R Ls Rs, L "
+                                                 + "R S, L C R S or L R Ls Rs. It can also have an "
+                                                 + "LFE.")
                                     wrapMode: Text.WordWrap
                                     font.pixelSize: Theme.fontSmall
                                     color: Theme.neutral700
@@ -937,10 +939,10 @@ ColumnLayout {
                     }
                     Text {
                         Layout.fillWidth: true
-                        text: qsTr("These are the two levels Annex C reads from the stream. A karaoke-aware "
-                                   + "decoder mixes the melody guide and the vocals with them; a "
-                                   + "karaoke-capable one lets the singer choose the vocals but still folds "
-                                   + "with them.")
+                        text: qsTr("These are the two levels Annex C reads from the stream. A "
+                                   + "karaoke-aware decoder uses them to mix the melody guide and "
+                                   + "the vocals. With a karaoke-capable decoder, the singer "
+                                   + "selects the vocals, but the mix uses the same levels.")
                         wrapMode: Text.WordWrap
                         font.pixelSize: Theme.fontNormal
                         color: Theme.neutral700
@@ -1037,8 +1039,8 @@ ColumnLayout {
                     }
                     Text {
                         Layout.fillWidth: true
-                        text: qsTr("This plays the stream you just built, decoded the way a karaoke player "
-                                   + "decodes it: not your source files. Try each choice a singer has.")
+                        text: qsTr("This plays the new stream as a karaoke player decodes it, "
+                                   + "not your source files. Try each choice a singer has.")
                         wrapMode: Text.WordWrap
                         font.pixelSize: Theme.fontNormal
                         color: Theme.neutral700

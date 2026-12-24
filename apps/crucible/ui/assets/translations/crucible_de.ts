@@ -40,12 +40,12 @@
     </message>
     <message>
         <location filename="../qml/AboutDialog.qml" line="76"/>
-        <source>Crucible and the iclforge library are free software under the GNU General Public License, version 3 or later; the full text is LICENSE.txt in the package. Dolby, Dolby Atmos and Dolby Digital Plus are trademarks of Dolby Laboratories; this is a clean-room implementation of published standards and is not affiliated with Dolby.</source>
+        <source>Crucible and the iclforge library are free software under the GNU General Public License, version 3 or later. The full text is LICENSE.txt in the package. Dolby, Dolby Atmos and Dolby Digital Plus are trademarks of Dolby Laboratories. This is a clean-room implementation of published standards, and is not affiliated with Dolby.</source>
         <translation>Crucible und die Bibliothek iclforge sind freie Software unter der GNU General Public License, Version 3 oder später; der vollständige Text steht als LICENSE.txt im Paket. Dolby, Dolby Atmos und Dolby Digital Plus sind Marken von Dolby Laboratories; dies ist eine Clean-Room-Implementierung veröffentlichter Standards und steht in keiner Verbindung zu Dolby.</translation>
     </message>
     <message>
         <location filename="../qml/AboutDialog.qml" line="82"/>
-        <source>What this build carries from others - Qt, the {fmt} library, the Archivo and Noto Sans typefaces, and what the silent device needs on this platform - is listed with each licence under Licences; the same text ships in the package as NOTICES.txt.</source>
+        <source>This build contains Qt, the {fmt} library, the Archivo and Noto Sans typefaces, and the parts that the silent device needs on this platform. Licences shows the licence of each one. The same text is in NOTICES.txt in the package.</source>
         <translation>Was dieser Build von anderen übernimmt - Qt, die Bibliothek {fmt}, die Schriften Archivo und Noto Sans sowie das, was das stille Gerät auf dieser Plattform benötigt - ist mit der jeweiligen Lizenz unter Lizenzen aufgeführt; derselbe Text liegt dem Paket als NOTICES.txt bei.</translation>
     </message>
     <message>
@@ -264,7 +264,7 @@
     </message>
     <message>
         <location filename="../qml/FirstRunDialog.qml" line="161"/>
-        <source>Quitting from the tray restores %1. Closing the window only hides it while &quot;Keep running in the tray&quot; is on, so applications stay on the silent device until you quit or press Restore.</source>
+        <source>If you quit from the tray, %1 is the default again. If &quot;Keep running in the tray&quot; is on, the window only hides when you close it. Applications then stay on the silent device until you quit or press Restore.</source>
         <translation>Das Beenden über den Infobereich stellt %1 wieder her. Das Schließen des Fensters blendet es nur aus, solange &quot;Im Infobereich weiterlaufen&quot; eingeschaltet ist, sodass Anwendungen auf dem stillen Gerät bleiben, bis Sie beenden oder auf Wiederherstellen drücken.</translation>
     </message>
     <message>
@@ -345,7 +345,7 @@
     </message>
     <message>
         <location filename="../qml/LyricStrip.qml" line="118"/>
-        <source>This application has not published where it is in the song (a media session). Press Start to begin by hand, or follow one that is playing:</source>
+        <source>This application does not publish its position in the song (a media session). Press Start to begin by hand, or follow a different application:</source>
         <translation>Diese Anwendung hat ihre Position im Lied nicht veröffentlicht (eine Mediensitzung). Drücken Sie Start, um von Hand zu beginnen, oder folgen Sie einer, die gerade spielt:</translation>
     </message>
     <message>
@@ -748,7 +748,7 @@
     </message>
     <message>
         <location filename="../qml/OutputPage.qml" line="49"/>
-        <source>Every application plays into the system default output. With the silent &quot;%1&quot; device as that default, nothing is heard from it; this app taps each application there, places it in the room, encodes the scene, and sends the result to the endpoint the pin and the hardware choose. That endpoint is the only thing you hear.</source>
+        <source>Every application plays into the system default output. When that default is the silent &quot;%1&quot; device, you hear nothing from it. This app takes each application from there, places it in the room and encodes the scene. It sends the result to the endpoint that the pin and the hardware choose. That endpoint is the only thing you hear.</source>
         <translation>Jede Anwendung spielt in die Standardausgabe des Systems. Ist das stille Gerät &quot;%1&quot; diese Standardausgabe, ist daraus nichts zu hören; diese Anwendung greift dort jede einzelne ab, platziert sie im Raum, kodiert die Szene und sendet das Ergebnis an den Endpunkt, den die Anheftung und die Hardware auswählen. Nur diesen Endpunkt hören Sie.</translation>
     </message>
     <message>
@@ -814,7 +814,7 @@
     </message>
     <message>
         <location filename="../qml/OutputPage.qml" line="166"/>
-        <source>What the probe found on each render endpoint. &quot;Hear it here&quot; chooses one: it gets the best mode it can carry, the pin when it can, and &quot;Automatic&quot; hands the choice back (the best endpoint for the best mode, a receiver first). &quot;Send applications here&quot; is the other stage, the system default: on a real device you would hear every application directly, so the silent device is the one to send them to.</source>
+        <source>What the probe found on each render endpoint. &quot;Hear it here&quot; chooses one. It gets the pinned mode if it can carry it, or its best mode. &quot;Automatic&quot; chooses the best endpoint for the best mode, a receiver first. &quot;Send applications here&quot; sets the system default. Use the silent device for that, because on a real device you hear every application directly.</source>
         <translation>Was die Prüfung an jedem Wiedergabe-Endpunkt gefunden hat. &quot;Hier hören&quot; wählt einen aus: Er bekommt den besten Modus, den er tragen kann, die Anheftung, wenn es geht, und &quot;Automatisch&quot; gibt die Wahl zurück (der beste Endpunkt für den besten Modus, ein Receiver zuerst). &quot;Anwendungen hierher senden&quot; ist die andere Stufe, die Standardausgabe des Systems: Auf einem echten Gerät würden Sie jede Anwendung direkt hören, deshalb ist das stille Gerät dasjenige, an das man sie sendet.</translation>
     </message>
     <message>
@@ -939,7 +939,7 @@
     </message>
     <message>
         <location filename="../qml/OutputPage.qml" line="329"/>
-        <source>Applications play to &lt;b&gt;%1&lt;/b&gt;, the system default output, which is a real device: you hear each application directly as well as through this app, and a receiver on it cannot be opened exclusively while they do.</source>
+        <source>Applications play to &lt;b&gt;%1&lt;/b&gt;, the system default output, which is a real device. You hear each application directly and also through this app. This app then cannot open a receiver on that device exclusively.</source>
         <translation>Anwendungen spielen auf &lt;b&gt;%1&lt;/b&gt;, der Standardausgabe des Systems, und das ist ein echtes Gerät: Sie hören jede Anwendung direkt und zusätzlich über diese Anwendung, und ein Receiver daran kann währenddessen nicht exklusiv geöffnet werden.</translation>
     </message>
     <message>
@@ -1155,7 +1155,7 @@
     </message>
     <message>
         <location filename="../qml/RoomKeys.qml" line="48"/>
-        <source>%1 selected. Arrow keys move it, Page Up and Page Down change its height, Home recentres it, Enter places it, Delete returns it to the bed, plus and minus change its size.</source>
+        <source>%1 selected. Arrow keys move it, Page Up and Page Down change its height, and Home puts it in the centre. Enter places it, Delete returns it to the bed, and plus and minus change its size.</source>
         <translation>%1 ausgewählt. Die Pfeiltasten bewegen es, Bild-auf und Bild-ab ändern seine Höhe, Pos1 zentriert es wieder, die Eingabetaste platziert es, Entf gibt es an das Bett zurück, Plus und Minus ändern seine Größe.</translation>
     </message>
     <message>
@@ -1708,7 +1708,7 @@
     </message>
     <message>
         <location filename="../qml/SettingsPage.qml" line="188"/>
-        <source>No built driver package in the driver folder. No download carries the driver itself, only the scripts that install it: it is test-signed only, and shipping it waits on an EV certificate and attestation. Until then it has to be built from a source tree, with Advanced pointed at the folder holding the build.</source>
+        <source>No built driver package in the driver folder. The download has only the scripts that install the driver, not the driver. The driver has only a test signature, and a release needs an EV certificate and attestation. Until then, build it from the source and set Advanced to the folder of the build.</source>
         <translation>Kein gebautes Treiberpaket im Treiberordner. Kein Download enthält den Treiber selbst, nur die Skripte, die ihn installieren: Er ist nur testsigniert, und seine Auslieferung wartet auf ein EV-Zertifikat und eine Attestierung. Bis dahin muss er aus einem Quellbaum gebaut werden, wobei Erweitert auf den Ordner mit dem Build zeigt.</translation>
     </message>
     <message>
@@ -1814,7 +1814,7 @@
     </message>
     <message>
         <location filename="../qml/SettingsPage.qml" line="328"/>
-        <source>Not applicable to TrueHD 5.1, which has no short-frame form: its encoder works in intervals of about a tenth of a second and the stream leaves in 20 ms bursts, so it adds that delay before the receiver&apos;s own. It has not been measured end to end.</source>
+        <source>Not applicable to TrueHD 5.1, which has no short frames. Its encoder works in intervals of about a tenth of a second, and the stream leaves in 20 ms bursts. This adds to the delay of the receiver. There is no measurement of the full delay.</source>
         <translation>Gilt nicht für TrueHD 5.1, das keine Kurzrahmenform hat: Sein Encoder arbeitet in Intervallen von etwa einer Zehntelsekunde, und der Strom verlässt das Gerät in Bursts von 20 ms, sodass diese Verzögerung vor der des Empfängers hinzukommt. Sie wurde nicht durchgängig gemessen.</translation>
     </message>
     <message>
@@ -1885,7 +1885,7 @@
     </message>
     <message>
         <location filename="../qml/SettingsPage.qml" line="449"/>
-        <source>System follows the language the desktop is set to. The translations are machine-made and have not been read by a speaker.</source>
+        <source>System follows the language the desktop is set to. The translations are machine-made, and no speaker checked them.</source>
         <translation>System folgt der Sprache, auf die der Desktop eingestellt ist. Die Übersetzungen sind maschinell erstellt und wurden nicht von einem Muttersprachler gelesen.</translation>
     </message>
     <message>
@@ -1896,7 +1896,7 @@
     </message>
     <message>
         <location filename="../qml/SettingsPage.qml" line="462"/>
-        <source>Every size in the window follows this; 100% is the size it is drawn at. System takes the text size the desktop reports and counts 9 pt as 100%, so on a desktop whose base size is larger the window starts larger too.</source>
+        <source>Every size in the window follows this. 100% is the size of the design. System takes the text size of the desktop, and counts 9 pt as 100%. If that size is larger, the window is also larger.</source>
         <translation>Jede Größe im Fenster folgt diesem Wert; 100% ist die Größe, in der es gezeichnet wird. System übernimmt die Textgröße, die der Desktop meldet, und zählt 9 pt als 100%, sodass das Fenster auf einem Desktop mit größerer Grundgröße ebenfalls größer startet.</translation>
     </message>
     <message>
@@ -1947,7 +1947,7 @@
     </message>
     <message>
         <location filename="../qml/SettingsPage.qml" line="535"/>
-        <source>A text file for a bug report: the version and platform, the engine&apos;s counters, the endpoints the probe found, the two devices of the signal path, this app&apos;s settings and its recent messages. It does not carry the signing key, the path to it, or any environment variable&apos;s value; it does name your audio devices and running applications, so read it before you attach it.</source>
+        <source>A text file for a bug report. It has the version, the platform, the engine counters, the endpoints and the two devices of the signal path. It also has the settings and the recent messages. It does not have the signing key, its path, or the value of an environment variable. It has the names of your audio devices and applications, so read it before you attach it.</source>
         <translation>Eine Textdatei für einen Fehlerbericht: Version und Plattform, die Zähler der Engine, die Endpunkte, die die Prüfung gefunden hat, die beiden Geräte des Signalwegs, die Einstellungen dieser Anwendung und ihre jüngsten Meldungen. Sie enthält weder den Signaturschlüssel noch den Pfad dorthin noch den Wert irgendeiner Umgebungsvariablen; sie nennt aber Ihre Audiogeräte und laufenden Anwendungen, lesen Sie sie also, bevor Sie sie anhängen.</translation>
     </message>
     <message>
@@ -1999,7 +1999,7 @@
     </message>
     <message>
         <location filename="../qml/SettingsPage.qml" line="614"/>
-        <source>Each message begins with the application&apos;s name. /crucible/lyrics/state says following, stopped or cleared; /line gives the line&apos;s number, text and times; /word the same for a word of a word-timed line; /position the song&apos;s place in milliseconds. Times are milliseconds from the start of the song.</source>
+        <source>Each message begins with the application&apos;s name. The message /crucible/lyrics/state says following, stopped or cleared. The message /line gives the number, text and times of the line. The message /word gives the same for a word, if the words have times. The message /position gives the position in the song. Times are milliseconds from the start of the song.</source>
         <translation>Jede Nachricht beginnt mit dem Namen der Anwendung. /crucible/lyrics/state meldet following, stopped oder cleared; /line gibt Nummer, Text und Zeiten der Zeile an; /word dasselbe für ein Wort einer wortgenau getakteten Zeile; /position die Stelle im Lied in Millisekunden. Zeiten sind Millisekunden ab Beginn des Lieds.</translation>
     </message>
     <message>
@@ -2019,7 +2019,7 @@
     </message>
     <message>
         <location filename="../qml/SettingsPage.qml" line="376"/>
-        <source>Costs two slots per application; the pair sits either side of the position you place, and an application that cannot get two free slots waits in the bed. Applies to applications the engine meets from now on; each application&apos;s row can override it.</source>
+        <source>Uses two slots for each application. The pair is on the two sides of the position that you set. If there are not two free slots, the application waits in the bed. This applies to applications that start from now on. The row of each application can override it.</source>
         <translation>Kostet zwei Plätze pro Anwendung; das Paar sitzt beiderseits der gesetzten Position, und eine Anwendung, die keine zwei freien Plätze bekommt, wartet im Bett. Gilt für Anwendungen, die die Engine ab jetzt antrifft; die Zeile jeder Anwendung kann es überschreiben.</translation>
     </message>
     <message>

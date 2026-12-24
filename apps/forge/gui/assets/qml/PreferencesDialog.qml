@@ -196,7 +196,11 @@ Dialog {
                     onSelected: (value) => root.textScaleChoice = value
                 }
                 PrefsNote {
-                    text: qsTr("Every size in the window follows this; 100% is the size it is drawn at. System takes the text size the desktop reports and counts 9 pt as 100%, so on a desktop whose base size is larger the window starts larger too. Some panels still hold their controls at a fixed height and can clip the largest sizes — docs/forge/gui/accessibility.md says which.")
+                    text: qsTr("Every size in the window follows this. 100% is the size of the "
+                               + "design. System takes the text size of the desktop, and counts 9 "
+                               + "pt as 100%. If that size is larger, the window is also larger. "
+                               + "Some panels have a fixed height and can clip the largest sizes — "
+                               + "docs/forge/gui/accessibility.md lists them.")
                 }
 
                 Item { Layout.preferredHeight: Theme.space2 }
@@ -239,7 +243,10 @@ Dialog {
                     onActivated: root.paletteChoice = currentValue
                 }
                 PrefsNote {
-                    text: qsTr("System follows the accent colour the desktop exposes — Windows, macOS and KDE provide one natively; elsewhere it falls back to the highlight colour. Changing it in the OS Settings lands here live.")
+                    text: qsTr("System follows the accent colour of the desktop. Windows, macOS "
+                               + "and KDE have one. On other desktops, it uses the highlight "
+                               + "colour. If you change it in the OS Settings, it changes here "
+                               + "immediately.")
                 }
 
                 Item { Layout.preferredHeight: Theme.space2 }
@@ -295,7 +302,8 @@ Dialog {
                     // caveat. One sentence between them means one rendering
                     // per language to keep right, and a reader who uses both
                     // is told the same thing twice rather than two things.
-                    text: qsTr("System follows the language the desktop is set to. The translations are machine-made and have not been read by a speaker.")
+                    text: qsTr("System follows the language the desktop is set to. The "
+                               + "translations are machine-made, and no speaker checked them.")
                 }
 
                 Item { Layout.preferredHeight: Theme.space2 }
@@ -560,7 +568,11 @@ Dialog {
                 // combo above already has, and Cancel has nothing to cancel.
                 PrefsKicker { text: qsTr("DIAGNOSTICS") }
                 PrefsNote {
-                    text: qsTr("A plain-text file to attach to a bug report: the versions, this machine's platform, what is loaded, the settings in force and the last messages the window logged. It carries no audio, no part of any file you loaded, no signing key and no value of any environment variable — only whether the two signing variables are set at all.")
+                    text: qsTr("A plain-text file for a bug report. It has the versions, the "
+                               + "platform, the loaded files, the settings and the last messages "
+                               + "of the window. It has no audio, no part of your files, no "
+                               + "signing key and no value of an environment variable. It only "
+                               + "says if the two signing variables have a value.")
                 }
                 Button {
                     objectName: "prefsDiagnosticsButton"

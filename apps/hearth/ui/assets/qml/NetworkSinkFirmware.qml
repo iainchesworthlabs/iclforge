@@ -190,9 +190,10 @@ ScrollView {
             Text {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
-                text: qsTr("An update stops what the sink plays. The sink checks the image before it writes "
-                          + "it, restarts on it, and keeps it only once it has held healthy through its trial; "
-                          + "otherwise it goes back to the image before by itself.")
+                text: qsTr("An update stops what the sink plays. The sink checks the image, "
+                           + "writes it and restarts. It keeps the new image only if a trial shows "
+                           + "that it operates correctly. If not, it goes back to the old image "
+                           + "automatically.")
                 color: Theme.textMuted
                 font.pixelSize: Theme.fontSmall
                 wrapMode: Text.WordWrap

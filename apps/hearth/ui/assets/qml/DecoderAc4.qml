@@ -186,7 +186,7 @@ ScrollView {
                     Text {
                         Layout.fillWidth: true
                         visible: root.presentations.length === 0
-                        text: qsTr("Nothing AC-4 is playing.")
+                        text: qsTr("No AC-4 stream plays now.")
                         color: Theme.textMuted
                         font.pixelSize: Theme.fontSmall
                     }
@@ -274,7 +274,7 @@ ScrollView {
                         text: qsTr("Raises dialogue against the rest of the mix where the stream carries "
                                   + "dialogue enhancement data, up to the stream's own limit. 0 to 12 dB.")
                               + (root.metadata.dialogueEnhancement !== undefined
-                                 ? " " + qsTr("This stream allows up to %1 dB.")
+                                 ? " " + qsTr("This stream permits up to %1 dB.")
                                              .arg(Number(root.metadata.dialogueEnhancement.maxGainDb).toFixed(0))
                                  : "")
                         color: Theme.textMuted
@@ -306,8 +306,9 @@ ScrollView {
                     }
                     Text {
                         Layout.fillWidth: true
-                        text: qsTr("The dialogue against the music and effects, where a presentation carries "
-                                  + "them apart, up to the most the stream allows.")
+                        text: qsTr("The dialogue against the music and effects, where a "
+                                   + "presentation carries them separately, up to the maximum of "
+                                   + "the stream.")
                         color: Theme.textMuted
                         font.pixelSize: Theme.fontSmall
                         wrapMode: Text.WordWrap
@@ -585,9 +586,9 @@ ScrollView {
             }
             Text {
                 Layout.fillWidth: true
-                text: qsTr("What the immersive element's own renderer folds down to, when the speaker "
-                          + "layout does not itself ask for a stereo or mono fold (the \"Stereo and "
-                          + "mono\" card above, which takes priority when it applies).")
+                text: qsTr("The output layout of the renderer for the immersive element. If the "
+                           + "speaker layout is stereo or mono, the \"Stereo and mono\" card above "
+                           + "applies instead.")
                 color: Theme.textMuted
                 font.pixelSize: Theme.fontSmall
                 wrapMode: Text.WordWrap

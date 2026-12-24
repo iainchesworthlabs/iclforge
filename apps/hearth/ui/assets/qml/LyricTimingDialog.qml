@@ -296,8 +296,8 @@ Dialog {
             }
             Text {
                 Layout.fillWidth: true
-                text: qsTr("Choose a text file with one line of the words to a line (an .lrc file "
-                           + "with no times will do), saved as UTF-8 or UTF-16.")
+                text: qsTr("Choose a text file in UTF-8 or UTF-16, with one line of the song on "
+                           + "each line. You can also use an .lrc file with no times.")
                 color: Theme.textMuted
                 font.pixelSize: Theme.fontSmall
                 wrapMode: Text.WordWrap
@@ -355,8 +355,9 @@ Dialog {
                 objectName: "timingWordHint"
                 visible: root.mode === "words"
                 Layout.fillWidth: true
-                text: qsTr("To put one word right, choose it: the item is cued just before it. Press "
-                           + "Space as it starts, or stamp it again, or nudge it 10 ms at a time.")
+                text: qsTr("To correct one word, choose it. The item goes to a position before "
+                           + "the word. Press Space when the word starts, stamp it again, or move "
+                           + "it in steps of 10 ms.")
                 color: Theme.textMuted
                 font.pixelSize: Theme.fontSmall
                 wrapMode: Text.WordWrap

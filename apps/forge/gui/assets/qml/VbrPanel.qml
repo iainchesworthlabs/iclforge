@@ -151,7 +151,10 @@ ColumnLayout {
         Text {
             visible: showExplanations
             Layout.fillWidth: true
-            text: qsTr("Quality is encoder-relative, not a fixed target — bit cost rises steeply above roughly half the range, so a high quality with no maximum will often refuse real programme material outright. Bit rate above still feeds the coupling/spectral-extension frequency defaults, not a target rate.")
+            text: qsTr("The quality is relative to the encoder, not a fixed target. Above about "
+                       + "half the range, it needs many more bits. A high quality with no maximum "
+                       + "often refuses real audio. The bit rate above is not a target here. It "
+                       + "only sets the default frequencies of coupling and spectral extension.")
             color: Theme.textMuted
             font.pixelSize: Theme.fontSmall
             wrapMode: Text.WordWrap

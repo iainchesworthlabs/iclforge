@@ -40,12 +40,12 @@
     </message>
     <message>
         <location filename="../qml/AboutDialog.qml" line="76"/>
-        <source>Crucible and the iclforge library are free software under the GNU General Public License, version 3 or later; the full text is LICENSE.txt in the package. Dolby, Dolby Atmos and Dolby Digital Plus are trademarks of Dolby Laboratories; this is a clean-room implementation of published standards and is not affiliated with Dolby.</source>
+        <source>Crucible and the iclforge library are free software under the GNU General Public License, version 3 or later. The full text is LICENSE.txt in the package. Dolby, Dolby Atmos and Dolby Digital Plus are trademarks of Dolby Laboratories. This is a clean-room implementation of published standards, and is not affiliated with Dolby.</source>
         <translation>يُعدّ Crucible ومكتبة iclforge برنامجين حرّين بموجب رخصة GNU General Public License، الإصدار 3 أو ما بعده؛ والنص الكامل هو LICENSE.txt في الحزمة. أما Dolby وDolby Atmos وDolby Digital Plus فهي علامات تجارية لشركة Dolby Laboratories؛ وهذا تنفيذ من غرفة نظيفة لمعايير منشورة، ولا صلة له بشركة Dolby.</translation>
     </message>
     <message>
         <location filename="../qml/AboutDialog.qml" line="82"/>
-        <source>What this build carries from others - Qt, the {fmt} library, the Archivo and Noto Sans typefaces, and what the silent device needs on this platform - is listed with each licence under Licences; the same text ships in the package as NOTICES.txt.</source>
+        <source>This build contains Qt, the {fmt} library, the Archivo and Noto Sans typefaces, and the parts that the silent device needs on this platform. Licences shows the licence of each one. The same text is in NOTICES.txt in the package.</source>
         <translation>ما يحمله هذا البناء من أعمال الآخرين - Qt ومكتبة {fmt} وخطَّا Archivo وNoto Sans وما يحتاجه الجهاز الصامت على هذه المنصة - مذكور مع رخصة كلٍّ منها ضمن الرخص؛ والنص نفسه يُشحن في الحزمة باسم NOTICES.txt.</translation>
     </message>
     <message>
@@ -264,7 +264,7 @@
     </message>
     <message>
         <location filename="../qml/FirstRunDialog.qml" line="161"/>
-        <source>Quitting from the tray restores %1. Closing the window only hides it while &quot;Keep running in the tray&quot; is on, so applications stay on the silent device until you quit or press Restore.</source>
+        <source>If you quit from the tray, %1 is the default again. If &quot;Keep running in the tray&quot; is on, the window only hides when you close it. Applications then stay on the silent device until you quit or press Restore.</source>
         <translation>الإنهاء من شريط النظام يستعيد %1. أما إغلاق النافذة فيخفيها فقط ما دام خيار &quot;الاستمرار في العمل في شريط النظام&quot; مفعَّلًا، فتبقى التطبيقات على الجهاز الصامت حتى تُنهي البرنامج أو تضغط &quot;استعد&quot;.</translation>
     </message>
     <message>
@@ -345,7 +345,7 @@
     </message>
     <message>
         <location filename="../qml/LyricStrip.qml" line="118"/>
-        <source>This application has not published where it is in the song (a media session). Press Start to begin by hand, or follow one that is playing:</source>
+        <source>This application does not publish its position in the song (a media session). Press Start to begin by hand, or follow a different application:</source>
         <translation>لم يُعلن هذا التطبيق عن موضعه في الأغنية (جلسة وسائط). اضغط بدء للبدء يدويًا، أو تابع أحد التطبيقات التي تعمل الآن:</translation>
     </message>
     <message>
@@ -748,7 +748,7 @@
     </message>
     <message>
         <location filename="../qml/OutputPage.qml" line="49"/>
-        <source>Every application plays into the system default output. With the silent &quot;%1&quot; device as that default, nothing is heard from it; this app taps each application there, places it in the room, encodes the scene, and sends the result to the endpoint the pin and the hardware choose. That endpoint is the only thing you hear.</source>
+        <source>Every application plays into the system default output. When that default is the silent &quot;%1&quot; device, you hear nothing from it. This app takes each application from there, places it in the room and encodes the scene. It sends the result to the endpoint that the pin and the hardware choose. That endpoint is the only thing you hear.</source>
         <translation>يُخرج كل تطبيق صوته إلى المخرج الافتراضي للنظام. وحين يكون الجهاز الصامت &quot;%1&quot; هو ذلك الافتراضي، لا يُسمع منه شيء؛ فيلتقط هذا البرنامج كل تطبيق هناك، ويضعه في الغرفة، ويرمّز المشهد، ويرسل النتيجة إلى نقطة النهاية التي يختارها التثبيت والعتاد. ونقطة النهاية تلك هي الشيء الوحيد الذي تسمعه.</translation>
     </message>
     <message>
@@ -814,7 +814,7 @@
     </message>
     <message>
         <location filename="../qml/OutputPage.qml" line="166"/>
-        <source>What the probe found on each render endpoint. &quot;Hear it here&quot; chooses one: it gets the best mode it can carry, the pin when it can, and &quot;Automatic&quot; hands the choice back (the best endpoint for the best mode, a receiver first). &quot;Send applications here&quot; is the other stage, the system default: on a real device you would hear every application directly, so the silent device is the one to send them to.</source>
+        <source>What the probe found on each render endpoint. &quot;Hear it here&quot; chooses one. It gets the pinned mode if it can carry it, or its best mode. &quot;Automatic&quot; chooses the best endpoint for the best mode, a receiver first. &quot;Send applications here&quot; sets the system default. Use the silent device for that, because on a real device you hear every application directly.</source>
         <translation>ما وجده الفحص على كل نقطة نهاية تشغيل. يختار &quot;اسمعه هنا&quot; واحدة منها: فتحصل على أفضل نمط تستطيع حمله، ومعه التثبيت متى أمكن، بينما يعيد &quot;تلقائي&quot; الاختيار إلى البرنامج (أفضل نقطة نهاية لأفضل نمط، وجهاز الاستقبال أولًا). أما &quot;أرسل التطبيقات هنا&quot; فهو المرحلة الأخرى، أي المخرج الافتراضي للنظام: فعلى جهاز حقيقي ستسمع كل تطبيق مباشرة، ولذلك فإن الجهاز الصامت هو ما يجب أن تُرسلها إليه.</translation>
     </message>
     <message>
@@ -939,7 +939,7 @@
     </message>
     <message>
         <location filename="../qml/OutputPage.qml" line="329"/>
-        <source>Applications play to &lt;b&gt;%1&lt;/b&gt;, the system default output, which is a real device: you hear each application directly as well as through this app, and a receiver on it cannot be opened exclusively while they do.</source>
+        <source>Applications play to &lt;b&gt;%1&lt;/b&gt;, the system default output, which is a real device. You hear each application directly and also through this app. This app then cannot open a receiver on that device exclusively.</source>
         <translation>تُخرج التطبيقات صوتها إلى &lt;b&gt;%1&lt;/b&gt;، وهو المخرج الافتراضي للنظام، وهو جهاز حقيقي: فتسمع كل تطبيق مباشرة كما تسمعه عبر هذا البرنامج، ولا يمكن فتح جهاز استقبال عليه في النمط الحصري ما دامت كذلك.</translation>
     </message>
     <message>
@@ -1155,7 +1155,7 @@
     </message>
     <message>
         <location filename="../qml/RoomKeys.qml" line="48"/>
-        <source>%1 selected. Arrow keys move it, Page Up and Page Down change its height, Home recentres it, Enter places it, Delete returns it to the bed, plus and minus change its size.</source>
+        <source>%1 selected. Arrow keys move it, Page Up and Page Down change its height, and Home puts it in the centre. Enter places it, Delete returns it to the bed, and plus and minus change its size.</source>
         <translation>%1 محدَّد. تحرّكه مفاتيح الأسهم، ويغيّر Page Up وPage Down ارتفاعه، ويعيده Home إلى الوسط، ويضعه Enter، ويعيده Delete إلى الطبقة الأساسية، ويغيّر مفتاحا الزائد والناقص حجمه.</translation>
     </message>
     <message>
@@ -1708,7 +1708,7 @@
     </message>
     <message>
         <location filename="../qml/SettingsPage.qml" line="188"/>
-        <source>No built driver package in the driver folder. No download carries the driver itself, only the scripts that install it: it is test-signed only, and shipping it waits on an EV certificate and attestation. Until then it has to be built from a source tree, with Advanced pointed at the folder holding the build.</source>
+        <source>No built driver package in the driver folder. The download has only the scripts that install the driver, not the driver. The driver has only a test signature, and a release needs an EV certificate and attestation. Until then, build it from the source and set Advanced to the folder of the build.</source>
         <translation>لا توجد حزمة مبنية لبرنامج التشغيل في مجلد برنامج التشغيل. ولا يحمل أي تنزيل برنامج التشغيل نفسه، بل النصوص البرمجية التي تنصّبه فقط: فهو موقَّع للاختبار فقط، وشحنه ينتظر شهادة EV والتصديق. وإلى ذلك الحين يجب بناؤه من شجرة مصدر، مع توجيه &quot;متقدم&quot; إلى المجلد الذي يحوي البناء.</translation>
     </message>
     <message>
@@ -1814,7 +1814,7 @@
     </message>
     <message>
         <location filename="../qml/SettingsPage.qml" line="328"/>
-        <source>Not applicable to TrueHD 5.1, which has no short-frame form: its encoder works in intervals of about a tenth of a second and the stream leaves in 20 ms bursts, so it adds that delay before the receiver&apos;s own. It has not been measured end to end.</source>
+        <source>Not applicable to TrueHD 5.1, which has no short frames. Its encoder works in intervals of about a tenth of a second, and the stream leaves in 20 ms bursts. This adds to the delay of the receiver. There is no measurement of the full delay.</source>
         <translation>لا ينطبق على TrueHD 5.1، الذي لا يملك صيغة إطار قصير: يعمل المرمّز لديه على فترات تبلغ نحو عُشر ثانية، ويخرج التدفق في دفعات مدة كل منها 20 ms، فيضيف هذا التأخير قبل تأخير جهاز الاستقبال نفسه. لم يُقَس من الطرف إلى الطرف.</translation>
     </message>
     <message>
@@ -1885,7 +1885,7 @@
     </message>
     <message>
         <location filename="../qml/SettingsPage.qml" line="449"/>
-        <source>System follows the language the desktop is set to. The translations are machine-made and have not been read by a speaker.</source>
+        <source>System follows the language the desktop is set to. The translations are machine-made, and no speaker checked them.</source>
         <translation>يتبع خيار النظام اللغة المضبوطة على سطح المكتب. والترجمات آلية ولم يقرأها ناطق باللغة.</translation>
     </message>
     <message>
@@ -1896,7 +1896,7 @@
     </message>
     <message>
         <location filename="../qml/SettingsPage.qml" line="462"/>
-        <source>Every size in the window follows this; 100% is the size it is drawn at. System takes the text size the desktop reports and counts 9 pt as 100%, so on a desktop whose base size is larger the window starts larger too.</source>
+        <source>Every size in the window follows this. 100% is the size of the design. System takes the text size of the desktop, and counts 9 pt as 100%. If that size is larger, the window is also larger.</source>
         <translation>كل حجم في النافذة يتبع هذا؛ و100% هو الحجم الذي تُرسم به. ويأخذ خيار النظام حجم النص الذي يبلّغ عنه سطح المكتب ويعدّ 9 pt مساويًا لـ100%، فعلى سطح مكتب حجمه الأساسي أكبر تبدأ النافذة أكبر أيضًا.</translation>
     </message>
     <message>
@@ -1947,7 +1947,7 @@
     </message>
     <message>
         <location filename="../qml/SettingsPage.qml" line="535"/>
-        <source>A text file for a bug report: the version and platform, the engine&apos;s counters, the endpoints the probe found, the two devices of the signal path, this app&apos;s settings and its recent messages. It does not carry the signing key, the path to it, or any environment variable&apos;s value; it does name your audio devices and running applications, so read it before you attach it.</source>
+        <source>A text file for a bug report. It has the version, the platform, the engine counters, the endpoints and the two devices of the signal path. It also has the settings and the recent messages. It does not have the signing key, its path, or the value of an environment variable. It has the names of your audio devices and applications, so read it before you attach it.</source>
         <translation>ملف نصي لتقرير علة: الإصدار والمنصة، وعدّادات المحرك، ونقاط النهاية التي وجدها الفحص، وجهازا مسار الإشارة، وإعدادات هذا البرنامج ورسائله الأخيرة. وهو لا يحمل مفتاح التوقيع ولا المسار إليه ولا قيمة أي متغيّر بيئة؛ لكنه يذكر أسماء أجهزة الصوت لديك والتطبيقات قيد التشغيل، فاقرأه قبل أن ترفقه.</translation>
     </message>
     <message>
@@ -1999,7 +1999,7 @@
     </message>
     <message>
         <location filename="../qml/SettingsPage.qml" line="614"/>
-        <source>Each message begins with the application&apos;s name. /crucible/lyrics/state says following, stopped or cleared; /line gives the line&apos;s number, text and times; /word the same for a word of a word-timed line; /position the song&apos;s place in milliseconds. Times are milliseconds from the start of the song.</source>
+        <source>Each message begins with the application&apos;s name. The message /crucible/lyrics/state says following, stopped or cleared. The message /line gives the number, text and times of the line. The message /word gives the same for a word, if the words have times. The message /position gives the position in the song. Times are milliseconds from the start of the song.</source>
         <translation>تبدأ كل رسالة باسم التطبيق. يقول /crucible/lyrics/state إن المتابعة جارية أو متوقفة أو مُسحت؛ ويعطي /line رقم السطر ونصه وتوقيته؛ و/word الشيء نفسه لكلمة من سطر موقَّت الكلمات؛ و/position موضع الأغنية بالميلي ثانية. الأزمنة بالميلي ثانية من بداية الأغنية.</translation>
     </message>
     <message>
@@ -2019,7 +2019,7 @@
     </message>
     <message>
         <location filename="../qml/SettingsPage.qml" line="376"/>
-        <source>Costs two slots per application; the pair sits either side of the position you place, and an application that cannot get two free slots waits in the bed. Applies to applications the engine meets from now on; each application&apos;s row can override it.</source>
+        <source>Uses two slots for each application. The pair is on the two sides of the position that you set. If there are not two free slots, the application waits in the bed. This applies to applications that start from now on. The row of each application can override it.</source>
         <translation>يكلف فتحتين لكل تطبيق؛ يجلس الزوج على جانبي الموضع الذي تضعه، والتطبيق الذي لا يحصل على فتحتين حرتين ينتظر في القاعدة. ينطبق على التطبيقات التي يقابلها المحرك من الآن فصاعدًا؛ ويمكن لصف كل تطبيق تجاوزه.</translation>
     </message>
     <message>

@@ -44,7 +44,8 @@ bool tools_or_error(std::string_view text, plan::Tools& out) {
     if (plan::parse_tools(text, out)) {
         return true;
     }
-    fmt::println(stderr, "error: unknown tool set '{}' ({})", text, plan::kToolsSyntax);
+    fmt::println(stderr, "error: unknown tool set '{}' ({}). See 'forge help eac3-encode'.", text,
+                 plan::kToolsSyntax);
     return false;
 }
 

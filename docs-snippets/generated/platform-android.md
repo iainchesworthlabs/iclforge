@@ -8,7 +8,7 @@
 | Shield Atmos Demo | **Published**<br>confirmed on hardware<br>release APK; sideload with adb |
 | Forge CLI and GUI | **Unavailable**<br>not ported |
 | Crucible | **Unavailable** |
-| Hearth for Android (Sendspin sink) | **In development**<br>confirmed on hardware<br>AC-3 and E-AC-3 from a Hearth server passed to the receiver, karaoke lyrics on screen; no decoding on the device yet; CI builds a debug APK, no release carries one |
+| Hearth for Android (Sendspin sink) | **In development**<br>confirmed on hardware<br>Sends AC-3 and E-AC-3 from a Hearth server to the receiver, and shows karaoke lyrics. It does not decode. CI builds a debug APK, and no release has one. |
 | Atmos encode and HDMI output | **Source**<br>confirmed on hardware<br>confirmed through an AV receiver |
 | AC-4 decode and encode | **Source**<br>build only<br>the NDK build compiles the AC-4 library; the Shield demo links none of it |
 | TrueHD and MLP decode and encode | **Unavailable**<br>Hearth for Android sends TrueHD to the receiver and does not decode it |

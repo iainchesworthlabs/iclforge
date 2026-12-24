@@ -114,9 +114,8 @@ enum class DualMonoChoice : std::uint8_t {
 };
 
 // Which of a file's audio tracks plays when it holds more than one, which a Blu-ray remux does: TrueHD
-// first, and AC-3 or E-AC-3 after it. Hearth decodes TrueHD here but cannot yet send it on as it is,
-// so an output that takes a bitstream is better
-// served by the compressed track until it can.
+// first, and AC-3 or E-AC-3 after it. Many outputs that take a bitstream take AC-3 or E-AC-3 and not
+// TrueHD (which needs the eight-channel MAT link), and the compressed track serves those better.
 enum class TrackPreference : std::uint8_t {
     // The compressed (AC-3, E-AC-3 or AC-4) track where the output decision for it is a bitstream
     // to the output Hearth has open; otherwise the best track, which is the first Hearth can play.

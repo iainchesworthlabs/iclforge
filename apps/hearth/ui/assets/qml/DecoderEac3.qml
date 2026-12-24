@@ -544,8 +544,8 @@ ScrollView {
                     }
                     Text {
                         Layout.fillWidth: true
-                        text: qsTr("QMF is the domain TS 103 420 specifies. MDCT band costs less, and its "
-                                  + "objects lag the bed by 256 samples rather than 576.")
+                        text: qsTr("QMF is the domain TS 103 420 specifies. MDCT band costs "
+                                   + "less, and its objects are 256 samples after the bed, not 576.")
                         color: Theme.textMuted
                         font.pixelSize: Theme.fontSmall
                         wrapMode: Text.WordWrap

@@ -73,13 +73,20 @@ Dialog {
         }
         Kicker { text: qsTr("LICENCES") }
         Body {
-            text: qsTr("Crucible and the iclforge library are free software under the GNU General Public License, version 3 or later; the full text is LICENSE.txt in the package. Dolby, Dolby Atmos and Dolby Digital Plus are trademarks of Dolby Laboratories; this is a clean-room implementation of published standards and is not affiliated with Dolby.")
+            text: qsTr("Crucible and the iclforge library are free software under the GNU "
+                       + "General Public License, version 3 or later. The full text is LICENSE.txt "
+                       + "in the package. Dolby, Dolby Atmos and Dolby Digital Plus are trademarks "
+                       + "of Dolby Laboratories. This is a clean-room implementation of published "
+                       + "standards, and is not affiliated with Dolby.")
         }
         // No component is named here: what this build carries from others
         // differs by platform and by build, and the notices file generated
         // for it (notices/) is the one place that says.
         Body {
-            text: qsTr("What this build carries from others - Qt, the {fmt} library, the Archivo and Noto Sans typefaces, and what the silent device needs on this platform - is listed with each licence under Licences; the same text ships in the package as NOTICES.txt.")
+            text: qsTr("This build contains Qt, the {fmt} library, the Archivo and Noto Sans "
+                       + "typefaces, and the parts that the silent device needs on this platform. "
+                       + "Licences shows the licence of each one. The same text is in NOTICES.txt "
+                       + "in the package.")
         }
         Body {
             Layout.topMargin: Theme.space2

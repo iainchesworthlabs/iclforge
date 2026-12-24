@@ -253,7 +253,7 @@ constexpr std::array<Command, 50> kCommands{{
                         : kExitUsage;
      }},
     {"atmos-path", 3, "<out.ec3> <paths.txt> [seconds] [bitrate_kbps] [objects]",
-     "objects driven by an authored scene file instead of the built-in orbit",
+     "makes objects that follow a scene file that you write, and not the built-in orbit",
      topic::kAtmos | topic::kPaths | topic::kMeta | topic::kObjects,
      Needs::kNothing,
      [](const Args& x) {
@@ -263,10 +263,10 @@ constexpr std::array<Command, 50> kCommands{{
                         : kExitUsage;
      }},
     {"atmos-encode", 3, "<in.wav> <out.ec3|out.ac4|out.mp4> [bitrate_kbps] [objects] [paths.txt]",
-     "every source channel as an object; optional: authored per-object motion from a scene "
-     "file (same formats as atmos-path), objects it doesn't mention keep their default "
-     "placement; with codec=ac4, AC-4 objects (A-JOC, or coding=direct) in a raw stream or an "
-     "MP4 file",
+     "Makes each source channel an object. A scene file is optional, in the same formats as for "
+     "atmos-path. It moves the objects that it names, and the others keep their default "
+     "positions. With codec=ac4, the output is AC-4 objects (A-JOC, or coding=direct) in a raw "
+     "stream or an MP4 file.",
      topic::kStdio | topic::kAtmos | topic::kPaths | topic::kMulti | topic::kMeta |
          topic::kObjects | topic::kContentSignature,
      Needs::kNothing,
@@ -275,51 +275,52 @@ constexpr std::array<Command, 50> kCommands{{
                                  x.str(5));
      }},
     {"atmos-adm", 3, "<in.adm.wav> <out.ec3|out.ac4> [bitrate_kbps] [programme_id]",
-     "a real ADM BWF master (BS.2076-2 ADM XML + BW64/RF64, ADM BWF reader) straight to DD+ JOC "
-     "E-AC-3 (default) or, with codec=ac4, to an AC-4 A-JOC or direct-coded object substream "
-     "(coding=ajoc, the default, or coding=direct); every bed/object channel the resolved "
-     "audioProgramme names becomes a dynamic object, driven by the file's own authored automation "
-     "- no scene file needed. Only in builds with -DICLFORGE_BUILD_ADM=ON",
+     "Encodes an ADM BWF master (BS.2076-2 ADM XML in BW64 or RF64) to E-AC-3 with JOC (the "
+     "default). With codec=ac4, it makes an AC-4 object substream: coding=ajoc (the default) or "
+     "coding=direct. Each bed channel and object of the audioProgramme becomes a dynamic object, "
+     "and moves as the file tells it to. No scene file is necessary. Only in builds with "
+     "-DICLFORGE_BUILD_ADM=ON",
      topic::kAtmos | topic::kMeta | topic::kObjects,
      Needs::kAdm,
      [](const Args& x) {
          return run_atmos_adm(x.str(1), x.str(2), x.u32(3, 448), x.meta, x.str(4));
      }},
     {"atmos-iab", 3, "<in.iab|in.mxf> <out.ec3|out.ac4> [bitrate_kbps]",
-     "a real Dolby Atmos cinema/IMF master (SMPTE ST 2098-2 Immersive Audio Bitstream, a bare "
-     "elementary .iab file or a real MXF Track File alike - IAB reader) straight to DD+ JOC "
-     "E-AC-3 (default) or, with codec=ac4, to an AC-4 A-JOC or direct-coded object substream "
-     "(coding=ajoc, the default, or coding=direct); every Bed channel/Object the file names "
-     "becomes a dynamic object, driven by the file's own authored panning - no scene file needed. "
-     "Only in builds with -DICLFORGE_BUILD_ADM=ON",
+     "Encodes a Dolby Atmos cinema or IMF master (SMPTE ST 2098-2 Immersive Audio Bitstream) to "
+     "E-AC-3 with JOC (the default). The input is a bare .iab file or an MXF Track File. With "
+     "codec=ac4, it makes an AC-4 object substream: coding=ajoc (the default) or coding=direct. "
+     "Each bed channel and object of the file becomes a dynamic object, and moves as the file "
+     "tells it to. No scene file is necessary. Only in builds with -DICLFORGE_BUILD_ADM=ON",
      topic::kAtmos | topic::kMeta | topic::kObjects,
      Needs::kAdm,
      [](const Args& x) { return run_atmos_iab(x.str(1), x.str(2), x.u32(3, 448), x.meta); }},
     {"atmos-cbi", 3, "<in.wav> <out.ec3> [bitrate_kbps] [layout]",
-     "a channel-based-immersive bed (Dolby's dee_ddpjoc_encoder --input-format cbi_wav shape) "
-     "straight to DD+ JOC E-AC-3 with program.bed != 0 and 0 dynamic objects; layout is one of "
-     "5.1.4, 7.1.4, 9.1.6 (default: inferred from the file's channel count)",
+     "Encodes a channel-based immersive bed to E-AC-3 with JOC, with no dynamic objects "
+     "(program.bed != 0). This is the shape of --input-format cbi_wav of Dolby's "
+     "dee_ddpjoc_encoder. The layout is 5.1.4, 7.1.4 or 9.1.6 (default: from the number of "
+     "channels in the file).",
      topic::kStdio | topic::kAtmos | topic::kMeta | topic::kObjects,
      Needs::kNothing,
      [](const Args& x) {
          return run_atmos_cbi(x.str(1), x.str(2), x.u32(3, 448), x.str(4), x.meta);
      }},
     {"lyrics-to-lrc", 3, "<in.lrc|in.srt|in.ass|in.kar> <out.lrc>",
-     "write a lyrics file as the UTF-8 LRC every player reads, whatever its format, with a duet's "
-     "singers, word times and the gaps between cues; lyrics-encoding=<page> reads a file in a code "
-     "page (windows-1252, shift-jis, gbk, ...). Never over the file it reads, and over another "
-     "file only with overwrite=1",
+     "Writes a lyrics file as UTF-8 LRC, which each player can read. It keeps the singers of a "
+     "duet, the word times and the gaps between cues. lyrics-encoding=<page> reads a file in a "
+     "code page (windows-1252, shift-jis, gbk, ...). It never replaces the file that it reads, "
+     "and it replaces a different file only with overwrite=1.",
      topic::kLyricsConvert,
      Needs::kNothing,
      [](const Args& x) { return run_lyrics_convert(x.str(1), x.str(2), x.meta); }},
     {"strip-objects", 3, "<in.ec3> <out.ec3>",
-     "remove the JOC/OAMD object layer from a DD+ stream, leaving a bit-identical 5.1 bed",
+     "removes the JOC and OAMD object data from an E-AC-3 stream, and keeps a bit-identical 5.1 "
+     "bed",
      topic::kStdio | topic::kMeta,
      Needs::kNothing,
      [](const Args& x) { return run_strip_objects(x.str(1), x.str(2), x.meta); }},
     {"record", 2, "<out.ac3|out.ec3|out.ac4> [seconds] [bitrate_kbps] [device_index]",
-     "capture straight to a file; layout=/codec=/container= decide its shape, codec=ac4 "
-     "encoding AC-4",
+     "Captures audio directly to a file. layout=, codec= and container= set its shape, and "
+     "codec=ac4 encodes AC-4.",
      topic::kTake | topic::kLayout | topic::kMeta,
      Needs::kCapture,
      [](const Args& x) {
@@ -328,16 +329,17 @@ constexpr std::array<Command, 50> kCommands{{
     {"live", 3,
      "<out.ac3|out.ec3|out.ac4> <capture_device> [seconds] [bitrate_kbps] [monitor_device] "
      "[passthrough_device] [mode]",
-     "capture -> encode -> live monitor and/or passthrough; codec=ac4 encodes AC-4, which its "
-     "monitor decodes and a receiver gets as a 5.1 AC-3 leg", topic::kLive | topic::kTake | topic::kLayout | topic::kAtmos | topic::kMulti | topic::kMeta,
+     "Captures, encodes, and plays the result on a monitor device, a passthrough device or the "
+     "two. codec=ac4 encodes AC-4. Its monitor decodes that stream, and a receiver gets a 5.1 "
+     "AC-3 version.", topic::kLive | topic::kTake | topic::kLayout | topic::kAtmos | topic::kMulti | topic::kMeta,
      Needs::kCapture,
      [](const Args& x) {
          return run_live(x.str(1), x.i32(2, 0), x.u32(3, 10), x.u32(4, 192), x.i32(5, -2),
                          x.i32(6, -2), x.str(7, "channels"), x.meta);
      }},
     {"encode", 3, "<in.wav> <out.ac3> [bitrate_kbps] [layout] [in2.wav]",
-     "in2.wav: layout 1+1's Ch2, when Ch1 is a separate mono file; or use src=/map= "
-     "for more than one source",
+     "in2.wav: the Ch2 of layout 1+1, if Ch1 is a different mono file. For more than one source, "
+     "you can also use src= and map=.",
      topic::kStdio | topic::kLayout | topic::kMulti | topic::kMeta,
      Needs::kNothing,
      [](const Args& x) {
@@ -363,11 +365,10 @@ constexpr std::array<Command, 50> kCommands{{
      }},
     {"eac3-encode", 3,
      "<in.wav> <out.ec3> [bitrate_kbps] [tools] [layout] [vbr] [in2.wav]",
-     "in2.wav: layout 1+1's Ch2, when Ch1 is a separate mono file; or use src=/map= "
-     "for more than one source. programme2= (up to programme8=) is a different thing "
-     "entirely - another independent E-AC-3 substream (its own layout/bitrate/dialnorm "
-     "and metadata via programmeN-layout=/-bitrate=/-<field>=), not another channel of "
-     "this one",
+     "in2.wav: the Ch2 of layout 1+1, if Ch1 is a different mono file. For more than one source, "
+     "you can also use src= and map=. programme2= (up to programme8=) is different. It adds one "
+     "more independent E-AC-3 substream, not a channel of this one. That substream has its own "
+     "layout, bit rate, dialnorm and metadata (programmeN-layout=, -bitrate= and -<field>=).",
      topic::kStdio | topic::kLayout | topic::kTools | topic::kVbr | topic::kMulti | topic::kMeta,
      Needs::kNothing,
      [](const Args& x) {
@@ -375,154 +376,156 @@ constexpr std::array<Command, 50> kCommands{{
                                 x.str(6, "off"), x.meta, x.str(7));
      }},
     {"ac4-encode", 3, "<in.wav> <out.ac4|out.mp4> [bitrate_kbps]",
-     "mono, stereo, 5.0, 5.1, 5.0.4 or 5.1.4 at 48 or 44.1 kHz, in the WAV order decode writes, "
-     "to AC-4: raw sync frames with CRC, or an MP4 with the 'ac-4' sample entry when the output "
-     "is .mp4/.m4a/.mov. In 5.X, ASPX_ACPL_3 (a Lo/Ro downmix and A-CPL) below 22.4 kbps a "
-     "channel and ASPX_ACPL_2 (downmixes of each side and C, and A-CPL) below 33.6; the ASPX "
-     "codec mode (A-SPX above a crossover, with companding at the lower rates in mono and "
-     "stereo) below 96 kbps a channel, 76.8 in 5.X, and SIMPLE from there. 5.1.4 takes the "
-     "immersive element in ASPX_ACPL_2 below 480 kbps, ASPX_SCPL below 640 and SCPL from there, "
-     "as DEE's 5.1.4 streams do. The options below set the codec mode, "
-     "the frame rate, the rate mode, the I-frames, the CRC, and the loudness, DRC, downmix and "
-     "dialogue enhancement metadata; substreamN= and presentationN= add substreams, each an input "
-     "of its own, and the presentations that play them; syntax-trace=<file> writes what the "
-     "encoder writes",
+     "Encodes mono, stereo, 5.0, 5.1, 5.0.4 or 5.1.4 at 48 or 44.1 kHz to AC-4. The WAV order is "
+     "that of decode. The output is raw sync frames with CRC, or an MP4 with the 'ac-4' sample "
+     "entry for a .mp4, .m4a or .mov name. The codec mode comes from the bit rate for each "
+     "channel. In mono and stereo, it is ASPX (A-SPX above a crossover, with companding at the "
+     "lower rates) below 96 kbps, and SIMPLE from there. In 5.X, it is ASPX_ACPL_3 (a Lo/Ro "
+     "downmix and A-CPL) below 22.4 kbps. It is ASPX_ACPL_2 (downmixes of each side and C, and "
+     "A-CPL) below 33.6, ASPX below 76.8, and SIMPLE from there. 5.1.4 uses the immersive "
+     "element, as the 5.1.4 streams of DEE do. It is in ASPX_ACPL_2 below 480 kbps in total, "
+     "ASPX_SCPL below 640, and SCPL from there. The options below set the codec mode, the frame "
+     "rate, the rate mode, the I-frames, the CRC and the metadata. substreamN= adds a substream "
+     "with its own input, and presentationN= adds a presentation that plays substreams. "
+     "syntax-trace=<file> writes what the encoder writes.",
      topic::kStdio | topic::kAc4Encode | topic::kContentSignature,
      Needs::kNothing,
      [](const Args& x) { return run_ac4_encode(x.str(1), x.str(2), x.u32(3, 192), x.meta); }},
     {"truehd-encode", 3, "<in.wav> <out.thd|out.mkv|out.mp4|out.ts>",
-     "1 to 8 channels of 16 or 24 bit PCM at 44.1, 48, 88.2, 96, 176.4 or 192 kHz, with the speakers "
-     "the WAV's channel mask names, or in the order decode writes them (L R C LFE Ls Rs Lrs Rrs) when "
-     "it has none, to a lossless TrueHD stream: bare, or in Matroska, MP4 "
-     "or a Blu-ray transport stream when the output is .mkv, .mp4 or .ts. Decoding it gives the "
-     "samples back, bit for bit, and so does FFmpeg's strict decode. Each restart interval "
-     "(truehd-restart=, 128 access units by default) is coded whole, with FIR prediction "
-     "(truehd-fir-order=), a pair matrix where it helps (truehd-matrix=) and the shortest of three "
-     "codebooks or raw residuals; the 2, 6 and 8 channel presentations are a stereo and 5.1 downmix "
-     "of the source with truehd-downmix=standard (truehd-downmix-gains=), and the first two "
-     "channels and so on as they are with none. The stream is kept within truehd-peak-rate= "
-     "(18000 kbit/s, Blu-ray's) and TH spec section 18's 75 ms, or truehd-rate-check=lenient writes "
-     "it anyway and counts the violations; verify decodes every access unit as it is coded and "
-     "compares it with the input. 24 bit input is coded as 24 bit and 16 bit input as the same "
-     "samples with their clear low bits sent as an output shift. The stream's channel meaning "
-     "(TH spec section 14: dialogue norm, mix level, source format, control-enabled bit per "
-     "presentation, and the two DRC start-up gains) is written into every major sync from "
-     "truehd-dialnorm-6ch= and the options like it, zero when none is given; provisional, no "
-     "oracle until the DEE set",
+     "Encodes 1 to 8 channels of 16 or 24 bit PCM to a lossless TrueHD stream. The rate is 44.1, "
+     "48, 88.2, 96, 176.4 or 192 kHz. The speakers come from the channel mask of the WAV. Without "
+     "a mask, the order is that of decode (L R C LFE Ls Rs Lrs Rrs). src=, map= and offset= put "
+     "the channels of more than one WAV at TrueHD channels. The output is a bare stream, or "
+     "Matroska, MP4 or a Blu-ray transport stream for a .mkv, .mp4 or .ts name. A decode gives "
+     "the same samples, bit for bit, and the strict decode of FFmpeg does too. Each restart "
+     "interval (truehd-restart=, default 128 access units) has FIR prediction (truehd-fir-order=) "
+     "and a pair matrix where it helps (truehd-matrix=). The encoder uses the shortest of three "
+     "codebooks or raw residuals. With truehd-downmix=standard, the 2 and 6 channel presentations "
+     "are a stereo and a 5.1 downmix of the source (truehd-downmix-gains=). With none, they are "
+     "the first channels of the source. The stream stays in truehd-peak-rate= (18000 kbit/s, the "
+     "maximum of Blu-ray) and in the 75 ms of TH spec section 18. truehd-rate-check=lenient "
+     "writes a stream that does not, and counts the errors. verify decodes each access unit after "
+     "its encode, and compares it with the input. 24 bit input stays 24 bit. 16 bit input gives "
+     "the same samples, and the stream has its empty low bits as an output shift. "
+     "truehd-dialnorm-6ch= and the options with similar names set the channel meaning (TH spec "
+     "section 14) in each major sync. Without them, it is zero. This is provisional, with no "
+     "reference until the DEE set.",
      topic::kStdio | topic::kTruehd,
      Needs::kNothing,
      [](const Args& x) { return run_truehd_encode(x.str(1), x.str(2), x.meta); }},
     {"truehd-atmos", 3, "<objects.wav|master.adm.wav> <out.thd|out.mkv|out.mp4|out.ts> [paths.txt]",
-     "2 to 16 channels of 24 bit PCM at 48, 96 or 192 kHz (the two higher rates are provisional: "
-     "no Dolby tool has been shown to read the object metadata there, the bed is 7.1 at all "
-     "three, and the metadata frame stays 1536 samples), or an ADM master (BW64; needs -DICLFORGE_BUILD_ADM=ON, "
-     "its LFE first and then its beds and objects, on the paths it gives them), as the object channels "
-     "of a TrueHD Atmos stream: "
-     "substream 3 (restart sync 0x31EC), the first channel the LFE (truehd-objects-lfe=off: all "
-     "objects), beside a 7.1 bed in substreams 0 to 2 (truehd-bed=<7.1 WAV>, or the objects "
-     "placed on 7.1 by the renderer from the same metadata) and the objects' positions in the "
-     "evolution frames of the access units, one frame every 1536 samples. paths.txt is atmos-path's "
-     "scene file for the objects after the LFE; the others stand in an even fan around the room. "
-     "Decoding it with truehd-presentation=all gives the object channels back, bit for bit, and "
-     "the best presentation the bed. Nothing outside this project reads substream 3, so the stream "
-     "is provisional and unsigned, and a licensed decoder may not accept it (libs/truehd/ERRATA.md "
-     "entries 61 to 64). The other truehd-* options are truehd-encode's",
+     "Encodes the object channels of a TrueHD Atmos stream. The input is 2 to 16 channels of 24 "
+     "bit PCM at 48, 96 or 192 kHz, or an ADM master (BW64; needs -DICLFORGE_BUILD_ADM=ON). An "
+     "ADM master gives its LFE first, then its beds and objects, on their own paths. The two "
+     "higher rates are provisional: there is no record that a Dolby tool read the object metadata "
+     "there. At all three rates, the bed is 7.1 and the metadata frame is 1536 samples. The "
+     "objects go in substream 3 (restart sync 0x31EC). The first channel is the LFE "
+     "(truehd-objects-lfe=off: all are objects). A 7.1 bed goes in substreams 0 to 2. It is "
+     "truehd-bed=<7.1 WAV>, or the renderer puts the objects on 7.1 from the same metadata. The "
+     "positions of the objects go in the evolution frames of the access units, one frame each "
+     "1536 samples. paths.txt is the scene file of atmos-path, for the objects after the LFE. The "
+     "others stay in an even fan around the room. A decode with truehd-presentation=all gives the "
+     "object channels back, bit for bit, and the best presentation gives the bed. No program "
+     "outside this project reads substream 3. Thus the stream is provisional and has no "
+     "signature, and a licensed decoder can refuse it (libs/truehd/ERRATA.md entries 61 to 64). "
+     "The other truehd-* options are the same as for truehd-encode.",
      topic::kStdio | topic::kTruehd | topic::kObjects,
      Needs::kNothing,
      [](const Args& x) { return run_truehd_atmos(x.str(1), x.str(2), x.str(3), x.meta); }},
     {"ac4-sign", 3, "<in.ac4> <out.ac4> content-key=<path> content-chain=<path> [publisher-uuid=<uuid>]",
-     "append a content signature (ECDSA P-256, Thrift-serialised, with the certificate chain) after "
-     "the last sync frame of a raw AC-4 stream, making a signed copy. The key and chain are the "
-     "operator's own; none is built in. The sync frames are not touched, so a signed file plays as "
-     "the unsigned one. An MP4 is refused: CS spec v2.6 puts signing one out of scope. "
-     "publisher-uuid= (your publisher account's UUID), publisher-name=, product-id=, "
-     "product-name=, wrapper-name=, os-name=, os-version= and os-description= say who signed and "
-     "where; leaf-title= and signed-date= adjust what is written and checked",
+     "Makes a signed copy of a raw AC-4 stream. It adds a content signature after the last sync "
+     "frame (ECDSA P-256, in Thrift, with the certificate chain). The key and the chain are your "
+     "own, and the program has none. The sync frames do not change, so a signed file plays the "
+     "same as the original. It refuses an MP4, because CS spec v2.6 does not include one. "
+     "publisher-uuid= (the UUID of your publisher account), publisher-name=, product-id=, "
+     "product-name=, wrapper-name=, os-name=, os-version= and os-description= tell who signed, "
+     "and where. leaf-title= and signed-date= change what it writes and checks.",
      topic::kStdio | topic::kContentSignature,
      Needs::kNothing,
      [](const Args& x) { return run_ac4_sign(x.str(1), x.str(2), x.meta); }},
     {"ac4-verify", 2, "<in.ac4> [trust-anchor=<path>] [pin=<fingerprint>]",
-     "check a raw AC-4 stream's content signature: the digests, the ECDSA signature, the chain and "
-     "its validity, and the leaf's title. Exit 0 only when it is valid and a trust-anchor= or pin= "
-     "vouches for its certificates (unanchored-ok accepts one that checks but has no anchor); "
-     "check-content prints the checks and exits 0 whatever they find, judging the certificates at "
-     "the signed date unless verify-time= says otherwise; verify-content also refuses a signature "
-     "whose signer nonce or publisher UUID is not as CS spec v2.6 section 5.3 asks (expect-publisher-uuid= "
-     "names the publisher accounts to accept; the UUID is not in the certificate)",
+     "Checks the content signature of a raw AC-4 stream. It checks the digests, the ECDSA "
+     "signature, the chain and its dates, and the title of the signing certificate. It exits 0 "
+     "only if the signature is correct and a trust-anchor= or pin= agrees with its certificates. "
+     "unanchored-ok also accepts a correct signature without an anchor. check-content prints the "
+     "checks and always exits 0. It checks the certificates at the signed date, unless "
+     "verify-time= gives a different time. verify-content also refuses a signer nonce or a "
+     "publisher UUID that is not as CS spec v2.6 section 5.3 asks. expect-publisher-uuid= gives "
+     "the publisher accounts to accept, because the UUID is not in the certificate.",
      topic::kStdio | topic::kContentSignature,
      Needs::kNothing,
      [](const Args& x) { return run_ac4_verify(x.str(1), x.meta); }},
     {"decode", 3, "<in.ac3|in.ec3|in.ac4|in.thd|in.mlp|in.mkv|in.mp4|in.ts> <out.wav> [objects_dir] [adm_out]",
-     "AC-3, E-AC-3 or AC-4, bare or inside a container; the stream decides. AC-4: every layout up "
-     "to 7.1.4 and the immersive element in every codec mode; a presentation with A-JOC or "
-     "direct-coded objects renders them to the output's speakers as coded (7.1.4 by default), and "
-     "syntax-trace=<file> writes what the decoder reads. "
-     "objects_dir: export each object's own PCM as its own object_NN.wav there - JOC-reconstructed "
-     "for E-AC-3 Atmos, D10's decoded objects for AC-4. adm_out (needs -DICLFORGE_BUILD_ADM=ON): "
-     "write a Dolby Atmos Master ADM Profile BW64 there (for E-AC-3 its objects; for AC-4, "
-     "every bed and dynamic object with its own decoded Annex F properties) - bed/LFE channels "
-     "pinned to their speaker, dynamic objects positioned by their own timeline. For TrueHD, "
-     "truehd-presentation=all gives objects_dir each channel of substream 3 and adm_out its beds "
-     "and objects (provisional, libs/truehd/ERRATA.md entry 61), and another presentation gives "
-     "adm_out its bed alone. strict: exit 2, "
-     "after writing what could be decoded, when any frame or unit was lost after the first one "
-     "decoded (an AC-4 frame waiting for an I-frame, a concealed frame, a TrueHD unit a lenient "
-     "decode dropped); without it such a decode exits 0 and warns",
+     "Decodes AC-3, E-AC-3, AC-4, TrueHD or MLP, bare or in a container. The stream sets the "
+     "codec. AC-4: all layouts up to 7.1.4, and the immersive element in all codec modes. A "
+     "presentation with objects (A-JOC or direct-coded) renders them to the speakers of the "
+     "output (default 7.1.4). syntax-trace=<file> writes what the decoder reads. objects_dir: "
+     "writes the PCM of each object there, as object_NN.wav. For E-AC-3 Atmos, these are the "
+     "objects from JOC. adm_out (needs -DICLFORGE_BUILD_ADM=ON): writes a Dolby Atmos Master ADM "
+     "Profile BW64 there. Bed and LFE channels stay at their speakers, and dynamic objects move "
+     "on their own timeline. TrueHD: truehd-presentation=all gives objects_dir each channel of "
+     "substream 3, and gives adm_out its beds and objects (provisional, libs/truehd/ERRATA.md "
+     "entry 61). A different presentation gives adm_out only its bed. strict: exits 2 if a frame "
+     "or unit was lost after the first one that decoded, and the output still has all that "
+     "decoded. A lost unit is an AC-4 frame that waits for an I-frame, a concealed frame, or a "
+     "TrueHD unit that a lenient decode dropped. Without strict, such a decode exits 0 with a "
+     "warning.",
      topic::kStdio | topic::kDecode | topic::kAc4Decode | topic::kTruehd | topic::kObjects |
          topic::kContentSignature,
      Needs::kNothing,
      [](const Args& x) { return run_decode(x.str(1), x.str(2), x.meta, x.str(3), x.str(4)); }},
     {"probe", 2, "<in.ac3|in.ec3|in.ac4|in.thd|in.mlp|in.mkv|in.mp4|in.ts> [json=1] [detail=frames|blocks]",
-     "inspect AC-3/E-AC-3 layout, substreams, metadata, objects, tools and CRC, or AC-4 "
-     "TOC/presentations/substream groups, or a TrueHD/MLP stream's substreams, rate and parity "
-     "and CRC checks and, for TrueHD, the channel meaning of TH spec section 14 (dialogue norm, "
-     "mix level, source format, control bit per presentation, DRC start-up gains; provisional, no "
-     "oracle until the DEE set), bare or inside a container, and what the container says of its "
-     "track; table or documented JSON",
+     "Shows what is in a stream, bare or in a container, as a table or as JSON. AC-3 and E-AC-3: "
+     "layout, substreams, metadata, objects, tools and CRC. AC-4: the TOC, presentations and "
+     "substream groups. TrueHD and MLP: substreams, rate, and the parity and CRC checks. For "
+     "TrueHD, it also shows the channel meaning of TH spec section 14 (provisional, with no "
+     "reference until the DEE set). In a container, it also shows what the container tells about "
+     "its track.",
      topic::kStdio | topic::kProbe,
      Needs::kNothing, [](const Args& x) { return run_probe(x.str(1), x.meta); }},
     {"transcode", 3, "<in.ac3|in.ec3|in.ac4|in.thd|in.mlp> <out.ac3|out.ec3|out.ac4> [bitrate_kbps] [layout]",
-     "decode and re-encode, carrying dialnorm, compr and the mix metadata across - the "
-     "DD+-to-DD path for optical and AC-3-only HDMI sinks - or between AC-4 and AC-3 or "
-     "E-AC-3 either way: an AC-4 presentation, chosen as decode chooses one, becomes the "
-     "programme, decoded without DRC and re-encoded with its drc_eac3_profile, dialnorm and "
-     "downmix values; an AC-3 or E-AC-3 source's dialnorm and downmix values go to AC-4, "
-     "and drc= names its DRC profile. TrueHD and MLP are decoded and encoded as any of the three, "
-     "their dialogue norm carried. The output codec comes from the output name's suffix, "
-     "or from codec=; the bitrate defaults to 448 kbps, or 192 for AC-4",
+     "Decodes a stream and encodes it again, and keeps dialnorm, compr and the mix metadata. Use "
+     "it to send E-AC-3 as AC-3 to an optical output, or to an HDMI device that accepts only "
+     "AC-3. It also goes between AC-4 and AC-3 or E-AC-3, in the two directions. From AC-4, the "
+     "programme is one presentation, which it selects as decode does. It decodes that without "
+     "DRC, and keeps its drc_eac3_profile, dialnorm and downmix values. To AC-4, it keeps the "
+     "dialnorm and downmix values of the source, and drc= gives the DRC profile. It can encode "
+     "TrueHD and MLP to each of the three codecs, and keeps their dialogue norm. The output codec "
+     "comes from the end of the output name, or from codec=. The default bit rate is 448 kbps, or "
+     "192 for AC-4.",
      topic::kLayout | topic::kStreamTools | topic::kAc4Decode,
      Needs::kNothing,
      [](const Args& x) {
          return run_transcode(x.str(1), x.str(2), x.u32(3, 0), x.str(4), x.meta);
      }},
     {"metadata", 3, "<in.ac3|in.ec3|in.thd> <out.ac3|out.ec3|out.thd>",
-     "rewrite dialnorm/compr/bsmod/dsurmod on an existing stream and re-stamp its CRCs; the "
-     "audio is copied through untouched, not re-encoded. A TrueHD stream's channel meaning (TH "
-     "spec section 14: dialogue norm, mix level, source format and control bit per presentation, "
-     "and the two DRC start-up gains) is set in every major sync, with its CRC, from "
-     "truehd-dialnorm-6ch= and the options like it; provisional, no oracle until the DEE set",
+     "Changes dialnorm, compr, bsmod and dsurmod in a stream, and writes its CRCs again. It "
+     "copies the audio with no change and no new encode. For TrueHD, it sets the channel meaning "
+     "of TH spec section 14 in each major sync, with its CRC. truehd-dialnorm-6ch= and the "
+     "options with similar names give the values. This is provisional, with no reference until "
+     "the DEE set.",
      topic::kStreamTools | topic::kTruehd,
      Needs::kNothing,
      [](const Args& x) { return run_metadata(x.str(1), x.str(2), x.meta); }},
     {"normalize", 3, "<in.ac3|in.ec3|in.thd> <out.ac3|out.ec3|out.thd>",
-     "measure BS.1770-4 loudness and write the dialnorm it implies (ATSC A/85 §8), audio "
-     "untouched. A TrueHD stream: each presentation's integrated loudness (BS.1770-5 Annex 3) "
-     "sets that presentation's dialogue norm in every major sync; no gain is applied, since the "
-     "stream is lossless, only the field changes; provisional, no oracle until the DEE set",
+     "Measures the BS.1770-4 loudness, and writes the dialnorm for it (ATSC A/85 §8). The audio "
+     "does not change. For TrueHD, the integrated loudness of each presentation (BS.1770-5 Annex "
+     "3) sets its dialogue norm in each major sync. The stream is lossless, so only the field "
+     "changes, and there is no gain. This is provisional, with no reference until the DEE set.",
      topic::kStreamTools | topic::kTruehd,
      Needs::kNothing,
      [](const Args& x) { return run_normalize(x.str(1), x.str(2), x.meta); }},
     {"cut", 3, "<in.ac3|in.ec3|in.thd|in.mlp> <out> [start_seconds] [duration_seconds]",
-     "extract on access-unit boundaries; nothing is re-encoded. A TrueHD or MLP stream is "
-     "cut from the first access unit with a major sync at or after the start, and the time "
-     "used is printed",
+     "Copies a part of a stream, from one access unit to another, with no new encode. For TrueHD "
+     "and MLP, the part starts at the first access unit with a major sync at or after the start "
+     "time. The command prints the time that it used.",
      topic::kStreamTools | topic::kTruehd,
      Needs::kNothing,
      [](const Args& x) { return run_cut(x.str(1), x.str(2), x.str(3), x.str(4), x.meta); }},
     {"cat", 4, "<out> <in1> <in2> [in3...]",
-     "join streams end to end (output FIRST, since the input list is variadic); refuses "
-     "inputs whose codec, rate, layout or substream shape differ, and, for TrueHD or MLP, an "
-     "input that does not open with a major sync",
+     "Joins streams, one after the other. The output comes first, because the list of inputs can "
+     "have any length. It refuses inputs with a different codec, rate, layout or substream shape. "
+     "For TrueHD and MLP, it also refuses an input that does not start with a major sync.",
      topic::kStreamTools | topic::kTruehd,
      Needs::kNothing,
      [](const Args& x) {
@@ -530,47 +533,49 @@ constexpr std::array<Command, 50> kCommands{{
          return run_cat(x.str(1), inputs, x.meta);
      }},
     {"levels", 2, "<in.wav|in.ac3|in.ec3|in.ac4|in.thd|in.mlp|in.mkv|in.mp4|in.ts>",
-     "per-channel peak/RMS report; an AC-4 presentation as coded; TrueHD and MLP as decoded "
-     "(truehd-presentation=, truehd-check=)",
+     "Shows the peak and RMS of each channel. AC-4: a presentation as coded. TrueHD and MLP: as "
+     "decoded (truehd-presentation=, truehd-check=).",
      topic::kProgramme | topic::kAc4Decode | topic::kTruehd,
      Needs::kNothing,
      [](const Args& x) { return run_levels(x.str(1), x.meta); }},
     {"loudness", 2, "<in.wav|in.ac3|in.ec3|in.ac4|in.thd|in.mlp|in.mkv|in.mp4|in.ts>",
-     "BS.1770-4 loudness -> dialnorm, beside a stream's own: an AC-3 or E-AC-3 stream's first "
-     "programme, or an AC-4 presentation as coded, in AC-4's steps of 0.25 dB; a TrueHD or MLP "
-     "stream's integrated loudness and true peak (BS.1770-5 Annex 3 weights; truehd-presentation=, "
-     "truehd-check=)",
+     "Measures the BS.1770-4 loudness, and shows the dialnorm for it adjacent to the value in the "
+     "stream. AC-3 and E-AC-3: the first programme. AC-4: a presentation as coded, in the AC-4 "
+     "steps of 0.25 dB. TrueHD and MLP: the integrated loudness and true peak (BS.1770-5 Annex 3 "
+     "weights; truehd-presentation=, truehd-check=).",
      topic::kAc4Decode | topic::kTruehd,
      Needs::kNothing,
      [](const Args& x) { return run_loudness(x.str(1), x.meta); }},
     {"qc", 2,
      "<in.ac3|in.ec3|in.ac4|in.thd|in.mlp|in.mkv|in.mp4|in.ts> [preset=<name>|all] "
      "[layout=bed|rendered] [objects=<71|512|514|714>] [report=<out.json|out.html>]",
-     "bitstream-aware loudness QC: measured loudness vs. embedded dialnorm/compr, optional "
-     "preset gate, optional BS.1770-5 Annex 4 object re-render; an AC-4 presentation as coded, "
-     "against its dialnorm and the loudness it states; a TrueHD or MLP stream's integrity gate "
-     "(lossless check, CRCs and parity, TH spec section 18's data rate) and the loudness of "
-     "each presentation beside its dialogue norm, the preset judged on truehd-presentation= "
-     "(the largest by default); exit 6 when a gate fails",
+     "Compares the measured loudness with the dialnorm and compr in the stream. It can also apply "
+     "a preset gate, and render the objects again (BS.1770-5 Annex 4). AC-4: a presentation as "
+     "coded, against its dialnorm and the loudness that it states. TrueHD and MLP: an integrity "
+     "gate (lossless check, CRCs, parity and the data rate of TH spec section 18). It also shows "
+     "the loudness of each presentation and its dialogue norm. The preset applies to "
+     "truehd-presentation= (default: the largest). It exits 6 if a gate fails.",
      topic::kQc | topic::kProgramme | topic::kAc4Decode | topic::kTruehd,
      Needs::kNothing, [](const Args& x) { return run_qc(x.str(1), x.meta); }},
     {"spdif", 3, "<in.ac3|in.ec3|in.ac4|in.thd> <out.wav>",
-     "IEC 61937 wrap as playable PCM16 WAV, one programme of a multi-programme E-AC-3 stream "
-     "(programme=); AC-4 in IEC 61937-14's bursts; TrueHD in MAT bursts (an eight-channel WAV, or "
-     "the raw bursts when the output is not .wav)",
+     "Writes IEC 61937 bursts as a PCM16 WAV that you can play. From an E-AC-3 stream with more "
+     "than one programme, it uses one (programme=). AC-4 uses the bursts of IEC 61937-14. TrueHD "
+     "uses MAT bursts, in a WAV with eight channels, or as raw bursts for an output name without "
+     ".wav.",
      topic::kNone,
      Needs::kNothing,
      [](const Args& x) { return run_spdif(x.str(1), x.str(2), x.meta); }},
     {"unspdif", 3, "<in.wav|in.raw|-> <out.ac3|out.ec3|out.ac4|out.thd|->",
-     "the inverse: recover the elementary stream from IEC 61937 bursts, as captured from "
-     "an S/PDIF or HDMI input or written by 'spdif'. '-' pipes either end",
+     "Gets the elementary stream back from IEC 61937 bursts, the opposite of 'spdif'. The bursts "
+     "can come from an S/PDIF or HDMI capture, or from 'spdif'. '-' is a pipe, for the input or "
+     "the output.",
      topic::kStdio,
      Needs::kNothing,
      [](const Args& x) { return run_unspdif(x.str(1), x.str(2), x.meta.keep_partial); }},
     {"project", 2, "<project.forgeproj> [out] [print]",
-     "encode what a Forge project file says, by running the commands it stands for: the line the "
-     "Forge GUI's command bar shows for the same settings. out is where the result goes (beside "
-     "the project, named for it, by default); print shows the commands and runs none of them",
+     "Encodes what a Forge project file tells it to, with the same commands that the command bar "
+     "of the Forge window shows. out is the location of the result (default: adjacent to the "
+     "project, with the same name). print shows the commands, and does not run them.",
      topic::kNone,
      Needs::kNothing,
      [](const Args& x) {
@@ -588,52 +593,55 @@ constexpr std::array<Command, 50> kCommands{{
          return run_project(x.str(1), out, print, run_words);
      }},
     {"mkv", 3, "<in.ac3|in.ec3|in.thd|in.mlp> <out.mkv>",
-     "wrap as a playable Matroska file (A_AC3, A_EAC3 or A_TRUEHD); AC-4 is refused, Matroska "
-     "registering no codec ID for it",
+     "Puts a stream in a Matroska file (A_AC3, A_EAC3 or A_TRUEHD). It refuses AC-4, because "
+     "Matroska has no codec ID for it.",
      topic::kMkv,
      Needs::kNothing,
      [](const Args& x) { return run_mkv(x.str(1), x.str(2), x.meta); }},
     {"mp4", 3, "<in.ac3|in.ec3|in.ac4|in.thd|in.mlp> <out.mp4>",
-     "wrap as playable MP4 with dac3/dec3 for AC-3/E-AC-3, dac4 for AC-4 or 'mlpa'/'dmlp' for "
-     "TrueHD and MLP", topic::kNone,
+     "Puts a stream in an MP4 file: dac3 or dec3 for AC-3 and E-AC-3, dac4 for AC-4, and 'mlpa' "
+     "and 'dmlp' for TrueHD and MLP.", topic::kNone,
      Needs::kNothing,
      [](const Args& x) { return run_mp4(x.str(1), x.str(2), x.meta); }},
     {"fmp4", 3, "<in.ac3|in.ec3|in.ac4|in.mkv|in.mp4|in.ts> <out_dir> [frames_per_fragment]",
-     "fragmented MP4/CMAF + HLS/DASH manifests, ready for a packager; fallback-51 also writes "
-     "an object-stripped 5.1 companion rendition. AC-4 as TS 103 190-2 Annex H has it: each "
-     "fragment starting at an I-frame, the timescale Table E.1 gives, the ca4m and ca4s brands "
-     "and the DASH descriptors of Annex G",
+     "Writes fragmented MP4 (CMAF) with HLS and DASH manifests, ready for a packager. fallback-51 "
+     "also writes a 5.1 version without objects. AC-4 follows TS 103 190-2 Annex H. Each fragment "
+     "starts at an I-frame, and the timescale is that of Table E.1. The brands are ca4m and ca4s, "
+     "and the DASH descriptors are those of Annex G.",
      topic::kFmp4 | topic::kMeta,
      Needs::kNothing,
      [](const Args& x) { return run_fmp4(x.str(1), x.str(2), x.u32(3, 48), x.meta); }},
     {"ts", 3, "<in.ac3|in.ec3|in.ac4|in.thd|in.mlp> <out.ts> [dvb|atsc|bluray]",
-     "wrap as MPEG-2 TS; AC-4 supports DVB only; TrueHD and MLP are Blu-ray's stream_type 0x83 "
-     "(profile bluray, the default for them)",
+     "Puts a stream in an MPEG-2 transport stream. AC-4 is for DVB only. TrueHD and MLP use "
+     "stream_type 0x83 of Blu-ray (profile bluray, their default).",
      topic::kTs | topic::kMeta,
      Needs::kNothing, [](const Args& x) { return run_ts(x.str(1), x.str(2), x.str(3), x.meta); }},
     {"demux", 3, "<in.mkv|in.mp4|in.ts> <out.ac3|out.ec3|out.ac4|out.thd>",
-     "the inverse of 'mkv': unwrap the elementary stream a container carries. The container is "
-     "identified by its own magic bytes, not by the file name",
+     "Gets the elementary stream out of a container, the opposite of 'mkv'. The first bytes of "
+     "the file identify the container, not the file name. From a transport stream, an output name "
+     "with .thd or .mlp takes the TrueHD track. A different name takes the first track that the "
+     "command can read.",
      topic::kStdio,
      Needs::kNothing, [](const Args& x) { return run_demux(x.str(1), x.str(2)); }},
     {"remux", 3, "<in.mkv|in.mp4|in.ts> <out.mkv|out.mp4|out.ts> [dvb|atsc|bluray]",
-     "container-to-container: the input is identified by its magic bytes, the output by its "
-     "extension, and everything either declares is re-derived from the bitstream - the dec3-repair "
-     "case. A .ts output without a profile is DVB for AC-3, E-AC-3 and AC-4, and Blu-ray for "
-     "TrueHD and MLP, which only bluray carries",
+     "Copies a stream from one container to another. The first bytes of the input identify it, "
+     "and the extension of the output sets its type. All that the two containers declare comes "
+     "from the bitstream again, so this can repair a bad dec3. A .ts output without a profile is "
+     "DVB for AC-3, E-AC-3 and AC-4. It is Blu-ray for TrueHD and MLP, which only bluray can "
+     "carry.",
      topic::kTs | topic::kMeta,
      Needs::kNothing,
      [](const Args& x) { return run_remux(x.str(1), x.str(2), x.str(3), x.meta); }},
-    {"devices", 1, "", "input and loopback capture endpoints", topic::kNone,
+    {"devices", 1, "", "shows the input devices and the loopback capture devices", topic::kNone,
      Needs::kCapture,
      [](const Args&) { return run_devices(); }},
-    {"outputs", 1, "", "render endpoints + AC-3/E-AC-3 passthrough support", topic::kNone,
+    {"outputs", 1, "", "shows the output devices, and if they accept AC-3 and E-AC-3 passthrough", topic::kNone,
      Needs::kPassthrough,
      [](const Args&) { return run_outputs(); }},
     {"identify", 1, "[device_index] [layout] [seconds] [routing] [level_db]",
-     "walk the identify tone across an output's speakers - pink noise on one rendered channel at "
-     "a time, placed by the routing patch, so a room's wiring can be heard (layout \"-\" is the "
-     "device's own speakers; routing 1,0,2,3,4,5 swaps the front pair)",
+     "Plays pink noise on one speaker of an output at a time, through the routing patch, so that "
+     "you can hear how the room is connected. layout \"-\" is the layout of the device. routing "
+     "1,0,2,3,4,5 exchanges the front pair.",
      topic::kNone,
      Needs::kMonitor,
      [](const Args& x) {
@@ -641,34 +649,35 @@ constexpr std::array<Command, 50> kCommands{{
                              static_cast<double>(x.i32(5, -20)));
      }},
     {"play", 2, "<in.ac3|in.ec3|in.ac4|in.thd|in.mlp|in.mkv|in.mp4|in.ts> [device_index]",
-     "exclusive-mode IEC 61937 passthrough, following the sink (bsid decides the source "
-     "format; a named device that rejects it gets an automatic AC-3/PCM fallback - follow=off "
-     "for the plain refusal). TrueHD goes as MAT to an output that opens that link and is played "
-     "decoded, or as AC-3 where the output's PCM is stereo, on any other. AC-4, which no receiver takes over IEC 61937 yet, is decoded and "
-     "played as PCM, as 'monitor' plays it",
+     "Sends the stream to a receiver as IEC 61937, in exclusive mode. bsid gives the source "
+     "format. If a named device refuses it, the command sends AC-3 or PCM (follow=off: it stops). "
+     "TrueHD goes as MAT to an output that opens that link. On all other outputs, it plays the "
+     "decode, or AC-3 if the PCM of the output is stereo. No receiver accepts AC-4 on IEC 61937 "
+     "at this time, so AC-4 plays as decoded PCM, as 'monitor' plays it.",
      topic::kPlay | topic::kAc4Decode,
      Needs::kPassthrough,
      // -1, not 0: run_play reads a negative index as "the default endpoint",
      // where 0 names the first one 'outputs' lists and demands passthrough of it.
      [](const Args& x) { return run_play(x.str(1), x.i32(2, -1), x.meta); }},
     {"monitor", 2, "<in.ac3|in.ec3|in.ac4|in.thd|in.mlp|in.mkv|in.mp4|in.ts> [device_index]",
-     "decode and play on an ordinary (non-bitstreamed) output",
+     "Decodes a stream, and plays it as PCM on a usual output. For TrueHD and MLP, "
+     "truehd-presentation= selects the presentation.",
      topic::kDecode | topic::kAc4Decode | topic::kObjects,
      Needs::kMonitor,
      [](const Args& x) { return run_monitor(x.str(1), x.i32(2, -1), x.meta); }},
     {"spatial", 2, "<in.ec3> [device_index]",
-     "decode the object layer onto Windows Spatial Sound - dynamic objects at their OAMD "
-     "positions, the bed's LFE static (Windows spatial object renderer)",
+     "Plays the objects of a stream on Windows Spatial Sound. The dynamic objects go to their "
+     "OAMD positions, and the LFE of the bed stays static.",
      topic::kDecode | topic::kObjects,
      Needs::kSpatial,
      [](const Args& x) { return run_spatial(x.str(1), x.i32(2, -1), x.meta); }},
     {"help", 1, "[<command>|exit-codes]",
-     "one command's own arguments and grammars, not the whole manual", topic::kNone,
+     "shows the arguments of one command, not the full manual", topic::kNone,
      Needs::kNothing, run_help},
-    {"man", 1, "", "the generated groff man page, on stdout", topic::kNone, Needs::kNothing,
+    {"man", 1, "", "writes the generated groff man page to standard output", topic::kNone, Needs::kNothing,
      [](const Args&) { return run_man(); }},
     {"completions", 2, "<bash|zsh|fish|powershell>",
-     "the generated completion script for that shell, on stdout", topic::kNone, Needs::kNothing,
+     "writes the generated completion script for that shell to standard output", topic::kNone, Needs::kNothing,
      [](const Args& x) { return run_completions(x.str(1)); }},
 }};
 
