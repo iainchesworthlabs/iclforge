@@ -33,6 +33,7 @@
 #include "iclforge/ac3/io/elementary.hpp"
 #include "iclforge/ac4/core/toc.hpp"
 #include "iclforge/ac4/io/elementary.hpp"
+#include "iclforge/base/crypto/x509.hpp"
 #include "iclforge/base/number_parse.hpp"
 #include "iclforge/containers/iec61937/iec61937.hpp"
 #include "iclforge/sendspin/chunks.hpp"
@@ -154,12 +155,14 @@ constexpr std::int64_t kEndMarginUs = 500'000;
 std::mutex g_log_mutex;
 const SteadyClock::time_point g_started = SteadyClock::now();
 
+// `text` can hold what a player on the network said, so it is escaped: it cannot move the cursor or
+// begin a line of its own.
 void note(std::string_view text) {
     const std::lock_guard lock(g_log_mutex);
     const double seconds = std::chrono::duration<double>(SteadyClock::now() - g_started).count();
     std::array<char, 16> stamp{};
     std::snprintf(stamp.data(), stamp.size(), "%9.3f", seconds);
-    std::cerr << stamp.data() << " " << text << std::endl;
+    std::cerr << stamp.data() << " " << iclforge::base::crypto::escape_text(text) << std::endl;
 }
 
 struct PlayerSpec {
@@ -1339,7 +1342,8 @@ int main(int argc, char** argv) {
         }
         auto started = testsink::Sink::start(options, sink_log);
         if (!started) {
-            std::cerr << "hearth-testserver: the test sink: " << started.error() << "\n";
+            std::cerr << "hearth-testserver: the test sink: "
+                      << iclforge::base::crypto::escape_text(started.error()) << "\n";
             return kExitUsage;
         }
         sink = std::move(*started);
