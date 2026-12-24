@@ -66,7 +66,9 @@ jobs:
 
       # Uploaded purely so a PR's actual packed output is inspectable from the Actions run -
       # `npm pack` runs the same "files" allowlist `npm publish` would, catching an accidentally-
-      # missing dist/ entry before it ever reaches a real publish.
+      # missing dist/ entry before it ever reaches a real publish. This tarball has no wasm/: the
+      # modules need an Emscripten build, which _build.yml's build-wasm has, so that job packs and runs
+      # the whole package.
       - name: Pack
         working-directory: bindings/js
         run: npm pack
@@ -99,6 +101,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0 # the build stamps the version from the tags
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -122,6 +125,18 @@ jobs:
             exit 1
           fi
 
+      # The package carries the compiled modules (bindings/js/scripts/embed-wasm.mjs).
+      - uses: iainchesworthlabs/icl-common-infra/actions/setup-emscripten@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
+
+      - name: Build the WebAssembly modules
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends ninja-build
+          cmake --preset config-wasm-emscripten
+          cmake --build build/config-wasm-emscripten \
+            --target iclforge_wasm_decode iclforge_wasm_ac4 iclforge_wasm_truehd
+
       - name: Install
         working-directory: bindings/js
         run: npm ci
@@ -136,8 +151,12 @@ jobs:
 
       - name: Build
         working-directory: bindings/js
-        run: npm run build
+        run: |
+          set -euo pipefail
+          npm run build
+          npm run embed-wasm -- ../../build/config-wasm-emscripten/bin
 
+      # prepublishOnly packs the package, installs it in an empty project and runs it first.
       - name: Publish to npm
         working-directory: bindings/js
         run: npm publish

@@ -112,6 +112,10 @@ struct OutputConfig {
     // Whether a two-channel or mono downmix takes the LFE, at the stream's
     // lfe_mixgain, as Part 1 does; off drops it, outside the text.
     bool mix_lfe = true;
+    // Whether kLtRt takes Part 1 Table 218's Pro Logic II form, each surround at +1.8 dB in its
+    // own channel and -3.2 dB in the other, whatever the stream prefers. Off, it takes that form
+    // only where the stream's preferred_dmx_method names it. No other target reads this.
+    bool pro_logic_ii = false;
     // g_dialog of Part 1 clause 6.2.16.1, in dB: the level of a presentation's
     // dialogue substreams against its music and effects, up to the
     // g_dialog_max the stream allows (0 dB where it sends none). Below -120

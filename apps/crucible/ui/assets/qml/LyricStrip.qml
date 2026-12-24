@@ -115,8 +115,9 @@ ColumnLayout {
                    : qsTr("Following %1.").arg(root.sessionLabel);
         case "waiting":
             return root.sessionChoices.length > 0
-                   ? qsTr("This application has not published where it is in the song (a media session). "
-                          + "Press Start to begin by hand, or follow one that is playing:")
+                   ? qsTr("This application does not publish its position in the song (a media "
+                          + "session). Press Start to begin by hand, or follow a different "
+                          + "application:")
                    : qsTr("Waiting for this application to publish where it is in the song (a media session). "
                           + "Press Start to begin by hand.");
         case "no-timeline":

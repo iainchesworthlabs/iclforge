@@ -24,6 +24,7 @@
 #include "../support.hpp"
 #include "ac4_channels.hpp"
 #include "analysis.hpp"
+#include "container_input.hpp"
 #include "iclforge/ac3/analysis/levels.hpp"
 #include "iclforge/ac3/core/eac3_tables.hpp"
 #include "iclforge/ac3/core/types.hpp"
@@ -63,10 +64,15 @@ using iclforge::apps::ac4_meter_rank;
 // produced rather than accumulating.
 namespace {
 
-// `bytes`, read from `path`, scanned.
+// `bytes`, read from `path`, cut down to its whole frames and scanned.
 std::optional<LoadedStream> scan_loaded(std::vector<std::byte> bytes, std::string_view path) {
     LoadedStream loaded;
     loaded.bytes = std::move(bytes);
+    if (const auto note =
+            iclforge::apps::cut_ends_note(iclforge::apps::keep_whole_frames(loaded.bytes));
+        !note.empty()) {
+        fmt::println(stderr, "note: {}: {}", path, note);
+    }
     auto scanned = iclforge::ac3::io::scan(loaded.bytes);
     if (!scanned.has_value()) {
         fmt::println(stderr, "error: {}: {}", path, iclforge::ac3::io::describe(scanned.error()));
@@ -1653,10 +1659,21 @@ int run_metadata(std::string_view in_path, std::string_view out_path, const Opti
     // re-scan, the read-back, the write - is the same code either way.
     std::vector<std::byte> inserted_bytes;
     if (meta.insert_missing) {
-        auto inserted = iclforge::ac3::io::insert_stream_metadata(loaded->bytes, edit);
+        auto inserted = iclforge::ac3::io::insert_stream_metadata(
+            loaded->bytes, edit,
+            meta.insert_next_rate ? iclforge::ac3::io::Ac3InsertSize::kNextBitRate
+                                  : iclforge::ac3::io::Ac3InsertSize::kKeep);
         if (!inserted.has_value()) {
             fmt::println(stderr, "error: {}: {}", in_path,
                          iclforge::ac3::io::describe(inserted.error()));
+            if (inserted.error() == iclforge::ac3::io::EditError::kNoSpareBits) {
+                fmt::println(stderr, "       {}",
+                             meta.insert_next_rate
+                                 ? "640 kbit/s is the highest AC-3 bit rate, so there is no next "
+                                   "one to move to"
+                                 : "use 'insert=next-rate' to move the stream up one bit rate and "
+                                   "make the room; the audio stays bit-identical");
+            }
             return kExitUsage;
         }
         summary_value = inserted->summary;
@@ -1671,8 +1688,8 @@ int run_metadata(std::string_view in_path, std::string_view out_path, const Opti
                          iclforge::ac3::io::describe(in_place.error()));
             if (in_place.error() == iclforge::ac3::io::EditError::kFieldAbsent) {
                 fmt::println(stderr,
-                             "       add 'insert' to put the field in (E-AC-3 only: the "
-                             "syncframes that gain it grow)");
+                             "       add 'insert' to put the field in (an E-AC-3 syncframe "
+                             "grows, an AC-3 one gives up padding)");
             }
             return kExitUsage;
         }
@@ -1697,7 +1714,7 @@ int run_metadata(std::string_view in_path, std::string_view out_path, const Opti
     status_println(status, "rewrote {} of {} {} syncframes -> {} (audio untouched)",
                    summary->changed, summary->syncframes, codec_label(loaded->scan.kind), out_path);
     if (meta.insert_missing) {
-        status_println(status, "  {} syncframes gained a field; the stream is {} bytes longer",
+        status_println(status, "  {} syncframes got longer; the stream is {} bytes longer",
                        grown_frames, added_bytes);
     }
     if (after.has_value()) {

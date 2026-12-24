@@ -310,7 +310,9 @@ class ICLFORGE_AC3_EXPORT AccessUnitReader {
     AccessUnitReader& operator=(const AccessUnitReader&) = delete;
 
     // The next access unit, or an empty span once the stream is exhausted.
-    // The span is valid until the next call.
+    // The span is valid until the next call. Where the stream stops reading,
+    // the unit before that place comes out first when it is whole, and the
+    // call after it fails.
     [[nodiscard]] std::expected<std::span<const std::byte>, ScanError> next();
 
     // Where in the stream the unit just returned began - or, after next()

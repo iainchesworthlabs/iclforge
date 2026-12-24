@@ -292,14 +292,14 @@ These routes set the board:
 
 | Route | Function |
 | --- | --- |
-| `GET /name`, `PUT /name` | The name of the board, with a maximum of 32 bytes. mDNS and the servers show it. |
+| `GET /name`, `PUT /name` | The name of the board, with a maximum of 64 bytes. mDNS and the servers show it. |
 | `PUT /network` | Body: an SSID, a newline and a passphrase. It applies at the next start. |
 | `GET /network-preference`, `PUT /network-preference` | `auto`, `ethernet` or `wifi`, on a board with [Ethernet](#ethernet) and Wi-Fi |
 | `GET /timezone`, `PUT /timezone` | A name from `GET /time-zones`, a POSIX time zone, or `none` for UTC |
 | `GET /ntp-server`, `PUT /ntp-server` | A host name or an IPv4 address, or `none`. With `none`, the board uses the server from DHCP, and then `pool.ntp.org`. |
 | `GET /time-sync`, `PUT /time-sync` | `on` (the default) or `off`. With `off`, the board uses no time server and shows no time. See [the time](../../docs/hearth/sink-esp32-p4.md#the-time-of-day). |
 | `GET /preferences` | All the preferences of the board, their values and their possible values, as JSON. See [the Preferences sheet](../../docs/hearth/sink-esp32-p4.md#adjust-and-preferences). |
-| `GET /pairing`, `POST /pairing` | The paired servers. Body: `reset`, `cancel`, `forget`, or `forget` and a `server_id`. See [Pairing](#pairing). |
+| `GET /pairing`, `POST /pairing` | The paired servers. Body: `open`, `cancel`, `forget`, or `forget` and a `server_id`. See [Pairing](#pairing). |
 | `POST /reset-preferences` | Set the preferences of the screen to their defaults. |
 | `POST /factory-reset` | Body: `erase everything`. It erases the name, the network, the pairings and the settings. |
 
@@ -440,7 +440,9 @@ Noise encrypts each connection (`KKpsk2`, with ChaChaPoly by default). `CONFIG_I
 
   A server with the token pairs immediately. Keep the token secret, because each person with it can pair. The web page and `/status` do not show it.
 
-- **By a code.** When a server asks for a code, the console prints `sendspin: PAIRING CODE 482-913`, and the web page shows it. Type the code in the server. After twenty incorrect codes, the board stops this method until `pair reset`, or <!-- ste-off -->*Allow pairing again*<!-- ste-on --> on the page.
+- **By a code.** Type `pair open`, or select <!-- ste-off -->*Allow pairing*<!-- ste-on --> on the page or the screen. Then start the pairing on the server. The console prints `sendspin: PAIRING CODE 482-913`, and the web page shows it. Type the code in the server.
+
+  The board accepts a code for five minutes, for one pairing and twenty tries. It does not play or show the data of a server during that time.
 
 The board keeps eight pairings in NVS. A ninth pairing replaces the oldest one that has no open connection ([`pairing_records.hpp`](../../libs/device/include/iclforge/pairing_records.hpp)).
 
@@ -448,7 +450,7 @@ The board keeps eight pairings in NVS. A ninth pairing replaces the oldest one t
 |---|---|
 | `pair list` | Print the pairings. |
 | `pair token` | Print the token. |
-| `pair reset`, `pair cancel` | Permit codes again, or stop the pairing in progress. |
+| `pair open`, `pair cancel` | Permit a code for five minutes, or stop this and the pairing in progress. |
 | `pair forget <ID>` | Remove one server. Use the first eight or more characters of its ID. |
 | `pair forget` | Remove all the servers. The board gets a new identity, and each server must pair again. |
 | `sendspin` | Print the state of the player. |

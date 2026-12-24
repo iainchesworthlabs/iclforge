@@ -54,6 +54,7 @@ __all__ = [
     "StreamType",
     "SubstreamService",
     "SurroundMixLevel",
+    "TruehdEncodeError",
     "TruehdError",
     "__version__",
     "ac4",
@@ -122,6 +123,10 @@ class Ac4EncodeError(Ac4Error):
 # TrueHD and MLP failures: a ValueError, with the library's error kind (truehd.ErrorKind).
 class TruehdError(ValueError):
     kind: truehd.ErrorKind
+
+# The encoder's, whose kind is one of its own.
+class TruehdEncodeError(TruehdError):
+    kind: truehd.EncodeErrorKind  # type: ignore[assignment]
 
 class Acmod(Enum):
     kDualMono = ...
@@ -952,6 +957,59 @@ class ac4:
         kWide = ...
         kTopFront = ...
 
+    class LoudnessPractice(Enum):
+        kNotIndicated = ...
+        kAtscA85 = ...
+        kEbuR128 = ...
+        kAribTrB32 = ...
+        kFreeTvOp59 = ...
+        kManual = ...
+        kConsumerLeveller = ...
+
+    class DialogueGating(Enum):
+        kNotIndicated = ...
+        kCentreOrLeftRight = ...
+        kLeftCentreRight = ...
+        kManual = ...
+
+    class DrcProfile(Enum):
+        kNone = ...
+        kFilmStandard = ...
+        kFilmLight = ...
+        kMusicStandard = ...
+        kMusicLight = ...
+        kSpeech = ...
+
+    class PreferredDownmix(Enum):
+        kNotIndicated = ...
+        kLoRo = ...
+        kLtRt = ...
+        kLtRtProLogicII = ...
+
+    class HeightDownmix(Enum):
+        kFront = ...
+        kSurround = ...
+        kFrontAndSurround = ...
+
+    class DialogueSource(Enum):
+        kMarkedChannels = ...
+        kStem = ...
+
+    class DialogueMethod(Enum):
+        kChannelIndependent = ...
+        kMid = ...
+        kCrossChannel = ...
+
+    class ContentClassifier(Enum):
+        kCompleteMain = ...
+        kMusicAndEffects = ...
+        kVisuallyImpaired = ...
+        kHearingImpaired = ...
+        kDialogue = ...
+        kCommentary = ...
+        kEmergency = ...
+        kVoiceOver = ...
+
     class OutputConfig:
         output_level_dbfs: float | None
         drc: ac4.DrcMode
@@ -1127,6 +1185,115 @@ class ac4:
         # `object` is a field of this class, so the builtin cannot be named here.
         def __init__(self, **kwargs: Any) -> None: ...
 
+    class FurtherLoudness:
+        practice: ac4.LoudnessPractice
+        corrected_with_gating: ac4.DialogueGating | None
+        corrected_in_real_time: bool
+        integrated_lkfs: float | None
+        speech_gated_lkfs: float | None
+        speech_gating: ac4.DialogueGating
+        max_short_term_lufs: float | None
+        max_true_peak_dbtp: float | None
+        loudness_range_lu: float | None
+        loudness_range_v2: bool
+        max_momentary_lufs: float | None
+        def __init__(self, **kwargs: object) -> None: ...
+
+    class DrcModeConfig:
+        id: int
+        output_level_from_db: int
+        output_level_to_db: int
+        profile: ac4.DrcProfile | None
+        repeat_of: int | None
+        gains_config: int | None
+        def __init__(self, **kwargs: object) -> None: ...
+
+    class DrcConfig:
+        profile: ac4.DrcProfile
+        modes: list[ac4.DrcModeConfig]
+        def __init__(self, **kwargs: object) -> None: ...
+
+    class DownmixConfig:
+        loro_centre_db: float
+        loro_surround_db: float
+        ltrt_centre_db: float | None
+        ltrt_surround_db: float | None
+        lfe_db: float | None
+        preferred: ac4.PreferredDownmix
+        loro_correction_db2: float | None
+        ltrt_correction_db2: float | None
+        height: ac4.HeightDownmix | None
+        height_db: float
+        back_db: float
+        def __init__(self, **kwargs: object) -> None: ...
+
+    class DialogueConfig:
+        method: ac4.DialogueMethod
+        source: ac4.DialogueSource
+        left: bool
+        right: bool
+        centre: bool
+        max_gain_db: int
+        hybrid: bool
+        waveform_share: float
+        def __init__(self, **kwargs: object) -> None: ...
+
+    class DialogueMix:
+        max_gain_db: int | None
+        pan_degrees: list[float]
+        def __init__(self, **kwargs: object) -> None: ...
+
+    class EmdfPayload:
+        id: int
+        data: bytes
+        sample_offset: int | None
+        duration: int | None
+        group_id: int | None
+        codec_data: int | None
+        discard_unknown: bool
+        frame_aligned: bool
+        create_duplicate: bool
+        remove_duplicate: bool
+        priority: int
+        processing_allowed: int
+        def __init__(self, **kwargs: object) -> None: ...
+
+    class SubstreamConfig:
+        channels: int
+        bitrate_kbps: int | None
+        codec_mode: ac4.CodecMode
+        content: ac4.ContentClassifier | None
+        language: str
+        dialogue: ac4.DialogueConfig | None
+        dialogue_mix: ac4.DialogueMix | None
+        enhances: int | None
+        emdf: list[ac4.EmdfPayload]
+        def __init__(self, **kwargs: object) -> None: ...
+
+    class AssociatedMix:
+        main_db: float | None
+        main_centre_db: float | None
+        main_front_db: float | None
+        pan_degrees: float | None
+        def __init__(self, **kwargs: object) -> None: ...
+
+    class PresentationConfig:
+        config: int | None
+        substreams: list[int]
+        presentation_id: int | None
+        md_compat: int | None
+        enabled: bool | None
+        pre_virtualized: bool
+        name: str
+        dialnorm_db: float | None
+        loudness: ac4.FurtherLoudness | None
+        drc: ac4.DrcConfig | None
+        downmix: ac4.DownmixConfig | None
+        gains_db: list[float]
+        associated: ac4.AssociatedMix | None
+        emdf: list[ac4.EmdfPayload]
+        def __init__(self, **kwargs: object) -> None: ...
+
     class Experimental:
         aspx_balance: bool
         aspx_varvar: bool
@@ -1137,6 +1304,12 @@ class ac4:
         back_pair: bool
         ajcc: bool
         objects: bool
+        nine_x_4: bool
+        drc_gains: bool
+        three_zero: bool
+        noise_fill: bool
+        frame_rate_fraction: int
+        twenty_two_two: bool
         def __init__(self, **kwargs: object) -> None: ...
 
     class EncoderConfig:
@@ -1150,6 +1323,12 @@ class ac4:
         dialnorm_db: float
         iframes: list[int]
         fragment_starts: list[int]
+        loudness: ac4.FurtherLoudness | None
+        drc: ac4.DrcConfig | None
+        downmix: ac4.DownmixConfig | None
+        dialogue: ac4.DialogueConfig | None
+        substreams: list[ac4.SubstreamConfig]
+        presentations: list[ac4.PresentationConfig]
         experimental: ac4.Experimental
         objects: ac4.ObjectsConfig | None
         def __init__(self, **kwargs: object) -> None: ...
@@ -1177,6 +1356,7 @@ class ac4:
             self,
             channels: _ChannelsIn,
             updates: Sequence[ac4.ObjectMetadataUpdate] = ...,
+            dialogue: _ChannelsIn | None = None,
         ) -> list[ac4.EncodedFrame]: ...
         def flush(self) -> list[ac4.EncodedFrame]: ...
         @property
@@ -1522,7 +1702,91 @@ class truehd:
         @property
         def lossless_check_failures(self) -> int: ...
 
+    class EncodeErrorKind(Enum):
+        kInvalidConfig = ...
+        kBadInput = ...
+        kUnsupported = ...
+        kRateExceeded = ...
+        kVerifyFailed = ...
+        kInternal = ...
+
+    class DownmixMode(Enum):
+        kNone = ...
+        kStandard = ...
+
+    class DownmixGains:
+        centre: float
+        surround: float
+        lfe: float
+        rear_to_surround: float
+        def __init__(self, **kwargs: object) -> None: ...
+
+    class EncoderConfig:
+        sample_rate: int
+        channels: int
+        bits: int
+        channel_assignment: int
+        restart_interval_units: int
+        peak_data_rate_bps: int
+        allow_rate_violations: bool
+        downmix: truehd.DownmixMode
+        downmix_gains: truehd.DownmixGains
+        stereo_mode: int
+        max_fir_order: int
+        matrix_search: bool
+        verify: bool
+        def __init__(self, **kwargs: object) -> None: ...
+
+    class EncodedAccessUnit:
+        @property
+        def data(self) -> bytes: ...
+        @property
+        def samples(self) -> int: ...
+        @property
+        def padding_samples(self) -> int: ...
+        @property
+        def has_major_sync(self) -> bool: ...
+
+    class EncoderStats:
+        @property
+        def access_units(self) -> int: ...
+        @property
+        def restart_intervals(self) -> int: ...
+        @property
+        def input_samples(self) -> int: ...
+        @property
+        def bytes(self) -> int: ...
+        @property
+        def rate_violations(self) -> int: ...
+        @property
+        def max_unit_bytes(self) -> int: ...
+        @property
+        def max_unit_rate_bps(self) -> int: ...
+        @property
+        def matrices_used(self) -> int: ...
+        @property
+        def downmix_reduced_intervals(self) -> int: ...
+        @property
+        def verified_units(self) -> int: ...
+
+    class Encoder:
+        @staticmethod
+        def create(config: truehd.EncoderConfig) -> truehd.Encoder: ...
+        @staticmethod
+        def refusal_reason(config: truehd.EncoderConfig) -> str: ...
+        def encode(self, pcm: npt.NDArray[np.integer[Any]]) -> list[truehd.EncodedAccessUnit]: ...
+        def flush(self) -> list[truehd.EncodedAccessUnit]: ...
+        @property
+        def stats(self) -> truehd.EncoderStats: ...
+        @property
+        def samples_per_access_unit(self) -> int: ...
+        @property
+        def substreams(self) -> int: ...
+
     TruehdError: type[TruehdError]
+    TruehdEncodeError: type[TruehdEncodeError]
+    @staticmethod
+    def default_channel_assignment(channels: int) -> int: ...
     @staticmethod
     def probe(data: bytes) -> truehd.StreamInfo: ...
     @staticmethod

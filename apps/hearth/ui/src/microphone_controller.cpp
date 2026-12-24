@@ -35,6 +35,7 @@
 #include "microphone_input.hpp"
 #include "microphone_session.hpp"
 #include "reference_melody.hpp"
+#include "performance_stream.hpp"
 #include "take_recorder.hpp"
 
 namespace iclforge::hearth::ui {
@@ -165,6 +166,10 @@ struct MicrophoneController::State {
     std::shared_ptr<std::atomic<bool>> cancel;
     std::jthread worker;
     int generation = 0;
+
+    // The take being saved as a karaoke stream, the same way.
+    std::shared_ptr<std::atomic<bool>> performance_cancel;
+    std::jthread performance_worker;
 };
 
 namespace {
@@ -228,6 +233,7 @@ MicrophoneController::~MicrophoneController() {
     if (state_data_->cancel) {
         state_data_->cancel->store(true);
     }
+    cancelPerformance();
     // Closing the device is part of going away: nothing outlives the window listening.
     state_data_->session.stop();
 }
@@ -579,6 +585,105 @@ bool MicrophoneController::deleteTake(const QString& path) {
     return false;
 }
 
+bool MicrophoneController::savePerformance(const QString& path) {
+    if (performance_status_ == QLatin1String("saving")) {
+        return false;
+    }
+    performance_progress_ = 0.0;
+    performance_path_.clear();
+    performance_error_.clear();
+    const auto refuse = [this](const QString& why) {
+        performance_status_ = QStringLiteral("error");
+        performance_error_ = why;
+        emit performanceChanged();
+        return false;
+    };
+
+    // What the take's description says of the song and of where in it the voice begins.
+    const QFileInfo audio(path);
+    QFile sidecar(QDir(audio.absolutePath())
+                      .filePath(audio.completeBaseName() + QStringLiteral(".take.json")));
+    if (!sidecar.open(QIODevice::ReadOnly)) {
+        return refuse(tr("The take's description cannot be read."));
+    }
+    const QJsonObject description = QJsonDocument::fromJson(sidecar.readAll()).object();
+    const QString item = description.value(QStringLiteral("item"))
+                             .toObject()
+                             .value(QStringLiteral("path"))
+                             .toString();
+    const QJsonValue start = description.value(QStringLiteral("item_start_ms"));
+    if (!start.isDouble()) {
+        return refuse(tr("The take does not say where in the song it begins."));
+    }
+    if (item.isEmpty() || !QFileInfo::exists(item)) {
+        return refuse(tr("The song this was sung to is not where it was."));
+    }
+
+    iclforge::hearth::PerformanceStreamRequest request;
+    request.item_path = item.toStdString();
+    request.take = std::filesystem::path(audio.absoluteFilePath().toStdU16String());
+    request.item_start_ms = static_cast<std::int64_t>(start.toDouble());
+    request.part = iclforge::hearth::sung_part(
+        description.value(QStringLiteral("reference")).toString().toStdString());
+    // Beside the take, under its name: a stream made from it before is kept.
+    const QString base = QDir(audio.absolutePath()).filePath(audio.completeBaseName());
+    QString chosen = base;
+    for (int n = 2; QFileInfo::exists(chosen + QStringLiteral(".ac3")) ||
+                    QFileInfo::exists(chosen + QStringLiteral(".lrc"));
+         ++n) {
+        chosen = base + QStringLiteral(" (%1)").arg(n);
+    }
+    request.out = std::filesystem::path((chosen + QStringLiteral(".ac3")).toStdU16String());
+
+    performance_status_ = QStringLiteral("saving");
+    emit performanceChanged();
+    auto cancel = std::make_shared<std::atomic<bool>>(false);
+    state_data_->performance_cancel = cancel;
+    QPointer<MicrophoneController> self(this);
+    state_data_->performance_worker = std::jthread([self, cancel, request] {
+        // To the window's thread, which alone may look at `self`.
+        const auto post = [self](std::function<void(MicrophoneController&)> change) {
+            if (QCoreApplication* app = QCoreApplication::instance()) {
+                QMetaObject::invokeMethod(
+                    app,
+                    [self, change = std::move(change)] {
+                        if (MicrophoneController* const controller = self.data()) {
+                            change(*controller);
+                            emit controller->performanceChanged();
+                        }
+                    },
+                    Qt::QueuedConnection);
+            }
+        };
+        int shown = 0;
+        const auto saved = iclforge::hearth::save_performance_stream(
+            request, make_file_item_loader(), cancel.get(), [&](double part) {
+                if (const int percent = static_cast<int>(part * 100.0); percent != shown) {
+                    shown = percent;
+                    post([part](MicrophoneController& c) { c.performance_progress_ = part; });
+                }
+            });
+        const bool ended = cancel->load();
+        post([saved, ended](MicrophoneController& c) {
+            if (saved) {
+                const std::u16string file = saved->stream.u16string();
+                c.performance_path_ = QDir::toNativeSeparators(QString::fromStdU16String(file));
+                c.performance_status_ = QStringLiteral("saved");
+            } else {
+                c.performance_error_ = QString::fromStdString(saved.error());
+                c.performance_status_ = ended ? QStringLiteral("none") : QStringLiteral("error");
+            }
+        });
+    });
+    return true;
+}
+
+void MicrophoneController::cancelPerformance() {
+    if (state_data_->performance_cancel) {
+        state_data_->performance_cancel->store(true);
+    }
+}
+
 void MicrophoneController::showTakes() {
     const QString folder = last_take_.contains(QStringLiteral("folder"))
                                ? last_take_.value(QStringLiteral("folder")).toString()
@@ -698,7 +803,7 @@ void MicrophoneController::load(const QString& itemPath, const QString& prefer) 
     state_data_->set_notes({});
     if (itemPath.isEmpty()) {
         reference_status_ = QStringLiteral("none");
-        reference_text_ = tr("Nothing is playing.");
+        reference_text_ = tr("Nothing plays now.");
         emit referenceChanged();
         publish(true);
         return;
@@ -790,7 +895,7 @@ void MicrophoneController::tick() {
         return;
     }
     if (health == Health::kStalled) {
-        fail(tr("The microphone stopped delivering audio. It may have been disconnected."));
+        fail(tr("The microphone stopped delivering audio. Make sure that it is connected."));
         return;
     }
     if (++ticks_ >= kPublishEvery) {

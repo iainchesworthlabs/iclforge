@@ -73,7 +73,8 @@ _iclforge_player@v1, and writes a report of what each said about it.
                        the options below apply to the last one given
     --label TEXT       what the report calls it (default: the name it gives)
     --token SP:0...    its pairing token, from its console
-    --code-log FILE    pair by the code it shows, read from the first
+    --code-log FILE    pair by the code it shows once a pairing window is
+                       opened on it, read from the first
                        "PAIRING CODE" line written to FILE after asking
     --layout LAYOUT    settings with this speaker layout before the play
     --trim-db LIST     and these trims, one per output in dB, separated by
@@ -715,7 +716,14 @@ class Ac4BurstSource {
         run.paired_by = "code";
         note(run.spec.label + ": asked to show a code; reading " + run.spec.code_log->string());
         std::optional<std::string> code;
+        bool held_noted = false;
         while (!code) {
+            if (const std::optional<ss::ClientView> waiting = host.client(run.client_id);
+                !held_noted && waiting && waiting->pairing_held_back) {
+                held_noted = true;
+                note(run.spec.label + ": waits for a pairing window to be opened on it" +
+                     (waiting->pairing_message ? ". It says: " + *waiting->pairing_message : std::string{}));
+            }
             code = code_in(*run.spec.code_log, from);
             if (!code) {
                 if (SteadyClock::now() >= deadline) {
@@ -1688,6 +1696,7 @@ int main(int argc, char** argv) {
     if (failure.empty() && !error.empty()) {
         failure = error;
     }
+    group->finish();
     const std::optional<std::int64_t> start_server_us = group->start_time();
     // The group sends ahead of play, and stream/end has a player drop what it has not played yet:
     // the end waits for the last burst to have

@@ -66,6 +66,7 @@ class OpusEncoderUnit final : public Encoder {
         if (interleaved.size() % channels_ != 0) {
             return std::nullopt;
         }
+        taken_ = taken_ || !interleaved.empty();
         for (const std::int32_t sample : interleaved) {
             held_.push_back(static_cast<opus_int16>(std::clamp(sample, -32768, 32767)));
         }
@@ -85,8 +86,12 @@ class OpusEncoderUnit final : public Encoder {
     }
 
     [[nodiscard]] std::optional<std::vector<Unit>> finish() override {
+        // The decoded audio lags the input by the look-ahead, so silence follows the input until
+        // the packets reach its last frame plus that many: a packet more, where the padding of
+        // the last one is shorter than the look-ahead.
+        const std::int64_t end = position_ + static_cast<std::int64_t>(held_.size() / channels_) + delay_;
         std::vector<Unit> units;
-        if (!held_.empty()) {
+        while (taken_ && position_ < end) {
             held_.resize(frame_ * channels_, 0);
             std::optional<Unit> packet = encode_frame(held_);
             if (!packet) {
@@ -95,6 +100,7 @@ class OpusEncoderUnit final : public Encoder {
             units.push_back(std::move(*packet));
             held_.clear();
         }
+        taken_ = false;
         return units;
     }
 
@@ -119,6 +125,8 @@ class OpusEncoderUnit final : public Encoder {
     std::vector<std::uint8_t> header_;
     std::vector<opus_int16> held_;
     std::int64_t position_ = 0;
+    // Whether audio has come in that finish() has not yet brought out.
+    bool taken_ = false;
 };
 
 class OpusDecoderUnit final : public Decoder {

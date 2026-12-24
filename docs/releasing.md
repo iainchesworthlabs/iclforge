@@ -67,6 +67,7 @@ If the build cannot find a tag, the version is `0.0.0-dev`. This is usual for CI
 4. Make sure that the commit is on `main`. `resolve-version` refuses other commits, but a dry run is permitted.
 5. Select the tag.
 6. Put the changelog together, before you tag (see below).
+7. For `v1.0.0` only: do the steps of [Publishing to npm](#publishing-to-npm) that come before the tag, and run the script in [API stability](library/api-stability.md#inline-namespace-for-abi-tagging).
 
 **The code-scanning alerts.** This command lists the open alerts:
 
@@ -120,8 +121,11 @@ A dry run builds and packages all the platforms. It makes no tag, no signature a
 2. Make sure that the [browser installer](hearth/sink-installer.md) shows the new version. The release publishes the documentation again, with the new sink firmware.
 3. Examine and merge the pull request of `manifest-bump.yml`.
 4. Test the formula and the cask on a Mac. Then merge the pull request on the Homebrew tap.
+5. For `v1.0.0` only: publish the first npm version manually ([Publishing to npm](#publishing-to-npm)). Then correct the pages that say that the package is not on npm (`docs/platforms/index.md`, `docs/platforms/wasm.md` and this page).
 
 **The release notes** come from `CHANGELOG.md` (`tools/release/render_release_notes.py`), with a link to the full comparison. To add text, use `gh release edit vX.Y.Z --notes-file notes.md`. Write the changelog as in [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), with a **bold** start for each item.
+
+**The documentation.** `docs.yml` publishes the site again after a release. It builds the documentation of the tag below `versions/<tag>/`, with its API reference ([Versions](versions.md)). The site keeps the eight newest releases.
 
 **The package manifests.** [`manifest-bump.yml`](https://github.com/iainchesworthlabs/iclforge/blob/main/.github/workflows/manifest-bump.yml) downloads the source archive, the `.dmg` and the Windows zip of the release, and calculates their digests. It compares the last two with `SHA512SUMS`. Then it opens one pull request with the changes to the [vcpkg port](#vcpkg-port), the [Homebrew formula and cask](#homebrew-formula-and-cask), the [winget manifest](#winget-manifest) and the [Conan recipe](#conan-recipe).
 
@@ -180,7 +184,32 @@ The port sets these options to OFF:
 
 If the library links an external library, do only steps 1 and 4 ([ADM](library/adm.md#why-opt-in)).
 
-**For each release, after the port is in the registry:**
+**Which registry.** `microsoft/vcpkg` accepts a component that has a release of six months or more, or six months of public development ([maturity](https://learn.microsoft.com/vcpkg/contributing/maintainer-guide)). It sees frequent changes of the name as a sign against a component. The first release was on 2026-08-10, and the name changed in `0.11.0-beta.1`. Thus do not submit the port before 2027-02-10.
+
+Until then, a git registry of the project can supply the port. It is a repository with `ports/` and `versions/` at its top, and it does not exist yet. To put a release into it:
+
+1. Clone the registry.
+2. Run `python3 tools/release/update_vcpkg_registry.py --registry <clone>`.
+3. Examine the change, commit it and push it.
+
+A project then names the registry in its `vcpkg-configuration.json`:
+
+```json
+{
+  "registries": [
+    {
+      "kind": "git",
+      "repository": "<address of the registry>",
+      "baseline": "<commit of the registry>",
+      "packages": ["iclforge"]
+    }
+  ]
+}
+```
+
+**The port of `0.11.0-beta.1` does not build** with the current vcpkg registry. That registry has fast_float 9, and that release accepts only version 8. The next release accepts the two versions.
+
+**For each release, after the port is in the `microsoft/vcpkg` registry:**
 
 1. Merge the pull request of [`manifest-bump.yml`](#post-release). It changes `version-semver`, `REF` and `SHA512`.
 2. Test the port on your computer (see below).
@@ -228,21 +257,39 @@ The setup is complete. A maintainer did these steps one time:
 
 ## Publishing to npm
 
-The package for browsers is `iclforge-wasm-decoder` (`bindings/js/`, see [WebAssembly](platforms/wasm.md)). `bindings/js/package.json` has the version `0.0.0-dev`, and the `publish` job of `npm.yml` sets the real version from the tag.
+The package for browsers is `iclforge-wasm-decoder` (`bindings/js/`, see [WebAssembly](platforms/wasm.md)). It contains the compiled modules, which `npm run embed-wasm` copies into it. `npm publish` first runs `check-package`, which refuses a package without them. `bindings/js/package.json` has the version `0.0.0-dev`, and the `publish` job of `npm.yml` sets the real version from the tag.
 
-**We do not publish to npm at this time.** The setup below is not complete, and the `publish` job accepts only a manual start. A tag builds and tests the package, and then stops. The job uses [trusted publishing](https://docs.npmjs.com/trusted-publishers), without a token.
+**The first version on npm will be `1.0.0`.** The package goes out with the `v1.0.0` release, and not before. The `publish` job accepts only a manual start. A tag builds and tests the package, and then stops. The job uses [trusted publishing](https://docs.npmjs.com/trusted-publishers), without a token.
 
 **Never make a permanent npm token, and never give one to an agent or to a GitHub secret.**
 
-A maintainer must do these steps one time:
+A maintainer does these steps, and an agent does not. npm sets the sequence: a trusted publisher needs a package that exists, and a new one expires if it does not publish in two days.
 
-1. Publish the first version manually (`cd bindings/js && npm publish`), because npm needs an existing package. Use a temporary token with small permissions, and delete it immediately after.
-2. On npmjs.com, add a trusted publisher in the settings of the package. Use GitHub Actions, the organisation `iainchesworthlabs`, the repository `iclforge`, the workflow **`npm.yml`** and the environment `npm`.
-3. On GitHub, make an environment with the name `npm`. It needs no secrets.
-4. Start the job manually on a tag, and make sure that it publishes.
-5. Remove the condition `github.event_name == 'workflow_dispatch'` from the `publish` job in `npm.yml`. After this, each tag `v*` publishes the package.
+**Before the `v1.0.0` tag:**
 
-The job installs `npm@latest`, because trusted publishing needs npm 11.5.1 and Node 22.14.0 or later. npm adds the provenance automatically.
+1. Get an npmjs.com account with two-factor authentication, and install Node 24.
+2. On GitHub, make an environment with the name `npm`. It needs no secrets. Add a reviewer if a person must approve each publication.
+
+Do not test with `npm stage publish`. For a new name, it immediately makes a public version, `0.0.0-stage`.
+
+**When the `v1.0.0` release is complete,** and the `npm.yml` run of the tag passed, publish the first version manually. Check out the tag `v1.0.0`, and build the package with its modules ([Install](https://github.com/iainchesworthlabs/iclforge/blob/main/bindings/js/README.md#install)). Then run these commands in `bindings/js`:
+
+```bash
+npm version 1.0.0 --no-git-tag-version --allow-same-version
+npm test
+npm publish --dry-run     # read the file list
+npm login
+npm publish
+npm logout
+```
+
+**Before the next release after `1.0.0`,** on the day of that release:
+
+1. On npmjs.com, add a trusted publisher in the settings of the package. Use GitHub Actions, the organisation `iainchesworthlabs`, the repository `iclforge`, the workflow **`npm.yml`** and the environment `npm`. Permit direct `npm publish`, because a new publisher permits only `npm stage publish`.
+2. After the tag, start the job manually on it, and make sure that it publishes.
+3. Remove the condition `github.event_name == 'workflow_dispatch'` from the `publish` job in `npm.yml`. After this, each tag `v*` publishes the package.
+
+The job builds the modules, and copies them into the package. It stops if npm is older than 11.5.1, which trusted publishing needs. npm adds the provenance automatically. Version `1.0.0` has none, because a person publishes it.
 
 ## Homebrew formula and cask
 
@@ -289,17 +336,15 @@ The manifests are in [`packaging/winget/manifests/`](https://github.com/iainches
 
 **The package is not in the winget registry.** The only submission was `0.8.0-beta.1` (`microsoft/winget-pkgs` #419594, on 2026-08-18). It passed the automatic validation. On 2026-09-21, a reviewer said that the manifest does not declare some dependencies. Nobody replied, and a bot closed the pull request on 2026-09-29.
 
-Before you submit again, find which dependencies the reviewer meant. No manifest has a `Dependencies:` block now.
+The reviewer probably meant the Visual C++ runtime. The packages up to `0.11.0-beta.1` contain `vc_redist.x64.exe`, but nothing starts it. Thus their programs do not start on a computer without the runtime. The packages now contain the DLLs of the runtime (`cmake/WindowsRuntime.cmake`), and `tools/ci/check_windows_runtime.py` examines each package. The manifest from `0.11.0-beta.1` also names `Microsoft.VCRedist.2015+.x64` as a dependency.
 
-**The type of installer.** The manifests use the Windows zip (`InstallerType: zip` with `NestedInstallerType: portable`), because `bump_manifests.py` writes this form. The releases have an NSIS installer from `v0.10.0-beta.1`, so use it for a submission. Do not change the manifest of an older release, because that release has no installer.
+**The type of installer.** `bump_manifests.py` uses the NSIS installer (`InstallerType: nullsoft`) if the release has one. If not, it uses the Windows zip (`InstallerType: zip` with `NestedInstallerType: portable`). Do not change the manifest of a release before `0.11.0-beta.1`.
 
 **For each release:**
 
 1. Merge the pull request of [`manifest-bump.yml`](#post-release). It makes the directory `packaging/winget/manifests/i/iainchesworthlabs/iclforge/<new-version>/` with three files.
-2. Change `InstallerType` to `nullsoft`, and remove `NestedInstallerType` and `NestedInstallerFiles`.
-3. Set `InstallerUrl` to the `win64.exe` of the release, and `InstallerSha256` to its SHA-256. `SHA512SUMS` does not have this value, so calculate it with `sha256sum`.
-4. Test the manifest (see below).
-5. Copy the directory into the `microsoft/winget-pkgs` fork, and open the pull request.
+2. Test the manifest (see below).
+3. Copy the directory into the `microsoft/winget-pkgs` fork, and open the pull request.
 
 The programs in the installer have no Authenticode signature, because the project has no certificate. Thus Windows SmartScreen can show a warning.
 
@@ -353,6 +398,8 @@ A release has one package for each operating system and architecture. If two com
 | macOS | arm64 and x86_64 (universal) | macos-llvm and macos-llvm-x64, joined by `package-macos-universal` | `.dmg` | `.zip`, which can be missing |
 | Android (Shield) | arm64 | build-android | `.apk` | None |
 | Crucible, Windows | x64 | windows-msvc | `iclforge-crucible-*-win64.zip` | None |
+| Crucible, macOS | arm64 and x86_64 (universal) | `package-macos-universal` | `iclforge-crucible-*-Darwin.zip` | None |
+| Hearth, macOS | arm64 and x86_64 (universal) | `package-macos-universal` | `iclforge-hearth-*-Darwin.zip` | None |
 | Crucible, Linux | x86_64 | linux-llvm | `iclforge-crucible-*-Linux-x86_64.tar.gz`, `iclforge-crucible_*_amd64.deb` | None |
 | Crucible, Linux | aarch64 | linux-llvm-arm64 | `iclforge-crucible-*-Linux-aarch64.tar.gz`, `iclforge-crucible_*_arm64.deb` | None |
 
@@ -362,7 +409,11 @@ A release also has the packages of Hearth ([Hearth](hearth/index.md)), a `forge-
 
 **Windows arm64.** The packages have no `forge-gui`, because the preset `windows-msvc-arm64` does not build it. The leg is experimental, so its failure does not fail the job. The step "Verify every documented package was built" of `release.yml` finds the missing packages and stops the release.
 
-**macOS.** `package-macos-universal` installs the two builds, joins their files with `lipo -create`, and makes the `.dmg` with `hdiutil`. It also tries to make the library archive, but the release continues if that fails.
+**macOS.** `package-macos-universal` gets the installed files of the two builds, and `tools/ci/merge_macos_trees.py` joins them with `lipo -create`. The job signs each application again, without a certificate. It makes the `.dmg` with `forge` and `forge-gui`, and a zip for each of Hearth and Crucible.
+
+Then the job opens the packages and starts `forge`, `forge-gui` and Hearth. If one of these steps fails, the release stops. The job also tries to make the library archive, but the release continues if that fails.
+
+The two builds send their files as a tar file. GitHub artifacts do not keep the execute permission or the symbolic links, and an application without them does not start. The `.dmg` of `v0.11.0-beta.1` has this fault.
 
 **Linux packages.** Each Linux library has three packages, like other C libraries:
 

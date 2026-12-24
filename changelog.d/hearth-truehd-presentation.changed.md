@@ -1,0 +1,1 @@
+**Hearth decodes the TrueHD presentation that is the best for the output.** A stereo output gets the stereo presentation of the stream, and not a mix of eight channels. The Decoder page selects a different one. If the stereo presentation of a stream is only the first two channels, select Best.

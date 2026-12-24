@@ -157,7 +157,7 @@ The **AC-4** tab replaces the Coding tools and Metadata tabs in Advanced and Exp
 | DRC profile | `drc=<profile>` | off |
 | Stereo downmix: centre, surround, preferred (for 5.0 or 5.1) | `cmixlev=`, `surmixlev=`, `dmixmod=` | the defaults of the stream |
 | Height downmix to, Height gain (a layout with top channels) | `height-downmix=`, `height-gain=` | the defaults of the stream |
-| <!-- ste-off -->Allow experimental layouts<!-- ste-on -->. Channels 7 and 8 are | `experimental=layouts`, `seven-x=` | off, back |
+| Use experimental layouts. Channels 7 and 8 are | `experimental=layouts`, `seven-x=` | off, back |
 | Dialogue in L, R, C. Raise the Mid of L and R. Largest dialogue boost | `dialogue-channels=`, `dialogue-method=mid`, `dialogue-max-gain=` | off, 9 dB |
 
 The `aspx-acpl-1` mode is in the list, but the encoder refuses it. `ac4-encode` accepts it only with `experimental=acpl`, which the window does not set.
@@ -165,7 +165,7 @@ The `aspx-acpl-1` mode is in the list, but the encoder refuses it. `ac4-encode` 
 The command bar shows one command: `forge ac4-encode <source> out.ac4 <kbps> <options>`, or `out.mp4` for MP4. It writes the same bytes as the window, because the two use the same code
 (`apps/shared/media/src/ac4_encode_core.hpp`). The Qt Quick tests examine this for a raw stream, an MP4 file and a 5.1 downmix.
 
-The 3.0, 7.0, 7.1, 7.0.4, 7.1.4, 9.0.4, 9.1.4 and 22.2 layouts need the checkbox <!-- ste-off -->**Allow experimental layouts**<!-- ste-on -->, because no other decoder read these streams.
+The 3.0, 7.0, 7.1, 7.0.4, 7.1.4, 9.0.4, 9.1.4 and 22.2 layouts need **Use experimental layouts**, because no other decoder read these streams.
 
 ### Substreams and presentations
 

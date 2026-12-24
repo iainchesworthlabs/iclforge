@@ -167,7 +167,7 @@ std::expected<void, DeviceWatchError> RenderDeviceWatch::start(Options options, 
             impl_->snapshot.watched = true;
         }
         // A refusal is not an error: the timer alone keeps the list current,
-        // which is all ALSA ever had. Snapshot::watched is what says so.
+        // and Snapshot::watched is what says so.
     }
 
     {

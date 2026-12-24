@@ -92,13 +92,16 @@ struct Pairing {
     Pairing(hs::PskCategory matched, std::vector<m::PairMethodDescriptor> offered,
             std::string static_code = "12345678", Digest32 client_hash = hash_of(1), Digest32 server_hash = hash_of(1),
             std::uint64_t connection = 1) {
+        // The operator has opened a window, but for a case that closes it.
+        state.open_window(0);
         client = std::make_unique<flow::ClientPairing>(
             flow::ClientPairingConfig{.suite = suite,
                                       .handshake_hash = client_hash,
                                       .matched = matched,
                                       .offered = std::move(offered),
                                       .static_code = std::move(static_code),
-                                      .connection = connection},
+                                      .connection = connection,
+                                      .gesture = "Press the button on the back."},
             state, events);
         server = std::make_unique<flow::ServerPairing>(flow::ServerPairingConfig{
             .suite = suite, .handshake_hash = server_hash, .matched = matched});
@@ -262,14 +265,15 @@ TEST_CASE("pairing flow: the dynamic code in digits, with a mistyped code and a 
     REQUIRE(pairing.events.codes.size() == 2);
     CHECK(digits_of(pairing.events.codes[1]) == code);
     // Two rounds have begun, the failed one and the one now emitting the code.
-    CHECK(pairing.state.rounds_since_verified == 2);
+    CHECK(pairing.state.window_rounds == 2);
 
     pairing.from_server(pairing.server->enter_code(code));
     CHECK(pairing.server_after == flow::After::kPaired);
     CHECK(pairing.client_after == flow::After::kPaired);
     REQUIRE(pairing.events.paired.has_value());
     CHECK(*pairing.events.paired == pairing.server->long_term_psk());
-    CHECK(pairing.state.rounds_since_verified == 0);
+    // A completed pairing closes the window.
+    CHECK_FALSE(pairing.state.window_open(pairing.now));
 }
 
 TEST_CASE("pairing flow: the dynamic code as a QR token", "[sendspin][pairing_flow]") {
@@ -296,12 +300,75 @@ TEST_CASE("pairing flow: two different handshakes cannot pair, whatever code is 
         CHECK_FALSE(pairing.events.paired.has_value());
     }
     // Three failed rounds, and a fourth emitting the code.
-    CHECK(pairing.state.rounds_since_verified == 4);
+    CHECK(pairing.state.window_rounds == 4);
+}
+
+TEST_CASE("pairing flow: a dynamic code waits for a window", "[sendspin][pairing_flow]") {
+    Pairing pairing(hs::PskCategory::kSentinel, {kPskDescriptor, kDynamicDescriptor});
+    pairing.state.close_window();
+    pairing.start({.method = m::PairMethod::kDynamicCode, .format = m::CodeFormat::kDigits});
+    CHECK(pairing.events.held_back == 1);
+    CHECK(pairing.client->held_back());
+    CHECK(pairing.events.codes.empty());
+    // The server hears what opens it.
+    CHECK(pairing.server->held_back());
+    CHECK(pairing.server->pending() == std::optional<std::string>("Press the button on the back."));
+
+    pairing.state.open_window(pairing.now);
+    pairing.to_server(pairing.client->resume(pairing.now).messages);
+    REQUIRE(pairing.events.codes.size() == 1);
+    CHECK_FALSE(pairing.server->held_back());
+    pairing.from_server(pairing.server->enter_code(pairing.events.codes[0]));
+    CHECK(pairing.client_after == flow::After::kPaired);
+
+    // A window that has run out admits nothing more, whatever it had counted.
+    Pairing late(hs::PskCategory::kSentinel, {kPskDescriptor, kDynamicDescriptor});
+    late.now = flow::ClientPairingState::kWindowLifetime;
+    late.start({.method = m::PairMethod::kDynamicCode, .format = m::CodeFormat::kDigits});
+    CHECK(late.client->held_back());
+}
+
+TEST_CASE("pairing flow: outputs are held while a window is open or its attempt runs",
+          "[sendspin][pairing_flow]") {
+    constexpr std::int64_t lifetime = flow::ClientPairingState::kWindowLifetime;
+    flow::OutputHold hold;
+    CHECK_FALSE(hold.held(0));
+    {
+        Pairing pairing(hs::PskCategory::kSentinel, {kPskDescriptor, kDynamicDescriptor});
+        pairing.state.close_window();
+        pairing.state.hold = &hold;
+        pairing.state.open_window(1'000);
+        CHECK(hold.held(1'000));
+        CHECK(hold.held(lifetime + 999));
+        CHECK_FALSE(hold.held(lifetime + 1'000));
+
+        // An attempt the window admitted holds them past its end, until it ends itself.
+        pairing.now = lifetime;
+        pairing.start({.method = m::PairMethod::kDynamicCode, .format = m::CodeFormat::kDigits});
+        REQUIRE(pairing.server->wants_code());
+        CHECK(hold.held(2 * lifetime));
+        pairing.to_server(pairing.client->tick(pairing.now + flow::ClientPairing::kAttemptTimeout).messages);
+        CHECK(pairing.client->finished());
+        CHECK_FALSE(hold.held(2 * lifetime));
+
+        // The operator cancelling an attempt closes the window as well.
+        pairing.state.open_window(pairing.now);
+        pairing.start({.method = m::PairMethod::kDynamicCode, .format = m::CodeFormat::kDigits}, 2);
+        CHECK(pairing.client->cancel().after == flow::After::kEnded);
+        CHECK_FALSE(hold.held(pairing.now));
+
+        // And one that goes with its connection holds them no longer.
+        pairing.state.open_window(pairing.now);
+        pairing.start({.method = m::PairMethod::kDynamicCode, .format = m::CodeFormat::kDigits}, 3);
+        pairing.client.reset();
+        CHECK_FALSE(hold.held(pairing.now + lifetime));
+    }
 }
 
 TEST_CASE("pairing flow: the static code behind its window", "[sendspin][pairing_flow]") {
     Pairing pairing(hs::PskCategory::kSentinel, {kPskDescriptor, kStaticDescriptor}, "20260915");
     pairing.now = 1'000'000;
+    pairing.state.close_window();
     pairing.start({.method = m::PairMethod::kStaticCode, .format = std::nullopt});
     // No window yet: the client holds the attempt back and says so.
     CHECK(pairing.events.held_back == 1);
@@ -313,17 +380,17 @@ TEST_CASE("pairing flow: the static code behind its window", "[sendspin][pairing
     flow::Step opened = pairing.client->resume(pairing.now);
     pairing.to_server(std::move(opened.messages));
     REQUIRE(pairing.server->wants_code());
-    CHECK(pairing.state.window_open(pairing.now, 1));
+    CHECK(pairing.state.admits(pairing.now, 1));
 
     pairing.from_server(pairing.server->enter_code(std::string("20260915")));
     CHECK(pairing.server_after == flow::After::kPaired);
     CHECK(pairing.client_after == flow::After::kPaired);
     CHECK(*pairing.events.paired == pairing.server->long_term_psk());
     // A completed pairing closes the window.
-    CHECK_FALSE(pairing.state.window_open(pairing.now, 1));
+    CHECK_FALSE(pairing.state.window_open(pairing.now));
 }
 
-TEST_CASE("pairing flow: five wrong static codes close the window", "[sendspin][pairing_flow]") {
+TEST_CASE("pairing flow: five static attempts exhaust the window", "[sendspin][pairing_flow]") {
     flow::ClientPairingState shared;
     shared.open_window(0);
     for (int attempt = 0; attempt < 5; ++attempt) {
@@ -337,8 +404,9 @@ TEST_CASE("pairing flow: five wrong static codes close the window", "[sendspin][
         CHECK(pairing.client->aborted() == iclforge::sendspin::pairing_messages::AbortReason::kCodeMismatch);
         shared = pairing.state;
     }
-    CHECK(shared.window_failures == 5);
-    CHECK_FALSE(shared.window_open(1'000, 1));
+    CHECK(shared.window_attempts == 5);
+    CHECK(shared.window_open(1'000));
+    CHECK_FALSE(shared.admits(1'000, 1));
 }
 
 TEST_CASE("pairing flow: a window admits attempts only on the connection of its first", "[sendspin][pairing_flow]") {
@@ -354,8 +422,8 @@ TEST_CASE("pairing flow: a window admits attempts only on the connection of its 
     REQUIRE(first.server->wants_code());
     // The attempt times out, which leaves the window open, bound to connection 7.
     CHECK(first.client->tick(flow::ClientPairing::kAttemptTimeout).after == flow::After::kEnded);
-    CHECK(first.state.window_open(1'000, 7));
-    CHECK_FALSE(first.state.window_open(1'000, 8));
+    CHECK(first.state.admits(1'000, 7));
+    CHECK_FALSE(first.state.admits(1'000, 8));
 
     Pairing second(hs::PskCategory::kSentinel, {kPskDescriptor, kStaticDescriptor}, "20260915",
                    hash_of(2), hash_of(2), 8);
@@ -364,24 +432,24 @@ TEST_CASE("pairing flow: a window admits attempts only on the connection of its 
     CHECK(second.client->held_back());
     CHECK_FALSE(second.server->wants_code());
 
-    // Connection 7 drops: its window closes, and connection 8 needs a new gesture.
+    // Connection 7 drops, which frees the window for connection 8; what it had counted stays.
+    second.state.window_attempts = 4;
     second.state.dropped(7);
-    CHECK(second.client->resume(1'000).messages.empty());
-    second.state.open_window(2'000);
-    second.to_server(second.client->resume(2'000).messages);
+    second.to_server(second.client->resume(1'000).messages);
+    CHECK(second.state.window_attempts == 4);
     CHECK(second.server->wants_code());
     CHECK(second.state.window_connection == std::optional<std::uint64_t>(8));
 }
 
-TEST_CASE("pairing flow: the round limit holds attempts back until the operator acts", "[sendspin][pairing_flow]") {
+TEST_CASE("pairing flow: the round limit exhausts the window, and a new one admits attempts", "[sendspin][pairing_flow]") {
     Pairing pairing(hs::PskCategory::kSentinel, {kPskDescriptor, kDynamicDescriptor});
-    pairing.state.rounds_since_verified = flow::ClientPairingState::kRoundLimit - 1;
+    pairing.state.window_rounds = flow::ClientPairingState::kRoundLimit - 1;
     pairing.start({.method = m::PairMethod::kDynamicCode, .format = m::CodeFormat::kDigits});
     std::string wrong = digits_of(pairing.events.codes[0]);
     wrong[0] = wrong[0] == '1' ? '2' : '1';
     pairing.from_server(pairing.server->enter_code(wrong));
     CHECK(pairing.client_after == flow::After::kEnded);
-    CHECK(pairing.state.holding_back());
+    CHECK(pairing.state.exhausted());
 
     // The next attempt waits for the operator.
     Pairing next(hs::PskCategory::kSentinel, {kPskDescriptor, kDynamicDescriptor});
@@ -389,7 +457,7 @@ TEST_CASE("pairing flow: the round limit holds attempts back until the operator 
     next.start({.method = m::PairMethod::kDynamicCode, .format = m::CodeFormat::kDigits}, 2);
     CHECK(next.events.held_back == 1);
     CHECK(next.events.codes.empty());
-    next.state.reset_rounds();
+    next.state.open_window(0);
     flow::Step resumed = next.client->resume(0);
     next.to_server(std::move(resumed.messages));
     REQUIRE(next.events.codes.size() == 1);
@@ -419,7 +487,7 @@ TEST_CASE("pairing flow: the attempt timeout, cancels, and a leftover pairing_in
     on_device.to_server(on_device.client->cancel().messages);
     CHECK(on_device.server->aborted() == iclforge::sendspin::pairing_messages::AbortReason::kUserCancelled);
     CHECK(on_device.server_after == flow::After::kEnded);
-    CHECK(on_device.state.rounds_since_verified == 1);
+    CHECK(on_device.state.window_rounds == 1);
 
     // A client/pair-init from an earlier activation is ignored; one from a later is an error.
     flow::ServerPairing server({.suite = iclforge::sendspin::noise::Suite::kChaChaPolySha256,

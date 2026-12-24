@@ -78,10 +78,8 @@ void sendspin_set_block_tap(iclforge::BlockTap* tap);
 // player that is starting takes the change up before it has started.
 void sendspin_board_changed();
 
-// The board was renamed. The hello a server was given says the old name, and giving it the new one
-// means telling its connection to go (client/goodbye restart) and be dialled again, which stops what it
-// is playing. So an idle board does that at once, as sendspin_board_changed() does, and one that is
-// playing a stream waits until the stream has ended, so that a rename never cuts the music.
+// The board was renamed: the servers hear it at once (SendspinHost::set_player_name()), and what plays
+// goes on.
 void sendspin_name_changed();
 
 // The board is going away, into flash mode or through a restart:
@@ -191,7 +189,7 @@ struct SendspinLevels {
 };
 [[nodiscard]] SendspinLevels sendspin_now_levels();
 
-// POST /pairing's actions: "reset", "cancel" or "forget". False for anything
+// POST /pairing's actions: "open", "cancel" or "forget". False for anything
 // else, or without a player.
 [[nodiscard]] bool sendspin_pairing(std::string_view action);
 
@@ -204,7 +202,7 @@ struct SendspinLevels {
 [[nodiscard]] std::optional<bool> sendspin_forget_server(std::string_view server_id);
 
 // A line typed on the console. True when it was one of the player's
-// commands: "pair list", "pair reset", "pair cancel", "pair forget" (every
+// commands: "pair list", "pair open", "pair cancel", "pair forget" (every
 // server), "pair forget " and a server_id or the first eight or more of its
 // characters (that server alone), "pair token", "sendspin".
 bool sendspin_console(std::string_view line);

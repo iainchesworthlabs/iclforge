@@ -57,6 +57,16 @@ class Namespaces(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertIn("2 public headers in 1 libraries: 0 failures", out)
 
+    def test_an_inline_namespace_is_not_part_of_the_name(self) -> None:
+        """tools/release/freeze_abi.py writes these for v1.0.0."""
+        write(self.root, header("ac3"), "namespace iclforge::inline v1::ac3 {\nstruct A {};\n}\n")
+        code, out = self.run_check({"ac3": ["ac3"]})
+        self.assertEqual(code, 0, out)
+        write(self.root, header("ac3"), "namespace iclforge::inline v1::mp4 {\nstruct A {};\n}\n")
+        code, out = self.run_check({"ac3": ["ac3"]})
+        self.assertEqual(code, 1, out)
+        self.assertIn("opens iclforge::mp4", out)
+
     def test_a_header_in_another_librarys_namespace_fails_and_names_it(self) -> None:
         write(self.root, header("ac3"), "namespace iclforge::mp4 {\nstruct A {};\n}\n")
         code, out = self.run_check({"ac3": ["ac3"]})

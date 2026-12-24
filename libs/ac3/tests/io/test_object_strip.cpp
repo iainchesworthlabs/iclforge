@@ -1,16 +1,23 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <numbers>
+#include <optional>
 #include <span>
 #include <vector>
 
 #include "iclforge/ac3/core/tables.hpp"
 #include "iclforge/ac3/core/crc16.hpp"
+#include "iclforge/ac3/core/eac3_tables.hpp"
 #include "iclforge/ac3/decoder/decoder.hpp"
+#include "iclforge/ac3/decoder/syntax_trace.hpp"
+#include "iclforge/ac3/encoder/encoder.hpp"
+#include "iclforge/base/bitwriter.hpp"
+#include "iclforge/objects/emdf.hpp"
 #include "iclforge/ac3/encoder/eac3_frame.hpp"
 #include "iclforge/ac3/encoder/silent_frame.hpp"
 #include "iclforge/ac3/emdf/frame_layout.hpp"
@@ -249,6 +256,287 @@ TEST_CASE("strip_objects passes through what has no object layer", "[io][strip]"
     }
 }
 
+namespace {
+
+// One E-AC-3 substream of any shape, with TS 103 420's object marker and an EMDF
+// container in every syncframe. AtmosEncoder only makes the 5.1 one, so this
+// puts the two parts on the general encoder. The container's payload is not
+// OAMD: what is under test is where the fields are, not what they say.
+Bytes marked_substream(iclforge::ac3::eac3::FrameConfig config, int frames, bool objects = true) {
+    if (objects) {
+        config.oba_complexity_index = 1;
+    }
+    iclforge::ac3::eac3::FrameEncoder encoder{config};
+    const auto channels = static_cast<std::size_t>(encoder.channel_count());
+    const auto samples = static_cast<std::size_t>(encoder.samples_per_frame());
+    std::vector<std::vector<float>> pcm(channels, std::vector<float>(samples));
+    std::uint32_t noise = 7;
+    Bytes stream;
+    for (int f = 0; f < frames; ++f) {
+        for (std::size_t ch = 0; ch < channels; ++ch) {
+            for (std::size_t i = 0; i < samples; ++i) {
+                noise = noise * 1664525U + 1013904223U;
+                const double t = static_cast<double>(static_cast<std::size_t>(f) * samples + i);
+                pcm[ch][i] = static_cast<float>(
+                    0.25 * std::sin(2.0 * std::numbers::pi *
+                                    (300.0 + 210.0 * static_cast<double>(ch)) * t / 48000.0) +
+                    0.02 * (static_cast<double>(noise >> 16) / 32768.0 - 1.0));
+            }
+        }
+        const std::vector<std::span<const float>> views(pcm.begin(), pcm.end());
+        const Bytes payload(static_cast<std::size_t>(20 + f), std::byte{0x5A});
+        const std::array<iclforge::objects::emdf::Payload, 1> payloads{
+            iclforge::objects::emdf::Payload{.id = 3, .bytes = payload}};
+        const Bytes container =
+            objects ? iclforge::objects::emdf::build_container(payloads) : Bytes{};
+        const auto frame = encoder.encode_frame(views, container);
+        REQUIRE(frame.has_value());
+        stream.insert(stream.end(), frame->begin(), frame->end());
+    }
+    return stream;
+}
+
+// Each substream's own samples, without the access-unit layer: a dependent on
+// its own is not a programme.
+std::vector<float> decode_substreams(std::span<const std::byte> stream) {
+    const auto frames = iclforge::ac3::split_frames(stream);
+    REQUIRE(frames.has_value());
+    iclforge::ac3::Eac3Decoder decoder;
+    std::vector<float> out;
+    for (const auto& frame : *frames) {
+        const auto decoded = decoder.decode_substream(frame);
+        REQUIRE(decoded.has_value());
+        if (decoded->has_value()) {
+            for (const auto& channel : (*decoded)->channels) {
+                out.insert(out.end(), channel.begin(), channel.end());
+            }
+        }
+    }
+    REQUIRE_FALSE(out.empty());
+    return out;
+}
+
+void check_no_object_layer(std::span<const std::byte> stream) {
+    const auto frames = iclforge::ac3::split_frames(stream);
+    REQUIRE(frames.has_value());
+    for (const auto& frame : *frames) {
+        if (iclforge::ac3::stream_bsid(frame) != iclforge::ac3::eac3::kBsid) {
+            continue;
+        }
+        const auto layout = iclforge::ac3::emdf::walk_frame(frame);
+        REQUIRE(layout.object_signals);
+        CHECK_FALSE(layout.skipflde);
+        CHECK_FALSE(layout.addbsi_object_extension);
+    }
+}
+
+iclforge::ac3::FrameSyntax syntax_of(std::span<const std::byte> frame) {
+    iclforge::ac3::FrameSyntax syntax;
+    iclforge::ac3::DecoderConfig config;
+    config.syntax = &syntax;
+    config.skip_reconstruction = true;
+    iclforge::ac3::Eac3Decoder decoder{config};
+    REQUIRE(decoder.decode_substream(frame).has_value());
+    return syntax;
+}
+
+bool bit_of(std::span<const std::byte> bytes, std::size_t pos) {
+    return ((std::to_integer<unsigned>(bytes[pos >> 3]) >> (7 - (pos & 7))) & 1U) != 0;
+}
+
+// `frame` with blkstrtinfoe set and the element behind it filled with ones,
+// which no encoder here writes. The frame grows by whole words to hold it.
+Bytes with_block_start_info(std::span<const std::byte> frame) {
+    const auto syntax = syntax_of(frame);
+    REQUIRE(syntax.block_start_info_bit > 0);
+    REQUIRE(syntax.block_start_info_bits == 0);
+    const std::size_t old_bits = frame.size() * 8;
+    std::size_t words = frame.size() / 2;
+    std::size_t width = 0;
+    std::size_t spare = 0;
+    for (;; ++words) {
+        width = static_cast<std::size_t>(iclforge::ac3::eac3::block_start_info_bits(
+            syntax.block_count, static_cast<std::uint32_t>(words)));
+        if (words * 16 >= old_bits + width) {
+            spare = words * 16 - old_bits - width;
+            break;
+        }
+    }
+    iclforge::BitWriter w;
+    const auto copy = [&](std::size_t from, std::size_t to) {
+        for (std::size_t bit = from; bit < to; ++bit) {
+            w.put(bit_of(frame, bit) ? 1 : 0, 1);
+        }
+    };
+    copy(0, 21);
+    w.put(static_cast<std::uint32_t>(words - 1), 11);  // frmsiz
+    copy(32, syntax.block_start_info_bit);
+    w.put(1, 1);  // blkstrtinfoe
+    for (std::size_t i = 0; i < width; ++i) {
+        w.put(1, 1);
+    }
+    copy(syntax.block_start_info_bit + std::size_t{1}, old_bits - 18);
+    for (std::size_t i = 0; i < spare; ++i) {
+        w.put(0, 1);
+    }
+    copy(old_bits - 18, old_bits - 16);
+    w.put(0, 16);
+    Bytes out = w.take();
+    const std::uint16_t crc =
+        iclforge::ac3::crc16(std::span<const std::byte>{out}.subspan(2, out.size() - 4));
+    out[out.size() - 2] = static_cast<std::byte>(crc >> 8);
+    out[out.size() - 1] = static_cast<std::byte>(crc & 0xFF);
+    REQUIRE(syntax_of(out).block_start_info_bits == width);
+    return out;
+}
+
+}  // namespace
+
+TEST_CASE("strip_objects takes the object layer out of every shape the decoder reads",
+          "[io][strip]") {
+    using iclforge::ac3::Acmod;
+    using iclforge::ac3::eac3::FrameConfig;
+    struct Row {
+        const char* name;
+        FrameConfig config;
+        // Whether a frame used the tool the row is named after: an encoder
+        // offered one may decline it, and the row would then test nothing.
+        bool (*uses_tool)(const iclforge::ac3::FrameSyntax&) = nullptr;
+    };
+    using iclforge::ac3::FrameSyntax;
+    const Row rows[] = {
+        {"mono", {.bitrate_kbps = 128, .acmod = Acmod::k1_0}},
+        {"1+1", {.bitrate_kbps = 256, .acmod = Acmod::kDualMono, .dialnorm2 = 25}},
+        {"stereo", {.bitrate_kbps = 256, .acmod = Acmod::k2_0}},
+        {"3/0 with LFE", {.bitrate_kbps = 320, .acmod = Acmod::k3_0, .lfe = true}},
+        {"2/2", {.bitrate_kbps = 384, .acmod = Acmod::k2_2}},
+        {"5.0", {.bitrate_kbps = 448, .acmod = Acmod::k3_2}},
+        {"5.1 with coupling",
+         {.bitrate_kbps = 384, .acmod = Acmod::k3_2, .lfe = true, .coupling = true},
+         [](const FrameSyntax& s) { return s.blocks[0].coupling; }},
+        {"5.1 with enhanced coupling",
+         {.bitrate_kbps = 384,
+          .acmod = Acmod::k3_2,
+          .lfe = true,
+          .coupling = true,
+          .enhanced = true},
+         [](const FrameSyntax& s) { return s.blocks[0].enhanced_coupling; }},
+        {"5.1 with spectral extension",
+         {.bitrate_kbps = 384, .acmod = Acmod::k3_2, .lfe = true, .spx = true},
+         [](const FrameSyntax& s) { return s.blocks[0].spectral_extension; }},
+        {"5.1 with the adaptive hybrid transform",
+         {.bitrate_kbps = 448, .acmod = Acmod::k3_2, .lfe = true, .aht = true},
+         [](const FrameSyntax& s) {
+             return std::ranges::any_of(s.aht_stream, [](bool on) { return on; });
+         }},
+        {"one block", {.bitrate_kbps = 640, .acmod = Acmod::k2_0, .numblkscod = 0}},
+        {"two blocks", {.bitrate_kbps = 640, .acmod = Acmod::k3_2, .lfe = true, .numblkscod = 1}},
+        {"three blocks", {.bitrate_kbps = 448, .acmod = Acmod::k3_2, .lfe = true, .numblkscod = 2}},
+        {"half rate",
+         {.sample_rate = iclforge::ac3::SampleRate::k24000,
+          .bitrate_kbps = 128,
+          .acmod = Acmod::k2_0}},
+        {"dependent",
+         {.bitrate_kbps = 384,
+          .acmod = Acmod::k2_2,
+          .strmtyp = iclforge::ac3::eac3::StreamType::kDependent,
+          .chanmap = iclforge::ac3::eac3::chanmap::k71Rear}},
+    };
+    constexpr int kFrames = 5;
+    for (const Row& row : rows) {
+        CAPTURE(row.name);
+        const Bytes original = marked_substream(row.config, kFrames);
+        const auto stripped = iclforge::ac3::io::strip_objects(original);
+        REQUIRE(stripped.has_value());
+        CHECK(stripped->frames_total == kFrames);
+        CHECK(stripped->frames_stripped == kFrames);
+        CHECK(stripped->bytes_removed > 0);
+        CHECK(stripped->bytes.size() + stripped->bytes_removed == original.size());
+        check_no_object_layer(stripped->bytes);
+        CHECK(decode_substreams(stripped->bytes) == decode_substreams(original));
+        if (row.uses_tool != nullptr) {
+            const auto frames = iclforge::ac3::split_frames(original);
+            REQUIRE(frames.has_value());
+            CHECK(std::ranges::any_of(
+                *frames, [&](const auto& frame) { return row.uses_tool(syntax_of(frame)); }));
+        }
+    }
+}
+
+TEST_CASE("strip_objects keeps a Blu-ray 7.1 stream's AC-3 core and strips its dependent",
+          "[io][strip]") {
+    constexpr int kFrames = 4;
+    iclforge::ac3::FrameEncoder core{
+        {.bitrate_kbps = 448, .acmod = iclforge::ac3::Acmod::k3_2, .lfe = true}};
+    const Bytes dependents =
+        marked_substream({.bitrate_kbps = 384,
+                          .acmod = iclforge::ac3::Acmod::k2_2,
+                          .strmtyp = iclforge::ac3::eac3::StreamType::kDependent,
+                          .chanmap = iclforge::ac3::eac3::chanmap::k71Rear},
+                         kFrames);
+    const std::size_t dependent_bytes = dependents.size() / kFrames;
+
+    Bytes original;
+    std::vector<Bytes> cores;
+    for (int f = 0; f < kFrames; ++f) {
+        std::vector<std::vector<float>> pcm;
+        for (int ch = 0; ch < 6; ++ch) {
+            pcm.push_back(tone(200.0 * (ch + 1),
+                               static_cast<std::uint64_t>(f) *
+                                   static_cast<std::uint64_t>(iclforge::ac3::kSamplesPerFrame)));
+        }
+        const std::vector<std::span<const float>> views(pcm.begin(), pcm.end());
+        const auto frame = core.encode_frame(views);
+        REQUIRE(frame.has_value());
+        cores.push_back(*frame);
+        original.insert(original.end(), frame->begin(), frame->end());
+        const auto dependent = std::span{dependents}.subspan(
+            static_cast<std::size_t>(f) * dependent_bytes, dependent_bytes);
+        original.insert(original.end(), dependent.begin(), dependent.end());
+    }
+
+    const auto stripped = iclforge::ac3::io::strip_objects(original);
+    REQUIRE(stripped.has_value());
+    CHECK(stripped->frames_total == 2 * kFrames);
+    CHECK(stripped->frames_stripped == kFrames);
+    check_no_object_layer(stripped->bytes);
+
+    const auto scanned = iclforge::ac3::io::scan(stripped->bytes);
+    REQUIRE(scanned.has_value());
+    REQUIRE(scanned->access_units.size() == kFrames);
+    CHECK(scanned->channels == 8);
+    for (std::size_t f = 0; f < cores.size(); ++f) {
+        const auto unit = scanned->access_units[f];
+        REQUIRE(unit.size() > cores[f].size());
+        CHECK(std::ranges::equal(unit.first(cores[f].size()), cores[f]));
+    }
+    // The programme: core and dependent put together, as a player hears it.
+    CHECK(decode_all(stripped->bytes) == decode_all(original));
+}
+
+TEST_CASE("strip_objects drops block start information, whose offsets no longer hold",
+          "[io][strip]") {
+    const iclforge::ac3::eac3::FrameConfig config{
+        .bitrate_kbps = 448, .acmod = iclforge::ac3::Acmod::k3_2, .lfe = true, .numblkscod = 2};
+
+    // Ones where the offsets go, so a bit left behind or one too many taken
+    // shows in the comparison: the result is the frame that never had them.
+    const Bytes plain = marked_substream(config, 1);
+    const Bytes flagged = with_block_start_info(plain);
+    const auto from_plain = iclforge::ac3::io::strip_objects(plain);
+    const auto from_flagged = iclforge::ac3::io::strip_objects(flagged);
+    REQUIRE(from_plain.has_value());
+    REQUIRE(from_flagged.has_value());
+    CHECK(from_flagged->bytes == from_plain->bytes);
+
+    // A frame with nothing to strip keeps its offsets, because they still hold.
+    const Bytes no_objects = with_block_start_info(marked_substream(config, 1, false));
+    const auto untouched = iclforge::ac3::io::strip_objects(no_objects);
+    REQUIRE(untouched.has_value());
+    CHECK(untouched->frames_stripped == 0);
+    CHECK(untouched->bytes == no_objects);
+}
+
 TEST_CASE("strip_objects refuses what it cannot honestly strip", "[io][strip]") {
     SECTION("an AC-3 stream has no Annex E object layer at all") {
         const auto stripped = iclforge::ac3::io::strip_objects(stereo_ac3_stream(3));
@@ -270,12 +558,22 @@ TEST_CASE("strip_objects refuses what it cannot honestly strip", "[io][strip]") 
         CHECK(stripped.error() == iclforge::ac3::io::StripError::kTruncated);
     }
 
+    SECTION("a damaged frame of a shape only the decoder maps") {
+        Bytes damaged =
+            marked_substream({.bitrate_kbps = 256, .acmod = iclforge::ac3::Acmod::k2_0}, 1);
+        damaged[damaged.size() / 2] ^= std::byte{0x10};
+        const auto stripped = iclforge::ac3::io::strip_objects(damaged);
+        REQUIRE_FALSE(stripped.has_value());
+        CHECK(stripped.error() == iclforge::ac3::io::StripError::kDamagedFrame);
+    }
+
     SECTION("every error has a description") {
         for (const auto error :
              {iclforge::ac3::io::StripError::kEmpty, iclforge::ac3::io::StripError::kLostSync,
               iclforge::ac3::io::StripError::kTruncated, iclforge::ac3::io::StripError::kNotEac3,
               iclforge::ac3::io::StripError::kUnsupportedFrame,
-              iclforge::ac3::io::StripError::kFrameSizeDependentField}) {
+              iclforge::ac3::io::StripError::kFrameSizeDependentField,
+              iclforge::ac3::io::StripError::kDamagedFrame}) {
             CHECK_FALSE(iclforge::ac3::io::describe(error).empty());
         }
     }

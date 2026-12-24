@@ -41,6 +41,19 @@ ScrollView {
         return mode === "rf" ? qsTr("RF") : (mode === "custom" ? qsTr("Custom") : qsTr("Line"));
     }
 
+    // The associated services to choose from, as Table 5.7's bsmod; -1 is none. bsmod 7 is left out:
+    // it is a voice-over at 1/0 and karaoke above it, and the Karaoke page has that.
+    readonly property var serviceValues: [-1, 2, 3, 4, 5, 6]
+    readonly property int service: root.settings.associatedService ?? -1
+    function signedDb(value) {
+        const n = Number(value ?? 0);
+        return Theme.ltr((n > 0 ? "+" : (n < 0 ? "−" : "")) + Math.abs(n).toFixed(0));
+    }
+    // Whether a programme after the first, which is the one that plays, is the service chosen.
+    readonly property bool serviceCarried: (root.media.programmes ?? []).slice(1).some(function(p) {
+        return p.bsmod === root.service;
+    })
+
     // The playing file's own name, for "03 This stream"'s card header - the
     // path itself (root.media.path) is a full path, on whichever platform's
     // own separator.
@@ -470,6 +483,71 @@ ScrollView {
                         }
                     }
 
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Layout.topMargin: Theme.gap / 2
+                        spacing: Theme.gap
+                        //: An associated service (A/52): a second programme of the stream, such as audio description, mixed into the main one.
+                        Text { text: qsTr("Mix in"); color: Theme.text; font.pixelSize: Theme.fontNormal
+                               elide: Text.ElideRight; Layout.preferredWidth: root.labelWidth }
+                        AppComboBox {
+                            id: serviceCombo
+                            objectName: "associatedServiceCombo"
+                            Layout.preferredWidth: Math.round(259 * Theme.fontScale)
+                            model: [qsTr("No associated service"), qsTr("Audio description"),
+                                    qsTr("For the hearing impaired"), qsTr("Dialogue"), qsTr("Commentary"),
+                                    qsTr("Emergency messages")]
+                            currentIndex: Math.max(0, root.serviceValues.indexOf(root.service))
+                            Accessible.name: qsTr("Associated service to mix in")
+                            onActivated: function(index) { root.set("associatedService", root.serviceValues[index]); }
+                            // Activating a ComboBox writes currentIndex and the binding above is gone.
+                            Binding on currentIndex {
+                                value: Math.max(0, root.serviceValues.indexOf(root.service))
+                                when: !serviceCombo.popup.visible
+                                restoreMode: Binding.RestoreBindingOrValue
+                            }
+                        }
+                        Item { Layout.fillWidth: true }
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme.gap
+                        Text { text: qsTr("Its level"); color: Theme.text; font.pixelSize: Theme.fontNormal
+                               elide: Text.ElideRight; Layout.preferredWidth: root.labelWidth }
+                        AppSlider {
+                            id: serviceSlider
+                            objectName: "associatedServiceSlider"
+                            Layout.preferredWidth: Math.round(200 * Theme.fontScale)
+                            enabled: root.service >= 0
+                            from: -12; to: 12; stepSize: 1; snapMode: Slider.SnapAlways
+                            value: root.settings.associatedServiceDb ?? 0
+                            Accessible.name: qsTr("Associated service level, dB")
+                            onMoved: root.set("associatedServiceDb", value)
+                            Connections {
+                                target: HearthController
+                                function onDecoderSettingsChanged() {
+                                    serviceSlider.value = root.settings.associatedServiceDb ?? 0;
+                                }
+                            }
+                        }
+                        Text { text: qsTr("%1 dB").arg(root.signedDb(root.settings.associatedServiceDb))
+                               color: Theme.textMuted; font.family: Theme.monoFamily; font.pixelSize: Theme.fontNormal }
+                        Item { Layout.fillWidth: true }
+                    }
+                    Text {
+                        objectName: "associatedServiceNote"
+                        Layout.fillWidth: true
+                        text: root.service < 0
+                              ? qsTr("A second programme of an E-AC-3 stream, mixed into the first by the stream's own levels.")
+                              : (Object.keys(root.media).length === 0 ? qsTr("Mixed in when a stream carries it.")
+                                 : (root.serviceCarried
+                                    ? qsTr("Mixed into this stream here, so a receiver is sent PCM and objects are not reconstructed.")
+                                    : qsTr("This stream does not carry it, and plays as it is.")))
+                        color: Theme.textMuted
+                        font.pixelSize: Theme.fontSmall
+                        wrapMode: Text.WordWrap
+                    }
+
                     Text {
                         Layout.fillWidth: true
                         Layout.topMargin: Theme.gap / 2
@@ -544,8 +622,8 @@ ScrollView {
                     }
                     Text {
                         Layout.fillWidth: true
-                        text: qsTr("QMF is the domain TS 103 420 specifies. MDCT band costs less, and its "
-                                  + "objects lag the bed by 256 samples rather than 576.")
+                        text: qsTr("QMF is the domain TS 103 420 specifies. MDCT band costs "
+                                   + "less, and its objects are 256 samples after the bed, not 576.")
                         color: Theme.textMuted
                         font.pixelSize: Theme.fontSmall
                         wrapMode: Text.WordWrap

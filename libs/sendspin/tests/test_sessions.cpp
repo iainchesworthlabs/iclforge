@@ -153,6 +153,8 @@ struct PlayerEvents final : PlayerListener {
         audio.push_back({.frame = {frame.begin(), frame.end()}, .local_time = local_time});
     }
     void on_command(const m::PlayerCommandMessage& command) override { commands.push_back(command); }
+    std::vector<std::string> names;
+    void on_set_name(const std::string& name) override { names.push_back(name); }
     void on_group(const m::GroupUpdate& update) override { groups.push_back(update); }
     void on_unpaired(const Key32& server_key) override { unpaired.push_back(server_key); }
     void on_pairing_code(const flow::Code& code) override { codes.push_back(code); }
@@ -382,6 +384,8 @@ struct Rig {
                               .source_codecs = {m::Codec::kFlac, m::Codec::kPcm}, .max_message_bytes = 1 << 22},
                  server_keys, server_events, server_clock),
           player(std::move(config), client_keys, pairing_state, player_events, player_clock) {
+        // The operator has opened a pairing window, but for a case that closes it.
+        pairing_state.open_window(player_clock.now_us());
         player_clock_offset = player_offset;
         server_keys.choice = choice;
         client_keys.held = std::move(held);
@@ -762,7 +766,7 @@ TEST_CASE("sessions: a dynamic code typed wrong, then right, pairs on the Sentin
     REQUIRE(rig.run_until([&] { return rig.server_events.hellos.size() == 2; }, 1'000'000));
     CHECK(rig.server.psk_category() == hs::PskCategory::kLongTerm);
     CHECK(rig.player.psk_category() == hs::PskCategory::kLongTerm);
-    CHECK(rig.pairing_state.rounds_since_verified == 0);
+    CHECK_FALSE(rig.pairing_state.window_opened_at.has_value());
     CHECK(rig.server_events.ended.empty());
 }
 
@@ -770,13 +774,17 @@ TEST_CASE("sessions: a static code waits for the gesture on the device", "[sends
     PlayerConfig config = player_config(false);
     config.pair_methods.push_back(kStaticOnDevice);
     config.static_code = "20260915";
+    config.pairing_gesture = "Hold the button for two seconds.";
     Rig rig(std::move(config), 0, hs::sentinel_choice(), {});
+    rig.pairing_state.close_window();
     REQUIRE(rig.run_until([&] { return !rig.server_events.hellos.empty(); }, 1'000'000));
 
     rig.send(rig.server.activate(pairing_activation(m::PairMethod::kStaticCode)));
     REQUIRE(rig.run_until([&] { return rig.server_events.held_back.size() == 1; }, 1'000'000));
     CHECK(rig.player_events.held_back == 1);
-    CHECK_FALSE(rig.server_events.held_back[0].has_value());
+    CHECK(rig.server_events.held_back[0] == std::optional<std::string>("Hold the button for two seconds."));
+    CHECK(rig.server.pairing_held_back());
+    CHECK(rig.server.pairing_message() == rig.server_events.held_back[0]);
     CHECK(refusal(rig.server.enter_code(std::string("20260915"))) == Refusal::kNoAttempt);
     // Without the gesture, resuming changes nothing.
     CHECK(rig.player.resume_pairing().frames.empty());
@@ -784,6 +792,7 @@ TEST_CASE("sessions: a static code waits for the gesture on the device", "[sends
     rig.pairing_state.open_window(rig.now);
     rig.from_player(rig.player.resume_pairing());
     REQUIRE(rig.run_until([&] { return rig.server.pairing_wants_code(); }, 1'000'000));
+    CHECK_FALSE(rig.server.pairing_held_back());
     rig.send(rig.server.enter_code(std::string("20260915")));
     REQUIRE(rig.run_until([&] { return rig.server_events.hellos.size() == 2; }, 1'000'000));
     CHECK(rig.server.psk_category() == hs::PskCategory::kLongTerm);
@@ -817,7 +826,7 @@ TEST_CASE("sessions: pairing cancelled on either side, superseded, or timed out 
         CHECK(rig.server_events.ended[0] == std::optional<AbortReason>(AbortReason::kUserCancelled));
         CHECK_FALSE(rig.server.pairing_wants_code());
         // The round had begun, so it counts toward the limit.
-        CHECK(rig.pairing_state.rounds_since_verified == 1);
+        CHECK(rig.pairing_state.window_rounds == 1);
         rig.send(rig.server.activate(empty_activation()));
         REQUIRE(rig.run_until([&] { return !rig.player.pairing(); }, 100'000));
         CHECK(rig.player_events.ended.size() == 1);
@@ -847,6 +856,7 @@ TEST_CASE("sessions: the server's own pairing timeout, and a record it cannot st
         config.pair_methods.push_back(kStaticOnDevice);
         config.static_code = "20260915";
         Rig rig(std::move(config), 0, hs::sentinel_choice(), {});
+        rig.pairing_state.close_window();
         REQUIRE(rig.run_until([&] { return !rig.server_events.hellos.empty(); }, 1'000'000));
         rig.send(rig.server.activate(pairing_activation(m::PairMethod::kStaticCode)));
         REQUIRE(rig.run_until([&] { return !rig.server_events.ended.empty(); },
@@ -1568,6 +1578,69 @@ struct ScriptedServer {
 
 }  // namespace
 
+TEST_CASE("sessions: a server renames a client, and a source's input", "[sendspin][sessions][roles]") {
+    PlayerConfig config = roles_config({"source@v1"});
+    config.takes_name = true;
+    config.source_state.supported_commands = {source::Command::kSetName};
+    Rig rig(std::move(config), 0, hs::sentinel_choice(), {});
+    REQUIRE(rig.run_until([&] { return !rig.server_events.hellos.empty(); }, 1'000'000));
+    CHECK(refusal(rig.server.set_client_name("Kitchen")) == Refusal::kNotReady);
+    rig.send(rig.server.activate(playback_with({"source@v1"})));
+    REQUIRE(rig.run_until([&] { return rig.available(); }, 5'000'000));
+    const auto reported = [&]() -> const m::ClientState& { return rig.server_events.states.back(); };
+    REQUIRE(reported().client.has_value());
+    CHECK(reported().client->name == "Test sink");
+    CHECK(reported().client->supported_commands.size() == 1);
+
+    // The owner keeps the name and tells its sessions, which report it, once.
+    rig.send(rig.server.set_client_name("Kitchen"));
+    REQUIRE(rig.run_until([&] { return !rig.player_events.names.empty(); }, 100'000));
+    CHECK(rig.player_events.names[0] == "Kitchen");
+    rig.from_player(rig.player.set_name("Kitchen"));
+    REQUIRE(rig.run_until([&] { return reported().client->name == "Kitchen"; }, 100'000));
+    CHECK(rig.player.set_name("Kitchen").frames.empty());
+
+    source::CommandMessage input;
+    input.command = source::Command::kSetName;
+    input.name = "Record player";
+    rig.send(rig.server.source_command(input));
+    REQUIRE(rig.run_until([&] { return !rig.player_events.source_commands.empty(); }, 100'000));
+    CHECK(rig.player_events.source_commands[0] == input);
+    CHECK_FALSE(rig.player.source_started());
+    source::State named = {};
+    named.supported_commands = {source::Command::kSetName};
+    named.name = input.name;
+    rig.from_player(rig.player.set_source_state(named));
+    REQUIRE(rig.run_until([&] { return reported().source->name == "Record player"; }, 100'000));
+    // A state without the client object leaves what it said.
+    CHECK(rig.server.state()->client->name == "Kitchen");
+
+    // Once some server is paired, an unpaired one may not name the client or its input. A command that
+    // crossed the report of that is ignored.
+    rig.client_keys.held.push_back(
+        {.psk = random_key(), .category = hs::PskCategory::kLongTerm, .server_key = random_key()});
+    rig.send(rig.server.set_client_name("Attic"));
+    rig.send(rig.server.source_command(input));
+    rig.from_player(rig.player.set_name("Kitchen"));
+    REQUIRE(rig.run_until([&] { return reported().client->supported_commands.empty(); }, 100'000));
+    CHECK(reported().source->supported_commands.empty());
+    CHECK(reported().source->name == "Record player");
+    CHECK(rig.player_events.names.size() == 1);
+    CHECK(rig.player_events.source_commands.size() == 1);
+    CHECK(refusal(rig.server.set_client_name("Attic")) == Refusal::kCommandNotListed);
+    CHECK(refusal(rig.server.source_command(input)) == Refusal::kCommandNotListed);
+}
+
+TEST_CASE("sessions: a client that takes no name says nothing of it", "[sendspin][sessions]") {
+    Rig rig(player_config(true), 0, hs::sentinel_choice(), {});
+    REQUIRE(rig.run_until([&] { return !rig.server_events.hellos.empty(); }, 1'000'000));
+    rig.send(rig.server.activate(playback_with({"player@v1"})));
+    REQUIRE(rig.run_until([&] { return rig.available(); }, 5'000'000));
+    CHECK_FALSE(rig.server_events.states.back().client.has_value());
+    CHECK(refusal(rig.server.set_client_name("Kitchen")) == Refusal::kCommandNotListed);
+    CHECK(rig.player.set_name("Kitchen").frames.empty());
+}
+
 TEST_CASE("sessions: a player closes on what the specification makes a protocol error", "[sendspin][sessions]") {
     const auto closes = [](const std::function<void(ScriptedServer&)>& send) {
         ScriptedServer server;
@@ -1752,7 +1825,10 @@ std::vector<Message> full_server_messages() {
     volume.volume = 100;
     command.player = volume;
     command.iclforge = full_settings();
-    command.source = source::CommandMessage{};
+    command.source = source::CommandMessage{.command = source::Command::kSetName,
+                                            .unsupported_format = false,
+                                            .name = "Record player"};
+    command.client = m::ClientLevelCommandMessage{.command = m::ClientLevelCommand::kSetName, .name = "Kitchen"};
 
     std::vector<Message> out;
     out.push_back({"server/hello, 8 languages",
@@ -1805,7 +1881,7 @@ std::vector<Message> full_server_messages() {
 // What a sink's cap (kSinkMaxJsonTokens, 512) must hold. The largest message a server sends, with
 // every optional field the readers take set, is server/state with all three of its roles: 92 tokens.
 // stream/start with every role is 88, and the settings command for sixteen outputs and every
-// decoder key is 89 (99 with a player and a source command beside it). So no message a server
+// decoder key is 89 (108 with a client, a player and a source command beside it). So no message a server
 // legitimately sends comes within twice the cap. A lyric document is one string, one token, whatever
 // its bytes. If a field is added and this fails, the cap is to be reconsidered, not the message
 // trimmed.

@@ -83,7 +83,7 @@ We compared these tables with the standards of the headings below, with Annexes 
 | | Closed-loop `auto` tool selection | 🟢 | High | Essential | From the spectrum; only coupling, spectral extension and AHT |
 | **Metadata** | `mixmdate` downmix levels | 🟢 | High | Essential | Tables D2.2 to D2.6 |
 | | Programme-mix wire format (`pgmscl`, `mixdef`, pan, `blkmixcfg`, …) | 🟢 | Medium | Important | Written and decoded (§E2.3.1.12 to §E2.3.1.61) |
-| | Receiver-side programme mixer | 🟢 | Medium | Important | `AssociatedServiceMixer`, `forge decode associated=` and `forge monitor associated=` (§E3.10), with the gains, the scales and the pan of Tables E3.15 to E3.17. Not used, because Annex E gives no method: `premixcmp*`, speech enhancement and `blkmixcfginfo`. There is no external reference. `play` sends a coded programme and mixes nothing. Hearth does not mix |
+| | Receiver-side programme mixer | 🟢 | Medium | Important | `AssociatedServiceMixer`, `forge decode associated=` and `forge monitor associated=` (§E3.10), with the gains, the scales and the pan of Tables E3.15 to E3.17. Not used, because Annex E gives no method: `premixcmp*`, speech enhancement and `blkmixcfginfo`. There is no external reference. `play` sends a coded programme and mixes nothing. Hearth mixes the service that you select on its Decoder page |
 | | `infomdat` service / production | 🟢 | Medium | Important | Table E1.2 |
 | **Decoder** | Full E-AC-3 reconstruction | 🟢 | High | Essential | Each Annex E tool, alone or together |
 | | Dependent render (§E3.8.2) | 🟢 | High | Essential | Including 7.1.4 |
@@ -218,12 +218,12 @@ We wrote this library from the TrueHD (MLP) Reference Specification, which is no
 | | Crucible | 🟡 | Medium | Important | A TrueHD 5.1 output mode, which you select. There is no recorded run with a receiver, and no Atmos in TrueHD |
 | | ESP32 sinks | 🟡 | Medium | Important | The ESP32-P4 and ESP32-S3 decode TrueHD with `CONFIG_ICLFORGE_TRUEHD`, the S3 only 2.0. The published images do not have the decoder. The ESP32-C6 does not have sufficient memory |
 | **Bindings** | C API: decode and encode | 🟢 | Medium | Important | `iclforge_truehd_*`. The output has the SHA-256 of FFmpeg. The examples are `examples/capi_decode_truehd.c` and `capi_encode_truehd.c` ([C API](c-api.md#truehd-and-mlp)) |
-| | Python, JavaScript (WebAssembly) and Rust bindings | 🟡 | Medium | Important | Probe, scan and decode. The encoder, the Atmos data and the metadata edits are not available |
+| | Python, JavaScript (WebAssembly) and Rust bindings | 🟡 | Medium | Important | Probe, scan, decode and encode. The Atmos data and the metadata edits are not available |
 | **Carriage** | MP4 `mlpa` / `dmlp` | 🟢 | Medium | Important | Write, fragment and read, in the layout of FFmpeg. We found no Dolby document for it ([TrueHD in the containers](muxing-and-sinks.md#truehd-in-the-containers)) |
 | | Matroska `A_TRUEHD` | 🟢 | Medium | Important | Write and read; compared with FFmpeg in the two directions |
-| | MPEG-TS `stream_type` 0x83 (Blu-ray profile) | 🟢 | Medium | Important | Written with the `HDMV` registration. Read with or without it, in packets of 188 and 192 bytes. DVB and ATSC are refused |
+| | MPEG-TS `stream_type` 0x83 (Blu-ray profile) | 🟢 | Medium | Important | Written with the `HDMV` registration, as a transport stream or an `.m2ts` file. An `.m2ts` file can have an AC-3 core, and FFmpeg reads the two streams bit for bit. No disc player read a file. Read with or without it, in packets of 188 and 192 bytes. DVB and ATSC are refused |
 | | IEC 61937 MAT (data type 22) pack and unpack | 🟢 | Medium | Important | 24 access units in a burst of 61,440 bytes, the same as FFmpeg, byte for byte. There is no reference to read MAT. One receiver, an Onkyo TX-RZ740, played MAT from Hearth |
-| | Fragmented MP4 / CMAF, HLS, DASH | 🔴 | Low | Optional | The library can make fragments, but there is no codec string or manifest data, and `forge fmp4` refuses |
+| | Fragmented MP4 / CMAF, HLS, DASH | 🔴🔵 | Low | Optional | The library can make fragments, but no published document gives a codec string or manifest data (we looked again on 2026-12-24), and `forge fmp4` refuses. Accepted until a document does |
 | | `PassthroughSink` and device capability lists | 🟡 | Medium | Important | ALSA, PipeWire, WASAPI and Android can send MAT. Receivers played it from ALSA, PipeWire and Android |
 | | MP4 protected tracks (Common Encryption, `enca`) | 🔴 | Low | Optional | Refused with a name (`DemuxError::kProtectedTrack`), with no test for `mlpa` |
 | **Verification** | Shipping TrueHD interop | 🟡 | Low | Important | FFmpeg is the only reference in CI. The full set of DEE streams, on 2026-10-31, gave 87 PASS, 9 ALTER, 46 UNEXPLAINED and 0 FAIL from 142. The UNEXPLAINED results are open. The Dolby Reference Player accepted the streams that we tried, and one receiver played MAT |
@@ -244,7 +244,7 @@ We wrote this library from the TrueHD (MLP) Reference Specification, which is no
 | **Bridge** | IAB → Atmos encode (positions / gains) | 🟢 | High | Essential | `adm::build_iab` and `forge atmos-iab`. Each channel of Table 19 has a position, and the reserved codes are refused |
 | | Spread + `ObjectZoneControl` → JOC | 🟡🔵 | Medium | Important | A spread becomes an object size. A zone becomes one of six presets, or the smallest preset that includes all its zones. `forge atmos-iab` tells you what changed. Accepted: OAMD has only these presets |
 | | Decorrelation, snap tolerance | 🔴🔵 | Low | Nice-to-have | Read, and not kept. `forge atmos-iab` tells you. Accepted: OAMD has no field for them |
-| | More than 15 bed channels and objects besides the LFE | 🔴 | High | Important | `build_iab` returns `kTooManyChannels`. TS 103 420 §8.3.2.2 has a limit of 16 with the LFE, and nothing joins objects to decrease the number. The ADM bridge has the same limit |
+| | More than 15 bed channels and objects besides the LFE | 🟢 | High | Important | `reduce_objects` (`iclforge/objects/reduce.hpp`) mixes a maximum of 128 into the 15 that TS 103 420 §8.3.2.2 permits with the LFE. `forge atmos-iab`, `atmos-adm` and `truehd-atmos` use it, also for ADM. We did not compare it with the reduction of a different tool |
 | **Writer** | IAB encode | 🟢 | Low | Nice-to-have | `write_iaframe` and `write_iabitstream`, with `encode_dlc` for lossless audio |
 | | MXF Track File write (ST 2067-201) | 🟢 | Low | Nice-to-have | `write_mxf_iab`. It refuses what ST 2067-201 does not permit. FFmpeg and Netflix Photon 5.1.0-rc.3 found no error ([Validation](../verification.md#imf-iab-track-files)) |
 
@@ -303,7 +303,7 @@ We wrote this library from the TrueHD (MLP) Reference Specification, which is no
 | | Matroska | 🟢 | Medium | Important | Write and read: AC-3, E-AC-3 and TrueHD (`A_TRUEHD`) |
 | | Matroska AC-4 | 🔴🔵 | Low | Out-of-scope | Refused. Accepted: Matroska has no codec ID for AC-4 (examined 2026-10-10) |
 | | Matroska AC-3 core + E-AC-3 extension | 🔴🔵 | Low | Optional | Refused. Accepted: no codec ID names a stream that is both. `forge decode` reads it, and MP4 and MPEG-TS can contain it |
-| | MPEG-TS (DVB + ATSC for AC-3/E-AC-3; Blu-ray for TrueHD) | 🟢 | High | Essential | Write and read. The descriptors come from `scan`. TrueHD is `stream_type` 0x83 |
+| | MPEG-TS (DVB and ATSC for AC-3/E-AC-3; Blu-ray and M2TS for these and TrueHD) | 🟢 | High | Essential | Write and read. The descriptors come from `scan`. TrueHD is `stream_type` 0x83 |
 | | Multi-programme container mux (MP4, fMP4, MPEG-TS) | 🟢 | Medium | Optional | All the programmes are in each sample, with a `dec3` block for each (TS 102 366 F.2). `programme=N` writes only one, as substream 0 |
 | | Multi-programme container mux (Matroska) | 🟡🔵 | Medium | Optional | The first programme with a warning, or the one of `programme=N`. Accepted: the module writes only one track |
 | **Streaming** | HLS playlists | 🟡🔵 | Medium | Important | Atmos `CHANNELS="N/JOC"` with a 5.1 version. FFmpeg reads them with the correct number of units. Accepted: the validator of Apple is only for macOS, and no player here uses the Atmos data |
@@ -314,7 +314,7 @@ We wrote this library from the TrueHD (MLP) Reference Specification, which is no
 | | IEC 61937-14 AC-4 burst pack + unpack | 🟢 | Medium | Important | The four burst types at each frame rate, from the tables of the standard. No device that we have accepts AC-4 |
 | **Edit** | In-place metadata rewrite | 🟢 | Medium | Optional | `dialnorm`, `dialnorm2`, `compr`, `compr2`, `bsmod` and `dsurmod`, if the stream has the field. The audio does not change |
 | | Metadata insert (E-AC-3) | 🟢 | Medium | Optional | Adds `compr`, `compr2`, `bsmod` and `dsurmod` to each independent substream. The frame becomes a little larger. FFmpeg 8.0.1 gives the same samples. Refused for a stream with block start information or auxiliary data |
-| | Metadata insert (AC-3) | 🔴🔵 | Medium | Optional | Use `encode` or `transcode` with the field on. Accepted: the bit rate sets the size of an AC-3 frame, and thus there is no space for more bits |
+| | Metadata insert (AC-3) | 🟢 | Medium | Optional | Adds `compr` and `compr2` (AC-3 always has the other fields). The bit rate sets the size of a frame, and thus each byte comes from its padding. If a frame has none, the stream is refused, unless `insert=next-rate` moves each frame up one bit rate. FFmpeg 6.1.1 gives the same samples for the two forms |
 | | Loudness QC vs delivery specs | 🟢 | Medium | Important | BS.1770-4 with dialnorm, EBU R 128, A/85, Netflix and Apple Music Atmos |
 | | Elementary scan / probe / split | 🟢 | High | Essential | For each programme |
 
@@ -327,8 +327,8 @@ We wrote this library from the TrueHD (MLP) Reference Specification, which is no
 | **API** | C++23 `iclforge::ac3` | 🟢 | High | Essential | Encode, decode, examine and measure |
 | | Minimum-footprint decoder (`iclforge::ac3_minimal`) | 🟢 | Medium | Important | For microcontrollers and the ESP32 |
 | | Minimum-footprint AC-4 decoder (`iclforge::ac4` in `float`) | 🟡🔵 | Medium | Important | Static, without exceptions (`ICLFORGE_MINIMAL_AC4` with `ICLFORGE_MINIMAL_DECODER`). On the Cortex-M3, six streams give the same PCM as a computer, with 432 KB to 1.93 MB of heap. For the ESP32-P4 and the ESP32-S3, refer to the [AC-4 section](#ac-4-etsi-ts-103-190-1-2). The ESP32-C6 does not have sufficient memory with the Hearth sink ([ESP32-C6](../platforms/bare-metal/esp32-c6.md#on-the-board)). Accepted: Hearth sends PCM for the streams that a board cannot decode |
-| | C API (`iclforge::c`) | 🟢 | Medium | Important | Small and stable; also AC-4 with objects, and TrueHD |
-| | Python / Rust / WASM bindings | 🟢 | Medium | Important | Also AC-4 with objects. The wheels on PyPI (0.10.0b1 and older) do not have the AC-4 module, and the WASM package is not on npm |
+| | C API (`iclforge::c`) | 🟢 | Medium | Important | Small and stable; also TrueHD, and AC-4 with objects, substreams and presentations |
+| | Python / Rust / WASM bindings | 🟢 | Medium | Important | Also TrueHD, and AC-4 with objects, substreams and presentations. The wheels on PyPI (0.10.0b1 and older) do not have the AC-4 module. The npm package contains the compiled modules, but is not published |
 | **Verify** | Encoder/decoder mirror traces | 🟢 | High | Essential | AC-3 and E-AC-3 (`iclforge::ac3::verify`). AC-4 has a trace of the syntax (`iclforge/ac4/core/syntax.hpp`) |
 | | Research trace export (CSV / JSONL) | 🟢 | Low | Optional | `iclforge::ac3::verify` |
 | | Conformance / fuzz / quality gates | 🟢 | High | Essential | Refer to [Validation](../verification.md) |

@@ -98,7 +98,7 @@ std::expected<Layout, std::string> layout_of(const iclforge::ac3::io::WavData& w
     if (static_cast<std::size_t>(std::popcount(wav.channel_mask)) != count) {
         layout.warnings.push_back(fmt::format(
             "the WAV's channel mask names {} speakers for {} channels; the channels are taken in "
-            "the order decode writes them",
+            "the order L R C LFE Ls Rs Lrs Rrs",
             std::popcount(wav.channel_mask), count));
         return layout;
     }

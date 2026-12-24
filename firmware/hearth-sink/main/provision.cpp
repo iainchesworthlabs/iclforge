@@ -229,7 +229,7 @@ std::atomic<ConsoleCommands> g_commands{nullptr};
         }
         if (byte == '\n' || byte == '\r') {
             if (length > 0 && !commands(std::string_view(line.data(), length))) {
-                std::printf("console: commands are pair list, pair reset, pair cancel, pair forget, pair forget ID, pair token "
+                std::printf("console: commands are pair list, pair open, pair cancel, pair forget, pair forget ID, pair token "
                             "and sendspin\n");
             }
             length = 0;
@@ -252,7 +252,7 @@ void provisioning_start(ConsoleCommands commands) {
         // Its Sendspin player has started since, and the console takes the
         // player's commands from here on.
         if (commands != nullptr && g_commands.exchange(commands) != commands) {
-            std::printf("console: listening for commands (pair list, pair reset, pair cancel, pair forget, "
+            std::printf("console: listening for commands (pair list, pair open, pair cancel, pair forget, "
                         "pair token, sendspin)\n");
         }
         return;
@@ -272,7 +272,7 @@ void provisioning_start(ConsoleCommands commands) {
         return;
     }
     if (network_wifi_ready()) {
-        std::printf("console: listening for commands (pair list, pair reset, pair cancel, pair forget, pair token, "
+        std::printf("console: listening for commands (pair list, pair open, pair cancel, pair forget, pair token, "
                     "sendspin)\n");
     } else {
         std::printf("improv: listening on the console for Wi-Fi credentials\n");

@@ -9,22 +9,27 @@ This package decodes AC-3 and E-AC-3 (Dolby Digital and Dolby Digital Plus) in t
 | `decodeFile` | It decodes a complete file. |
 | `attachHlsAudioBridge` | A connection to hls.js, for browsers that cannot decode E-AC-3 |
 | `iclforge-wasm-decoder/ac4` | An AC-4 decoder and encoder ([AC-4](#ac-4)) |
-| `iclforge-wasm-decoder/truehd` | A TrueHD and MLP decoder ([TrueHD and MLP](#truehd-and-mlp)) |
+| `iclforge-wasm-decoder/truehd` | A TrueHD and MLP decoder, and a TrueHD encoder ([TrueHD and MLP](#truehd-and-mlp)) |
 
 The output has all the channels, or the downmix of §7.8 (Lo/Ro, Lt/Rt or mono). The downmix is that of the library, `iclforge::ac3::OutputStage`.
 
-The package does not contain the compiled `.wasm` file. Build it from [`apps/demos/wasm/`](https://github.com/iainchesworthlabs/iclforge/tree/main/apps/demos/wasm) ([instructions](https://iainchesworthlabs.github.io/iclforge/platforms/wasm/)). Then put `iclforge_decode.js` and `iclforge_decode.wasm` on your own server. Each function here gets the `createIclForgeModule` factory, or its URL, as an argument.
+The package contains the compiled modules `iclforge_decode`, `iclforge_ac4` and `iclforge_truehd`, in its directory `wasm/`. Each module is a `.js` file and a `.wasm` file, and the package exports them as `iclforge-wasm-decoder/wasm/*`. Put the two files of a module in one directory on your own server. Each function here gets the factory of a module, or the URL of its `.js` file, as an argument.
 
 ## Install
 
-The package is not in the npm registry. Build it from the repository:
+The package is not in the npm registry. Build it from the repository, with an active [Emscripten SDK](https://emscripten.org/docs/getting_started/downloads.html):
 
 ```bash
 git clone https://github.com/iainchesworthlabs/iclforge
-cd iclforge/bindings/js
-npm ci          # TypeScript is the only dependency
-npm run build   # compiles src/ to dist/
-npm test        # optional: the unit tests, under the coverage floors listed below
+cd iclforge
+cmake --preset config-wasm-emscripten
+cmake --build build/config-wasm-emscripten
+cd bindings/js
+npm ci                  # TypeScript is the only dependency
+npm run build           # compiles src/ to dist/
+npm run embed-wasm -- ../../build/config-wasm-emscripten/bin   # copies the modules to wasm/
+npm test                # optional: the unit tests, under the coverage floors listed below
+npm run check-package   # optional: packs it, installs it in an empty project and runs it
 ```
 
 Then, in your own project:
@@ -35,7 +40,7 @@ npm install /path/to/iclforge/bindings/js
 
 ## Loading the WASM module
 
-Load `iclforge_decode.js` as a classic script. It defines the global function `createIclForgeModule`.
+Copy `iclforge_decode.js` and `iclforge_decode.wasm` from `node_modules/iclforge-wasm-decoder/wasm/` to your site. Load the first file as a classic script. It defines the global function `createIclForgeModule`.
 
 ```html
 <script src="/path/to/iclforge_decode.js"></script>
@@ -138,7 +143,7 @@ Without them, `IclForgeDecoderNode.create()` throws a clear error.
 
 ## AC-4
 
-`iclforge-wasm-decoder/ac4` has the classes `Ac4Decoder` and `Ac4Encoder`. They use the module `iclforge_ac4.js` from `apps/demos/wasm/`, and `loadAc4Module(glueUrl)` loads it.
+`iclforge-wasm-decoder/ac4` has the classes `Ac4Decoder` and `Ac4Encoder`. They use the module `iclforge_ac4.js`, and `loadAc4Module(glueUrl)` loads it. The module also runs in Node.
 
 The encoder writes channels, or one object substream (A-JOC or direct-coded objects). You give the metadata of each object, and its changes, with the PCM. The decoder returns the properties of each object and their changes in a frame. If you do not set an option, it has the default of the C++ library.
 
@@ -160,20 +165,43 @@ const decoder = new Ac4Decoder(module);
 const decoded = decoder.decodeFrame(frames[0].data); // null until a frame has output
 ```
 
+The options have all the fields of `iclforge::ac4::EncoderConfig`, with the names in camel case. This stream has music and effects, and a dialogue in two languages. The player selects the language:
+
+```ts
+import { Ac4ContentClassifier } from "iclforge-wasm-decoder/ac4";
+
+const broadcast = new Ac4Encoder(module, {
+  bitrateKbps: 384,
+  substreams: [
+    { channels: 2, bitrateKbps: 192, content: Ac4ContentClassifier.MusicAndEffects },
+    { channels: 1, bitrateKbps: 96, content: Ac4ContentClassifier.Dialogue, language: "en" },
+    { channels: 1, bitrateKbps: 96, content: Ac4ContentClassifier.Dialogue, language: "de" },
+  ],
+  // config 0: music and effects with dialogue. `substreams` are indexes into the list above.
+  presentations: [
+    { config: 0, substreams: [0, 1], presentationId: 1, name: "English" },
+    { config: 0, substreams: [0, 2], presentationId: 2, name: "Deutsch" },
+  ],
+});
+// encode() takes the channels of all the substreams: here L, R, English, German.
+```
+
+`loudness`, `drc`, `downmix` and `dialogue` are the metadata groups of the stream.
+
 `decodeFrame` gets one raw frame: an MP4 sample, or the payload of a sync frame. The PCM is a view into the WASM memory, and is valid only until the next call.
 
 | Class | Other members |
 |---|---|
 | `Ac4Decoder` | `setOutput()`, `setPresentation()`, `reset()`, `presentations`, `refusalReason`, `latencySamples` |
-| `Ac4Encoder` | `flush()`, `error`, `codecMode`, `delaySamples`, `decoderDelaySamples`, `buildDac4()`, `dac4Refusal()` |
+| `Ac4Encoder` | `encodeDialogue()` (for `Ac4DialogueSource.Stem`), `flush()`, `error`, `codecMode`, `delaySamples`, `decoderDelaySamples`, `buildDac4()`, `dac4Refusal()` |
 
-`syncFrame()` puts a raw frame into a sync frame for an `.ac4` file. Call `close()` on each object at the end, because the browser does not release its memory automatically.
+`syncFrame()` puts a raw frame into a sync frame for an `.ac4` file, and `scanSyncFrames()` finds the frames of one. Call `close()` on each object at the end, because the browser does not release its memory automatically.
 
-No demo page uses this module.
+The [AC-4 demo](https://iainchesworthlabs.github.io/iclforge/wasm-ac4-demo/) uses this module.
 
 ## TrueHD and MLP
 
-`iclforge-wasm-decoder/truehd` has the decoder of `iclforge::truehd`. It uses the module `iclforge_truehd.js`, and `loadTruehdModule(glueUrl)` loads it.
+`iclforge-wasm-decoder/truehd` has the decoder and the encoder of `iclforge::truehd`. It uses the module `iclforge_truehd.js`, and `loadTruehdModule(glueUrl)` loads it.
 
 | Export | What it does |
 |---|---|
@@ -181,8 +209,9 @@ No demo page uses this module.
 | `truehdScanUnits` | It divides a stream into its access units. |
 | `TruehdScannedStream` | It gives the length of a stream and the positions where a decoder can start. |
 | `TruehdDecoder` | It decodes one access unit at a time. |
+| `TruehdEncoder` | It encodes PCM as a TrueHD stream. |
 
-The module does not have the encoder, the Atmos layer and the metadata editor.
+The module does not have the Atmos layer and the metadata editor. The [TrueHD demo](https://iainchesworthlabs.github.io/iclforge/wasm-truehd-demo/) uses it.
 
 ```ts
 import {
@@ -215,7 +244,19 @@ An error is a `TruehdError`, and its `kind` is the `TruehdErrorKind` of the libr
 
 `decode` returns copies, so a result stays valid after the next call. `pcm` is an interleaved `Int32Array` with 24-bit values. `TruehdDecoder` also has `lostData()`, `reset()` and `counters()`. Its options select the presentation (`TruehdPresentation`), and a lenient mode that counts the failed checks and keeps the unit.
 
-A decoder can start only at an access unit with a major sync. The second argument of `TruehdScannedStream` is the minimum distance between the start positions that it keeps. The default is 256 units, or 0.21 s at 48 kHz. Call `close()` on a decoder or a scanned stream at the end.
+A decoder can start only at an access unit with a major sync. The second argument of `TruehdScannedStream` is the minimum distance between the start positions that it keeps. The default is 256 units, or 0.21 s at 48 kHz. Call `close()` on a decoder, an encoder or a scanned stream at the end.
+
+The encoder gets interleaved integers with 16, 20 or 24 `bits`, for 1 to 8 channels at 44.1 to 192 kHz:
+
+```ts
+import { TruehdEncoder } from "iclforge-wasm-decoder/truehd";
+
+const encoder = new TruehdEncoder(module, { sampleRate: 48000, channels: 6, bits: 24, downmix: true });
+const units = [...encoder.encode(pcm), ...encoder.flush()]; // the `data` of each is one access unit
+encoder.close();
+```
+
+The encoder keeps one restart interval, so most calls of `encode()` return an empty list. With `downmix`, the smaller presentations are downmixes of all the channels. Without it, they have only the first channels. An error is a `TruehdEncodeError`, and its `kind` is a `TruehdEncodeErrorKind`.
 
 ## hls.js/MSE bridge
 
@@ -249,8 +290,10 @@ hls.attachMedia(videoElement); // video still decodes natively; only audio is di
 | `fmp4.ts` | `fmp4.test.js`, with an MP4 file from FFmpeg |
 | The hls.js bridge | `hls-bridge.test.js` and `hls-bridge-attach.test.js`, with an artificial `MediaSource` |
 | The TypeScript classes | Unit tests in Node with an artificial module (`tests/fake-embind.js`). The C++ tests examine the decoder itself. |
-| The AC-4 classes | `ac4.test.js` and `package-exports.test.js`, with an artificial module. There is no test with the real `iclforge_ac4.wasm`. |
-| The TrueHD classes | `truehd.test.js` with an artificial module, and `truehd-wasm.test.js` with the real one. The second test compares all the files of `testdata/truehd` with the strict decode of FFmpeg. It runs only when `ICLFORGE_TRUEHD_WASM` names `iclforge_truehd.js`. |
+| The AC-4 classes | `ac4.test.js` and `package-exports.test.js`, with an artificial module, and `ac4-wasm.test.js` with the real one. The second test encodes the metadata, the presentations and a dialogue signal, and decodes them. It runs only when `ICLFORGE_AC4_WASM` names `iclforge_ac4.js`. |
+| The TrueHD classes | `truehd.test.js` with an artificial module, and `truehd-wasm.test.js` with the real one. The second test compares all the files of `testdata/truehd` with the strict decode of FFmpeg. It also encodes the files again. It runs only when `ICLFORGE_TRUEHD_WASM` names `iclforge_truehd.js`. |
+| The AC-4 and TrueHD demo pages | `ac4.spec.js` and `truehd.spec.js` in Chromium (`apps/demos/wasm/tests/`) |
+| The package | `npm run check-package`, which installs it in an empty project and runs its modules |
 | The karaoke options | Unit tests with an artificial module. In one test with the real module, all eight cases were identical to `forge decode`. |
 
 `npm test` fails if the coverage of `dist/` is less than 95% of the lines, 90% of the branches or 95% of the functions.
@@ -263,8 +306,8 @@ The worker loads the `glueUrl` and runs it as JavaScript. The `.wasm` file comes
 
 ## Versioning and publishing
 
-**The package is not in npm.** Use it from `bindings/js/` ([Install](#install)). Its version will agree with the release tags of the repository, as the version of the PyPI package `iclforge` does ([Releasing](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/releasing.md)). `package.json` has only `0.0.0-dev`, and the `publish` job of `npm.yml` writes the version of the release.
+**The package is not in npm.** Use it from `bindings/js/` ([Install](#install)). Its version will agree with the release tags of the repository, as the version of the PyPI package `iclforge` does ([Releasing](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/releasing.md)). `package.json` has only `0.0.0-dev`, and the `publish` job of `npm.yml` builds the modules and writes the version of the release.
 
 ## License
 
-The licence is GPL-3.0-only.
+The licence is GPL-3.0-or-later. `THIRD-PARTY-NOTICES.txt` in the package has the licences of the other parts in the compiled modules.

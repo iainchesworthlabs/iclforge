@@ -287,6 +287,7 @@ std::unique_ptr<testsink::Sink> start_sink(const fs::path& directory, std::strin
     options.advertise = false;
     options.unpaired_access = unpaired_access;
     options.codecs = {codec};
+    options.pairing_gesture = "Press W.";
     auto sink = testsink::Sink::start(options, log);
     REQUIRE(sink.has_value());
     return std::move(*sink);
@@ -724,6 +725,15 @@ TEST_CASE("group: a host pairs one test sink by its token and another by a dynam
     REQUIRE(waiting.has_value());
     CHECK_FALSE(waiting->playing);
     REQUIRE((*host)->pair(by_code->client_id(), m::PairMethod::kDynamicCode, m::CodeFormat::kDigits));
+    // Which the sink holds back until a person there opens a pairing window, and the host says so.
+    REQUIRE(events.wait(
+        [&](const auto& clients) {
+            const auto found = clients.find(by_code->client_id());
+            return found != clients.end() && found->second.pairing_held_back;
+        },
+        15s));
+    CHECK((*host)->client(by_code->client_id())->pairing_message == std::optional<std::string>("Press W."));
+    by_code->open_window();
     const auto shown = std::chrono::steady_clock::now() + 15s;
     while (!code_log.code() && std::chrono::steady_clock::now() < shown) {
         std::this_thread::sleep_for(20ms);

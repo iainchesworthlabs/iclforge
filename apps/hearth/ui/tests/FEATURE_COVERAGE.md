@@ -41,7 +41,7 @@ Status:
 | 12 | Play | Queue list reflects the queue, with probed facts per row | logic | UI | Playback::test_addFilesDialog... |
 | 13 | Play | Click a queue row to play it | logic | UI | Playback::test_clickingAQueueRowPlaysThatItem |
 | 14 | Play | Unplayable item: "not playable" pill + reason, skipped | none | UI | Playback::test_droppedFilesAreQueuedAndAnUnplayableOneIsSkipped |
-| 15 | Play | Remove from queue (`removeAt`) | logic | logic | PlayQueue::test_removeAtShrinksTheQueue. **The page has no control for it**, so it cannot be driven from the UI |
+| 15 | Play | Remove an item from the queue, by the row's own control | logic | UI | PlayQueue::test_rowRemoveControlTakesTheItemOut |
 | 16 | Play | Now playing card (title, "next: ..." hint) | none | UI | Playback::test_playButtonPlaysIntoTheDeviceAndTheMonitorFollows |
 | 17 | Play | Levels meters at play time | none | UI | Playback::test_playButton... (one meter per slot, off the floor) |
 | 18 | Play | Loudness card | none | UI | Playback::test_playButton... (momentary LUFS present while playing) |
@@ -132,7 +132,7 @@ Status:
 | 98 | Decoder | AC-4 device list (the DRC decoder mode) | none | UI | DecoderAc4::test_eachControlWritesItsSetting (all six by keyboard; each mode's compression is held against the decoder's own by the [hearth][ac4] cases) |
 | 99 | Decoder | AC-4 output level slider and dialogue normalisation checkbox | none | UI | DecoderAc4::test_eachControlWritesItsSetting, DecoderAc4::test_levelAndEnhancement... (2^((Lout - dialnorm) / 6) at -31 and -17 dBFS) |
 | 100 | Decoder | AC-4 downmix, LFE in the fold, and the stream's preferred downmix | none | UI | DecoderAc4::test_downmixIsHeardWithTheStreamsGains (Lo/Ro, Lt/Rt and the LFE at the stream's gains, each tone against its coded level) |
-| 101 | Decoder | AC-4 page readouts (dB values beside the sliders, <!-- ste-off -->"Nothing AC-4 is playing."<!-- ste-on -->) | none | UI | DecoderAc4::test_aTheBannerIsGoneAndEveryCardIsLive, DecoderAc4::test_eachControlWritesItsSetting |
+| 101 | Decoder | AC-4 page readouts (dB values beside the sliders, "No AC-4 stream plays now.") | none | UI | DecoderAc4::test_aTheBannerIsGoneAndEveryCardIsLive, DecoderAc4::test_eachControlWritesItsSetting |
 | 102 | Media | AC-4 item: Stream, Presentations and Metadata cards, and it plays | none | UI | MediaPage::test_ac4ItemIsDescribedAndPlays |
 | 103 | Play | Signal-path hint when a sink is paired but no group is chosen as the output (with or without a group existing yet) | none | UI | NetworkPairing::test_playPageHintsAboutAPairedSinkNotInThePlayingGroup |
 | 104 | Network | Post-pairing group prompt: make a group (with the name of the sink) or add to a group. The prompt goes away when the sink is a member, or with "Not now". | none | UI | NetworkPairing::test_networkPageOffersToGroupAJustPairedSink |
@@ -149,16 +149,23 @@ Status:
 | 115 | Output picker | The next start plays to the receiver of the last time, from the first item: it goes out as a bitstream | none | UI | OutputPicker::test_theNextStartPlaysToTheReceiverChosenLastTime (a second controller over the same settings, `TestServices.startAnotherWindow()`) |
 | 116 | Output picker | The next start decodes to the device of the last time. If the device is not there, the default output plays, and the saved selection does not change. | none | UI | OutputPicker::test_theNextStartDecodesToTheDeviceChosenLastTime |
 | 117 | Output picker | If the saved receiver is not there at a start, no other receiver replaces it. The engine decodes to the default output. When the receiver is there again, it is the selection again. | none | UI | OutputPicker::test_aReceiverThatIsNotThereIsNotReplacedByAnotherThatTakesABitstream (the second window's room has "Other receiver", which takes one) |
-| 118 | Output picker | A group of the last time is selected again. Until it is ready, the engine refuses the item with the reason, and does not play it on this computer. | none | UI | OutputPicker::test_theNextStartKeepsTheGroupAndRefusesItemsUntilItIsReady |
+| 118 | Output picker | A group of the last time is selected again. Until it is ready, the engine refuses the item with the reason, and does not play it on this computer. If you click play, the item waits for the group, and plays when it is ready. | none | UI | OutputPicker::test_theNextStartKeepsTheGroupAndRefusesItemsUntilItIsReady, OutputPicker::test_playWaitsForTheKeptGroupToBeReady |
 | 119 | Settings | About card: "About Hearth…" opens About, whose Licences… opens the notices; the keyboard reference is not opened on the way | none | UI | SettingsPage::test_aboutCardAsksForTheAboutDialog; Dialogs::test_settingsAboutOpensAboutAndItsLicences |
+| 120 | Decoder | E-AC-3 associated service to mix in, and its level | none | UI | DecoderApplied::test_anAssociatedServiceChosenIsHeard (audio description chosen by keyboard is heard at the device, its slider's left end is 12 dB down, and a service the stream does not carry changes nothing) |
+| 121 | Output picker | A receiver that comes on while Hearth runs is seen with no click, and the kept one is selected again | none | UI | OutputPicker::test_aChosenReceiverSwitchedOnIsSeenWithThePickerShut (the `[output-watch]` cases in `iclforge-hearth-tests` cover the watch) |
+| 122 | Media | Audio track of a file with more than one | none | UI | MediaPage::test_trackPickerChoosesTheTrackThatPlays |
+| 123 | Karaoke, Play | The words of a text track in the item. A lyrics file adjacent to the item goes first. | none | UI | KaraokeLyrics::test_the_words_inside_the_item_are_shown_and_a_file_beside_it_goes_first |
+| 124 | Karaoke | Save a take as a karaoke stream: the reason if it cannot, the progress, Cancel, Play it | none | UI | MicrophoneCard::test_a_take_is_saved_as_a_karaoke_stream_in_one_press |
+| 125 | Network | Pairing waits, with the sink's own words, until a person allows it on the sink | none | UI | NetworkPairing::test_aSinkWaitsUntilPairingIsAllowedOnIt |
+| 126 | Network | Paired sink's Name field: a new name reaches the sink and comes back; an empty field changes nothing | none | UI | NetworkPairing::test_pairedSinkIsRenamedFromItsPage |
 
 ### Totals
 
-| | Before (4 suites, 18 cases) | After (15 suites, 88 cases) |
+| | Before (4 suites, 18 cases) | After (23 suites, 238 cases) |
 |---|---|---|
-| UI | 5 | 107 |
-| logic only | 15 | 2 (row 15: no UI control exists; row 93: nothing to select) |
-| none | 87 | 3 (rows 105 to 107) |
+| UI | 5 | 127 |
+| logic only | 16 | 1 (row 93: nothing to select) |
+| none | 110 | 3 (rows 105 to 107) |
 
 ### Cases without a feature row of their own
 

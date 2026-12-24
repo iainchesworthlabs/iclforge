@@ -1,5 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -565,10 +566,31 @@ TEST_CASE("IAMF writer refuses what the syntax cannot carry", "[iamf][obu]") {
         s.audio_elements[1].codec_config_id = 9;
         CHECK_FALSE(iamf::write_descriptors(s).has_value());
     }
-    SECTION("a duplicate parameter_id") {
+    SECTION("one parameter_id for two types of parameter") {
         iamf::Sequence s = good;
-        s.mix_presentations[1].sub_mixes[0].output_mix_gain.definition.parameter_id = 24;
+        // 30 is the polar position of an object, with the same timing.
+        s.mix_presentations[1].sub_mixes[0].output_mix_gain.definition.parameter_id = 30;
+        auto out = iamf::write_descriptors(s);
+        REQUIRE_FALSE(out.has_value());
+        CHECK(out.error() == iamf::Error::kBadDescriptor);
+    }
+    SECTION("one parameter_id with two different timings") {
+        iamf::Sequence s = good;
+        auto& output = s.mix_presentations[1].sub_mixes[0].output_mix_gain.definition;
+        output.parameter_id = 24;
+        output.constant_subblock_duration = output.duration / 2;
         CHECK_FALSE(iamf::write_descriptors(s).has_value());
+    }
+    SECTION("one parameter_id for the recon gain of two elements") {
+        iamf::Sequence s = good;
+        iamf::AudioElement copy = s.audio_elements[0];
+        copy.audio_element_id = 9;
+        copy.audio_substream_ids = {30, 31, 32, 33};
+        copy.demixing->definition.parameter_id = 40;
+        s.audio_elements.push_back(copy);
+        CHECK_FALSE(iamf::write_descriptors(s).has_value());
+        s.audio_elements.back().recon_gain->definition.parameter_id = 41;
+        CHECK(iamf::write_descriptors(s).has_value());
     }
     SECTION("a position definition on a channel-based element") {
         iamf::Sequence s = good;
@@ -606,6 +628,38 @@ TEST_CASE("IAMF writer refuses what the syntax cannot carry", "[iamf][obu]") {
         REQUIRE_FALSE(bad.has_value());
         CHECK(bad.error() == iamf::Error::kBadParameterBlock);
     }
+}
+
+// AOM's own encoder writes files like this: the gain of an element and the gain of the mix name one
+// parameter_id, so one Parameter Substream drives both.
+TEST_CASE("IAMF definitions that agree can share one parameter_id", "[iamf][obu]") {
+    iamf::Sequence sequence = make_full_sequence();
+    iamf::SubMix& sub_mix = sequence.mix_presentations[1].sub_mixes[0];
+    sub_mix.output_mix_gain = mix_gain(24, 256);  // the id of the first object's element_mix_gain
+    REQUIRE(sub_mix.elements[0].element_mix_gain.definition == sub_mix.output_mix_gain.definition);
+
+    iamf::ParameterBlock block;
+    block.parameter_id = 24;
+    iamf::ParameterSubblock step;
+    step.components.push_back({.start = 128});
+    block.subblocks.push_back(step);
+    sequence.temporal_units[0].parameter_blocks.push_back(block);
+
+    const auto written = iamf::write_sequence(sequence);
+    REQUIRE(written.has_value());
+    const auto read = iamf::read_sequence(*written);
+    REQUIRE(read.has_value());
+
+    // Each definition keeps its own default gain, and the block is there once.
+    const iamf::SubMix& read_mix = read->mix_presentations[1].sub_mixes[0];
+    CHECK(read_mix.elements[0].element_mix_gain.definition == read_mix.output_mix_gain.definition);
+    CHECK(read_mix.elements[0].element_mix_gain.default_mix_gain == 0);
+    CHECK(read_mix.output_mix_gain.default_mix_gain == 256);
+    CHECK(std::ranges::count(read->temporal_units[0].parameter_blocks, 24U,
+                             &iamf::ParameterBlock::parameter_id) == 1);
+    const auto again = iamf::write_sequence(*read);
+    REQUIRE(again.has_value());
+    CHECK(*again == *written);
 }
 
 TEST_CASE("IAMF reader ignores what the specification says to ignore", "[iamf][obu]") {

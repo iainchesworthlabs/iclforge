@@ -68,7 +68,7 @@ std::expected<IabAtmosSource, std::string> load_iab_atmos_source(std::string_vie
     // IabAtmosSource::handle has to keep this exact object alive for as long as the caller keeps
     // reading them.
     auto bridged = std::make_shared<iclforge::adm::IabBridgeResult>();
-    auto built = iclforge::adm::build_iab(*frames);
+    auto built = iclforge::adm::build_iab(*frames, iclforge::adm::kMasterObjectSlots);
     if (!built) {
         return std::unexpected(std::string(iclforge::adm::describe(built.error())));
     }

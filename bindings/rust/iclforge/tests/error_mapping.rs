@@ -9,7 +9,7 @@ use iclforge::ac3;
 use iclforge::atmos::{AtmosConfig, AtmosEncoder, ObjectPlacement};
 use iclforge::eac3;
 use iclforge::stream;
-use iclforge::truehd::ErrorKind as Thd;
+use iclforge::truehd::{EncodeErrorKind as ThdEncode, ErrorKind as Thd};
 use iclforge::types::{Acmod, DecoderConfig};
 use iclforge::Error;
 
@@ -80,6 +80,30 @@ const EXPECTED_MESSAGES: &[(Error, &str)] = &[
     (
         Error::Truehd(Thd::Unsupported),
         "legal but unsupported TrueHD syntax",
+    ),
+    (
+        Error::TruehdEncode(ThdEncode::InvalidConfig),
+        "invalid TrueHD encoder configuration",
+    ),
+    (
+        Error::TruehdEncode(ThdEncode::BadInput),
+        "invalid TrueHD encoder input",
+    ),
+    (
+        Error::TruehdEncode(ThdEncode::Unsupported),
+        "TrueHD form the encoder does not write",
+    ),
+    (
+        Error::TruehdEncode(ThdEncode::RateExceeded),
+        "TrueHD stream cannot be sent within the peak rate",
+    ),
+    (
+        Error::TruehdEncode(ThdEncode::VerifyFailed),
+        "TrueHD stream does not decode to the input",
+    ),
+    (
+        Error::TruehdEncode(ThdEncode::Internal),
+        "internal TrueHD encoder error",
     ),
 ];
 

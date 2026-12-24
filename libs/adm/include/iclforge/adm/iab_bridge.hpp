@@ -1,6 +1,7 @@
 #pragma once
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <span>
@@ -116,9 +117,10 @@ struct IabBridgeResult {
 
 // Bridges a whole parsed IAB frame sequence - iclforge::iab::parse_iabitstream() or
 // iclforge::iab::parse_mxf_iab()'s own return value, unmodified - onto AtmosEncoder's input shape.
-// The channels that become objects (every one but the LFE bed channels) are capped at the same 15
-// build() itself enforces, for the identical reason (see bridge.cpp's own kMaxChannels comment).
+// `max_objects` caps the channels that become objects (every one but the LFE bed channels), as it
+// does for build().
 [[nodiscard]] ICLFORGE_ADM_EXPORT std::expected<IabBridgeResult, BridgeError> build_iab(
-    std::span<const iclforge::iab::IABitstreamFrame> frames);
+    std::span<const iclforge::iab::IABitstreamFrame> frames,
+    std::size_t max_objects = kAtmosObjectSlots);
 
 }  // namespace iclforge::adm

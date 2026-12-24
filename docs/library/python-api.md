@@ -6,7 +6,7 @@ The Python package `iclforge` uses the C++ classes directly, with pybind11 (`bin
 - `iclforge::ac3::eac3::FrameEncoder` and `iclforge::ac3::eac3::AccessUnitEncoder`
 - `iclforge::ac3::oba::AtmosEncoder`
 - `iclforge::ac4::Decoder` and `iclforge::ac4::Encoder`, in `iclforge.ac4`
-- the decoder of `iclforge::truehd`, in `iclforge.truehd`.
+- the decoder and the encoder of `iclforge::truehd`, in `iclforge.truehd`.
 
 Install it from PyPI:
 
@@ -345,7 +345,7 @@ The type stubs in `__init__.pyi` have all of these names. The step `stubtest` in
 | | In the module | Not in the module |
 |---|---|---|
 | Decoder | The output configuration, the presentation, the concealment, the PCM, the speakers, the objects with their updates, and the loudness | The syntax trace, and the details of DRC, dialogue enhancement and downmix |
-| Encoder | The basic fields, `iframes`, `fragment_starts`, one object substream, `encode`, `flush`, and a `Toc` for containers | The groups for loudness, DRC, downmix and dialogue, the lists of substreams and presentations, EMDF payloads, and the experimental flags `drc_gains` and `three_zero` |
+| Encoder | All of `EncoderConfig`, `encode`, `flush`, and a `Toc` for containers | The syntax trace |
 
 The encoder writes mono, stereo, 5.0, 5.1, 5.0.4 and 5.1.4, and objects ([Encoding objects](#encoding-objects)). `DecodedFrame.objects` has the objects of a stream.
 
@@ -378,6 +378,35 @@ for frame in encoder.encode(channels):  # 6 arrays of any equal length
 - `presentations` reads the table of contents of the last frame, and `metadata_loudness` reads the loudness of the selected presentation.
 - `set_output()` and `set_presentation()` apply from the next frame.
 - `refusal_reason`, `latency_samples` and `reset()` are the same as in C++.
+
+### Substreams and presentations
+
+`EncoderConfig.substreams` lists the parts of the programme, and `presentations` lists the mixes that a player can select. This stream has a dialogue in two languages:
+
+```python
+Content = ac4.ContentClassifier
+
+config = ac4.EncoderConfig(
+    bitrate_kbps=384,
+    substreams=[
+        ac4.SubstreamConfig(channels=2, content=Content.kMusicAndEffects),
+        ac4.SubstreamConfig(channels=1, content=Content.kDialogue, language="en"),
+        ac4.SubstreamConfig(channels=1, content=Content.kDialogue, language="de"),
+    ],
+    presentations=[  # config 0: music and effects with dialogue; indices into `substreams`
+        ac4.PresentationConfig(config=0, substreams=[0, 1], presentation_id=1),
+        ac4.PresentationConfig(config=0, substreams=[0, 2], presentation_id=2),
+    ],
+)
+encoder = ac4.Encoder.create(config)  # encode() takes four channels: L, R, English, German
+german = ac4.Decoder(ac4.DecoderConfig(presentation=ac4.PresentationChoice(presentation_id=2)))
+```
+
+- `loudness`, `drc`, `downmix` and `dialogue` are the metadata groups of the stream. A presentation can have its own `loudness`, `drc` and `downmix`, and a substream has its own `dialogue`.
+- If the source of a `DialogueConfig` is `DialogueSource.kStem`, call `encode(pcm, dialogue=...)`. The second argument has the dialogue only.
+- `config.substreams`, `config.presentations` and the metadata groups return copies. To change one, assign a full value.
+
+[AC-4](ac4.md#encoding-a-stream) describes the same fields in C++.
 
 ### Encoding objects
 
@@ -434,11 +463,12 @@ The message is the text of `iclforge::ac4::describe()`, or the reason of the ref
 
 - `test_ac4_roundtrip.py`: stereo and 5.1, the presentation, the delay, the refusal of a channel count, and the sync word.
 - `test_ac4_objects.py`: an A-JOC scene and a direct-coded one, their objects and updates, the limits and the experimental flags.
+- `test_ac4_presentations.py`: the metadata, the substreams, the presentations and the dialogue signal. A decoder plays each presentation.
 - `test_ac4_errors.py`: the exceptions.
 
 ## TrueHD and MLP
 
-`iclforge.truehd` is the lossless decoder for TrueHD and MLP. It also gives the length, the timing and the seek points of a stream. The PCM is an `int32` array with the shape `(samples, channels)`. Each value has 24 bits, and those of a 16-bit stream are multiples of 256. The channels have the sequence of the stream, and `speakers` names them if the major sync does.
+`iclforge.truehd` has the lossless decoder for TrueHD and MLP, and the encoder for TrueHD. It also gives the length, the timing and the seek points of a stream. The PCM is an `int32` array with the shape `(samples, channels)`. Each value has 24 bits, and those of a 16-bit stream are multiples of 256. The channels have the sequence of the stream, and `speakers` names them if the major sync does.
 
 ```python
 import iclforge as ac3
@@ -464,7 +494,26 @@ frame = joined.pcm[scan.sample_at_seconds(90.0) - scan.unit_start_sample(restart
 
 **`scan(data, restart_spacing=256)`** reads the stream one time. A decoder can start only at a unit with a major sync. The scan keeps these units at a distance of `restart_spacing` or more, and 0 or 1 keeps all of them. `restart_for_sample()` gives the last one at or before a sample. `samples` does not include the padding at the end.
 
-An error raises `TruehdError`, which is a `ValueError`, with the type in `.kind` (`truehd.ErrorKind`). The module does not have the TrueHD encoder, the Atmos objects or the metadata edits. The encoder is in the [C API](c-api.md#truehd-and-mlp).
+An error raises `TruehdError`, which is a `ValueError`, with the type in `.kind` (`truehd.ErrorKind`). The module does not have the Atmos objects or the metadata edits.
+
+### Encoding TrueHD
+
+```python
+config = ac3.truehd.EncoderConfig(sample_rate=48000, channels=6, bits=24)
+config.downmix = ac3.truehd.DownmixMode.kStandard
+encoder = ac3.truehd.Encoder.create(config)
+
+units = encoder.encode(pcm) + encoder.flush()  # pcm: an integer array (samples, channels)
+open("film.thd", "wb").write(b"".join(unit.data for unit in units))
+```
+
+- Each value of the input is a signed integer with 16, 20 or 24 `bits`, and is not shifted to the left.
+- The encoder keeps one restart interval, so most calls of `encode()` return an empty list. `flush()` encodes the remaining samples and ends the stream.
+- `has_major_sync` is true for a unit where a decoder can start. A container needs this value.
+- With `verify=True`, the library decodes each unit and compares it with the input. `stats` gives the numbers for the stream.
+- `Encoder.refusal_reason(config)` tells you why `create()` refuses a configuration.
+
+An error raises `TruehdEncodeError`, which is a `TruehdError`, with the type in `.kind` (`truehd.EncodeErrorKind`). After `kBadInput`, you can continue. After a different error, make a new encoder. [TrueHD and MLP](truehd.md) describes the options.
 
 ## What isn't exposed
 

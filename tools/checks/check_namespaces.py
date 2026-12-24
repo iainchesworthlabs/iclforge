@@ -60,8 +60,10 @@ _LEXEME = re.compile(
     re.S | re.X,
 )
 _NAMESPACE_HEAD = re.compile(
-    r"\s*(?:inline\s+)?(?:\[\[[^\]]*\]\]\s*)*((?:[A-Za-z_]\w*\s*::\s*)*[A-Za-z_]\w*)?\s*([{=])"
+    r"\s*(?:inline\s+)?(?:\[\[[^\]]*\]\]\s*)*"
+    r"((?:[A-Za-z_]\w*\s*::\s*(?:inline\s+)?)*[A-Za-z_]\w*)?\s*([{=])"
 )
+_INLINE_PART = re.compile(r"::\s*inline\s+\w+")
 _TOKEN = re.compile(r"[{}]|\bnamespace\b")
 _DIRECTIVE = re.compile(r"^[ \t]*#(?:[^\n]|\\\n)*", re.M)
 
@@ -110,7 +112,9 @@ def blocks(masked: str) -> list[Block]:
         if t.group() == "namespace":
             h = _NAMESPACE_HEAD.match(masked, t.end())
             if h and h.group(2) == "{" and h.group(1):
-                names = tuple(re.sub(r"\s+", "", h.group(1)).split("::"))
+                # `iclforge::inline v1::ac3` is iclforge::ac3 to everyone who names it.
+                path = _INLINE_PART.sub("", h.group(1))
+                names = tuple(re.sub(r"\s+", "", path).split("::"))
                 pending[h.end() - 1] = (names, t.start())
         elif t.group() == "{":
             names, head = pending.get(t.start(), ((), -1))

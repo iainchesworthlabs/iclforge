@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -173,10 +174,13 @@ struct OutputChoice {
     // TrueHD item. Unset for every other mode.
     std::optional<audio::BitstreamFormat> stream = std::nullopt;
     // For a TrueHD or MLP item decoded here, the stream's own presentation the fallback chain
-    // asks for: the one the output states (its channel count), else stereo
-    // (truehd_fallback_presentation()). It is the decision's answer and nothing applies it yet: the
-    // player decodes the presentation in DecoderSettings (best by default). Unset for any other item.
+    // asks for (truehd_fallback_presentation()). The player decodes it unless the listener has
+    // chosen one (TruehdSettings::presentation). Unset for any other item.
     std::optional<truehd::Presentation> presentation = std::nullopt;
+    // The width the endpoint states (EndpointFacts::channels), 0 where it states none. Set for a
+    // local decode, so that Player::decide() can ask for the presentation again with the speaker
+    // layout, which is the player's to know.
+    std::uint16_t endpoint_channels = 0;
 };
 
 // The output a player has open while it asks about an item. A probe of that
@@ -199,7 +203,13 @@ struct HeldOutput {
 // 8 channel presentation, 6 or 7 the 6 channel one, and anything narrower, or an output that does
 // not say, gets the stereo one - which is the stream's own stereo mix, not a fold. The refusal is
 // the decision's: an output that cannot take PCM at all, or follow=off, in choose_output().
-[[nodiscard]] truehd::Presentation truehd_fallback_presentation(const EndpointFacts& endpoint);
+//
+// `layout_channels` is the speaker layout the decode is rendered to, 0 where the caller has none.
+// It is what the listener states of the output, so it answers for an endpoint that does not say
+// (ALSA, PipeWire and Core Audio often do not), and it holds a wide endpoint to the speakers there
+// are: the stream's own stereo mix, not a fold of eight channels, for two speakers.
+[[nodiscard]] truehd::Presentation truehd_fallback_presentation(std::size_t endpoint_channels,
+                                                                std::size_t layout_channels = 0);
 
 [[nodiscard]] OutputChoice choose_output(const OutputRequest& request);
 

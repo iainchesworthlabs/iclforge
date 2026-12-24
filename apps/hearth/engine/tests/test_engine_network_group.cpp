@@ -573,6 +573,8 @@ TEST_CASE("engine: a group's members are each sent the layout their player takes
         options.pcm_channels = std::move(widths);
         auto started = testsink::Sink::start(options, log);
         REQUIRE(started.has_value());
+        // Its operator has opened a pairing window.
+        (*started)->open_window();
         return std::move(*started);
     };
     const std::unique_ptr<testsink::Sink> decodes = make_sink("decodes", true, false, {2});
@@ -752,6 +754,7 @@ TEST_CASE("engine: NetworkSinks plans a group of paired sinks and each is sent w
         options.pcm_channels = std::move(widths);
         auto started = testsink::Sink::start(options, log);
         REQUIRE(started.has_value());
+        (*started)->open_window();
         return std::move(*started);
     };
     const std::unique_ptr<testsink::Sink> decodes = make_sink("decodes", "5.1", 0, decodes_log);
@@ -903,6 +906,7 @@ TEST_CASE(
         options.pcm_channels = std::move(widths);
         auto started = testsink::Sink::start(options, log);
         REQUIRE(started.has_value());
+        (*started)->open_window();
         return std::move(*started);
     };
     const std::unique_ptr<testsink::Sink> places =
@@ -1056,6 +1060,7 @@ TEST_CASE("engine: a sink that decodes fewer frames a second than the stream has
         options.pcm_channels = {6};
         auto started = testsink::Sink::start(options, log);
         REQUIRE(started.has_value());
+        (*started)->open_window();
         return std::move(*started);
     };
     const std::unique_ptr<testsink::Sink> slow = make_sink("slow", 25, slow_log);
@@ -1201,6 +1206,7 @@ TEST_CASE("engine: a sink set to Opus is sent the decoded programme as Opus",
     options.max_coded_channels = 2;
     auto started = testsink::Sink::start(options, log);
     REQUIRE(started.has_value());
+    (*started)->open_window();
     const std::unique_ptr<testsink::Sink> sink = std::move(*started);
 
     iclforge::hearth::MemorySettingsStore settings;
@@ -1603,6 +1609,7 @@ struct KaraokeGroup {
             options.pcm_channels = std::move(widths);
             auto started = testsink::Sink::start(options, log);
             REQUIRE(started.has_value());
+            (*started)->open_window();
             return std::move(*started);
         };
         decodes = make_sink("decodes", true, decodes_log, {2, 6}, decodes_takes_levels,
@@ -2600,6 +2607,7 @@ TEST_CASE("engine: a 96 kHz item reaches a group of 48 kHz sinks converted, as P
         options.pcm_channels = std::move(widths);
         auto started = testsink::Sink::start(options, log);
         REQUIRE(started.has_value());
+        (*started)->open_window();
         return std::move(*started);
     };
     const std::unique_ptr<testsink::Sink> first =
@@ -2771,6 +2779,7 @@ std::unique_ptr<TruehdGroup> make_truehd_group(
         configure(options);
         auto started = testsink::Sink::start(options, *out->logs[name]);
         REQUIRE(started.has_value());
+        (*started)->open_window();
         out->sinks_by_name[name] = std::move(*started);
     }
     out->settings = std::make_unique<iclforge::hearth::MemorySettingsStore>();

@@ -52,6 +52,12 @@ class Store final : public sendspin::handshake::ClientKeyring {
     [[nodiscard]] std::optional<Key32> last_playback() const;
     void set_last_playback(const Key32& server_key);
 
+    // The name a server gave the sink in place of `given`, the one the program starts it with, or
+    // nothing. A program started with another name has been renamed on the device since, and that
+    // stands. Setting `given` itself, or an empty name, forgets the server's.
+    [[nodiscard]] std::optional<std::string> name(std::string_view given) const;
+    bool set_name(std::string_view given, std::string_view name);
+
    private:
     struct Record {
         Key32 server_key{};
@@ -67,6 +73,9 @@ class Store final : public sendspin::handshake::ClientKeyring {
     mutable std::mutex mutex_;
     std::vector<Record> records_;
     std::optional<Key32> last_playback_;
+    // The program's name and the server's in its place, a line each in the file.
+    std::string given_name_;
+    std::string name_;
 };
 
 // Lower-case hex of `bytes`, and back; nothing when the text is not 64 hex digits.

@@ -1113,7 +1113,7 @@ struct BurstPlayer::Impl {
     void emit(std::size_t n, std::uint32_t reached, std::size_t unit = 0) {
         if (unit == 0 || unit >= n || n % unit != 0) {
             emit_range(0, n, reached, 0);
-        } else if (target_gain.load() != gain) {
+        } else if (wanted_gain() != gain) {
             for (std::size_t at = 0; at < n; at += unit) {
                 emit_range(at, unit, reached, 0);
             }
@@ -1203,10 +1203,16 @@ struct BurstPlayer::Impl {
         }
     }
 
+    // The volume's gain, or silence while the outputs are held for pairing: the stream plays on
+    // under it, in step for when the hold ends.
+    [[nodiscard]] float wanted_gain() const {
+        return config.outputs_held && config.outputs_held() ? 0.0F : target_gain.load();
+    }
+
     // True when the block was scaled: a block at unity is left as it is, and costs nothing. Only the
     // outputs in `live` are scaled: the others are silence, which scaling does not change.
     bool apply_gain(std::span<const std::span<float>> out, std::size_t n, std::uint32_t live = ~std::uint32_t{0}) {
-        const float target = target_gain.load();
+        const float target = wanted_gain();
         if (target == 1.0F && gain == 1.0F) {
             return false;
         }

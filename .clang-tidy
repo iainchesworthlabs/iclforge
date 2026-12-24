@@ -20,7 +20,7 @@
 #   stylistic/opinionated groups that would relitigate this codebase's own
 #   deliberate conventions (see libs/ac3/'s comment-voice and
 #   abstraction-avoidance patterns) rather than find defects.
-# Three checks excluded from their otherwise-enabled groups, each verified
+# Four checks excluded from their otherwise-enabled groups, each verified
 # against this codebase's actual output rather than excluded a priori:
 #
 #   bugprone-easily-swappable-parameters - 59 hits, all API-design advice
@@ -41,6 +41,12 @@
 #   checks (see cmake/Sanitizers.cmake) already cover the case where a value
 #   escapes its assumed range, which is the more precise tool for exactly
 #   this class of bug - see the coupling-exponent precedent in 8386c8f.
+#
+#   bugprone-signed-bitwise - 791 hits in 85 files, all from one change in
+#     clang-tidy 23: the check was hicpp-signed-bitwise, outside this set,
+#     and 23 moved it into bugprone-*. It reports any bitwise operator with a
+#     signed operand, which bitstream code does throughout with bounded field
+#     values, and which C++20 defines for every right shift and every left shift.
 #
 # WarningsAsErrors matches the -warnings-as-errors='*' flag ci.yml's
 # static-analysis.yml nightly job passes (as ci.yml's per-PR static-analysis
@@ -69,6 +75,7 @@ Checks: >
   -bugprone-easily-swappable-parameters,
   -bugprone-misplaced-widening-cast,
   -bugprone-implicit-widening-of-multiplication-result,
+  -bugprone-signed-bitwise,
   clang-analyzer-*,
   performance-*,
   misc-include-cleaner,

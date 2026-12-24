@@ -346,6 +346,9 @@ SessionOutput ServerSession::on_state(json::Value payload) {
         keep(state->artwork, state_->artwork, artwork::kRole);
         keep(state->visualizer, state_->visualizer, visualizer::kRole);
         keep(state->source, state_->source, source::kRole);
+        if (!state->client) {
+            state->client = state_->client;
+        }
     }
     state_ = std::move(*state);
     listener_->on_state(*state_);
@@ -1194,6 +1197,12 @@ std::expected<SessionOutput, Refusal> ServerSession::source_command(const source
     if (start && !state_->available) {
         return refuse(Refusal::kUnavailable);
     }
+    if (command.command == source::Command::kSetName) {
+        const std::vector<source::Command>& listed = state_->source->supported_commands;
+        if (std::find(listed.begin(), listed.end(), source::Command::kSetName) == listed.end()) {
+            return refuse(Refusal::kCommandNotListed);
+        }
+    }
     m::ServerCommand message;
     message.source = command;
     SessionOutput out;
@@ -1201,6 +1210,20 @@ std::expected<SessionOutput, Refusal> ServerSession::source_command(const source
     if (ok && start) {
         ++source_starts_;
     }
+    return sent(std::move(out), ok);
+}
+
+std::expected<SessionOutput, Refusal> ServerSession::set_client_name(std::string name) {
+    if (phase_ != Phase::kActive || !state_) {
+        return refuse(Refusal::kNotReady);
+    }
+    if (!state_->client || state_->client->supported_commands.empty()) {
+        return refuse(Refusal::kCommandNotListed);
+    }
+    m::ServerCommand message;
+    message.client = m::ClientLevelCommandMessage{.command = m::ClientLevelCommand::kSetName, .name = std::move(name)};
+    SessionOutput out;
+    const bool ok = seal_json(m::write_server_command(message), out);
     return sent(std::move(out), ok);
 }
 

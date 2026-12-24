@@ -9,6 +9,7 @@
 #include <filesystem>
 #include <fstream>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -92,12 +93,11 @@ constexpr iclforge::apps::CodecSet kCompressedCodecs{
 // most of one the loader holds; a longer one is refused, by name, instead of exhausting memory.
 constexpr std::uint64_t kTransportStreamLimit = std::uint64_t{1} << 30;
 
-// Whether a container says it holds an AC-3, E-AC-3 or AC-4 audio track besides the one read.
+// Whether a container says it holds an AC-3, E-AC-3 or AC-4 audio track besides the one read. A
+// transport stream that lists none is not asked for one.
 [[nodiscard]] bool lists_compressed_track(const iclforge::apps::ContainerFacts& container) {
     return std::ranges::any_of(container.other_tracks, [](const iclforge::apps::OtherTrack& other) {
-        return other.kind == "audio" &&
-               (other.codec_id == "A_AC3" || other.codec_id == "A_EAC3" || other.codec_id == "ac-3" ||
-                other.codec_id == "ec-3" || other.codec_id == "ac-4");
+        return other.codec && !other.protection && kCompressedCodecs.contains(*other.codec);
     });
 }
 
@@ -130,8 +130,8 @@ constexpr std::uint64_t kTransportStreamLimit = std::uint64_t{1} << 30;
 
 // A transport stream's item, from the whole file as the batch demuxer reads it.
 [[nodiscard]] std::expected<LoadedItem, std::string> transport_stream_item(
-    std::vector<std::byte> bytes) {
-    auto stream = iclforge::apps::elementary_stream_from_bytes(bytes, kPlayedCodecs);
+    std::vector<std::byte> bytes, std::optional<std::uint64_t> track) {
+    auto stream = iclforge::apps::elementary_stream_from_bytes(bytes, kPlayedCodecs, track);
     if (!stream.error.empty()) {
         return std::unexpected(std::move(stream.error));
     }
@@ -139,9 +139,9 @@ constexpr std::uint64_t kTransportStreamLimit = std::uint64_t{1} << 30;
                     .truehd = stream.codec == iclforge::apps::TrackCodec::kTruehd,
                     .skip_samples = stream.trim.start,
                     .play_samples = stream.trim.length,
-                    .note = std::move(stream.trim_note),
+                    .note = iclforge::apps::cut_ends_note(stream.cut),
                     .container = std::move(stream.container)};
-    if (item.truehd) {
+    if (item.truehd && !track && lists_compressed_track(item.container)) {
         // The file is in memory already; the compressed track comes out of the same bytes.
         auto whole = std::make_shared<const std::vector<std::byte>>(std::move(bytes));
         item.compressed_track = [whole]() -> std::expected<LoadedItem, std::string> {
@@ -152,7 +152,7 @@ constexpr std::uint64_t kTransportStreamLimit = std::uint64_t{1} << 30;
             return LoadedItem{.bytes = std::move(other.bytes),
                               .skip_samples = other.trim.start,
                               .play_samples = other.trim.length,
-                              .note = std::move(other.trim_note),
+                              .note = iclforge::apps::cut_ends_note(other.cut),
                               .container = std::move(other.container)};
         };
     }
@@ -162,7 +162,8 @@ constexpr std::uint64_t kTransportStreamLimit = std::uint64_t{1} << 30;
 }  // namespace
 
 iclforge::hearth::ItemLoader make_file_item_loader() {
-    return [](const std::string& path) -> std::expected<LoadedItem, std::string> {
+    return [](const std::string& path,
+              std::optional<std::uint64_t> track) -> std::expected<LoadedItem, std::string> {
         if (!is_media_extension(lowercase_extension(path))) {
             return std::unexpected(
                 "not a file hearth reads: it opens .ac3, .ec3, .ac4, .thd, .mlp, .mp4, .mkv and .ts files");
@@ -194,7 +195,9 @@ iclforge::hearth::ItemLoader make_file_item_loader() {
             if (file->read(0, bytes) != bytes.size()) {
                 return std::unexpected("could not read the file");
             }
-            return LoadedItem{.bytes = std::move(bytes)};
+            const auto cut = iclforge::apps::keep_whole_frames(bytes);
+            return LoadedItem{.bytes = std::move(bytes),
+                              .note = iclforge::apps::cut_ends_note(cut)};
         }
         if (kind == iclforge::apps::ContainerKind::kMpegTs) {
             if (size > kTransportStreamLimit) {
@@ -205,13 +208,15 @@ iclforge::hearth::ItemLoader make_file_item_loader() {
             if (file->read(0, bytes) != bytes.size()) {
                 return std::unexpected("could not read the file");
             }
-            return transport_stream_item(std::move(bytes));
+            return transport_stream_item(std::move(bytes), track);
         }
         // Matroska and MP4: the track is found where it lies and read from there, so a film's
         // lossless track is never held beside the file. The edit list's priming and padding are
         // decoded but not played (Session applies skip_samples and play_samples); what the
         // container said about the track reaches the media information.
-        return track_item(file, iclforge::apps::index_container_track(*file, kPlayedCodecs), true);
+        return track_item(
+            file, iclforge::apps::index_container_track(*file, kPlayedCodecs, {.track = track}),
+            !track);
     };
 }
 

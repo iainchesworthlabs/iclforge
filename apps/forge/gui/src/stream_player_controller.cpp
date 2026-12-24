@@ -404,6 +404,7 @@ DecodeOutcome decode_stream_to_memory(const QString& path,
     for (std::size_t i = 0; i < raw.size(); ++i) {
         stream[i] = static_cast<std::byte>(static_cast<unsigned char>(raw[i]));
     }
+    iclforge::apps::keep_whole_frames(stream);
 
     if (iclforge::apps::is_ac4_stream(stream)) {
         auto result = std::make_shared<RawResult>();

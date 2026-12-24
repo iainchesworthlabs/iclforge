@@ -173,10 +173,7 @@ class ICLFORGE_AC3_EXPORT Assignment {
 [[nodiscard]] ICLFORGE_AC3_EXPORT std::optional<Destination> parse_destination(std::string_view token);
 
 inline constexpr std::string_view kAssignmentSyntax =
-    "<source>.<channel>[-<channel2>]:<dest>[@<trim>][,...] - dest is a channel name, obj, objm, "
-    "p1, p2 or none; a channel range is only legal with obj, objm or none, and folds to one mono "
-    "object with objm; trim is an optional signed dB gain in [-24,24] on <dest>, e.g. L@-3.5, "
-    "applied wherever that channel's content reaches the stream";
+    "<source>.<channel>[-<channel2>]:<dest>[@<trim>][,...]";
 
 // The `map=` option's whole spec: comma-separated `<source>.<channel>:<dest>`
 // entries (`<channel>` may be a `first-last` range, legal only when `<dest>`

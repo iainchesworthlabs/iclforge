@@ -35,10 +35,11 @@ The first build also builds the native libraries, which takes about 25 minutes. 
 *The idle screen with the code for a server.*
 
 1. Start the app on the box. The screen shows the name of the sink (`Hearth on <the box's name>`), its address and its port. It also tells you that the sink is not paired.
-2. In Hearth, open the [Network page](desktop-player.md#network), select the sink and click **Pair with this computer**. The TV shows a code of six digits. If the server asks for a QR code, the TV also shows one.
-3. Type the code in Hearth.
-4. On the Network page, make a group with this sink in it. A group can have only one sink. Without a group, Hearth cannot play to the sink, and the idle screen tells you so.
-5. Select the group in the [output picker](desktop-player.md#where-it-plays) of Hearth, and play a file.
+2. On the TV, select <!-- ste-off -->**Allow pairing**<!-- ste-on --> and press OK. A server can pair during the next five minutes, and the sink does not play during that time.
+3. In Hearth, open the [Network page](desktop-player.md#network), select the sink and click **Pair with this computer**. The TV shows a code of six digits. If the server asks for a QR code, the TV also shows one.
+4. Type the code in Hearth. Do not use a code that shows when you did not select <!-- ste-off -->**Allow pairing**<!-- ste-on -->.
+5. On the Network page, make a group with this sink in it. A group can have only one sink. Without a group, Hearth cannot play to the sink, and the idle screen tells you so.
+6. Select the group in the [output picker](desktop-player.md#where-it-plays) of Hearth, and play a file.
 
 ![The idle screen of a paired sink that has not played yet: "To play, add this sink to a group on Hearth's Network page"](screenshots/android-idle-first-run.png)
 

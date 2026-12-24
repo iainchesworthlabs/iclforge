@@ -106,7 +106,9 @@ target_include_directories(hearth_qmltests PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/src"
     "${CMAKE_SOURCE_DIR}/apps/shared/preferences/src"
     "${CMAKE_SOURCE_DIR}/apps/shared/cdg-picture/src"
-    "${CMAKE_SOURCE_DIR}/apps/shared/media/src")
+    "${CMAKE_SOURCE_DIR}/apps/shared/media/src"
+    # multi_track_files.hpp, for TestServices.stageTwoTracks().
+    "${CMAKE_SOURCE_DIR}/tests/support")
 target_compile_definitions(hearth_qmltests PRIVATE
     QUICK_TEST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/qml")
 target_link_libraries(hearth_qmltests PRIVATE

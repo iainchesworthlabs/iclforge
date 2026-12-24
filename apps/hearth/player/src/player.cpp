@@ -36,6 +36,22 @@ namespace {
 
 }  // namespace
 
+bool PlayerOptions::set_speakers(std::string_view speakers) {
+    // The order of WAVEFORMATEXTENSIBLE's channel mask, in which 7.1's rear pair comes before its sides.
+    if (speakers == "2.0") {
+        layout = "2.0";
+    } else if (speakers == "5.1") {
+        layout = "L,R,C,LFE,Ls,Rs";
+    } else if (speakers == "7.1") {
+        layout = "L,R,C,LFE,Lrs,Rrs,Ls,Rs";
+    } else {
+        return false;
+    }
+    output_count = static_cast<std::int32_t>(render::OutputLayout::parse(layout)->slots());
+    pcm_channels = output_count == 2 ? std::vector<std::int32_t>{2} : std::vector<std::int32_t>{output_count, 2};
+    return true;
+}
+
 // What every connection's outputs say about themselves, for the status line.
 class PlayerOutputs final : public sink::Outputs {
    public:
@@ -103,7 +119,12 @@ class PlayerOutputs final : public sink::Outputs {
     [[nodiscard]] std::unique_ptr<ScheduledPcmSink> make_sink() {
         ScheduledPcmSink::Options sink_options;
         sink_options.gain = static_cast<float>(std::pow(10.0, options_.gain_db / 20.0));
+        sink_options.hold = &hold();
         return std::make_unique<ScheduledPcmSink>(device_(), steady_now_us, sink_options);
+    }
+
+    [[nodiscard]] render::OutputLayout layout() const {
+        return render::OutputLayout::parse(options_.layout).value_or(render::OutputLayout::stereo());
     }
 
    private:
@@ -188,12 +209,16 @@ class PcmStreamOutput final : public sink::StreamOutput {
     std::uint32_t streams_ = 0;
 };
 
-// _iclforge_player@v1: the bursts decoded by libs/sink, objects rendered, folded to stereo.
+// _iclforge_player@v1: the bursts decoded by libs/sink and rendered to the speakers, objects included.
 class PlayerBurstOutput final : public sink::DecodingBurstOutput {
    public:
     // `pcm` is the sink the decoding output owns; `raw` is the same, kept for the counts.
-    PlayerBurstOutput(PlayerOutputs& board, std::unique_ptr<ScheduledPcmSink> pcm, ScheduledPcmSink* raw)
-        : sink::DecodingBurstOutput(*render::OutputLayout::parse("2.0"), std::move(pcm)), board_(&board), pcm_(raw) {
+    PlayerBurstOutput(PlayerOutputs& board, const render::OutputLayout& layout, std::unique_ptr<ScheduledPcmSink> pcm,
+                      ScheduledPcmSink* raw)
+        : sink::DecodingBurstOutput(layout, std::move(pcm)),
+          board_(&board),
+          pcm_(raw),
+          channels_(static_cast<std::int32_t>(layout.slots())) {
         board_->watch(pcm_, true);
     }
     ~PlayerBurstOutput() override { board_->watch(pcm_, false); }
@@ -201,7 +226,7 @@ class PlayerBurstOutput final : public sink::DecodingBurstOutput {
     bool start(const sendspin::player::StreamStart& stream) override {
         const bool started = sink::DecodingBurstOutput::start(stream);
         board_->note(started ? "playing" : "refused",
-                     stream.data_type == sendspin::player::DataType::kAc3 ? "ac3" : "eac3", 2);
+                     stream.data_type == sendspin::player::DataType::kAc3 ? "ac3" : "eac3", channels_);
         return started;
     }
     void clear() override {
@@ -219,7 +244,7 @@ class PlayerBurstOutput final : public sink::DecodingBurstOutput {
             board_->invalid(undecodable() - before);
         }
         if (const auto& report = decoder()) {
-            board_->note_decoder(report->objects, report->objects_placed, 2);
+            board_->note_decoder(report->objects, report->objects_placed, channels_);
         }
     }
     [[nodiscard]] sink::OutputCounts counts() const override {
@@ -234,6 +259,7 @@ class PlayerBurstOutput final : public sink::DecodingBurstOutput {
    private:
     PlayerOutputs* board_;
     ScheduledPcmSink* pcm_;
+    std::int32_t channels_;
 };
 
 }  // namespace
@@ -245,7 +271,7 @@ std::unique_ptr<sink::StreamOutput> PlayerOutputs::stream(std::uint64_t /*connec
 std::unique_ptr<sink::BurstStreamOutput> PlayerOutputs::bursts(std::uint64_t /*connection*/) {
     std::unique_ptr<ScheduledPcmSink> pcm = make_sink();
     ScheduledPcmSink* const raw = pcm.get();
-    return std::make_unique<PlayerBurstOutput>(*this, std::move(pcm), raw);
+    return std::make_unique<PlayerBurstOutput>(*this, layout(), std::move(pcm), raw);
 }
 
 std::expected<std::unique_ptr<Player>, std::string> Player::start(PlayerOptions options, PlayerLog& log,
@@ -270,7 +296,6 @@ std::uint16_t Player::port() const { return core_->port(); }
 std::string Player::client_id() const { return core_->client_id(); }
 std::string Player::pairing_token() const { return core_->pairing_token(); }
 void Player::open_window() { core_->open_window(); }
-void Player::reset_rounds() { core_->reset_rounds(); }
 void Player::cancel_pairing() { core_->cancel_pairing(); }
 sink::Sink::Totals Player::totals() const { return core_->totals(); }
 PlayerStatus Player::status() const { return outputs_->status(); }

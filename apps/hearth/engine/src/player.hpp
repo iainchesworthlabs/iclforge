@@ -21,6 +21,7 @@
 #include "bitstream_sink.hpp"
 #include "decoder_settings.hpp"
 #include "diagnostic_log.hpp"
+#include "item_lyrics.hpp"
 #include "network_group_sink.hpp"
 #include "output_decision.hpp"
 #include "pcm_sink.hpp"
@@ -195,6 +196,12 @@ public:
     void remove(std::size_t index);
     bool move(std::size_t from, std::size_t to);
     void clear();
+    // Which audio track of its file `index` plays (QueueItem::track). The
+    // item playing goes on from where it had got to in the new track, through
+    // an output opened for it, so there is a gap; any other plays it when its
+    // turn comes. False, changing nothing, for an index out of range or the
+    // track it has. An item playing out its last units finishes as it is.
+    bool set_track(std::size_t index, std::optional<std::uint64_t> track);
     // Plays `index` from its start, as choosing it in the list does.
     TransportOutcome play_item(std::size_t index);
     // Stops whatever plays and makes `index` current without starting it, so
@@ -211,6 +218,9 @@ public:
     // output. An item's lyric file is read when the clock reaches it, or when the output is opened
     // again (a new stream: its members' lyrics went with the old one).
     void follow_lyrics();
+    // Gives the group the words of the item at `at`, and what is playing with them.
+    void send_lyrics(const PlayPosition& at, const std::string& document, const std::string& title,
+                     const std::string& artist, const std::string& album);
 
     // The newest meter snapshot the device's clock has reached since the last
     // call, copied into `latest`; false when there is none. The meters run on
@@ -524,10 +534,13 @@ private:
                                    std::uint64_t start);
     // Queues the chunk in progress, if there is one: at 24 units, and when the item ends.
     void flush_truehd_chunk();
-    // Opens `path` as the settings say, which for a file with a TrueHD track first and a
+    // Opens `item` as the settings say, which for a file with a TrueHD track first and a
     // compressed one after it (settings_.track) includes which of the two plays: the compressed one
-    // where the output decision for it is a bitstream, else the TrueHD, decoded here.
-    [[nodiscard]] std::expected<Session, std::string> open_session(const std::string& path) const;
+    // where the output decision for it is a bitstream, else the TrueHD, decoded here. An item with a
+    // track of its own plays that one.
+    [[nodiscard]] std::expected<Session, std::string> open_session(const QueueItem& item) const;
+    // open_session() before the settings' associated service is chosen.
+    [[nodiscard]] std::expected<Session, std::string> open_track(const QueueItem& item) const;
     [[nodiscard]] HeldOutput held_output() const;
     // Why the prepared item cannot join the open output although the
     // transport would join it, or empty: another endpoint, or units the
@@ -581,6 +594,9 @@ private:
     // Takes the report of the unit whose last `frames` frames were just
     // taken.
     void take_report(const UnitReport& report, std::size_t frames);
+    // The settings a decode here is built with: the listener's, with the TrueHD presentation the
+    // output decision states where the listener has left it automatic.
+    [[nodiscard]] DecoderSettings decoding_settings() const;
     // Builds the decoder for `rate` from the current settings, or a
     // transcode's from its own.
     void build_decoder(std::uint32_t rate, bool transcode);
@@ -653,6 +669,9 @@ private:
     OutputChoice choice_;
     // A decision to take again once a join has been heard (refollow()).
     bool refollow_pending_ = false;
+    // The item playing is to be opened again whatever the decision says, for a track chosen since
+    // it started (set_track()).
+    bool reopen_for_track_ = false;
     // A bitstream or a network group's packing: E-AC-3 units wait here until
     // they make six blocks. `packed_frames_` is how many content frames they
     // code, and `packed_spans_` whose they are - a bitstream's own; a
@@ -716,6 +735,8 @@ private:
     std::array<double, render::OutputLayout::kMaxSlots> trim_db_{};
     std::array<double, render::OutputLayout::kMaxSlots> delay_ms_{};
     double crossover_hz_ = render::LayoutRenderer::kDefaultCrossoverHz;
+    // StreamDecoder::keep_ac4_delay() for the output open: set as it opens.
+    bool keep_ac4_delay_ = false;
     render::TrimDelay trim_delay_;
     std::vector<float> trim_delay_storage_;
     // The rate trim_delay_ is configured for, kept apart from decoder_rate_:
@@ -773,6 +794,7 @@ private:
     std::optional<Session> prepared_;
     std::size_t prepared_index_ = Queue::kNone;
     std::string prepared_path_;
+    std::optional<std::uint64_t> prepared_track_;
     std::optional<OutputChoice> prepared_choice_;
     // The next item, when it would not open and an item that fails stops
     // playback, and why: the transport hears of it once the current item has
@@ -802,6 +824,8 @@ private:
     std::size_t lyrics_queue_item_ = Queue::kNone;
     std::uint32_t lyrics_opens_ = 0;
     std::int64_t lyrics_serial_ = 0;
+    // The lyrics inside the item's file, on their way, where there are none beside it.
+    EmbeddedLyricsReader embedded_lyrics_;
     std::vector<PlayedItem> history_;
     std::vector<Segment> segments_;
     // Built for the output's layout and rate; the history entry whose blocks

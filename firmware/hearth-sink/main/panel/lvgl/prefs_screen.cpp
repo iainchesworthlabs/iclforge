@@ -695,6 +695,10 @@ void apply_value(std::size_t row, const std::string& word) {
     }
     const prefs::SetResult result = prefs::set_value(preferences_backend(), *g.entries[row].pref, word);
     g.status_text = result.ok ? std::string() : result.message;
+    // The row itself shows no value that changed.
+    if (result.ok && std::string_view(g.entries[row].pref->id) == "allow-pairing") {
+        g.status_text = "A server can pair for the next five minutes.";
+    }
     g.status_ms = now_ms();
     g.dirty = true;
 }

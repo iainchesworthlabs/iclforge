@@ -239,6 +239,9 @@ class Backend {
     // other id reaches the board). False when there is no such pairing.
     [[nodiscard]] virtual std::vector<sysactions::paired::Server> paired_servers() const = 0;
     [[nodiscard]] virtual bool forget_server(std::string_view server_id) = 0;
+    // Opens a pairing window for five minutes, in which a server can pair by the code the board shows. False with no
+    // Sendspin player running.
+    [[nodiscard]] virtual bool allow_pairing() = 0;
 };
 
 using GetFn = std::string (*)(const Backend&);
@@ -752,6 +755,9 @@ inline constexpr std::array<ChoiceDef, 3> kNetworkChoices{{
     return now.available ? std::string() : now.reason;
 }
 
+[[nodiscard]] inline bool set_allow_pairing(Backend& backend, std::string_view word) {
+    return word == "run" && backend.allow_pairing();
+}
 [[nodiscard]] inline bool set_restart(Backend& backend, std::string_view word) {
     return word == "run" && !backend.restart().has_value();
 }
@@ -838,7 +844,7 @@ inline constexpr std::array<ChoiceDef, 2> kLateNightChoices{{
 
 }  // namespace detail
 
-inline constexpr std::array<Pref, 22> kRegistry{{
+inline constexpr std::array<Pref, 23> kRegistry{{
     {.id = "now-view",
      .group = Group::kDisplay,
      .label = "Screen without lyrics",
@@ -1087,6 +1093,18 @@ inline constexpr std::array<Pref, 22> kRegistry{{
      .set = &detail::set_nothing,
      .on_reset = OnReset::kKeep,
      .button = "View"},
+    {.id = "allow-pairing",
+     .group = Group::kSystem,
+     .label = "Allow pairing",
+     .note = "For five minutes, a server can ask this player for a pairing code. Nothing plays meanwhile.",
+     .kind = Kind::kAction,
+     .apply = Apply::kLive,
+     .route = "/pairing",
+     .availability = &detail::needs_sendspin,
+     .get = &detail::get_nothing,
+     .set = &detail::set_allow_pairing,
+     .on_reset = OnReset::kKeep,
+     .button = "Allow"},
     {.id = "paired-servers",
      .group = Group::kSystem,
      .label = "Paired servers",

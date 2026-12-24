@@ -1,0 +1,1 @@
+**`hearth-player --speakers 5.1` and `--speakers 7.1` play surround.** AC-3 and E-AC-3 streams, objects included, are rendered to those speakers, and the player lists PCM and FLAC at six or eight channels, so a group sends it multichannel PCM.

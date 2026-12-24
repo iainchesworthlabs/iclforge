@@ -1236,7 +1236,7 @@ ApplicationWindow {
         case "bed-unknown":
             return qsTr("The channel layout \"%1\" is not one this Forge knows. It was left as it was.").arg(a[0]);
         case "busy":
-            return qsTr("An encode is running. Open the project when it has finished.");
+            return qsTr("An encode is in progress. Open the project after it.");
         }
         return m.code;
     }
@@ -1759,7 +1759,9 @@ ApplicationWindow {
             }
             Text {
                 Layout.preferredWidth: 380
-                text: qsTr("Anything past a bed and its LFE needs Dolby Digital Plus, so the codec follows the channels — the file becomes .ec3 rather than .ac3. Every modern receiver reads it; a DVD player will not.")
+                text: qsTr("Anything past a bed and its LFE needs Dolby Digital Plus, so the "
+                           + "codec follows the channels — the file becomes .ec3, not .ac3. Every "
+                           + "modern receiver reads it; a DVD player will not.")
                 wrapMode: Text.WordWrap
                 font.pixelSize: Theme.fontSmall
                 color: Theme.neutral700
@@ -3871,7 +3873,10 @@ ApplicationWindow {
                                 Text {
                                     visible: window.showExplanations
                                     Layout.fillWidth: true
-                                    text: qsTr("Two means two independent low-frequency channels carrying different signal — not one signal sent to two subwoofers. This is what makes a 7.2.4 rather than a 7.1.4.")
+                                    text: qsTr("Two means two independent low-frequency channels "
+                                               + "with different signals, not one signal to two "
+                                               + "subwoofers. This is the difference between 7.2.4 "
+                                               + "and 7.1.4.")
                                     wrapMode: Text.WordWrap
                                     font.pixelSize: Theme.fontMono
                                     color: Theme.textMuted
@@ -4025,7 +4030,10 @@ ApplicationWindow {
                                             return qsTr("Object mode fixes the bed at 5.1. The positions above describe the bed, not the objects.");
                                         }
                                         if (EncoderController.codecIndex === 1) {
-                                            return qsTr("Anything past a bed and its LFE needs Dolby Digital Plus, so the codec has followed the channels — up to sixteen rendered locations, including a second, independent LFE.");
+                                            return qsTr("More channels than a bed and its LFE need Dolby "
+                                                        + "Digital Plus, so the codec follows the "
+                                                        + "channels. The maximum is sixteen locations, "
+                                                        + "with a second, independent LFE.");
                                         }
                                         return qsTr("A bed with or without an LFE is Dolby Digital, capped at 5.1. Adding any extra — rear, ceiling or a second LFE — moves the stream to Dolby Digital Plus.");
                                     }
@@ -4307,7 +4315,14 @@ ApplicationWindow {
                                 Text {
                                     visible: window.tier !== "guided" && window.showExplanations
                                     Layout.fillWidth: true
-                                    text: qsTr("Sends the encoded stream as IEC 61937 bursts in exclusive mode, so the receiver decodes it. AC-3 rides data-type-1 bursts and E-AC-3 data-type-21 bursts at four-times rate — each endpoint's label says which it accepts, and Play stays greyed for a stream the selected endpoint cannot take. Only S/PDIF and HDMI endpoints can bitstream at all.")
+                                    text: qsTr("Sends the encoded stream as IEC 61937 bursts in "
+                                               + "exclusive mode, so the receiver decodes it. AC-3 "
+                                               + "uses data-type-1 bursts, and E-AC-3 uses "
+                                               + "data-type-21 bursts at four times the rate. The "
+                                               + "label of each endpoint shows which it accepts. "
+                                               + "If the endpoint does not accept the stream, you "
+                                               + "cannot press Play. Only S/PDIF and HDMI "
+                                               + "endpoints accept a bitstream.")
                                     wrapMode: Text.WordWrap
                                     font.pixelSize: Theme.fontMono
                                     color: Theme.textMuted
@@ -4335,7 +4350,10 @@ ApplicationWindow {
                                 Text {
                                     Layout.fillWidth: true
                                     text: EncoderController.atmosEnabled
-                                          ? qsTr("Object mode is on — the Annex E tools don't apply here. The JOC bed is coded with the encoder's own fixed tool choices; turn object mode off on the Objects tab to hand-drive coupling, SPX or AHT.")
+                                          ? qsTr("Object mode is on — the Annex E tools do not "
+                                                 + "apply here. The encoder uses fixed tools for "
+                                                 + "the JOC bed. To set coupling, SPX or AHT, turn "
+                                                 + "object mode off on the Objects tab.")
                                           : qsTr("AC-3 has no Annex E tools — coupling bands, spectral extension and AHT exist in the E-AC-3 syntax only. Switch the codec to Dolby Digital Plus on the Format tab and they appear here.")
                                     wrapMode: Text.WordWrap
                                     font.pixelSize: Theme.fontNormal
@@ -4607,7 +4625,10 @@ ApplicationWindow {
                                                 // it the text ran through the card's own
                                                 // right border mid-word.
                                                 Layout.preferredWidth: 1
-                                                text: qsTr("Heavy compression (§7.7.2) is a peak ceiling in the mono downmix at syncframe resolution — an assurance for links that overmodulate, not the subjectively pleasing reduction dynrng provides.")
+                                                text: qsTr("Heavy compression (§7.7.2) is a peak ceiling in "
+                                                           + "the mono downmix, set for each syncframe. It "
+                                                           + "protects links that overmodulate. It does not "
+                                                           + "sound as good as the reduction of dynrng.")
                                                 color: Theme.textMuted
                                                 font.pixelSize: Theme.fontSmall
                                                 wrapMode: Text.WordWrap
@@ -4691,7 +4712,10 @@ ApplicationWindow {
 
                                             Text {
                                                 Layout.fillWidth: true
-                                                text: qsTr("Ch2's own peak ceiling (§7.7.2.2) - dual mono has no downmix to bound, so this is measured on programme 2's own signal, independently of the card above.")
+                                                text: qsTr("The peak ceiling of Ch2 (§7.7.2.2). Dual mono "
+                                                           + "has no downmix, so this uses only the signal of "
+                                                           + "programme 2. It is independent of the card "
+                                                           + "above.")
                                                 color: Theme.textMuted
                                                 font.pixelSize: Theme.fontSmall
                                                 wrapMode: Text.WordWrap
@@ -4766,7 +4790,11 @@ ApplicationWindow {
 
                                             Text {
                                                 Layout.fillWidth: true
-                                                text: qsTr("E-AC-3 dropped bsi's two coarse levels and carries a richer group inside mixmdate instead (Table E1.2), including an LFE mix level AC-3 has no way to express. \"Off\" is a decision in its own right: LFE mixing disabled, not merely turned down.")
+                                                text: qsTr("E-AC-3 does not have the two levels of bsi. It "
+                                                           + "has a larger group in mixmdate (Table E1.2), "
+                                                           + "with an LFE mix level that AC-3 does not have. "
+                                                           + "\"Off\" means that there is no LFE mix, not a "
+                                                           + "low level.")
                                                 color: Theme.textMuted
                                                 font.pixelSize: Theme.fontSmall
                                                 wrapMode: Text.WordWrap
@@ -4928,7 +4956,16 @@ ApplicationWindow {
 
                                     Text {
                                         Layout.fillWidth: true
-                                        text: qsTr("What the stream says about itself, not about how to decode it: which service this is (ATSC A/53 and DVB key associated-service handling off it), how the mix was monitored, and the Dolby Surround / Headphone / Surround EX flags. AC-3 carries the last three only under Annex D, which reuses the two time code fields \u00a7D1 says were never applied for their original purpose; E-AC-3 gathers the whole group into infomdat, which naming any of these turns on.")
+                                        text: qsTr("Information about the stream that does not "
+                                                   + "change how it decodes. It has the type of "
+                                                   + "service, which ATSC A/53 and DVB use for "
+                                                   + "associated services. It also has the monitor "
+                                                   + "level of the mix, and the Dolby Surround, "
+                                                   + "Headphone and Surround EX flags. AC-3 carries "
+                                                   + "the last three only under Annex D, in the two "
+                                                   + "time code fields that had no use before (§D1). "
+                                                   + "E-AC-3 puts all of them into infomdat. If you "
+                                                   + "set one of these, infomdat is on.")
                                         color: Theme.textMuted
                                         font.pixelSize: Theme.fontSmall
                                         wrapMode: Text.WordWrap
@@ -5202,7 +5239,14 @@ ApplicationWindow {
                                     Text {
                                         objectName: "ac4ObjectsLimits"
                                         Layout.fillWidth: true
-                                        text: qsTr("AC-4 objects are written at 2 048 samples a frame with one position update per object a frame, %1 objects at most, the LFE one of them, to a raw stream or an MP4 file. Encoding also writes %2 beside the stream, the scene the command below reads. The coding and the dialnorm are on the AC-4 tab, the codec on the Format tab.")
+                                        text: qsTr("AC-4 objects use 2 048 samples a frame, with "
+                                                   + "one position update for each object in a frame. "
+                                                   + "The maximum is %1 objects, and the LFE is one "
+                                                   + "of them. The output is a raw stream or an MP4 "
+                                                   + "file. The encode also writes %2 beside the "
+                                                   + "stream. This is the scene that the command "
+                                                   + "below reads. The coding and the dialnorm are on "
+                                                   + "the AC-4 tab, the codec on the Format tab.")
                                               .arg(EncoderController.objectLimit)
                                               .arg(EncoderController.ac4PathsName)
                                         wrapMode: Text.WordWrap
@@ -5566,7 +5610,9 @@ ApplicationWindow {
                                         }
                                         Text {
                                             Layout.fillWidth: true
-                                            text: qsTr("Looking at the room from the side: front↔rear is horizontal, floor↔ceiling is vertical — not just up/down.")
+                                            text: qsTr("Looking at the room from the side: front↔rear "
+                                                       + "is horizontal, floor↔ceiling is vertical — not "
+                                                       + "only up/down.")
                                             wrapMode: Text.WordWrap
                                             font.pixelSize: Theme.fontMicro
                                             color: Theme.neutral500
@@ -6869,7 +6915,11 @@ ApplicationWindow {
                                                  && livePositionBox.scheme !== ""
                                         Layout.fillWidth: true
                                         text: livePositionBox.scheme === "osc"
-                                              ? qsTr("Objects an OSC message addresses (/object/<n>/xyz, 0-based) move live; anything it never addresses stays where you left it. \"any interface\" opens the port beyond this machine — leave it off unless you mean to.")
+                                              ? qsTr("OSC messages (/object/<n>/xyz, from 0) move "
+                                                     + "their objects live. All other objects stay "
+                                                     + "where you put them. \"any interface\" opens the "
+                                                     + "port to other machines — keep it off if you do "
+                                                     + "not need that.")
                                               : livePositionBox.scheme === "midi"
                                               ? qsTr("MIDI channel 1 is the first object, channel 2 the second. Controllers 16, 17 and 18 are x, y and height, 7 the gain, 19 the LFE send; 121 gives the object back. An object with no message stays where you left it.")
                                               : qsTr("The left stick moves one object across the room and the right stick moves it up and down. The shoulder buttons choose the object; B (circle) gives it back.")
@@ -7102,13 +7152,25 @@ ApplicationWindow {
                                     text: {
                                         if (EncoderController.atmosEnabled) {
                                             return EncoderController.liveDownmixLeg
-                                                ? qsTr("The encode is a 5.1 bed with %1 objects; the receiver leg is a Dolby Digital 5.1 downmix of that bed. Every object move is visible on the meters and the soundfield, but %2 can only bitstream Dolby Digital — the amplifier plays the downmix, not the motion.")
+                                                ? qsTr("The encode is a 5.1 bed with %1 objects. The "
+                                                       + "receiver gets a Dolby Digital 5.1 downmix of "
+                                                       + "that bed. The meters and the soundfield show "
+                                                       + "each move of an object. But %2 accepts only "
+                                                       + "Dolby Digital — the amplifier plays the "
+                                                       + "downmix, not the motion.")
                                                       .arg(EncoderController.objectCount)
                                                       .arg(EncoderController.liveReceiverName)
-                                                : qsTr("The encode is a 5.1 bed with %1 objects; the receiver leg is that Dolby Digital Plus 5.1 bed. Every object move is visible on the meters and the soundfield, but a consumer decoder gates object decoding — the amplifier plays the bed, not the motion.")
+                                                : qsTr("The encode is a 5.1 bed with %1 objects. The "
+                                                       + "receiver gets that Dolby Digital Plus 5.1 bed. "
+                                                       + "The meters and the soundfield show each move of "
+                                                       + "an object. But a consumer decoder does not "
+                                                       + "decode these objects — the amplifier plays the "
+                                                       + "bed, not the motion.")
                                                       .arg(EncoderController.objectCount);
                                         }
-                                        return qsTr("The encode is %1; the receiver leg is a Dolby Digital %2 downmix — everything past it is visible on the meters, not audible on the amplifier.")
+                                        return qsTr("The encode is %1. The receiver gets a Dolby "
+                                                    + "Digital %2 downmix — the meters show the other "
+                                                    + "channels, but the amplifier does not play them.")
                                               .arg(EncoderController.channelShapeName)
                                               .arg(EncoderController.liveLegShapeName);
                                     }
@@ -7651,7 +7713,9 @@ ApplicationWindow {
                                         Text {
                                             Layout.fillWidth: true
                                             text: EncoderController.liveWritingToDisk
-                                                  ? qsTr("The take is being written to disk, so the layout is fixed for this run — a restart would clobber the first half of the file.")
+                                                  ? qsTr("The app writes the take to disk, so you cannot "
+                                                         + "change the layout during this run. A restart "
+                                                         + "would erase the first part of the file.")
                                                   : qsTr("A layout change is a deliberate act, not a silent one: the stream stops, the receiver renegotiates, and about a second of audio is lost. The receiver's own display changes with it.")
                                             color: Theme.textMuted
                                             font.pixelSize: Theme.fontSmall
@@ -8234,7 +8298,7 @@ ApplicationWindow {
                         // its own does not say where the file lands or that
                         // nothing is sent anywhere.
                         Accessible.description: EncoderController.busy
-                            ? qsTr("An encode is running. The runs strip shows its progress.")
+                            ? qsTr("An encode is in progress. The runs strip shows how far it is.")
                             : qsTr("Encodes the loaded sources into the output folder set in Settings. The runs strip reports the result.")
                         enabled: EncoderController.sourceReady && !EncoderController.busy
                         highlighted: true

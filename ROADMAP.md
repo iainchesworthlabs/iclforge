@@ -28,7 +28,7 @@ Some rows have a size: **S** (some hours), **M** (one or two days), **L** (one w
 
 | Part | Complete | Not complete | More information |
 |---|---|---|---|
-| Desktop player | The queue, gapless playback, passthrough, the seven pages, and the packages for Windows, macOS and Linux. The `.dmg` of a macOS release does not contain Hearth. | See the list below. | [Hearth](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/hearth/index.md), [user guide](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/hearth/desktop-player.md) |
+| Desktop player | The queue, gapless playback, passthrough, the seven pages, and the packages for Windows, macOS and Linux. On macOS, Hearth has its own zip from the next release. | See the list below. | [Hearth](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/hearth/index.md), [user guide](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/hearth/desktop-player.md) |
 | Karaoke (Annex C) | The Karaoke page of Hearth, with the lyrics and a microphone score. The Karaoke flow of the Forge GUI, and the commands of `forge`. The browser demo, the lyric strip of Crucible, and the ESP32 sinks. | See the list below. | [User guide](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/karaoke/index.md) |
 | Network output | Sendspin discovery, pairing and groups. In a group, each sink gets the coded stream, PCM or Opus. You can update the firmware of a sink from Hearth. CI tests this with aiosendspin 14.0.0, the version that Music Assistant uses. Its server refuses a sink that does not obey the specification. | A test with a real Music Assistant server | [Hearth](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/hearth/index.md) |
 | Hearth for Android | A Sendspin sink for Android TV that sends AC-3 and E-AC-3 to the receiver. It has the lyric screen, the controls and a pairing code as a QR code. There is one recorded run with a Shield and a receiver. | The decode on the device (phase 4), playback as an ordinary `player@v1` player (phase 5), a release package, and AC-4 | [README](https://github.com/iainchesworthlabs/iclforge/blob/main/apps/hearth/android/README.md) |
@@ -37,12 +37,7 @@ Some rows have a size: **S** (some hours), **M** (one or two days), **L** (one w
 These parts of the desktop player are not complete:
 
 - A recorded run of the passthrough from the window to a real receiver. CI uses a test link, and `forge play` uses the same code with real receivers.
-- Playback to the last network group before the network finds it. Hearth refuses the item until the group is ready.
 - The pictures of a paired sink and of a group on the Network page.
-- The other tracks of a container.
-- A function to remove an item from the queue.
-- The AC-4 objects on the Play page, and a Pro Logic II control on the Decoder page.
-- The removal of the decoder delay at the start of an AC-4 item. There is a gap of about 27 ms between two items.
 - A review of the six machine translations by native speakers.
 
 These parts of karaoke are not complete:
@@ -50,9 +45,7 @@ These parts of karaoke are not complete:
 - Karaoke in AC-4. The specification has no karaoke mode.
 - The decode of a karaoke stream on Android (phase 4). Hearth for Android sends the stream to the receiver.
 - A recorded run on a Mac of the function that follows the media of a different application. Developers report that Apple blocks this function from macOS 15.4.
-- Lyrics in an MP4 or Matroska file.
 - A microphone on a board (M8 to M10 of the microphone plan), which waits for decision D3.
-- A function that saves a performance as a karaoke stream in one step.
 
 **These are the levels of the sink hardware**, for one PCB with a pair of ES9080 DACs:
 
@@ -76,8 +69,6 @@ The decoder, the encoder, the IEC 61937 bursts, the programs and the ESP32 build
 | Encoder, experimental options | No external program read their output. The layouts are 3.0, 7.0, 7.1, 7.0.4 and 7.1.4 with the back pair, 9.X.4 and 22.2, and the other configurations of 5.X. The tools are ASPX_ACPL_1, A-CPL in stereo, some A-SPX tools, A-JCC and spectral noise fill. Objects and the efficient high frame rate mode are also experimental. |
 | IEC 61937 bursts | All four burst types are complete, with passthrough on ALSA and Android. We found no receiver that accepts AC-4. |
 | Forge GUI | AC-4 objects in a live session. Dialogue stems, EMDF payloads, and the gains of a presentation. |
-| Hearth | Pro Logic II on the Decoder page, and the gap of about 27 ms between two AC-4 items |
-| Bindings | The substreams, presentations, loudness, DRC, downmix and dialogue groups of the encoder. The WebAssembly module has no demonstration page. |
 | ESP32-P4 | 5.1.4 with A-SPX in real time. It uses 0.94 to 1.15 of the time of a frame. |
 | ESP32-S3 | 5.1 with A-SPX or A-CPL in real time |
 | ESP32-C6 | The decoder needs 286,365 bytes, which the C6 does not have with Wi-Fi. Hearth sends it PCM. |
@@ -89,9 +80,10 @@ The licence of Dolby Encoding Engine ended on 2026-11-06, and there is no renewa
 
 The rules for versions are in [`docs/library/api-stability.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/library/api-stability.md), with the conditions for the release. These steps wait for v1.0.0:
 
-- Change `SOVERSION` to the major version only.
-- Add `inline namespace v1`.
-- Make the ABI gate mandatory (`ABI_ENFORCE` in `_ci-core.yml`). It only gives a notice today.
+- Run `tools/release/freeze_abi.py --apply`. It adds `inline namespace v1` and makes the ABI gate mandatory. `SOVERSION` follows the major version automatically.
+- Make the lists of exported symbols again, because six of them are not up to date.
+- Change the package name `libiclforge0` to `libiclforge1`.
+- Publish the npm package for the first time, after the release.
 
 ### Library — TrueHD module (was IM5, Partial)
 
@@ -104,12 +96,12 @@ The substream for Atmos objects is **provisional**. No external program reads it
 | Decoder | Heavy DRC. The streams do not show the position of its bits. |
 | Encoder | An IIR filter, LSB bypass, a negative output shift, heavy DRC, noise, and MLP output |
 | Atmos objects (provisional) | A read by an external decoder. The Dolby Reference Player plays the bed, but it did not read the object metadata at 96 or 192 kHz. There are no measurements of the bed render for positions between the loudspeakers, for the height and for the size. `truehd-atmos` does not read IAB. |
-| Containers | An M2TS writer, and the combination of TrueHD with an AC-3 core on a disc ([`libs/containers/ERRATA.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/containers/ERRATA.md)). There is no external oracle for the MAT reader. |
+| Containers | A test of an `.m2ts` file with a disc player, and the PES headers of a disc's AC-3 core ([`libs/containers/ERRATA.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/containers/ERRATA.md)). There is no external oracle for the MAT reader. |
 | Forge | `live` and `fmp4` refuse TrueHD. There is no recorded run of `play` that sends TrueHD to a receiver. |
 | Hearth | A recorded run of MAT on WASAPI and Core Audio. On Android there is one run, in stereo, with a Shield Pro and one receiver. A network group does not start at the restart before a seek. |
 | Crucible | A recorded run of the TrueHD mode with a receiver |
 | ESP32 sinks | 5.1 on the ESP32-S3, which is too slow through the sink. The S3 lists only 2.0. The memory of the C6 is too small for the decoder. See [ESP32-S3](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/platforms/bare-metal/esp32-s3.md#truehd). |
-| Bindings | The encoder, the Atmos layer and the edits of metadata |
+| Bindings | The Atmos layer and the edits of metadata |
 | Comparison with Dolby Encoding Engine | The licence ended on 2026-11-06, so new comparisons need a new licence or other Dolby streams. The existing set is on the computer of the owner. |
 
 ### Crucible — cross-platform product (was UX12, Partial)
@@ -132,7 +124,8 @@ The code is in `libs/audio/src/backend/macos/process_tap.mm`, and CI compiles it
 | Backend | State |
 |---|---|
 | Linux, ALSA passthrough | **Confirmed**, from a Raspberry Pi to an AV receiver |
-| Linux, PipeWire | **Confirmed** on a Raspberry Pi, also with the live path of Crucible |
+| Linux, PipeWire | **Confirmed** on a Raspberry Pi, also with the live path of Crucible. The capture that follows the streams of an application operated only with PipeWire 1.0.5 and software devices |
+| Linux, ALSA device events | **Not confirmed** with a real sound card. The tests use a copy of `/dev/snd` |
 | Windows, WASAPI exclusive mode | **Confirmed** with an Onkyo TX-RZ740 |
 | macOS, the Core Audio tap and the desktop programs | **Not confirmed** on a real Mac |
 | Raspberry Pi 5, and a second Android TV | **Not tested** |
@@ -150,7 +143,6 @@ A release has these functions, but some work remains.
 | **Object signing of E-AC-3** | Nothing is planned. The project does not supply a key. See [Object signing](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/concepts/object-signing.md#decode-modes). |
 | **AC-4 content signing** | The open questions at the top of `libs/ac4/ERRATA.md`. The code does not have a second entry, revocation and other digests, and it refuses an MP4 file. The project does not supply a key or a certificate. TrueHD does not have this function. See [Signing](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/library/signing.md#ac-4-content-signing). |
 | **Dolby reference content** | See the list below. |
-| **E-AC-3 with more than one programme** | The live mix of an associated service in Hearth. `forge monitor associated=` has it. See [capabilities](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/library/capabilities.md). |
 | **The same output from each compiler** (was VX12) | The expected hashes of the float32 encoder, which do not agree with a new GCC build. A fixed-point version of the transient detector is optional. |
 | **Listening test** (was VX9) | A first session. The tools are in `tools/listening/`. See [`tools/listening/responses/README.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/tools/listening/responses/README.md). |
 | **Translations of Crucible** (was CR1) | A review of the six machine translations by native speakers |
@@ -170,14 +162,13 @@ The checks with Dolby reference content are optional, and run only on a computer
 
 | Item | Notes | Was |
 |---|---|---|
-| API reference from the source code, and a documentation version for each release | Doxygen in MkDocs, with `latest` and `dev` | AP8 |
 | A GStreamer element, or an external encoder for FFmpeg, for more than 5.1 and for JOC | It would use the C API, and be in a different repository. | AP10 |
 | More checks with the Dolby Reference Player in CI | More than `none/cpl/spx/aht/all`, on a self-hosted Windows computer | VX5 |
 | Calibration of the perceptual criterion of the encoder | `kPerceptual` | EQ14 |
 | A plug-in for a DAW or an NLE | Only a study | — |
 | Common Encryption (ISO/IEC 23001-7) for E-AC-3, AC-3, AC-4 and TrueHD in MP4 | The readers refuse a protected track, and give its scheme, its original format and its default KID. They also refuse a protected track in Matroska and MPEG-TS. There is no test for a protected TrueHD track. A decrypt with your own keys is a plan of about 2.5 weeks, and waits for a decision of the owner. A writer is not planned in detail. | — |
 | One PCB with an ES9080 pair for the ESP32 sinks | See the table of the levels above. The TDM output of the P4 and the PCB remain. | — |
-| A vcpkg git registry | For `vcpkg install iclforge` | DR3 |
+| A vcpkg git registry | `tools/release/update_vcpkg_registry.py` makes its content. The repository remains. | DR3 |
 | winget and ConanCenter | The manifests are ready. The CLA and the submission remain. | DR4 |
 | AC-4 in the reports of performance and quality (**M**) | The speed, the memory and the [decode quality](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/quality-trend.md#ac-4-decode-quality) are complete. The trend of the encode quality and the comparison with other tools remain. | [Performance and quality](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/performance-quality.md) |
 | New names (phase N1, **L**) | The names in the repository are complete ([Renamed](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/renamed.md)), and PyPI has `iclforge`. The SonarCloud project key and the Homebrew formula and cask still have the old names. | — |

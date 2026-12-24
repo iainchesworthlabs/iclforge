@@ -113,7 +113,7 @@ The command is `compare_truehd_encoders.py --set none --corpus DIR`.
 | interview speech stereo (lossy source) a | 2 | 40 | 7,163,690 | 6,153,936 | 0.859 | 53.4% |
 | interview speech stereo (lossy source) b | 2 | 40 | 6,879,108 | 5,751,694 | 0.836 | 49.9% |
 
-A 7.1 file with the standard channel mask has BL and BR before SL and SR. TrueHD has Ls and Rs before Lrs and Rrs. `forge decode` writes no mask, so the last four channels of its output are in a different order. The script knows this order.
+A 7.1 file with the standard channel mask has BL and BR before SL and SR. TrueHD has Ls and Rs before Lrs and Rrs. `forge decode` writes the order of the mask, as FFmpeg does, so its output has the order of the source. If a source has no mask, forge reads it in the TrueHD order. Then the last four channels of the output are in a different order. The script knows this order.
 
 **What it shows.**
 

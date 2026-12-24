@@ -109,14 +109,13 @@ jobs:
 
       # The Windows runner image ships an LLVM, but not necessarily the pinned
       # one. Install the official build straight from the llvm-project release,
-      # pinned via llvm_windows_version to the same point release the Ubuntu
-      # 26.04 archive carries (see toolchain-versions.json's own comment), so
-      # both LLVM legs are on one version. Chocolatey is deliberately avoided:
+      # pinned via llvm_windows_version to a point release of the major
+      # the Linux legs take from apt.llvm.org (see toolchain-versions.json's own
+      # comment). Chocolatey is deliberately avoided:
       # its llvm package tracks whatever is newest and would drift off the pin.
       #
       # Checks the installed version before downloading anything: GitHub-hosted
-      # windows-latest ships an older LLVM major (currently 20.x against our
-      # pinned 22.x - see actions/runner-images' Windows software list) so it
+      # windows-latest ships an older LLVM major (see actions/runner-images' Windows software list) so it
       # never matches and always installs, but a self-hosted runner's own
       # Packer template now bakes this exact major in (see ci-runners'
       # scripts/windows/03-llvm-toolchain.ps1) and a prior job on that same
@@ -421,25 +420,31 @@ jobs:
                 throw "winget install exited with code $code"
               }
             } else {
-              Write-Host "winget not found - falling back to direct NSIS install"
+              Write-Host "winget not found - falling back to a direct MSI install"
               # Invoke-WebRequest renders a progress bar by default, and
               # updating it in a non-interactive CI console turns into the
               # dominant cost of the download - see this step's git history
               # (PR #673) for the 10-vs-36-minute measurement.
               $ProgressPreference = 'SilentlyContinue'
-              $url = "https://github.com/llvm/llvm-project/releases/download/llvmorg-$version/LLVM-$version-win64.exe"
-              $exe = Join-Path $env:RUNNER_TEMP "LLVM-$version-win64.exe"
+              # LLVM's Windows installer is an MSI from 23 on; 22 was an NSIS .exe.
+              $url = "https://github.com/llvm/llvm-project/releases/download/llvmorg-$version/LLVM-$version-win64.msi"
+              $msi = Join-Path $env:RUNNER_TEMP "LLVM-$version-win64.msi"
               $dlSw = [System.Diagnostics.Stopwatch]::StartNew()
-              Invoke-WebRequest -Uri $url -OutFile $exe
-              Write-Host "[$($dlSw.Elapsed.ToString('mm\:ss'))] download complete: $((Get-Item $exe).Length) bytes"
-              $code = Invoke-TimedProcess -FilePath $exe -ArgumentList @('/S') -Label 'NSIS install' -WatchDir $llvmDir
-              if ($code -ne 0) {
+              Invoke-WebRequest -Uri $url -OutFile $msi
+              Write-Host "[$($dlSw.Elapsed.ToString('mm\:ss'))] download complete: $((Get-Item $msi).Length) bytes"
+              $code = Invoke-TimedProcess -FilePath 'msiexec.exe' -ArgumentList @('/i', "`"$msi`"", '/qn', '/norestart') -Label 'MSI install' -WatchDir $llvmDir
+              # 3010: installed, and Windows wants a restart, which the compiler does not need.
+              if ($code -notin 0, 3010) {
                 throw "LLVM installer exited with code $code"
               }
             }
           }
 
-          # Neither winget nor the NSIS '/S' install adds this to PATH.
+          if (-not (Test-Path $clangCl)) {
+            throw "the installer reported success, but $clangCl does not exist"
+          }
+
+          # Neither winget nor the MSI adds this to PATH.
           "$llvmDir\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
           # Belt and braces for the $LASTEXITCODE propagation above: nothing
           # after the probe re-runs a native command, so make the step's
@@ -1044,6 +1049,13 @@ jobs:
             echo "::error::cpack produced no NSIS installer (.exe) - makensis is missing or cmake/Packaging.cmake's find_program() gate silently dropped NSIS again. Check the 'Install NSIS (Windows)' step and the configure log's warnings above."
             exit 1
           fi
+
+      # This runner has the Visual C++ runtime, and a user's computer possibly has not: no test
+      # that starts a program here can find a package without it.
+      - name: Assert the packages have the Visual C++ runtime (Windows)
+        if: matrix.packageable && (matrix.preset == 'windows-msvc' || (inputs.do_package && matrix.release_package)) && runner.os == 'Windows'
+        shell: bash
+        run: python tools/ci/check_windows_runtime.py packages/*.zip
 
       # The demo's own archive (cmake/Packaging.cmake's crucible component).
       # Without this the component could stop being packaged - a stale

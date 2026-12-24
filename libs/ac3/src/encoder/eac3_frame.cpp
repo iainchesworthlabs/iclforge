@@ -6130,6 +6130,8 @@ std::expected<AccessUnit, FrameError> AccessUnitEncoder::encode_access_unit(
                 programme.substreams, own, programme.program_seats, programme.program_tail, clev,
                 slev);
             last_dependent_metadata = metadata;  // same dynrng - §E3.8.5 already hands one to every substream
+            // has_value() is the condition of this block; clang-tidy 23 does not follow it here.
+            // NOLINTNEXTLINE(bugprone-unchecked-optional-access)
             last_dependent_metadata.compr = programme.heavy_program->next(peak, lead.dialnorm);
         }
 

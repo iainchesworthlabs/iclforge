@@ -846,6 +846,7 @@ endif()
 # Nothing to package under ICLFORGE_MINIMAL_DECODER - no application is built
 # and nothing is installed (see include(InstallLibrary) above).
 if(NOT ICLFORGE_MINIMAL_DECODER AND NOT ICLFORGE_MINIMAL_ENCODER)
+    include(WindowsRuntime)
     include(Packaging)
 endif()
 

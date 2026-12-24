@@ -78,6 +78,8 @@ RowLayout {
                 }
             }
 
+            NetworkSinkName { Layout.fillWidth: true }
+
             // These tabs are this sink's OWN settings - none of them make it
             // something Hearth plays to. That still takes a group, the same
             // as any other paired sink (Network.qml's own "paired" card, for

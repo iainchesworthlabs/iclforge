@@ -22,7 +22,7 @@
 // read lets that one finish and replaces any request not yet started - what a
 // page that follows the user's pick through a queue wants. A path described
 // before is served from the cache, unless the request asks for it to be read
-// again.
+// again. A path with another of its audio tracks chosen is another item.
 
 namespace iclforge::hearth {
 
@@ -40,7 +40,10 @@ public:
 
     // Asks for the item at `path`. `reread` ignores what the cache holds for
     // it, for a file that may have changed.
-    void request(const std::string& path, bool reread = false);
+    // `track` is the audio track of the file to describe, as a session plays it
+    // (QueueItem::track).
+    void request(const std::string& path, bool reread = false,
+                 std::optional<std::uint64_t> track = std::nullopt);
 
     // The description of the newest path asked for, once it is ready.
     [[nodiscard]] std::optional<MediaInfo> latest() const;
@@ -55,8 +58,13 @@ public:
     void sync();
 
 private:
-    struct Entry {
+    struct Asked {
         std::string path;
+        std::optional<std::uint64_t> track;
+        [[nodiscard]] bool operator==(const Asked&) const = default;
+    };
+    struct Entry {
+        Asked item;
         MediaInfo info;
     };
 
@@ -68,10 +76,10 @@ private:
     mutable std::mutex mutex_;
     std::condition_variable_any wake_;
     std::condition_variable settled_cv_;
-    std::optional<std::string> pending_;
+    std::optional<Asked> pending_;
     bool pending_reread_ = false;
-    // The newest path asked for, and its description once there is one.
-    std::string wanted_;
+    // The newest item asked for, and its description once there is one.
+    Asked wanted_;
     std::optional<MediaInfo> latest_;
     // Requests made, and requests answered or replaced.
     std::uint64_t asked_ = 0;

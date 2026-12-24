@@ -28,6 +28,7 @@ This page is not a promise that there are no defects. It gives the trust boundar
 | IAB (SMPTE ST 2098-2) streams and MXF track files | `iclforge::iab::parse_iabitstream`, `iclforge::iab::parse_mxf_iab`, `iclforge::iab::parse_iaframe` | `fuzz_iab_parse` |
 | IEC 61937 bursts from S/PDIF or HDMI, and the AC-4 sync frames that the packer reads | `iclforge::containers::iec61937::BurstReader`, `iclforge::containers::iec61937::read_ac4_sync_frame` | `fuzz_iec61937_unwrap` |
 | ADM XML with BW64 or RF64 (an optional build) | `iclforge::adm::parse_bw64`, with libadm and libbw64 | `fuzz_adm_parse`, only with `ICLFORGE_BUILD_ADM`. See [ADM](#adm-xml-and-bw64). |
+| The removal of an object layer. It finds the fields with the frame walk or the decoder, and then writes the frame. | `iclforge::ac3::io::strip_objects` | `fuzz_scan`, with the same seeds |
 | The signature of an object layer | `iclforge::ac3::signing::verify_atmos_frame` | `fuzz_signing_verify`. The key is a part of the input. |
 | Matroska and WebM | `iclforge::containers::matroska::demux`, `iclforge::containers::matroska::Reader` | `fuzz_matroska_demux` |
 | MP4 and ISOBMFF, with the boxes of a protected track (Common Encryption). The reader refuses such a track and does not decrypt it. | `iclforge::containers::mp4::demux`, `iclforge::containers::mp4::Reader`, `iclforge::containers::mp4::demux_seekable` | `fuzz_mp4_demux`, with protected files in its seeds |
@@ -257,7 +258,8 @@ With the Sentinel, a program can pair. It can play only on a player that permits
 
 A program without a key can also do these things:
 
-- **Try a small number of pairing codes.** The pairing uses CPace, so an attacker cannot test other codes offline after an incorrect one. A dynamic code permits 20 tries, and then the user of the device must reset the limit. A static code is valid only for five minutes after an action on the device. It permits five failures, on one connection.
+- **Try a small number of pairing codes.** The pairing uses CPace, so an attacker cannot test other codes offline after an incorrect one. A code is valid only for five minutes after an action on the device, on one connection. In that time, a dynamic code permits 20 tries, and a static code permits five.
+- **Show an incorrect code to the user of the device.** A server that relays the pairing of a different device can try to show or say its code through the player. Thus a player with dynamic codes does not play or show the data of a server during these five minutes. Hearth tells its user to permit the pairing on the device before they read a code.
 - **Show a sentence to the user of the server.** The text of `client/pair-pending` comes from a device that is not authenticated. The server shows a maximum of 200 bytes of it.
 - **Use connections, memory and time.** The table below gives the limits. There is no limit for the number of tries from one address.
 
@@ -284,7 +286,7 @@ The test sink keeps its identity key, its pairing key and its pairing records as
 - Play an HTTP URL, stop it, and set the volume.
 - Change the name, the layout, the slot width, the pins and the network of the board. `PUT /network` sends the password as clear text over HTTP.
 - Remove all the pairings, which gives the board a new identity, or remove the pairing of one server.
-- Reset the limit for incorrect pairing codes.
+- Permit a pairing with a code for five minutes.
 - Read the paired servers (`GET /pairing`): the name and the `server_id` of each, which is its public key.
 - Read the network name, the signal, the address and the firmware version.
 - Read `GET /status`, which includes the pairing code while a pairing is active.
@@ -301,7 +303,7 @@ A web page from a different site, on a computer in the same network, can send so
 
 A person who has the board can read them with `esptool`. That person can then act as the board, or join its network. To prevent this, turn on NVS encryption and flash encryption in your own build. There is no recorded test of a build with them.
 
-**The console is trusted.** A person at the USB port of the board can read the pairing token, set the network with Improv Wi-Fi, and use `pair forget` or `pair reset`.
+**The console is trusted.** A person at the USB port of the board can read the pairing token, set the network with Improv Wi-Fi, and use `pair forget` or `pair open`.
 
 **These are the limits of a board:**
 

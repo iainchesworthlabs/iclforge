@@ -189,6 +189,8 @@ public:
     Q_INVOKABLE void connectSink(const QString& id);
     // NetworkSinks::forget_pairing(): the sink has to be paired again.
     Q_INVOKABLE void forgetSink(const QString& id);
+    // NetworkSinks::rename_sink(), for a sink whose selectedSink.canRename is true.
+    Q_INVOKABLE void renameSink(const QString& id, const QString& name);
 
     [[nodiscard]] bool selectedSinkSettable() const { return selected_sink_settable_; }
     [[nodiscard]] QVariantMap sinkSpeakerSettings() const { return sink_speaker_settings_; }

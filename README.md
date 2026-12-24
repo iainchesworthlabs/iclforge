@@ -86,8 +86,8 @@ see:
 - **Shield Atmos Demo** (`apps/demos/android/`) sends live Atmos objects from an NVIDIA Shield to an AV
   receiver through HDMI. You move the objects with a controller. You must sideload the application. See
   [docs/platforms/android.md](docs/platforms/android.md).
-- The **browser demos** (`apps/demos/wasm/`) decode and encode AC-3 and E-AC-3 in a web page. They use the
-  library as WebAssembly. There are also AC-4 and TrueHD modules, but these have no demo page.
+- The **browser demos** (`apps/demos/wasm/`) decode and encode AC-3, E-AC-3, AC-4 and TrueHD in a web
+  page. They use the library as WebAssembly.
 
 ## SAST Tools
 
@@ -193,7 +193,7 @@ compares the platforms and gives the evidence for each result.
 You must have these tools:
 
 - CMake 3.28 or newer, and Ninja
-- a compiler: Visual Studio 2026 (MSVC) or clang-cl 22 on Windows, GCC 16 or Clang 22 on Linux
+- a compiler: Visual Studio 2026 (MSVC) or clang-cl 23 on Windows, GCC 16 or Clang 23 on Linux
 - [vcpkg](https://github.com/microsoft/vcpkg), for the desktop presets
 - a prebuilt Qt, only for the applications with a window: 6.5+ for the Forge GUI, 6.8+ for Hearth and
   Crucible. Do not use Qt from vcpkg.

@@ -258,7 +258,7 @@ TestCase {
         const limits = findByName(tab, "ac4ObjectsLimits");
         compare(limits.visible, true);
         verify(limits.text.indexOf("2 048 samples a frame") >= 0, limits.text);
-        verify(limits.text.indexOf("64 objects at most") >= 0, limits.text);
+        verify(limits.text.indexOf("maximum is 64 objects") >= 0, limits.text);
         verify(limits.text.indexOf("roundtrip-stereo-paths.json") >= 0, limits.text);
         compare(EncoderController.objectLimit, 64);
         // Nothing is refused for two objects at a plain rate.

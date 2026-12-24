@@ -68,6 +68,9 @@ struct Ac4Settings {
     // A stereo fold by the stream's preferred_dmx_method (Table 150), Lo/Ro
     // where it names none, rather than by DecoderSettings::stereo_fold.
     bool preferred_downmix = false;
+    // An Lt/Rt fold in its Pro Logic II form (Table 218) whatever the stream prefers. Only read
+    // where the fold is Lt/Rt.
+    bool pro_logic_ii = false;
     // The immersive element's own output layout (ETSI TS 103 190-2 clause
     // 5.10.2), independent of the stereo fold above and only reached when the
     // output layout does not itself fold to stereo or mono (decoder_setup()'s
@@ -88,9 +91,11 @@ struct Ac4Settings {
 // entry 10), so there is no control for either, and the Decoder tab says so.
 struct TruehdSettings {
     // Which substreams a decode reads: the highest of the three that carry the 2, 6 and 8 channel
-    // beds (kBest), or one of them. The layout renderer places the channels that result on the
-    // output layout, panning a coded channel the layout has no speaker for.
-    iclforge::truehd::Presentation presentation = iclforge::truehd::Presentation::kBest;
+    // beds (kBest), or one of them. Unset is automatic: the presentation the output decision
+    // states for a decode to a local output (OutputChoice::presentation), and the highest where it
+    // states none, which is a network group's decode. The layout renderer places the channels that
+    // result on the output layout, panning a coded channel the layout has no speaker for.
+    std::optional<iclforge::truehd::Presentation> presentation = std::nullopt;
     // What a failed check does (iclforge::truehd::Strictness): strict drops the unit and the
     // substream plays silence until its next restart header; lenient counts the failure and
     // decodes what reads, which can be wrong for the rest of the restart interval.
@@ -114,9 +119,8 @@ enum class DualMonoChoice : std::uint8_t {
 };
 
 // Which of a file's audio tracks plays when it holds more than one, which a Blu-ray remux does: TrueHD
-// first, and AC-3 or E-AC-3 after it. Hearth decodes TrueHD here but cannot yet send it on as it is,
-// so an output that takes a bitstream is better
-// served by the compressed track until it can.
+// first, and AC-3 or E-AC-3 after it. Many outputs that take a bitstream take AC-3 or E-AC-3 and not
+// TrueHD (which needs the eight-channel MAT link), and the compressed track serves those better.
 enum class TrackPreference : std::uint8_t {
     // The compressed (AC-3, E-AC-3 or AC-4) track where the output decision for it is a bitstream
     // to the output Hearth has open; otherwise the best track, which is the first Hearth can play.
@@ -185,6 +189,14 @@ struct DecoderSettings {
     // when an item opens, by choosing that programme's units, so it is not
     // part of the decoder configuration.
     std::optional<int> programme = std::nullopt;
+    // The associated service of an E-AC-3 stream to mix into the programme that plays (A/52
+    // §E3.10): the bsmod its programme is labelled with (Table 5.7: 2 is audio description), or
+    // unset for none. Mixed by the stream's own gains and pan, at associated_service_db on top. A
+    // stream without that service plays as it does with none asked for (Player::decoding_settings()
+    // leaves the setting out for it); one with it plays without its objects, since the service is
+    // mixed into the channels.
+    std::optional<int> associated_service = std::nullopt;
+    double associated_service_db = 0.0;
     ac3::render::ObjectsPolicy objects = ac3::render::ObjectsPolicy::kAuto;
     // Which domain a reconstruction runs the JOC matrix in (joc.hpp): kQmf,
     // TS 103 420's own domain, or the cheaper kMdctBand, which also lags the
@@ -224,6 +236,11 @@ struct DecoderSetup {
 // Every control's value on one line, for the diagnostics file: "line mode,
 // stereo fold Lo/Ro, no LFE in folds, the stream's mix levels, ...".
 [[nodiscard]] std::string describe(const DecoderSettings& settings);
+
+// The levels the page's control for DecoderSettings::associated_service_db spans; a level outside
+// them is held to the nearer.
+inline constexpr double kAssociatedServiceMinDb = -12.0;
+inline constexpr double kAssociatedServiceMaxDb = 12.0;
 
 // What a decode for re-encoding uses: the programme as coded, with no dynamic
 // range gain, no dialogue normalisation and no objects - the receiver applies

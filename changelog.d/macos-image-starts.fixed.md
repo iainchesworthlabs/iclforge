@@ -1,0 +1,1 @@
+**The programs in the macOS disk image start.** In the image of v0.11.0-beta.1, no file has its execute permission and the Qt frameworks have lost their symbolic links, so `forge` and `forge-gui` do not run. The release job now keeps both, signs the applications again, and starts the packaged programs before it publishes them.

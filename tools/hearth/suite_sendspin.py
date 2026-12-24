@@ -14,7 +14,8 @@ Three things the harness owns, because each has cost a session a board:
   (default `<bench locks>/suite-sendspin-state`). A fresh directory is a new identity, which is a
   new pairing record on the board each run: eight of them once pushed every other server off a
   C6. The directory is kept, so the board holds one record of the suite's.
-* **The code.** An unpaired board shows a pairing code in `GET /status`
+* **The code.** The suite opens the board's pairing window (`POST /pairing`, `open`), as a person at
+  the board would, and an unpaired board then shows a pairing code in `GET /status`
   (`sendspin.pairing_code`); the server reads one from a file written after it asks. The suite
   relays the code, and appends it again while it is shown, because the server measures the file
   just after asking and a code written a moment before would be missed.
@@ -95,6 +96,8 @@ class BoardLike(Protocol):
     def pairing(self) -> dict[str, Any]: ...
 
     def forget(self, server_id: str) -> int: ...
+
+    def allow_pairing(self) -> int: ...
 
     def log(self, start: int | None) -> tuple[str, int | None]: ...
 
@@ -286,6 +289,10 @@ def run_row(
             seconds=seconds,
             tone=tone,
         )  # fmt: skip
+        if use_code:
+            # The board takes a code only in a pairing window. Firmware from before there were
+            # windows answers 400 to this, and needs none.
+            board.allow_pairing()
         stop = threading.Event()
         relay = threading.Thread(
             target=relay_codes, args=(board, code_log, stop, relay_every, stale), daemon=True

@@ -883,7 +883,7 @@ int check_system_group(int width, int height, const fs::path& out, const std::st
         expect(tap_button(arrow_up) && tap_button("S") && tap_button("t") && tap_button("u") && tap_button("d") && tap_button("y"),
                "the keys are there to be tapped, and the shift gives a capital");
         pump(4);
-        expect(says("Study") && says("5/32"), "the name as typed, and how much of its 32 bytes it uses");
+        expect(says("Study") && says("5/64"), "the name as typed, and how much of its 64 bytes it uses");
         write_bmp(out / ("system-name-typed-" + size + ".bmp"));
         tap_button("Space");
         tap_button("\xC3\xA0\xC3\xA9");  // the accent page
@@ -892,11 +892,11 @@ int check_system_group(int width, int height, const fs::path& out, const std::st
         failures += audit(page(), "name editor, accents " + size);
         expect(tap_button("\xC3\xA9"), "the accent page has the letters of Latin-1");
         pump(4);
-        expect(says("Study \xC3\xA9") && says("8/32"), "an accented letter costs two bytes");
+        expect(says("Study \xC3\xA9") && says("8/64"), "an accented letter costs two bytes");
         tap_button(arrow_left);
         tap_button(arrow_left);
         pump(4);
-        expect(says("Study") && says("5/32"), "a backspace takes a whole letter, and a space after the name is not stored");
+        expect(says("Study") && says("5/64"), "a backspace takes a whole letter, and a space after the name is not stored");
         tap_button("Save");
         pump(8);
         expect(page() == nullptr && g_system.name == "Study", "Save stores the name");
@@ -2780,6 +2780,10 @@ class PreviewBackend final : public iclforge::prefs::Backend {
         }
         return false;
     }
+    [[nodiscard]] bool allow_pairing() override {
+        g_board.pairing_window = true;
+        return true;
+    }
     [[nodiscard]] int brightness() const override { return g_brightness; }
     [[nodiscard]] bool set_brightness(int percent) override {
         if (!g_caps.display.backlight) {
@@ -3264,9 +3268,16 @@ int main(int argc, char** argv) {
              g_board.pairing_code = "4821";
              g_held = false;
          }},
+        {"s1-idle-pairing-waits",
+         [&] {
+             g_board.pairing_code.clear();
+             g_board.pairing_waiting = true;
+             g_held = false;
+         }},
         {"s1-idle-paired",
          [&] {
              g_board.pairing_code.clear();
+             g_board.pairing_waiting = false;
              g_board.server = "Hearth on STUDIO-PC";
              g_board.paired = 1;
              g_board.connections = 1;

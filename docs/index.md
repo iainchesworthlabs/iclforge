@@ -18,7 +18,7 @@ TrueHD is in these parts of the project:
 
 - the library, `forge` and the Forge GUI
 - the Hearth desktop player
-- the C interface (decoder and encoder), and the Python, Rust and JavaScript interfaces (decoder only)
+- the C, Python, Rust and JavaScript interfaces
 - Crucible, as an output mode that you select.
 
 The published sink images do not include the TrueHD decoder.

@@ -45,8 +45,8 @@ This is only for development. If you distribute an application, you must include
 | `iclforge::ac3` | `Encoder`, `EncoderConfig`, `Decoder`, `DecodedFrame`. `Decoder::with_karaoke` has the karaoke reproduction of Annex C. |
 | `iclforge::ac3::eac3` | `Eac3Encoder`, `Eac3FrameConfig`, `Eac3Decoder`, `DecodedSubstream`, and `AccessUnitEncoder` and `AccessUnit` for the wide layouts |
 | `atmos` | `AtmosEncoder`, `AtmosConfig`, `ObjectPlacement` |
-| `iclforge::ac4` | `Encoder`, `EncoderConfig`, `Decoder`, `DecodedFrame`, with objects |
-| `truehd` | `probe`, `scan`, `ScannedStream`, `Decoder`, `Decoded`. There is no encoder. |
+| `iclforge::ac4` | `Encoder`, `EncoderConfig`, `Decoder`, `DecodedFrame`, with objects, substreams and presentations |
+| `truehd` | `probe`, `scan`, `ScannedStream`, `Decoder`, `Decoded`, `Encoder`, `EncoderConfig` |
 | `iclforge::lyrics` | Lyrics with times |
 | `stream` | `split_frames`, `split_access_units`, `stream_bsid`, `scan`, `ScannedStream` |
 | `meter` | `LoudnessMeter`, `dialnorm_from_lkfs` |
@@ -61,15 +61,16 @@ To make a configuration, start with `Default::default()`, and then change the fi
 | Atmos objects | `tests/completeness.rs` | `has_object_metadata`, `dynamic_object` and `object_audio` read the objects back. |
 | Karaoke and lyrics | `tests/karaoke.rs` | It uses the karaoke examples of the repository. |
 | `stream` | `tests/completeness.rs`, `tests/atmos_meter_stream.rs` | The results are slices of your buffer, so the compiler makes sure that the buffer stays valid. |
-| TrueHD | `tests/truehd_api.rs` | It compares all the files of `testdata/truehd` with the strict decode of FFmpeg. With `ICLFORGE_FORGE`, it also compares them with `forge decode`. |
-| AC-4 channels | `tests/ac4_roundtrip.rs` | Stereo and 5.1, damaged frames, `Toc` and `sync_frame`. There is no test of the presentation list, the concealment report and the loudness metadata. |
+| TrueHD | `tests/truehd_api.rs` | It compares all the files of `testdata/truehd` with the strict decode of FFmpeg. With `ICLFORGE_FORGE`, it also compares them with `forge decode`. It encodes and decodes at each width. |
+| AC-4 channels | `tests/ac4_roundtrip.rs` | Stereo and 5.1, damaged frames, `Toc` and `sync_frame`. There is no test of the concealment report and the loudness metadata. |
 | AC-4 objects | `tests/ac4_objects.rs` | The object substream, the lists of I-frames and the changes of the metadata |
+| AC-4 presentations | `tests/ac4_presentations.rs` | The metadata groups, the substreams, the presentations, the EMDF payloads and a dialogue signal |
 
 - The `truehd::Decoder` gets one full access unit at a time. `ScannedStream` gives the length and the start positions (`restart_for_sample`, `stream_from`). An error is `Error::Truehd(truehd::ErrorKind)`.
 - The AC-4 module is always there. If the library does not have AC-4 (`ICLFORGE_BUILD_AC4`), its functions return `ICLFORGE_ERROR_UNSUPPORTED`.
-- The AC-4 encoder does not have the metadata groups for DRC, downmix and dialogue enhancement, more than one substream or presentation, and EMDF payloads. The C API has the same limits.
+- The `truehd::Encoder` gets interleaved integers. `flush` ends the stream. An error is `Error::TruehdEncode(truehd::EncodeErrorKind)`.
 
-The bindings also do not have the `_into` forms of the decoder, the level meter (`iclforge_level_meter_t`), the QC checks, and the TrueHD encoder. [What is not wrapped](https://iainchesworthlabs.github.io/iclforge/library/rust-api/#what-is-not-wrapped) has the full list.
+The bindings also do not have the `_into` forms of the decoder, the level meter (`iclforge_level_meter_t`) and the QC checks. [What is not wrapped](https://iainchesworthlabs.github.io/iclforge/library/rust-api/#what-is-not-wrapped) has the full list.
 
 ## Header defects found while building this
 

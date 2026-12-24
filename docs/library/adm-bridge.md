@@ -205,6 +205,17 @@ In TS 103 420, a value starts at `sample_offset`, moves during `ramp_duration` s
 
 **Coordinates.** `room_to_adm_cartesian()` is the inverse of `adm_cartesian_to_room()`: `x_adm = 2·x_room - 1`, `y_adm = 1 - 2·y_room` and `z_adm = z_room`. The writer makes only Cartesian positions, as in the Dolby Atmos Master ADM Profile.
 
+## Masters with more objects than a stream
+
+A master can have 128 bed channels and objects. E-AC-3 Atmos carries 15 and the LFE. To decrease the number:
+
+1. Call `build()` or `build_iab()` with `max_objects = kMasterObjectSlots`.
+2. Remove the LFE channels. Then call `iclforge::objects::oba::reduce_objects()` (`iclforge/objects/reduce.hpp`) with the number of objects that the encoder takes.
+
+`reduce_objects()` mixes sources that are near each other into shared objects. It makes a new decision for each block of 1536 samples, and the loudness of each source is its weight. A source that changes to a different object has a cross-fade. The sum of the mixed objects is the same audio as the sum of the sources. Sources in one object also have the same position, extent and rendering flags. `ReducedObjects::mean_displacement` tells you how far they moved. This method is our own, because TS 103 420 gives only the limit.
+
+`forge atmos-adm`, `atmos-iab` and `truehd-atmos` do this when it is necessary, and give a warning. With `codec=ac4`, the limit is 64 objects with the LFE.
+
 ## API
 
 ```cpp
@@ -233,7 +244,8 @@ struct BridgeResult {
     std::size_t object_slot_count() const;     // the rest: what AtmosEncoder takes as objects
 };
 std::expected<BridgeResult, BridgeError> build(const iclforge::adm::AdmDocument& document,
-                                               std::string_view programme_id = {});
+                                               std::string_view programme_id = {},
+                                               std::size_t max_objects = kAtmosObjectSlots);  // 15
 
 iclforge::adm::CartesianPosition polar_to_adm_cartesian(const iclforge::adm::PolarPosition& polar);
 iclforge::objects::oba::Position adm_cartesian_to_room(const iclforge::adm::CartesianPosition& cartesian);
@@ -257,7 +269,8 @@ struct IabBridgeResult {
     std::size_t object_slot_count() const;     // the rest: what AtmosEncoder takes as objects
 };
 std::expected<IabBridgeResult, BridgeError> build_iab(
-    std::span<const iclforge::iab::IABitstreamFrame> frames);
+    std::span<const iclforge::iab::IABitstreamFrame> frames,
+    std::size_t max_objects = kAtmosObjectSlots);
 
 struct WriteObjectUpdate {
     std::uint64_t sample_offset = 0;
@@ -279,7 +292,7 @@ std::expected<iclforge::adm::AdmDocument, BridgeError> write(const WriteInput& i
 
 **`BridgeResult`** has one array for each property. Thus you can give `paths` directly to `iclforge::objects::oba::evaluate_placements`.
 
-**The limit of 15 objects.** `object_slot_count()` is a maximum of 15. TS 103 420 §8.3.2.2 permits 16, and the LFE is always the 16th. Thus a 9.1.6 bed (15 speakers and an LFE) is correct, with a `channel_count()` of 16. `build()` and `build_iab()` always refuse more. As a result, `atmos-adm` and `atmos-iab` have this limit also with `codec=ac4`, but the AC-4 object encoder can take 64.
+**The limit of 15 objects.** `object_slot_count()` is a maximum of 15. TS 103 420 §8.3.2.2 permits 16, and the LFE is always the 16th. Thus a 9.1.6 bed (15 speakers and an LFE) is correct, with a `channel_count()` of 16. `build()` and `build_iab()` refuse a larger master with `kTooManyChannels`, but you can give a higher `max_objects`. See [Masters with more objects than a stream](#masters-with-more-objects-than-a-stream).
 
 **`sample_rate`** is the value from the file. Your program changes it to `iclforge::ac3::SampleRate`, and refuses a rate that the encoder does not have.
 

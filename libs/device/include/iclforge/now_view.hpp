@@ -487,10 +487,10 @@ inline constexpr IdleView kDefaultIdleView = IdleView::kDim;
 }
 
 // Whether the board is set up, so that a waiting screen is the board resting and not the board asking for something: no
-// pairing code on show, and a server paired with it or connected to it. A board still to be paired keeps its screen lit
+// pairing under way (a code on show, a pairing window open or asked for), and a server paired with it or connected to it. A board still to be paired keeps its screen lit
 // and saying so.
-[[nodiscard]] constexpr bool board_set_up(bool pairing_code_shown, unsigned paired, unsigned connections) {
-    return !pairing_code_shown && (paired > 0 || connections > 0);
+[[nodiscard]] constexpr bool board_set_up(bool pairing_under_way, unsigned paired, unsigned connections) {
+    return !pairing_under_way && (paired > 0 || connections > 0);
 }
 
 // What the waiting screen is doing with the glass: how it is dimmed, and whether the time is what it shows through a dim.

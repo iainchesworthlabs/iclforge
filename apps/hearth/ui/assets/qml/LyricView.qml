@@ -489,7 +489,7 @@ Item {
             }
             // Nothing loaded: no item, so no name it would look for.
             if (KaraokeController.expectedName.length === 0) {
-                return qsTr("Nothing is playing.");
+                return qsTr("Nothing plays now.");
             }
             return qsTr("No lyrics. Hearth looks for %1 next to the stream.")
                 .arg(KaraokeController.expectedName);

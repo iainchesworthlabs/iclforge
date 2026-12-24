@@ -372,7 +372,7 @@ struct DownmixPlan {
     std::vector<MatrixSpec> stereo;
     fold(plan.rear, rear);  // the decoder undoes the stereo steps first, so they are folded last
     fold(plan.stereo, stereo);
-    matrices = stereo;
+    matrices = std::move(stereo);
     matrices.insert(matrices.end(), rear.begin(), rear.end());
     return reduced;
 }

@@ -17,6 +17,8 @@
 #include "iclforge/ac3/core/crc16.hpp"
 #include "iclforge/ac3/core/eac3_tables.hpp"
 #include "iclforge/ac3/core/tables.hpp"
+#include "iclforge/ac3/decoder/decoder.hpp"
+#include "iclforge/ac3/decoder/syntax_trace.hpp"
 #include "iclforge/ac3/io/elementary.hpp"
 #include "iclforge/ac3/meta/mixing.hpp"
 
@@ -38,12 +40,13 @@ struct FieldOffsets {
     std::size_t dsurmod = 0;
 };
 
-// What an insert needs to know about an E-AC-3 syncframe, found on the same
-// walk that finds the rewritable fields. Only meaningful when `eac3`.
+// What an insert needs to know about a syncframe, found on the same walk that
+// finds the rewritable fields. An AC-3 frame fills in `independent` and the two
+// compression flags; the rest is Annex E's.
 struct InsertPoints {
     bool eac3 = false;
-    // Not a dependent: strmtyp 0, or strmtyp 2 (§E2.3.1.1), which is
-    // independent as well and begins its own access unit.
+    // Not a dependent: any AC-3 frame, strmtyp 0, or strmtyp 2 (§E2.3.1.1),
+    // which is independent as well and begins its own access unit.
     bool independent = false;
     // The flag bits in front of compr, compr2 and the infomdat group - where a
     // field is switched on and its payload goes in - and whether each is set.
@@ -146,7 +149,10 @@ std::expected<Parsed, EditError> parse_ac3(std::span<const std::byte> frame) {
 
     out.at.dialnorm = r.bit_position();
     out.meta.dialnorm = static_cast<int>(r.read(5));
-    if (r.read(1) != 0) {  // compre
+    out.ins.independent = true;
+    out.ins.compre_bit = r.bit_position();
+    out.ins.compre = r.read(1) != 0;
+    if (out.ins.compre) {
         out.at.compr = r.bit_position();
         out.meta.compr = static_cast<std::uint8_t>(r.read(8));
     }
@@ -159,7 +165,9 @@ std::expected<Parsed, EditError> parse_ac3(std::span<const std::byte> frame) {
     if (acmod == 0x0) {
         out.at.dialnorm2 = r.bit_position();
         out.meta.dialnorm2 = static_cast<int>(r.read(5));
-        if (r.read(1) != 0) {  // compr2e
+        out.ins.compr2e_bit = r.bit_position();
+        out.ins.compr2e = r.read(1) != 0;
+        if (out.ins.compr2e) {
             out.at.compr2 = r.bit_position();
             out.meta.compr2 = static_cast<std::uint8_t>(r.read(8));
         }
@@ -637,10 +645,10 @@ void write_present_fields(std::span<std::byte> frame, Parsed& parsed, const Meta
 }
 
 // Which fields of an edit a syncframe lacks and an insert can add. Only an
-// independent E-AC-3 substream takes one: a dependent's compre is not a
-// compression word (§E3.8.5), the mixing and informational metadata are the
-// independent substream's, and AC-3's frame size is a code that fixes the bit
-// rate, so an AC-3 frame has nowhere to put the bits.
+// AC-3 frame or an independent E-AC-3 substream takes one: a dependent's compre
+// is not a compression word (§E3.8.5), and the mixing and informational
+// metadata are the independent substream's. In AC-3 that leaves compr and
+// compr2, since bsmod is always sent and dsurmod is wherever acmod allows it.
 struct InsertPlan {
     bool compr = false;
     bool compr2 = false;
@@ -650,11 +658,11 @@ struct InsertPlan {
 };
 
 [[nodiscard]] bool can_insert_compr(const Parsed& p) {
-    return p.ins.eac3 && p.ins.independent && p.ins.compre_bit.has_value() && !p.ins.compre;
+    return p.ins.independent && p.ins.compre_bit.has_value() && !p.ins.compre;
 }
 
 [[nodiscard]] bool can_insert_compr2(const Parsed& p) {
-    return p.ins.eac3 && p.ins.independent && p.ins.compr2e_bit.has_value() && !p.ins.compr2e;
+    return p.ins.independent && p.ins.compr2e_bit.has_value() && !p.ins.compr2e;
 }
 
 [[nodiscard]] bool can_insert_info(const Parsed& p) {
@@ -857,6 +865,289 @@ std::expected<std::vector<std::byte>, EditError> grow_eac3(std::span<const std::
     return grown;
 }
 
+// Whether bits [from, to) of `frame` are all zero.
+[[nodiscard]] bool all_zero(std::span<const std::byte> frame, std::size_t from, std::size_t to) {
+    for (std::size_t pos = from; pos < to; ++pos) {
+        if (bit_set(frame, pos)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// The frame size an AC-3 syncframe is to have after an insert, when it is not
+// the size it came in with.
+struct Ac3Size {
+    std::uint32_t frmsizecod = 0;
+    std::size_t bytes = 0;
+};
+
+constexpr std::size_t kFrmsizecodBit = 16 + 16 + 2;
+constexpr std::size_t kMaxSkipBytes = (1U << 9) - 1;
+
+// Puts compr and compr2 into an AC-3 syncframe that lacks them. `original` is
+// the frame as it came in, `work` the same frame with the edit's in-place writes
+// made.
+//
+// frmsizecod names the bit rate, so the frame cannot grow by a word as an
+// E-AC-3 one does. What it can do is give up padding. A/52 has two kinds: a
+// block's skip field (§5.4.3.58-60) and the auxbits between the last mantissa
+// and the tail (§5.4.4). Both are found by decoding the frame, because nothing
+// short of the bit allocation says where a block's mantissas end. Only zeros are
+// taken: a skip field may hold an EMDF container and auxbits a private payload,
+// and neither says so anywhere a reader has to look.
+//
+// The skip fields come first and the earliest first, because every bit between
+// the new field and the padding it was taken from moves, and the ones behind it
+// do not. §5.3's two limits on where the blocks fall are what can be broken:
+// syncinfo, bsi and blocks 0 and 1 have to stay inside the first 5/8 of the
+// frame, for a decoder that starts once crc1 has checked out. (The other, block
+// 5's mantissas with the auxbits and crc2 inside the last 3/8, only gets easier:
+// everything ahead of them moves later or stays.)
+//
+// With a `target` the frame takes that size instead, a larger one, and nothing
+// has to be given up. What the fields leave over becomes padding where the
+// encoder puts its own: the skip fields from the last block back, which keeps
+// block 5's mantissas inside the last 3/8, and under a byte of auxbits.
+std::expected<std::vector<std::byte>, EditError> fit_ac3(
+    std::span<const std::byte> original, std::span<const std::byte> work, const Parsed& parsed,
+    const InsertPlan& plan, const MetadataEdit& edit, const std::optional<Ac3Size>& target) {
+    const std::size_t frame_bits = work.size() * 8;
+    const std::size_t body_end = frame_bits - kTailBits;
+    const std::size_t bytes = target ? target->bytes : work.size();
+
+    FrameSyntax syntax;
+    {
+        DecoderConfig config;
+        config.syntax = &syntax;
+        config.skip_reconstruction = true;
+        FrameDecoder decoder{config};
+        // A frame that fails its CRC or does not parse has no known audio end.
+        if (!decoder.decode_frame(original)) {
+            return std::unexpected(EditError::kCannotInsert);
+        }
+    }
+    const std::size_t audio_end = syntax.blocks.back().end_bit;
+    if (audio_end > body_end || bytes < work.size()) {
+        return std::unexpected(EditError::kCannotInsert);
+    }
+
+    struct Insert {
+        std::size_t flag_bit = 0;
+        std::uint8_t word = 0;
+    };
+    std::vector<Insert> inserts;
+    if (plan.compr && parsed.ins.compre_bit.has_value() && edit.compr.has_value()) {
+        inserts.push_back({*parsed.ins.compre_bit, *edit.compr});
+    }
+    if (plan.compr2 && parsed.ins.compr2e_bit.has_value() && edit.compr2.has_value()) {
+        inserts.push_back({*parsed.ins.compr2e_bit, *edit.compr2});
+    }
+
+    // skipl per block after the insert, std::nullopt for a clear skiple.
+    std::array<std::optional<std::size_t>, kBlocksPerFrame> skipl{};
+    for (std::size_t blk = 0; blk < skipl.size(); ++blk) {
+        if (syntax.blocks[blk].skip_field) {
+            skipl[blk] = syntax.blocks[blk].skip_bytes;
+        }
+    }
+    std::size_t aux_taken = 0;
+    std::size_t aux_added = 0;
+    if (target) {
+        const std::size_t grown = (bytes - work.size()) * 8;
+        if (grown < inserts.size() * 8) {
+            return std::unexpected(EditError::kNoSpareBits);
+        }
+        aux_added = grown - inserts.size() * 8;
+        for (auto field = skipl.rbegin(); field != skipl.rend(); ++field) {
+            const std::size_t length_bits = field->has_value() ? 0 : 9;
+            if (aux_added < length_bits + 8) {
+                break;
+            }
+            const std::size_t have = field->value_or(0);
+            const std::size_t more = std::min(kMaxSkipBytes - have, (aux_added - length_bits) / 8);
+            *field = have + more;
+            aux_added -= length_bits + more * 8;
+        }
+    } else {
+        // Each field is a byte, and so is the unit a skip field shrinks by.
+        std::size_t wanted = inserts.size();
+        for (std::size_t blk = 0; blk < skipl.size() && wanted > 0; ++blk) {
+            const std::size_t data = std::size_t{syntax.blocks[blk].skip_bit} + 1 + 9;
+            const std::size_t have = skipl[blk].value_or(0);
+            if (have > 0 && all_zero(work, data, data + have * 8)) {
+                const std::size_t taken = std::min(wanted, have);
+                skipl[blk] = have - taken;
+                wanted -= taken;
+            }
+        }
+        aux_taken = wanted * 8;
+        // From audio_end up to auxdatae itself, which says whether the bits
+        // ahead of it are a payload.
+        if (aux_taken > 0 &&
+            (body_end - audio_end < aux_taken || !all_zero(work, audio_end, body_end + 1))) {
+            return std::unexpected(EditError::kNoSpareBits);
+        }
+    }
+
+    BitWriter w;
+    w.reserve(bytes);
+    std::size_t cursor = 0;
+    for (const Insert& insert : inserts) {
+        copy_bits(w, work, cursor, insert.flag_bit);
+        w.put(1, 1);  // compre / compr2e, now set
+        w.put(insert.word, 8);
+        cursor = insert.flag_bit + 1;
+    }
+    // A frame that was over the limit when it came in is not held to it: FFmpeg
+    // writes some, and an insert is not what broke them.
+    const auto five_eighths = [](std::size_t size) {
+        return std::size_t{frame_size_58_words(static_cast<std::uint32_t>(size / 2))} * 16;
+    };
+    const bool kept_limit = syntax.blocks[1].end_bit <= five_eighths(work.size());
+    for (std::size_t blk = 0; blk < skipl.size(); ++blk) {
+        const BlockSyntax& block = syntax.blocks[blk];
+        copy_bits(w, work, cursor, block.skip_bit);
+        w.put(skipl[blk].has_value() ? 1U : 0U, 1);  // skiple
+        cursor = std::size_t{block.skip_bit} + 1;
+        if (skipl[blk].has_value()) {
+            w.put(static_cast<std::uint32_t>(*skipl[blk]), 9);  // skipl
+            const std::size_t have = block.skip_field ? block.skip_bytes : 0;
+            const std::size_t data = cursor + 9;
+            const std::size_t kept = std::min(have, *skipl[blk]);
+            copy_bits(w, work, data, data + kept * 8);
+            for (std::size_t i = kept; i < *skipl[blk]; ++i) {
+                w.put(0, 8);
+            }
+            if (block.skip_field) {
+                cursor = data + have * 8;
+            }
+        }
+        copy_bits(w, work, cursor, block.end_bit);
+        cursor = block.end_bit;
+        if (blk == 1 && kept_limit && w.bit_count() > five_eighths(bytes)) {
+            return std::unexpected(EditError::kNoSpareBits);
+        }
+    }
+    for (std::size_t i = 0; i < aux_added; ++i) {
+        w.put(0, 1);
+    }
+    copy_bits(w, work, cursor, body_end - aux_taken);
+    copy_bits(w, work, body_end, frame_bits);  // auxdatae, crcrsv, crc2
+
+    std::vector<std::byte> out = w.take();
+    if (out.size() != bytes) {
+        return std::unexpected(EditError::kCannotInsert);
+    }
+    if (target) {
+        write_bits(out, kFrmsizecodBit, target->frmsizecod, 6);
+    }
+    if (const auto ok = restamp_crc(out); !ok) {
+        return std::unexpected(ok.error());
+    }
+    return out;
+}
+
+// The frame size one bit rate up from the one each AC-3 syncframe has. At 44.1
+// kHz a rate alternates between two sizes (Table 5.18), and the pattern is the
+// rate's own, so it is worked out afresh over the stream rather than carried
+// across: the count of words so far is always the whole part of the exact one.
+class NextAc3Rate {
+   public:
+    // std::nullopt at 640 kbit/s, which has nothing above it.
+    [[nodiscard]] std::optional<Ac3Size> next(std::span<const std::byte> frame) {
+        BitReader r{frame};
+        r.skip(16 + 16);
+        const auto rate = static_cast<SampleRate>(r.read(2));
+        const std::uint32_t index = (r.read(6) >> 1) + 1;
+        if (index >= kBitratesKbps.size()) {
+            return std::nullopt;
+        }
+        const std::uint32_t kbps = kBitratesKbps[index];
+        const std::uint64_t denom = std::uint64_t{sample_rate_hz(rate)} * 16;
+        ideal_ += std::uint64_t{kbps} * 1000 * static_cast<std::uint64_t>(kSamplesPerFrame);
+        const std::uint64_t words = ideal_ / denom;
+        ideal_ %= denom;
+        const auto base = frame_size_words(rate, kbps);
+        if (!base.has_value()) {
+            return std::nullopt;
+        }
+        const bool pad = words > *base;
+        const auto bytes = frame_size_bytes(rate, kbps, pad);
+        if (!bytes.has_value()) {
+            return std::nullopt;
+        }
+        return Ac3Size{.frmsizecod = (index << 1) | (pad ? 1U : 0U), .bytes = *bytes};
+    }
+
+   private:
+    std::uint64_t ideal_ = 0;  // what is owed, in bits times the sample rate
+};
+
+// insert_frame_metadata, with the size an AC-3 frame is to take.
+std::expected<InsertedFrame, EditError> insert_frame(std::span<const std::byte> frame,
+                                                     const MetadataEdit& edit,
+                                                     const std::optional<Ac3Size>& target) {
+    auto parsed = parse(frame);
+    if (!parsed.has_value()) {
+        return std::unexpected(parsed.error());
+    }
+    const auto plan = plan_insert(*parsed, edit);
+    if (!plan.has_value()) {
+        return std::unexpected(plan.error());
+    }
+
+    std::vector<std::byte> work(frame.begin(),
+                                frame.begin() + static_cast<std::ptrdiff_t>(parsed->meta.bytes));
+    // What is on the wire is written in place first; the insert then carries
+    // those writes with it, because it copies from the edited frame.
+    MetadataEdit present = edit;
+    if (plan->compr) {
+        present.compr.reset();
+    }
+    if (plan->compr2) {
+        present.compr2.reset();
+    }
+    if (plan->info) {
+        present.bsmod.reset();
+        present.dsurmod.reset();
+    }
+    write_present_fields(work, *parsed, present);
+
+    InsertedFrame out;
+    if (!plan->any() && !target) {
+        if (const auto ok = restamp_crc(work); !ok) {
+            return std::unexpected(ok.error());
+        }
+        out.bytes = std::move(work);
+        out.metadata = parsed->meta;
+        return out;
+    }
+
+    auto grown = parsed->meta.kind == StreamKind::kAc3
+                     ? fit_ac3(frame.first(work.size()), work, *parsed, *plan, edit, target)
+                     : grow_eac3(work, *parsed, *plan, edit);
+    if (!grown.has_value()) {
+        return std::unexpected(grown.error());
+    }
+    // The result is read back through the same parse: a frame that does not
+    // say what was asked, or whose length is not the one frmsiz declares, is
+    // not handed to the caller.
+    const auto check_back = parse(*grown);
+    if (!check_back.has_value() || check_back->meta.bytes != grown->size() ||
+        (edit.compr.has_value() && check_back->meta.compr != edit.compr) ||
+        (edit.compr2.has_value() && check_back->meta.compr2 != edit.compr2) ||
+        (edit.bsmod.has_value() && check_back->meta.bsmod != edit.bsmod) ||
+        (edit.dsurmod.has_value() && check_back->meta.dsurmod != edit.dsurmod) ||
+        (edit.dialnorm.has_value() && check_back->meta.dialnorm != *edit.dialnorm)) {
+        return std::unexpected(EditError::kCannotInsert);
+    }
+    out.bytes = std::move(*grown);
+    out.metadata = check_back->meta;
+    out.grew = out.bytes.size() != work.size();
+    return out;
+}
+
 }  // namespace
 
 std::string_view describe(EditError error) {
@@ -872,7 +1163,10 @@ std::string_view describe(EditError error) {
         case EditError::kCannotInsert:
             return "this syncframe cannot take the field without re-framing it: an insert needs "
                    "an E-AC-3 independent substream with no block start information and no "
-                   "auxiliary data";
+                   "auxiliary data, or an undamaged AC-3 frame";
+        case EditError::kNoSpareBits:
+            return "an AC-3 syncframe has no spare byte of padding for the field, and its bit "
+                   "rate fixes its size";
     }
     return "unknown error";
 }
@@ -931,62 +1225,7 @@ std::expected<FrameMetadata, EditError> edit_frame_metadata(std::span<std::byte>
 
 std::expected<InsertedFrame, EditError> insert_frame_metadata(std::span<const std::byte> frame,
                                                               const MetadataEdit& edit) {
-    auto parsed = parse(frame);
-    if (!parsed.has_value()) {
-        return std::unexpected(parsed.error());
-    }
-    const auto plan = plan_insert(*parsed, edit);
-    if (!plan.has_value()) {
-        return std::unexpected(plan.error());
-    }
-
-    std::vector<std::byte> work(frame.begin(),
-                                frame.begin() + static_cast<std::ptrdiff_t>(parsed->meta.bytes));
-    // What is on the wire is written in place first; the insert then carries
-    // those writes with it, because it copies from the edited frame.
-    MetadataEdit present = edit;
-    if (plan->compr) {
-        present.compr.reset();
-    }
-    if (plan->compr2) {
-        present.compr2.reset();
-    }
-    if (plan->info) {
-        present.bsmod.reset();
-        present.dsurmod.reset();
-    }
-    write_present_fields(work, *parsed, present);
-
-    InsertedFrame out;
-    if (!plan->any()) {
-        if (const auto ok = restamp_crc(work); !ok) {
-            return std::unexpected(ok.error());
-        }
-        out.bytes = std::move(work);
-        out.metadata = parsed->meta;
-        return out;
-    }
-
-    auto grown = grow_eac3(work, *parsed, *plan, edit);
-    if (!grown.has_value()) {
-        return std::unexpected(grown.error());
-    }
-    // The result is read back through the same parse: a frame that does not
-    // say what was asked, or whose length is not the one frmsiz declares, is
-    // not handed to the caller.
-    const auto check_back = parse(*grown);
-    if (!check_back.has_value() || check_back->meta.bytes != grown->size() ||
-        (edit.compr.has_value() && check_back->meta.compr != edit.compr) ||
-        (edit.compr2.has_value() && check_back->meta.compr2 != edit.compr2) ||
-        (edit.bsmod.has_value() && check_back->meta.bsmod != edit.bsmod) ||
-        (edit.dsurmod.has_value() && check_back->meta.dsurmod != edit.dsurmod) ||
-        (edit.dialnorm.has_value() && check_back->meta.dialnorm != *edit.dialnorm)) {
-        return std::unexpected(EditError::kCannotInsert);
-    }
-    out.bytes = std::move(*grown);
-    out.metadata = check_back->meta;
-    out.grew = true;
-    return out;
+    return insert_frame(frame, edit, std::nullopt);
 }
 
 std::expected<EditSummary, EditError> edit_stream_metadata(std::span<std::byte> stream,
@@ -1077,7 +1316,8 @@ std::expected<EditSummary, EditError> edit_stream_metadata(std::span<std::byte> 
 }
 
 std::expected<InsertedStream, EditError> insert_stream_metadata(std::span<const std::byte> stream,
-                                                                const MetadataEdit& edit) {
+                                                                const MetadataEdit& edit,
+                                                                Ac3InsertSize ac3_size) {
     // The same two passes as edit_stream_metadata, and for the same reason: a
     // stream is either fully rewritten or not touched. A named field counts as
     // available on a frame when the frame carries it or an insert can add it;
@@ -1109,6 +1349,7 @@ std::expected<InsertedStream, EditError> insert_stream_metadata(std::span<const 
     InsertedStream out;
     out.bytes.reserve(stream.size() + stream.size() / 64);
     std::size_t offset = 0;
+    NextAc3Rate next_rate;
     while (offset < stream.size()) {
         const auto remaining = stream.subspan(offset);
         const auto parsed = parse(remaining);
@@ -1116,6 +1357,17 @@ std::expected<InsertedStream, EditError> insert_stream_metadata(std::span<const 
             return std::unexpected(parsed.error());
         }
         const auto bytes = parsed->meta.bytes;
+
+        // Every AC-3 frame moves, those with nothing to gain included: a stream
+        // that changed bit rate from one frame to the next would not be the
+        // constant-rate one it was.
+        std::optional<Ac3Size> target;
+        if (ac3_size == Ac3InsertSize::kNextBitRate && parsed->meta.kind == StreamKind::kAc3) {
+            target = next_rate.next(remaining);
+            if (!target.has_value()) {
+                return std::unexpected(EditError::kNoSpareBits);
+            }
+        }
 
         // Narrowed to what this substream can carry or take: compr and compr2
         // are the independent substream's, dsurmod belongs to acmod 2/0, and a
@@ -1137,7 +1389,7 @@ std::expected<InsertedStream, EditError> insert_stream_metadata(std::span<const 
             per_frame.dsurmod.reset();
         }
 
-        const auto inserted = insert_frame_metadata(remaining.first(bytes), per_frame);
+        const auto inserted = insert_frame(remaining.first(bytes), per_frame, target);
         if (!inserted.has_value()) {
             return std::unexpected(inserted.error());
         }

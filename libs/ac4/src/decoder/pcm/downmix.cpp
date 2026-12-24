@@ -152,9 +152,9 @@ DownmixValues downmix_values(const PresentationSubstream* presentation, const Me
 
 void DownmixStage::configure(std::span<const Speaker> speakers, bool add_ch_base,
                              DownmixTarget target, bool mix_lfe,
-                             const std::optional<ImmersiveLayout>& immersive) {
+                             const std::optional<ImmersiveLayout>& immersive, bool pro_logic_ii) {
     // The values a stream sends describe its channels, not the output: over
-    // the same channels a new target or LFE choice keeps them, since the
+    // the same channels a new target, LFE or Lt/Rt choice keeps them, since the
     // stream may not send them again until its next I-frame.
     const bool same_channels = std::ranges::equal(speakers, in_speakers_) &&
                                add_ch_base == add_ch_base_ && immersive == immersive_;
@@ -169,6 +169,7 @@ void DownmixStage::configure(std::span<const Speaker> speakers, bool add_ch_base
     add_ch_base_ = add_ch_base;
     target_ = target;
     mix_lfe_ = mix_lfe;
+    pro_logic_ii_ = pro_logic_ii;
     immersive_ = immersive;
     if (immersive_) {
         plan_ = render_plan(*immersive_, target);
@@ -451,7 +452,7 @@ std::pair<DownmixStage::Mix, DownmixStage::Mix> DownmixStage::two_channels(
     if (target_ == DownmixTarget::kLoRo) {
         method = 1;
     } else if (target_ == DownmixTarget::kLtRt) {
-        method = preferred == 3 ? 3 : 2;
+        method = pro_logic_ii_ || preferred == 3 ? 3 : 2;
     }
     const bool loro = method == 1;
     // Without b_ltrt_mixinfo the Lt/Rt gains are the Lo/Ro gains.

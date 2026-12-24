@@ -157,7 +157,7 @@ bool parse_pgm_scale(std::string_view text, int& out) {
     // A leading + is how a signed decibel figure reads on a mixing desk and
     // in this option's own documentation, but from_chars (parse_double) does
     // not accept one - it is not part of the grammar C++ gives it.
-    if (text.starts_with("+")) {
+    if (text.starts_with('+')) {
         text.remove_prefix(1);
     }
     double db = 0.0;
@@ -1656,8 +1656,9 @@ bool parse_options(std::span<char*> tokens, Options& out, std::string_view comma
             out.hls_fallback_51 = true;
             continue;
         }
-        if (token == "insert") {
+        if (token == "insert" || token == "insert=next-rate") {
             out.insert_missing = true;
+            out.insert_next_rate = token != "insert";
             continue;
         }
         // decode's strict mode: a decode that lost frames or units exits 2 (DecodeLoss). Scoped to
@@ -2416,6 +2417,18 @@ bool parse_options(std::span<char*> tokens, Options& out, std::string_view comma
                 case MetadataOptionResult::kNotMetadata:
                     break;
             }
+        }
+        // The AC-3 core of a Blu-ray TrueHD track.
+        if (key == "truehd-core" && (command == "ts" || command == "remux" ||
+                                     command == "truehd-encode" || command == "truehd-atmos")) {
+            if (value.empty()) {
+                fmt::println(stderr,
+                             "error: truehd-core needs the path of an AC-3 file, or a bitrate in "
+                             "kbit/s to encode one at");
+                return false;
+            }
+            out.thd_core = std::string{value};
+            continue;
         }
         // TrueHD Atmos encoding: the bed and the LFE of the objects.
         if (command == "truehd-atmos" && key == "truehd-bed") {
@@ -4907,8 +4920,24 @@ void note_packed_audio(std::string_view in_path, const iclforge::apps::PackedAud
                      : std::string{});
 }
 
+void warn_codec_changed(std::string_view in_path, std::string_view codec) {
+    fmt::println(
+        stderr,
+        "warning: {}: the programme goes on in another codec after its {}, and only the {} "
+        "is read",
+        in_path, codec, codec);
+}
+
+void warn_language_changed(std::string_view in_path, std::string_view language) {
+    fmt::println(stderr,
+                 "warning: {}: the programme goes on in another language after its {} audio, and "
+                 "only the {} audio is read",
+                 in_path, language, language);
+}
+
 std::vector<std::byte> read_elementary_stream(std::string_view in_path, bool reads_truehd,
-                                              std::size_t* ac3_core_frames) {
+                                              std::size_t* ac3_core_frames,
+                                              iclforge::apps::CutEnds* cut) {
     auto bytes = read_all(in_path);
     if (bytes.empty()) {
         fmt::println(stderr, "error: cannot read {}", in_path);
@@ -4926,8 +4955,20 @@ std::vector<std::byte> read_elementary_stream(std::string_view in_path, bool rea
         fmt::println(stderr, "error: {} is a {}", in_path, result.error);
         return {};
     }
+    if (const auto note = iclforge::apps::cut_ends_note(result.cut); !note.empty()) {
+        fmt::println(stderr, "note: {}: {}", in_path, note);
+    }
+    if (cut != nullptr) {
+        *cut = result.cut;
+    }
     if (ac3_core_frames != nullptr) {
         *ac3_core_frames = 0;
+    }
+    if (result.container.codec_changed && result.codec.has_value()) {
+        warn_codec_changed(in_path, iclforge::apps::codec_name(*result.codec));
+    }
+    if (result.container.language_changed) {
+        warn_language_changed(in_path, result.container.language);
     }
     if (result.packed_audio) {
         note_packed_audio(in_path, *result.packed_audio);

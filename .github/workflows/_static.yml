@@ -207,7 +207,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for suite in tools/checks tools/ci tools/hearth tools/adapt tools/pictures tools/release; do
+          for suite in tools/checks tools/ci tools/hearth tools/adapt tools/pictures tools/release tools/docs; do
             printf '\n=== %s ===\n' "$suite"
             python3 -m unittest discover --start-directory "$suite" --pattern 'test_*.py' --verbose
           done

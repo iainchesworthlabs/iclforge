@@ -32,6 +32,7 @@ arrive over player@v1. Both play through the output device.
   --list-devices         print the output devices and exit
   --device ID            the output device (default: the default endpoint); "null" plays to
                          nowhere, in real time
+  --speakers LAYOUT      the speakers the output device has: 2.0 (default), 5.1 or 7.1
   --gain-db DB           gain on everything played, zero or below (default 0)
   --name NAME            the name servers show (default hearth-pc-<computer name>)
   --address ADDRESS      the address to listen on (default 0.0.0.0; 127.0.0.1 for this computer
@@ -49,8 +50,8 @@ arrive over player@v1. Both play through the output device.
                          none)
   --run-for SECONDS      exit after this long instead of waiting for 'quit'
 
-Commands on standard input: window (open the static code's pairing window), reset (reset the
-dynamic code's round limit), cancel (cancel pairing), status, quit.
+Commands on standard input: window (open a pairing window: a server can pair by a code for the next
+five minutes, and what servers send is not played), cancel (close it), status, quit.
 )";
 
 // A line can hold a name or an error that a server on the network sent, so it is escaped: it cannot
@@ -126,6 +127,11 @@ int main(int argc, char** argv) {
         const std::string_view value = arguments[++i];
         if (argument == "--device") {
             options.device = value;
+        } else if (argument == "--speakers") {
+            if (!options.set_speakers(value)) {
+                std::cerr << "--speakers takes 2.0, 5.1 or 7.1\n";
+                return EXIT_FAILURE;
+            }
         } else if (argument == "--gain-db") {
             char* end = nullptr;
             const std::string text(value);
@@ -184,6 +190,7 @@ int main(int argc, char** argv) {
     if (options.name.empty()) {
         options.name = player::default_player_name();
     }
+    options.pairing_gesture = "In the hearth-player console, type window and press Enter.";
 
     ConsoleLog log;
     auto started = player::Player::start(options, log);
@@ -205,14 +212,12 @@ int main(int argc, char** argv) {
             }
             if (command == "window") {
                 hearth.open_window();
-            } else if (command == "reset") {
-                hearth.reset_rounds();
             } else if (command == "cancel") {
                 hearth.cancel_pairing();
             } else if (command == "status") {
                 log.line(hearth.status_line());
             } else if (!command.empty()) {
-                log.line("commands: window, reset, cancel, status, quit");
+                log.line("commands: window, cancel, status, quit");
             }
         }
         // Standard input closed, as it is when run in the background: keep playing until killed.

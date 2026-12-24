@@ -104,7 +104,7 @@
 # cmake/IclforgeFuzz.cmake, and a harness whose library is not listed there still
 # builds and runs, with no sanitizer checks or coverage inside that library.
 #
-# All five run in the same ubuntu:26.04 + LLVM 22 container ci.yml's
+# All five run in the same ubuntu:26.04 + LLVM 23 container ci.yml's
 # linux-llvm leg uses. The harnesses build under the same strict `iclforge::warnings`
 # set (-Werror included) as every other target - the fuzz build used to be the
 # one exception, on the assumption it carried a sign-conversion/double-promotion
@@ -460,7 +460,7 @@ jobs:
 
   # fuzz_adm_parse on its own - see this file's header for why it is not
   # folded into fuzz-short/fuzz-nightly. Toolchain-wise it is those jobs plus
-  # vcpkg: the same ubuntu:26.04 + LLVM 22 + sanitizer runtime archives, with
+  # vcpkg: the same ubuntu:26.04 + LLVM 23 + sanitizer runtime archives, with
   # the vcpkg pin encoder-space-nightly already uses added so libadm's Boost
   # headers resolve. ICLFORGE_FUZZ_ADM makes tools/fuzz/run.sh turn
   # ICLFORGE_BUILD_ADM and -DVCPKG_MANIFEST_FEATURES=adm on and append the

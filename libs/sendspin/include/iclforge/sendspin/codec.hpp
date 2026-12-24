@@ -41,7 +41,8 @@ class Encoder {
     // Takes whole frames of interleaved samples and returns the units they complete: a FLAC
     // encoder holds a block back until the next begins, and Opus and chunked PCM hold a part.
     [[nodiscard]] virtual std::optional<std::vector<Unit>> encode(std::span<const std::int32_t> interleaved) = 0;
-    // The stream ends: the units still held, Opus's last packet padded with silence.
+    // The stream ends: the units still held, with silence after the input until Opus's packets
+    // hold all of it, look-ahead included.
     [[nodiscard]] virtual std::optional<std::vector<Unit>> finish() = 0;
 };
 

@@ -4,7 +4,7 @@
 // The Sendspin player's part of the page: what GET /status's "sendspin" object shows - the server,
 // the link, the
 // clock, how the stream plays, a level per output, a pairing in progress -
-// and the pairing actions, POST /pairing's reset, cancel and forget, with the
+// and the pairing actions, POST /pairing's open, cancel and forget, with the
 // list of paired servers GET /pairing gives, against the stand-in device.
 
 const { test, expect } = require('./fixtures');
@@ -49,7 +49,7 @@ test('a board no server is connected to', async ({ page, stub }) => {
     await expect(page.locator('#ss-levels')).toBeHidden();
     await expect(page.getByRole('button', { name: 'Forget every server' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Cancel pairing' })).toBeHidden();
-    await expect(page.getByRole('button', { name: 'Allow pairing again' })).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Allow pairing' })).toBeVisible();
 });
 
 test('a paired server playing bursts, with a level for each output', async ({ page, stub }) => {
@@ -143,15 +143,16 @@ test('several servers paired, one connected', async ({ page, stub }) => {
     await expect(page.locator('#ss-server')).toHaveText('Hearth on the desk');
     await expect(page.locator('#ss-paired')).toHaveText('3');
     await expect(page.getByRole('region', { name: 'Sendspin' })).toContainText(
-        'One server plays to it at a time: one that starts playing takes over from the last.',
+        'One server plays to it at a time. If a second server starts to play, it replaces the first.',
     );
 });
 
-test('pairing held back after codes that did not match', async ({ page, stub }) => {
-    await show(page, stub, { ...idleSendspin(), pairing_held: true, pairing_rounds: 5, pairing_outcome: 'code mismatch' });
-    await expect(page.locator('#ss-note')).toHaveText('Pairing is held back after codes that did not match.');
+test('an attempt that waits for a pairing window', async ({ page, stub }) => {
+    await show(page, stub, { ...idleSendspin(), pairing_held: true, pairing_outcome: 'code mismatch' });
+    await expect(page.locator('#ss-note')).toHaveText('A server asks to pair. If you started that, choose Allow pairing.');
     await expect(page.locator('#ss-outcome')).toHaveText('code mismatch');
-    await expect(page.getByRole('button', { name: 'Allow pairing again' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Allow pairing' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Cancel pairing' })).toBeHidden();
 });
 
 test('a firmware with no Sendspin player, or one whose player did not start, has no section', async ({ page, stub }) => {
@@ -184,12 +185,18 @@ test.describe('the pairing actions', () => {
         await expect(page.locator('#ss-outcome')).toHaveText('cancelled');
     });
 
-    test('Allow pairing again sends reset to POST /pairing', async ({ page, stub }) => {
-        await show(page, stub, { ...idleSendspin(), pairing_held: true, pairing_rounds: 5 });
-        await page.getByRole('button', { name: 'Allow pairing again' }).click();
-        await expect.poll(() => stub.sent('POST /pairing').map((r) => r.body)).toEqual(['reset']);
-        await expect(page.getByRole('status')).toHaveText('A server may ask to pair again.');
-        await expect(page.getByRole('button', { name: 'Allow pairing again' })).toBeHidden();
+    test('Allow pairing sends open to POST /pairing, and Cancel pairing closes the window', async ({ page, stub }) => {
+        await show(page, stub, idleSendspin());
+        await page.getByRole('button', { name: 'Allow pairing' }).click();
+        await expect.poll(() => stub.sent('POST /pairing').map((r) => r.body)).toEqual(['open']);
+        await expect(page.getByRole('status')).toHaveText('A server can pair for the next five minutes.');
+        await expect(page.locator('#ss-note')).toHaveText(
+            'Pairing is allowed for five minutes. Start it on the server. Nothing plays meanwhile.',
+        );
+        await expect(page.getByRole('button', { name: 'Allow pairing' })).toBeHidden();
+        await page.getByRole('button', { name: 'Cancel pairing' }).click();
+        await expect.poll(() => stub.sent('POST /pairing').map((r) => r.body)).toEqual(['open', 'cancel']);
+        await expect(page.getByRole('button', { name: 'Allow pairing' })).toBeVisible();
     });
 
     test('Forget every server asks first, and sends forget only when told to', async ({ page, stub }) => {

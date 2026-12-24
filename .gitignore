@@ -41,6 +41,14 @@ apps/demos/wasm/tests/playwright-report/
 # blanket dist/ rule below but named here for the same reason bindings/python/dist/ is.
 bindings/js/node_modules/
 bindings/js/dist/
+# What scripts/embed-wasm.mjs puts into the package.
+bindings/js/wasm/
+bindings/js/LICENSE
+bindings/js/THIRD-PARTY-NOTICES.txt
+
+# The AC-4 and TrueHD demo pages, which docs.yml builds for the site.
+docs/assets/wasm-ac4-demo/
+docs/assets/wasm-truehd-demo/
 
 # Python tooling for golden-vector generation, and the bindings/python/ bindings package (build/ above
 # already covers bindings/python/build/; __pycache__/ already covers every test/tool's bytecode cache)

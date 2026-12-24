@@ -32,7 +32,7 @@ Each release needs a new `url` and `sha256` in the formula, and a new `version` 
 
 ## Validating locally
 
-No CI job runs `brew`. Do this test on a Mac with Homebrew before you merge the pull request on the tap.
+The workflow `tap-test.yml` of the tap does this test on a GitHub Mac for each pull request. It cannot test sound, or the first start by a person. To do the test on your Mac:
 
 For the formula:
 

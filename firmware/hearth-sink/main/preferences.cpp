@@ -121,6 +121,8 @@ class Board final : public iclforge::prefs::Backend {
         return sendspin_forget_server(server_id).value_or(false);
     }
 
+    [[nodiscard]] bool allow_pairing() override { return sendspin_pairing("open"); }
+
     [[nodiscard]] int brightness() const override { return settings().brightness_percent; }
 
     // A glass whose backlight is not under the board's control has no level to set, and is refused.

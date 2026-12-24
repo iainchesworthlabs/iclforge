@@ -120,6 +120,79 @@ void iclforge_ac4_object_metadata_update_init(iclforge_ac4_object_metadata_updat
     iclforge_ac4_object_properties_init(&update->properties);
 }
 
+void iclforge_ac4_further_loudness_init(iclforge_ac4_further_loudness_t* loudness) {
+    if (loudness != nullptr) {
+        *loudness = iclforge_ac4_further_loudness_t{};
+        loudness->loudness_range_v2 = 1;
+    }
+}
+
+void iclforge_ac4_drc_mode_config_init(iclforge_ac4_drc_mode_config_t* mode) {
+    if (mode != nullptr) {
+        *mode = iclforge_ac4_drc_mode_config_t{};
+    }
+}
+
+void iclforge_ac4_drc_config_init(iclforge_ac4_drc_config_t* drc) {
+    if (drc != nullptr) {
+        *drc = iclforge_ac4_drc_config_t{};
+        drc->profile = ICLFORGE_AC4_DRC_PROFILE_FILM_LIGHT;
+    }
+}
+
+void iclforge_ac4_downmix_config_init(iclforge_ac4_downmix_config_t* downmix) {
+    if (downmix != nullptr) {
+        *downmix = iclforge_ac4_downmix_config_t{};
+        downmix->loro_centre_db = -3.0;
+        downmix->loro_surround_db = -3.0;
+        downmix->preferred = ICLFORGE_AC4_PREFERRED_DOWNMIX_LORO;
+        downmix->height_db = -3.0;
+        downmix->back_db = -3.0;
+    }
+}
+
+void iclforge_ac4_dialogue_config_init(iclforge_ac4_dialogue_config_t* dialogue) {
+    if (dialogue != nullptr) {
+        *dialogue = iclforge_ac4_dialogue_config_t{};
+        dialogue->centre = 1;
+        dialogue->max_gain_db = 9;
+        dialogue->waveform_share = 1.0;
+    }
+}
+
+void iclforge_ac4_dialogue_mix_init(iclforge_ac4_dialogue_mix_t* mix) {
+    if (mix != nullptr) {
+        *mix = iclforge_ac4_dialogue_mix_t{};
+    }
+}
+
+void iclforge_ac4_emdf_payload_init(iclforge_ac4_emdf_payload_t* payload) {
+    if (payload != nullptr) {
+        *payload = iclforge_ac4_emdf_payload_t{};
+        payload->id = 1;
+        payload->discard_unknown = 1;
+    }
+}
+
+void iclforge_ac4_substream_config_init(iclforge_ac4_substream_config_t* substream) {
+    if (substream != nullptr) {
+        *substream = iclforge_ac4_substream_config_t{};
+        substream->channels = 2;
+    }
+}
+
+void iclforge_ac4_associated_mix_init(iclforge_ac4_associated_mix_t* mix) {
+    if (mix != nullptr) {
+        *mix = iclforge_ac4_associated_mix_t{};
+    }
+}
+
+void iclforge_ac4_presentation_config_init(iclforge_ac4_presentation_config_t* presentation) {
+    if (presentation != nullptr) {
+        *presentation = iclforge_ac4_presentation_config_t{};
+    }
+}
+
 void iclforge_ac4_encoder_config_init(iclforge_ac4_encoder_config_t* config) {
     if (config == nullptr) {
         return;
@@ -137,7 +210,16 @@ void iclforge_ac4_encoder_config_init(iclforge_ac4_encoder_config_t* config) {
                                             .fragment_starts = nullptr,
                                             .fragment_start_count = 0,
                                             .experimental = iclforge_ac4_experimental_t{},
-                                            .objects = nullptr};
+                                            .objects = nullptr,
+                                            .loudness = nullptr,
+                                            .drc = nullptr,
+                                            .downmix = nullptr,
+                                            .dialogue = nullptr,
+                                            .substreams = nullptr,
+                                            .substream_count = 0,
+                                            .presentations = nullptr,
+                                            .presentation_count = 0};
+    config->experimental.frame_rate_fraction = 1;
 }
 
 const char* iclforge_ac4_encoder_refusal_reason(const iclforge_ac4_encoder_config_t*) {
@@ -314,6 +396,19 @@ iclforge_status_t iclforge_ac4_encoder_encode(iclforge_ac4_encoder_t*, const flo
                                               size_t, size_t,
                                               iclforge_ac4_encoded_frame_t*** out_frames,
                                               size_t* out_count) {
+    if (out_frames != nullptr) {
+        *out_frames = nullptr;
+    }
+    if (out_count != nullptr) {
+        *out_count = 0;
+    }
+    return ICLFORGE_ERROR_UNSUPPORTED;
+}
+
+iclforge_status_t iclforge_ac4_encoder_encode_dialogue(iclforge_ac4_encoder_t*, const float* const*,
+                                                       const float* const*, size_t, size_t,
+                                                       iclforge_ac4_encoded_frame_t*** out_frames,
+                                                       size_t* out_count) {
     if (out_frames != nullptr) {
         *out_frames = nullptr;
     }

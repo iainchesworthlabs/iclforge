@@ -1,29 +1,26 @@
-// Embind wrapper around iclforge::ac3's AC-4 decode and encode paths (libs/ac4,
-// libs/ac4), for the roadmap plan phase I4 bindings sweep. One
-// combined module, unlike the AC-3 side's separate decode_bindings.cpp/
-// encoder_bindings.cpp executables (apps/demos/wasm/CMakeLists.txt's own comment on
-// why AC-3 split them): the task this file was written for calls for "an
-// AC-4 embind module beside the decode and encode modules", singular, and
-// AC-4's decoder and encoder share one table-of-contents/framing library
-// (iclforge::ac4) regardless, so there is less to gain from a second executable
-// here than there was splitting AC-3's decode-only and encode-only builds.
+// Embind wrapper around iclforge::ac3's AC-4 decode and encode paths (libs/ac4), for the roadmap
+// plan phase I4 bindings sweep. One combined module, unlike the AC-3 side's separate
+// decode_bindings.cpp/ encoder_bindings.cpp executables (apps/demos/wasm/CMakeLists.txt's own
+// comment on why AC-3 split them): the task this file was written for calls for "an AC-4 embind
+// module beside the decode and encode modules", singular, and AC-4's decoder and encoder share one
+// table-of-contents/framing library (iclforge::ac4) regardless, so there is less to gain from a
+// second executable here than there was splitting AC-3's decode-only and encode-only builds.
 //
-// Three JS-visible things:
+// Four JS-visible things:
 //   - Ac4Decoder: wraps iclforge::ac4::Decoder (libs/ac4/include/iclforge/ac4/decoder/decoder.hpp).
 //   - Ac4Encoder: wraps iclforge::ac4::Encoder (libs/ac4/include/iclforge/ac4/encoder/encoder.hpp).
 //   - syncFrame: wraps iclforge::ac4::sync_frame() (libs/ac4/src/encoder, declared beside Encoder).
+//   - scanSyncFrames: wraps iclforge::ac4::scan()
+//   (libs/ac4/include/iclforge/ac4/io/elementary.hpp).
 //
-// Scope cut (the same "reasonable cost" cut used for every other binding in
-// this task): what is left out is the deep, rarely-touched-from-a-UI
-// structure either header carries - on the encoder side EncoderConfig's
-// loudness/drc/downmix/dialogue/substreams/presentations fields and the
-// drc_gains and three_zero experimental flags (every multi-substream,
-// multi-presentation and DRC/loudness-metadata feature); a caller who needs
-// those still has the full C++ API. The encoder takes the core fields, the
-// I-frame lists, the experimental flags that need no nested group and one
-// object substream (A-JOC or direct-coded, ObjectsConfig) with its metadata
-// updates; the decoder returns each object's properties and the block
-// updates within the frame (DecodedObject::updates).
+// The encoder takes the whole of EncoderConfig: the core fields, the I-frame
+// lists, the loudness, DRC, downmix and dialogue-enhancement metadata, the
+// substreams and the presentations made of them, one object substream (A-JOC
+// or direct-coded, ObjectsConfig) with its metadata updates, a dialogue stem
+// (encodeDialogue()) and the experimental flags. EncoderConfig::trace, a
+// callback for the syntax tests, is the one field left out. The decoder
+// returns each object's properties and the block updates within the frame
+// (DecodedObject::updates).
 //
 // Two conventions cross the embind boundary:
 //   - The decoder's constructor and setters take flat primitives, with two
@@ -61,12 +58,14 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include <emscripten/bind.h>
 #include <emscripten/val.h>
 
 #include "iclforge/ac4/io/carriage.hpp"
+#include "iclforge/ac4/io/elementary.hpp"
 #include "iclforge/ac4/core/toc.hpp"
 #include "iclforge/ac4/decoder/decoder.hpp"
 #include "iclforge/ac4/encoder/encoder.hpp"
@@ -275,6 +274,182 @@ iclforge::ac4::ObjectsConfig objects_config_from_js(const emscripten::val& js) {
     return out;
 }
 
+// `convert` of each entry of the array `object` has at `key`, onto `out`.
+template <typename T, typename F>
+void read_list(const emscripten::val& object, const char* key, std::vector<T>& out, F convert) {
+    if (!has(object, key)) {
+        return;
+    }
+    const emscripten::val list = object[key];
+    const int count = list["length"].as<int>();
+    for (int i = 0; i < count; ++i) {
+        out.push_back(convert(list[i]));
+    }
+}
+
+// `convert` of the object `object` has at `key`; unset where it has none.
+template <typename T, typename F>
+void read_group(const emscripten::val& object, const char* key, std::optional<T>& out, F convert) {
+    if (has(object, key)) {
+        out = convert(object[key]);
+    }
+}
+
+template <typename E>
+void read_optional_enum(const emscripten::val& object, const char* key, std::optional<E>& out,
+                        int least, int most) {
+    if (has(object, key)) {
+        E value{};
+        read_enum(object, key, value, least, most);
+        out = value;
+    }
+}
+
+int int_from_js(const emscripten::val& js) {
+    return js.as<int>();
+}
+
+double double_from_js(const emscripten::val& js) {
+    return js.as<double>();
+}
+
+iclforge::ac4::FurtherLoudness loudness_from_js(const emscripten::val& js) {
+    iclforge::ac4::FurtherLoudness out;
+    read_enum(js, "practice", out.practice, 0, 15);
+    // Part 1 Table 156 names no practice for codes 5 to 13.
+    const int practice = static_cast<int>(out.practice);
+    if (practice > 4 && practice < 14) {
+        throw OptionError("practice is not one of the values the encoder defines");
+    }
+    read_optional_enum(js, "correctedWithGating", out.corrected_with_gating, 0, 3);
+    read(js, "correctedInRealTime", out.corrected_in_real_time);
+    read_optional(js, "integratedLkfs", out.integrated_lkfs);
+    read_optional(js, "speechGatedLkfs", out.speech_gated_lkfs);
+    read_enum(js, "speechGating", out.speech_gating, 0, 3);
+    read_optional(js, "maxShortTermLufs", out.max_short_term_lufs);
+    read_optional(js, "maxTruePeakDbtp", out.max_true_peak_dbtp);
+    read_optional(js, "loudnessRangeLu", out.loudness_range_lu);
+    read(js, "loudnessRangeV2", out.loudness_range_v2);
+    read_optional(js, "maxMomentaryLufs", out.max_momentary_lufs);
+    return out;
+}
+
+iclforge::ac4::DrcModeConfig drc_mode_from_js(const emscripten::val& js) {
+    iclforge::ac4::DrcModeConfig out;
+    read(js, "id", out.id);
+    read(js, "outputLevelFromDb", out.output_level_from_db);
+    read(js, "outputLevelToDb", out.output_level_to_db);
+    read_optional_enum(js, "profile", out.profile, 0, 5);
+    read_optional(js, "repeatOf", out.repeat_of);
+    read_optional(js, "gainsConfig", out.gains_config);
+    return out;
+}
+
+iclforge::ac4::DrcConfig drc_from_js(const emscripten::val& js) {
+    iclforge::ac4::DrcConfig out;
+    read_enum(js, "profile", out.profile, 0, 5);
+    read_list(js, "modes", out.modes, drc_mode_from_js);
+    return out;
+}
+
+iclforge::ac4::DownmixConfig downmix_from_js(const emscripten::val& js) {
+    iclforge::ac4::DownmixConfig out;
+    read(js, "loroCentreDb", out.loro_centre_db);
+    read(js, "loroSurroundDb", out.loro_surround_db);
+    read_optional(js, "ltrtCentreDb", out.ltrt_centre_db);
+    read_optional(js, "ltrtSurroundDb", out.ltrt_surround_db);
+    read_optional(js, "lfeDb", out.lfe_db);
+    read_enum(js, "preferred", out.preferred, 0, 3);
+    read_optional(js, "loroCorrectionDb2", out.loro_correction_db2);
+    read_optional(js, "ltrtCorrectionDb2", out.ltrt_correction_db2);
+    read_optional_enum(js, "height", out.height, 0, 2);
+    read(js, "heightDb", out.height_db);
+    read(js, "backDb", out.back_db);
+    return out;
+}
+
+iclforge::ac4::DialogueConfig dialogue_from_js(const emscripten::val& js) {
+    iclforge::ac4::DialogueConfig out;
+    read_enum(js, "method", out.method, 0, 2);
+    read_enum(js, "source", out.source, 0, 1);
+    read(js, "left", out.left);
+    read(js, "right", out.right);
+    read(js, "centre", out.centre);
+    read(js, "maxGainDb", out.max_gain_db);
+    read(js, "hybrid", out.hybrid);
+    read(js, "waveformShare", out.waveform_share);
+    return out;
+}
+
+iclforge::ac4::DialogueMix dialogue_mix_from_js(const emscripten::val& js) {
+    iclforge::ac4::DialogueMix out;
+    read_optional(js, "maxGainDb", out.max_gain_db);
+    read_list(js, "panDegrees", out.pan_degrees, double_from_js);
+    return out;
+}
+
+iclforge::ac4::EmdfPayload emdf_from_js(const emscripten::val& js) {
+    iclforge::ac4::EmdfPayload out;
+    read(js, "id", out.id);
+    if (has(js, "bytes")) {
+        out.bytes = emscripten::vecFromJSArray<std::uint8_t>(js["bytes"]);
+    }
+    read_optional(js, "sampleOffset", out.sample_offset);
+    read_optional(js, "duration", out.duration);
+    read_optional(js, "groupId", out.group_id);
+    read_optional(js, "codecData", out.codec_data);
+    read(js, "discardUnknown", out.discard_unknown);
+    read(js, "frameAligned", out.frame_aligned);
+    read(js, "createDuplicate", out.create_duplicate);
+    read(js, "removeDuplicate", out.remove_duplicate);
+    read(js, "priority", out.priority);
+    read(js, "processingAllowed", out.processing_allowed);
+    return out;
+}
+
+iclforge::ac4::SubstreamConfig substream_from_js(const emscripten::val& js) {
+    iclforge::ac4::SubstreamConfig out;
+    read(js, "channels", out.channels);
+    read_optional(js, "bitrateKbps", out.bitrate_kbps);
+    read_enum(js, "codecMode", out.codec_mode, 0, 8);
+    read_optional_enum(js, "content", out.content, 0, 7);
+    read(js, "language", out.language);
+    read_group(js, "dialogue", out.dialogue, dialogue_from_js);
+    read_group(js, "dialogueMix", out.dialogue_mix, dialogue_mix_from_js);
+    read_optional(js, "enhances", out.enhances);
+    read_list(js, "emdf", out.emdf, emdf_from_js);
+    read_group(js, "objects", out.objects, objects_config_from_js);
+    return out;
+}
+
+iclforge::ac4::AssociatedMix associated_from_js(const emscripten::val& js) {
+    iclforge::ac4::AssociatedMix out;
+    read_optional(js, "mainDb", out.main_db);
+    read_optional(js, "mainCentreDb", out.main_centre_db);
+    read_optional(js, "mainFrontDb", out.main_front_db);
+    read_optional(js, "panDegrees", out.pan_degrees);
+    return out;
+}
+
+iclforge::ac4::PresentationConfig presentation_from_js(const emscripten::val& js) {
+    iclforge::ac4::PresentationConfig out;
+    read_optional(js, "config", out.config);
+    read_list(js, "substreams", out.substreams, int_from_js);
+    read_optional(js, "presentationId", out.presentation_id);
+    read_optional(js, "mdCompat", out.md_compat);
+    read_optional(js, "enabled", out.enabled);
+    read(js, "preVirtualized", out.pre_virtualized);
+    read(js, "name", out.name);
+    read_optional(js, "dialnormDb", out.dialnorm_db);
+    read_group(js, "loudness", out.loudness, loudness_from_js);
+    read_group(js, "drc", out.drc, drc_from_js);
+    read_group(js, "downmix", out.downmix, downmix_from_js);
+    read_list(js, "gainsDb", out.gains_db, double_from_js);
+    read_group(js, "associated", out.associated, associated_from_js);
+    read_list(js, "emdf", out.emdf, emdf_from_js);
+    return out;
+}
+
 iclforge::ac4::EncoderConfig encoder_config_from_js(const emscripten::val& js) {
     iclforge::ac4::EncoderConfig config;
     read(js, "channels", config.channels);
@@ -287,6 +462,12 @@ iclforge::ac4::EncoderConfig encoder_config_from_js(const emscripten::val& js) {
     read(js, "dialnormDb", config.dialnorm_db);
     config.iframes = read_int64s(js, "iframes");
     config.fragment_starts = read_int64s(js, "fragmentStarts");
+    read_group(js, "loudness", config.loudness, loudness_from_js);
+    read_group(js, "drc", config.drc, drc_from_js);
+    read_group(js, "downmix", config.downmix, downmix_from_js);
+    read_group(js, "dialogue", config.dialogue, dialogue_from_js);
+    read_list(js, "substreams", config.substreams, substream_from_js);
+    read_list(js, "presentations", config.presentations, presentation_from_js);
     if (has(js, "experimental")) {
         const emscripten::val experimental = js["experimental"];
         iclforge::ac4::EncoderConfig::Experimental& flags = config.experimental;
@@ -299,14 +480,22 @@ iclforge::ac4::EncoderConfig encoder_config_from_js(const emscripten::val& js) {
         read(experimental, "backPair", flags.back_pair);
         read(experimental, "ajcc", flags.ajcc);
         read(experimental, "objects", flags.objects);
+        read(experimental, "nineX4", flags.nine_x_4);
+        read(experimental, "drcGains", flags.drc_gains);
+        read(experimental, "threeZero", flags.three_zero);
+        read(experimental, "noiseFill", flags.noise_fill);
+        read(experimental, "frameRateFraction", flags.frame_rate_fraction);
+        read(experimental, "twentyTwoTwo", flags.twenty_two_two);
     }
     if (has(js, "objects")) {
-        // With substreams set, the substreams' own codec_mode is the one in
-        // force: the mode given is the object substream's, and the stream's own
-        // stays kAuto (iclforge::ac4::EncoderConfig::substreams; the C API does the same).
+        // With substreams set, the substreams' own codec_mode and dialogue are
+        // the ones in force: those given are the object substream's, and the
+        // stream's own stays kAuto (iclforge::ac4::EncoderConfig::substreams; the C API
+        // does the same).
         iclforge::ac4::SubstreamConfig substream;
         substream.codec_mode = config.codec_mode;
         config.codec_mode = iclforge::ac4::CodecMode::kAuto;
+        substream.dialogue = std::exchange(config.dialogue, std::nullopt);
         substream.objects = objects_config_from_js(js["objects"]);
         config.substreams.push_back(std::move(substream));
     }
@@ -560,14 +749,14 @@ class Ac4Encoder {
     // core fields channels/sampleRateHz/frameRateIndex/bitrateKbps/rateMode/
     // codecMode/iframeInterval/dialnormDb, iframes and fragmentStarts,
     // `experimental` (aspxBalance, aspxVarvar, aspxInterleave, codingConfigs,
-    // sevenX, acpl, backPair, ajcc, objects) and `objects`, an object
-    // substream - {objects: [{bed, lfe, properties}], coding, downmix,
-    // downmixSignals, decorrelation, parameterBands, coarse,
+    // sevenX, acpl, backPair, ajcc, objects, nineX4, drcGains, threeZero,
+    // noiseFill, frameRateFraction, twentyTwoTwo), the groups loudness, drc,
+    // downmix and dialogue, the lists substreams and presentations, and
+    // `objects`, an object substream - {objects: [{bed, lfe, properties}],
+    // coding, downmix, downmixSignals, decorrelation, parameterBands, coarse,
     // screenSizeRatioCode, bedObjectChanDistribute} - whose codecMode is then
-    // the object substream's. Every other EncoderConfig field
-    // (loudness/drc/downmix/dialogue/substreams/presentations) keeps its
-    // struct default, the same scope cut named at the top of this file. A
-    // configuration the encoder refuses leaves no encoder, and
+    // the object substream's. Every field has the C++ struct's name in camel
+    // case. A configuration the encoder refuses leaves no encoder, and
     // constructionError() says why.
     explicit Ac4Encoder(emscripten::val options) {
         iclforge::ac4::EncoderConfig config;
@@ -619,6 +808,31 @@ class Ac4Encoder {
         }
         try {
             auto result = encoder_->encode(spans, updates);
+            if (!result) {
+                error_ = std::string(iclforge::ac4::describe(result.error()));
+                return emscripten::val::array();
+            }
+            return describe_frames(*result);
+        } catch (const std::bad_alloc&) {
+            error_ = "out of memory encoding this frame";
+            return emscripten::val::array();
+        }
+    }
+
+    // With dialogue enhancement from a stem (DialogueSource::kStem): the
+    // programme and, sample for sample, the dialogue in it, in the programme's
+    // channels. Fails as encode() does.
+    emscripten::val encodeDialogue(const emscripten::val& channels_js,
+                                   const emscripten::val& dialogue_js) {
+        error_.clear();
+        if (!encoder_) {
+            error_ = ctor_error_;
+            return emscripten::val::array();
+        }
+        const auto storage = copy_channels(channels_js);
+        const auto stem_storage = copy_channels(dialogue_js);
+        try {
+            auto result = encoder_->encode(spans_of(storage), spans_of(stem_storage));
             if (!result) {
                 error_ = std::string(iclforge::ac4::describe(result.error()));
                 return emscripten::val::array();
@@ -730,8 +944,34 @@ emscripten::val syncFrame(const emscripten::val& js_bytes, bool crc) {
     return make_uint8_array(iclforge::ac4::sync_frame(bytes, crc));
 }
 
+// iclforge::ac4::scan(): where each raw_ac4_frame of a .ac4 file lies in the bytes given, as
+// {offset, size, crcOk} with crcOk null for a sync frame without a CRC, and where the walk stopped
+// short of the end, if it did. The wrapper makes the subarrays, so no frame's bytes are copied.
+emscripten::val scanSyncFrames(const emscripten::val& js_bytes) {
+    const std::vector<std::uint8_t> raw = emscripten::vecFromJSArray<std::uint8_t>(js_bytes);
+    const std::span<const std::byte> bytes(reinterpret_cast<const std::byte*>(raw.data()),
+                                           raw.size());
+    const iclforge::ac4::ScanResult result = iclforge::ac4::scan(bytes);
+    auto frames = emscripten::val::array();
+    for (std::size_t i = 0; i < result.frames.size(); ++i) {
+        const iclforge::ac4::SyncFrame& frame = result.frames[i];
+        auto entry = emscripten::val::object();
+        entry.set("offset", static_cast<double>(frame.raw_ac4_frame.data() - bytes.data()));
+        entry.set("size", static_cast<double>(frame.raw_ac4_frame.size()));
+        entry.set("crcOk", frame.crc_ok ? emscripten::val(*frame.crc_ok) : emscripten::val::null());
+        frames.set(static_cast<unsigned>(i), entry);
+    }
+    auto out = emscripten::val::object();
+    out.set("frames", frames);
+    out.set("stoppedAt", result.stopped_at
+                             ? emscripten::val(static_cast<double>(result.stopped_at_offset))
+                             : emscripten::val::null());
+    return out;
+}
+
 EMSCRIPTEN_BINDINGS(iclforge_wasm_ac4) {
     emscripten::function("syncFrame", &syncFrame);
+    emscripten::function("scanSyncFrames", &scanSyncFrames);
 
     emscripten::class_<Ac4Decoder>("Ac4Decoder")
         .constructor<double, int, int, int, int, int, int, std::string, int>()
@@ -746,6 +986,7 @@ EMSCRIPTEN_BINDINGS(iclforge_wasm_ac4) {
     emscripten::class_<Ac4Encoder>("Ac4Encoder")
         .constructor<emscripten::val>()
         .function("encode", &Ac4Encoder::encode)
+        .function("encodeDialogue", &Ac4Encoder::encodeDialogue)
         .function("flush", &Ac4Encoder::flush)
         .function("error", &Ac4Encoder::error)
         .function("constructionError", &Ac4Encoder::constructionError)

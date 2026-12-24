@@ -27,6 +27,15 @@ Item {
     readonly property var ac4Metadata: root.ac4?.metadata ?? ({})
     readonly property int effectiveIndex: HearthController.inspectedIndex >= 0
                                           ? HearthController.inspectedIndex : HearthController.currentIndex
+    // The audio tracks of the file that Hearth can play, and the one chosen for the item: -1 is the
+    // automatic choice.
+    readonly property var audioTracks: root.container.audioTracks ?? []
+    readonly property int chosenTrack: HearthController.queue[root.effectiveIndex]?.track ?? -1
+    readonly property var trackIds: {
+        const ids = [-1].concat(root.audioTracks.map(function(track) { return track.id; }));
+        // A saved choice the file no longer has: listed, so that it can be seen and changed.
+        return ids.indexOf(root.chosenTrack) >= 0 ? ids : ids.concat([root.chosenTrack]);
+    }
     readonly property var showingLabels: HearthController.queue.map(function(item) { return item.title; })
 
     // media_info_to_map() always sets several keys (path, container,
@@ -72,6 +81,18 @@ Item {
             case "mlp": return qsTr("MLP");
             default: return qsTr("unknown");
         }
+    }
+    // An audio track as the track picker lists it: its id, codec and language.
+    function trackLabel(id) {
+        if (id < 0) {
+            return qsTr("Automatic");
+        }
+        const track = root.audioTracks.find(function(candidate) { return candidate.id === id; });
+        if (track === undefined) {
+            return qsTr("Track %1").arg(id);
+        }
+        const language = track.language.length > 0 && track.language !== "und" ? " · " + track.language : "";
+        return qsTr("Track %1").arg(id) + " · " + track.codec + language;
     }
     // apps::container_token()'s lower-case wire tokens.
     function containerLabel(token) {
@@ -263,6 +284,39 @@ Item {
                     enabled: (root.media.json ?? "").length > 0
                     onClicked: exportDialog.open()
                 }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                visible: root.audioTracks.length > 1 || root.chosenTrack >= 0
+                spacing: Theme.gap
+
+                Text {
+                    //: Label before a drop-down that chooses which audio track of a file plays.
+                    text: qsTr("Audio track")
+                    color: Theme.textMuted
+                    font.pixelSize: Theme.fontMicro
+                    font.letterSpacing: Theme.trackingWide
+                    font.capitalization: Font.AllUppercase
+                }
+                AppComboBox {
+                    id: trackCombo
+                    objectName: "trackCombo"
+                    Layout.preferredWidth: Math.round(420 * Theme.fontScale)
+                    model: root.trackIds.map(function(id) { return root.trackLabel(id); })
+                    currentIndex: root.trackIds.indexOf(root.chosenTrack)
+                    Accessible.name: qsTr("Audio track")
+                    onActivated: function(index) {
+                        HearthController.setItemTrack(root.effectiveIndex, root.trackIds[index]);
+                    }
+                    // As showingCombo's binding above, for the same reason.
+                    Binding on currentIndex {
+                        value: root.trackIds.indexOf(root.chosenTrack)
+                        when: !trackCombo.popup.visible
+                        restoreMode: Binding.RestoreBindingOrValue
+                    }
+                }
+                Item { Layout.fillWidth: true }
             }
 
             Text {

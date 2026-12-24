@@ -231,6 +231,7 @@ A tap on a grey control has no effect, and `prefs::set_value()` refuses the chan
 | Wired or Wi-Fi: automatic, wired, Wi-Fi | `network-preference` | `/network-preference` | The board has a wired network and Wi-Fi |
 | Name of this player | `name` | `/name` | Always |
 | About | `about` | `/hardware` | Always |
+| <!-- ste-off -->Allow pairing: for five<!-- ste-on --> minutes, a server can pair with the code that the board shows | `allow-pairing` | `/pairing` | The board has the Sendspin player |
 | Paired servers | `paired-servers` | `/pairing` | The board has the Sendspin player |
 | Restart | `restart` | `/restart` | There is no update in progress, and no new image on trial |
 | Reset preferences | `reset-preferences` | `/reset-preferences` | There is no update in progress |
@@ -726,13 +727,14 @@ The routes to name, restart and reset a board are the same on each Hearth board.
 
 The **Network** and **System** groups of the **Preferences** sheet use the same routes. Each entry is in the registry (`libs/device/include/iclforge/preferences.hpp`), and thus a board with no screen has the same choices through REST. If the board cannot use a choice, it is grey, with the reason. For example, a board with Wi-Fi only shows "This board has Wi-Fi only, so there is nothing to choose between."
 
-![The System group of the Preferences sheet: About, Paired servers, Restart, Reset preferences and Factory reset, each with the button that opens or runs it](screenshots/p4-panel-prefs-system.png)
+![The end of the System group of the Preferences sheet: Paired servers, Restart, Reset preferences and Factory reset, each with the button that opens or runs it, under Allow pairing](screenshots/p4-panel-prefs-system.png)
 
 | Entry | What a tap does |
 |---|---|
 | **Wired or Wi-Fi** | Selects Automatic, Wired or Wi-Fi, on a board that has the two networks. It asks you first. |
 | **Name of this player** | Opens the keyboard |
 | **About** | Opens the version, the slot, the name, the chip, the layout and the number of paired servers. Also the address and MAC of each interface, and the address of the page. |
+| <!-- ste-off -->**Allow pairing**<!-- ste-on --> | Permits a server to pair with a code for five minutes ([Pair a server](sink-esp32-s3.md#pair-a-server)). The player does not play during that time. |
 | **Paired servers** | Opens the list of servers, each with a Forget button |
 | **Restart** | Asks you, and restarts as `POST /restart` does |
 | **Reset preferences** | Asks you, with a list of the changes, and sets those choices to their defaults |
@@ -742,9 +744,9 @@ The **Network** and **System** groups of the **Preferences** sheet use the same 
 
 ![Use Wi-Fi only? Wired is switched off. The board is on wired now: this page's address changes to 192.168.1.251. Cancel, Switch](screenshots/p4-panel-prefs-network.png)
 
-**The name** has its own keyboard: small letters, a shift for one capital, digits, the characters `- _ . , ' & ( ) # + !`, and two pages of letters with accents. It has only the characters that a name can contain and that the fonts can show. The name has a maximum of 32 bytes, and an accented letter is two bytes. Save is available only for a valid name, and the screen tells you what is incorrect. A new name applies immediately.
+**The name** has its own keyboard: small letters, a shift for one capital, digits, the characters `- _ . , ' & ( ) # + !`, and two pages of letters with accents. It has only the characters that a name can contain and that the fonts can show. The name has a maximum of 64 bytes, and an accented letter is two bytes. Save is available only for a valid name, and the screen tells you what is incorrect. A new name applies immediately.
 
-![The keyboard with "Study" typed: 5 of 32 bytes used, the lower-case page, a page tab for digits, accents and the Latin Extended-A letters, a shift, and Space](screenshots/p4-panel-prefs-name.png)
+![The keyboard with "Study" typed: 5 of 64 bytes used, the lower-case page, a page tab for digits, accents and the Latin Extended-A letters, a shift, and Space](screenshots/p4-panel-prefs-name.png)
 
 This is the same keyboard on a 480 by 320 panel, where the keys scroll below the name:
 

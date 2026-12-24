@@ -7,11 +7,13 @@ import Hearth
 // The pairing view: a sink not paired with this computer. Pairing is asked for with
 // the button here, never by selecting the row - selecting one only shows what
 // it is, and asking takes the sink from whichever server holds it
-// (network_sinks.hpp's own header comment). Once asked, the sink shows a
-// six-digit code on its own page and serial console, and the person copies
-// it into the boxes. NetworkController.selectedSink.pairing says which of the
-// three steps to show: "none" (the button), "requested" (reaching the sink)
-// and "code"/"active" (the boxes).
+// (network_sinks.hpp's own header comment). The sink shows a six-digit code
+// only once pairing is allowed on the sink itself, which the page always says
+// first: a code that shows without it can be another device's, relayed
+// (Sendspin's pairing.md, Pairing Window). The person copies the code into the
+// boxes. NetworkController.selectedSink.pairing says which step to show: "none"
+// (the button), "requested" (reaching the sink), "waiting" (the sink waits for
+// its own operator) and "code"/"active" (the boxes).
 RowLayout {
     id: root
     anchors.fill: parent
@@ -47,8 +49,9 @@ RowLayout {
                 // footer swallowed most of the page (its own comment there
                 // has the full story).
                 Layout.minimumWidth: 0
-                text: qsTr("%1 has not been paired with this computer. Pairing makes a key that "
-                          + "both keep; after it, the sink takes streams from Hearth without a code.")
+                text: qsTr("%1 is not paired with this computer. Pairing makes a key that both "
+                           + "keep. After that, the sink accepts streams from Hearth without a "
+                           + "code.")
                           .arg(root.sink.name ?? "")
                 color: Theme.text
                 wrapMode: Text.WordWrap
@@ -61,6 +64,21 @@ RowLayout {
                 text: qsTr("%1 Pairing takes it from the other server.").arg(root.sink.notice ?? "")
                 color: Theme.textMuted
                 font.pixelSize: Theme.fontSmall
+                wrapMode: Text.WordWrap
+            }
+
+            Text {
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                objectName: "networkPairingInstruction"
+                text: (root.sink.pageUrl ?? "").length > 0
+                      ? qsTr("First, allow pairing on the sink: on its screen, on its own page (%1) or on "
+                            + "its console. Then type the six-digit code that it shows. Do not use a "
+                            + "code that shows when you did not allow pairing on the sink.").arg(root.sink.pageUrl)
+                      : qsTr("First, allow pairing on the sink: on its screen, on its own page or on its "
+                            + "console. Then type the six-digit code that it shows. Do not use a code "
+                            + "that shows when you did not allow pairing on the sink.")
+                color: Theme.text
                 wrapMode: Text.WordWrap
             }
 
@@ -77,9 +95,9 @@ RowLayout {
                 }
             }
 
-            // --- 2: reaching the sink -------------------------------------
+            // --- 2: reaching the sink, and waiting for its operator --------
             RowLayout {
-                visible: root.step === "requested"
+                visible: root.step === "requested" || root.step === "waiting"
                 spacing: Theme.gap
 
                 BusyMark {
@@ -91,7 +109,9 @@ RowLayout {
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
                     objectName: "networkPairingWaiting"
-                    text: qsTr("Asking %1 to pair…").arg(root.sink.name ?? "")
+                    text: root.step === "waiting"
+                          ? qsTr("%1 waits until you allow pairing on it.").arg(root.sink.name ?? "")
+                          : qsTr("Asking %1 to pair…").arg(root.sink.name ?? "")
                     color: Theme.textMuted
                     wrapMode: Text.WordWrap
                 }
@@ -99,6 +119,18 @@ RowLayout {
                     text: qsTr("Cancel")
                     onClicked: NetworkController.cancelPairing(root.sink.id)
                 }
+            }
+
+            Text {
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                objectName: "networkPairingSinkMessage"
+                visible: root.step === "waiting" && (root.sink.pairingMessage ?? "").length > 0
+                // Plain text: an unpaired device wrote it.
+                textFormat: Text.PlainText
+                text: qsTr("The sink says: “%1”").arg(root.sink.pairingMessage ?? "")
+                color: Theme.textMuted
+                wrapMode: Text.WordWrap
             }
 
             // --- 3: the code -----------------------------------------------
@@ -146,19 +178,6 @@ RowLayout {
                         }
                     }
                 }
-            }
-
-            Text {
-                Layout.fillWidth: true
-                Layout.minimumWidth: 0
-                text: (root.sink.pageUrl ?? "").length > 0
-                      ? qsTr("The sink shows a new six-digit code for each attempt, on its own page "
-                            + "(%1) and on its serial console.").arg(root.sink.pageUrl)
-                      : qsTr("The sink shows a new six-digit code for each attempt, on its own page "
-                            + "and on its serial console.")
-                color: Theme.textMuted
-                font.pixelSize: Theme.fontSmall
-                wrapMode: Text.WordWrap
             }
 
             Text {
@@ -234,8 +253,8 @@ RowLayout {
         }
     }
     function updateCode() {
-        // Nothing is submitted per keystroke - pairing.md's dynamic code
-        // holds back after 20 failed rounds, so a partial guess sent early
+        // Nothing is submitted per keystroke - a pairing window admits 20
+        // rounds of a dynamic code, so a partial guess sent early
         // would burn one for nothing. "Pair" enables once every box is full.
     }
 }

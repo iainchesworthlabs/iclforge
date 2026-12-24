@@ -153,8 +153,9 @@ class AppOutputs final : public sink::Outputs {
     return clock.now_us();
 }
 
-[[nodiscard]] sink::PassthroughOptions app_options() {
+[[nodiscard]] sink::PassthroughOptions app_options(const AppOutputs& owner) {
     sink::PassthroughOptions options;
+    options.hold = &owner.hold();
     options.note = [](std::string_view text) {
         __android_log_print(ANDROID_LOG_INFO, "HearthPassthrough", "%.*s", static_cast<int>(text.size()), text.data());
     };
@@ -162,7 +163,7 @@ class AppOutputs final : public sink::Outputs {
 }
 
 AppBurstOutput::AppBurstOutput(AppOutputs& owner, std::unique_ptr<sink::BurstLink> link)
-    : LinkHolder(std::move(link)), PassthroughOutput(*this->link, steady_now_us, app_options()), owner_(&owner) {
+    : LinkHolder(std::move(link)), PassthroughOutput(*this->link, steady_now_us, app_options(owner)), owner_(&owner) {
     owner_->add(this);
 }
 
@@ -199,6 +200,7 @@ std::string NativeSink::start(const std::string& state_directory, const std::str
     // NsdManager advertises (the service's own), and a pairing code is shown, not typed on the box.
     options.advertise = false;
     options.code_method = sink::CodeMethod::kDynamic;
+    options.pairing_gesture = "On the TV, choose Allow pairing.";
     options.unpaired_access = false;
     // The coded stream goes to the receiver as it is, in the formats the route takes when a server
     // dials. player@v1's PCM is listed and dropped: the phase that decodes and the one that plays
@@ -300,6 +302,20 @@ void NativeSink::request_vocals(std::int32_t vocals) {
     const std::lock_guard lock(impl_->mutex);
     if (impl_->sink) {
         impl_->sink->send_request(sink::vocals_request(choice));
+    }
+}
+
+void NativeSink::allow_pairing() {
+    const std::lock_guard lock(impl_->mutex);
+    if (impl_->sink) {
+        impl_->sink->open_window();
+    }
+}
+
+void NativeSink::cancel_pairing() {
+    const std::lock_guard lock(impl_->mutex);
+    if (impl_->sink) {
+        impl_->sink->cancel_pairing();
     }
 }
 

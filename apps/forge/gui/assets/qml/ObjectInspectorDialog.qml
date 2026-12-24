@@ -134,7 +134,9 @@ Dialog {
         Text {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
-            text: qsTr("Decodes an already-encoded E-AC-3 file and shows the Dolby Atmos object metadata (OAMD) and per-object audio (JOC) actually recovered from it — not what a source or a plan says, what the bitstream itself carries.")
+            text: qsTr("Decodes an already-encoded E-AC-3 file and shows its Dolby Atmos object "
+                       + "metadata (OAMD) and the audio of each object (JOC). All of this comes "
+                       + "from the bitstream, not from a source or a plan.")
             font.pixelSize: Theme.fontSmall
             color: Theme.neutral700
         }
@@ -657,7 +659,13 @@ Dialog {
                             Layout.fillWidth: true
                             Layout.topMargin: Theme.space2
                             wrapMode: Text.WordWrap
-                            text: qsTr("Positions, gain, extent and channel lock are OAMD, read straight off this frame's own metadata. A named row is a bed channel, drawn at the nominal room position of the speaker its label names rather than at a transmitted one. Audition plays JOC's reconstructed audio for that one object — a parametric estimate, not the original source (see docs/library/spatial-and-atmos.md).")
+                            text: qsTr("Positions, gain, extent and channel lock are OAMD, read "
+                                       + "straight off this frame's own metadata. A named row is a "
+                                       + "bed channel, at the usual room position of its speaker, "
+                                       + "not at a position from the stream. Audition plays JOC's "
+                                       + "reconstructed audio for that one object — a parametric "
+                                       + "estimate, not the original source (see "
+                                       + "docs/library/spatial-and-atmos.md).")
                             font.pixelSize: Theme.fontMicro
                             color: Theme.neutral500
                         }

@@ -181,10 +181,11 @@ verify_atmos_stream_any(std::span<const std::byte> stream,
 // the reconstruction state simply finds no object layer from there on.
 //
 // FAIL CLOSED. A frame that carries an object layer this build can neither
-// verify nor remove - an object-bearing shape outside the walker's scope
-// (emdf/frame_layout.hpp) - is an error, not a pass: handing it on would play
-// objects nothing authenticated. The error is strip_objects's own
-// (kUnsupportedFrame, kFrameSizeDependentField), and so are the framing ones
+// verify nor remove - one that is damaged, or that the decoder cannot read - is
+// an error, not a pass: handing it on would play objects nothing authenticated.
+// An object layer in a shape outside the verifier's scope (emdf/frame_layout.hpp)
+// can still be removed, so it is gated like any other that does not verify. The
+// error is strip_objects's own (kUnsupportedFrame, kDamagedFrame), and so are the framing ones
 // (kEmpty, kLostSync, kTruncated). A stream with no object layer in it at all
 // is not an error; it comes back byte-identical with every frame counted
 // under `no_objects`. An AC-3 syncframe cannot carry one, and passes as is.

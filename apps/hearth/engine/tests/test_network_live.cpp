@@ -95,6 +95,16 @@ using namespace std::chrono_literals;
     return result->body;
 }
 
+// Opens a pairing window on a board, as the person at it does: a board shows a code only in one.
+void open_pairing_window(const std::string& address) {
+    httplib::Client client("http://" + address);
+    client.set_connection_timeout(3, 0);
+    client.set_read_timeout(3, 0);
+    const httplib::Result result = client.Post("/pairing", "open", "text/plain");
+    REQUIRE(result);
+    REQUIRE(result->status == 200);
+}
+
 // The value of "key" in the status JSON's "sendspin" object, as its raw text: a string's
 // characters, or a number's digits. Flat enough a search is all it needs.
 [[nodiscard]] std::optional<std::string> sendspin_field(const std::string& status, const std::string& key) {
@@ -251,6 +261,7 @@ TEST_CASE("network sinks live: the sinks on this network are found, paired, play
         // this attempt's is a new one.
         const std::optional<std::string> before = board_status(address);
         const std::string stale = before ? sendspin_field(*before, "pairing_code").value_or("") : "";
+        open_pairing_window(address);
         sinks.select_sink(id);
         sinks.pair_sink(id);
         std::optional<std::string> code;
@@ -489,6 +500,7 @@ void live_karaoke(const std::string& id, int seconds,
         const std::string address = found->address;
         const std::optional<std::string> before = board_status(address);
         const std::string stale = before ? sendspin_field(*before, "pairing_code").value_or("") : "";
+        open_pairing_window(address);
         sinks.select_sink(id);
         sinks.pair_sink(id);
         std::optional<std::string> code;
@@ -908,6 +920,7 @@ void pair_live_sink(iclforge::hearth::NetworkSinks& sinks, Unpair& unpair, const
     const std::string address = found->address;
     const std::optional<std::string> before = board_status(address);
     const std::string stale = before ? sendspin_field(*before, "pairing_code").value_or("") : "";
+    open_pairing_window(address);
     sinks.select_sink(id);
     sinks.pair_sink(id);
     std::optional<std::string> code;
@@ -974,6 +987,7 @@ TEST_CASE("network sinks live: a board that holds lyrics follows them with the s
         const std::string address = found->address;
         const std::optional<std::string> before = board_status(address);
         const std::string stale = before ? sendspin_field(*before, "pairing_code").value_or("") : "";
+        open_pairing_window(address);
         sinks.select_sink(id);
         sinks.pair_sink(id);
         std::optional<std::string> code;

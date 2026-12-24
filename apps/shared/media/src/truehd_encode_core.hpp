@@ -34,12 +34,12 @@ struct Layout {
     std::vector<std::string> warnings;  // said, not fatal
 };
 
-// A file with no channel mask is taken in the order `decode` writes (the default layout of its
-// count). One with a mask names its speakers, which are put into the order of the assignment they
-// make; a mask that names speakers TrueHD has no channel for, or that is not one assignment, is an
-// error (the sentence). A back pair is the surround pair when the file has no side pair, and the
-// rear surround pair when it has both: this program's reading (libs/truehd/ERRATA.md, open
-// question 16).
+// A file with no channel mask is taken in TrueHD's own order (the default layout of its count: 7.1
+// is L R C LFE Ls Rs Lrs Rrs, where a WAV with a mask has the back pair first). One with a mask
+// names its speakers, which are put into the order of the assignment they make; a mask that names
+// speakers TrueHD has no channel for, or that is not one assignment, is an error (the sentence). A
+// back pair is the surround pair when the file has no side pair, and the rear surround pair when it
+// has both: this program's reading (libs/truehd/ERRATA.md, open question 16).
 [[nodiscard]] std::expected<Layout, std::string> layout_of(const iclforge::ac3::io::WavData& wav);
 
 // ---- several sources, named places ---------------------------------------------------------------
