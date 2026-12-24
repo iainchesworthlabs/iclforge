@@ -27,6 +27,7 @@
 #include "iclforge/ac3/io/wav.hpp"
 #include "iclforge/ac3/version.hpp"
 #include "iclforge/base/crypto/pem.hpp"
+#include "qml_garbage.hpp"
 #include "test_pki.hpp"
 
 // Standard Qt Quick Test entry point: discovers and runs every tst_*.qml
@@ -314,6 +315,8 @@ class SettingsIsolation : public QObject {
 
 public slots:
     void applicationAvailable() {
+        // As main.cpp does, and before Qt Quick Test makes its engine.
+        iclforge::theme::collect_qml_garbage_in_one_go();
         QCoreApplication::setOrganizationName(QStringLiteral("iclforge-tests"));
         QCoreApplication::setApplicationName(QStringLiteral("forge_gui_qmltests"));
 

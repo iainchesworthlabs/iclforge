@@ -71,6 +71,7 @@
 #include "language_manager.hpp"
 #include "lyrics_controller.hpp"
 #include "platform_services.hpp"
+#include "qml_garbage.hpp"
 #include "scripted_machine.hpp"
 #include "settings_migration.hpp"
 #include "window_memory.hpp"
@@ -126,6 +127,8 @@ void mark_frames_for_tracy(QQuickWindow* window) {
 }  // namespace
 
 int main(int argc, char** argv) {
+    // Before the engine below is made, or Qt can free what the window still uses.
+    iclforge::theme::collect_qml_garbage_in_one_go();
     // Render on the GUI thread. With the threaded loop the window's frames
     // are produced on a render thread that paints while Windows moves the
     // window, so a drag translates the frame a step behind the cursor and

@@ -36,6 +36,7 @@
 #include "../src/crucible_controller.hpp"
 #include "fake_devices.hpp"
 #include "fake_services.hpp"
+#include "qml_garbage.hpp"
 
 // Qt Quick Test entry point for the Crucible's window: runs every
 // tst_*.qml under QUICK_TEST_SOURCE_DIR against the REAL CrucibleController the
@@ -478,6 +479,8 @@ class DeskIsolation : public QObject {
 
 public slots:
     void applicationAvailable() {
+        // As main.cpp does, and before Qt Quick Test makes its engine.
+        iclforge::theme::collect_qml_garbage_in_one_go();
         // The window reads what other players are playing (media_monitor.hpp) while an application
         // has lyrics to follow; a developer's own music must not move a case, so the reader is off
         // and the lyrics suite scripts what the system would have said (applySessionList).
