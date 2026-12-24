@@ -33,7 +33,6 @@
 #include "iclforge/sendspin/base64url.hpp"
 #include "iclforge/sendspin/chunks.hpp"
 #include "iclforge/sendspin/clock_sync.hpp"
-#include "iclforge/sendspin/dialect.hpp"
 #include "iclforge/sendspin/handshake.hpp"
 #include "iclforge/sendspin/messages.hpp"
 #include "iclforge/sendspin/pairing_flow.hpp"
@@ -95,8 +94,6 @@ void copy_text(std::span<char> out, std::string_view text) {
             return "code mismatch";
         case pm::AbortReason::kUserCancelled:
             return "cancelled";
-        case pm::AbortReason::kPinLengthUnacceptable:
-            return "refused: code length";
     }
     return "ended";
 }
@@ -255,6 +252,7 @@ struct SendspinHost::Impl {
     void queue_pending();
 
     static esp_err_t on_open(httpd_handle_t server, int fd);
+    static esp_err_t on_upgrade(httpd_req_t* req);
     static esp_err_t on_upgraded(httpd_req_t* req);
     static esp_err_t on_frame(httpd_req_t* req);
     static void free_connection(void* ctx);
@@ -315,9 +313,9 @@ class HostConnection final : public ss::PlayerListener {
 
     bool on_activation(const ss::crypto::Key32& server_key, const m::Activate& activate, bool first) override {
         const Arbiter::Rank rank = Arbiter::rank_of(activate.activities);
-        const Arbiter::Verdict verdict = host_->arbiter->activation(id_, server_key, rank, first);
-        if (verdict.displaced && *verdict.displaced != id_) {
-            host_->displace(*verdict.displaced);
+        const Arbiter::Verdict verdict = host_->arbiter->activation(id_, server_key, activate.activities, first);
+        for (const Arbiter::Id displaced : verdict.displaced) {
+            host_->displace(displaced);
         }
         if (const std::optional<ss::crypto::Key32> last = host_->arbiter->last_playback()) {
             host_->store.set_last_playback(*last);
@@ -351,6 +349,9 @@ class HostConnection final : public ss::PlayerListener {
         host_->events->on_stream_start(stream);
     }
     void on_stream_clear() override { host_->events->on_stream_clear(); }
+    void on_stream_clear_from(std::int64_t local_time) override {
+        host_->events->on_stream_clear_from(session_->clock().to_server(local_time), local_time);
+    }
     void on_stream_end() override {
         pcm_stream_ = false;
         host_->events->on_stream_end();
@@ -460,7 +461,13 @@ class HostConnection final : public ss::PlayerListener {
     void on_server_state(const m::ServerState& state) override {
         if (state.metadata && !closing_) {
             metadata_ = true;
-            host_->events->on_metadata(state, session_->dialect());
+            host_->events->on_metadata(*state.metadata);
+        }
+    }
+    void on_state_role_removed(std::string_view role) override {
+        if (role == ss::metadata::kRole && metadata_) {
+            metadata_ = false;
+            host_->events->on_metadata_gone();
         }
     }
 
@@ -600,7 +607,6 @@ void SendspinHost::Impl::refresh_status() {
     if (held == nullptr) {
         s.server_name[0] = '\0';
         s.server_id[0] = '\0';
-        s.dialect = "";
         s.psk = "";
         s.activity = "";
         s.role = "";
@@ -614,7 +620,6 @@ void SendspinHost::Impl::refresh_status() {
         copy_text(s.server_name, session.server_name());
         const std::string id = ss::base64url::encode(session.server_key());
         copy_text(s.server_id, std::string_view(id).substr(0, 8));
-        s.dialect = session.dialect() == ss::Dialect::kAiosendspin911 ? "aiosendspin 9.1.1" : "specification";
         s.psk = psk_text(session.psk_category());
         const Arbiter::Rank rank = Arbiter::rank_of(session.activities());
         s.activity = rank == Arbiter::Rank::kPlayback ? "playback" : rank == Arbiter::Rank::kPairing ? "pairing" : "none";
@@ -676,6 +681,16 @@ std::int64_t SendspinHost::Impl::arrival_of(int fd) const {
     }
     const std::optional<std::int64_t> at = tcp_arrivals::arrival(log->stream, log->read);
     return at ? std::min(*at, now) : now;
+}
+
+// A page in a browser is no server: its upgrade request carries Origin, a server's does not, and the
+// board refuses the ones that do (connection.md, Establishing a connection).
+esp_err_t SendspinHost::Impl::on_upgrade(httpd_req_t* req) {
+    if (httpd_req_get_hdr_value_len(req, "Origin") == 0) {
+        return ESP_OK;
+    }
+    (void)httpd_resp_send_err(req, HTTPD_403_FORBIDDEN, "not for a browser");
+    return ESP_FAIL;
 }
 
 esp_err_t SendspinHost::Impl::on_upgraded(httpd_req_t* req) {
@@ -984,6 +999,7 @@ bool SendspinHost::start(SendspinHostConfig config, SendspinEvents& events) {
     route.user_ctx = &im;
     route.is_websocket = true;
     route.handle_ws_control_frames = false;
+    route.ws_pre_handshake_cb = &Impl::on_upgrade;
     route.ws_post_handshake_cb = &Impl::on_upgraded;
     if (httpd_register_uri_handler(im.server, &route) != ESP_OK) {
         std::printf("sendspin: could not register /sendspin\n");

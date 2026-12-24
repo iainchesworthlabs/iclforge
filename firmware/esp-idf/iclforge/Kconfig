@@ -8,6 +8,7 @@ config ICLFORGE_SENDSPIN
     bool "Sendspin player"
     default n
     select HTTPD_WS_SUPPORT
+    select HTTPD_WS_PRE_HANDSHAKE_CB_SUPPORT
     select HTTPD_WS_POST_HANDSHAKE_CB_SUPPORT
     select MBEDTLS_CHACHA20_C
     select MBEDTLS_CHACHAPOLY_C
@@ -19,8 +20,9 @@ config ICLFORGE_SENDSPIN
         server gave it.
 
         Selects what that needs from ESP-IDF: WebSocket support in
-        esp_http_server, with the callback it makes once a connection has
-        been upgraded (a player speaks first, with client/init), and
+        esp_http_server, with the callbacks it makes before a connection is
+        upgraded (a browser's is refused) and after (a player speaks first,
+        with client/init), and
         ChaCha20-Poly1305 in mbedTLS. mbedTLS's PSA Crypto API carries the
         rest: X25519, SHA-256, SHA-512 and AES-256-GCM are on in ESP-IDF's
         default configuration.
