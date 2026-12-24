@@ -81,7 +81,7 @@ C version macros; release criteria written.
 `tools/release/freeze_abi.py` adds `inline namespace v1`, renames the symbol allowlists and makes
 the ABI gate required, in one run.
 
-**Not done (deferred to the v1.0.0 cut):** run that script, and rename the `libiclforge0` packages.
+**Not done (deferred to the v1.0.0 cut):** run that script, and rename the `libiclforge0` packages. The npm package is published for the first time with that release, not before.
 
 ### Library — TrueHD module (was IM5, Partial)
 

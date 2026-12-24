@@ -226,6 +226,9 @@ settled `iclforge::adm`'s reader actually is.
    themselves re-classified as Experimental/Known-gap rather than silently left off the Public
    surface both bindings claim to mirror.
 
+The npm package `iclforge-wasm-decoder` is published for the first time with `v1.0.0`, after the
+release is complete ([Publishing to npm](../releasing.md#publishing-to-npm)).
+
 ## Cadence and governance
 
 There is no fixed release cadence (`docs/releasing.md`'s process is tag-triggered, not

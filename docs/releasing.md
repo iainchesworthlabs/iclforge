@@ -174,6 +174,8 @@ dispatched build fetches full history (or gets the version stamped directly via
    "Render release notes from CHANGELOG.md" step (`tools/release/render_release_notes.py`, see
    [Post-release](#post-release)) extracts this exact section for the release body the moment the
    tag is pushed, and hard-fails the release if it cannot find one.
+6. **For `v1.0.0` only:** do the steps that [Publishing to npm](#publishing-to-npm) lists before the
+   tag, and the freeze in [API stability](library/api-stability.md#inline-namespace-for-abi-tagging).
 
 ## Option A: tag-based release (the normal path)
 
@@ -296,6 +298,9 @@ Most of what used to be a manual post-release checklist here is now automated:
    run in the static checks (`_static.yml`) on every pull request and queue entry): a `::warning::`, never a failure,
    per manifest that does not yet match the latest tag - see that script's own header for why
    this stayed a warning rather than becoming a hard gate.
+5. **For `v1.0.0` only:** publish the first npm version by hand, as
+   [Publishing to npm](#publishing-to-npm) describes. Then correct the pages that say the package is
+   not on npm (`docs/platforms/index.md`, `docs/platforms/wasm.md` and the "npm" line above).
 
 ## vcpkg port
 
@@ -471,40 +476,54 @@ Versioning mirrors the PyPI package above rather than reinventing it: `bindings/
 resolved version (`npm version <version> --no-git-tag-version`) immediately before `npm publish`
 — nothing to keep in sync by hand, and the tag is still the single source of truth.
 
-**Publishing to npm is not enabled yet** — unlike PyPI above. `iclforge-wasm-decoder` has never
-been published, and two separate things hold it: the one-time setup below has not been done, and
-`npm.yml`'s `publish` job is deliberately narrowed to `workflow_dispatch` so that a `v*` tag
-cannot create a brand-new public package as a side effect of cutting a release. It uses (like
-PyPI) [npm trusted publishing](https://docs.npmjs.com/trusted-publishers)
-(OIDC) rather than a stored token — there is no `NPM_TOKEN` secret to leak in the first place.
-**Nobody should ever generate a long-lived npm token and paste it into a chat with an agent or
-into a GitHub secret** — trusted publishing exists specifically so that never has to happen.
+**The first version on npm is `1.0.0`.** The package goes out with the `v1.0.0` release and not
+before it, so `iclforge-wasm-decoder` is not on npmjs.com now. A `v*` tag does not publish it: the
+`publish` job of `npm.yml` runs only from a manual dispatch. The job uses
+[npm trusted publishing](https://docs.npmjs.com/trusted-publishers) (OIDC), as PyPI does, so there
+is no `NPM_TOKEN` secret. **Nobody should ever generate a long-lived npm token and paste it into a
+chat with an agent or into a GitHub secret.**
 
-The one-time setup this needs (a maintainer, directly on npmjs.com and on GitHub — not something
-an agent should do, the same rule as PyPI's setup above):
+A maintainer does the steps below, on npmjs.com, on GitHub and on their own machine. An agent does
+not do them. npm fixes the order: trusted publishing is set on the page of a package that exists, and
+a new trusted publisher expires if it does not publish within two days.
 
-1. Publish the very first `iclforge-wasm-decoder` release by hand (`cd bindings/js && npm publish` with a
-   temporary, scoped token deleted immediately after) to create the project on npmjs.com — npm's
-   trusted-publishing setup, unlike PyPI's, needs the package to already exist; there is no
-   "pending publisher" pre-registration mechanism for a name that doesn't exist yet.
-2. On the package's npmjs.com settings page, add a trusted publisher: provider GitHub Actions,
-   organization/user `iainchesworthlabs`, repository `iclforge`, workflow filename
-   **`npm.yml`** (the publish job lives there, not in `release.yml` — registering the wrong
-   filename is an OIDC authentication failure at publish time, not a warning), environment `npm`.
-3. In the GitHub repo, create an environment named `npm` (Settings → Environments) — no secrets
-   need adding to it, the same reasoning as the `pypi` environment above. Optionally add required
-   reviewers for a manual approval gate before a publish actually runs.
-4. Requires npm CLI ≥ 11.5.1 and Node ≥ 22.14.0 for OIDC support — `npm.yml`'s job installs
-   `npm@latest` explicitly rather than trusting whatever `actions/setup-node`'s chosen Node
-   version happens to bundle.
-5. Finally, re-arm the trigger: drop the `github.event_name == 'workflow_dispatch'` clause from
-   the `publish` job's `if:` in `npm.yml`. Do this last, and only after a manual dispatch on a
-   tag has been seen to publish successfully — until then the job is intentionally inert.
+**Before the `v1.0.0` tag:**
 
-Once all five steps are done, pushing a `v*` tag triggers `npm.yml`'s `publish` job for that tag,
-which requests an OIDC token against the `npm` environment and runs `npm publish` from `bindings/js/` — no
-`--provenance` flag needed, npm attaches provenance attestations automatically for a
-trusted-published package. Until step 5, a tag push builds and tests `bindings/js/` and stops there.
+1. Have an npmjs.com account with two-factor authentication on, and Node 24 on the machine.
+2. In the GitHub repository, create an environment named `npm` (Settings → Environments). It needs no
+   secret. Add a required reviewer if a person must approve each publish.
+
+Do not stage the package on npm to try it. For a new name, `npm stage publish` immediately makes a
+public placeholder version, `0.0.0-stage`.
+
+**When the `v1.0.0` release is complete**, and the `npm.yml` run of the tag is green, publish the
+first version by hand:
+
+```bash
+git checkout v1.0.0
+cd bindings/js
+npm ci
+npm version 1.0.0 --no-git-tag-version --allow-same-version
+npm run build
+npm test
+npm publish --dry-run     # read the file list
+npm login
+npm publish
+npm logout
+```
+
+**Before the next release after `1.0.0`**, on a day when that release goes out:
+
+1. On the package's npmjs.com settings page, add a trusted publisher: provider GitHub Actions,
+   organization `iainchesworthlabs`, repository `iclforge`, workflow filename **`npm.yml`** (not
+   `release.yml`), environment `npm`. Allow direct `npm publish`: a new publisher allows only
+   `npm stage publish` unless you change it.
+2. After the tag, dispatch `npm.yml` by hand on that tag, and see it publish.
+3. Then drop the `github.event_name == 'workflow_dispatch'` clause from the `publish` job's `if:` in
+   `npm.yml`. From then on, each `v*` tag publishes the package.
+
+npm attaches provenance to a version that a trusted publisher sends. `1.0.0` has none, because a
+person publishes it.
 
 ## Homebrew formula and cask
 
