@@ -7,7 +7,7 @@ There are two crates on [the C API](c-api.md), in [`bindings/rust/`](https://git
 | `iclforge-sys` | The raw declarations, which `bindgen` makes from `iclforge_c/iclforge.h`. Its build script compiles the C library from the same checkout and makes the declarations again at each build. Thus the two always agree. |
 | `iclforge` | A safe interface, with `Result` and `Option`, slices, and handles that free themselves |
 
-The safe crate has AC-3, E-AC-3, Atmos (OAMD and JOC), AC-4, and the decode of TrueHD and MLP. It does not have all the functions of the C API ([What is not wrapped](#what-is-not-wrapped)).
+The safe crate has AC-3, E-AC-3, Atmos (OAMD and JOC), AC-4, and TrueHD and MLP. It does not have all the functions of the C API ([What is not wrapped](#what-is-not-wrapped)).
 
 **The build.** Cargo is not part of the CMake build. The job `build-rust` in `.github/workflows/_build.yml` builds and tests the crates on Linux, Windows and macOS. It uses the toolchain in `bindings/rust/rust-toolchain.toml`. You need CMake, a C++23 compiler and libclang. [`bindings/rust/README.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/bindings/rust/README.md) gives the details, and tells you how a program finds the shared library.
 
@@ -125,6 +125,39 @@ for frame in encoder.encode(&channels).unwrap() {  // any equal-length spans, on
 - `Ac4DecodeTruncated`, `Ac4DecodeInvalidToc`, `Ac4DecodeInvalidStream`, `Ac4DecodeUnsupported`, `Ac4DecodeMissingIFrame`
 - `Ac4EncodeInvalidConfig`, `Ac4EncodeInvalidInput`. `Encoder::refusal_reason(&config)` gives the reason for the first.
 
+### Substreams and presentations
+
+`EncoderConfig::substreams` lists the parts of the programme, and `presentations` lists the mixes that a player can select. This stream has a dialogue in two languages:
+
+```rust
+use iclforge::ac4::{ContentClassifier, EncoderConfig, PresentationConfig, SubstreamConfig};
+
+let part = |channels, content, language: &str| SubstreamConfig {
+    channels,
+    content: Some(content),
+    language: language.into(),
+    ..Default::default()
+};
+let mix = |substreams: &[i32]| PresentationConfig {
+    config: Some(0), // music and effects with dialogue
+    substreams: substreams.to_vec(),
+    ..Default::default()
+};
+let config = EncoderConfig {
+    bitrate_kbps: 384,
+    substreams: vec![
+        part(2, ContentClassifier::MusicAndEffects, ""),
+        part(1, ContentClassifier::Dialogue, "en"),
+        part(1, ContentClassifier::Dialogue, "de"),
+    ],
+    presentations: vec![mix(&[0, 1]), mix(&[0, 2])],
+    ..EncoderConfig::default()
+};
+// Encoder::encode() now takes four channels: L, R, English, German.
+```
+
+`loudness`, `drc`, `downmix` and `dialogue` are the metadata groups of the stream. For a dialogue in a separate signal (`DialogueSource::Stem`), call `encode_dialogue()`. [AC-4](ac4.md#encoding-a-stream) describes the same fields in C++.
+
 ### Encoding objects
 
 The object substream is experimental. Set `EncoderConfig::objects` to an `ObjectsConfig`, and set `experimental.objects`:
@@ -181,14 +214,15 @@ The error is `Ac4EncodeInvalidInput` if an update names an unknown object, is be
 
 The decoder has its own sequence: first the LFE, then the bed objects, then the dynamic objects. In each group, the sequence is that of the configuration.
 
-**Tests.** The files are [`ac4_roundtrip.rs`](https://github.com/iainchesworthlabs/iclforge/blob/main/bindings/rust/iclforge/tests/ac4_roundtrip.rs) and [`ac4_objects.rs`](https://github.com/iainchesworthlabs/iclforge/blob/main/bindings/rust/iclforge/tests/ac4_objects.rs):
+**Tests.** The files are [`ac4_roundtrip.rs`](https://github.com/iainchesworthlabs/iclforge/blob/main/bindings/rust/iclforge/tests/ac4_roundtrip.rs), [`ac4_objects.rs`](https://github.com/iainchesworthlabs/iclforge/blob/main/bindings/rust/iclforge/tests/ac4_objects.rs) and [`ac4_presentations.rs`](https://github.com/iainchesworthlabs/iclforge/blob/main/bindings/rust/iclforge/tests/ac4_presentations.rs):
 
 - The first encodes and decodes stereo and 5.1 tones. It examines the level, the speakers, a damaged frame, the `Toc`, the sync frame and the refusals.
 - The second encodes an A-JOC scene and a direct-coded scene, with the crate and with the raw C calls. The bytes must be the same. It also decodes them, and compares the objects and the time of an update.
+- The third encodes the metadata, the substreams, the presentations and a dialogue signal. It decodes each presentation.
 
 ## TrueHD and MLP
 
-`iclforge::truehd` decodes TrueHD and MLP. It does not have the encoder, the Atmos functions or the metadata edit of the C++ library ([TrueHD and MLP](truehd.md)).
+`iclforge::truehd` decodes TrueHD and MLP, and encodes TrueHD. It does not have the Atmos functions or the metadata edit of the C++ library ([TrueHD and MLP](truehd.md)).
 
 | Name | Function |
 |---|---|
@@ -197,8 +231,19 @@ The decoder has its own sequence: first the LFE, then the bed objects, then the 
 | `ScannedStream` | The length of a stream, and the points at which a decoder can start (`restart_for_sample`, `stream_from`) |
 | `Decoder` | Decodes one full access unit at a time. After a failed check, the decoder can continue (`lost_data`, `reset`, `counters`, and a lenient mode). |
 | `Decoded` | The samples as 24 bits in an `i32`, and the name of each channel |
+| `Encoder`, `EncoderConfig` | Encodes interleaved integers of 16, 20 or 24 bits. `flush` ends the stream, and `stats` gives its numbers. |
+| `EncodedUnit` | One access unit, and `has_major_sync` for a container |
 
-A failure is `Error::Truehd(truehd::ErrorKind)`. The test `truehd_api.rs` compares each fixture in `testdata/truehd` with the strict decode of FFmpeg.
+```rust
+use iclforge::truehd::{Downmix, Encoder, EncoderConfig};
+
+let config = EncoderConfig { channels: 6, downmix: Downmix::Standard, ..Default::default() };
+let mut encoder = Encoder::new(&config)?;
+let mut units = encoder.encode(&pcm)?; // empty until a restart interval is full
+units.extend(encoder.flush()?);
+```
+
+A failure of a read or a decode is `Error::Truehd(truehd::ErrorKind)`, and a failure of an encode is `Error::TruehdEncode(truehd::EncodeErrorKind)`. The test `truehd_api.rs` compares each fixture in `testdata/truehd` with the strict decode of FFmpeg. It also encodes and decodes at each width.
 
 ## What is covered
 
@@ -207,14 +252,14 @@ A failure is `Error::Truehd(truehd::ErrorKind)`. The test `truehd_api.rs` compar
 | `iclforge::ac3` | `Encoder`, `EncoderConfig` (with dual mono, DRC, heavy compression and the mix levels), `Decoder`, `DecodedFrame`. For karaoke: `Decoder::with_karaoke`, `KaraokeConfig`, `KaraokeReproduction` and `KaraokeVocals`. |
 | `iclforge::eac3` | `Eac3Encoder`, `Eac3FrameConfig` (the Annex E tools, the substream and its `chanmap`), `Eac3FrameMetadata`, `AccessUnitEncoder` and `AccessUnit` for wide layouts, `Eac3Decoder`, `DecodedSubstream`, `DecodedAccessUnit` |
 | `iclforge::atmos` | `AtmosEncoder`, `AtmosConfig`, `ObjectPlacement`, and the functions that read OAMD and JOC from `DecodedSubstream` and `DecodedAccessUnit` |
-| `iclforge::ac4` | The encoder, the decoder, their configurations, the objects, `PresentationInfo`, `LoudnessInfo`, `Toc` and `sync_frame` ([AC-4](#ac-4)) |
-| `iclforge::truehd` | The decoder, `probe` and `scan` ([TrueHD and MLP](#truehd-and-mlp)) |
+| `iclforge::ac4` | The encoder, the decoder, their configurations, the substreams and presentations, the objects, `PresentationInfo`, `LoudnessInfo`, `Toc` and `sync_frame` ([AC-4](#ac-4)) |
+| `iclforge::truehd` | The decoder, the encoder, `probe` and `scan` ([TrueHD and MLP](#truehd-and-mlp)) |
 | `iclforge::lyrics` | `Lyrics::parse`, `LyricsError`, `Line`, `Word`, `Singer`, `WordState`, `LyricPosition` |
 | `iclforge::stream` | `split_frames`, `split_access_units`, `stream_bsid`, `scan` and `ScannedStream`: the type, sample rate and layout of a stream, and a slice for each access unit |
 | `iclforge::meter` | `LoudnessMeter` (for an `acmod` or a `chanmap` of BS.1770-5) and `dialnorm_from_lkfs` |
 | `iclforge` | `Bytes` (an encoded buffer), `Error` and `version()` |
 
-**Errors.** `iclforge::Error` is the same as `iclforge_status_t`, with `Error::Other(u32)` for a value that the crate does not know. Thus a newer library cannot cause a panic or an incorrect error. The scan errors of AC-3 (`ICLFORGE_ERROR_SCAN_*`) and the errors of the TrueHD encoder are also `Error::Other`.
+**Errors.** `iclforge::Error` is the same as `iclforge_status_t`, with `Error::Other(u32)` for a value that the crate does not know. Thus a newer library cannot cause a panic or an incorrect error. The scan errors of AC-3 (`ICLFORGE_ERROR_SCAN_*`) are also `Error::Other`.
 
 **Tests.** The tests are in `bindings/rust/iclforge/tests/`. They encode and decode each `acmod` with and without the LFE, a 5.1.2 layout, and Atmos objects with their positions and audio.
 
@@ -223,7 +268,6 @@ A failure is `Error::Truehd(truehd::ErrorKind)`. The test `truehd_api.rs` compar
 `iclforge-sys` declares each C function. The safe crate does not have these functions. To use them, call `iclforge_sys` directly:
 
 - the decode into your own buffer (`iclforge_decoder_decode_frame_into`, `iclforge_eac3_decoder_decode_access_unit_into`)
-- the TrueHD encoder
 - the level meter (`iclforge_level_meter_*`) and the QC limits (`iclforge_qc_*`, `iclforge_evaluate_qc_gate`)
 - the programmes, the timing and the DVB and ATSC descriptors of a scanned stream, and its raw `bsmod`, `dsurmod` and `channel_map`
 - the metadata of a decoded frame (`compr`, `dynrng`, `dialnorm2`), the `chanmap` of a substream, and the layout of an access unit

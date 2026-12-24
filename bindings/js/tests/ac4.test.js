@@ -24,6 +24,7 @@ import {
   Ac4ObjectCoding,
   Ac4AjocDownmix,
   Ac4AdditionalPair,
+  scanSyncFrames,
   syncFrame,
 } from "../dist/ac4.js";
 import { ac4Frame, ac4EncodedFrame, makeFakeAc4Module, makeLoopbackAc4Module, pcm } from "./fake-embind.js";
@@ -280,6 +281,18 @@ test("encode forwards the metadata updates with the input they belong to", async
   assert.deepEqual(fake.log.encodedUpdates, [updates]);
 });
 
+test("encodeDialogue forwards the programme and its dialogue stem", async () => {
+  const frame = ac4EncodedFrame({ data: Uint8Array.of(7), samples: 2048, iframe: true });
+  fake = makeFakeAc4Module({ encodeScript: [[frame]] });
+  const module = await loadAc4Module(GLUE_URL);
+  const encoder = new Ac4Encoder(module);
+  const frames = encoder.encodeDialogue([Float32Array.of(0.5, 0.25)], [Float32Array.of(0.25, 0)]);
+  assert.deepEqual(frames, [frame]);
+  assert.deepEqual(fake.log.encoded, [[[0.5, 0.25]]]);
+  assert.deepEqual(fake.log.encodedDialogue, [[[0.25, 0]]]);
+  encoder.close();
+});
+
 test("flush returns the scripted flush frames", async () => {
   const flushed = [ac4EncodedFrame({ samples: 512 })];
   fake = makeFakeAc4Module({ flushScript: flushed });
@@ -444,4 +457,29 @@ test("syncFrame forwards the frame and crc flag to the native module and returns
   const result = syncFrame(module, Uint8Array.of(1, 2, 3), true);
   assert.equal(result, wrapped);
   assert.deepEqual(fake.log.syncFramed, [{ length: 3, crc: true }]);
+});
+
+test("scanSyncFrames returns each raw frame as a view into the caller's bytes", async () => {
+  fake = makeFakeAc4Module({
+    scanResult: {
+      frames: [
+        { offset: 1, size: 2, crcOk: null },
+        { offset: 4, size: 1, crcOk: false },
+      ],
+      stoppedAt: 5,
+    },
+  });
+  const module = await loadAc4Module(GLUE_URL);
+  const data = Uint8Array.of(9, 1, 2, 9, 3, 9);
+  const { frames, stoppedAt } = scanSyncFrames(module, data);
+  assert.equal(fake.log.scanned[0], data);
+  assert.equal(stoppedAt, 5);
+  assert.deepEqual(
+    frames.map(({ rawFrame, crcOk }) => [[...rawFrame], crcOk]),
+    [
+      [[1, 2], null],
+      [[3], false],
+    ],
+  );
+  assert.ok(frames.every(({ rawFrame }) => rawFrame.buffer === data.buffer));
 });

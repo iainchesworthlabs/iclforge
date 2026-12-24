@@ -228,7 +228,7 @@ The setup is complete. A maintainer did these steps one time:
 
 ## Publishing to npm
 
-The package for browsers is `iclforge-wasm-decoder` (`bindings/js/`, see [WebAssembly](platforms/wasm.md)). `bindings/js/package.json` has the version `0.0.0-dev`, and the `publish` job of `npm.yml` sets the real version from the tag.
+The package for browsers is `iclforge-wasm-decoder` (`bindings/js/`, see [WebAssembly](platforms/wasm.md)). It contains the compiled modules, which `npm run embed-wasm` copies into it. `npm publish` first runs `check-package`, which refuses a package without them. `bindings/js/package.json` has the version `0.0.0-dev`, and the `publish` job of `npm.yml` sets the real version from the tag.
 
 **We do not publish to npm at this time.** The setup below is not complete, and the `publish` job accepts only a manual start. A tag builds and tests the package, and then stops. The job uses [trusted publishing](https://docs.npmjs.com/trusted-publishers), without a token.
 
@@ -236,13 +236,13 @@ The package for browsers is `iclforge-wasm-decoder` (`bindings/js/`, see [WebAss
 
 A maintainer must do these steps one time:
 
-1. Publish the first version manually (`cd bindings/js && npm publish`), because npm needs an existing package. Use a temporary token with small permissions, and delete it immediately after.
+1. Publish the first version manually, because npm needs an existing package. First build the package with its modules ([Install](https://github.com/iainchesworthlabs/iclforge/blob/main/bindings/js/README.md#install)). Set the version with `npm version <version> --no-git-tag-version`, and then run `npm publish` in `bindings/js`. Use a temporary token with small permissions, and delete it immediately after.
 2. On npmjs.com, add a trusted publisher in the settings of the package. Use GitHub Actions, the organisation `iainchesworthlabs`, the repository `iclforge`, the workflow **`npm.yml`** and the environment `npm`.
 3. On GitHub, make an environment with the name `npm`. It needs no secrets.
 4. Start the job manually on a tag, and make sure that it publishes.
 5. Remove the condition `github.event_name == 'workflow_dispatch'` from the `publish` job in `npm.yml`. After this, each tag `v*` publishes the package.
 
-The job installs `npm@latest`, because trusted publishing needs npm 11.5.1 and Node 22.14.0 or later. npm adds the provenance automatically.
+The job builds the modules, and copies them into the package. It stops if npm is older than 11.5.1, which trusted publishing needs. npm adds the provenance automatically.
 
 ## Homebrew formula and cask
 

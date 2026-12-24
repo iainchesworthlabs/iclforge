@@ -23,6 +23,7 @@
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 // The two pieces of binding-layer machinery that more than one translation
@@ -54,8 +55,10 @@ class KwargBinder {
    public:
     explicit KwargBinder(py::kwargs kwargs) : kwargs_(std::move(kwargs)) {}
 
-    template <typename V>
-    KwargBinder& field(const char* name, V T::* member) {
+    // `Owner` is T, or a base of T that declares the member.
+    template <typename V, typename Owner>
+        requires std::is_base_of_v<Owner, T>
+    KwargBinder& field(const char* name, V Owner::*member) {
         if (kwargs_.contains(name)) {
             // kwargs_[name] is an access through the implicit this-> of a class template, so
             // two-phase lookup treats it as dependent regardless of kwargs_'s own (non-dependent)

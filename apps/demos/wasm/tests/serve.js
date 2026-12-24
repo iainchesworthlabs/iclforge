@@ -18,6 +18,7 @@ const port = Number(process.argv[3] || 4173);
 const mimeTypes = {
     '.html': 'text/html; charset=utf-8',
     '.js': 'text/javascript; charset=utf-8',
+    '.css': 'text/css; charset=utf-8',
     '.wasm': 'application/wasm',
     '.ec3': 'application/octet-stream',
     '.ac3': 'application/octet-stream',

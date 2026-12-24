@@ -5,10 +5,8 @@ These are the Python bindings of [ICL Forge](https://github.com/iainchesworthlab
 | Module | Content |
 |---|---|
 | `iclforge` | An encoder and a decoder for AC-3 and E-AC-3 (Dolby Digital and Dolby Digital Plus), with Atmos objects (OAMD and JOC) |
-| `iclforge.ac4` | An encoder and a decoder for AC-4 (ETSI TS 103 190), with objects |
-| `iclforge.truehd` | A lossless decoder for TrueHD and MLP, with the length, the timing and the seek points of a stream |
-
-The bindings do not have the TrueHD encoder. Use the [C API](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/library/c-api.md#truehd-and-mlp) or `forge`.
+| `iclforge.ac4` | An encoder and a decoder for AC-4 (ETSI TS 103 190), with objects, substreams and presentations |
+| `iclforge.truehd` | A lossless decoder for TrueHD and MLP, with the length, the timing and the seek points of a stream. An encoder for TrueHD |
 
 ```bash
 pip install iclforge      # or, from a checkout of the repository: pip install ./bindings/python

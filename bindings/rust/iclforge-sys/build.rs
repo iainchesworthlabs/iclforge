@@ -17,6 +17,7 @@ fn main() {
     for rel in [
         "libs/capi",
         "libs/ac3/include",
+        "libs/ac4",
         "libs/truehd",
         "libs/base",
         "libs/dsp",

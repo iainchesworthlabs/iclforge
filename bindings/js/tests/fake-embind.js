@@ -173,6 +173,7 @@ export function makeFakeAc4Module({
   dac4Bytes = new Uint8Array(0),
   dac4Refusal = "",
   syncFrameResult = new Uint8Array(0),
+  scanResult = { frames: [], stoppedAt: null },
 } = {}) {
   const log = {
     decoderConstructed: [],
@@ -184,8 +185,10 @@ export function makeFakeAc4Module({
     encoderConstructed: [],
     encoded: [],
     encodedUpdates: [],
+    encodedDialogue: [],
     encoderDeleted: 0,
     syncFramed: [],
+    scanned: [],
   };
 
   class FakeNativeAc4Decoder {
@@ -235,6 +238,11 @@ export function makeFakeAc4Module({
       log.encodedUpdates.push(structuredClone(updates));
       return encodeScript[this.#encodeStep++] ?? [];
     }
+    encodeDialogue(channels, dialogue) {
+      log.encoded.push(channels.map((channel) => Array.from(channel)));
+      log.encodedDialogue.push(dialogue.map((channel) => Array.from(channel)));
+      return encodeScript[this.#encodeStep++] ?? [];
+    }
     flush() {
       return flushScript;
     }
@@ -270,6 +278,10 @@ export function makeFakeAc4Module({
     syncFrame(rawFrame, crc) {
       log.syncFramed.push({ length: rawFrame.length, crc });
       return syncFrameResult;
+    },
+    scanSyncFrames(data) {
+      log.scanned.push(data);
+      return scanResult;
     },
   };
   return { module, log };

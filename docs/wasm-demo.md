@@ -28,7 +28,7 @@ This page decodes an E-AC-3 stream in your browser. It uses the decoder of `iclf
 
 To decode another file, drop an `.ac3`, `.ec3` or `.eac3` file on the page. A stream without Atmos has no objects.
 
-The page decodes AC-3 and E-AC-3 only. The AC-4 decoder is a separate module, `iclforge_wasm_ac4`, and has no demo page ([AC-4 module](platforms/wasm.md#ac-4-module)).
+The page decodes AC-3 and E-AC-3 only. AC-4 and TrueHD have their own pages: the [AC-4 demo](wasm-ac4-demo.md) and the [TrueHD demo](wasm-truehd-demo.md).
 
 ## Sing along (karaoke streams)
 

@@ -86,8 +86,8 @@ see:
 - **Shield Atmos Demo** (`apps/demos/android/`) sends live Atmos objects from an NVIDIA Shield to an AV
   receiver through HDMI. You move the objects with a controller. You must sideload the application. See
   [docs/platforms/android.md](docs/platforms/android.md).
-- The **browser demos** (`apps/demos/wasm/`) decode and encode AC-3 and E-AC-3 in a web page. They use the
-  library as WebAssembly. There are also AC-4 and TrueHD modules, but these have no demo page.
+- The **browser demos** (`apps/demos/wasm/`) decode and encode AC-3, E-AC-3, AC-4 and TrueHD in a web
+  page. They use the library as WebAssembly.
 
 ## SAST Tools
 

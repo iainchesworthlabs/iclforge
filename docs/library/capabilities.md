@@ -121,7 +121,7 @@ We compared it with the `-ac 2` output of FFmpeg.
 | A tag in the evolution frame | Available (`iclforge::truehd::signing`, and `sign-objects`, `verify-objects` and `gate-objects` in `forge`), with your own key. It is not the method of Dolby ([Object signing](../concepts/object-signing.md#sibling-truehd-evolution)). | A Python version that writes the same bytes |
 | The content signature of the specification | Not available | The specification does not confirm the layout ([Signing](signing.md#the-seam-for-other-codecs)) |
 | `mlpa` tracks with Common Encryption | Refused, with the code for the other codecs | No test |
-| Python, JavaScript (WebAssembly) and Rust | Probe, scan and decode. Only C++ and C have the encoder. | The tests of each binding |
+| Python, JavaScript (WebAssembly) and Rust | Probe, scan, decode and encode. Only C++ has the Atmos functions. | The tests of each binding |
 | Forge GUI | Plays, examines and encodes TrueHD. Plays and examines MLP. | The tests of the GUI |
 | Hearth | Plays TrueHD and MLP. Sends MAT to a receiver through ALSA and PipeWire, and access units to sinks. | One receiver, an Onkyo TX-RZ740, from a Raspberry Pi 4B |
 | Hearth for Android | Sends MAT to the receiver, and does not decode | One run, from a Shield Pro to an Onkyo TX-RZ740 |
