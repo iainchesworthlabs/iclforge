@@ -323,15 +323,43 @@ TEST_CASE("metadata insert adds a field an E-AC-3 stream lacks, and the audio do
     require_same_audio(source, grown, "meta_insert_audio");
 }
 
+TEST_CASE("metadata insert takes an AC-3 field from the padding of the frames", "[cli][metadata]") {
+    const auto dir = scratch_dir();
+    // Steady tones leave padding in every frame at this rate.
+    const auto source = make_stream("meta_insert_ac3_pad.ac3", "encode", "51");
+    const auto out = dir / "meta_insert_ac3_pad_out.ac3";
+    const auto log = dir / "meta_insert_ac3_pad.log";
+    REQUIRE(run_cli("metadata " + quoted(source) + " " + quoted(out) + " compr=-6 insert", log) ==
+            0);
+    CHECK(fs::file_size(out) == fs::file_size(source));
+    CHECK_FALSE(iclforge::ac3::io::read_frame_metadata(read_bytes(source))->compr.has_value());
+    const auto after = iclforge::ac3::io::read_frame_metadata(read_bytes(out));
+    REQUIRE(after.has_value());
+    CHECK(after->compr.has_value());
+    require_same_audio(source, out, "meta_insert_ac3_pad_audio");
+}
+
 TEST_CASE("metadata insert=next-rate gives an AC-3 stream the room its frames lack",
           "[cli][metadata]") {
     const auto dir = scratch_dir();
-    const auto source = make_stream("meta_insert_ac3.ac3", "encode", "51");
+    const auto wav = dir / "meta_insert_noise.wav";
+    const auto source = dir / "meta_insert_ac3.ac3";
     const auto out = dir / "meta_insert_ac3_out.ac3";
     const auto log = dir / "meta_insert_ac3.log";
     fs::remove(out);
 
-    // An encoder fills its frames, and one without a byte to give is enough.
+    // Noise fills the frames, each to a different point, so some of them have
+    // less than a byte left. One is enough for the refusal.
+    std::vector<std::vector<float>> noise(2, std::vector<float>(96000));
+    std::uint32_t state = 1;
+    for (auto& channel : noise) {
+        for (float& sample : channel) {
+            state = state * 1664525U + 1013904223U;
+            sample = static_cast<float>(state >> 16) / 131072.0F - 0.25F;
+        }
+    }
+    REQUIRE(iclforge::ac3::io::write_wav_f32(wav.string(), noise, 48000).has_value());
+    REQUIRE(run_cli("encode " + quoted(wav) + " " + quoted(source) + " 448 stereo", log) == 0);
     REQUIRE(run_cli("metadata " + quoted(source) + " " + quoted(out) + " compr=-6 insert", log) ==
             1);
     const auto refusal = read_log(log);
@@ -342,11 +370,9 @@ TEST_CASE("metadata insert=next-rate gives an AC-3 stream the room its frames la
 
     REQUIRE(run_cli("metadata " + quoted(source) + " " + quoted(out) + " compr=-6 insert=next-rate",
                     log) == 0);
-    const auto scanned = iclforge::ac3::io::scan(read_bytes(out));
-    REQUIRE(scanned.has_value());
-    CHECK(scanned->bitrate_kbps == 512);
     const auto after = iclforge::ac3::io::read_frame_metadata(read_bytes(out));
     REQUIRE(after.has_value());
+    CHECK(after->bytes == 2048);  // 512 kbit/s at 48 kHz, up from 448
     CHECK(after->compr.has_value());
     require_same_audio(source, out, "meta_insert_ac3_audio");
 
