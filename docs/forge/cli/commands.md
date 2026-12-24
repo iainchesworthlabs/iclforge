@@ -130,7 +130,7 @@ If you do not give `[layout]`, `encode` and `eac3-encode` use the layout of the 
 
 `truehd-atmos` has two types of input:
 
-- The channels of a WAV file: 2 to 16 channels, with the LFE first, at 48, 96 or 192 kHz. The rates 96 and 192 kHz are provisional: see [the 96/192 kHz note](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/truehd/notes/feature-truehd-atmos-96-192.md).
+- The channels of a WAV file: 2 to 16 channels, with the LFE first, at 48, 96 or 192 kHz. The rates 96 and 192 kHz are provisional: see [the TrueHD errata](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/truehd/ERRATA.md).
 - An ADM master: its LFE first, and then its beds and objects with their movements. This needs `-DICLFORGE_BUILD_ADM=ON`.
 
 The 7.1 bed is in substreams 0 to 2. It comes from `truehd-bed=`, or the renderer puts the objects on 7.1. The channels are in substream 3. The positions of the objects are in the evolution frames, from an optional scene file or from default positions. No tool outside this project reads substream 3.

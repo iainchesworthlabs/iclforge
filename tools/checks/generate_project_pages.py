@@ -112,8 +112,8 @@ def page(table: Table) -> str:
         out += [
             "## What the table allows by name",
             "",
-            "These uses are exceptions to the rules, each with its reason. An exception that is not",
-            "necessary fails the check.",
+            "These uses are exceptions to the rules, each with its reason. An exception that is",
+            "not necessary fails the check.",
             "",
             "| From | To | Where | Why |",
             "|---|---|---|---|",
