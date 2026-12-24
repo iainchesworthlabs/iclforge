@@ -12,8 +12,8 @@ and in `forge`, not in these bindings yet.
 pip install iclforge      # or, from a checkout of the repository: pip install ./bindings/python
 ```
 
-The two pre-releases on PyPI, 0.9.0b1 and 0.10.0b1, are the project `ac3forge`, with the module `ac3forge`.
-`iclforge` is the project from the first release made after the rename.
+The first release with this name is 0.11.0b1. The older pre-releases 0.9.0b1 and 0.10.0b1 have a different
+project and module name, `ac3forge`, and no AC-4 module.
 
 ```python
 import numpy as np
@@ -28,10 +28,9 @@ decoded = decoder.decode_frame(frame)
 print(decoded.channels[0].shape)  # (1536,)
 ```
 
-`iclforge.ac4` is in a wheel built from a release that has it; the wheels for 0.10.0b1 and earlier
-predate it, and `pip install ./bindings/python` from a checkout builds it. PyPI carries 0.10.0b1's wheels, as the
-project `ac3forge`, for Windows x64, Linux x86_64 and macOS on Apple Silicon; on Linux aarch64 and macOS
-Intel, where no release has carried a wheel, install from a checkout.
+PyPI has wheels for Python 3.10 to 3.14 on Windows x64, on macOS (Apple Silicon and Intel) and on Linux
+(x86_64 and aarch64). The wheels include `iclforge.ac4` and `iclforge.truehd`. On a different platform,
+install from a checkout.
 
 See [docs/library/python-api.md](https://iainchesworthlabs.github.io/iclforge/library/python-api/)
 for the full surface (E-AC-3, Atmos object and AC-4 encode/decode included) and

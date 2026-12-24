@@ -179,13 +179,19 @@ from the owner's TrueHD (MLP) Reference Specification v3.9; `libs/truehd/ERRATA.
 | Containers: MP4, Matroska, MPEG-TS (Blu-ray), IEC 61937 MAT | written and read | FFmpeg's muxers and demuxers, bit-exact; MAT reading has none |
 | `forge`: `decode`, `probe`, `levels`, `loudness`, `mkv`, `mp4`, `ts`, `spdif`, `unspdif`, `demux`, `remux`, `truehd-encode`, `truehd-atmos` | built | the codec matrix, the gold-reference gate and FFmpeg Validate, against FFmpeg's strict decode |
 | `forge`: `metadata`, `normalize`, `qc` and `probe`'s channel meaning, `truehd-encode`'s channel meaning options (TH spec §14) | built, provisional | FFmpeg's strict decode for "the audio is the same"; no oracle for what the values mean until the DEE set |
-| `forge`: `transcode`, `fmp4`, `monitor`, `play`; MLP encoding; the project file | refused (exit 1) or not named | no oracle |
+| `forge`: `monitor`, `transcode` (to AC-3 or E-AC-3), and project files | built | the tests of `forge` |
+| `forge`: `play`, `fmp4`, `transcode` to AC-4, MLP encoding | refused (exit 1) with a reason | no oracle |
 | C API: decode and encode | `iclforge_truehd_*` | the fixtures through the C API, to FFmpeg's SHA-256 |
 | Atmos substream (16 channels) and object audio metadata, the evolution frame | the 16 channel substream is decoded as 16 channels (`frac_bits` to 15); the evolution frame is read, provisionally, and `forge decode truehd-presentation=all` writes the channels, the objects (`objects_dir`, `adm_out`) and the objects placed on a speaker layout (`truehd-render=`); `forge truehd-atmos` and `EncoderConfig::object_channels` write a 7.1 bed and up to 16 object channels with the metadata. Provisional, and the owner's discs' substream 3 does not decode yet | the stream's own lossless check and the Python reference for the objects, FFmpeg's strict decode for the bed; **none** outside this repository for substream 3 or the metadata (`libs/truehd/ERRATA.md` entries 60 to 64) |
-| Content signing of the evolution frame | not built; `iclforge::base::crypto` is the codec-neutral core it would use | none; the specification lists the frame's layout and the digest scope as unconfirmed ([Signing](signing.md#the-seam-for-other-codecs)) |
+| A tag in the evolution frame | built (`iclforge::truehd::signing`, and `sign-objects`, `verify-objects` and `gate-objects` in `forge`), with the operator's own key. It is not Dolby's scheme ([Object signing](../concepts/object-signing.md#sibling-truehd-evolution)) | a second transcription in Python that writes the same bytes; no oracle outside this project |
+| The nested content signature of the specification | not built | none; the specification does not confirm the layout and the digest scope ([Signing](signing.md#the-seam-for-other-codecs)) |
 | Protected (Common Encryption) `mlpa` tracks | refused by the same reader code as the other codecs | by reading the code only: no fixture or test covers a protected `mlpa` track |
-| Python, JavaScript (WebAssembly) and Rust bindings | not built | follow-ups on the C API |
-| Forge GUI, Hearth, Crucible, the ESP32 firmware, the Android demo, the browser modules | not built: none links `iclforge::truehd` | [ROADMAP](https://github.com/iainchesworthlabs/iclforge/blob/main/ROADMAP.md#truehd-and-e-ac-3-as-equals-proposed) |
+| Python, JavaScript (WebAssembly) and Rust | built: probe, scan and decode. The encoder is only in the C++ and C interfaces | the tests of each binding |
+| Forge GUI | built: plays, checks and encodes TrueHD, and plays and checks MLP | the tests of the GUI |
+| Hearth | built: plays TrueHD and MLP, sends MAT to a receiver through ALSA and PipeWire, and sends access units to sinks | one receiver, an Onkyo TX-RZ740, from a Raspberry Pi 4B |
+| Hearth for Android | built: sends MAT to the receiver and does not decode | one run, from a Shield Pro to an Onkyo TX-RZ740 |
+| Crucible | built: a TrueHD 5.1 output mode that the user selects | tests with simulated devices; no receiver |
+| ESP32-P4 and ESP32-S3 | built, with `CONFIG_ICLFORGE_TRUEHD`; not in the published images. The S3 plays only 2.0 | runs on boards |
 
 ### Inspection
 
@@ -288,14 +294,16 @@ load-bearing enough to flag up front:
     receiver's EDID. No other Linux machine, sound card or receiver has been tried: treat this as
     two confirmed configurations on one box, not as Linux generally.
 
-!!! warning "TrueHD has one independent reference, and nothing outside this project has played it"
+!!! warning "TrueHD has one main independent reference"
     FFmpeg's `truehd` and `mlp` encoders and its decoder are the only independent check of the
     library: the decoder returns FFmpeg's samples on its fixtures, and FFmpeg's strict decode
     returns the encoder's input. The MP4, Matroska, MPEG-TS and IEC 61937 (MAT) layouts are
-    FFmpeg's, because the specification gives none; reading MAT has no reference at all, and no
-    Dolby decoder, disc player or receiver has read a stream or a burst written here. The
+    FFmpeg's, because the specification gives none; reading MAT has no reference at all. One
+    receiver, an Onkyo TX-RZ740, played MAT from Hearth. Dolby's Reference Player accepted the streams that
+    were tried ([Roadmap](https://github.com/iainchesworthlabs/iclforge/blob/main/ROADMAP.md)). The
     16-channel substream, the extra data and the end-of-stream marker in every unit were checked
-    only against streams built for the purpose. The Atmos substream, heavy DRC, content signing and every binding but the C API are not built.
+    only against streams built for the purpose. Heavy DRC and the nested content signature are not built.
+    The Atmos substream is provisional.
 
 !!! warning "AC-4 objects have no second decoder, and no receiver has taken AC-4"
     The decoder refuses core decoding and any layout but as coded of a 22.2 source, and, at 96 or

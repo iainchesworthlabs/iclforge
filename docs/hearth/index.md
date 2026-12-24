@@ -17,7 +17,8 @@ page. This page is the reference.
     and through any other platform's output when Bitstream is chosen in the Output picker. The receiver takes a few seconds to lock on the
     first burst, so the first seconds of an item are silent on it. A network sink that lists `truehd` is sent the stream's access
     units, 24 to a chunk, and decodes them itself (tested against the Hearth test sink only); every other sink is sent PCM or Opus,
-    converted to a rate it lists. Hearth for Android and the ESP32 sinks do not take TrueHD. The decode is lossless and 24 bits wide, and what reaches the output is float32
+    converted to a rate it lists. Hearth for Android sends TrueHD to the receiver if the output can take it. An ESP32-P4 or ESP32-S3
+    decodes TrueHD only in a build with `CONFIG_ICLFORGE_TRUEHD`, which the published images do not set. The decode is lossless and 24 bits wide, and what reaches the output is float32
     through the operating system's mixer, so it is not a bit-exact path. What the library has is in [TrueHD and MLP](../library/truehd.md); the roadmap row is
     [TrueHD and E-AC-3 as equals](https://github.com/iainchesworthlabs/iclforge/blob/main/ROADMAP.md#truehd-and-e-ac-3-as-equals-proposed).
 
@@ -347,7 +348,7 @@ bursts, and a member that is a standard Sendspin player takes PCM decoded here. 
 to an extension-role member as IEC 61937-14 bursts only if the member lists `ac4` among its data
 types (an ESP32-P4 whose image has the AC-4 decoder does, up to 5.1, and an ESP32-S3 whose image
 has it and the 64 KB data cache does, at 2.0 and up to 25 frames a second; both state no objects,
-and the published images have no decoder); otherwise that member gets PCM decoded here where it
+and the published images for the two boards have the decoder); otherwise that member gets PCM decoded here where it
 takes PCM, and else nothing for the item. It also gets nothing when the presentation chosen on
 the AC-4 tab is one a sink would not choose with no preferences: Hearth decodes that
 presentation here, and only the PCM members hear it.
@@ -565,7 +566,7 @@ programmes as PCM.
 | Target | What runs there | Strongest evidence |
 |---|---|---|
 | [ESP32-S3](../platforms/bare-metal/esp32-s3.md) | `hearth_sink`, a Sendspin sink ([setup guide](sink-esp32-s3.md)); `i2s_player`, which loops a fixed test stream | Two boards in a Wi-Fi group for ten minutes without an underrun; all decode fixtures run in real time on a board; the sink pairs and plays under QEMU in CI |
-| [ESP32-P4](../platforms/bare-metal/esp32-p4.md) | The AC-3 and E-AC-3 decoder, and `hearth_sink` built for boards of silicon revision v1.x, which reach Wi-Fi through the board's onboard ESP32-C6 ([firmware image](sink-firmware.md#which-image)); AC-4 decode in a build with `CONFIG_ICLFORGE_AC4` (off in the published images; [AC-4 on the P4](../platforms/bare-metal/esp32-p4.md#ac-4)) | All AC-3 and E-AC-3 decode fixtures run in real time on a board at 360 MHz; CI builds the sink firmware |
+| [ESP32-P4](../platforms/bare-metal/esp32-p4.md) | The AC-3 and E-AC-3 decoder, and `hearth_sink` built for boards of silicon revision v1.x, which reach Wi-Fi through the board's onboard ESP32-C6 ([firmware image](sink-firmware.md#which-image)); AC-4 decode in a build with `CONFIG_ICLFORGE_AC4` (on in the published images; [AC-4 on the P4](../platforms/bare-metal/esp32-p4.md#ac-4)) | All AC-3 and E-AC-3 decode fixtures run in real time on a board at 360 MHz; CI builds the sink firmware |
 | [ESP32-C3](../platforms/bare-metal/esp32-c3.md) | The same decoder, in the fixed-point tier | Correct under `qemu-riscv32` emulation. No board has run it |
 | [ESP32-C6](../platforms/bare-metal/esp32-c6.md) | Fixed-point decoder; `hearth_sink`'s Sendspin player, stereo only | All decode fixtures run on a board; a stereo Sendspin group with an ESP32-S3 played ten minutes with no underruns on either board ([setup guide](https://github.com/iainchesworthlabs/iclforge/blob/main/firmware/hearth-sink/README.md#on-the-esp32-c6)). CI builds the Sendspin player for this part, for the 4 MB and the 16 MB flash layouts, and does not run it: ESP-IDF's RISC-V QEMU emulates the ESP32-C3 and no other part |
 | [ESPHome](../platforms/bare-metal/esphome.md) | An external component wrapping the ESP32-S3 decoder | Config-checked in CI against the manifest; not yet a `media_player` or `speaker` source |

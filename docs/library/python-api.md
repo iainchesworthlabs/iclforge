@@ -1,30 +1,29 @@
 # Python bindings
 
-A pybind11 module (`bindings/python/src/iclforge_ext/bindings.cpp`) bound straight onto
-`iclforge::ac3::FrameEncoder`, `iclforge::ac3::FrameDecoder`, `iclforge::ac3::Eac3Decoder`, `iclforge::ac3::eac3::FrameEncoder`,
-`iclforge::ac3::eac3::AccessUnitEncoder` and `iclforge::ac3::oba::AtmosEncoder`, and, in the `iclforge.ac4` submodule,
-`iclforge::ac4::Decoder` and `iclforge::ac4::Encoder` — pybind11-direct, not layered on a separate C API. From the
-first release made after the rename, install from PyPI:
+The package is a pybind11 module (`bindings/python/src/iclforge_ext/bindings.cpp`). It binds these C++
+classes directly and does not use the C API:
+
+- `iclforge::ac3::FrameEncoder`, `iclforge::ac3::FrameDecoder` and `iclforge::ac3::Eac3Decoder`
+- `iclforge::ac3::eac3::FrameEncoder` and `iclforge::ac3::eac3::AccessUnitEncoder`
+- `iclforge::ac3::oba::AtmosEncoder`
+- `iclforge::ac4::Decoder` and `iclforge::ac4::Encoder`, in the `iclforge.ac4` submodule.
+
+Install it from PyPI:
 
 ```bash
 pip install iclforge
 ```
 
-The two pre-releases on PyPI, 0.9.0b1 and 0.10.0b1, are the project `ac3forge` with the module `ac3forge`
-(`pip install ac3forge`); the project `iclforge` has no release until one made after the rename publishes it
-([Renamed](../renamed.md#what-a-release-carries)). Or, from a source checkout of this repository, build
-against the same CMake tree everything else here uses:
+The first release with this name is 0.11.0b1. It has wheels for Python 3.10 to 3.14 on Windows x64, on macOS
+(Apple Silicon and Intel) and on Linux (x86_64 and aarch64). The wheels include the AC-4 and TrueHD modules.
+PyPI has no source archive. On a different platform, install from a checkout of this repository:
 
 ```bash
 pip install ./bindings/python
 ```
 
-A wheel built from a release that predates the AC-4 module has no `iclforge.ac4`: the wheels for
-0.10.0b1 and earlier are of that kind, and a build from a checkout has the module. PyPI carries
-0.10.0b1's wheels, as the project `ac3forge`, for Windows x64, Linux x86_64 and macOS on Apple Silicon,
-for Python 3.10 to 3.14.
-`wheels.yml` also builds Linux aarch64 and macOS Intel wheels, which no release has carried, and
-PyPI has no source archive, so on those two `pip install ./bindings/python` from a checkout is the way in.
+The older pre-releases 0.9.0b1 and 0.10.0b1 have a different project and module name, `ac3forge`
+([Renamed](../renamed.md#what-a-release-carries)). They have no AC-4 module.
 
 The package's own readme — layout, build notes and examples not duplicated here — lives at
 [`bindings/python/README.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/bindings/python/README.md).

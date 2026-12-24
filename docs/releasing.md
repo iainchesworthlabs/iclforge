@@ -23,11 +23,11 @@ workflow publishes and where:
 | `npm.yml` | builds and tests `bindings/js/` and packs the tarball; its `publish` job runs only from a manual dispatch on a tag | nothing |
 | `esp-component.yml` | packs and verifies the ESP-IDF component; its `publish` job runs only from a manual dispatch on a tag, and needs an `esp-component` environment and token that do not exist | nothing |
 
-What had been published on 2026-10-01, from each registry's own listing and from GitHub. The names are
-the ones each artifact was published under; [Renamed](renamed.md#what-a-release-carries) lists
-what the first release made after the rename calls them:
+This list shows the published packages on 2026-12-24, from GitHub and from each registry. Each package has
+the name that it had when it was published. [Renamed](renamed.md#what-a-release-carries) compares the old
+and new names.
 
-- **GitHub Releases:** ten prereleases, `v0.2.0-beta.1` through `v0.10.0-beta.1`
+- **GitHub Releases:** eleven prereleases, `v0.2.0-beta.1` through `v0.11.0-beta.1`
   (`v0.8.0-beta.2` is the second one for 0.8.0). No stable release has been tagged. What each
   carried, counting every asset including signatures and attestations:
 
@@ -44,16 +44,17 @@ what the first release made after the rename calls them:
       Windows ARM64 `.exe` and `.zip`, the `ac3gui` AppImage and the conformance vector bundle.
       It has no macOS runtime `.zip` beside the `.dmg`.
 
-  No release has carried a Crucible package.
+    - `v0.11.0-beta.1`, 246: the first release with the new names. It adds the Hearth packages, the
+      Crucible packages, and the Hearth sink firmware for five boards.
 - **PyPI:** [`ac3forge`](https://pypi.org/project/ac3forge/) 0.9.0b1, uploaded on 2026-08-22, and
   0.10.0b1, uploaded on 2026-09-01. Each has fifteen wheels (CPython 3.10 to 3.14 on Windows
-  x64, macOS arm64 and Linux x86-64) and no sdist. The Linux aarch64 and Intel macOS rows were
-  added to `wheels.yml` on 2026-09-02, so the next release is the first to carry them. There is no
-  project named `iclforge` on PyPI.
+  x64, macOS arm64 and Linux x86-64) and no sdist. The project
+  [`iclforge`](https://pypi.org/project/iclforge/) has 0.11.0b1, with 25 wheels. These are for the same
+  Python versions and platforms, and also for Linux aarch64 and Intel macOS.
 - **Homebrew:** the tap
-  [`iainchesworthlabs/homebrew-ac3forge`](https://github.com/iainchesworthlabs/homebrew-ac3forge)
+  [`iainchesworthlabs/homebrew-iclforge`](https://github.com/iainchesworthlabs/homebrew-iclforge)
   is a public repository. Its `Formula/ac3forge.rb` and `Casks/ac3gui.rb` are both at
-  `v0.10.0-beta.1`. The formula was added on 2026-08-18, and the bumps to `v0.8.0-beta.2`,
+  `v0.10.0-beta.1`. It does not have `v0.11.0-beta.1`. The formula was added on 2026-08-18, and the bumps to `v0.8.0-beta.2`,
   `v0.9.0-beta.1` and `v0.10.0-beta.1` are the tap's merged pull requests #1 to #3.
 - **vcpkg:** not in the registry. The port was submitted to `microsoft/vcpkg` as
   pull request #53470 on 2026-08-18, under the name `ac3forge`; it is a draft with changes requested
@@ -62,8 +63,8 @@ what the first release made after the rename calls them:
   `0.8.0-beta.1` as `iainchesworthlabs.ac3forge`, opened on 2026-08-18 from the
   `iainchesworthlabs/winget-pkgs` fork. A reviewer
   asked for changes on 2026-09-21, nobody replied, and a bot closed it on 2026-09-29. The
-  fork still has its branch. The tree stages `0.8.0-beta.1`, `0.8.0-beta.2`, `0.9.0-beta.1` and
-  `0.10.0-beta.1`; the last three have not been submitted. See [winget manifest](#winget-manifest).
+  fork still has its branch. The tree stages `0.8.0-beta.1`, `0.8.0-beta.2`, `0.9.0-beta.1`,
+  `0.10.0-beta.1` and `0.11.0-beta.1`. Nobody submitted the last four. See [winget manifest](#winget-manifest).
 - **Conan:** not in ConanCenter. No pull request on `conan-center-index` names the recipe.
 - **npm:** nothing. Neither `iclforge-wasm-decoder` nor `iclforge` exists on npmjs.com, and
   `npm.yml`'s `publish` job cannot run from a tag.
@@ -281,10 +282,7 @@ Most of what used to be a manual post-release checklist here is now automated:
    **`HOMEBREW_TAP_TOKEN`** (optional, and set on this repository): a fine-grained GitHub PAT
    scoped to `Contents: Read and write` and `Pull requests: Read and write` on
    `iainchesworthlabs/homebrew-iclforge` only (the first pushes the branch, the second opens the
-   pull request; the built-in `GITHUB_TOKEN` cannot reach another repository). The workflow names
-   the tap by that name, so the tap repository has to be renamed from `homebrew-ac3forge` before the
-   first release made after the rename: until then there is nothing at that address to clone. Without
-   the token, the
+   pull request; the built-in `GITHUB_TOKEN` cannot reach another repository). Without the token, the
    tap step is skipped (its `if:` gate simply doesn't fire, with nothing logged) - the in-tree PR
    still opens - and the PR body says so. Add it the same way as
    any other repo secret (Settings > Secrets and variables > Actions); nobody but a human with
@@ -436,10 +434,9 @@ API token — there is no `PYPI_API_TOKEN` secret to leak in the first place. **
 generate a long-lived PyPI API token and paste it into a chat with an agent or into a GitHub
 secret** — trusted publishing exists specifically so that never has to happen.
 
-The one-time setup, for reference (done by a maintainer directly on pypi.org and on GitHub). It
-provisioned the project `ac3forge`. The project `iclforge` does not exist on PyPI yet, and a trusted
-publisher names its project and its repository, so the first release made after the rename needs
-steps 1 and 2 done again for `iclforge`; step 3 is in place already:
+The one-time setup, for reference (done by a maintainer directly on pypi.org and on GitHub). A
+trusted publisher names its project and its repository, so the projects `ac3forge` and `iclforge` each had
+their own setup:
 
 1. On PyPI, either publish the very first `iclforge` release by hand (`python -m build bindings/python/`
    then `twine upload`, using a temporary scoped token deleted immediately after) to create the
@@ -800,9 +797,7 @@ which is why the completeness check deliberately does not require it. The arm64 
 skip: a step beside the pass fails that leg when the window is missing, and reads the
 architecture off the binary and the `.deb` rather than off their filenames. Any other failure in
 that pass does block the release - neither linux-llvm leg is experimental, so they fail the run
-like any other. No tag has been cut since that wiring landed, so this is what the workflow is
-configured to do rather than a route a published release has been seen to take; a `release.yml`
-dry run is what would exercise it before a tag does. And the `.deb`'s one-line synopsis is the
+like any other. Release `v0.11.0-beta.1` has all four files. The `.deb`'s one-line synopsis is the
 library's, not Crucible's: CPack's DEB generator headlines every component's package with the
 project summary and offers no per-component override that takes effect, so
 `apt show iclforge-crucible` opens with "Clean-room AC-3 encoder" and says what the package
@@ -867,9 +862,7 @@ its own - and from there it is signed, checksummed, SBOM'd and attested exactly 
 See [Conformance vectors](conformance-vectors.md) for what is in it and how a decoder implementer
 uses it.
 
-And **the Hearth sink firmware**. No tag has been cut since this job landed (`v0.10.0-beta.1` has no `hearth-sink-*` assets), so
-this is what the workflow is configured to publish rather than a route a published release has
-been seen to take. `_build.yml`'s `package-esp32-firmware` job gathers the five board images `build-esp32s3`
+And **the Hearth sink firmware**. Release `v0.11.0-beta.1` is the first with these files. `_build.yml`'s `package-esp32-firmware` job gathers the five board images `build-esp32s3`
 and `build-esp32c3` build: `hearth-sink-esp32s3`, `hearth-sink-esp32c6` (4 MB table),
 `hearth-sink-esp32c6-16mb`, `hearth-sink-esp32p4-rev1` and `hearth-sink-esp32p4-rev3`. Each is
 published as four files:

@@ -13,13 +13,10 @@ release. This guide is for someone with a board and a release. It covers:
 
 To build the firmware yourself instead, see [An ESP32-S3 sink](sink-esp32-s3.md#build-and-flash).
 
-!!! note "Status as of 2026-09-30: unsigned development images"
-    The images are checked for damage at every step, but not signed: while the boards are in
-    development, anyone on a board's network can update it, as anyone with a USB cable can.
-    Signed images come when the boards leave development. Until the first tagged release that
-    carries sink firmware, build from source ([An ESP32-S3 sink](sink-esp32-s3.md#build-and-flash))
-    or take the `esp32-firmware` artifact from a recent CI run; the release workflow and
-    [Sink installer](sink-installer.md) are already wired for when that release lands.
+!!! note "The images are for development and are not signed"
+    Each step checks the images for damage, but the images have no signature. All persons on the network of a
+    board can update it, and so can all persons with a USB cable. The project will sign the images when the
+    boards are no longer in development. Release `v0.11.0-beta.1` is the first with sink firmware.
 
 ## Which image
 
