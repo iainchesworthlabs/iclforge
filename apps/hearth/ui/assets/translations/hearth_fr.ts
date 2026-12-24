@@ -1163,7 +1163,7 @@
     <message>
         <location filename="../qml/DecoderTruehd.qml" line="49"/>
         <source>A TrueHD stream carries a 2 channel, a 6 channel and an 8 channel presentation as substreams, each built on the ones before it. Automatic plays the one that matches the output and the speaker layout, Best plays the highest, and reading fewer is less work. The channels are placed on the speaker layout; one it has no speaker for is panned between those it has.</source>
-        <translation>Un flux TrueHD porte une présentation à 2 canaux, une à 6 canaux et une à 8 canaux sous forme de sous-flux, chacun construit sur les précédents. Automatique lit celle qui correspond à la sortie et à la disposition des haut-parleurs, Meilleure lit la plus élevée, et en lire moins demande moins de travail. Les canaux sont placés sur la disposition des haut-parleurs ; un canal pour lequel elle n&apos;a pas de haut-parleur est réparti entre ceux qu&apos;elle a.</translation>
+        <translation>Un flux TrueHD porte une présentation à 2 canaux, une à 6 canaux et une à 8 canaux sous forme de sous-flux, chacun construit sur les précédents. Automatique lit celle qui correspond à la sortie et à la disposition des haut-parleurs, Meilleure lit la plus élevée, et en lire moins demande moins de travail. Les canaux sont placés sur la disposition des haut-parleurs&#xa0;; un canal pour lequel elle n&apos;a pas de haut-parleur est réparti entre ceux qu&apos;elle a.</translation>
     </message>
     <message>
         <location filename="../qml/DecoderTruehd.qml" line="187"/>
