@@ -141,9 +141,9 @@ function main(argv) {
   for (let i = 0; i < argv.length; i++) { if (argv[i] === '--shell') shell = argv[++i]; else files.push(argv[i]); }
   if (!files.length) { console.error('usage: check-palette.mjs [--shell icl.css] <theme.css>...'); return 2; }
   const neutrals = parseNeutrals(readFileSync(shell, 'utf8'));
-  let ok = true;
   const sh = report(`shell neutrals (${basename(shell)})`, [], checkNeutrals(neutrals));
-  console.log(sh.text); ok = ok && sh.pass;
+  console.log(sh.text);
+  let ok = sh.pass;
   for (const f of files) {
     const { palette, errors } = parseTheme(readFileSync(f, 'utf8'), basename(dirname(resolve(f))));
     const results = errors.length ? [] : checkContrast(palette, neutrals);

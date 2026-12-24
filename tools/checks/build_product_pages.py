@@ -40,7 +40,7 @@ BASE = f"{ORIGIN}/forge/"
 DOCS = "https://iainchesworthlabs.github.io/iclforge/"
 SOURCE = re.compile(r"https://github\.com/iainchesworthlabs/iclforge/(?:blob|tree)/main/([^#?]*)")
 # The families of the company site, whose colours the Products menu uses.
-FAMILIES = ("audio", "games", "test-equipment", "pool")
+FAMILIES = ("audio", "test-equipment", "games", "house")
 # The order of the bar at the top of each page.
 NAV = (
     ("cli-and-gui/", "Forge"),
