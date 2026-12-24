@@ -127,14 +127,13 @@ ScrollView {
                     objectName: "networkSinkLayoutText"
                     Layout.fillWidth: true
                     font.family: Theme.monoFamily
-                    // Typing writes `text` onto the control and the binding is
-                    // destroyed for good, so the sink's own layout would never
-                    // reach it again. Restored whenever the field is not being
-                    // edited - Speakers.qml's own layout field does the same.
+                    // The sink's own layout, whenever the field is not being
+                    // edited. RestoreNone: any other mode empties the field as
+                    // the editing begins.
                     Binding on text {
                         when: !layoutField.activeFocus
                         value: root.speakers.layoutText ?? ""
-                        restoreMode: Binding.RestoreBindingOrValue
+                        restoreMode: Binding.RestoreNone
                     }
                     Accessible.name: qsTr("Layout, as text")
                     onEditingFinished: NetworkController.setSinkLayoutText(text)
@@ -561,11 +560,8 @@ ScrollView {
                             }
                         }
 
-                        // Typing writes `text` onto the control and destroys
-                        // the declarative binding for good - so the sink's own
-                        // trim and delay are restored whenever the field is
-                        // not being edited, rather than never reaching it
-                        // again after the first keystroke.
+                        // The sink's own trim and delay, whenever the field is
+                        // not being edited (as the layout field above).
                         AppTextField {
                             id: trimField
                             anchors.verticalCenter: parent.verticalCenter
@@ -585,7 +581,7 @@ ScrollView {
                                 when: !trimField.activeFocus
                                 value: Number(row.output >= 0
                                               ? ((root.speakers.trimDb ?? [])[row.output] ?? 0) : 0).toFixed(1)
-                                restoreMode: Binding.RestoreBindingOrValue
+                                restoreMode: Binding.RestoreNone
                             }
                             Accessible.name: qsTr("Trim for %1, dB").arg(row.modelData)
                             onEditingFinished: {
@@ -615,7 +611,7 @@ ScrollView {
                                 when: !delayField.activeFocus
                                 value: Number(row.output >= 0
                                               ? ((root.speakers.delayMs ?? [])[row.output] ?? 0) : 0).toFixed(1)
-                                restoreMode: Binding.RestoreBindingOrValue
+                                restoreMode: Binding.RestoreNone
                             }
                             Accessible.name: qsTr("Delay for %1, milliseconds").arg(row.modelData)
                             onEditingFinished: {

@@ -132,18 +132,15 @@ ScrollView {
                 }
                 AppSlider {
                     id: cutSlider
+                    objectName: "networkSinkDrcCut"
                     Layout.fillWidth: true
                     enabled: root.settings.mode === "custom" && root.accepts("drc_cut")
                     from: 0; to: 1
-                    // A drag writes `value` straight onto the control and the
-                    // declarative binding is gone for good, so the sink's own
-                    // figure would never reach it again. Restored the moment
-                    // the drag ends - same shape DecoderEac3.qml's sliders use.
-                    Binding on value {
-                        when: !cutSlider.pressed
-                        value: root.settings.drcCut ?? 1.0
-                        restoreMode: Binding.RestoreBindingOrValue
-                    }
+                    // Followed except while it is moved, by the mouse or a key. A Binding that stops
+                    // for the press puts the slider at 0 first, and the key then moves it from there.
+                    readonly property real published: root.settings.drcCut ?? 1.0
+                    onPublishedChanged: if (!cutSlider.pressed) { cutSlider.value = published; }
+                    Component.onCompleted: cutSlider.value = published
                     onMoved: root.set("drcCut", value)
                 }
                 Text {
@@ -163,14 +160,13 @@ ScrollView {
                 }
                 AppSlider {
                     id: boostSlider
+                    objectName: "networkSinkDrcBoost"
                     Layout.fillWidth: true
                     enabled: root.settings.mode === "custom" && root.accepts("drc_boost")
                     from: 0; to: 1
-                    Binding on value {
-                        when: !boostSlider.pressed
-                        value: root.settings.drcBoost ?? 1.0
-                        restoreMode: Binding.RestoreBindingOrValue
-                    }
+                    readonly property real published: root.settings.drcBoost ?? 1.0
+                    onPublishedChanged: if (!boostSlider.pressed) { boostSlider.value = published; }
+                    Component.onCompleted: boostSlider.value = published
                     onMoved: root.set("drcBoost", value)
                 }
                 Text {

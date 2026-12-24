@@ -28,8 +28,18 @@ Item {
     readonly property int effectiveIndex: HearthController.inspectedIndex >= 0
                                           ? HearthController.inspectedIndex : HearthController.currentIndex
     // The audio tracks of the file that Hearth can play, and the one chosen for the item: -1 is the
-    // automatic choice.
-    readonly property var audioTracks: root.container.audioTracks ?? []
+    // automatic choice. They are the file's, and are kept while it is read again for another track:
+    // an empty list then would take the picker away between two presses of a key.
+    readonly property string showingPath: HearthController.queue[root.effectiveIndex]?.path ?? ""
+    property var tracksRead: ({ path: "", tracks: [] })
+    function keepTracks() {
+        if (root.media.path !== undefined) {
+            root.tracksRead = { path: root.media.path, tracks: root.media.container?.audioTracks ?? [] };
+        }
+    }
+    onMediaChanged: root.keepTracks()
+    Component.onCompleted: root.keepTracks()
+    readonly property var audioTracks: root.tracksRead.path === root.showingPath ? root.tracksRead.tracks : []
     readonly property int chosenTrack: HearthController.queue[root.effectiveIndex]?.track ?? -1
     readonly property var trackIds: {
         const ids = [-1].concat(root.audioTracks.map(function(track) { return track.id; }));
@@ -259,19 +269,10 @@ Item {
                     objectName: "showingCombo"
                     Layout.preferredWidth: Math.round(420 * Theme.fontScale)
                     model: root.showingLabels
-                    currentIndex: root.effectiveIndex
+                    chosenIndex: root.effectiveIndex
                     enabled: count > 0
                     Accessible.name: qsTr("Showing")
                     onActivated: function(index) { HearthController.inspectItem(index); }
-                    // Activating a ComboBox writes currentIndex directly and
-                    // the binding above is gone, so it stops following
-                    // playback after the first manual pick; the model is also
-                    // rebuilt on every queue change, which resets it to 0.
-                    Binding on currentIndex {
-                        value: root.effectiveIndex
-                        when: !showingCombo.activeFocus && !showingCombo.popup.visible
-                        restoreMode: Binding.RestoreBindingOrValue
-                    }
                 }
                 Item { Layout.fillWidth: true }
                 AppButton {
@@ -304,16 +305,10 @@ Item {
                     objectName: "trackCombo"
                     Layout.preferredWidth: Math.round(420 * Theme.fontScale)
                     model: root.trackIds.map(function(id) { return root.trackLabel(id); })
-                    currentIndex: root.trackIds.indexOf(root.chosenTrack)
+                    chosenIndex: root.trackIds.indexOf(root.chosenTrack)
                     Accessible.name: qsTr("Audio track")
                     onActivated: function(index) {
                         HearthController.setItemTrack(root.effectiveIndex, root.trackIds[index]);
-                    }
-                    // As showingCombo's binding above, for the same reason.
-                    Binding on currentIndex {
-                        value: root.trackIds.indexOf(root.chosenTrack)
-                        when: !trackCombo.popup.visible
-                        restoreMode: Binding.RestoreBindingOrValue
                     }
                 }
                 Item { Layout.fillWidth: true }

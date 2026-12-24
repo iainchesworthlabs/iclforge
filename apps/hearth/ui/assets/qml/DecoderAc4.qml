@@ -162,17 +162,9 @@ ScrollView {
                                 }
                                 return rows;
                             }
-                            currentIndex: root.chosenRow()
+                            chosenIndex: root.chosenRow()
                             Accessible.name: qsTr("Presentation")
                             onActivated: function(index) { root.choose(index); }
-                            // Activating writes currentIndex directly, and the
-                            // model is rebuilt with each settings change, so the
-                            // choice is re-read whenever the list is closed.
-                            Binding on currentIndex {
-                                value: root.chosenRow()
-                                when: !presentationCombo.popup.visible
-                                restoreMode: Binding.RestoreBindingOrValue
-                            }
                         }
                     }
                     Text {
@@ -379,14 +371,9 @@ ScrollView {
                             enabled: root.settings.ac4Normalise ?? true
                             model: [qsTr("Automatic"), qsTr("Home theatre"), qsTr("Flat panel TV"),
                                     qsTr("Portable speakers"), qsTr("Portable headphones"), qsTr("No compression")]
-                            currentIndex: Math.max(0, root.drcValues.indexOf(root.settings.ac4Drc ?? "auto"))
+                            chosenIndex: Math.max(0, root.drcValues.indexOf(root.settings.ac4Drc ?? "auto"))
                             Accessible.name: qsTr("Device")
                             onActivated: function(index) { root.set("ac4Drc", root.drcValues[index]); }
-                            Binding on currentIndex {
-                                value: Math.max(0, root.drcValues.indexOf(root.settings.ac4Drc ?? "auto"))
-                                when: !deviceCombo.popup.visible
-                                restoreMode: Binding.RestoreBindingOrValue
-                            }
                         }
                         Item { Layout.fillWidth: true }
                     }

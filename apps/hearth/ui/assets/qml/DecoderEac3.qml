@@ -256,7 +256,6 @@ ScrollView {
                                 decimals: 1
                                 notation: DoubleValidator.StandardNotation
                             }
-                            text: Number(root.settings.rfCeilingDb ?? 0).toFixed(1)
                             Accessible.name: qsTr("RF ceiling, dBFS")
                             onEditingFinished: {
                                 const value = parseFloat(text);
@@ -264,13 +263,13 @@ ScrollView {
                                     root.set("rfCeilingDb", value);
                                 }
                             }
-                            // Typing writes `text` directly and the binding
-                            // above is gone for good, so it is re-read
-                            // whenever this is not the field being edited.
+                            // Re-read whenever this is not the field being
+                            // edited: a plain binding on `text` would put the
+                            // old number back over a half-typed one.
                             Binding on text {
                                 value: Number(root.settings.rfCeilingDb ?? 0).toFixed(1)
                                 when: !rfCeilingField.activeFocus
-                                restoreMode: Binding.RestoreBindingOrValue
+                                restoreMode: Binding.RestoreNone
                             }
                         }
                         Text {
@@ -497,15 +496,9 @@ ScrollView {
                             model: [qsTr("No associated service"), qsTr("Audio description"),
                                     qsTr("For the hearing impaired"), qsTr("Dialogue"), qsTr("Commentary"),
                                     qsTr("Emergency messages")]
-                            currentIndex: Math.max(0, root.serviceValues.indexOf(root.service))
+                            chosenIndex: Math.max(0, root.serviceValues.indexOf(root.service))
                             Accessible.name: qsTr("Associated service to mix in")
                             onActivated: function(index) { root.set("associatedService", root.serviceValues[index]); }
-                            // Activating a ComboBox writes currentIndex and the binding above is gone.
-                            Binding on currentIndex {
-                                value: Math.max(0, root.serviceValues.indexOf(root.service))
-                                when: !serviceCombo.popup.visible
-                                restoreMode: Binding.RestoreBindingOrValue
-                            }
                         }
                         Item { Layout.fillWidth: true }
                     }
