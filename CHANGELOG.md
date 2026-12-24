@@ -12,13 +12,112 @@ See [README.md](README.md) for the project overview and
 
 Changes pending release are one file each in [`changelog.d/`](changelog.d/README.md); a release moves them into the section below.
 
-## [0.12.0-beta.1] - 2026-11-12
+## [0.12.0-beta.1] - 2026-12-24
 
-Twelfth tagged release. A performance release: the AC-3, E-AC-3 and AC-4 encoders, the TrueHD decoder and Atmos object decoding all take less time, and the encoders write the same bytes as before. The AC-4 encoder no longer slows down more than linearly on a long file, an ESP32 Hearth sink renders the TrueHD units of a chunk together, `forge decode truehd-render=7.1` places the objects by the measured bed law, and the TrueHD encoder gains a mode that applies an object downmix's gains in the lower substreams. Nothing to change when you upgrade from 0.11.0-beta.1.
+Twelfth tagged release. The encoders and decoders for AC-3, E-AC-3, AC-4 and Atmos objects and the TrueHD decoder take less time, and a review of the codecs and transports corrected many streams that decoded with a wrong level, order or time. `forge` writes Blu-ray `.m2ts` files, makes AC-4 from TrueHD, plays TrueHD and writes QC reports. The AC-4 tab of the Forge window covers immersive layouts, presentations, signing and live sessions. Hearth plays any audio track of a file, reads lyrics from text tracks, mixes associated services and shows AC-4 objects. The C, Python, Rust and JavaScript packages have all of the AC-4 encoder's configuration. On Linux, ALSA reports sound cards that arrive and leave, and a PipeWire capture of one application follows all its streams. Hearth and Crucible have macOS packages.
+
+**Use this release in place of 0.11.0-beta.1 on macOS and Windows.** The programs in the 0.11.0-beta.1 disk image do not start, and its Windows packages need a Visual C++ runtime that they do not install.
+
+Before you upgrade: Hearth and its sinks need aiosendspin 14.0.0 or later, so update Music Assistant and the ESP32 boards with it. A 7.1 TrueHD stream decodes to a WAV file in the standard channel order, which is different from 0.11.0-beta.1. An `.m2ts` output is a Blu-ray stream unless you name the `dvb` or `atsc` profile. Several paths have no recorded run on the hardware they are for, and their entries say so: notably sound output on macOS and the ESP32 sinks with this Sendspin version.
 
 ### Added
 
 - **The TrueHD encoder can apply an object downmix's gains in the lower substreams (`EncoderConfig::object_downmix_scaling = ObjectDownmixScaling::kBedSubstreams`), which leaves the rows substream 3 codes as the objects themselves.** The default, `kChain`, writes the stream as before. In the new mode each bed row is coded with its pivot object at 1 and a matrix in each lower substream makes the downmix row; pan-law downmixes, single rows of unequal gains, quiet rows and rows that are combinations of other rows all build, and the realised gains are within half a 2^-14 step of the ones asked for. A bed row is still coded hotter than it is presented by 1 over its largest gain, a coefficient of 2 or more in a lower substream's matrix is refused, and the only outside decoder that has read these streams is FFmpeg, which decodes the 7.1, 5.1 and stereo presentations bit-exact with this library but does not decode substream 3.
+
+- **The ALSA backend reports sound cards that arrive and leave.** `DeviceWatcher` works on ALSA, so
+  Hearth's output list shows a USB sound card as soon as it is plugged in, and
+  `audio_backend().device_watch` says yes. A display or receiver plugged into an HDMI output is still
+  found by the timer, because its card does not change.
+
+- **The C API configures all of the AC-4 encoder's metadata, substreams and presentations.**
+  `iclforge_ac4_encoder_config_t` takes loudness values, DRC, the stereo and height downmixes,
+  dialogue enhancement, several substreams and the presentations made of them.
+  `iclforge_ac4_encoder_encode_dialogue()` takes a dialogue stem with the programme. The experimental
+  flags for 9.X.4 and 22.2 layouts, DRC gains, 3.0 substreams, noise fill and the efficient high frame
+  rate mode are bound too.
+
+- **The Matroska and MP4 readers give the text tracks of a file.** `read_text_tracks()` in `iclforge/containers/matroska/text.hpp` and `iclforge/containers/mp4/text.hpp` returns the cues with their times, and does not read the audio or the video.
+
+- **`forge play` takes a TrueHD or MLP stream.** An output that opens the eight-channel IEC 61937
+  link gets the stream in MAT bursts. Any other gets the decode, or AC-3 made from it when the output
+  takes AC-3 and its PCM is stereo. No receiver has been sent a stream this way by this project yet.
+
+- **The Forge window's AC-4 tab covers immersive layouts, substreams, presentations and signing.**
+  Each loaded source is a substream in its own layout, to 5.1.4 and, behind a switch, the experimental
+  ones; presentations say what a player can choose; and a raw stream can be signed with your own key.
+  The echoed `forge ac4-encode` line writes the same bytes, apart from a signature's own nonce.
+
+- **The Forge window records and monitors AC-4.** A live session, Monitor and Record refused AC-4 or
+  had no encoder for it. They now take mono to 5.1, as `forge live` and `forge record` do, and a
+  receiver gets a parallel AC-3 stream.
+
+- **Hearth shows AC-4 objects on the Play page,** with their positions and names. The Decoder page has a Pro Logic II downmix for AC-4.
+
+- **Hearth mixes an E-AC-3 associated service into the programme,** such as an audio description or a commentary. The Decoder page selects the service and its level. Hearth uses the gains and the pan of the stream, as `forge decode associated=` does.
+
+- **Hearth plays any audio track of a file.** The Container card of the Media page has an **Audio track** list for an MP4, Matroska or MPEG-TS file with more than one. `forge probe` and the MPEG-TS reader now also list the other audio streams of a programme.
+
+- **Hearth reads lyrics from a text track in the item.** It reads SubRip, ASS and WebVTT in Matroska, and 3GPP timed text and WebVTT in MP4. It uses the times of the words if the track has them. A lyrics file adjacent to the item goes first.
+
+- **You can remove an item from Hearth's queue.** Each row has a control for it. If you remove the item that plays, the next one starts.
+
+- **Hearth sees that you set a receiver to on, or that you connect an output.** You do not have to open the output picker. If it is the receiver that you selected before, Hearth uses it again.
+
+- **Hearth saves a performance as a karaoke stream in one step.** **Save as a karaoke stream** puts a take into the song, at the position where you sang it. The take gets the level of the vocal that it replaces. The result is an AC-3 karaoke stream with its lyrics adjacent to it.
+
+- **`forge decode` and `probe` read HLS packed audio.** The ID3v2 tag at the head of each segment of
+  an AC-3, E-AC-3 or AC-4 file was read as damaged audio. It is now set aside, and a note gives the
+  number of tags and the first segment's timestamp.
+
+- **The JavaScript package has the TrueHD encoder and all of the AC-4 encoder's configuration.**
+  `TruehdEncoder` in `iclforge-wasm-decoder/truehd` writes integer PCM as a TrueHD stream and throws
+  a `TruehdEncodeError` for what it refuses. `Ac4Encoder` takes loudness values, DRC, downmix and
+  dialogue enhancement, several substreams and the presentations made of them, and
+  `encodeDialogue()` takes a dialogue stem. The AC-4 module is now built for Node as well as the
+  web, and CI runs its tests against the compiled module.
+
+- **Live objects move from a MIDI input or a game controller.** `forge live mode=atmos` takes
+  `positions=midi:<device>` and `positions=gamepad:<device>` beside `osc:`, `forge devices` lists what
+  is connected, and the Forge window's live card has a **Move objects with** list. Linux, Windows and
+  macOS each have a device layer; only the Linux one has been run, and none with a physical device.
+
+- **`forge` writes Blu-ray `.m2ts` files.** An output with this name from `ts`, `remux`, `truehd-encode` or `truehd-atmos` has 192-byte packets with arrival times, for AC-3, E-AC-3 and TrueHD. `truehd-core=<in.ac3>|<kbit/s>` adds the AC-3 core that a TrueHD track has on a disc. FFmpeg reads the two streams bit for bit; no disc player has read a file. The library has `mpegts::m2ts_options()`, `mpegts::mux_with_core()` and `Writer::push_core()`.
+
+- **Hearth and Crucible have macOS packages.** A release has `iclforge-hearth-<version>-Darwin.zip` and `iclforge-crucible-<version>-Darwin.zip`, each for Apple Silicon and Intel. Neither has a recorded run on a Mac with sound hardware.
+
+- **`forge metadata insert` works on AC-3 streams.** AC-3 fixes the size of a frame, so `compr=` and `compr2=` go into padding that the frame already has. If a frame has no spare byte, the command refuses the stream, and the new `insert=next-rate` moves every frame up one bit rate to make the room. The audio stays bit-identical in both cases.
+
+- **Masters with more than 15 beds and objects encode.** `forge atmos-adm`, `atmos-iab` and
+  `truehd-atmos` refused an ADM or IAB master with more bed channels and objects than the stream
+  carries. They now mix the sources that are nearest each other into shared objects, and a warning says
+  how many there were and how far they moved. With `codec=ac4`, up to 64 objects go through as they are,
+  where 15 was the limit. In the library, `iclforge/objects/reduce.hpp` has `reduce_objects()`, and
+  `iclforge::adm::build()` and `build_iab()` take a `max_objects`.
+
+- **The Python package has the TrueHD encoder and all of the AC-4 encoder's configuration.**
+  `iclforge.truehd.Encoder` writes integer PCM as a TrueHD stream; its errors are
+  `TruehdEncodeError`, a `TruehdError`. `iclforge.ac4.EncoderConfig` takes loudness values, DRC,
+  downmix and dialogue enhancement, several substreams and the presentations made of them, and
+  `Encoder.encode()` takes a dialogue stem.
+
+- **QC writes a report file.** `forge qc report=<file>` writes the measurement and every verdict as
+  JSON (`.json`) or as a page to read (`.html`), and takes the option twice for both. A gate that
+  fails still writes it. The QC dialog in the Forge window has **Save report…** for the same files.
+
+- **The Rust crate has the TrueHD encoder and all of the AC-4 encoder's configuration.**
+  `iclforge::truehd::Encoder` writes integer PCM as a TrueHD stream; its errors are
+  `Error::TruehdEncode`. `iclforge::ac4::EncoderConfig` takes loudness values, DRC, downmix and
+  dialogue enhancement, several substreams and the presentations made of them, and
+  `Encoder::encode_dialogue()` takes a dialogue stem.
+
+- **`forge transcode` makes AC-4 from TrueHD and MLP.** It wrote AC-3 and E-AC-3 alone. The dialogue
+  norm the stream stores is carried, and a 7.1 stream is taken from its own 6 channel presentation.
+
+- **The documentation site has a demo page for AC-4 and one for TrueHD.** The AC-4 page encodes a
+  WAV file, or an example with two dialogues and an audio description, and plays the presentation you
+  choose. The TrueHD page encodes a WAV file, compares every decoded sample with the source, and
+  plays TrueHD and MLP files. Both run in the browser and upload nothing. The AC-4 module also has
+  `scanSyncFrames()`, which finds the frames of a `.ac4` file.
 
 ### Changed
 
@@ -40,11 +139,191 @@ Twelfth tagged release. A performance release: the AC-3, E-AC-3 and AC-4 encoder
 
 - **The TrueHD / MLP decoder spends about 19 % less time on each access unit.** An access unit of a 5.1 stream decodes in 3.49 microseconds where it took 4.29, one of a 7.1 stream in 5.0 where it took 6.2 (iclforge-bench `truehd_51_decode` and `truehd_71_decode`, median of 7 runs, MSVC Release on a Ryzen 9 5950X, two base/new pairs within 1 % of each other). The decoder no longer allocates while it decodes (iclforge-membench `allocs_per_frame` was 2.35 for stereo, 4.69 for 5.1 and 7.23 for 7.1, and is 0): a text trace of each block's position, which only the object substream's error report reads, was being built for every substream, and the state of a substream was rebuilt on the heap at every restart header. The substream CRC now takes eight bytes a step and the parity a machine word, so the pair of checks costs 182 ns for a 5.1 access unit where it cost 540 ns; the block header CRC takes whole bytes. The tables add 2 KB of constant data. The block header is read into one that the decoder keeps and no longer returned and copied, which takes some 16 KB off the stack of the decode path (MSVC x64 frames: 18 KB of `decode_segment`, `read_block_header` and `read_matrices` down to 2 KB) at the cost of 5.4 KB of heap. Not one decoded sample or one check's verdict changes: every fixture decodes to the same WAV, with the same exit code and report, before and after. The throughput on the ESP32 boards, where a 5.1 stream decodes at 1.03 to 1.13 of real time on the S3, is not measured.
 
+- **Hearth waits for a network group when you click play immediately after the start.** It waits a maximum of 15 seconds, and then plays or gives the reason. Before, it refused the item.
+
+- **Hearth decodes the TrueHD presentation that is the best for the output.** A stereo output gets the stereo presentation of the stream, and not a mix of eight channels. The Decoder page selects a different one. If the stereo presentation of a stream is only the first two channels, select Best.
+
+- **`.m2ts` outputs are Blu-ray streams for every codec.** `forge ts` and `forge remux` wrote the DVB profile in 188-byte packets for AC-3 and E-AC-3 with this name. Name the profile (`dvb` or `atsc`) to get those bytes. AC-4 needs a `.ts` name, because Blu-ray does not carry it.
+
+- **The npm package carries the compiled decode, AC-4 and TrueHD modules, in `wasm/`.** Before, it
+  had only the JavaScript around them, and each user had to build them. It also has the licence and the
+  notices of what the modules contain. `npm run check-package` packs it, installs it in an empty
+  project and runs it, and `npm publish` does that first. The package is still not published.
+
+- **The help of `forge` and the text in the Forge, Crucible and Hearth windows use Simplified Technical English.** The text follows the rules of ASD-STE100: short sentences, simple tenses and one word for each meaning. The names of the commands, the options and the values do not change, and the translations stay as they were. A `[tools]`, `vbr` or `map=` error now shows only the syntax. `forge help eac3-encode` has the explanation.
+
+- **Hearth and its sinks speak the current Sendspin specification, and work with aiosendspin 14.0.0, the release Music Assistant uses.** The desktop app, `hearth-player`, the test tools, Hearth for Android and the ESP32 sinks all moved. Pairing uses the current codes, methods and messages; a player reports its commands and format in its state; a server can clear a stream from a given time on; and a metadata update is the whole state, so a field that it leaves out is cleared. Update a sink's firmware and the server that plays to it together.
+
+- **A 7.1 TrueHD stream now decodes to a WAV file in the standard channel order.** The order is L R C LFE Lrs Rrs Ls Rs, and the file has the speaker mask for 7.1 (0x63F). Before, the file had the order of the stream (L R C LFE Ls Rs Lrs Rrs) and no mask, so other programs could play the side channels at the rear. This applies to `forge decode` and to the export in Forge. The two TrueHD encoders, and `truehd-bed=`, read the order of a WAV file from its mask. A file without a mask is still read in the order of the stream. If you have scripts that use channels 5 to 8 of a 7.1 decode by number, change them.
+
+### Removed
+
+- **Hearth no longer works with aiosendspin releases before 14.0.0.** The message forms of aiosendspin 9.1.1 and 10.2.1, which older Music Assistant releases run, are gone, and with them the `dialect` field of an ESP32 sink's `/status`.
+
 ### Fixed
 
 - **`forge ac4-encode` no longer takes time that grows with the square of the file's length.** The encoder moved everything it still held of the input after every frame, and the command gives it the whole file at once, so doubling a file more than doubled the time. A 100 second 5.1 file at 256 kbit/s now takes 9.4 s where it took 24.4 s, and 25 seconds take 2.4 s where they took 3.3 s (median of five runs on a Ryzen 9 5950X); the stream is byte for byte the same.
 
 - **`forge decode truehd-render=7.1` now places the objects by the measured bed law, as `truehd-render=L,R,C,LFE,Ls,Rs,Lrs,Rrs` already did.** The name 7.1 lists the same eight speakers in another order (L C R Ls Rs Lrs Rrs LFE), and the check for "the stream's own bed" compared the layout slot for slot, so the name fell back to the layout renderer's panning: a render of a stream's objects did not match the bed in the same stream (a front corner object leaked into the side speaker, and the layout trim was missing). The eight speakers in any order now use the law; the output's channel order is still the layout's.
+
+- **Blu-ray 7.1 streams (an AC-3 core with E-AC-3 dependents) now work in every command and window.** `forge qc`, `levels`, `loudness` and `normalize` stopped at the first dependent frame with "a bitstream version (bsid) this decoder does not read", and the quality check, the object view and the stream player in the Forge window refused them too. `forge spdif` and the two "play to receiver" paths did worse: they sent each E-AC-3 dependent as an AC-3 burst of its own, at twice the stream's length, and reported success. They now send each whole access unit as one E-AC-3 burst, byte for byte what FFmpeg writes for FATE's `the_great_wall_7.1.eac3`.
+
+- **An AC-4 object that goes inactive now comes back with its gain.** When an object became active again with the gain and priority it had before, the encoder told the decoder to reuse the last values, which an inactive object has reset to silence. The object stayed silent until the next I-frame or gain change. The encoder now sends the values again. This affects programs that set `active` on an object through the library; `forge` does not set it.
+
+- **An AC-4 stream whose stereo substream is shared with an immersive stereo presentation now decodes.** Where one substream group gave a substream as
+  stereo and another gave the same substream the code 0b1111001, the decoder read it as 7.1 and the decode of every presentation over it stopped in the
+  first frames. FFmpeg's FATE sample `ac4/presentations.ac4` now decodes in full.
+
+- **AC-4 streams that give a metadata size of 0 now decode.** One encoder writes `tools_metadata_size` 0 when a frame has no dynamic range control and no dialogue enhancement, and every frame of its streams was refused. A size that does not agree with the metadata in any other way is still refused.
+
+- **AC-3, E-AC-3 and AC-4 files that start or stop in the middle of a frame now open.** A recording that was cut, or a download that did not finish, was refused as a whole. `forge` commands, Forge and Hearth now use all the complete frames, and say how many bytes they left out at each end. `forge decode` with `strict` exits with 2 if the last frame was cut off. Damage in the middle of a file is reported as before. In the library, `iclforge::ac3::io::whole_access_units()` gives the complete part of a stream.
+
+- **The AC-3 and E-AC-3 DRC profiles follow their published curves.** Every ratio in a profile was
+  applied the wrong way round, so a 5:1 boost acted as 1.25:1 and a 20:1 cut as almost no cut at
+  all: `drc=speech` lifted a passage 19 dB below dialogue by 3 dB instead of 15, and
+  `film-standard` cut a full-scale passage by 6 dB instead of 20. The cut now stops at 24 dB, or at
+  15 dB for `music-light`, which cuts at 2:1 all the way there. Only the 2:1 regions were right
+  before. The curves match ETSI TS 103 190-1 Table 162, and so do the gain words of Dolby's own
+  encoder on a stepped tone. Streams encoded with a DRC profile carry different `dynrng` words, and
+  `meta::Profile` has a new `max_cut_db`.
+
+- **E-AC-3 channels coded with the adaptive hybrid transform are dithered.** A frequency that was
+  sent no bits stayed silent in these channels whatever the stream asked for, which hollowed out the
+  top of the band at low rates. The decoder now fills it as it does in every other channel, and the
+  encoder decides for these channels whether to ask for it.
+
+- **Lengths and rates are right for short and half-rate E-AC-3 frames.** `forge qc` and the quality check, object view and stream player in the Forge window counted 1536 samples for each frame, so a stream of one-block frames read as six times its length. `forge spdif` and the "play to receiver" paths took a 22.05 or 16 kHz stream for 24 kHz and ran the IEC 61937 carrier too fast.
+
+- **The spectral extension notch covers both sides of the border.** The attenuation at the start of
+  the extension band also applies to the two coded bins below it, which the E-AC-3 decoder left as
+  they were.
+
+- **Stereo E-AC-3 with spectral extension keeps its left and right levels.** The decoder made the
+  extension band from the sum and difference signals of a rematrixed block instead of from left and
+  right, so the top of the band came out at the wrong level: the right channel of a Dolby stereo stream at
+  96 kbit/s was 8.6 dB below FFmpeg's decode from 10 to 13.5 kHz and is now within 0.8 dB of it. The
+  encoder measured its levels from the same signals, so its own streams were wrong in other decoders.
+  Re-encode a stereo stream made with `spx`, `all` or `auto` to correct it.
+
+- **E-AC-3 7.1, 5.1.2, 5.1.4 and 7.1.4 encodes keep the front channels at level.** An encode to one
+  of these layouts turned L, C, R and the LFE down with the surrounds of the 5.1 bed, so that the
+  bed's fold could not clip, but left the discrete surrounds and heights alone. A 7.1 decoder played
+  the front 7.3 dB too quiet and a 7.1.4 decoder 11.9 dB. The attenuation is now on the bed's
+  surrounds only, which those decoders replace. A decoder that plays the 5.1 bed by itself hears the
+  front at full level and the folded surrounds as before.
+
+- **The library builds with fast_float 9.** The vcpkg port did not build with the current vcpkg registry, because the build accepted fast_float 8 only.
+
+- **The Forge window measures and sends one programme of an E-AC-3 stream that has several.** The quality check put every programme's audio in one loudness figure, and "play to receiver" sent the programmes one frame after the other, so the main played at half speed with the second language in between. Both now take the first programme, as the stream player and the `forge` commands do, and the quality check says which one it measured.
+
+- **There is no gap between two AC-4 items in Hearth.** Hearth removes the delay of the decoder at the start of an item (27 ms at frame rate index 13). At the end of the item, it plays the samples that the decoder holds. `iclforge::ac4::Decoder::drain()` gives those samples to other programs.
+
+- **The last unit of an E-AC-3 item in Hearth has the correct level.** With transient pre-noise processing, the decoder holds one unit at the end. Hearth applied the dialogue normalisation and the downmix two times to that unit.
+
+- **A take that you start immediately after the song changes is of the new song.** Before, the description of such a take could have no song, or the previous song. Hearth could then not save the take as a karaoke stream.
+
+- **HLS `BANDWIDTH` and DASH `@bandwidth` state the peak rate.** Both held the average across the
+  asset, which is below what a variable-rate stream needs at its busiest. They now hold the peak
+  segment bit rate as RFC 8216 defines it. A constant-rate stream changes by the segment headers only.
+
+- **The Homebrew formula and cask install.** The formula did not name {fmt} and could not use the fast_float of Homebrew, and Homebrew refuses the downloads that CMake then tries. It also built Hearth, and did not have the libraries for it. The cask asked for a file name that no release has.
+
+- **The IAMF writer accepts mix gains that share one `parameter_id`.** Files from AOM's encoder use one parameter for the gain of an element and the gain of the mix. The library read them, but `write_sequence()` and `write_isobmff()` refused to write them again. Definitions that share an id must have the same type and timing.
+
+- **Atmos objects no longer step at frame boundaries.** Audio leaves the object filter bank nine of a
+  frame's 24 timeslots late, and the decoder mixed those nine with a straight ramp whatever the
+  stream had asked for. An object with two updates a frame, a sudden move, an entry or an exit could
+  be mixed wrongly for 12 ms of every 32. Those timeslots now follow the previous frame's own
+  instructions. Objects with one smooth update a frame, which is what forge's encoder writes, decode
+  to the same samples as before, apart from the end of the stream's first frame.
+
+- **The licence field of the JavaScript package is `GPL-3.0-or-later`.** It was `GPL-3.0-only`, which did not agree with the licence of the project and of its other packages.
+
+- **The programs in the macOS disk image start.** In the image of v0.11.0-beta.1, no file has its execute permission and the Qt frameworks have lost their symbolic links, so `forge` and `forge-gui` do not run. The release job now keeps both, signs the applications again, and starts the packaged programs before it publishes them.
+
+- **A Matroska track with compressed frames is refused, and no longer read as if it were not
+  compressed.** Matroska can compress a track's frames with zlib or leave out the bytes that every frame
+  begins with (header stripping). The reader does neither in reverse, but it handed the frames back as
+  they were, without their sync words, and `forge demux` reported success. It now stops with the new
+  `DemuxError::kCompressedTrack`. The message says how to write the file again without compression
+  (`mkvmerge --compression -1:none`).
+
+- **A mono AC-3 or E-AC-3 stream now plays and decodes in stereo.** `forge decode` with `channels=2` or `downmix=` wrote a WAV file with no samples and reported success. On a stereo output, mono E-AC-3 stopped Hearth with a crash, and mono AC-3 played in the left speaker only. Both channels now get the programme at -3 dB, as A/52 states. Code that uses the decoders with its own buffers (`decode_frame_into`, `decode_access_unit_into`) must give two when it asks for stereo.
+  **E-AC-3 dual mono takes its dialogue normalisation in every decoder form.** The two forms that write to a caller's buffers or block by block left it out.
+
+- **The MP4 reader finds the samples of a fragment that does not say where its data starts, and reads
+  AC-3 from QuickTime files.** A fragment may leave out both the base data offset and the
+  `default-base-is-moof` flag; its data then starts at its own `moof` box, or where the track fragment
+  before it ended (ISO/IEC 14496-12 §8.8.7). The reader took it to start at the first byte of the file,
+  so `forge demux` wrote the right number of wrong bytes and reported success. FFmpeg writes such files
+  with `-movflags omit_tfhd_offset`. A `trun` box with no data offset now follows on from the one before
+  it, and each track keeps its own defaults from `trex`. A `.mov` file with AC-3 (a version 1 or 2 sound
+  description, with `dac3` inside a `wave` box) was refused as malformed and is now read. A `dec3` box
+  that describes more than one programme no longer has the second one read as the Atmos extension.
+
+- **The MPEG-TS reader handles more of what broadcast captures contain.** With several programmes it
+  takes the first that has audio it can read, not only the first listed. A PAT or PMT that is marked
+  as not current yet is passed over. A table that ends in the packet where the next one starts, or
+  that starts after another, is read. A packet sent twice, which the standard allows, is used once: it
+  used to put the same bytes into the audio twice. A damaged packet no longer makes a clear stream look
+  scrambled.
+
+- **The MPEG-TS reader follows a programme that changes.** When a new PMT moved the audio to a different PID, the reader stopped there. It now continues with the new PID, and tells you when the programme goes to a different codec or only to other languages. It also reads the Blu-ray E-AC-3 stream types `0x84` and `0xA1`, and AC-4 with only an `AC-4` registration descriptor.
+
+- **MPEG-TS output has presentation times a decoder can meet.** Each access unit had the same time for
+  its arrival (PCR) and for its presentation (PTS), so a receiver that follows the clock was asked to
+  play audio it had received one packet of. The PTS is now one access unit later. PAT and PMT repeat
+  at least every 100 ms instead of every 20 access units, which was 640 ms at 48 kHz and over the
+  500 ms that ETSI TR 101 290 allows. `MuxOptions::psi_repeat_every_au` still sets a fixed period, and
+  0, now the default, is the 100 ms one.
+
+- **An object whose metadata says it is silent stays silent.** The Atmos metadata reader took an object set to the standard's default gain, which is minus infinity, for one at 0 dB, and it lost a gain of minus infinity as soon as a later update reused it. A silent object with divergence or extended precision bits also made the reader refuse the whole metadata frame. No stream we have to test with uses these codes.
+
+- **Stopping PipeWire capture, monitor or passthrough can no longer race the audio thread.** The
+  stream was forgotten just before it was destroyed, and a callback in between used a null stream.
+
+- **A per-application tap on PipeWire captures every stream of the application.** It captured the
+  first one only, so an application that plays two sounds at once was heard in part.
+
+- **A per-application tap on PipeWire no longer records the microphone when the application stops
+  playing.** The session manager connected a tap whose stream had closed to the default input, so a
+  placed application in Crucible became the microphone between two tracks. The tap now delivers
+  silence, and picks the application up again when it plays.
+
+- **A Hearth group gives a sink the time it asks for when the sink joins, or changes its timing, during playback.** The group fixed its lead when playback started, so a sink that needed more received its audio later than it asked. A buffered programme now reads further ahead, with no gap. A live programme moves later once, for every sink together.
+
+- **The last few milliseconds of a Sendspin stream in Opus are no longer lost.** Hearth ended the stream without the audio still in the encoder, up to 6.5 ms at 48 kHz.
+
+- **`forge strip-objects` now takes the object layer out of every Dolby Digital Plus stream that Forge decodes.** It refused a Blu-ray 7.1 stream, because the first frame of one is AC-3, and an object layer in any layout other than 5.1 with six blocks a frame. `forge fmp4 fallback-51`, `gate-objects` and `iclforge::ac3::io::strip_objects` use the same code. The audio stays bit-identical.
+
+- **`forge transcode` reads TrueHD at 88.2 kHz and above for AC-3 and E-AC-3.** It was refused. The decode is resampled to 44.1 or 48 kHz.
+
+- **TrueHD over HDMI places each access unit by the stream's own timing.** The IEC 61937 packer put
+  access unit *k* of a burst at a fixed place, 2,560 bytes after the one before. That is right only when
+  the units are evenly spaced in time, which they are not in a stream near its peak rate or in many
+  Dolby Atmos streams. Such streams reached the receiver with units early or late, and a unit longer
+  than 2,560 bytes was refused. `forge spdif`, Hearth, Crucible and the Sendspin sink now give the same
+  bursts as FFmpeg 9.1, byte for byte, on every stream compared. `forge unspdif` read back 1 of the 128
+  units in FFmpeg's bursts of an Atmos sample, and reported success; it now reads them all, and a capture
+  that starts part-way through a unit is read from its first major sync. In the library,
+  `MatPacker::push` now returns a burst when a later unit reaches its end, which for evenly spaced units
+  is one unit later than before. `mat_slot_capacity()`, `kMatSlotBytes` and
+  `MatError::kAccessUnitTooLarge` are gone; `kMatUnitPeriodBytes` takes the place of the second, and
+  `MatError::kBadSlot` is now `kBadAccessUnit`.
+
+- **A mono TrueHD stream whose second substream codes no channel now decodes.** Its restart header has `min_chan` one above `max_chan`, which the
+  decoder refused ("restart header channel range"), so nothing of the stream was decoded. FFmpeg's FATE sample `ticket-1726-monocut.thd` now
+  decodes to FFmpeg's samples, bit for bit.
+
+- **The TrueHD reference decoder now matches the library and FFmpeg on stacked bed matrices.** The Python TrueHD reference decoder (`tools/references/truehd_syntax.py`) now hands each substream the rows the substream before it decoded *before* that substream's matrices, as the library's decoder and FFmpeg do. It used to carry the matrixed rows on, which made it decode a TrueHD Atmos bed with matrices in more than one substream (the object downmix chain's) to different samples and fail the stream's own lossless check; the "TrueHD Atmos encoder, objects against the reference and the bed against FFmpeg" CI step failed on it. The encoder's output was right: forge and FFmpeg 8 agree on it.
+
+- **The Windows programs start on a computer without the Visual C++ runtime.** The packages had the installer of the runtime, and nothing started it. Now each package has the DLLs of the runtime beside its programs.
+
+### Security
+
+- **A damaged IAMF file can no longer make the reader ask for gigabytes of memory.** A file of a few kilobytes could state billions of samples in its sample table or in a movie fragment, and `read_isobmff()` made room for all of them. The samples of a track must now fit in the file.
+
+- **A Sendspin sink refuses a connection from a web page.** A WebSocket upgrade that carries an `Origin` header, which a browser always sends and a Sendspin server never does, is answered with 403, on the ESP32 sinks as well. Discovery also ignores a service that another host advertises at a loopback or unspecified address.
 
 ## [0.11.0-beta.1] - 2026-11-09
 

@@ -1,1 +1,0 @@
-**The IAMF writer accepts mix gains that share one `parameter_id`.** Files from AOM's encoder use one parameter for the gain of an element and the gain of the mix. The library read them, but `write_sequence()` and `write_isobmff()` refused to write them again. Definitions that share an id must have the same type and timing.

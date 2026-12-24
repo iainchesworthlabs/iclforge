@@ -1,1 +1,0 @@
-**Hearth no longer works with aiosendspin releases before 14.0.0.** The message forms of aiosendspin 9.1.1 and 10.2.1, which older Music Assistant releases run, are gone, and with them the `dialect` field of an ESP32 sink's `/status`.
