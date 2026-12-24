@@ -97,8 +97,9 @@ every whole frame before the cut rather than an error — that is how a live rec
 An audio track whose `TrackEntry` carries a `ContentEncodings` with a `ContentEncryption` is
 encrypted with Matroska's own scheme. Nothing else in the entry marks its frames as ciphertext, so
 the reader never selects it and returns `kEncryptedTrack` when it was the only candidate; it does
-not decrypt. (A `ContentEncodings` that holds only compression is not applied either, and is read
-as before.)
+not decrypt. A track whose `ContentEncodings` compresses the frames (zlib, or header stripping, which
+leaves the syncword out of every frame) is refused in the same way, with `kCompressedTrack`; write
+the file again without compression (`mkvmerge --compression -1:none`) to read it.
 
 **Untrusted input.** Every length in an EBML file is self-declared, and a container arrives from
 a rip, a capture or a download rather than from this project's own writer. `ReadOptions` bounds
@@ -712,7 +713,7 @@ its own `describe()` overload beside `MuxError`'s:
 | Enum | Values |
 |---|---|
 | `iclforge::containers::mp4::DemuxError` | `kNotIsobmff`; `kTruncated`; `kMalformed` (a box, sample table or fragment layout that cannot be parsed); `kNoAudioTrack`; `kLimitExceeded`; `kMoovAfterMdat` (`Reader` only — the sample table follows the data it indexes; use `demux`); `kProtectedTrack` (the audio track has a protected sample entry, see above). |
-| `iclforge::containers::matroska::DemuxError` | `kNotMatroska` (no EBML header where one has to be); `kTruncated` (the input ends before any track was described — a cut *after* one is not an error, see above); `kMalformed` (a vint, element or block layout that cannot be parsed, including a lace whose declared sizes overrun its block); `kNoAudioTrack` (Tracks held nothing selectable, or the requested `track_number` is absent); `kLimitExceeded` (an element size or nesting depth beyond `ReadOptions`); `kEncryptedTrack` (the audio track declares `ContentEncryption`; see its demuxing section). |
+| `iclforge::containers::matroska::DemuxError` | `kNotMatroska` (no EBML header where one has to be); `kTruncated` (the input ends before any track was described — a cut *after* one is not an error, see above); `kMalformed` (a vint, element or block layout that cannot be parsed, including a lace whose declared sizes overrun its block); `kNoAudioTrack` (Tracks held nothing selectable, or the requested `track_number` is absent); `kLimitExceeded` (an element size or nesting depth beyond `ReadOptions`); `kEncryptedTrack` (the audio track declares `ContentEncryption`; see its demuxing section); `kCompressedTrack` (it declares `ContentCompression` over its frames). |
 | `iclforge::containers::mpegts::DemuxError` | `kNotTransportStream` (no 188/192/204-byte sync grid found within `ReadOptions::max_sync_search_bytes`); `kNoProgramme` (no PAT, or no PMT for the programme it named — including one whose CRC failed); `kNoAudioStream` (the PMT held no AC-3, E-AC-3 or AC-4 elementary stream under any of the four signalling forms); `kMalformed` (a PES or section layout that cannot be parsed); `kLimitExceeded` (a PES packet or PSI section beyond `ReadOptions`); `kScrambled` (a packet of the audio PID has `transport_scrambling_control` set). |
 
 ## Bitstream sinks (`iclforge::audio`)
