@@ -150,6 +150,10 @@ class DocsOnlyChangeTest(unittest.TestCase):
         hits = gate.classify(["docs/ci-lanes.md"])
         self.assertEqual(lit(hits, *ALL_LANES), {"docs"})
 
+    def test_the_product_pages_light_only_docs(self):
+        hits = gate.classify(["product-pages/pages/index.html"])
+        self.assertEqual(lit(hits, *ALL_LANES), {"docs"})
+
     def test_root_markdown_file_counts_as_docs(self):
         hits = gate.classify(["README.md"])
         self.assertEqual(lit(hits, *ALL_LANES), {"docs"})

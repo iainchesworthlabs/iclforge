@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "name": "ICL Forge",
+  "family": "audio",
+  "summary": "Encode, decode and play AC-3, E-AC-3, AC-4 and TrueHD, with programs and a C++ library.",
+  "tags": ["Windows", "Linux", "macOS"],
+  "status": "available",
+  "icon": "icon.svg",
+  "order": 100
+}
