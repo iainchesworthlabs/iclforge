@@ -1,161 +1,110 @@
 # Testing and benchmarking the ESP32 boards
 
-How the `hearth_sink` firmware (`firmware/hearth-sink`) is held to account on the ESP32-S3, the
-ESP32-C6 and the ESP32-P4: what is tested with no board, what CI runs and in which lane, and what
-is played on a board and compared with a recorded baseline. It is for a developer who changes the
-firmware, a decoder it links, or the tools around it.
+This page shows how the project tests the `hearth_sink` firmware (`firmware/hearth-sink`) on the ESP32-S3, the ESP32-C6 and the ESP32-P4. Some tests need no board, and CI runs them. Others are plays on a board, and the tools compare them with a recorded baseline. It is for a developer who changes the firmware, a decoder in it, or the tools.
 
-!!! note "Status as of 2026-10-29"
-    Four of the five build profiles that a board can run have a baseline recorded on a board: `s3-n16r8`
-    (S3a), `c6-16mb`, `p4-rev1` (P4a) and `p4-rev3` (the P4X kit). `c6-4mb` has none, since no board of
-    that shape has run the suite. The board suite is run by hand: no CI job
-    has a board.
+A *profile* is one locked build of the firmware for one board ([ESP32 build profiles](build-profiles.md)). An image has the name of its profile, and a hash of 12 digits. `GET /hardware` reports the two.
 
-    **2026-10-29:** `s3-n16r8-ac4` was folded into `s3-n16r8`, which took the decoder, the 64 KB data cache and the
-    AC-4 plays' list (it keeps its 4 KB allocation limit), and `p4-rev3` took the decoder and the four AC-4 HTTP rows;
-    both were re-recorded on a board (the tables below).
-
-    **2026-10-29:** `p4-rev1-ac4` was folded into `p4-rev1` (the same fragments and locked values, so the same hash): its
-    baseline is now `p4-rev1`'s, and every `p4-rev1-ac4` column and row below is `p4-rev1`'s figures. The old `p4-rev1`
-    baseline (without AC-4) is gone.
-
-A *profile* is one locked build of the firmware for one board (`firmware/hearth-sink/profiles.json`,
-read by `tools/hearth/sink_profile.py`). An image carries its profile's id and a 12-digit hash of
-the profile's fragments and locked values, and reports both in `GET /hardware`.
+Four of the five profiles have a baseline from a board: `s3-n16r8` (S3a), `c6-16mb` (C6), `p4-rev1` (P4a) and `p4-rev3` (P4X). `c6-4mb` has none, because no test board has 4 MB of flash. A person runs the board tests. No CI job has a board.
 
 ## What is tested where
 
-| Layer | What it holds | Where it runs | Needs a board |
+| Layer | What it tests | Where it runs | Board necessary |
 |---|---|---|---|
-| Host tests of `libs/device` | The device-side logic that needs no SDK | Pull-request gate, Linux GCC build | No |
-| Tests of the tools | The suite, the bench and the flash tool against stand-ins; `suite.json` and the baselines against the tree | Pull-request gate, `Static` | No |
-| Profile guard, configure only | Every profile configured and held to its locked values | Pull-request gate, `ESP32 profiles` | No |
-| QEMU, ESP32-S3 | The probes, `hearth_sink`'s plays, the release shape, a Sendspin play | `esp` lane, after a merge and nightly | No |
-| QEMU, ESP32-C3 | The fixed-point decoder's PCM, bit for bit | `esp` lane | No |
-| Builds with no emulator | The C6 and P4 images, built and held to their profiles and budgets, never run | `esp` lane | No |
-| The board suite | Plays on the part, with Wi-Fi up: correctness, decode time, stack, heap | By hand | Yes |
+| Host tests of `libs/device` | The device logic that needs no SDK | Pull-request gate, Linux GCC build | No |
+| Tests of the tools | The board tests, the bench tools and the flash tool with simulated boards; `suite.json` and the baselines | Pull-request gate, `Static` | No |
+| Profile guard | Each profile, configured and compared with its locked values | Pull-request gate, `ESP32 profiles` | No |
+| QEMU, ESP32-S3 | The probes, the plays of `hearth_sink`, the release configuration, a Sendspin play | `esp` lane, after a merge and each night | No |
+| QEMU, ESP32-C3 | The PCM of the fixed-point decoder, bit for bit | `esp` lane | No |
+| Builds with no emulator | The C6 and P4 images: built and compared with their profiles and budgets, but not run | `esp` lane | No |
+| The board tests | Plays on the part with Wi-Fi: correct output, decode time, stack and heap | Manually | Yes |
 
 ### Host tests
 
-`libs/device` is the device-side logic written without the ESP-IDF, so that a desktop compiler
-builds and tests it: the interleave and the slot conversion, the playout and DAC queue models,
-the sink planner, the block and log rings, the Improv provisioning protocol, the pairing records,
-the firmware image and trial rules, and the hardware report. Its tests are one Catch2 binary,
-`iclforge-device-tests`:
+`libs/device` is the device logic that does not use ESP-IDF, so a desktop compiler can build and test it. It has these parts:
+
+- the interleave and the slot conversion
+- the models of the playout and of the DAC queue
+- the sink planner
+- the block ring and the log ring
+- the Improv protocol, and the pairing records
+- the rules for a firmware image and its trial
+- the hardware report.
+
+Its tests are one Catch2 program, `iclforge-device-tests`:
 
 ```bash
 cmake --preset config-linux-gcc && cmake --build --preset build-linux-gcc
 ctest --preset test-linux-gcc -L device
 ```
 
-The Python tools have tests beside them (`tools/hearth/test_*.py`, standard library only):
+The Python tools have their tests in the same directory (`tools/hearth/test_*.py`). They use only the standard library:
 
 ```bash
 python -m unittest discover --start-directory tools/hearth --pattern 'test_*.py'
 ```
 
-`tools/hearth/test_board_suite.py` runs the board suite against a stand-in board that answers
-with what the boards printed on 2026-10-12, and holds the files to the tree: every stream of
-`suite.json` is in the repository, every AC-4 row names a pin the host holds, every profile has a
-play list, and a committed baseline holds exactly its profile's rows. `tools/hearth/sink_build_fixture.py`
-makes a `hearth_sink` build directory from nothing (an app image with a valid checksum and
-SHA-256, a partition table, `flash_args`) for the packaging, installer and update tests.
+`tools/hearth/test_board_suite.py` runs the board tests with a simulated board. It also checks the files:
+
+- each stream of `suite.json` is in the repository
+- each AC-4 row has a hash from the host
+- each profile has a list of plays
+- each baseline has the rows of its profile, and no others.
+
+`tools/hearth/sink_build_fixture.py` makes a `hearth_sink` build directory for the tests of the packager, the installer and the update.
 
 ### QEMU: the S3 and the C3
 
-The `esp` lane runs two parts under QEMU, in Espressif's `espressif/idf:v6.1` image.
+The `esp` lane runs two parts under QEMU, in the `espressif/idf:v6.1` image from Espressif.
 
 **ESP32-S3** (`build-esp32s3`, `qemu-system-xtensa`):
 
-- the minimum-footprint probe, in its decode, encode and AC-4 builds
-  (`tools/checks/run_esp32s3_probe.sh`);
-- `hearth_sink` with a capture sink in place of I2S: the flash-backed FAT source, TDM at 16-bit
-  slots and at sixteen slots, a height-object stream rendered onto 7.1.4, an E-AC-3 stream fetched
-  over QEMU's Ethernet, the device's web page driven by a browser, and a firmware update over
-  the network;
-- the stream set: 38 streams (5 AC-3, 33 E-AC-3) in `firmware/hearth-sink/www/` with a manifest,
-  `streams.json`, that gives each slot's level on a 7.1.4 output. The step "Play the stream set
-  onto 7.1.4 over QEMU's Ethernet" plays every stream not marked as needing PSRAM (two are)
-  through `POST /play`, and `tools/checks/check_stream_set.py` holds each play to the manifest:
-  `result=pass`, no byte skipped for sync, the stream's access units, and every slot within
-  1% + 20 of the host's level;
-- the release shape: the `s3-n16r8` profile's own fragments with one overlay, `qemu-net`, which
-  changes what QEMU has no hardware for and nothing else. The step "Play the S3 board's release
-  shape over QEMU's Ethernet" holds the build to the profile (`sink_profile.py verify --overlay
-  qemu-net`), waits for the boot `budget:` line, reads the profile and its hash from
-  `GET /hardware`, plays an AC-3 2/0, an E-AC-3 2/0 and a 5.1 with objects to `result=pass` with
-  every unit, holds the console to the lines that say the rings and stacks are in PSRAM
-  (`sink_profile.py expect-console`), and checks the console for a panic, a second boot or a
-  failed allocation (`tools/checks/check_esp_console.py --min-budget-headroom 4096`).
+- **The footprint probe**, for decode, encode and AC-4 (`tools/checks/run_esp32s3_probe.sh`).
+- **`hearth_sink` with a capture sink, not I2S.** The tests play from a FAT volume in flash, and use TDM with 16-bit slots and with sixteen slots. They render a stream with height objects onto 7.1.4, and get an E-AC-3 stream over the Ethernet of QEMU. A browser operates the web page of the device, and the firmware is updated over the network.
+- **The stream set.** 38 streams (5 AC-3 and 33 E-AC-3) are in `firmware/hearth-sink/www/`. `streams.json` gives the level of each slot on a 7.1.4 output. CI plays each stream with `POST /play`, other than two that need PSRAM. `tools/checks/check_stream_set.py` checks for `result=pass`, no lost sync, the correct number of access units, and a level in each slot within 1 % + 20 of the host.
+- **The release configuration.** This is the `s3-n16r8` profile with the `qemu-net` overlay, which changes only the hardware that QEMU does not have. [ESP32 build profiles](build-profiles.md#the-build-jobs) describes the checks. `tools/checks/check_esp_console.py --min-budget-headroom 4096` also looks for a panic, a second boot or an allocation that failed.
 
-`hearth-esp32s3` then plays to the emulated board over Sendspin with the repository's
-`hearth-testserver`, holds its levels to a test sink's, and gives a board with no network one
-over Improv.
+The `hearth-esp32s3` job then plays to the emulated board over Sendspin, with the `hearth-testserver` of the repository. It compares the levels with a test sink, and it uses Improv to give a network to a board that has none.
 
-**ESP32-C3** (`build-esp32c3`, `qemu-system-riscv32`): the fixed-point probe
-(`tools/checks/run_esp32c3_probe.sh`). The fixed-point tier decodes to the same PCM on every
-machine, and this leg holds the probe's `pcm_hash` lines to `testdata/fixed-probe-pcm-hashes.json`,
-the values the x86-64 host and the [Cortex-M3](cortex-m3.md) leg are held to.
+**ESP32-C3** (`build-esp32c3`, `qemu-system-riscv32`): the fixed-point probe (`tools/checks/run_esp32c3_probe.sh`). The fixed-point tier gives the same PCM on all machines. The script compares the `pcm_hash` lines with `testdata/fixed-probe-pcm-hashes.json`, which the x86-64 host and the [Cortex-M3](cortex-m3.md) leg also use.
 
 ### What QEMU cannot run
 
-- **The ESP32-C6.** ESP-IDF v6.1's `qemu-system-riscv32` emulates one Espressif machine,
-  `esp32c3`, and `idf.py qemu` refuses the C6. CI builds the C6 probe with both of its network
-  loads and the `c6-4mb` and `c6-16mb` images, holds each image to its profile and budgets, and
-  runs none of them.
-- **The ESP32-P4.** There is no emulator for the part. CI builds the P4 probe and the `p4-rev1`,
-  and `p4-rev3` images (the AC-4 decoder is in `p4-rev1` since 2026-10-29), held the same way.
-- **On the S3: Wi-Fi, I2S, octal PSRAM and the USB console.** The `qemu-net` overlay puts
-  Ethernet, the capture sink, quad PSRAM and UART0 in their place.
-- **Speed.** QEMU is not cycle-accurate. The probes print `us_per_frame` under it and no gate
-  reads it.
-- **A board's heap.** With no Wi-Fi the emulated S3 has 226,679 bytes of internal RAM free at
-  boot and a largest block of 135,168; an S3 board with the network up had 86,231 and 31,744
-  (2026-10-12). A play that fails on a board for want of a 32 KB block passes under QEMU, so the
-  release-shape step checks where a stack was placed and leaves the heap budget to the board
-  suite.
+- **The ESP32-C6.** The `qemu-system-riscv32` of ESP-IDF v6.1 emulates only the `esp32c3`. CI builds the C6 probe and the two C6 images, and compares the images with their profiles and budgets.
+- **The ESP32-P4.** There is no emulator for this part. CI does the same for the P4 probe and the two P4 images.
+- **Wi-Fi, I2S, octal PSRAM and the USB console on the S3.** The `qemu-net` overlay uses Ethernet, the capture sink, quad PSRAM and UART0.
+- **Speed.** QEMU does not give cycle times. The probes print `us_per_frame`, but no check uses it.
+- **The heap of a board.** Without Wi-Fi, the emulated S3 has 226,679 bytes of internal RAM free at boot, and a largest block of 135,168. An S3 board with the network had 75,503 and 34,816. Thus a play can fail on a board and pass under QEMU.
 
-Every real-time figure, every heap figure with Wi-Fi up, and everything a C6 or a P4 does when
-it runs comes from a board.
+All real-time figures, and all heap figures with Wi-Fi, come from a board. All results from the C6 and the P4 also come from a board.
 
 ### What runs in CI, and in which lane
 
-| Job | Workflow | Runs | Holds |
+| Job | Workflow | When | What it checks |
 |---|---|---|---|
-| `Static` | `pr-gate.yml` → `_static.yml` | Every pull request and merge-queue entry | The tools' tests (the suite's among them), `sink_profile.py check-docs`, `sink_profile.py check-change` |
-| Linux GCC build | `pr-gate.yml` | A pull request or queue entry that changes code | Every `ctest` case, the `device` tests among them |
-| `ESP32 profiles` | `pr-gate.yml` → `_profiles.yml` | A pull request or queue entry that changes `firmware/hearth-sink/`, `firmware/esp-idf/` or the profile tools; every push to `main` | All seven profiles configured with `idf.py reconfigure` and held by `sink_profile.py verify`: fragments, locked values, watched keys. No compile, so no size budget |
-| `build-esp32s3`, `hearth-esp32s3`, `build-esp32c3`, `package-esp32-firmware`, `build-footprint` | `ci.yml` → `_build.yml`, the `esp` lane | A push to `main` that lights the lane, and the nightly run | The QEMU runs above; every profile built and held by `verify` with its app, bootloader and static-RAM budgets (`idf.py size`); the published images packaged |
+| `Static` | `pr-gate.yml` → `_static.yml` | Each pull request and merge-queue entry | The tests of the tools, `sink_profile.py check-docs` and `sink_profile.py check-change` |
+| Linux GCC build | `pr-gate.yml` | A pull request or queue entry that changes code | All `ctest` cases, with the `device` tests |
+| `ESP32 profiles` | `pr-gate.yml` → `_profiles.yml` | A pull request or queue entry that changes `firmware/hearth-sink/`, `firmware/esp-idf/` or the profile tools; each push to `main` | Configures all five profiles and runs `sink_profile.py verify`. It does not compile, so it does not check the budgets |
+| Image size | `pr-gate.yml` → `_esp_size.yml` | A pull request or queue entry that changes the contents of the image | Builds the 4 MB C6 image, and compares it with its slot |
+| `build-esp32s3`, `hearth-esp32s3`, `build-esp32c3`, `package-esp32-firmware`, `build-footprint` | `ci.yml` → `_build.yml`, the `esp` lane | A push to `main` that starts the lane, and each night | The QEMU runs above. Builds each profile and checks it with its budgets. Packages the published images |
 
-The `esp` lane does not run on a pull request, so a QEMU failure or a broken budget shows red on
-`main` after the merge. A branch that wants the lane first asks for it with
-`gh workflow run ci.yml --ref <branch>`. The lane's paths and the fan-out rule are on
-[CI lanes](../../ci-lanes.md#lane-table), and the gate's stages on
-[the CI pipeline](../../ci-agentic.md#the-pull-request-gate).
+The `esp` lane does not run on a pull request, so an error under QEMU shows on `main` after the merge. To run the lane on a branch first, use `gh workflow run ci.yml --ref <branch>`. [CI lanes](../../ci-lanes.md#lane-table) has the paths of the lane, and [the CI pipeline](../../ci-agentic.md#the-pull-request-gate) has the stages of the gate.
 
-Each step after the first probe in `build-esp32s3` and `build-esp32c3` runs when an earlier step
-has failed (`if: !cancelled()`, #1491 and #1499). Before that, a red probe on 2026-10-12 skipped
-every firmware build and profile guard after it for fourteen hours, and a static-RAM budget that
-no C6 image met went unreported.
+The steps after the first probe in `build-esp32s3` and `build-esp32c3` also run when an earlier step failed (`if: !cancelled()`).
 
 ## The play suite
 
-`tools/hearth/board_suite.py` plays a profile's fixed list of streams on a board and holds the
-run to that profile's baseline. The list is `firmware/hearth-sink/suite.json`:
+`tools/hearth/board_suite.py` plays a fixed list of streams on a board, and compares the run with the baseline of the profile. The list is `firmware/hearth-sink/suite.json`:
 
-| Key | Holds |
+| Key | Contents |
 |---|---|
-| `format` | The file's format number, 1 |
-| `note` | What the file is |
-| `frame_us` | 32,000: the microseconds an AC-3 or E-AC-3 frame lasts, which decode time is taken over |
-| `tolerance` | The suite's margins (below), with the measurements they came from |
-| `streams` | Each stream by name: its file in the repository, its codec, its `units` (access units), and for AC-4 the host pin it is held to |
-| `profiles` | Per profile: `plays` (the rows, in order), its own `tolerance` over the suite's, and `baseline_accepted` where a baseline is kept under an older hash |
+| `format` | The format number of the file, 1 |
+| `note` | A description of the file |
+| `frame_us` | 32,000: the length of an AC-3 or E-AC-3 frame in microseconds |
+| `tolerance` | The margins (below), and the measurements that they come from |
+| `streams` | Each stream by name: its file, its codec, its `units` (access units), and for AC-4 its hash on the host |
+| `profiles` | For each profile: `plays` (the rows, in sequence), a different `tolerance` if necessary, and `baseline_accepted` for a baseline with an older hash |
 
-A row names a stream and how it is played. `python tools/hearth/board_suite.py plan --profile
-s3-n16r8` prints a profile's rows. Every profile with a board plays 30 s of AC-3 2.0 at
-192 kbit/s and 30 s of E-AC-3 2.0 at 96 kbit/s (938 frames each); every profile but the C6's adds
-three- and four-frame AC-4 streams whose PCM the host pins.
+A row has the name of a stream, and how to play it. `python tools/hearth/board_suite.py plan --profile s3-n16r8` prints the rows of a profile. Each profile with a board plays 30 s of AC-3 2.0 at 192 kbit/s (938 frames). It also plays 30 s of E-AC-3 2.0 at 96 kbit/s. All profiles other than the C6 also play AC-4 streams of three or four frames.
 
 ### What a run does
 
@@ -164,116 +113,80 @@ python tools/hearth/board_suite.py run --profile s3-n16r8 --board S3a --session 
     --restart --boots 3 --repeat 2 --compare firmware/hearth-sink/baselines/s3-n16r8.json
 ```
 
-In this order, stopping at the first refusal:
+The script does these steps in sequence. It stops at the first refusal:
 
-1. **Booking.** It takes the board's lock ([below](#one-person-at-a-board-at-a-time)) and
-   releases it at the end if it took it.
-2. **Identity.** `GET /hardware` must give the profile's id and the hash of the file's current
-   definition, and `GET /status` must say `stopped`. A board running another profile, an older
-   definition or an image built with neither is refused: its figures are another build's.
-3. **Boot.** With `--restart` it restarts the board and reads the boot `budget:` line;
-   `--boots N` restarts N times and keeps the worst boot.
-4. **Plays.** It serves the repository's streams from the machine it runs on and plays each
-   row over `POST /play`, polls `GET /status` to the play's end, then reads the play's lines
-   from `GET /log`. `--repeat N` plays a row N times.
-5. **Asserts,** per row: the play finished, the verdict line says `result=pass`, every unit
-   was decoded, no byte was skipped to resynchronise, the sink did not underrun, no allocation
-   failed, the board did not reboot, and for an AC-4 row the PCM hash is the host's.
-6. **Figures,** per row: the decoder's time per frame, the decode stack's free bytes, the sink
-   queue's least headroom. Over `--repeat` plays it keeps the median time and the worst of the
-   rest.
-7. **The record.** It writes `board-run.json`. `--compare FILE` holds the run to a baseline;
-   `--record` writes the profile's baseline from a run with no finding.
+1. **Lock.** It takes the lock of the board ([below](#one-person-at-a-board-at-a-time)). If it took the lock, it releases it at the end.
+2. **Identity.** `GET /hardware` must give the name and the hash of the current profile, and `GET /status` must show `stopped`. The script refuses all other boards.
+3. **Boot.** With `--restart`, it starts the board again and reads the `budget:` line. With `--boots N`, it does this N times and keeps the worst boot.
+4. **Plays.** It serves the streams from its own computer, and plays each row with `POST /play`. It reads `GET /status` until the play ends, and then reads `GET /log`. With `--repeat N`, it plays each row N times.
+5. **Checks** for each row. The play must finish, with `result=pass`. The board must decode all units, with no lost sync, no underrun, no allocation that failed and no restart. For an AC-4 row, the PCM hash must agree with the host.
+6. **Figures** for each row. These are the decode time, the free bytes of the decode stack, and the lowest headroom of the sink queue. For more than one play, it keeps the median time, and the worst of the other figures.
+7. **Record.** It writes `board-run.json`. `--compare FILE` compares the run with a baseline. `--record` writes the baseline of the profile, if the run has no error.
 
-The exit code is 0 for a run that holds, 1 for a finding or a regression, and 2 for a refusal.
+The exit code is 0 for a good run, 1 for an error or a regression, and 2 for a refusal.
 
 ### The PCM hash
 
-An AC-4 row's stream has a `pin`: the name of a hash in `testdata/ac4-probe-pcm-hashes.json`,
-which is the host's hash of that stream's decoded PCM, held on the x86-64 host and on the
-Cortex-M3 under QEMU. The board prints its own hash of the play on the `ac4.<label>=` line and
-the suite requires the two to be equal. For the three 2.0 streams they are, on the S3 and on the
-P4.
+The stream of an AC-4 row has a `pin`. This is the name of a hash in `testdata/ac4-probe-pcm-hashes.json`: the hash of the decoded PCM on the x86-64 host and on the Cortex-M3 under QEMU. The board prints its own hash on the `ac4.<label>=` line, and the two must be the same. They are the same for the three 2.0 streams on the S3 and the P4.
 
-- **The hash is on the line only in an image built with the `measure` overlay**
-  (`CONFIG_ICLFORGE_EXAMPLE_AC4_PCM_HASH=1`). The overlay does not change the profile's hash. A
-  row played on an image without it fails with "no PCM hash on the AC-4 line".
-- **A hash that differs from the pin** means the board decoded other samples than the host does
-  for the same stream. The row fails; nothing is recorded.
-- **A stream the sink cannot play in its own layout has no host hash.** The 5.1 stream has
-  `pin_layout: 5.1`. The image's I2S sink has two outputs, so the decoder folds the stream to
-  2.0, which is other PCM than the pin's. The row is recorded with its layout and its own hash,
-  and `compare` holds later runs to that hash. Whether the six-output render equals the host's
-  is not tested by this suite; [ESP32-P4 → AC-4](esp32-p4.md#ac-4) has the 5.1 measurements.
+- **Only an image with the `measure` overlay prints the hash** (`CONFIG_ICLFORGE_EXAMPLE_AC4_PCM_HASH=1`). The overlay does not change the hash of the profile. Without it, the row fails with "no PCM hash on the AC-4 line".
+- **If the hash is different**, the board did not decode the same samples as the host. The row fails, and the script records nothing.
+- **The 5.1 stream has no hash from the host** if the sink has a different layout. It has `pin_layout: 5.1`, but the two outputs of the I2S sink need a fold to 2.0. The row records the layout and the hash of the board, and `compare` uses that hash later. This test does not compare the output of six channels with the host. [ESP32-P4 → AC-4](esp32-p4.md#ac-4) has the 5.1 measurements.
 
-AC-3 and E-AC-3 rows carry no PCM hash, and no row played over Sendspin does. Those are held by
-their unit count, the verdict and the absence of a resynchronised byte.
+AC-3 rows, E-AC-3 rows and Sendspin rows have no PCM hash. For them, the script checks the number of units, the result and the sync.
 
 ### The real-time figure
 
-`decoder_permille` is the time the decoder takes for one frame, in thousandths of the time that
-frame's audio lasts. 1000 is real time exactly. 123 is 12.3% of it: about eight frames decoded in
-the time one plays. How it is taken depends on the row:
+`decoder_permille` is the decode time of a frame, in thousandths of the length of its audio. 1000 is real time. A figure of 123 is 12.3 % of real time. The source of the figure is different for each type of row:
 
-| Row | Taken from | Over |
+| Row | Source | Divided by |
 |---|---|---|
-| AC-3 or E-AC-3 over `POST /play` | `us_per_frame` less `render_us_per_frame` and `sink_us_per_frame`, from `GET /status` | 32,000 µs |
-| AC-4 over `POST /play` | The `decoder_permille` of the board's `ac4.<label>=` line | The audio of a frame |
-| Any row over Sendspin | `burst_us` of the board's `sendspin.stream=` line: its mean time for a burst less the sink's write | 32,000 µs; for AC-4 the stream's `period_us`, 42,667 |
+| AC-3 or E-AC-3 with `POST /play` | `us_per_frame` minus `render_us_per_frame` and `sink_us_per_frame`, from `GET /status` | 32,000 µs |
+| AC-4 with `POST /play` | The `decoder_permille` of the `ac4.<label>=` line | The audio of a frame |
+| Sendspin | `burst_us` of the `sendspin.stream=` line: the mean time of a burst, minus the write to the sink | 32,000 µs; for AC-4, the `period_us` of the stream, 42,667 |
 
-The Sendspin figure includes the renderer, which the `/play` figure subtracts, so a Sendspin row
-is compared with its own baseline and not with the `/play` row of the same stream.
+The Sendspin figure includes the renderer, but the `/play` figure does not. Compare a Sendspin row only with its own baseline.
 
-`realtime_permille` in `GET /status` is not this figure. On an I2S sink it includes the wait for
-the DAC, and it read 981 to 992 for every stereo play on an S3 whatever was decoded.
+`realtime_permille` in `GET /status` is a different figure. On an I2S sink, it includes the time that the task waits for the DAC. On an S3, it is thus 981 to 992 for all stereo plays.
 
 ### The tolerance
 
-`compare` holds each figure to the baseline's with a margin from `suite.json`. The suite's
-margins were measured on an S3 over ten plays a row; a profile whose figures spread wider has its
-own, each with the spread it was measured from in a `note`.
+`compare` uses the margins of `suite.json`. They come from ten plays of each row on an S3. A profile with a larger variation has its own margins, with the measurements in a `note`.
 
-| Figure | A regression when | Profiles with their own margin |
+| Figure | It is a regression if it is | Profiles with a different margin |
 |---|---|---|
-| Decoder time per frame | Over the baseline by more than the larger of 5% and 5 permille | `p4-rev1`: 12% (its AC-4 rows are three or four frames, and a play varies by about 6%) |
-| Decode stack free | More than 512 bytes under | |
-| Sink queue's least headroom | More than 2 ms under | |
-| Boot: largest internal block | More than 1,024 bytes under | `c6-16mb`: 12,288; `p4-rev1`: 8,192 (the block steps by 4 KB from boot to boot) |
-| Boot: internal RAM free | More than 2,048 bytes under | `p4-rev1`: 4,096 |
-| Glitched plays of a Sendspin row | More than one over the baseline's count | The S3 allows the E-AC-3 row two |
-| Least heap during a Sendspin play | Held only for a row that names a margin | S3: 2,048 for E-AC-3 and AC-4 music; `c6-16mb`: 3,072 for E-AC-3 |
-| State, units, boot verdict, PCM hash | Any difference | |
-| Sink underruns on a `/play` row | Any | |
+| Decode time for each frame | Above the baseline by more than 5 % or 5 permille (the larger of the two) | `p4-rev1`, `p4-rev3`: 12 % (their AC-4 rows have three or four frames, and vary by about 6 %) |
+| Free bytes of the decode stack | More than 512 bytes below | |
+| Lowest headroom of the sink queue | More than 2 ms below | |
+| Boot: largest internal block | More than 1,024 bytes below | `c6-16mb`: 12,288; `p4-rev1`: 8,192 |
+| Boot: free internal RAM | More than 2,048 bytes below | `p4-rev1`: 4,096 |
+| Glitched plays of a Sendspin row | More than one above the baseline | The S3 has a margin of two for the E-AC-3 row |
+| Lowest heap during a Sendspin play | Below the margin, for rows that have one | S3: 2,048 for E-AC-3 and for the AC-4 music; `c6-16mb`: 3,072 for E-AC-3 |
+| State, units, boot verdict, PCM hash | Different | |
+| Underruns on a `/play` row | More than zero | |
 
-Every margin runs one way: a figure better than the baseline never fails a run. A decoder time
-under the baseline by more than the margin is printed as `improved: … re-baseline`, and the
-change that made the speed-up records the new baseline, so the next regression is measured from
-there.
+A better figure is never an error. If the decode time is below the baseline by more than the margin, the script prints `improved: … re-baseline`. Record a new baseline in the pull request that made the decoder faster.
 
 ### What a mismatch means
 
-| The run says | Meaning | What to do |
+| Message | Meaning | What to do |
 |---|---|---|
-| `the board says it is '…', not <profile>`, or `carries <profile> at hash …` | The image is another profile, or was built from another definition of this one | Build the profile from the tree under test and put it on the board |
-| `the board's /status is 'playing'` (or `flash`) | The board is in use, or a play was left running | Find who is using it before touching it |
-| A finding on a row (`… units, expected …`, `sink underrun(s)`, `failed allocation(s)`, `the board rebooted during the play`) | The play went wrong on this image | Read the board's log and play the row again; a finding that repeats is a defect in the image |
-| `PCM hash … is not the host's …` | The board's AC-4 PCM differs from the host's | Treat it as a decoder defect in that build: the host decodes the same stream to the pin |
-| `regression: <row>: the decoder takes N permille …` | Slower than the baseline by more than the margin | Find the cause. A baseline changes only in a pull request that changes the profile or the code and carries a board run |
-| `regression: boot: …` | Less internal RAM or a smaller largest block at boot than the baseline's worst boot, or another verdict | Find what the image now holds at boot; its static RAM (`idf.py size`) is the first place to look |
-| `improved: … re-baseline` | Faster than the baseline by more than the margin | Record a new baseline in the PR that made the change |
-| `note: the baseline was recorded under profile hash …` | The baseline is kept from an earlier definition ([below](#a-baseline-under-another-hash)) | Nothing; the figures are compared as recorded |
+| `the board says it is '…', not <profile>`, or `carries <profile> at hash …` | The image has a different profile, or an older or newer version of this one | Build the profile from your checkout, and put it on the board |
+| `the board's /status is 'playing'` (or `flash`) | A person uses the board, or a play did not stop | Find who uses the board, before you change anything |
+| `… units, expected …`, `sink underrun(s)`, `failed allocation(s)`, `the board rebooted during the play` | The play had an error | Read the log of the board, and play the row again. If the error occurs again, the image has a defect |
+| `PCM hash … is not the host's …` | The AC-4 PCM of the board is different from the host | The decoder in this build has a defect |
+| `regression: <row>: the decoder takes N permille …` | The decode is slower than the baseline and its margin | Find the cause. Change a baseline only in a pull request that changes the profile or the code, and that has a run on a board |
+| `regression: boot: …` | There is less internal RAM, or a smaller largest block, than in the worst boot of the baseline. Or the verdict is different | Find what the image now keeps in RAM at boot. Look first at its static RAM (`idf.py size`) |
+| `improved: … re-baseline` | The decode is faster than the baseline and its margin | Record a new baseline in the pull request that made the change |
+| `note: the baseline was recorded under profile hash …` | The baseline comes from an earlier version of the profile ([below](#a-baseline-under-another-hash)) | Nothing |
 
 ### Sendspin rows
 
-A row with `"via": "sendspin"` is played by the repository's `hearth-testserver` in place of
-`POST /play`: the server dials the board, pairs it and sends the stream as bursts, and the suite
-reads the board's `sendspin.stream=` line, printed when the stream ends
-(`tools/hearth/suite_sendspin.py`). The C6 refuses an HTTP play on purpose, because a play does
-not fit beside its Sendspin player, so its `/play` rows expect that refusal (`state: failed`,
-`why: memory`, no reboot) and its audio is held by these rows alone.
+The `hearth-testserver` of the repository plays each row with `"via": "sendspin"`. The server connects to the board, pairs with it and sends the stream as bursts. The script then reads the `sendspin.stream=` line of the board (`tools/hearth/suite_sendspin.py`).
 
-These rows need the server on the bench, on the machine the suite runs from. Build it from the
-tree under test, as CI's `hearth-esp32s3` job does (it needs vcpkg):
+The C6 refuses HTTP plays, because they do not fit in memory. Its `/play` rows thus expect the refusal (`state: failed`, `why: memory`, no restart). Only the Sendspin rows test its audio.
+
+The computer that runs the script must have the server. Build it from your checkout (you must have vcpkg):
 
 ```bash
 cmake --preset config-linux-gcc -DVCPKG_MANIFEST_FEATURES=hearth \
@@ -281,112 +194,73 @@ cmake --preset config-linux-gcc -DVCPKG_MANIFEST_FEATURES=hearth \
 cmake --build --preset build-linux-gcc --target hearth-testserver
 ```
 
-and name the binary with `--testserver` or `ICLFORGE_TESTSERVER`. Rebuild it when `libs/sendspin`
-or the test server changes. A run that has a Sendspin row and no server stops before it books
-the board.
+Give the path of the program with `--testserver` or `ICLFORGE_TESTSERVER`. Build it again when `libs/sendspin` or the test server changes. If a run has a Sendspin row and no server, it stops before it takes the lock.
 
-What such a row records, beside the figures above:
+A Sendspin row also records these figures:
 
-- **`plays` and `glitched_plays`.** A stream that plays through with late, dropped or invalid
-  chunks, an underrun or a resynchronisation is a *glitch* and does not fail the row. A board
-  does this now and then: the C6 ran two of thirteen 30 s AC-3 streams dry on 2026-10-12. A
-  recorded zero would fail a later run, so the row holds how many of its plays glitched.
-- **`units`**: the bursts accounted for, which are those played, late or dropped. A burst that is
-  none of them is a finding.
-- **`play_heap_free`**: the least internal heap while the stream played.
-- **`late`, `dropped`, `invalid`, `resyncs`, `stream_underruns`, `ring_high`, `worst_error_us`**:
-  the worst over the plays of the row.
+| Figure | Meaning |
+|---|---|
+| `plays`, `glitched_plays` | The number of plays, and of plays with a *glitch*: a late, dropped or invalid chunk, an underrun or a resynchronisation. A glitch occurs sometimes on a good board, so it does not cause the row to fail |
+| `units` | The number of bursts that were played, late or dropped. All bursts must be in one of these groups |
+| `play_heap_free` | The lowest free internal heap during the stream |
+| `late`, `dropped`, `invalid`, `resyncs`, `stream_underruns`, `ring_high`, `worst_error_us` | The worst value of all plays of the row |
 
-An AC-4 seed is three frames, which is too short to be a stream. A stream entry with
-`sendspin_seconds` is played over and over for that long, and the row holds that every burst the
-server sent is accounted for.
+An AC-4 file has three or four frames, which is too short for a stream. If a stream has `sendspin_seconds`, the server plays it again and again for that time.
 
 ## Baselines
 
-`firmware/hearth-sink/baselines/` holds one file per profile, written by `board_suite.py run
---record` from a run with no finding.
+`firmware/hearth-sink/baselines/` has one file for each profile. `board_suite.py run --record` writes it from a run with no error.
 
-| Field | Holds |
+| Field | Contents |
 |---|---|
-| `profile`, `profile_hash` | The profile and the hash of its definition when the baseline was recorded |
-| `version` | The image's version: `git describe` of the tree it was built from |
-| `chip`, `board`, `recorded` | The chip, the bench's name for the board, and the time in UTC |
-| `boot` | The boot `budget:` line of the worst boot: `internal_free`, `largest`, the asks, `headroom`, `verdict`, `floor` |
-| `boot_samples` | `internal_free` and `largest` of every boot read, so the spread can be seen |
-| `plays` | Per row: `state`, `frames`, `units`, `decoder_permille` and its samples, `decode_stack_free`, `underruns`, `dry_ms`, `min_headroom_ms`, `resync_bytes`, a `pcm_hash` for an AC-4 row, and the Sendspin figures for a Sendspin row |
-| `findings` | Empty: a run with a finding is not recorded |
+| `profile`, `profile_hash` | The profile, and its hash at the time of the recording |
+| `version` | The version of the image: the `git describe` text of the checkout |
+| `chip`, `board`, `recorded` | The chip, the name of the board, and the time in UTC |
+| `boot` | The `budget:` line of the worst boot: `internal_free`, `largest`, the `ask` values, `headroom`, `verdict` and `floor` |
+| `boot_samples` | `internal_free` and `largest` of each boot |
+| `plays` | For each row: `state`, `frames`, `units`, `decoder_permille` and its samples, `decode_stack_free`, `underruns`, `dry_ms`, `min_headroom_ms` and `resync_bytes`. An AC-4 row also has a `pcm_hash`, and a Sendspin row has the figures above |
+| `findings` | Empty, because the script does not record a run with an error |
 
 ### The boot budget line
 
-The firmware prints one line once the network and the Sendspin player are up (#1412):
+When the network and the Sendspin player are on, the firmware prints one line. This is an example from an older S3 image (it is one line on the console):
 
 ```text
 budget: when=boot net=1 internal_free=86231 largest=31744 ask_ring=0 ask_decode_stack=0
 ask_fetch_stack=8192 ask_total=8192 ask_biggest=8192 headroom=23552 floor=0 verdict=ok
 ```
 
-It is one line on the console, wrapped here; this one is an S3 board's on the `s3-n16r8` image,
-2026-10-12. The asks are the ring and the stacks an HTTP play
-takes from internal RAM in this build (one that is in PSRAM asks for 0). `headroom` is the
-largest free block less the biggest single ask. `verdict` is `ok`, `short-block` (no block that
-large), `short-total` (not that much free in all) or `below-floor` (the build's
-`CONFIG_ICLFORGE_EXAMPLE_PLAY_MIN_FREE_BYTES` would refuse a play, which is what a C6 reports).
-The line reports a play's first allocations only: the decoder, the I2S queue and fragmentation
-come after it, and the play list holds those.
+[ESP32 memory layout](memory-layout.md#heap-floors-and-how-a-refusal-is-reported) explains the fields and the verdicts. The line shows only the first allocations of a play. The decoder and the I2S queue come later, and the plays test them.
 
-A board's boot figures vary from boot to boot, and `boot_samples` shows by how much. In the
-`s3-n16r8` baseline, free RAM read 85,667 to 85,899 bytes on seven boots and 102,503 on one: a
-16 KiB start-up task stack is freed either side of the line. In the `c6-16mb` baseline the
-largest block read 124,928 bytes on four boots, 122,880 on three and 118,784 on one. A baseline
-is therefore the worst of several boots (the committed ones are the worst of eight), and a run
-that boots higher is not a regression.
+The figures vary between boots. For example, the largest block of the C6 was 124,928 bytes on four boots, 122,880 on three and 118,784 on one. A baseline thus has the worst of eight boots.
 
 ### A baseline under another hash
 
-A baseline carries the hash of the profile it was recorded under, and the hash moves whenever
-the profile is edited. The two kinds of edit are treated differently, and the pull request that
-makes the edit decides which it is (#1500):
+A baseline has the hash of its profile, and each change of the profile changes the hash. There are two types of change:
 
-- **A locked value changed.** A figure can have moved. The baseline is recorded again on a
-  board, in the same pull request.
-- **A key was added at the value it already had in effect** (a new switch, left off, and locked
-  so that the guard knows it). No figure moves. The baseline is kept, and the pull request
-  accepts it in the profile's entry in `suite.json`, against the profile's new hash:
+- **A locked value changed.** A figure can be different now. Record the baseline again on a board, in the same pull request.
+- **A key was added with its current value.** For example, it is a new switch in the off position. No figure can change. Keep the baseline, and accept it in `suite.json` with the new hash:
 
 ```json
 "baseline_accepted": {"profile_hash": "156f7310e8d0", "why": "which key was added, and why no figure moved"}
 ```
 
-`tools/hearth/test_board_suite.py` enforces this in the gate's `Static` job. A baseline whose
-hash is not the profile's fails unless `baseline_accepted` names the profile's current hash and
-gives a reason. The acceptance names one hash, so the next edit of the profile fails again until
-it is decided again. An acceptance left behind after a baseline has been recorded under the
-current hash fails too.
+`tools/hearth/test_board_suite.py` checks this in the `Static` job. If the hash of a baseline is not the hash of the profile, `baseline_accepted` must have the current hash and a reason. The entry is valid for one hash only. After a new recording, remove the entry, or the test fails.
 
-`compare` does not refuse a kept baseline. It compares the figures as recorded and prints a note
-that says which hash they were recorded under. The suite still refuses an *image* built under
-another hash, so a board is only run on the definition the file has now.
-
-On 2026-10-13 two baselines are kept this way, `s3-n16r8` and `p4-rev1`: #1459 added a Sendspin
-key to every profile at 0.
+`compare` accepts an older baseline, and prints a note with its hash. But the script always refuses an *image* with a different hash.
 
 ## Real-time figures
 
-From the five baseline files as they were on 2026-10-13 (main at `2155abecb`). Each figure is the
-median of five plays, as permille of real time, with the least and the most of the five in
-brackets. Lower is faster; 1000 is real time.
+These figures come from the baseline files. Each is the median of five plays, as permille of real time, with the lowest and the highest in brackets. A lower figure is faster, and 1000 is real time.
 
 | Profile | Chip | Board | Recorded (UTC) | Image |
 |---|---|---|---|---|
-| `s3-n16r8` | ESP32-S3 | S3a | 2026-10-29 | `v0.10.0-beta.1-5587-g2a14b2b96` (the one image: AC-4, 64 KB cache) |
-| `p4-rev1` | ESP32-P4 | P4a | 2026-10-12 23:04 | `v0.10.0-beta.1-4723-ge3da66cb3-` (recorded as `p4-rev1-ac4`) |
-| `p4-rev3` | ESP32-P4 | P4X | 2026-10-29 | `v0.10.0-beta.1-5587-g2a14b2b96` |
-| `c6-16mb` | ESP32-C6 | C6 | 2026-10-12 23:17 | `v0.10.0-beta.1-4738-g357812dae` |
+| `s3-n16r8` | ESP32-S3 | S3a | 2026-10-28 | `v0.10.0-beta.1-5587-g2a14b2b96` |
+| `p4-rev1` | ESP32-P4 | P4a | 2026-10-12 | `v0.10.0-beta.1-4723-ge3da66cb3-`, from a checkout with local changes |
+| `p4-rev3` | ESP32-P4 | P4X | 2026-10-28 | `v0.10.0-beta.1-5587-g2a14b2b96` |
+| `c6-16mb` | ESP32-C6 | C6 | 2026-10-12 | `v0.10.0-beta.1-4738-g357812dae` |
 
-The image name ends in the commit it was built from. The trailing dash on the `p4-rev1`
-image is `-dirty` cut short by the 32-byte version field: that tree had uncommitted changes.
-
-**Over `POST /play`** (the C6 refuses these):
+**With `POST /play`** (the C6 refuses these plays):
 
 | Stream | `s3-n16r8` | `p4-rev1` | `p4-rev3` |
 |---|---|---|---|
@@ -398,7 +272,7 @@ image is `-dirty` cut short by the 32-byte version field: that tree had uncommit
 | AC-4 2.0, A-SPX with companding, 48 kbit/s | 605 (596–621) | 281 (268–304) | 320 (319–324) |
 | AC-4 5.1, 192 kbit/s, folded to 2.0 (`p4-rev3`: onto 9.1.6) | | 619 (587–629) | 676 (673–694) |
 
-**Over Sendspin**, with the plays of five that glitched:
+**With Sendspin**, and the number of the five plays that had a glitch:
 
 | Stream | `s3-n16r8` | `p4-rev1` | `c6-16mb` |
 |---|---|---|---|
@@ -408,97 +282,84 @@ image is `-dirty` cut short by the 32-byte version field: that tree had uncommit
 | AC-4 2.0, A-CPL | 693 (691–696), 4 | | |
 | AC-4 5.1, folded to 2.0 | | 590 (588–593), 1 | |
 
-**At boot**, the worst of eight:
+**At boot**, the worst boot:
 
 | Profile | Internal RAM free | Largest block | Headroom | Verdict |
 |---|---|---|---|---|
 | `s3-n16r8` | 75,503 | 34,816 | 26,624 | `ok` |
 | `p4-rev1` | 295,707 | 208,896 | 167,936 | `ok` |
-| `p4-rev3` | 86,967 | 56,320 | 48,128 | `ok` (worst of three) |
+| `p4-rev3` | 86,967 | 56,320 | 48,128 | `ok` (of three boots) |
 | `c6-16mb` | 136,668 | 118,784 | 86,016 | `below-floor` (the floor is 160,796) |
 
-What the tables do and do not say:
+These are the results, and their limits:
 
-- Every row decodes inside real time on the board it was recorded on. The S3 takes 50 to 69%
-  of real time for AC-4 at 2.0, and the C6 66 to 76% for AC-3 and E-AC-3 at 2.0.
-- The AC-4 `/play` rows are three or four frames long. They show that the PCM is the host's and
-  give a decode time that varies by about 6% from play to play. The Sendspin AC-4 rows loop the
-  same frames for 20 s (471 or 472 bursts) and are the steadier figure.
-- The S3's E-AC-3 stream over Sendspin glitched two plays of five in each profile: 11 to 17 late
-  chunks at the start of the stream. The cause has not been investigated.
-- The S3's least internal heap during an E-AC-3 stream over Sendspin was 2,935 and 2,523 bytes
-  in the two profiles.
-- The figures are one board of each chip. The `/play` rows of both S3 profiles were also run on
-  a second S3 board and agreed within the rows' spread; the P4 and C6 figures have no second
-  board behind them.
-- 5.1 and wider plays, and the release images' behaviour on a P4 of revision v3.x, are not in
-  the suite. The per-chip pages have those measurements: [ESP32-S3](esp32-s3.md),
-  [ESP32-C6](esp32-c6.md), [ESP32-P4](esp32-p4.md).
+- Each row decodes in real time on its board. The S3 uses 50 % to 69 % of real time for AC-4 2.0, and the C6 uses 66 % to 76 % for AC-3 and E-AC-3 2.0.
+- The AC-4 `/play` rows have only three or four frames. They show that the PCM is correct, but the time varies by about 6 %. The Sendspin AC-4 rows play for 20 s, and vary less.
+- On the S3, two of five E-AC-3 plays on Sendspin had a glitch, with late chunks at the start of the stream. The cause is not known.
+- The lowest free internal heap of the S3 during an E-AC-3 stream on Sendspin was 44,135 bytes.
+- The figures come from one board of each chip.
+- Most plays with 5.1 or more channels are not in these tests. The page for each chip has them: [ESP32-S3](esp32-s3.md), [ESP32-C6](esp32-c6.md) and [ESP32-P4](esp32-p4.md).
 
 ## The bench tools
 
-The tools are in `tools/hearth/`. They find the boards in a *bench file*, a JSON table of the
-boards on one desk; `tools/hearth/bench.json` is the repository owner's. For another desk, write
-a file of the same shape and name it in `ICLFORGE_BENCH`.
+The tools are in `tools/hearth/`. They find the boards in a *bench file*, which is a JSON table. `tools/hearth/bench.json` has the boards of the owner of the repository. For your own boards, write a file with the same structure, and give its path in `ICLFORGE_BENCH`.
 
-| Key | Holds |
+| Key | Contents |
 |---|---|
-| `locks` | The directory of the boards' lock files |
-| `idf`, `idf_tools` | The ESP-IDF checkout and its tools directory |
-| `builds` | Where builds go: one directory per build, named `<tag>-<profile>` |
-| `wifi_fragment` | The path of a fragment with the network's SSID and password. No network value is in the bench file |
-| `boards` | Per board: `chip`, `host` (its address), `port` (its serial port), `lock` (its lock file's name), `mac_tail` (the last three octets of its MAC), and where they apply `after_flash`, `ota`, `restart_kills_c6_link`, `log_bytes` |
+| `locks` | The directory of the lock files |
+| `idf`, `idf_tools` | The ESP-IDF checkout, and its tools directory |
+| `builds` | The directory for the builds: one directory for each build, with the name `<tag>-<profile>` |
+| `wifi_fragment` | The path of a fragment with the SSID and the password of the network. The bench file does not have these values |
+| `boards` | For each board: `chip`, `host` (address), `port` (serial port), `lock` (lock file) and `mac_tail` (the last three octets of its MAC). Some boards also have `after_flash`, `ota`, `restart_kills_c6_link` or `log_bytes` |
 
-A board is addressed by name, so that its address, its port and its lock come from one row.
+All tools use the name of a board, so the address, the port and the lock always belong to the same board.
 
-| Command | Does | Writes the board |
+| Command | Function | Writes to the board |
 |---|---|---|
-| `bench.py boards`, `bench.py status [--probe]` | The table; every lock, and with `--probe` each board's `GET /status` state | No |
-| `bench.py lock take BOARD`, `lock show BOARD`, `lock release BOARD` | One board's lock | No |
-| `bench.py log BOARD`, `bench.py snapshot BOARD…` | The console, and `/hardware` with `/status`, with the network's values taken out | No |
-| `bench.py console BOARD [--reset]` | The serial console, masked (needs `pyserial`) | No |
-| `bench.py scrub --check FILE…`, `scrub --mask FILE…` | Counts, or masks, the network's values in files | No |
-| `bench_flash.py build PROFILE --tag T [--wifi] [--overlay NAME]` | The profile's build, sized and held to the profile as CI does it | No |
-| `bench_flash.py flash BOARD --build-dir D --session ID` | `esptool` over USB, after the lock and a MAC check | Yes |
-| `bench_flash.py ota BOARD --build-dir D --session ID` | `ota.py push` to the board's address, after the lock; refused for a board whose row has `"ota": false` | Yes |
-| `bench_flash.py verify BOARD --build-dir D [--profile P]` | What the board says against what was built | No |
-| `bench_flash.py reset BOARD --session ID` | A system reset by `esptool`'s watchdog reset, then waits for the board | Resets it |
+| `bench.py boards`, `bench.py status [--probe]` | Shows the table and the locks. With `--probe`, also the `GET /status` state of each board | No |
+| `bench.py lock take BOARD`, `lock show BOARD`, `lock release BOARD` | The lock of one board | No |
+| `bench.py log BOARD`, `bench.py snapshot BOARD…` | The console, or `/hardware` and `/status`, without the network values | No |
+| `bench.py console BOARD [--reset]` | The serial console, without the network values (needs `pyserial`) | No |
+| `bench.py scrub --check FILE…`, `scrub --mask FILE…` | Counts or hides the network values in files | No |
+| `bench_flash.py build PROFILE --tag T [--wifi] [--overlay NAME]` | Builds the profile, and compares it with the profile as CI does | No |
+| `bench_flash.py flash BOARD --build-dir D --session ID` | Flashes over USB with `esptool`, after a check of the lock and the MAC | Yes |
+| `bench_flash.py ota BOARD --build-dir D --session ID` | Updates over the network with `ota.py push`, after a check of the lock. It refuses a board with `"ota": false` | Yes |
+| `bench_flash.py verify BOARD --build-dir D [--profile P]` | Compares the board with the build | No |
+| `bench_flash.py reset BOARD --session ID` | Resets the system with the watchdog reset of `esptool`, and waits for the board | Resets it |
 | `board_suite.py run …` | [The play suite](#the-play-suite) | Plays |
 
 ### One person at a board at a time
 
-A board that one person is flashing, playing or restarting fails for anyone else using it, in
-ways that look like a defect in their own work. Before using a board, find out whether it is in
-use:
+If two persons use a board at the same time, each sees errors that look like defects in their own work. Before you use a board, find out if it is free:
 
 ```bash
 python tools/hearth/bench.py status --probe
 ```
 
-For each board this prints its lock (who holds it, what for and until when, and `OVERDUE` once
-past that time) and the `state` of its `GET /status`:
+The command prints the lock of each board: who has it, the purpose and the end time (`OVERDUE` after that time). It also prints the `state` from `GET /status`:
 
 | State | Meaning |
 |---|---|
-| `stopped` | Idle. The suite starts only on this |
-| `playing` | A play is in progress. With no lock on the board, a play someone left behind |
-| `finished`, `failed` | The last play has ended and nobody has stopped it |
-| `flash` | A firmware update is in progress |
+| `stopped` | The board is free. The tests start only in this state |
+| `playing` | A play runs. If the board has no lock, a person did not stop it |
+| `finished`, `failed` | The last play ended, and nobody stopped it |
+| `flash` | A firmware update runs |
 
-The command cannot see a running `idf.py`, `esptool`, `ota.py` or serial capture on the board's
-port, or a person at the desk. Check for those, and ask.
+The command cannot see a person at the desk. It also cannot see an `idf.py`, an `esptool`, an `ota.py` or a serial console on the port. Look for these, and ask.
 
-Then book the board, use it, put back the image it had, and release it:
+Then do these steps:
+
+1. Take the lock.
+2. Use the board.
+3. Put its original image on it again.
+4. Release the lock.
 
 ```bash
 python tools/hearth/bench.py lock take S3a --session <id> --purpose "baseline" --minutes 30
 python tools/hearth/bench.py lock release S3a --session <id>
 ```
 
-The lock is a one-line file made with exclusive create, so two people cannot both take it.
-`release` refuses a lock that is not the caller's, and an overdue lock is a reason to ask its
-holder. `bench_flash.py flash`, `ota` and `reset` refuse a board the caller has not booked;
-`board_suite.py run` takes the lock itself, or uses the caller's own.
+Only one person can take a lock. `release` refuses the lock of a different person. If a lock is overdue, ask its owner. `bench_flash.py flash`, `ota` and `reset` refuse a board if you do not have its lock. `board_suite.py run` takes the lock itself, or uses yours.
 
 ### Building, flashing, verifying
 
@@ -508,157 +369,85 @@ python tools/hearth/bench_flash.py ota S3a --build-dir <builds>/mychange-s3-n16r
 python tools/hearth/bench_flash.py verify S3a --build-dir <builds>/mychange-s3-n16r8 --profile s3-n16r8
 ```
 
-- **`build`** runs the build CI runs for the profile: the fragments from `sink_profile.py
-  defaults`, the profile's id and hash, `idf.py size`, then `sink_profile.py verify` with the
-  size budgets. `--wifi` appends the network fragment last, with the `wifi-credentials` overlay,
-  which lets the image differ from the profile in the network keys and no others; the image still
-  carries the profile's id and hash, so the suite accepts it. `--overlay measure` adds the PCM
-  hash an AC-4 row needs. `--configure-only` stops after `idf.py reconfigure` and the guard, in
-  seconds.
-- **`flash`** reads the MAC of the chip on the port first and writes nothing unless its last
-  three octets are the row's `mac_tail`. A port moves to another board when a cable is changed.
-  `--app-only` writes the app and `otadata` and leaves the bootloader, the partition table, NVS
-  and storage. `--erase` also wipes the board's pairing records and stored network.
-- **`verify`** compares the project, the version, and with `--profile` the profile id and hash
-  in `GET /hardware` with the build.
+- **`build`** does the same build as CI. With `--wifi`, it adds the network fragment at the end, with the `wifi-credentials` overlay. The image keeps the name and the hash of the profile, so the board tests accept it. `--overlay measure` adds the PCM hash for the AC-4 rows. `--configure-only` stops after `idf.py reconfigure` and the guard, which takes only seconds.
+- **`flash`** first reads the MAC of the chip. If its last three octets are not the `mac_tail` of the board, it writes nothing. `--app-only` writes the application and `otadata`, and keeps the bootloader, the partition table, NVS and the storage. `--erase` also removes the pairing records and the network of the board.
+- **`verify`** compares the project and the version with the build. With `--profile`, it also compares the name and the hash of the profile in `GET /hardware`.
 
 ### Reading a board without its network values
 
-The SSID and the password are in the network fragment and in every build directory made with it.
-The tools take them out of everything they print or write:
+The SSID and the password are in the network fragment, and in each build directory that uses it. The tools remove them from their output:
 
-- `bench.py log` masks the values, the access point's address, and drops any line that carries a
-  pairing token or key. It makes one request, so it prints at most the first 4 KB of the log.
-- `bench.py snapshot` and `bench_flash.py` redact `/hardware`, `/status`, `esptool` and `idf.py`
-  output by key and by value.
-- `bench.py scrub --check FILE…` counts the values in files in their raw, JSON-escaped,
-  percent-escaped and hex forms and prints the count and never a value; `--mask` rewrites the
-  files.
+- `bench.py log` hides the values and the address of the access point. It removes each line with a pairing token or key. It makes one request, so it prints a maximum of 4 KB of the log.
+- `bench.py snapshot` and `bench_flash.py` hide the values in the output of `/hardware`, `/status`, `esptool` and `idf.py`.
+- `bench.py scrub --check FILE…` counts the values in files, in plain, JSON, percent and hexadecimal form. It prints only the count. `--mask` replaces them in the files.
 
-`board_suite.py` reads `GET /status` by field name and never copies its network object.
+`board_suite.py` does not copy the network data from `GET /status`.
 
 ## Hazards
 
-Each with where it was learned.
+These problems occurred on the test boards.
 
 **Reading a board**
 
-- **`GET /log` carries the SSID.** It is in the `connected with` line and in `network: wifi
-  station on '…'`. A script that prints the log raw publishes it; one did on 2026-10-12. Use
-  `bench.py log`, and run `bench.py scrub --check` over anything that will be attached to a pull
-  request.
-- **`GET /log` answers 4 KB at a time** out of a 16 KB ring; a client follows the `X-Log-Next`
-  header for the rest. A read that takes the first reply as the whole log misses the boot
-  `budget:` line on a P4, whose boot prints more than 4 KB before it, and can end a wait on an
-  earlier play's `result=` line (found recording the P4 baseline, 2026-10-12).
-- **A board that has played has rotated its boot line out of the log.** A board with no PSRAM
-  keeps 2 KB of log (`CONFIG_ICLFORGE_LOG_BYTES`), and the line is still in it just after a
-  restart. Boot figures need `--restart`; `--record` refuses a run whose log holds no boot line.
-- **`GET /hardware` is built once**, when the control surface starts. A fact that becomes true
-  later in the boot is not in it.
-- **One boot is not a baseline.** The S3's free RAM has two modes 16 KB apart and the C6's
-  largest block varies by 8 KB ([the boot budget line](#the-boot-budget-line)). A baseline taken
-  from one boot of the C6 would have failed one run in five (2026-10-12).
+- **`GET /log` has the SSID**, in the `connected with` line and in `network: wifi station on '…'`. Use `bench.py log`, not the raw log. Run `bench.py scrub --check` on each file that you attach to a pull request.
+- **`GET /log` answers with 4 KB at a time** from a 16 KB ring. To get the remaining part, use the `X-Log-Next` header. A P4 prints more than 4 KB before its `budget:` line, so the first answer does not have that line.
+- **A board that played does not have its boot line in the log.** A board with no PSRAM keeps 2 KB of log (`CONFIG_ICLFORGE_LOG_BYTES`). To get the boot figures, use `--restart`. `--record` refuses a run without a boot line.
+- **The board makes `GET /hardware` one time**, when the control interface starts. Later changes are not in it.
+- **One boot is not sufficient for a baseline**, because the figures vary ([the boot budget line](#the-boot-budget-line)).
 
 **Restarting and flashing**
 
-- **A P4's restart could leave it with no Wi-Fi.** A restart by `esp_restart`, or the restart
-  that ends a firmware update, left the P4's link to its on-board C6 dead on 8 of 16 trials
-  (2026-10-12). #1434 makes the firmware reset the whole system and cured it (24 of 24 updates
-  clean). The image that is *running* does the restart, so a board on an image older than #1434
-  can fault once more. A dead board is brought back over the serial port, with no flash:
-  `esptool --before default-reset --after watchdog-reset read-mac`, which is what
-  `bench_flash.py reset` runs. A bench row with `restart_kills_c6_link` makes `board_suite.py
-  run --restart` refuse the board unless it is told `--reset-by esptool` (the watchdog reset) or
-  `--accept-restart-fault`.
-- **`esptool` exits 1 after a watchdog reset that worked.** The P4's USB-Serial/JTAG port
-  re-enumerates at the reset and pySerial reports the lost port. `bench_flash.py flash` reads a
-  verified write followed by that error as a verified write, and any other exit of 1 as a failure.
-- **A board whose hard reset lands in the ROM's download mode** (seen on one of two P4 boards)
-  is started with a watchdog reset: `"after_flash": "watchdog-reset"` in its bench row.
-- **`flash --otadata-only` boots the first app slot.** It restores a board only while the image
-  to restore is in `ota_0`. Another update in between moves it to `ota_1`; read `ota.py status`
-  first (2026-10-12).
-- **A plain `flash` writes more than the app.** A build's `flash_args` lists the bootloader, the
-  partition table, the audio sample and the storage image as well. `--app-only` leaves them.
+- **A P4 with an image from before [#1434](https://github.com/iainchesworthlabs/iclforge/pull/1434) can lose its Wi-Fi after a restart or an update.** The link to its C6 then stops. The image that runs does the restart, so the problem can occur one more time during the update to a newer image. To correct it, use `bench_flash.py reset`, which runs `esptool --before default-reset --after watchdog-reset read-mac`. For a board with `restart_kills_c6_link`, `board_suite.py run --restart` needs `--reset-by esptool` or `--accept-restart-fault`.
+- **`esptool` exits with 1 after a good watchdog reset.** The USB port of the P4 disconnects during the reset, and pySerial reports it. `bench_flash.py flash` accepts this error after a verified write, and reports all other errors.
+- **A hard reset can put a board into the download mode of the ROM.** Set `"after_flash": "watchdog-reset"` for such a board in the bench file.
+- **`flash --otadata-only` boots the first application slot.** It is correct only while the necessary image is in `ota_0`. Read `ota.py status` first, because an update can move the image to `ota_1`.
+- **A plain `flash` writes more than the application.** It also writes the bootloader, the partition table, the audio sample and the storage. `--app-only` does not.
 
 **Building**
 
-- **ESP-IDF's export script refuses a Git Bash or MSYS shell** ("MSys/Mingw is not supported").
-  `bench_flash.py` runs it with the MSYS variables removed, under `pwsh` where that is installed.
-- **A build that never ran can look built.** PowerShell's `exit` of an unset `$LASTEXITCODE` is
-  0, and a build whose environment had not exported `idf.py` was first reported as built. The
-  tool now exits 127 when `idf.py` is not found after the export, and fails a build that left
-  no `project_description.json`.
-- **`idf.py size` configures again.** It re-runs CMake on the build directory, so run it on a
-  directory that can be rebuilt.
+- **The export script of ESP-IDF refuses Git Bash and MSYS shells** ("MSys/Mingw is not supported"). `bench_flash.py` removes the MSYS variables, and uses `pwsh` if it is installed.
+- **A build that did not run can look correct**, because an unset `$LASTEXITCODE` in PowerShell is 0. The tool exits with 127 if it cannot find `idf.py`. It also fails if the build has no `project_description.json`.
+- **`idf.py size` configures the build directory again.** Use it only on a directory that you can build again.
 
 **Sendspin rows**
 
-- **Keep one state directory.** The test server's key and pairing records are in a state
-  directory (`--sendspin-state`). A fresh directory is a new server to the board and a new
-  pairing record on each run, and a board keeps eight: eight runs once pushed every other server
-  off a C6.
-- **The suite forgets its own record, by id.** At the end it sends `forget <server_id>` for the
-  record it made. A bare `forget` drops every server the board is paired with. `--keep-pairing`
-  leaves the record.
-- **Do not poll a board while it plays.** The C6's HTTP server answers from the same internal
-  heap the stream needs. An E-AC-3 stream then left about 3 KB of it free, and a play with
-  `/status` polled every second rebooted the board (2026-10-12). The harness reads the totals
-  from the log after the stream.
-- **A change that gives a C6 memory back changes its refusal.** The C6 refuses an HTTP play when
-  free RAM is under `CONFIG_ICLFORGE_EXAMPLE_PLAY_MIN_FREE_BYTES`. When 28 KB of decoder tables
-  left static RAM, the old floor of 134,008 stopped refusing: an AC-3 play started, ran beside
-  failing Wi-Fi buffer allocations, and the suite's refusal rows failed. The floor is 160,796
-  now. A change to a C6's free RAM is a change to that figure too.
-- **Another server is displaced.** A Sendspin server that holds the board (Music Assistant, for
-  one) loses it while a row plays, and has to dial the board again afterwards.
+- **Keep one state directory** (`--sendspin-state`). It has the key and the pairing records of the test server. With a new directory, the board sees a new server each time. A board keeps only eight pairing records, so the older servers lose their pairing.
+- **The script removes only its own pairing record**, with `forget <server_id>`. A `forget` with no name removes all servers. `--keep-pairing` keeps the record.
+- **Do not read the status of a C6 while it plays.** Its HTTP server uses the same heap as the stream. A play with a `/status` request each second caused a restart of the board (2026-10-12). The script reads the totals from the log after the stream.
+- **If a change gives more free RAM to a C6, check its refusal.** The board can then accept an HTTP play that does not fit. Change `CONFIG_ICLFORGE_EXAMPLE_PLAY_MIN_FREE_BYTES` in the same pull request.
+- **A different server loses the board** while a Sendspin row plays. For example, Music Assistant must connect to the board again later.
 
 ## A new board or profile
 
-**A new board of a chip that has a profile** is a row in the bench file: its name, chip,
-address, serial port, lock file and `mac_tail`. A bench file of your own needs nothing else. The
-repository's own `bench.json` is held by `tools/hearth/test_bench.py`: names, addresses, ports,
-locks and MAC tails are unique, every board a profile names (`boards` in `profiles.json`) is on
-the bench with the profile's chip, and the number of boards matches the file, so a board added there changes the test
-in the same pull request. Run the profile's existing baseline against the new board as a
-cross-check before recording anything from it.
+**A new board of a chip that has a profile** needs one row in the bench file. The row has the name, the chip, the address, the serial port, the lock file and the `mac_tail`. For your own bench file, that is all. For the `bench.json` of the repository, `tools/hearth/test_bench.py` checks these rules:
 
-**A new profile** needs a play list before it can have a baseline. `suite.json` must have an
-entry for every profile of `profiles.json`, and the list may be empty: `p4-rev3` has no rows
-until a board of that revision runs the image, and `c6-4mb` has one refusal row and no baseline.
+- Names, addresses, ports, locks and MAC values are unique.
+- Each board in `profiles.json` is in the bench file, with the correct chip.
+- The number of boards is the same as in the test. Change the test in the same pull request.
+
+Before you record anything from the new board, compare it with the existing baseline.
+
+**A new profile** needs a list of plays before it can have a baseline. `suite.json` must have an entry for each profile, but the list can be empty. `c6-4mb` has one row, which expects a refusal, and no baseline.
 
 To record a baseline:
 
-1. Add the rows to the profile's `plays` in `suite.json`. A new stream is a file in the
-   repository with its `units`; an AC-4 stream also needs a `pin` in
-   `testdata/ac4-probe-pcm-hashes.json`.
-2. Build the image from the tree under test: `bench_flash.py build <profile> --tag T --wifi`,
-   with `--overlay measure` if the list has an AC-4 row.
-3. Book the board, note the image it is running, and put the build on it (`ota` or `flash`),
-   then `verify`.
-4. Measure the spread before choosing a margin: run with `--restart --boots 8 --repeat 5` a few
-   times and read `decoder_permille_samples` and `boot_samples` in `board-run.json`. If a figure
-   spreads by more than the suite's margin allows, give the profile its own `tolerance` with a
-   `note` that states the measurements.
-5. Record: `board_suite.py run --profile <profile> --board <name> --session <id> --restart
-   --boots 8 --repeat 5 --record`. Nothing is written if the run has a finding or the log holds
-   no boot line.
-6. Run again with `--compare` on the new file. It must hold.
-7. Put the board back on the image it had, and release it.
-8. Open one pull request with the rows, the baseline and any tolerance, and say in it which
-   board, which image and how many plays and boots. The gate's `Static` job checks that the
-   baseline holds exactly the profile's rows, has no finding, and is under the profile's current
-   hash.
+1. Add the rows to the `plays` of the profile in `suite.json`. A new stream is a file in the repository with its `units`. An AC-4 stream also needs a `pin` in `testdata/ac4-probe-pcm-hashes.json`.
+2. Build the image from your checkout: `bench_flash.py build <profile> --tag T --wifi`. For an AC-4 row, add `--overlay measure`.
+3. Take the lock of the board, and write down which image it runs.
+4. Put the build on the board (`ota` or `flash`), and then use `verify`.
+5. Measure the variation. Run with `--restart --boots 8 --repeat 5` some times, and read `decoder_permille_samples` and `boot_samples` in `board-run.json`. If a figure varies by more than the margin, give the profile its own `tolerance`, with a `note`.
+6. Record: `board_suite.py run --profile <profile> --board <name> --session <id> --restart --boots 8 --repeat 5 --record`. If the run has an error or no boot line, the script writes nothing.
+7. Run again with `--compare` and the new file. There must be no error.
+8. Put the original image on the board again, and release the lock.
+9. Open one pull request with the rows, the baseline and any tolerance. Give the board, the image, and the number of plays and boots.
 
-A new row on an existing profile follows the same steps and records the whole baseline again,
-since a baseline must hold exactly its profile's rows.
+The `Static` job then checks that the baseline has the correct rows, no error, and the current hash of the profile.
+
+For a new row in an existing profile, do the same steps. Record the full baseline again.
 
 ## Where to go next
 
-- [ESP32-S3](esp32-s3.md), [ESP32-C6](esp32-c6.md) and [ESP32-P4](esp32-p4.md): what each part
-  was measured doing, beyond the suite's rows.
-- [Sink firmware](../../hearth/sink-firmware.md): the published images, and updating a board.
-- [CI lanes](../../ci-lanes.md): which change lights the `esp` lane.
-- [`firmware/hearth-sink/README.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/firmware/hearth-sink/README.md):
-  the firmware's control surface (`/hardware`, `/status`, `/log`, `/play`) and its build profiles.
+- [ESP32-S3](esp32-s3.md), [ESP32-C6](esp32-c6.md) and [ESP32-P4](esp32-p4.md) have more measurements of each part.
+- [Sink firmware](../../hearth/sink-firmware.md) has the published images, and shows how to update a board.
+- [CI lanes](../../ci-lanes.md) shows which change starts the `esp` lane.
+- [`firmware/hearth-sink/README.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/firmware/hearth-sink/README.md) has the control interface of the firmware (`/hardware`, `/status`, `/log`, `/play`) and its build profiles.

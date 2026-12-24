@@ -1,71 +1,42 @@
 # Bare metal
 
-Five targets, one profile: `iclforge::ac3_minimal`, the minimum-footprint build of the codec — one
-static library, no exceptions, no RTTI, decode-only or encode-only, and none of the direct-form
-transform tables. What differs between the targets is the part and, on parts with no
-floating-point unit, the arithmetic tier the decoder runs in.
+This section has five parts and one build profile, `iclforge::ac3_minimal`. The profile is the smallest build of the codec. It is one static library, for decode or for encode. It has no exceptions, no RTTI and no direct-form transform tables. A part with no floating-point unit uses the fixed-point tier of the decoder.
 
-AC-4 is built from its own libraries (`libs/ac4`), the decoder only:
-no bare-metal build has the AC-4 encoder. The [Cortex-M3](cortex-m3.md#status) leg probes it, and the
-[ESP32-P4](esp32-p4.md#ac-4) decodes it behind `CONFIG_ICLFORGE_AC4`, to 5.1 in real time. The
-[ESP32-S3](esp32-s3.md#ac-4) decodes it with its state in PSRAM, under QEMU in CI and on a board,
-where 2.0 keeps up (phase D14c). The [ESP32-C6](esp32-c6.md#ac-4) and the ESP32-C3 build it in the
-fixed-point tier;
-a decode does not fit a C6 beside WiFi, and on a board the play is refused.
-A Hearth sink built with the decoder takes AC-4 in a Sendspin group on the P4 and the S3
-([Hearth](../../hearth/index.md#esp32-sinks)); the published P4 and S3 sink images have the decoder, the C6's has it off.
+**AC-4** has its own library (`libs/ac4`). No bare-metal build has the AC-4 encoder. This is the status of the decoder:
 
-TrueHD (`libs/truehd`) is an option of the component, `CONFIG_ICLFORGE_TRUEHD`, and of the Hearth sink's `truehd`
-overlay; no published image has it. `firmware/truehd-probe` has measured its decoder on a board for the ESP32-C6, -S3
-and -P4, and on the [ESP32-S3](esp32-s3.md#truehd) 5.1 at 24 bit took 0.93 of real time with the sink's memory
-settings and 1.095 without them (one run each, no Wi-Fi, no I2S; a 5.1 play through the sink took 1.20 and does not keep up). The
-variant table has the row, and the
-[roadmap](https://github.com/iainchesworthlabs/iclforge/blob/main/ROADMAP.md#truehd-and-e-ac-3-as-equals-proposed) the work.
+| Part | AC-4 decode |
+|---|---|
+| [Cortex-M3](cortex-m3.md#status) | A probe runs under QEMU |
+| [ESP32-P4](esp32-p4.md#ac-4) | 2.0 and 5.1 in real time on a board |
+| [ESP32-S3](esp32-s3.md#ac-4) | On a board, with its state in PSRAM. 2.0 is in real time |
+| [ESP32-C6](esp32-c6.md#ac-4) | Builds, but does not fit in memory beside Wi-Fi. The player refuses it |
+| [ESP32-C3](esp32-c3.md) | Builds, but does not fit in memory |
 
-The variant table keeps codec support, Hearth support, distribution and evidence separate.
+On the P4 and the S3, a Hearth sink with the decoder also accepts AC-4 in a Sendspin group ([Hearth](../../hearth/index.md#esp32-sinks)). The published images for the P4 and the S3 have the decoder. The image for the C6 does not.
+
+**TrueHD** (`libs/truehd`) is an option of the component, `CONFIG_ICLFORGE_TRUEHD`, and of the `truehd` overlay of the Hearth sink. No published image has it. `firmware/truehd-probe` measured the decoder on the C6, the S3 and the P4. On the [ESP32-S3](esp32-s3.md#truehd), 5.1 at 24 bits took 0.93 of real time in the probe. Through the sink it took 1.20, which is too slow. See the [roadmap](https://github.com/iainchesworthlabs/iclforge/blob/main/ROADMAP.md#truehd-and-e-ac-3-as-equals-proposed).
+
+This table shows the codecs, Hearth, the packages and the evidence for each variant.
 
 --8<-- "docs-snippets/generated/platform-bare-metal.md"
 
-Whether a part is viable at all comes down to floating point, not RAM — the comparison across the
-wider ESP32 family, why the ESP32-P4 was declined as an S3 *replacement*, and the complementary
-C6 / S3 / P4 sink modules on one dual-ES9080 PCB, are on
-[ESP32-C3 → Why this part](esp32-c3.md#why-this-part-and-not-another-esp32-variant).
+Floating-point hardware, not RAM, decides if a part is suitable. [Why this part](esp32-c3.md#why-this-part-and-not-another-esp32-variant) compares the ESP32 parts.
 
 ## Which page
 
-- **Building the library itself for a part with no operating system?** Start at
-  [Cortex-M3](cortex-m3.md) — it's the reference leg CI measures the profile on, and the page
-  that explains what the profile gives up.
-- **Have an ESP32-S3 board?** [ESP32-S3](esp32-s3.md) is real time on real hardware, with two
-  example players (`i2s_player`, `hearth_sink`) that drive I2S, and the Sendspin sink. AC-3 and
-  E-AC-3 only.
-- **Have an ESP32-C3 (or another part with no FPU)?** [ESP32-C3](esp32-c3.md) covers the
-  fixed-point tier and what has and hasn't been measured on it. AC-3 and E-AC-3 only.
-- **Have an ESP32-C6?** [ESP32-C6](esp32-c6.md) has the fixed-point and float tiers timed on a
-  board, with and without WiFi and a stream arriving, and which streams fit. AC-3 and E-AC-3
-  only.
-- **Have an ESP32-P4?** [ESP32-P4](esp32-p4.md) is the "best" tier of the shared sink family. Its
-  probe is real time on every fixture with no network, and `hearth_sink` plays a paired Sendspin
-  stream over Wi-Fi through the board's onboard ESP32-C6. If the board is pre-production silicon
-  like the one this was measured on, the page also has a chip-revision trap worth reading before
-  flashing anything. It decodes AC-4 behind a switch, from an HTTP source or a Sendspin group:
-  2.0 and 5.1 in real time, 5.1.4 slower ([AC-4](esp32-p4.md#ac-4)).
-- **Porting, tuning or debugging memory on an ESP32 board?**
-  [ESP32 memory layout](memory-layout.md) has the flash map, the internal RAM split, what lives in
-  PSRAM, the heap floors and what each codec costs on the S3, the C6 and the P4, side by side.
-- **Building with ESPHome instead of raw ESP-IDF?** [ESPHome](esphome.md) is the external
-  component. It decodes AC-3 only, and it is not a `media_player` or `speaker` source.
-- **Building `hearth_sink` for a dev kit, adding a Kconfig key or changing a board's
-  configuration?** [ESP32 build profiles](build-profiles.md) has the locked configuration of each
-  board, the guard CI holds a build to, the commands to build a board from its profile, and what a
-  change to one has to carry.
-- **Changing the ESP32 firmware, or a decoder it links?**
-  [Testing and benchmarking the boards](board-bench.md) says what is tested on the host, under
-  QEMU and in CI, what needs a board, and how a board's plays are held to a recorded baseline.
+| You have, or you want | Read |
+|---|---|
+| A part with no operating system, and you build the library | [Cortex-M3](cortex-m3.md). CI measures the profile on this target. The page shows what the profile does not have |
+| An ESP32-S3 | [ESP32-S3](esp32-s3.md). Real time on a board, with two example players (`i2s_player`, `hearth_sink`) that use I2S, and the Sendspin sink |
+| An ESP32-C3, or another part with no FPU | [ESP32-C3](esp32-c3.md). The fixed-point tier |
+| An ESP32-C6 | [ESP32-C6](esp32-c6.md). The two tiers with times from a board, with and without Wi-Fi, and which streams fit |
+| An ESP32-P4 | [ESP32-P4](esp32-p4.md). The fastest part in this section. Read about the chip revisions before you flash a board |
+| To port, tune or debug memory on an ESP32 | [ESP32 memory layout](memory-layout.md). The flash map, the internal RAM, the PSRAM and the cost of each codec, for the S3, the C6 and the P4 |
+| ESPHome | [ESPHome](esphome.md). An external component that decodes AC-3 only. It is not a `media_player` or `speaker` source |
+| To build `hearth_sink` for a board, add a Kconfig key or change a board configuration | [ESP32 build profiles](build-profiles.md). The locked configuration of each board, and the check in CI |
+| To change the ESP32 firmware, or a decoder in it | [Testing and benchmarking the boards](board-bench.md). Which tests run on the host, under QEMU and in CI, and which need a board |
 
 ## Where to go next
 
-- [Platforms](../index.md) is one level up — the full routing table across every target, not only
-  the bare-metal ones.
-- [Capabilities](../../library/capabilities.md) — the complete codec surface; the table above
-  records where minimum-footprint targets narrow it.
+- [Platforms](../index.md) has the table of all targets.
+- [Capabilities](../../library/capabilities.md) has the full list of codec features.
