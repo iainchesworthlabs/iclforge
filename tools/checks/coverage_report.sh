@@ -62,7 +62,7 @@
 # place indefinitely - see ci.yml's coverage job comment for the calibration
 # history and why hosted-runner numbers are the calibration authority.
 #
-#   cmake --preset config-linux-gcc-coverage-qt     (a Qt kit found as cmake/FindQt6.cmake does)
+#   cmake --preset config-linux-gcc-coverage-qt     (a Qt kit found as cmake/icl/FindQt6.cmake does)
 #   cmake --build --preset build-linux-gcc-coverage-qt -- -k 0
 #   ctest --preset test-linux-gcc-coverage-qt
 #   ./tools/checks/coverage_report.sh -q -g gcov-16

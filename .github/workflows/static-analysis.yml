@@ -94,7 +94,7 @@ jobs:
         with:
           persist-credentials: false
       - id: decide
-        uses: ./.github/actions/decide-runner
+        uses: iainchesworthlabs/icl-common-infra/actions/decide-runner@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
         with:
           os-label: Linux
           hosted-json: '["ubuntu-latest"]'
@@ -135,7 +135,7 @@ jobs:
       - name: Install LLVM ${{ needs.toolchain-versions.outputs.llvm_version }}
         run: bash .github/toolchain/03-llvm-toolchain.sh
 
-      - uses: ./.github/actions/setup-vcpkg
+      - uses: iainchesworthlabs/icl-common-infra/actions/setup-vcpkg@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
         with:
           vcpkg-commit: ${{ needs.toolchain-versions.outputs.vcpkg_commit }}
 
@@ -187,11 +187,11 @@ jobs:
       # Saved even when a step above failed, so the packages vcpkg had already
       # built survive for the next attempt (actions/cache's own post-job save
       # runs only on success). continue-on-error: a cache that cannot be saved
-      # must never be what fails the job. See .github/actions/save-vcpkg-cache.
+      # must never be what fails the job. See icl-common-infra's save-vcpkg-cache.
       - name: Save vcpkg caches
         if: always()
         continue-on-error: true
-        uses: ./.github/actions/save-vcpkg-cache
+        uses: iainchesworthlabs/icl-common-infra/actions/save-vcpkg-cache@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
 
   # A finding (or a broken build) is handed to the shared
   # report-nightly-failure action, which opens - or comments on - the one
@@ -215,7 +215,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: ./.github/actions/report-nightly-failure
+      - uses: iainchesworthlabs/icl-common-infra/actions/report-nightly-failure@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
         with:
           engine: clang-tidy
           detail: "clang-tidy reported a finding in .clang-tidy's curated set (-warnings-as-errors='*' fails the job on any of them), or the debug build it analyses failed. The run log names the file and the check; `clang-tidy -fix` repairs most of this set mechanically."

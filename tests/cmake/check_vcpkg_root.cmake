@@ -1,5 +1,5 @@
 # Script-mode CTest case (cmake -P): cmake/VcpkgRoot.cmake picks the vcpkg root
-# the way its header says it does.
+# the way cmake/icl/IclVcpkgRoot.cmake says it does.
 #
 # Nothing here touches the network or a real vcpkg. A fake upstream repository
 # stands in for the vcpkg fork (one file, a toolchain that prints a line), a
@@ -8,6 +8,8 @@
 # configured against them in each of the situations that matter:
 #
 #   store          first use makes <store>/<baseline>, the second configure reuses it
+#   markers        a checkout marked ready by this repository's former module,
+#                  or by the shared one alone, is kept and gets both markers
 #   baseline moved an old build directory is told to configure --fresh (CMake
 #                  would otherwise keep the old toolchain), and does after it
 #   ICL store      ICL_VCPKG_STORE does the same; ICLFORGE_VCPKG_STORE wins
@@ -147,6 +149,25 @@ expect_in_log("store, first use" "root-dir=[${store}/${short1}]")
 if(NOT EXISTS "${store}/${short1}/.iclforge-ready")
     message(FATAL_ERROR "store: ${store}/${short1} was not marked ready.")
 endif()
+
+# --- both generations of the module share a store -------------------------
+# A checkout with only one of the two ready markers is a finished one: it is
+# kept (a file put in it survives) and is given the other marker.
+if(NOT EXISTS "${store}/${short1}/.icl-ready")
+    message(FATAL_ERROR "store: ${store}/${short1} has no .icl-ready, so another repository would remove it.")
+endif()
+foreach(missing .icl-ready .iclforge-ready)
+    file(REMOVE "${store}/${short1}/${missing}")
+    file(WRITE "${store}/${short1}/kept" "")
+    configure(b-marker${missing} "ICLFORGE_VCPKG_STORE=${store}")
+    expect_ok("a checkout without ${missing}")
+    if(NOT EXISTS "${store}/${short1}/kept")
+        message(FATAL_ERROR "a checkout without ${missing} was removed.")
+    endif()
+    if(NOT EXISTS "${store}/${short1}/${missing}")
+        message(FATAL_ERROR "a checkout without ${missing} was not given it.")
+    endif()
+endforeach()
 
 configure(b-store2 "ICLFORGE_VCPKG_STORE=${store}")
 expect_ok("store, second build directory")

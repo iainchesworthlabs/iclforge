@@ -31,6 +31,10 @@ updates:
       github-actions:
         patterns:
           - "*"
+    # The icl-common-infra pins and cmake/icl must name one commit, which a bump of the
+    # `uses:` lines alone breaks (_static.yml checks it). tools/ci/repin.py moves both.
+    ignore:
+      - dependency-name: "iainchesworthlabs/icl-common-infra*"
 
   # CI/docs/lint Python locks under requirements/ (pip-compile --generate-hashes).
   - package-ecosystem: "pip"

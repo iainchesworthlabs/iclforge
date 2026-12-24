@@ -135,7 +135,7 @@ jobs:
             sleep 30
           done
 
-      # Qt is a prebuilt dependency (cmake/FindQt6.cmake), never a vcpkg port -
+      # Qt is a prebuilt dependency (cmake/icl/FindQt6.cmake), never a vcpkg port -
       # see that file's own header. qt6-declarative-dev-tools/qt6-base-dev-tools
       # pull in qmlcachegen and the other build-time QML tooling
       # qt_add_qml_module needs; without them the GUI configure step fails
@@ -811,7 +811,7 @@ jobs:
           # below, since AUTO would quietly leave it out), dpkg-dev for the
           # .deb's shlibdeps,
           # and distro Qt for the window and its Qt Quick tests - the same
-          # apt Qt the GUI leg above uses (cmake/FindQt6.cmake, never vcpkg).
+          # apt Qt the GUI leg above uses (cmake/icl/FindQt6.cmake, never vcpkg).
           # apps/crucible/CMakeLists.txt asks for Qt 6.8; the fleet's
           # Ubuntu 26.04 image carries 6.10, and the check below says what
           # happens on a runner that carries less. The qml6-module-* lines

@@ -336,7 +336,7 @@
       //
       // msvc_arch: arm64 threads through to the "Setup MSVC environment"
       // step, which otherwise always loads the x64 developer environment
-      // (see .github/actions/setup-msvc-env/action.yml) - every other
+      // (see icl-common-infra's actions/setup-msvc-env) - every other
       // matrix.msvc leg omits it and gets the action's own x64 default.
       //
       // No gui: true, unlike every other packageable leg. At authoring
