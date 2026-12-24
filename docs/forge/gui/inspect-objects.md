@@ -19,8 +19,10 @@ regardless of what (if anything) is loaded in the main workbench.
 convenience for the picker only: `ObjectDecodeController` sniffs the actual bytes rather than
 trusting the extension, so a container works whatever the name says.
 Picking one starts the decode immediately, off the window's own event loop so the dialog stays
-responsive while a long file decodes. An AC-3 file (`bsid` ≤ 8) is refused with a plain explanation
+responsive while a long file decodes. A plain AC-3 file is refused with an explanation
 — object audio is an E-AC-3/Annex E tool only, so a plain AC-3 stream has nothing here to show. An
+AC-3 core with E-AC-3 dependents (A/52 §E2.3.1.2, the 7.1 form Blu-ray uses) is read: its objects
+are in the dependent. A stream with several programmes shows the first one's objects. An
 E-AC-3 file that decodes fine but carries no OAMD at all (an ordinary bed, no Atmos) is refused the
 same way rather than shown as an empty report.
 

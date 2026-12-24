@@ -25,6 +25,7 @@
 #include "iclforge/ac4/decoder/decoder.hpp"
 #include "container_input.hpp"
 #include "sink_wait.hpp"
+#include "stream_playback.hpp"
 
 using objdec_detail::RawFrame;
 using objdec_detail::RawResult;
@@ -43,45 +44,47 @@ struct InspectOutcome {
     RawResult result = RawResult();
 };
 
-// Every access unit's own independent substream, whether or not it carried
-// OAMD - object_metadata is std::nullopt for any frame arriving before the
-// EMDF container is fully assembled or for a plain (non-Atmos) stream, and
-// `ingest` simply contributes no RawFrame for those, exactly the way
-// qc_controller.cpp's own dual-mono split contributes to only the
-// programme(s) actually present.
+// Every access unit of the first programme the stream carries, whether or not
+// it carried OAMD - object_metadata is std::nullopt for any unit arriving
+// before the EMDF container is fully assembled or for a plain (non-Atmos)
+// stream, and `ingest` simply contributes no RawFrame for those, exactly the
+// way qc_controller.cpp's own dual-mono split contributes to only the
+// programme(s) actually present. Whole units rather than substreams, because
+// the object layer does not always ride in the independent one: over an AC-3
+// core (§E2.3.1.2), which has nowhere to put it, it is in the dependent's.
 std::optional<RawResult> measure_eac3_objects(std::span<const std::byte> stream, QString& error) {
-    const auto frames = iclforge::ac3::split_frames(stream);
-    if (!frames || frames->empty()) {
+    const auto selected = iclforge::apps::select_programme(stream, std::nullopt);
+    if (!selected) {
         error = QStringLiteral("Not a valid E-AC-3 stream.");
         return std::nullopt;
     }
     iclforge::ac3::Eac3Decoder decoder;
+    std::optional<iclforge::ac3::eac3::chanmap::Layout> layout;
     RawResult result;
     result.codec_label = QStringLiteral("E-AC-3");
 
     bool have_first = false;
     double time_s = 0.0;
 
-    const auto ingest = [&](const iclforge::ac3::DecodedSubstream& sub) {
-        if (sub.strmtyp == iclforge::ac3::eac3::StreamType::kDependent) {
-            return;  // object audio only ever rides in the independent bed
-        }
+    const auto ingest = [&](const iclforge::ac3::DecodedAccessUnit& unit) {
         if (!have_first) {
             have_first = true;
-            result.sample_rate_hz = sample_rate_hz(sub.sample_rate);
+            result.sample_rate_hz = sample_rate_hz(unit.sample_rate);
+            layout = unit.layout;
         }
-        if (result.sample_rate_hz > 0) {
-            time_s += static_cast<double>(iclforge::ac3::kSamplesPerFrame) /
+        // §E2.3.1.4: a unit codes 1, 2, 3 or 6 blocks, so its length is its own.
+        if (result.sample_rate_hz > 0 && !unit.channels.empty()) {
+            time_s += static_cast<double>(unit.channels.front().size()) /
                       static_cast<double>(result.sample_rate_hz);
         }
-        if (!sub.object_metadata) {
+        if (!unit.object_metadata) {
             return;
         }
-        const auto& program = sub.object_metadata->program;
+        const auto& program = unit.object_metadata->program;
         // Every JOC output, not just the dynamic objects: a bed programme has
         // none of the latter and eleven of the former, and used to show as an
         // empty dialog.
-        const auto described = iclforge::objects::oba::describe_objects(*sub.object_metadata);
+        const auto described = iclforge::objects::oba::describe_objects(*unit.object_metadata);
 
         RawFrame f;
         f.time_s = time_s;
@@ -115,16 +118,16 @@ std::optional<RawResult> measure_eac3_objects(std::span<const std::byte> stream,
         if (result.object_audio.size() != described.size()) {
             result.object_audio.assign(described.size(), {});
         }
-        if (sub.object_audio.size() == described.size()) {
+        if (unit.object_audio.size() == described.size()) {
             for (std::size_t i = 0; i < described.size(); ++i) {
                 auto& dst = result.object_audio[i];
-                dst.insert(dst.end(), sub.object_audio[i].begin(), sub.object_audio[i].end());
+                dst.insert(dst.end(), unit.object_audio[i].begin(), unit.object_audio[i].end());
             }
         }
     };
 
-    for (const auto& frame : *frames) {
-        const auto decoded = decoder.decode_substream(frame);
+    for (const auto& unit : selected->units) {
+        const auto decoded = decoder.decode_access_unit(unit);
         if (!decoded) {
             error = QStringLiteral("Decode failed (code %1).")
                         .arg(static_cast<int>(decoded.error()));
@@ -134,8 +137,9 @@ std::optional<RawResult> measure_eac3_objects(std::span<const std::byte> stream,
             ingest(**decoded);
         }
     }
-    for (const auto& sub : decoder.flush()) {
-        ingest(sub);
+    if (const auto held =
+            iclforge::apps::held_back_unit(decoder.flush(), layout, /*folded=*/false)) {
+        ingest(*held);
     }
 
     if (!have_first) {
@@ -258,9 +262,9 @@ std::optional<RawResult> measure_ac4_objects(std::span<const std::byte> stream, 
     return result;
 }
 
-// Reads the whole file, dispatches on the AC-4 sync word and then on bsid
-// (AC-3's bsid <= 8 never carries OAMD - it is an Annex E / E-AC-3-only tool)
-// and decodes it. Runs entirely
+// Reads the whole file, dispatches on the AC-4 sync word and then on whether
+// the syncframes hold any Annex E syntax (plain AC-3 never carries OAMD) and
+// decodes it. Runs entirely
 // on the calling thread - inspectFile() below is what moves this off the GUI
 // thread, mirroring qc_controller.cpp's own measure_file().
 InspectOutcome inspect_file(const QString& path) {
@@ -306,7 +310,7 @@ InspectOutcome inspect_file(const QString& path) {
         outcome.error = QStringLiteral("%1 is too short to hold a syncframe.").arg(path);
         return outcome;
     }
-    if (*bsid <= 8) {
+    if (!iclforge::apps::reads_as_access_units(stream)) {
         outcome.error = QStringLiteral(
             "AC-3 (bsid %1) carries no object metadata — Dolby Atmos rides only in E-AC-3.")
                              .arg(*bsid);

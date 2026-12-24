@@ -135,6 +135,28 @@ TestCase {
         verify(StreamPlayerController.summaryLine.indexOf("programme 0 of 2 (0, 1)") > 0);
     }
 
+    // An AC-3 core with E-AC-3 dependents (§E2.3.1.2, Blu-ray's 7.1) opens like
+    // plain AC-3; the AC-3 decoder the player chose for it stopped at the first
+    // dependent. All eight channels play, core and dependent together.
+    function test_anAc3CoreWithDependentsPlaysAtItsFullWidth() {
+        StreamPlayerController.openFile(Qt.resolvedUrl("../fixtures/ac3-core-71.ec3"));
+        tryCompare(StreamPlayerController, "busy", false, 15000);
+        compare(StreamPlayerController.error, "");
+        compare(StreamPlayerController.channelMeta.length, 8);
+        fuzzyCompare(StreamPlayerController.durationSeconds, 0.256, 0.001);
+        verify(StreamPlayerController.summaryLine.indexOf("E-AC-3") === 0);
+    }
+
+    // §E2.3.1.4's one-block frames: 48 of 256 samples, which the player counted
+    // as 1536 each, six times the audio it holds.
+    function test_oneBlockFramesPlayForAsLongAsTheyAre() {
+        StreamPlayerController.openFile(Qt.resolvedUrl("../fixtures/one-block-frames.ec3"));
+        tryCompare(StreamPlayerController, "busy", false, 15000);
+        compare(StreamPlayerController.error, "");
+        fuzzyCompare(StreamPlayerController.durationSeconds, 0.256, 0.001);
+        verify(StreamPlayerController.summaryLine.indexOf("48 frame(s)") > 0);
+    }
+
     // ---- the picture of a CD+G disc beside the stream ------------------------------
     // A packet as its 24 bytes: command 9, the instruction, two parity bytes, sixteen data
     // bytes, four parity bytes. libs/lyrics/tests/test_cdg.cpp holds the format to its
