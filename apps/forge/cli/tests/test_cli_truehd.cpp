@@ -27,6 +27,7 @@
 #include "iclforge/base/crypto/thrift_binary.hpp"
 #include "iclforge/base/loudness.hpp"
 #include "iclforge/base/speaker.hpp"
+#include "iclforge/containers/mpegts/reader.hpp"
 #include "iclforge/objects/emdf.hpp"
 #include "iclforge/objects/oamd.hpp"
 #include "iclforge/truehd/core/crc.hpp"
@@ -1569,6 +1570,134 @@ TEST_CASE("a TrueHD transport stream is Blu-ray's, and remux defaults to it",
                 CHECK_FALSE(fs::exists(out));
             }
         }
+    }
+}
+
+TEST_CASE("an .m2ts output is Blu-ray's source packets, with the AC-3 core truehd-core= names",
+          "[forge-cli][truehd][containers][m2ts]") {
+    const ToneFiles& tone = tone_files();
+    const fs::path log = tone.dir / "m2ts.log";
+    const std::vector<std::byte> stream = read_bytes(tone.thd);
+    const auto demuxed = [&](const fs::path& file) {
+        const auto bytes = read_bytes(file);
+        CHECK(bytes.size() % 6144 == 0);
+        auto out = iclforge::containers::mpegts::demux(bytes);
+        REQUIRE(out.has_value());
+        CHECK(out->stream.packet_size == 192);
+        CHECK(out->stream.truehd);
+        return std::move(*out);  // its payloads are views into its storage
+    };
+    const auto core_frames = [](const iclforge::containers::mpegts::Demuxed& file) {
+        std::vector<std::byte> core;
+        std::vector<std::byte> units;
+        for (const auto& payload : file.payloads) {
+            const bool ac3 = payload[0] == std::byte{0x0B} && payload[1] == std::byte{0x77};
+            auto& part = ac3 ? core : units;
+            part.insert(part.end(), payload.begin(), payload.end());
+        }
+        return std::pair{core, units};
+    };
+
+    SECTION("without one") {
+        const fs::path out = tone.dir / "plain.m2ts";
+        REQUIRE(run_cli("ts " + cli_arg(tone.thd) + cli_arg(out), log) == 0);
+        const auto [core, units] = core_frames(demuxed(out));
+        CHECK(core.empty());
+        CHECK(units == stream);
+        // truehd-encode writes the same file from the WAV.
+        const fs::path direct = tone.dir / "direct.m2ts";
+        REQUIRE(run_cli("truehd-encode " + cli_arg(tone.wav) + cli_arg(direct), log) == 0);
+        CHECK(read_bytes(direct) == read_bytes(out));
+    }
+
+    SECTION("a file's frames and an encoded core") {
+        const fs::path ac3 = tone.dir / "core.ac3";
+        REQUIRE(run_cli("transcode " + cli_arg(tone.thd) + cli_arg(ac3) + "448", log) == 0);
+        const std::vector<std::byte> source = read_bytes(ac3);
+        const fs::path from_file = tone.dir / "from_file.m2ts";
+        REQUIRE(
+            run_cli("ts " + cli_arg(tone.thd) + cli_arg(from_file) + "truehd-core=" + cli_arg(ac3),
+                    log) == 0);
+        CHECK(read_text(log).find("AC-3 core: ") != std::string::npos);
+        const auto [core, units] = core_frames(demuxed(from_file));
+        CHECK(units == stream);
+        // As many frames as start while the TrueHD plays, from the first.
+        REQUIRE_FALSE(core.empty());
+        REQUIRE(core.size() <= source.size());
+        CHECK(std::equal(core.begin(), core.end(), source.begin()));
+        CHECK(source.size() - core.size() <= 2 * 1792);
+
+        const fs::path encoded = tone.dir / "encoded.m2ts";
+        REQUIRE(run_cli("ts " + cli_arg(tone.thd) + cli_arg(encoded) + "truehd-core=448", log) ==
+                0);
+        CHECK(read_bytes(encoded) == read_bytes(from_file));
+
+        // decode and demux see the TrueHD alone.
+        const fs::path wav = tone.dir / "from_core.wav";
+        REQUIRE(run_cli("decode " + cli_arg(from_file) + cli_arg(wav), log) == 0);
+        const fs::path reference = tone.dir / "from_thd.wav";
+        REQUIRE(run_cli("decode " + cli_arg(tone.thd) + cli_arg(reference), log) == 0);
+        CHECK(read_bytes(wav) == read_bytes(reference));
+    }
+
+    SECTION("what is refused writes nothing") {
+        const fs::path eac3 = tone.dir / "core.ec3";
+        REQUIRE(run_cli("eac3-sine " + cli_arg(eac3) + "1", log) == 0);
+        const fs::path refused = tone.dir / "refused.m2ts";
+        struct Case {
+            std::string args;
+            std::string message;
+        };
+        const fs::path ts = tone.dir / "refused.ts";
+        for (const Case& c :
+             {Case{"ts " + cli_arg(tone.thd) + cli_arg(ts) + "truehd-core=448", "an .m2ts file"},
+              Case{"truehd-encode " + cli_arg(tone.wav) + cli_arg(ts) + "truehd-core=448",
+                   "an .m2ts file"},
+              Case{"ts " + cli_arg(tone.thd) + cli_arg(refused) + "truehd-core=" + cli_arg(eac3),
+                   "AC-3 at 48 kHz"},
+              Case{"ts " + cli_arg(eac3) + cli_arg(refused) + "truehd-core=448", "is not TrueHD"},
+              Case{"ts " + cli_arg(tone.thd) + cli_arg(refused) + "truehd-core=none.ac3",
+                   "cannot read"}}) {
+            CAPTURE(c.args);
+            CHECK(run_cli(c.args, log) != 0);
+            CHECK(read_text(log).find(c.message) != std::string::npos);
+            CHECK_FALSE(fs::exists(refused));
+            CHECK_FALSE(fs::exists(ts));
+        }
+    }
+}
+
+TEST_CASE("transcode of TrueHD at 96 and 192 kHz gives AC-3 at 48 kHz",
+          "[forge-cli][truehd][transcode]") {
+    const fs::path dir = scratch_dir();
+    const fs::path log = dir / "resampled.log";
+    for (const std::string rate : {"96", "192", "88", "176"}) {
+        CAPTURE(rate);
+        const fs::path source =
+            fs::path{ICLFORGE_TRUEHD_FIXTURE_DIR} / ("truehd_st" + rate + "_s24.thd");
+        const fs::path out = dir / ("resampled_" + rate + ".ac3");
+        REQUIRE(run_cli("transcode " + cli_arg(source) + cli_arg(out) + "192", log) == 0);
+        const auto bytes = read_bytes(out);
+        const auto scanned = iclforge::ac3::io::scan(bytes);
+        REQUIRE(scanned.has_value());
+        const bool family_44 = rate == "88" || rate == "176";
+        CHECK(iclforge::ac3::sample_rate_hz(scanned->sample_rate) == (family_44 ? 44100U : 48000U));
+        CHECK(read_text(log).find("resampled to") != std::string::npos);
+        // As long as the source, to a frame at each end.
+        const auto info = iclforge::truehd::probe_stream(read_bytes(source));
+        REQUIRE(info.has_value());
+        std::size_t units = 0;
+        const auto thd = read_bytes(source);
+        iclforge::truehd::ElementaryReader reader(thd);
+        while (reader.next()) {
+            ++units;
+        }
+        const double seconds = static_cast<double>(units) * info->samples_per_access_unit /
+                               static_cast<double>(info->sample_rate);
+        const double coded = static_cast<double>(scanned->access_units.size()) * 1536.0 /
+                             (family_44 ? 44100.0 : 48000.0);
+        CHECK(coded >= seconds - 0.001);
+        CHECK(coded <= seconds + 0.07);
     }
 }
 

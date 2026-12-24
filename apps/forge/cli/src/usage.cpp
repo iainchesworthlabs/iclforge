@@ -41,7 +41,7 @@ struct OptionToken {
     std::string_view summary;
 };
 
-constexpr std::array<OptionToken, 167> kOptionTokens{{
+constexpr std::array<OptionToken, 168> kOptionTokens{{
     {"couple", "enable channel coupling wherever this command encodes"},
     {"heavy", "§7.7.2 heavy compression"},
     {"heavy2", "Ch2's own heavy compression (layout 1+1)"},
@@ -115,6 +115,7 @@ constexpr std::array<OptionToken, 167> kOptionTokens{{
     {"truehd-render=", "decode of a TrueHD Atmos stream with truehd-presentation=all: place the objects on this speaker layout (a name such as 7.1 or 7.1.4, or a list such as L,R,C,LFE,Ls,Rs,Lrs,Rrs) and write the speaker feeds as the output WAV instead of the channels of substream 3 (provisional)"},
     {"truehd-bed=", "truehd-atmos: the 7.1 bed as a WAV (L R C LFE Ls Rs Lrs Rrs, the objects' length and rate); without it the bed is the objects placed on 7.1 by the renderer"},
     {"truehd-objects-lfe=", "truehd-atmos: on (the default) takes the first channel of the objects WAV as the LFE, off makes every channel an object"},
+    {"truehd-core=", "ts, remux, truehd-encode and truehd-atmos with an .m2ts output of TrueHD: the AC-3 core that a Blu-ray track carries for players with no TrueHD, an AC-3 file at 48 kHz or a bitrate in kbit/s (448, 640) to encode one at from the stream"},
     {"truehd-check=", "decode, levels and loudness of TrueHD or MLP: strict (the default) stops at the first failed check; lenient counts them"},
     {"truehd-reading=", "decode of TrueHD or MLP, for scoring a provisional reading: the other reading of a point the specification leaves open, seed-shr7-32, zero-histories, shift-by-position or fold-by-position (ERRATA.md question 101); not given, the library's reading"},
     {"truehd-downmix=", "truehd-encode: none (the default; the first two channels are substream 0 as they are) or standard (a stereo and 5.1 downmix, undone exactly by the later substreams)"},
@@ -570,6 +571,7 @@ void print_truehd_topic() {
     fmt::println("       truehd-rate-check=strict|lenient, truehd-bitrate=<kbit/s>,");
     fmt::println("       truehd-major-sync=<access units>, truehd-fir-order=0..8,");
     fmt::println("       truehd-evo-frames=all|every:N|first|none (truehd-atmos),");
+    fmt::println("       truehd-core=<in.ac3>|<kbit/s> (an .m2ts output),");
     fmt::println("       truehd-matrix=on|off and truehd-stereo-mode=stereo|ltrt|headphone;");
     fmt::println("       'verify' decodes every access unit as it is coded and compares it with");
     fmt::println("       the input. src=, map= and offset= place the channels of several WAVs by");
@@ -836,12 +838,17 @@ void print_ts_topic() {
     fmt::println("");
     fmt::println("ts wraps the same elementary stream as an MPEG-2 Transport Stream (PAT + PMT");
     fmt::println("+ one PES-wrapped audio PID), with PCR stamped on the audio PID every access");
-    fmt::println("unit. [dvb|atsc] picks the broadcast profile: dvb (the default) writes");
+    fmt::println("unit. [dvb|atsc|bluray] picks the profile: dvb (the default) writes");
     fmt::println("stream_type 0x06 plus the AC3_descriptor/Enhanced_AC3_descriptor ETSI EN 300");
     fmt::println("468 Annex D defines; atsc writes stream_type 0x81/0x87 plus A/52 Annex A's");
     fmt::println("AC-3_audio_stream_descriptor or Annex G's E-AC-3_audio_descriptor. Either");
     fmt::println("way the descriptor's fields come off the bitstream itself, except mainid=/");
     fmt::println("asvc= for the service associations no single elementary stream can know.");
+    fmt::println("bluray writes stream_type 0x81 for AC-3, 0x84 for E-AC-3 and 0x83 for TrueHD");
+    fmt::println("under an HDMV registration. An output named .m2ts is Blu-ray's own file form:");
+    fmt::println("192-byte packets with arrival times. truehd-core=<in.ac3>|<kbit/s> puts the");
+    fmt::println("AC-3 core of a disc's TrueHD track in it. No playlist or clip information is");
+    fmt::println("written, so the file plays by itself and is not a disc.");
 }
 
 void print_stream_tools_topic() {

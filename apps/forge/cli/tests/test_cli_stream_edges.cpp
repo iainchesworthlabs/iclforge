@@ -192,13 +192,14 @@ TEST_CASE("ts refuses an unknown broadcast profile and a service association the
     // bsmod 2 (visually impaired) makes this an associated service.
     REQUIRE(run_cli("metadata " + quoted(in.stereo) + " " + quoted(vi) + " bsmod=vi", log) == 0);
     const std::string head = "ts " + quoted(in.stereo) + " " + quoted(out_path);
-    check_rows({{head + " isdb", 1, "error: unknown TS profile 'isdb' (expected dvb or atsc)"},
-                {head + " dvb asvc=1", 1,
-                 "error: asvc= given but this stream's bsmod (main audio service: complete main "
-                 "(CM)) is a main service - did you mean mainid=?"},
-                {"ts " + quoted(vi) + " " + quoted(out_path) + " dvb mainid=1", 1,
-                 "error: mainid= given but this stream's bsmod"}},
-               log);
+    check_rows(
+        {{head + " isdb", 1, "error: unknown TS profile 'isdb' (expected dvb, atsc or bluray)"},
+         {head + " dvb asvc=1", 1,
+          "error: asvc= given but this stream's bsmod (main audio service: complete main "
+          "(CM)) is a main service - did you mean mainid=?"},
+         {"ts " + quoted(vi) + " " + quoted(out_path) + " dvb mainid=1", 1,
+          "error: mainid= given but this stream's bsmod"}},
+        log);
 }
 
 TEST_CASE("AC-4 input is refused where its signalling does not exist and when it stops parsing",

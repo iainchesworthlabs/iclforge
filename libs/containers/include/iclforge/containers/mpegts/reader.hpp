@@ -38,7 +38,12 @@
 // such luxury: an ATSC broadcast capture or a North American disc rip uses
 // stream_type 0x81/0x87 instead, and a third family of streams names the
 // codec through a registration_descriptor's 'AC-3'/'EAC3' format_identifier.
-// All three are recognised, because all three are what arrives.
+// All three are recognised, because all three are what arrives. Blu-ray's own
+// stream_types for E-AC-3 are read too, under its 'HDMV' registration.
+//
+// A PROGRAMME MAP THAT CHANGES. A broadcast may send a new PMT that moves the
+// audio to another PID. The reader goes on there when its first PES packet
+// starts, as long as the codec is the same; see ReadStream::codec_changed.
 //
 // PACKET SIZES. 188 bytes is the ISO/IEC 13818-1 packet. A Blu-ray or AVCHD
 // rip is M2TS: the same packets with a 4-byte arrival timestamp in front of
@@ -89,10 +94,12 @@ enum class DemuxError : std::uint8_t {
 enum class CodecSignalling : std::uint8_t {
     kAtscStreamType,          // stream_type 0x81 / 0x87
     kDvbDescriptor,           // stream_type 0x06 + AC3_descriptor / Enhanced_AC3_descriptor
-    kRegistrationDescriptor,  // format_identifier 'AC-3' / 'EAC3'
+    kRegistrationDescriptor,  // format_identifier 'AC-3' / 'EAC3' / 'AC-4'
     kDvbExtensionDescriptor,  // stream_type 0x06 + extension descriptor 0x7F/0x15 (AC-4)
-    kHdmvStreamType,          // stream_type 0x83 under a program-level 'HDMV' registration (TrueHD)
-    kBareTruehdStreamType,    // stream_type 0x83 alone, as FFmpeg's muxer writes it (TrueHD)
+    // Under a program-level 'HDMV' registration: stream_type 0x83 (TrueHD), 0x84 or 0xA1 (E-AC-3).
+    // Its 0x81 for AC-3 is ATSC's own value and is reported as that.
+    kHdmvStreamType,
+    kBareTruehdStreamType,  // stream_type 0x83 alone, as FFmpeg's muxer writes it (TrueHD)
 };
 
 struct ReadStream {
@@ -110,6 +117,11 @@ struct ReadStream {
     // was found (ERRATA C8). The PES payloads, concatenated, are the elementary stream; a PES holds
     // one or several whole access units.
     bool truehd = false;
+    // A later programme map gives the programme no stream of this codec, and one of another that
+    // the reader could read. The payloads end where this codec's stream does; another codec is
+    // another elementary stream, so read the rest by itself. A programme map that only moves the
+    // stream to another PID is followed, and `elementary_pid` is then the PID it went to.
+    bool codec_changed = false;
     CodecSignalling signalling = CodecSignalling::kAtscStreamType;
     // The detected grid: 188 (TS), 192 (M2TS) or 204 (TS with RS parity).
     std::size_t packet_size = 188;

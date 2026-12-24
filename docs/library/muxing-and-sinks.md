@@ -256,8 +256,11 @@ const auto scanned = iclforge::ac3::io::scan(elementary_stream);
 
 - `kAtscStreamType`
 - `kDvbDescriptor`
-- `kRegistrationDescriptor`, with `'AC-3'` or `'EAC3'`
+- `kRegistrationDescriptor`, with `'AC-3'`, `'EAC3'` or `'AC-4'`
+- `kHdmvStreamType`, the Blu-ray `stream_type` for TrueHD (0x83) or E-AC-3 (0x84, or 0xA1 for secondary audio)
 - `kDvbExtensionDescriptor`, for AC-4. `ReadStream::ac4` is then true. Use `iclforge::ac4::scan` or `iclforge::ac4::SyncFrameSplitter` for the bytes.
+
+**A programme that changes.** A broadcast can send a new PMT that moves the audio to a different PID. The reader continues with the new PID if the codec is the same. If the codec is different, the payloads stop there and `ReadStream::codec_changed` is true.
 
 **The packets** can have 188 bytes, 192 (M2TS, with a time in the first 4 bytes) or 204 (with Reed-Solomon parity). The reader looks for the sync byte `0x47` at a constant interval in some packets in sequence. Thus it can start in the middle of a packet.
 
@@ -418,8 +421,34 @@ The TrueHD specification gives no layout for these containers (§21). Thus each 
 |---|---|---|
 | MP4 | `mp4::mux` and `mp4::fragment` with `kCodecTruehd` (`mlpa`). `mp4::build_dmlp_payload` makes the `dmlp` box. Set `sync_samples` for the units with a major sync. | One access unit in each sample. The rate can be 96 or 192 kHz. An `Edit` removes the padding samples at the end. The reader gives the `dmlp` fields in `ReadTrack::codec_config`. |
 | Matroska | `matroska::mux` and `matroska::Writer` with `kCodecTruehd` (`A_TRUEHD`). Set `MuxOptions::key_frames` (or `Writer::push(frame, keyframe)`) for the units with a major sync. | There is no CodecPrivate. `AudioTrack::bit_depth` is optional. |
-| MPEG-TS | `mpegts::mux` and `mpegts::Writer` with `AudioCodec::kTruehd` and `BroadcastProfile::kBluray` | `stream_type` 0x83 with an `HDMV` registration descriptor. The reader accepts 0x83 without it, and packets of 188 and 192 bytes. There is no writer for M2TS. |
+| MPEG-TS | `mpegts::mux` and `mpegts::Writer` with `AudioCodec::kTruehd` and `BroadcastProfile::kBluray` | `stream_type` 0x83 with an `HDMV` registration descriptor. The reader accepts 0x83 without it, and packets of 188 and 192 bytes. For an `.m2ts` file, see [Blu-ray files](#blu-ray-files). |
 | MAT | `iec61937::MatPacker`, `wrap_mat_stream` and `unwrap_mat_stream` (`iclforge/containers/iec61937/mat.hpp`) | A burst of 61,440 bytes (IEC 61937 data type 22) lasts 24 access units. The `input_timing` of each unit sets its position, so a unit can start in one burst and end in the next. `push` returns a burst when a later unit gets to its end. `flush` returns the last one with padding, and FFmpeg removes it. `unwrap_mat_stream` starts at the first major sync. |
+
+### Blu-ray files
+
+`mpegts::m2ts_options()` gives the options for an `.m2ts` file. Use them with `mpegts::mux` or `mpegts::Writer` for AC-3, E-AC-3 or TrueHD:
+
+- Each packet has 192 bytes. The first 4 bytes contain the time when the packet arrives.
+- `Writer::finalize` adds empty packets, because the length of the file must be a multiple of 6,144 bytes. Write these bytes to the file.
+
+On a disc, a TrueHD track also has AC-3 frames (a "core") between its access units. A player without a TrueHD decoder plays these. `mpegts::mux_with_core` or `Writer::push_core` adds them:
+
+```cpp
+auto writer = iclforge::containers::mpegts::Writer::create(
+    track, iclforge::containers::mpegts::m2ts_options());
+for (const auto& frame : ac3_frames) {
+    if (!writer->push_core(frame)) { /* ... */ }
+}
+for (const auto& unit : access_units) {
+    const auto packets = writer->push(unit);  // writes each core frame at its time
+    /* ... */
+}
+const auto tail = writer->finalize();
+```
+
+The core is AC-3 at 48 kHz, and the TrueHD is at 48, 96 or 192 kHz. The writer does not look into the frames.
+
+FFmpeg reads these files and gives back the TrueHD and the core, bit for bit. No disc player read them. The library does not write the playlist and clip information files of a disc.
 
 **Tests.** `tools/checks/verify_truehd_containers.py` uses FFmpeg on the streams of the repository. It omits the tests in which FFmpeg reads our MAT, because the `spdif` demuxer of FFmpeg cannot read its own MAT. The `[truehd]` tests in `iclforge-containers-tests` compare the MAT bytes with those of FFmpeg by SHA-256.
 

@@ -10,6 +10,8 @@ the oracle, in both directions and bit-exactly, over the committed fixtures
   FFmpeg -> ours  the container FFmpeg writes is read by the tool, and the elementary stream it
                   gives back is the raw stream, byte for byte
   round trip      mux then demux with the tool alone gives the raw stream back
+  AC-3 core       FFmpeg separates the .m2ts the tool writes with a core into the TrueHD stream
+                  and the core, each byte for byte what went in
   MAT             the tool's MAT bursts equal the bursts of FFmpeg's `spdif` muxer for every
                   whole frame; also over the streams in testdata/truehd/uneven/, whose access
                   units are not evenly spaced in time
@@ -18,7 +20,7 @@ A leg whose container FFmpeg cannot write or read is reported as SKIP with the r
 pass. The MLP fixtures are not carried (FFmpeg's muxers take TrueHD only for these containers).
 
 Usage: verify_truehd_containers.py --tool <iclforge-truehd-container-tool> [--ffmpeg ffmpeg]
-           [--only mp4,mp4frag,mkv,ts,mat] [--fixtures testdata/truehd] [--keep DIR]
+           [--only mp4,mp4frag,mkv,ts,m2ts,core,mat] [--fixtures testdata/truehd] [--keep DIR]
 Exit status 1 when any leg fails.
 """
 
@@ -45,6 +47,7 @@ FORMATS = {
     "mp4frag": ("mp4frag", "mp4", "frag.mp4", []),
     "mkv": ("mkv", "matroska", "mkv", []),
     "ts": ("ts", "mpegts", "ts", []),
+    "m2ts": ("m2ts", "mpegts", "m2ts", ["-mpegts_m2ts_mode", "1"]),
 }
 
 
@@ -102,6 +105,10 @@ def raw_format(raw: Path) -> list[str]:
     return ["-f", "mlp" if raw.suffix == ".mlp" else "truehd"]
 
 
+# The tool's reader takes the packet size from the file, and MP4's fragments are MP4.
+DEMUX_NAME = {"mp4frag": "mp4", "m2ts": "ts"}
+
+
 def check_format(report: Report, tool: str, ffmpeg: str, name: str, raw: Path, work: Path) -> None:
     tool_name, muxer, ext, out_opts = FORMATS[name]
     leg = f"{raw.name} {name}"
@@ -119,7 +126,7 @@ def check_format(report: Report, tool: str, ffmpeg: str, name: str, raw: Path, w
 
     # round trip through the tool alone
     back = work / f"{raw.stem}.ours.{ext}.thd"
-    done = run([tool, "demux", "mp4" if name == "mp4frag" else tool_name, str(ours), str(back)])
+    done = run([tool, "demux", DEMUX_NAME.get(name, tool_name), str(ours), str(back)])
     if done.returncode != 0:
         report.fail(f"{leg} round trip", done.stderr.decode(errors="replace").strip())
     elif back.read_bytes() != stream:
@@ -187,13 +194,72 @@ def check_format(report: Report, tool: str, ffmpeg: str, name: str, raw: Path, w
         )
         return
     back = work / f"{raw.stem}.ffmpeg.{ext}.thd"
-    done = run([tool, "demux", "mp4" if name == "mp4frag" else tool_name, str(theirs), str(back)])
+    done = run([tool, "demux", DEMUX_NAME.get(name, tool_name), str(theirs), str(back)])
     if done.returncode != 0:
         report.fail(f"{leg} ffmpeg -> ours", done.stderr.decode(errors="replace").strip())
     elif back.read_bytes() != stream:
         report.fail(f"{leg} ffmpeg -> ours", "the demuxed stream is not the raw stream")
     else:
         report.ok(f"{leg} ffmpeg -> ours")
+
+
+# A disc's own core: 448 kbit/s, 1792 bytes a frame (libs/truehd/ERRATA.md, entry 66).
+CORE_KBPS = 448
+CORE_FRAME_BYTES = 1792
+
+
+def make_core(ffmpeg: str, path: Path) -> str:
+    """Two seconds of 5.1 AC-3 at 48 kHz; the reason when FFmpeg cannot make it."""
+    source = "sine=frequency=440:sample_rate=48000:duration=2,aformat=channel_layouts=5.1"
+    made = run(
+        [
+            ffmpeg,
+            "-v",
+            "error",
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            source,
+            "-c:a",
+            "ac3",
+            "-b:a",
+            f"{CORE_KBPS}k",
+            str(path),
+        ]
+    )
+    return "" if made.returncode == 0 else made.stderr.decode(errors="replace").strip()[-160:]
+
+
+def check_core(report: Report, tool: str, ffmpeg: str, raw: Path, core: Path, work: Path) -> None:
+    leg = f"{raw.name} core"
+    ours = work / f"{raw.stem}.core.m2ts"
+    made = run([tool, "mux", "m2ts", str(raw), str(ours), str(core), str(CORE_FRAME_BYTES)])
+    if made.returncode != 0:
+        why = made.stderr.decode(errors="replace").strip()
+        if "48, 96 or 192 kHz" in why:
+            report.skip(leg, why)
+        else:
+            report.fail(leg, why)
+        return
+    truehd, ac3 = work / f"{raw.stem}.core.thd", work / f"{raw.stem}.core.ac3"
+    done = run(
+        [
+            *[ffmpeg, "-v", "error", "-y", "-i", str(ours)],
+            *["-map", "0:a:0", "-c", "copy", "-f", "truehd", str(truehd)],
+            *["-map", "0:a:1", "-c", "copy", "-f", "ac3", str(ac3)],
+        ]
+    )
+    if done.returncode != 0:
+        report.fail(leg, done.stderr.decode(errors="replace").strip()[-300:])
+        return
+    frames, extra = divmod(ac3.stat().st_size, CORE_FRAME_BYTES)
+    if truehd.read_bytes() != raw.read_bytes():
+        report.fail(leg, "the TrueHD stream FFmpeg separates is not the raw stream")
+    elif extra or not frames or not core.read_bytes().startswith(ac3.read_bytes()):
+        report.fail(leg, "the AC-3 stream FFmpeg separates is not the core")
+    else:
+        report.ok(f"{leg} ({frames} AC-3 frames)")
 
 
 def check_mat(report: Report, tool: str, ffmpeg: str, raw: Path, work: Path) -> None:
@@ -326,7 +392,7 @@ def main() -> int:
     )
     parser.add_argument("--tool", required=True, help="iclforge-truehd-container-tool")
     parser.add_argument("--ffmpeg", default="ffmpeg")
-    parser.add_argument("--only", default="mp4,mp4frag,mkv,ts,mat")
+    parser.add_argument("--only", default="mp4,mp4frag,mkv,ts,m2ts,core,mat")
     parser.add_argument("--fixtures", default=str(REPO / "testdata" / "truehd"))
     parser.add_argument(
         "--keep", help="keep the files written here instead of a temporary directory"
@@ -346,7 +412,13 @@ def main() -> int:
     )
     work_root.mkdir(parents=True, exist_ok=True)
     try:
+        core = work_root / "core.ac3"
+        no_core = make_core(args.ffmpeg, core) if "core" in wanted else ""
         for raw in raws:
+            if no_core:
+                report.skip(f"{raw.name} core", f"ffmpeg cannot write AC-3: {no_core}")
+            elif "core" in wanted:
+                check_core(report, args.tool, args.ffmpeg, raw, core, work_root)
             for name in FORMATS:
                 if name in wanted:
                     check_format(report, args.tool, args.ffmpeg, name, raw, work_root)

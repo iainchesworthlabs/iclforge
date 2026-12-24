@@ -331,6 +331,7 @@ constexpr std::size_t kContainerSniffBytes = 64 * 1024;
     facts.stream_type = stream.stream_type;
     facts.signalling = std::string{signalling_token(stream.signalling)};
     facts.packet_size = stream.packet_size;
+    facts.codec_changed = stream.codec_changed;
     if (stream.service.has_value()) {
         const iclforge::containers::mpegts::ServiceInfo& service = *stream.service;
         facts.service_present = true;

@@ -221,7 +221,7 @@ We wrote this library from the TrueHD (MLP) Reference Specification, which is no
 | | Python, JavaScript (WebAssembly) and Rust bindings | 🟡 | Medium | Important | Probe, scan and decode. The encoder, the Atmos data and the metadata edits are not available |
 | **Carriage** | MP4 `mlpa` / `dmlp` | 🟢 | Medium | Important | Write, fragment and read, in the layout of FFmpeg. We found no Dolby document for it ([TrueHD in the containers](muxing-and-sinks.md#truehd-in-the-containers)) |
 | | Matroska `A_TRUEHD` | 🟢 | Medium | Important | Write and read; compared with FFmpeg in the two directions |
-| | MPEG-TS `stream_type` 0x83 (Blu-ray profile) | 🟢 | Medium | Important | Written with the `HDMV` registration. Read with or without it, in packets of 188 and 192 bytes. DVB and ATSC are refused |
+| | MPEG-TS `stream_type` 0x83 (Blu-ray profile) | 🟢 | Medium | Important | Written with the `HDMV` registration, as a transport stream or an `.m2ts` file. An `.m2ts` file can have an AC-3 core, and FFmpeg reads the two streams bit for bit. No disc player read a file. Read with or without it, in packets of 188 and 192 bytes. DVB and ATSC are refused |
 | | IEC 61937 MAT (data type 22) pack and unpack | 🟢 | Medium | Important | 24 access units in a burst of 61,440 bytes, the same as FFmpeg, byte for byte. There is no reference to read MAT. One receiver, an Onkyo TX-RZ740, played MAT from Hearth |
 | | Fragmented MP4 / CMAF, HLS, DASH | 🔴 | Low | Optional | The library can make fragments, but there is no codec string or manifest data, and `forge fmp4` refuses |
 | | `PassthroughSink` and device capability lists | 🟡 | Medium | Important | ALSA, PipeWire, WASAPI and Android can send MAT. Receivers played it from ALSA, PipeWire and Android |
@@ -303,7 +303,7 @@ We wrote this library from the TrueHD (MLP) Reference Specification, which is no
 | | Matroska | 🟢 | Medium | Important | Write and read: AC-3, E-AC-3 and TrueHD (`A_TRUEHD`) |
 | | Matroska AC-4 | 🔴🔵 | Low | Out-of-scope | Refused. Accepted: Matroska has no codec ID for AC-4 (examined 2026-10-10) |
 | | Matroska AC-3 core + E-AC-3 extension | 🔴🔵 | Low | Optional | Refused. Accepted: no codec ID names a stream that is both. `forge decode` reads it, and MP4 and MPEG-TS can contain it |
-| | MPEG-TS (DVB + ATSC for AC-3/E-AC-3; Blu-ray for TrueHD) | 🟢 | High | Essential | Write and read. The descriptors come from `scan`. TrueHD is `stream_type` 0x83 |
+| | MPEG-TS (DVB and ATSC for AC-3/E-AC-3; Blu-ray and M2TS for these and TrueHD) | 🟢 | High | Essential | Write and read. The descriptors come from `scan`. TrueHD is `stream_type` 0x83 |
 | | Multi-programme container mux (MP4, fMP4, MPEG-TS) | 🟢 | Medium | Optional | All the programmes are in each sample, with a `dec3` block for each (TS 102 366 F.2). `programme=N` writes only one, as substream 0 |
 | | Multi-programme container mux (Matroska) | 🟡🔵 | Medium | Optional | The first programme with a warning, or the one of `programme=N`. Accepted: the module writes only one track |
 | **Streaming** | HLS playlists | 🟡🔵 | Medium | Important | Atmos `CHANNELS="N/JOC"` with a 5.1 version. FFmpeg reads them with the correct number of units. Accepted: the validator of Apple is only for macOS, and no player here uses the Atmos data |

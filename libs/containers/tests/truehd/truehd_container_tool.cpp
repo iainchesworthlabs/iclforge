@@ -1,12 +1,13 @@
 // A small command-line tool over the TrueHD container code, for
 // tools/checks/verify_truehd_containers.py to drive against FFmpeg without the forge CLI.
 //
-//   iclforge-truehd-container-tool mux   <mp4|mp4frag|mkv|ts|mat> <in.thd> <out>
+//   iclforge-truehd-container-tool mux   <mp4|mp4frag|mkv|ts|m2ts|mat> <in.thd> <out>
+//   iclforge-truehd-container-tool mux   m2ts <in.thd> <out> <core.ac3> <bytes in a core frame>
 //   iclforge-truehd-container-tool demux <mp4|mkv|ts|mat>          <in>     <out.thd>
 //   iclforge-truehd-container-tool info  <mp4|mkv|ts|mat>          <in>
 //
-// `demux` writes the access units back to back, which is a raw .thd stream. `info` prints one
-// `key=value` pair a line, for the script to read.
+// `ts` reads both transport forms. `demux` writes the access units back to back, which is a raw
+// .thd stream. `info` prints one `key=value` pair a line, for the script to read.
 
 #include <fmt/format.h>
 
@@ -64,7 +65,8 @@ mp4::AudioTrack mp4_track(const TruehdStream& stream) {
     };
 }
 
-int mux(std::string_view format, const std::string& in, const std::string& out) {
+int mux(std::string_view format, const std::string& in, const std::string& out,
+        const std::string& core_path = {}, std::size_t core_frame_bytes = 0) {
     const auto stream = iclforge::containers::testing::load_truehd(in);
     if (!stream) {
         return fail("not a TrueHD stream: " + in);
@@ -111,14 +113,26 @@ int mux(std::string_view format, const std::string& in, const std::string& out) 
             return fail(mkv::describe(muxed.error()));
         }
         bytes = *muxed;
-    } else if (format == "ts") {
+    } else if (format == "ts" || format == "m2ts") {
         ts::MuxOptions options;
         options.profile = ts::BroadcastProfile::kBluray;
-        const auto muxed = ts::mux(ts::AudioTrack{.codec = ts::AudioCodec::kTruehd,
-                                                  .sample_rate = stream->info.sample_rate,
-                                                  .channels = stream->channels,
-                                                  .samples_per_frame = stream->samples_per_unit},
-                                   stream->units, options);
+        if (format == "m2ts") {
+            options = ts::m2ts_options();
+        }
+        std::vector<std::byte> core;
+        std::vector<std::span<const std::byte>> core_frames;
+        if (core_frame_bytes != 0) {
+            core = iclforge::containers::testing::read_file(core_path);
+            for (std::size_t at = 0; at + core_frame_bytes <= core.size(); at += core_frame_bytes) {
+                core_frames.push_back(std::span{core}.subspan(at, core_frame_bytes));
+            }
+        }
+        const auto muxed =
+            ts::mux_with_core(ts::AudioTrack{.codec = ts::AudioCodec::kTruehd,
+                                             .sample_rate = stream->info.sample_rate,
+                                             .channels = stream->channels,
+                                             .samples_per_frame = stream->samples_per_unit},
+                              stream->units, core_frames, options);
         if (!muxed) {
             return fail(ts::describe(muxed.error()));
         }
@@ -232,6 +246,9 @@ int main(int argc, char** argv) {
     if (args.size() == 4 && args[0] == "mux") {
         return mux(args[1], args[2], args[3]);
     }
+    if (args.size() == 6 && args[0] == "mux" && args[1] == "m2ts") {
+        return mux(args[1], args[2], args[3], args[4], std::stoul(args[5]));
+    }
     if (args.size() == 4 && args[0] == "demux") {
         return demux(args[1], args[2], args[3]);
     }
@@ -240,7 +257,8 @@ int main(int argc, char** argv) {
     }
     fmt::println(
         stderr,
-        "usage: iclforge-truehd-container-tool mux <mp4|mp4frag|mkv|ts|mat> <in.thd> <out>");
+        "usage: iclforge-truehd-container-tool mux <mp4|mp4frag|mkv|ts|m2ts|mat> <in.thd> <out> "
+        "[<core.ac3> <core frame bytes>]");
     fmt::println(stderr,
                  "       iclforge-truehd-container-tool demux <mp4|mkv|ts|mat> <in> <out.thd>");
     fmt::println(stderr, "       iclforge-truehd-container-tool info <mp4|mkv|ts|mat> <in>");

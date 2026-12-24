@@ -206,6 +206,11 @@ struct ReaderState {
 
     ReadStream stream;
     bool stream_found = false;
+    // Where a later PMT says the programme's audio goes on. Taken up when the first PES packet
+    // starts there: until then the old PID may still have some to come.
+    std::optional<ReadStream> next_stream;
+    // The CRC_32 of the PMT section acted on last, so that its repeats cost nothing.
+    std::uint32_t pmt_crc = 0;
 
     SectionBuffer pat;
     LastPacket pat_last;
@@ -258,22 +263,31 @@ void emit_pes(ReaderState& s, const Reader::PayloadFn& on_payload) {
     s.pes.clear();
 }
 
+[[nodiscard]] std::uint16_t pmt_program_number(std::span<const std::byte> section) {
+    return static_cast<std::uint16_t>((byte_at(section, 3) << 8U) | byte_at(section, 4));
+}
+
+[[nodiscard]] bool same_codec(const ReadStream& a, const ReadStream& b) {
+    return a.eac3 == b.eac3 && a.ac4 == b.ac4 && a.truehd == b.truehd;
+}
+
 // Reads a PMT section that has already passed its CRC, looking for the first
-// elementary stream this reader can use. Returns false when the section is
-// well-formed but names nothing usable, which is not an error - a multi-
-// programme stream has PMTs for programmes we do not want.
-[[nodiscard]] bool select_from_pmt(std::span<const std::byte> section, std::uint16_t pmt_pid,
-                                   ReaderState& s) {
+// elementary stream this reader can use and `wanted` accepts. Returns nothing
+// when the section is well-formed but names nothing usable, which is not an
+// error - a multi-programme stream has PMTs for programmes we do not want.
+template <typename WantedFn>
+[[nodiscard]] std::optional<ReadStream> select_from_pmt(std::span<const std::byte> section,
+                                                        std::uint16_t pmt_pid, const ReaderState& s,
+                                                        const WantedFn& wanted) {
     // table_id(1) + section_length(2) + program_number(2) + version(1) +
     // section_number(1) + last_section_number(1) + PCR_PID(2) +
     // program_info_length(2) = 12, then the descriptor loop.
     if (section.size() < 12 + 4) {
-        return false;
+        return std::nullopt;
     }
-    const auto program_number =
-        static_cast<std::uint16_t>((byte_at(section, 3) << 8U) | byte_at(section, 4));
+    const std::uint16_t program_number = pmt_program_number(section);
     if (s.options.program_number != 0 && program_number != s.options.program_number) {
-        return false;
+        return std::nullopt;
     }
     const std::size_t program_info_length =
         ((static_cast<std::size_t>(byte_at(section, 10)) & 0x0FU) << 8U) | byte_at(section, 11);
@@ -296,7 +310,7 @@ void emit_pes(ReaderState& s, const Reader::PayloadFn& on_payload) {
     // The CRC_32 is the last four bytes and is not part of the ES loop.
     const std::size_t loop_end = section.size() - 4;
     if (at > loop_end) {
-        return false;
+        return std::nullopt;
     }
 
     while (at + 5 <= loop_end) {
@@ -309,13 +323,14 @@ void emit_pes(ReaderState& s, const Reader::PayloadFn& on_payload) {
             byte_at(section, at + 4);
         const std::size_t descriptors_at = at + 5;
         if (descriptors_at + es_info_length > loop_end) {
-            return false;
+            return std::nullopt;
         }
 
         bool eac3 = false;
         bool ac4 = false;
         bool truehd = false;
         bool matched = false;
+        bool ac4_registered = false;
         CodecSignalling signalling = CodecSignalling::kAtscStreamType;
 
         // TrueHD names the codec in stream_type 0x83 (TH spec §21.2).
@@ -333,12 +348,21 @@ void emit_pes(ReaderState& s, const Reader::PayloadFn& on_payload) {
             signalling = CodecSignalling::kAtscStreamType;
         }
 
+        // Blu-ray's two for E-AC-3, primary and secondary audio. Only the 'HDMV' registration gives
+        // them that meaning: the values are user private in ISO/IEC 13818-1 Table 2-34.
+        if (!matched && hdmv &&
+            (stream_type == kStreamTypeHdmvEac3 || stream_type == kStreamTypeHdmvSecondaryEac3)) {
+            eac3 = true;
+            matched = true;
+            signalling = CodecSignalling::kHdmvStreamType;
+        }
+
         // DVB and the registration form both live in the descriptor loop.
         for (std::size_t d = descriptors_at; !matched && d + 2 <= descriptors_at + es_info_length;) {
             const std::uint8_t tag = byte_at(section, d);
             const std::size_t length = byte_at(section, d + 1);
             if (d + 2 + length > descriptors_at + es_info_length) {
-                return false;
+                return std::nullopt;
             }
             if (stream_type == kStreamTypePrivateData &&
                 (tag == kTagAc3Descriptor || tag == kTagEnhancedAc3Descriptor)) {
@@ -365,6 +389,11 @@ void emit_pes(ReaderState& s, const Reader::PayloadFn& on_payload) {
                                                      byte_at(section, d + 5)};
                 const bool ac3_id = id == std::array<std::uint8_t, 4>{'A', 'C', '-', '3'};
                 const bool eac3_id = id == std::array<std::uint8_t, 4>{'E', 'A', 'C', '3'};
+                // EN 300 468 Annex D.7 does not name 'AC-4'. Writers give it all the same (mux()
+                // does, for FFmpeg's demuxer), some with no AC-4_descriptor after it, so it counts
+                // when the loop finds none.
+                ac4_registered =
+                    ac4_registered || id == std::array<std::uint8_t, 4>{'A', 'C', '-', '4'};
                 if (ac3_id || eac3_id) {
                     eac3 = eac3_id;
                     matched = true;
@@ -373,6 +402,12 @@ void emit_pes(ReaderState& s, const Reader::PayloadFn& on_payload) {
                 }
             }
             d += 2 + length;
+        }
+
+        if (!matched && ac4_registered) {
+            ac4 = true;
+            matched = true;
+            signalling = CodecSignalling::kRegistrationDescriptor;
         }
 
         if (matched) {
@@ -418,22 +453,63 @@ void emit_pes(ReaderState& s, const Reader::PayloadFn& on_payload) {
                 }
             }
 
-            s.stream = ReadStream{.program_number = program_number,
-                                  .pmt_pid = pmt_pid,
-                                  .elementary_pid = pid,
-                                  .stream_type = stream_type,
-                                  .eac3 = eac3,
-                                  .ac4 = ac4,
-                                  .truehd = truehd,
-                                  .signalling = signalling,
-                                  .packet_size = s.grid.stride,
-                                  .service = service};
-            s.stream_found = true;
-            return true;
+            const ReadStream found{.program_number = program_number,
+                                   .pmt_pid = pmt_pid,
+                                   .elementary_pid = pid,
+                                   .stream_type = stream_type,
+                                   .eac3 = eac3,
+                                   .ac4 = ac4,
+                                   .truehd = truehd,
+                                   .signalling = signalling,
+                                   .packet_size = s.grid.stride,
+                                   .service = service};
+            if (wanted(found)) {
+                return found;
+            }
         }
         at = descriptors_at + es_info_length;
     }
-    return false;
+    return std::nullopt;
+}
+
+// Acts on a complete PMT section: the first one with a usable stream selects it, and a later one of
+// the same programme that has moved the stream to another PID says where the audio goes on
+// (ISO/IEC 13818-1 §2.4.4.9: a new version_number replaces the definition). A PID that is still
+// listed for the same codec is kept, whatever else the new section lists ahead of it.
+void on_pmt_section(std::span<const std::byte> section, std::uint16_t pmt_pid, ReaderState& s) {
+    if (!section_applies(section, 0x02)) {
+        return;
+    }
+    if (!s.stream_found) {
+        if (auto found =
+                select_from_pmt(section, pmt_pid, s, [](const ReadStream&) { return true; })) {
+            s.stream = std::move(*found);
+            s.stream_found = true;
+        }
+        return;
+    }
+    std::uint32_t crc = 0;
+    for (const std::byte b : section.last(4)) {
+        crc = (crc << 8U) | std::to_integer<std::uint32_t>(b);
+    }
+    if (pmt_program_number(section) != s.stream.program_number || crc == s.pmt_crc) {
+        return;
+    }
+    s.pmt_crc = crc;
+    s.next_stream.reset();
+    const auto same = [&s](const ReadStream& found) { return same_codec(found, s.stream); };
+    const auto here = [&s, &same](const ReadStream& found) {
+        return found.elementary_pid == s.stream.elementary_pid && same(found);
+    };
+    if (select_from_pmt(section, pmt_pid, s, here)) {
+        s.stream.codec_changed = false;
+        return;
+    }
+    s.next_stream = select_from_pmt(section, pmt_pid, s, same);
+    // Another codec is another elementary stream, which cannot go on from this one.
+    s.stream.codec_changed =
+        !s.next_stream &&
+        select_from_pmt(section, pmt_pid, s, [](const ReadStream&) { return true; }).has_value();
 }
 
 // Reads a PAT section that has already passed its CRC. Adds every programme with
@@ -585,22 +661,23 @@ std::expected<void, DemuxError> parse_packet(ReaderState& s, std::span<const std
         return {};
     }
 
-    if (!s.stream_found) {
-        const auto programme = std::ranges::find(s.programmes, pid, &Programme::pmt_pid);
-        if (programme == s.programmes.end() || programme->last.repeated_by(payload, counter)) {
+    if (!s.stream_found || pid != s.stream.elementary_pid) {
+        if (s.next_stream && pid == s.next_stream->elementary_pid && unit_start) {
+            // The audio has moved here. What the old PID left open is given out below, as at the
+            // start of any other PES.
+            s.stream = std::move(*s.next_stream);
+            s.next_stream.reset();
+            s.audio_last = {};
+        } else {
+            const auto programme = std::ranges::find(s.programmes, pid, &Programme::pmt_pid);
+            if (programme != s.programmes.end() && !programme->last.repeated_by(payload, counter)) {
+                feed_section(programme->section, payload, unit_start, s.options.max_section_bytes,
+                             [&s, pid](std::span<const std::byte> section) {
+                                 on_pmt_section(section, pid, s);
+                             });
+            }
             return {};
         }
-        feed_section(programme->section, payload, unit_start, s.options.max_section_bytes,
-                     [&s, pid](std::span<const std::byte> section) {
-                         if (!s.stream_found && section_applies(section, 0x02)) {
-                             (void)select_from_pmt(section, pid, s);
-                         }
-                     });
-        return {};
-    }
-
-    if (pid != s.stream.elementary_pid) {
-        return {};
     }
 
     // The audio PID. transport_scrambling_control is the top two bits of the fourth header byte:

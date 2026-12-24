@@ -28,7 +28,8 @@
 
 namespace iclforge::apps::truehd_wrap {
 
-enum class Container { kMatroska, kMp4, kTransport };
+// kM2ts is Blu-ray's file form of kTransport: 192-byte source packets with arrival times.
+enum class Container { kMatroska, kMp4, kTransport, kM2ts };
 
 // A stream scanned for what a container needs.
 struct Scan {
@@ -50,12 +51,15 @@ struct Scan {
 // "TrueHD" or "MLP".
 [[nodiscard]] const char* codec_label(const iclforge::truehd::MajorSync& major_sync);
 
-// The container's file, for a scanned stream. The error is a sentence.
-[[nodiscard]] std::expected<std::vector<std::byte>, std::string> mux(Container container,
-                                                                     const Scan& scan);
+// The container's file, for a scanned stream. `core_frames` are the AC-3 frames that a disc's track
+// carries between the access units (containers::mpegts::Writer::push_core), for kM2ts alone. The
+// error is a sentence.
+[[nodiscard]] std::expected<std::vector<std::byte>, std::string> mux(
+    Container container, const Scan& scan,
+    std::span<const std::span<const std::byte>> core_frames = {});
 
-// The container a file name's extension asks for (.mkv .mka .webm; .mp4 .m4a .mov; .ts .m2ts, in any
-// case); none for anything else, a bare stream included.
+// The container a file name's extension asks for (.mkv .mka .webm; .mp4 .m4a .mov; .ts; .m2ts
+// .mts, in any case); none for anything else, a bare stream included.
 [[nodiscard]] std::optional<Container> container_of(std::string_view path);
 
 }  // namespace iclforge::apps::truehd_wrap

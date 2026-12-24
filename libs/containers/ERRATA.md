@@ -31,10 +31,9 @@ repeats the comparisons against whatever FFmpeg is installed, and the `[truehd]`
 3. **A last MAT frame that is not full (M5).** FFmpeg drops it. The packer pads the rest of it with zeros and
    `MatPacker::flush()` writes it, so no audio is lost; a receiver should read the zeros as no access unit, but
    no receiver was tried. Pad, or follow FFmpeg?
-4. **Blu-ray transport streams (C8).** The writer produces a 188-byte transport stream with stream_type 0x83 and a
-   program-level `HDMV` registration descriptor, which FFmpeg's demuxer needs. A disc's own PMT carries more
-   descriptors, and its packets are 192 bytes with a `TP_extra_header`. The reader accepts the 192-byte grid; the
-   writer has no M2TS mode, and the TrueHD+AC-3-core arrangement of a disc is not written. Is an M2TS writer wanted?
+4. **Blu-ray transport streams (C8). Settled: the writer has an M2TS mode** (`m2ts_options`), and writes the
+   TrueHD and AC-3 core arrangement of a disc (`Writer::push_core`, C9). A disc's own PMT carries more descriptors
+   than ours, and a disc has playlist and clip information files, which are not written. No disc player has read a file.
 5. **The reader is more permissive than FFmpeg's demuxer (C8).** FFmpeg names stream_type 0x83 as TrueHD only under
    the `HDMV` registration. The reader accepts a bare 0x83 too, because FFmpeg's own muxer writes it that way, and
    reports which form it found (`ReadStream::signalling`). Keep it permissive?
@@ -53,12 +52,13 @@ repeats the comparisons against whatever FFmpeg is installed, and the `[truehd]`
 8. **TrueHD in a transport stream is Blu-ray's alone (`forge ts`).** The command writes TrueHD with `stream_type` 0x83 and the
    `HDMV` registration, and refuses the `dvb` and `atsc` profiles with a usage error, because neither defines TrueHD carriage in
    anything found for this work (C8 is about the same stream_type). Does DVB or ATSC define one?
-9. **A disc's AC-3 core (C9).** Blu-ray TrueHD tracks are said to carry an AC-3 compatibility core in the same stream as
-   the access units. TH spec §21.2 says only "stream type 0x83, aligned to access unit boundaries", so how the core is laid
-   out (its own PES packets, the same PES packets, a PES extension that tells them apart) is not in a document here, and no
-   disc was available. The reader assumes only that, in the stream the PES payloads add up to, whole AC-3 frames and whole
-   TrueHD access units follow one another. Does a disc lay the two out that way? `tools/checks/verify_truehd_local_streams.py`
-   prints the layout of a transport stream's TrueHD PID (structure only) for the owner's discs: please send that back.
+9. **A disc's AC-3 core (C9).** TH spec §21.2 says only "stream type 0x83, aligned to access unit boundaries". What is
+   known of a disc's layout comes from the owner's excerpt (`libs/truehd/ERRATA.md`, entry 66): 448 kbit/s, 1792-byte frames,
+   one every 38 or 39 access units, between units. Its PES headers were not kept. The writer gives the core PES packets of
+   their own under stream_id `0xFD` with the extension `0x76`, because that is the one value FFmpeg separates (C9); `0x72` for
+   the TrueHD packets has no oracle, since FFmpeg reads them with it or without it. Do the disc's PES headers have these
+   two values? `tools/checks/verify_truehd_local_streams.py` prints the layout of a transport stream's TrueHD PID (structure
+   only) for the owner's discs: please send that back.
 10. **MLP in MP4.** FFmpeg's MP4 muxer refuses an MLP stream, so no second writer or document confirms what this library
    writes for one: the same `mlpa` entry as TrueHD, with the major sync's own `format_info` in `dmlp` (C3). Keep it, or
    refuse MLP in MP4 as FFmpeg does? **Provisional, owner to confirm.**
@@ -140,7 +140,20 @@ stream_type alone; the experiment, `ts_pmt_patch.py` on its own output, `ffprobe
     ES info: registration 'MLPA'               unknown
 
 So the writer puts the program-level registration `05 04 'HDMV'` in the PMT and writes one access unit to a PES. The
-reader takes 0x83 with or without it. Plain 188-byte packets are written; the reader also reads a 192-byte grid.
+reader takes 0x83 with or without it. Plain 188-byte packets are written by default; the reader also reads a 192-byte grid.
+
+**M2TS.** `MuxOptions::source_packets` writes the 192-byte grid. The layout is that of FFmpeg's `-mpegts_m2ts_mode 1` (6.1.1),
+taken from its output: a 4-byte header of two copy bits, 0, and a 30-bit arrival time in 27 MHz; the PMT on PID 0x0100 and the
+audio, with the PCR, on 0x1100; null packets up to a multiple of 6,144 bytes; the program-level `HDMV` registration; and
+
+    AC-3     stream_type 0x81, ES registration 'AC-3', PES stream_id 0xFD, extension 0x71
+    E-AC-3   stream_type 0x84, ES registration 'EAC3', PES stream_id 0xBD
+    TrueHD   stream_type 0x83, no ES descriptor,       PES stream_id 0xBD
+
+Ours differs in three ways. A unit's packets arrive spread evenly over the time it lasts, and the PCR is the arrival time of its own packet
+to the 27 MHz tick. TrueHD has stream_id 0xFD with the extension 0x72 (question 9). FFmpeg's second program descriptor (tag 0x88)
+is left out, since nothing here says what it means. The reader takes 0x84, and 0xA1 for secondary audio, as E-AC-3 under the
+`HDMV` registration alone. FFmpeg reads our files back byte for byte (`tools/checks/verify_truehd_containers.py`).
 
 ## IEC 61937 and MAT (data type 22)
 
@@ -215,6 +228,12 @@ resynchronise in. Before the first major sync, bytes that begin neither are drop
 then an access unit is read the same way. The access units come out unchanged, and `note:` on stderr and
 `ac3_core_frames` in the probe JSON say how many frames were set aside. `forge demux` writes the payloads as they are,
 core included.
+
+**Written.** `Writer::push_core` puts each AC-3 frame in a PES packet of its own ahead of the access unit that is playing when the
+frame starts, and gives it that time plus one unit as its PTS, the offset the units have. A frame lasts 38.4 units, so there is one every
+38 or 39, as on the owner's disc. Which extension marks a core was asked of FFmpeg: a 0x83 stream with a core was written with each of the
+128 values, and FFmpeg separated the core from the TrueHD, both byte for byte, at 0x76 and at no other. FFmpeg gives the core
+only when the TrueHD stream is selected too (`-map 0:a:0 -map 0:a:1`); with the core alone selected it drops the PID's packets.
 
 What is tested: transport streams built by `tools/checks/truehd_standins.py` with AC-3 frames from FFmpeg's encoder, once
 in PES packets of their own and once at the front of the packet that carries the access units after them, decode to the

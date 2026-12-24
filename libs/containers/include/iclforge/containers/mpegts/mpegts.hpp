@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <expected>
 #include <optional>
 #include <span>
@@ -39,6 +40,11 @@
 //   - no video, no other elementary streams, no PID remapping, no seek aids.
 // A general-purpose multiplexer is out of scope; this is enough to produce a
 // stream a player or `ffprobe` recognizes as one AC-3/E-AC-3 programme.
+//
+// Blu-ray's own file form is there too: MuxOptions::source_packets writes the 192-byte packets of
+// an .m2ts file, and Writer::push_core the AC-3 frames that a disc's TrueHD track carries between
+// its access units (libs/containers/ERRATA.md, C8 and C9). It is the stream file alone: the
+// playlist and clip information files that make a disc are not written.
 //
 // Broadcast profile: DVB or ATSC, chosen per stream (MuxOptions::profile).
 // Both standards register AC-3/E-AC-3 for MPEG-TS carriage, but with
@@ -87,15 +93,18 @@ enum class AudioCodec : std::uint8_t {
     // Dolby TrueHD (TH spec §21.2): stream_type 0x83 under the program-level 'HDMV' registration
     // descriptor, which is how FFmpeg's demuxer names the stream. Blu-ray profile only; the other
     // two refuse it with kInvalidOptions. One access unit, header included, to a PES packet.
+    // Writer::push_core adds a disc's AC-3 core between them.
     kTruehd,
 };
 
 // Which registry's stream_type and descriptor to write. See the header
 // comment above for what each one actually emits.
 enum class BroadcastProfile : std::uint8_t {
-    kDvb,     // ETSI EN 300 468 Annex D.3/D.5, stream_type 0x06
-    kAtsc,    // A/52:2018 Annex A / Annex G, stream_type 0x81 / 0x87
-    kBluray,  // TrueHD only: stream_type 0x83 and a program-level registration descriptor 'HDMV'
+    kDvb,   // ETSI EN 300 468 Annex D.3/D.5, stream_type 0x06
+    kAtsc,  // A/52:2018 Annex A / Annex G, stream_type 0x81 / 0x87
+    // stream_type 0x81 for AC-3, 0x84 for E-AC-3 and 0x83 for TrueHD, under a program-level
+    // registration descriptor 'HDMV'. AC-4 has no Blu-ray carriage and is refused.
+    kBluray,
 };
 
 // One independent substream other than substream 0, as the descriptors'
@@ -243,6 +252,7 @@ enum class MuxError : std::uint8_t {
     kInvalidTrack,    // zero/negative channels, zero sample rate or zero samples_per_frame
     kInvalidOptions,  // PMT PID and audio PID collide, or either collides with PID 0x0000 (PAT)
     kFrameTooLarge,   // a single access unit too large for one PES packet's 16-bit length field
+    kNoCoreHere,      // an AC-3 core for anything but TrueHD of the 48 kHz family in source packets
 };
 
 [[nodiscard]] ICLFORGE_CONTAINERS_EXPORT std::string_view describe(MuxError error);
@@ -278,7 +288,17 @@ struct MuxOptions {
     // than 500 ms between two of either as an error in the stream, and a
     // receiver that tunes in mid-stream plays nothing until it has both.
     std::uint32_t psi_repeat_every_au = 0;
+    // Blu-ray's 192-byte source packets, an .m2ts file: each transport packet behind a 4-byte
+    // TP_extra_header, which holds the time it arrives (the low 30 bits of a 27 MHz clock) and two
+    // copy bits, 0. A unit's packets are spread evenly over the time it lasts, a PCR is the arrival
+    // time of the packet that holds it, and null packets fill the file up to a whole aligned unit
+    // of 32 packets (Writer::finalize). kBluray only.
+    bool source_packets = false;
 };
+
+// The options of an .m2ts file: the Blu-ray profile in source packets, on the PIDs that Blu-ray
+// gives the programme map and the first audio stream (0x0100 and 0x1100, FFmpeg's m2ts mode too).
+[[nodiscard]] ICLFORGE_CONTAINERS_EXPORT MuxOptions m2ts_options();
 
 // Mux access units into a complete .ts, returned as bytes. No file I/O here,
 // so this stays testable without touching a disk. Access units arrive as
@@ -292,6 +312,13 @@ struct MuxOptions {
     const AudioTrack& track, std::span<const std::vector<std::byte>> frames,
     const MuxOptions& options = {});
 
+// mux() for a disc's TrueHD track, with the frames of its AC-3 core between the access units (see
+// Writer::push_core). Frames that start after the last access unit ends are left out.
+[[nodiscard]] ICLFORGE_CONTAINERS_EXPORT std::expected<std::vector<std::byte>, MuxError>
+mux_with_core(const AudioTrack& track, std::span<const std::span<const std::byte>> frames,
+              std::span<const std::span<const std::byte>> core_frames,
+              const MuxOptions& options = m2ts_options());
+
 // Incrementally muxes access units into a transport stream as they arrive -
 // iclforge::containers::matroska::Writer's sibling, for a session whose length is not known up
 // front. A transport stream is the born-streamable container: the only
@@ -304,9 +331,9 @@ struct MuxOptions {
 // caller to write. Two shape differences from the Matroska sibling, both
 // forced by the format itself: there is no header() (PSI - PAT and PMT -
 // repeats every options.psi_repeat_every_au access units and rides inside
-// push()'s own bytes, exactly where mux() puts it), and finalize() always
-// returns empty (a transport stream has no trailer and no length field to
-// patch) - it exists so a caller can treat the two writers uniformly.
+// push()'s own bytes, exactly where mux() puts it), and finalize() returns
+// empty but for source packets (a transport stream has no trailer and no length
+// field to patch; an .m2ts file ends on a whole aligned unit).
 class ICLFORGE_CONTAINERS_EXPORT Writer {
    public:
     // Validates the track and options the same way mux() does.
@@ -318,8 +345,16 @@ class ICLFORGE_CONTAINERS_EXPORT Writer {
     [[nodiscard]] std::expected<std::vector<std::byte>, MuxError> push(
         std::span<const std::byte> access_unit);
 
-    // Always empty - see the class comment. Safe to call exactly once, or
-    // never; nothing is held back.
+    // One frame of the AC-3 core of a Blu-ray TrueHD track: 1536 samples at 48 kHz, for a player
+    // that has no TrueHD. The frames are the core's, in order from the start of the stream, and
+    // each is written ahead of the access unit that is playing when it starts, which is one every
+    // 38 or 39 units. A frame is held until then, so push it before that unit; a late one goes
+    // ahead of the next unit. The frame is opaque, as an access unit is. kNoCoreHere unless the
+    // track is TrueHD at 48, 96 or 192 kHz and the options ask for source packets.
+    [[nodiscard]] std::expected<void, MuxError> push_core(std::span<const std::byte> frame);
+
+    // The null packets that fill the last aligned unit of an .m2ts file, and otherwise nothing
+    // (see the class comment). Call it once, after the last push().
     [[nodiscard]] std::vector<std::byte> finalize();
 
     [[nodiscard]] std::size_t frames_written() const { return index_; }
@@ -336,6 +371,9 @@ class ICLFORGE_CONTAINERS_EXPORT Writer {
     std::uint8_t pat_cc_ = 0;
     std::uint8_t pmt_cc_ = 0;
     std::uint8_t audio_cc_ = 0;
+    std::size_t source_packets_ = 0;           // written so far, with options_.source_packets
+    std::size_t core_index_ = 0;               // core frames written so far
+    std::deque<std::vector<std::byte>> core_;  // core frames whose access unit is still to come
 };
 
 }  // namespace iclforge::containers::mpegts

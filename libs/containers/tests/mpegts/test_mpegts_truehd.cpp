@@ -181,7 +181,7 @@ TEST_CASE("the incremental writer's bytes are mux()'s for TrueHD too", "[truehd]
     CHECK(streamed == *batch);
 }
 
-TEST_CASE("TrueHD is Blu-ray's alone, and Blu-ray writes nothing else", "[truehd][mpegts]") {
+TEST_CASE("TrueHD is Blu-ray's alone, and Blu-ray does not write AC-4", "[truehd][mpegts]") {
     const TruehdStream stream = load("truehd_st48_s24.thd");
     ts::MuxOptions dvb;
     dvb.profile = ts::BroadcastProfile::kDvb;
@@ -190,10 +190,10 @@ TEST_CASE("TrueHD is Blu-ray's alone, and Blu-ray writes nothing else", "[truehd
     atsc.profile = ts::BroadcastProfile::kAtsc;
     CHECK(ts::mux(track_of(stream), stream.units, atsc).error() == ts::MuxError::kInvalidOptions);
 
-    ts::AudioTrack eac3 = track_of(stream);
-    eac3.codec = ts::AudioCodec::kEac3;
-    CHECK(ts::mux(eac3, stream.units, bluray()).error() == ts::MuxError::kInvalidOptions);
-    CHECK(ts::Writer::create(eac3, bluray()).error() == ts::MuxError::kInvalidOptions);
+    ts::AudioTrack ac4 = track_of(stream);
+    ac4.codec = ts::AudioCodec::kAc4;
+    CHECK(ts::mux(ac4, stream.units, bluray()).error() == ts::MuxError::kInvalidOptions);
+    CHECK(ts::Writer::create(ac4, bluray()).error() == ts::MuxError::kInvalidOptions);
     CHECK(ts::Writer::create(track_of(stream), dvb).error() == ts::MuxError::kInvalidOptions);
 }
 
