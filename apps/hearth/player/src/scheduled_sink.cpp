@@ -69,6 +69,7 @@ bool ScheduledPcmSink::open(std::uint32_t sample_rate, std::uint16_t channels) {
     pending_offset_ = 0;
     next_frame_ = 0;
     written_frames_ = 0;
+    cut_frames_ = 0;
     anchors_.clear();
     aligned_ = false;
     return true;
@@ -76,7 +77,7 @@ bool ScheduledPcmSink::open(std::uint32_t sample_rate, std::uint16_t channels) {
 
 void ScheduledPcmSink::burst(std::int64_t local_time_us, std::uint64_t first_frame, std::uint64_t /*frames*/) {
     const std::lock_guard lock(mutex_);
-    anchors_.push_back({first_frame, local_time_us});
+    anchors_.push_back({first_frame - cut_frames_, local_time_us});
 }
 
 void ScheduledPcmSink::write(std::span<const float> interleaved) {
@@ -107,6 +108,39 @@ void ScheduledPcmSink::clear(std::uint64_t /*frames*/) {
     if (device_open_) {
         device_->flush();
     }
+}
+
+void ScheduledPcmSink::clear_from(std::int64_t local_time_us) {
+    const std::lock_guard lock(mutex_);
+    if (rate_ == 0) {
+        return;
+    }
+    // The first frame waiting is due when the device has played what it holds, or by the anchor it is
+    // at; each later anchor times the frames from it on.
+    const std::int64_t rate = rate_;
+    std::uint64_t cut = written_frames_;
+    Anchor from{.first_frame = next_frame_, .due_us = now_us_()};
+    if (device_open_) {
+        from.due_us += static_cast<std::int64_t>(device_->pending_frames()) * 1'000'000 / rate;
+    }
+    const auto cut_between = [&](const Anchor& start, std::uint64_t end) {
+        const std::int64_t before = std::max<std::int64_t>(0, local_time_us - start.due_us) * rate / 1'000'000;
+        const std::uint64_t frame = start.first_frame + static_cast<std::uint64_t>(before);
+        if (frame < end) {
+            cut = std::min(cut, std::max(frame, next_frame_));
+        }
+    };
+    for (const Anchor& anchor : anchors_) {
+        if (anchor.first_frame > next_frame_) {
+            cut_between(from, anchor.first_frame);
+        }
+        from = anchor;
+    }
+    cut_between(from, written_frames_);
+    std::erase_if(anchors_, [cut](const Anchor& anchor) { return anchor.first_frame >= cut; });
+    pending_.resize(pending_offset_ + (static_cast<std::size_t>(cut - next_frame_) * channels_));
+    cut_frames_ += written_frames_ - cut;
+    written_frames_ = cut;
 }
 
 // The stream ended: what is waiting is still played, then the device is let go.

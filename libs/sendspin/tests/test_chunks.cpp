@@ -30,7 +30,6 @@ namespace {
 
 using iclforge::sendspin::BurstDataType;
 using iclforge::sendspin::ChunkError;
-using iclforge::sendspin::Dialect;
 
 std::uint16_t le16(std::span<const std::byte> bytes, std::size_t at) {
     return static_cast<std::uint16_t>(std::to_integer<unsigned>(bytes[at]) |
@@ -106,12 +105,11 @@ std::vector<std::uint8_t> ac3_payload_chunk(std::uint16_t pc, std::uint16_t pd,
 
 TEST_CASE("chunks: player@v1 chunk header, big-endian", "[sendspin][chunks]") {
     std::vector<std::uint8_t> message(iclforge::sendspin::kAudioChunkHeaderBytes);
-    REQUIRE(iclforge::sendspin::write_player_chunk_header(message, 0x0102030405060708, 0x0A0B0C0D,
-                                                     Dialect::kSpecification));
+    REQUIRE(iclforge::sendspin::write_player_chunk_header(message, 0x0102030405060708, 0x0A0B0C0D));
     CHECK(message == std::vector<std::uint8_t>{4, 1, 2, 3, 4, 5, 6, 7, 8, 0x0A, 0x0B, 0x0C, 0x0D});
     message.push_back(0xEE);
 
-    const auto chunk = iclforge::sendspin::parse_player_chunk(message, Dialect::kSpecification);
+    const auto chunk = iclforge::sendspin::parse_player_chunk(message);
     REQUIRE(chunk.has_value());
     CHECK(chunk->timestamp_us == 0x0102030405060708);
     CHECK(chunk->send_ahead_us == 0x0A0B0C0D);
@@ -119,65 +117,22 @@ TEST_CASE("chunks: player@v1 chunk header, big-endian", "[sendspin][chunks]") {
     CHECK(chunk->data[0] == 0xEE);
 }
 
-TEST_CASE("chunks: aiosendspin 9.1.1's player@v1 header has no send_ahead", "[sendspin][chunks]") {
-    // aiosendspin 9.1.1 packs the header as struct ">Bq" (models/__init__.py).
-    CHECK(iclforge::sendspin::audio_chunk_header_bytes(Dialect::kAiosendspin911) == 9);
-    std::vector<std::uint8_t> message(9);
-    REQUIRE(iclforge::sendspin::write_player_chunk_header(message, 0x0102030405060708, 0x0A0B0C0D,
-                                                     Dialect::kAiosendspin911));
-    CHECK(message == std::vector<std::uint8_t>{4, 1, 2, 3, 4, 5, 6, 7, 8});
-    message.push_back(0xEE);
-
-    const auto chunk = iclforge::sendspin::parse_player_chunk(message, Dialect::kAiosendspin911);
-    REQUIRE(chunk.has_value());
-    CHECK(chunk->timestamp_us == 0x0102030405060708);
-    CHECK(chunk->send_ahead_us == 0);
-    CHECK(iclforge::sendspin::is_saturated_send_ahead(chunk->send_ahead_us));
-    REQUIRE(chunk->data.size() == 1);
-    CHECK(chunk->data[0] == 0xEE);
-
-    // Read in the specification's form, the frame's first four bytes become send_ahead:
-    // the reason a connection's dialect is settled before its first chunk.
-    std::vector<std::uint8_t> longer(message);
-    longer.insert(longer.end(), {0xF1, 0xF2, 0xF3, 0xF4});
-    const auto misread = iclforge::sendspin::parse_player_chunk(longer, Dialect::kSpecification);
-    REQUIRE(misread.has_value());
-    CHECK(misread->send_ahead_us == 0xEEF1F2F3U);
-    REQUIRE(misread->data.size() == 1);
-    CHECK(misread->data[0] == 0xF4);
-}
-
 TEST_CASE("chunks: timestamps are signed", "[sendspin][chunks]") {
-    for (const Dialect dialect : {Dialect::kSpecification, Dialect::kAiosendspin911}) {
-        std::vector<std::uint8_t> message(iclforge::sendspin::audio_chunk_header_bytes(dialect));
-        REQUIRE(iclforge::sendspin::write_player_chunk_header(message, -1, 0, dialect));
-        const auto chunk = iclforge::sendspin::parse_player_chunk(message, dialect);
-        REQUIRE(chunk.has_value());
-        CHECK(chunk->timestamp_us == -1);
-        CHECK(chunk->data.empty());
-    }
+    std::vector<std::uint8_t> message(iclforge::sendspin::kAudioChunkHeaderBytes);
+    REQUIRE(iclforge::sendspin::write_player_chunk_header(message, -1, 0));
+    const auto chunk = iclforge::sendspin::parse_player_chunk(message);
+    REQUIRE(chunk.has_value());
+    CHECK(chunk->timestamp_us == -1);
+    CHECK(chunk->data.empty());
 }
 
 TEST_CASE("chunks: player@v1 chunk errors", "[sendspin][chunks]") {
-    CHECK(iclforge::sendspin::parse_player_chunk(std::vector<std::uint8_t>(12, 4), Dialect::kSpecification)
-              .error() == ChunkError::kTooShort);
-    CHECK(iclforge::sendspin::parse_player_chunk(std::vector<std::uint8_t>(8, 4), Dialect::kAiosendspin911)
-              .error() == ChunkError::kTooShort);
-    CHECK(iclforge::sendspin::parse_player_chunk(std::vector<std::uint8_t>(9, 4), Dialect::kAiosendspin911)
-              .has_value());
+    CHECK(iclforge::sendspin::parse_player_chunk(std::vector<std::uint8_t>(12, 4)).error() == ChunkError::kTooShort);
     std::vector<std::uint8_t> other(13, 0);
     other[0] = 5;
-    CHECK(iclforge::sendspin::parse_player_chunk(other, Dialect::kSpecification).error() ==
-          ChunkError::kWrongId);
-    CHECK(iclforge::sendspin::parse_player_chunk(other, Dialect::kAiosendspin911).error() ==
-          ChunkError::kWrongId);
+    CHECK(iclforge::sendspin::parse_player_chunk(other).error() == ChunkError::kWrongId);
     std::array<std::uint8_t, 12> small{};
-    CHECK_FALSE(
-        iclforge::sendspin::write_player_chunk_header(small, 0, 0, Dialect::kSpecification));
-    CHECK(iclforge::sendspin::write_player_chunk_header(small, 0, 0, Dialect::kAiosendspin911));
-    std::array<std::uint8_t, 8> smaller{};
-    CHECK_FALSE(
-        iclforge::sendspin::write_player_chunk_header(smaller, 0, 0, Dialect::kAiosendspin911));
+    CHECK_FALSE(iclforge::sendspin::write_player_chunk_header(small, 0, 0));
 }
 
 TEST_CASE("chunks: send_ahead saturates at both ends", "[sendspin][chunks]") {

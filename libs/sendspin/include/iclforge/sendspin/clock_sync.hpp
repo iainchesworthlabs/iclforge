@@ -15,13 +15,12 @@ class SendspinTimeFilter;
 // client/time out, server/time back, and the time filter that maps server time to local time
 // and back.
 //
-// Exchanges run in bursts, as the time filter's Recommended Usage describes: a burst sends
-// kBurstLength exchanges one after another, each waiting for its reply, and feeds the filter
-// only the sample with the smallest max_error. Until the clock has converged the bursts follow
+// Exchanges run in bursts: a burst sends kBurstLength exchanges one after another, each waiting for
+// its reply, and feeds the filter only the sample with the smallest max_error above 0. Until the clock has converged the bursts follow
 // one another at once. The next kLearningBursts run kLearningInterval apart, since the bursts
 // before them all came within a second or two and say little about drift; after that one runs
-// every kBurstInterval. A reply that has not come within kReplyTimeout ends the burst with the
-// samples it has.
+// every kBurstInterval, counted from start to start, which must not pass 10 seconds. A reply that has
+// not come within kReplyTimeout ends the burst, and none of its samples count.
 //
 // Once converged, a burst whose best sample has a max_error well above the least of the last
 // kFloorBursts bursts' (floor_limit()) is left out of the filter. Measured on ESP32-S3 boards
@@ -53,7 +52,7 @@ namespace iclforge::sendspin {
 class ClockSync {
    public:
     static constexpr std::size_t kBurstLength = 8;
-    static constexpr std::int64_t kBurstInterval = 10'000'000;
+    static constexpr std::int64_t kBurstInterval = 9'000'000;
     static constexpr std::size_t kLearningBursts = 30;
     static constexpr std::int64_t kLearningInterval = 1'000'000;
     static constexpr std::int64_t kReplyTimeout = 5'000'000;
@@ -98,11 +97,17 @@ class ClockSync {
     [[nodiscard]] std::int64_t to_local(std::int64_t server_time) const;
     [[nodiscard]] std::int64_t to_server(std::int64_t local_time) const;
 
+    // The exchange in flight will not be answered (connection.md, Re-handshake): its burst starts
+    // again. What the filter knows stays.
+    void restart_burst();
+
     // Forgets everything, as after a reconnection to another server.
     void reset();
 
    private:
     void finish_burst(std::int64_t now);
+    // Drops the burst's samples and sets when the next one starts.
+    void end_burst(std::int64_t now);
     // Whether a converged burst whose best sample has `max_error` goes to the filter; the
     // burst's max_error joins the floor's window either way.
     [[nodiscard]] bool take(std::int64_t max_error);
@@ -113,6 +118,7 @@ class ClockSync {
     std::optional<std::int64_t> in_flight_;  // client_transmitted of the exchange awaiting a reply
     std::int64_t sent_at_ = 0;
     std::size_t burst_count_ = 0;
+    std::int64_t burst_started_ = 0;
     std::optional<std::int64_t> best_measurement_;
     std::int64_t best_max_error_ = 0;
     std::int64_t best_time_ = 0;

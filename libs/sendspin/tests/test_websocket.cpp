@@ -117,25 +117,30 @@ class RawClient {
     RawClient& operator=(RawClient&&) = delete;
 
     // Sends the upgrade request and reads the response to its blank line.
-    [[nodiscard]] bool upgrade() {
+    [[nodiscard]] bool upgrade(std::string_view origin = {}) { return status(origin).starts_with("HTTP/1.1 101"); }
+
+    // The response's head to that request, with an Origin header when one is given.
+    [[nodiscard]] std::string status(std::string_view origin) {
         if (socket_ == INVALID_SOCKET) {
-            return false;
+            return {};
         }
         const std::string request = "GET /sendspin HTTP/1.1\r\nHost: 127.0.0.1:" + std::to_string(port_) +
                                     "\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
-                                    "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n";
+                                    "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n" +
+                                    (origin.empty() ? std::string() : "Origin: " + std::string(origin) + "\r\n") +
+                                    "\r\n";
         if (!write(std::vector<std::uint8_t>(request.begin(), request.end()))) {
-            return false;
+            return {};
         }
         std::string response;
         char byte = 0;
         while (!response.ends_with("\r\n\r\n")) {
             if (httplib::detail::read_socket(socket_, &byte, 1, 0) != 1) {
-                return false;
+                return {};
             }
             response.push_back(byte);
         }
-        return response.starts_with("HTTP/1.1 101");
+        return response;
     }
 
     [[nodiscard]] bool write(const std::vector<std::uint8_t>& bytes) {
@@ -508,4 +513,29 @@ TEST_CASE("websocket: start refuses bad options and a port another listener hold
     options = loopback_options();
     options.port = holder->port();
     CHECK(start_listener(accepted, options) == nullptr);
+}
+
+TEST_CASE("websocket: a listener that refuses browsers answers an Origin header with 403",
+          "[sendspin][transport][websocket]") {
+    Accepted accepted;
+    websocket::ListenerOptions options = loopback_options();
+    options.refuse_origin = true;
+    const auto listener = start_listener(accepted, options);
+    REQUIRE(listener != nullptr);
+
+    RawClient browser(listener->port());
+    CHECK(browser.status("https://example.test").starts_with("HTTP/1.1 403"));
+    CHECK(accepted.pop(100ms) == nullptr);
+
+    RawClient native(listener->port());
+    CHECK(native.upgrade());
+    CHECK(accepted.pop() != nullptr);
+
+    // Without the option, as before, the header means nothing.
+    Accepted any;
+    const auto open = start_listener(any);
+    REQUIRE(open != nullptr);
+    RawClient page(open->port());
+    CHECK(page.upgrade("https://example.test"));
+    CHECK(any.pop() != nullptr);
 }

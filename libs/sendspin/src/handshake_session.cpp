@@ -10,7 +10,6 @@
 #include <vector>
 
 #include "iclforge/sendspin/crypto.hpp"
-#include "iclforge/sendspin/dialect.hpp"
 #include "iclforge/sendspin/handshake.hpp"
 #include "iclforge/sendspin/noise.hpp"
 
@@ -94,13 +93,11 @@ Step Responder::receive(std::string_view text) {
     if (!reference) {
         return fail(Failure::kBadHandshake);
     }
-    dialect_ = reference->category ? Dialect::kSpecification : Dialect::kAiosendspin911;
 
     crypto::Key32 psk = sentinel_psk();
     category_ = PskCategory::kSentinel;
     const bool names_sentinel =
-        reference->psk_id == sentinel_psk_id() &&
-        (!reference->category || *reference->category == PskCategory::kSentinel);
+        reference->psk_id == sentinel_psk_id() && reference->category == PskCategory::kSentinel;
     if (!names_sentinel) {
         const std::optional<PskCandidate> candidate = keyring_->find(reference->psk_id, reference->category);
         if (candidate) {

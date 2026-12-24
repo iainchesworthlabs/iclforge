@@ -78,6 +78,9 @@ class ScheduledPcmSink final : public sink::PcmSink {
     void burst(std::int64_t local_time_us, std::uint64_t first_frame, std::uint64_t frames) override;
     void write(std::span<const float> interleaved) override;
     void clear(std::uint64_t frames) override;
+    // Drops the frames due from `local_time_us` on and plays the ones before it. The device cannot
+    // give back part of its queue, so up to `horizon_us` that it already holds still plays.
+    void clear_from(std::int64_t local_time_us);
     void close() override;
     [[nodiscard]] const std::filesystem::path& file() const override { return file_; }
 
@@ -112,6 +115,9 @@ class ScheduledPcmSink final : public sink::PcmSink {
     std::size_t pending_offset_ = 0;
     std::uint64_t next_frame_ = 0;
     std::uint64_t written_frames_ = 0;
+    // Frames of the stream that clear_from() dropped. The numbers above, and the anchors', count
+    // the stream without them.
+    std::uint64_t cut_frames_ = 0;
     std::deque<Anchor> anchors_;
     bool device_open_ = false;
     // The stream has had its first burst, which sets its alignment.

@@ -180,14 +180,14 @@ bool SendspinStore::load() {
 }
 
 std::optional<hs::PskCandidate> SendspinStore::find(const iclforge::sendspin::crypto::Digest32& id,
-                                                    std::optional<hs::PskCategory> category) const {
+                                                    hs::PskCategory category) const {
     const std::lock_guard lock(mutex_);
-    if (!category || *category == hs::PskCategory::kPairing) {
+    if (category == hs::PskCategory::kPairing) {
         if (hs::psk_id(pairing_psk_) == id) {
             return hs::PskCandidate{.psk = pairing_psk_, .category = hs::PskCategory::kPairing, .server_key = {}};
         }
     }
-    if (!category || *category == hs::PskCategory::kLongTerm) {
+    if (category == hs::PskCategory::kLongTerm) {
         for (std::size_t i = 0; i < records_.size(); ++i) {
             if (hs::psk_id(records_[i].psk) == id) {
                 return hs::PskCandidate{
@@ -196,6 +196,11 @@ std::optional<hs::PskCandidate> SendspinStore::find(const iclforge::sendspin::cr
         }
     }
     return std::nullopt;
+}
+
+bool SendspinStore::holds_record() const {
+    const std::lock_guard lock(mutex_);
+    return records_.size() != 0;
 }
 
 bool SendspinStore::save_records() const {

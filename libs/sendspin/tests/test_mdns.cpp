@@ -1,6 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <condition_variable>
 #include <cstdint>
@@ -167,6 +168,22 @@ TEST_CASE("mdns: a browser asks for what a response left out", "[sendspin][mdns]
     REQUIRE(found.size() == 1);
     CHECK(found[0].url() == std::optional<std::string>("ws://192.168.1.20:8928/sendspin"));
     CHECK(state.missing(0).empty());
+}
+
+TEST_CASE("mdns: an advertised loopback or unspecified address is not one to connect to", "[sendspin][mdns]") {
+    const auto addresses = [](std::array<std::uint8_t, 4> address, bool loopback) {
+        const packets::Responder responder(kKitchen, "desk", address);
+        packets::BrowseState state("_sendspin._tcp", loopback);
+        const packets::BrowseState::Changes changes =
+            state.receive(parsed(*responder.respond(ptr_question(), 0, false)), 0);
+        return changes.found.empty() ? std::vector<std::string>{} : changes.found[0].addresses;
+    };
+    CHECK(addresses({127, 0, 0, 1}, false).empty());
+    CHECK(addresses({127, 9, 9, 9}, false).empty());
+    CHECK(addresses({0, 0, 0, 0}, false).empty());
+    CHECK(addresses({0, 0, 0, 0}, true).empty());
+    CHECK(addresses({127, 0, 0, 1}, true) == std::vector<std::string>{"127.0.0.1"});
+    CHECK(addresses({192, 168, 1, 20}, false) == std::vector<std::string>{"192.168.1.20"});
 }
 
 TEST_CASE("mdns: goodbyes and expiry lose an instance", "[sendspin][mdns]") {

@@ -15,41 +15,26 @@ constexpr std::uint8_t kFlagLast = 0x01;
 constexpr std::uint8_t kFlagFirst = 0x02;
 constexpr std::uint8_t kReservedFlagBits = 0xFC;
 
-// Data bytes each form fits in its first and later frames.
-struct Capacity {
-    std::size_t first;
-    std::size_t later;
-};
-
-[[nodiscard]] constexpr Capacity capacity(Dialect dialect) {
-    if (dialect == Dialect::kSpecification) {
-        return {.first = kMaxFramePlaintext - 3, .later = kMaxFramePlaintext - 2};
-    }
-    return {.first = kMaxFramePlaintext - 2, .later = kMaxFramePlaintext - 1};
-}
-
-[[nodiscard]] constexpr bool is_fragment_id(std::uint8_t id) {
-    return id == message_id::kFragment || id == message_id::kLegacyFragment ||
-           id == message_id::kLegacyFragmentLast;
-}
+// Data bytes the first and the later frames hold.
+constexpr std::size_t kFirstCapacity = kMaxFramePlaintext - 3;
+constexpr std::size_t kLaterCapacity = kMaxFramePlaintext - 2;
 
 }  // namespace
 
-std::size_t frame_count(std::size_t message_bytes, Dialect dialect) {
+std::size_t frame_count(std::size_t message_bytes) {
     if (message_bytes <= kMaxFramePlaintext) {
         return 1;
     }
-    const Capacity cap = capacity(dialect);
     const std::size_t data = message_bytes - 1;
-    return 1 + ((data - cap.first) + cap.later - 1) / cap.later;
+    return 1 + ((data - kFirstCapacity) + kLaterCapacity - 1) / kLaterCapacity;
 }
 
 std::size_t write_frame(std::span<const std::uint8_t> message, std::size_t index,
-                        std::span<std::uint8_t> frame, Dialect dialect) {
+                        std::span<std::uint8_t> frame) {
     if (message.empty() || frame.size() < kMaxFramePlaintext) {
         return 0;
     }
-    const std::size_t frames = frame_count(message.size(), dialect);
+    const std::size_t frames = frame_count(message.size());
     if (index >= frames) {
         return 0;
     }
@@ -57,21 +42,15 @@ std::size_t write_frame(std::span<const std::uint8_t> message, std::size_t index
         std::memcpy(frame.data(), message.data(), message.size());
         return message.size();
     }
-    const Capacity cap = capacity(dialect);
     const std::span<const std::uint8_t> data = message.subspan(1);
     const bool first = index == 0;
     const bool last = index + 1 == frames;
-    const std::size_t start = first ? 0 : cap.first + ((index - 1) * cap.later);
-    const std::size_t length = std::min(first ? cap.first : cap.later, data.size() - start);
+    const std::size_t start = first ? 0 : kFirstCapacity + ((index - 1) * kLaterCapacity);
+    const std::size_t length = std::min(first ? kFirstCapacity : kLaterCapacity, data.size() - start);
 
     std::size_t header = 0;
-    if (dialect == Dialect::kSpecification) {
-        frame[header++] = message_id::kFragment;
-        frame[header++] = static_cast<std::uint8_t>((first ? kFlagFirst : 0U) |
-                                                    (last ? kFlagLast : 0U));
-    } else {
-        frame[header++] = last ? message_id::kLegacyFragmentLast : message_id::kLegacyFragment;
-    }
+    frame[header++] = message_id::kFragment;
+    frame[header++] = static_cast<std::uint8_t>((first ? kFlagFirst : 0U) | (last ? kFlagLast : 0U));
     if (first) {
         frame[header++] = message.front();
     }
@@ -99,10 +78,8 @@ std::string_view describe(FrameError error) {
             return "a later fragment with no fragmented message in flight";
         case FrameError::kInterleaved:
             return "an unfragmented message while a fragmented one is in flight";
-        case FrameError::kMixedForms:
-            return "fragments of two forms in one message";
         case FrameError::kBadOriginalId:
-            return "a fragment whose original message ID is a fragment ID";
+            return "a fragment whose original message ID is the fragment ID";
         case FrameError::kTooLarge:
             return "a reassembled message larger than the receiver allows";
     }
@@ -116,7 +93,7 @@ void Reassembler::reset() {
     } else {
         buffer_.clear();
     }
-    state_ = State::kIdle;
+    in_flight_ = false;
     delivered_ = false;
 }
 
@@ -142,7 +119,7 @@ Reassembler::Result Reassembler::append(std::span<const std::uint8_t> data, bool
     if (!last) {
         return {};
     }
-    state_ = State::kIdle;
+    in_flight_ = false;
     delivered_ = true;
     return {.error = FrameError::kNone, .message = buffer_};
 }
@@ -173,40 +150,16 @@ Reassembler::Result Reassembler::push(std::span<const std::uint8_t> frame) {
             if (frame.size() < 3) {
                 return fail(FrameError::kTruncatedFragment);
             }
-            if (is_fragment_id(frame[2])) {
+            if (frame[2] == message_id::kFragment) {
                 return fail(FrameError::kBadOriginalId);
             }
-            state_ = State::kSpecification;
+            in_flight_ = true;
             return append(frame.subspan(2), last);
         }
-        if (state_ == State::kIdle) {
+        if (!in_flight()) {
             return fail(FrameError::kContinuationWithNone);
         }
-        if (state_ != State::kSpecification) {
-            return fail(FrameError::kMixedForms);
-        }
         return append(frame.subspan(2), last);
-    }
-
-    if (id == message_id::kLegacyFragment || id == message_id::kLegacyFragmentLast) {
-        const bool last = id == message_id::kLegacyFragmentLast;
-        if (state_ == State::kIdle) {
-            if (last) {
-                return fail(FrameError::kContinuationWithNone);
-            }
-            if (frame.size() < 2) {
-                return fail(FrameError::kTruncatedFragment);
-            }
-            if (is_fragment_id(frame[1])) {
-                return fail(FrameError::kBadOriginalId);
-            }
-            state_ = State::kAiosendspin911;
-            return append(frame.subspan(1), false);
-        }
-        if (state_ != State::kAiosendspin911) {
-            return fail(FrameError::kMixedForms);
-        }
-        return append(frame.subspan(1), last);
     }
 
     if (in_flight()) {

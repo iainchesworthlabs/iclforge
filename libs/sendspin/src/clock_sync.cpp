@@ -24,15 +24,18 @@ std::optional<messages::ClientTime> ClockSync::poll(std::int64_t now) {
         if (now - sent_at_ < kReplyTimeout) {
             return std::nullopt;
         }
-        // The reply is overdue: the burst ends with what it has.
+        // The reply is overdue, which makes the burst invalid.
         in_flight_.reset();
-        finish_burst(now);
+        end_burst(now);
     }
     if (now < next_due_) {
         return std::nullopt;
     }
     if (!base_) {
         base_ = now - 1;
+    }
+    if (burst_count_ == 0) {
+        burst_started_ = now;
     }
     in_flight_ = now;
     sent_at_ = now;
@@ -51,7 +54,7 @@ void ClockSync::receive(const messages::ServerTime& time, std::int64_t now) {
     const std::int64_t t4 = now;
     const std::int64_t measurement = ((t2 - t1) + (t3 - t4)) / 2;
     const std::int64_t max_error = ((t4 - t1) - (t3 - t2)) / 2;
-    if (max_error >= 0 && (!best_measurement_ || max_error < best_max_error_)) {
+    if (max_error > 0 && (!best_measurement_ || max_error < best_max_error_)) {
         best_measurement_ = measurement;
         best_max_error_ = max_error;
         best_time_ = t4;
@@ -109,10 +112,14 @@ void ClockSync::finish_burst(std::int64_t now) {
             ++rejected_;
         }
     }
+    end_burst(now);
+}
+
+void ClockSync::end_burst(std::int64_t now) {
     best_measurement_.reset();
     burst_count_ = 0;
     if (converged_) {
-        next_due_ = now + (learning_left_ > 0 ? kLearningInterval : kBurstInterval);
+        next_due_ = std::max(now, burst_started_ + (learning_left_ > 0 ? kLearningInterval : kBurstInterval));
     } else if (confirming_) {
         next_due_ = now + kLearningInterval;
     } else {
@@ -132,12 +139,22 @@ std::int64_t ClockSync::to_server(std::int64_t local_time) const {
     return filter_->compute_server_time(local_time - base_.value_or(0));
 }
 
+void ClockSync::restart_burst() {
+    if (in_flight_ || burst_count_ > 0) {
+        in_flight_.reset();
+        best_measurement_.reset();
+        burst_count_ = 0;
+        next_due_ = burst_started_;
+    }
+}
+
 void ClockSync::reset() {
     filter_->reset();
     base_.reset();
     in_flight_.reset();
     sent_at_ = 0;
     burst_count_ = 0;
+    burst_started_ = 0;
     best_measurement_.reset();
     best_max_error_ = 0;
     best_time_ = 0;

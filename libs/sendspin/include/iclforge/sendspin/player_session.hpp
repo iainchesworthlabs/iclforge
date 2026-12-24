@@ -14,7 +14,6 @@
 #include "iclforge/sendspin/channel.hpp"
 #include "iclforge/sendspin/chunks.hpp"
 #include "iclforge/sendspin/clock_sync.hpp"
-#include "iclforge/sendspin/dialect.hpp"
 #include "iclforge/sendspin/handshake.hpp"
 #include "iclforge/sendspin/handshake_session.hpp"
 #include "iclforge/sendspin/messages.hpp"
@@ -33,13 +32,15 @@
 // The session runs the handshake as the Noise responder, answers server/hello with its
 // client/hello, checks each server/activate as messaging.md's admissibility rules say,
 // synchronises its clock once activated, reports client/state, and hands the player@v1 stream
-// and the server's commands to its listener. With an aiosendspin 9.1.1 server, which it
-// recognises from Noise message 1, it speaks 9.1.1's forms.
+// and the server's commands to its listener. The first client/state waits for the clock to
+// converge, so that a server starts nothing the player could not place in time. A malformed message
+// closes the connection (messaging.md, Invalid fields).
 //
 // A pairing activation runs one attempt of the method it names (pairing_flow::ClientPairing).
-// From that activation until the next, or until the re-handshake after a pairing, the session
-// sends only pairing messages: no clock exchanges and no client/state, which aiosendspin 9.1.1
-// requires (C6, C25).
+// While pairing is the only activity the session makes no clock exchanges.
+//
+// A re-handshake changes the keys alone: roles, streams, the clock and the state reported stay,
+// and the server's next message is a server/activate.
 //
 // Admission between servers is the owner's (connection.md, Multiple servers; Arbiter in
 // arbiter.hpp decides it): the session asks its listener about every admissible activation
@@ -78,7 +79,7 @@ struct PlayerConfig {
     std::vector<std::string> supported_roles{"player@v1"};
     messages::PlayerSupport player_support;
     std::optional<player::Support> iclforge_support;
-    // The pairing methods offered: pairing_psk, and at most one code method.
+    // The pairing methods offered, pairing_psk among them.
     std::vector<messages::PairMethodDescriptor> pair_methods;
     // The static pairing code, eight ASCII digits, when pair_methods offers static_code.
     std::string static_code;
@@ -91,7 +92,7 @@ struct PlayerConfig {
     // Bounds one reassembled message, ID included.
     std::size_t max_message_bytes = 4 * 1024 * 1024;
     // The most tokens one JSON message may hold: every value, key and container is one, of 16
-    // bytes. A message over it is dropped as a malformed one is, before any storage is taken for
+    // bytes. A message over it is dropped before any storage is taken for
     // it. Up to 64 tokens live in the session's own frame; a larger message takes one block of 16
     // times its tokens, so this is what bounds that block: 64 KB at the default, which a host
     // has, 8 KB at kSinkMaxJsonTokens, which a board with no PSRAM needs. Below 64 it bounds the
@@ -99,7 +100,6 @@ struct PlayerConfig {
     std::size_t max_json_tokens = 4096;
     // The other roles' support objects, offered with the roles listed, and their states reported
     // while each role is active.
-    std::optional<source::Support> source_support = std::nullopt;
     std::optional<visualizer::Support> visualizer_support = std::nullopt;
     source::State source_state{};
     artwork::Channels artwork_state{};
@@ -130,6 +130,11 @@ class PlayerListener {
     virtual void on_stream_start(const messages::PlayerStream& stream) = 0;
     // Drop everything buffered and carry on with chunks received after this.
     virtual void on_stream_clear() = 0;
+    // Drop what plays from `local_time` on, as on_audio() gives times, and keep what plays before it.
+    // The clock's estimate may have moved a little since a chunk was given its time.
+    virtual void on_stream_clear_from(std::int64_t local_time) = 0;
+    // The server sends no more; what is buffered may still play. When the role was taken away
+    // instead, on_stream_clear() comes first.
     virtual void on_stream_end() = 0;
     // One encoded frame to play from `local_time`: the chunk's timestamp mapped to local time,
     // less the output delay.
@@ -181,7 +186,11 @@ class PlayerListener {
     //
     // server/state's objects for the roles that are active, as the message carries them.
     virtual void on_server_state(const messages::ServerState& /*state*/) {}
-    // artwork@v1's stream began or changed; one of its messages, in order; and its end.
+    // A role whose state the server sends was taken away: what it showed, and any update scheduled,
+    // is discarded.
+    virtual void on_state_role_removed(std::string_view /*role*/) {}
+    // artwork@v1's stream began or changed: a channel whose configuration changed loses its pending
+    // image, and one without a source its current image too; one of its messages, in order; and its end.
     virtual void on_artwork_stream_start(const artwork::Channels& /*channels*/) {}
     virtual void on_artwork_message(const artwork::Message& /*message*/) {}
     virtual void on_artwork_stream_end() {}
@@ -189,9 +198,14 @@ class PlayerListener {
     virtual void on_visualizer_stream_start(const visualizer::StreamStart& /*start*/) {}
     virtual void on_visualizer_frame(const visualizer::Frame& /*frame*/, std::int64_t /*local_time*/) {}
     virtual void on_visualizer_stream_clear() {}
+    // As on_stream_clear_from().
+    virtual void on_visualizer_stream_clear_from(std::int64_t /*local_time*/) {}
     virtual void on_visualizer_stream_end() {}
-    // source@v1: the server's start, which arrives only while the client is available, or stop.
-    virtual void on_source_command(source::Command /*command*/) {}
+    // source@v1: the server's start, which arrives only while the client is available and is answered
+    // with start_source_stream() or end_source_stream(); or its stop, after which the session has
+    // ended the stream. A stop may say that the format was not taken: a later start then announces
+    // FLAC or PCM in 16 or 24 bits, 1 or 2 channels, at 16, 44.1 or 48 kHz.
+    virtual void on_source_command(const source::CommandMessage& /*command*/) {}
 };
 
 class PlayerSession {
@@ -234,8 +248,8 @@ class PlayerSession {
     // is active, and cut to the keys this sink's support object lists in `requests`. Nothing goes
     // out when none is left, so a sink that lists none sends none.
     [[nodiscard]] SessionOutput send_iclforge_request(const player::Request& request);
-    // source@v1's input stream: opened only after the server's start while available, its chunks,
-    // and its end.
+    // source@v1's input stream: opened only after the server's start, in a codec it takes, or changed
+    // in place; its chunks; and its end, which with no stream open declines the start.
     [[nodiscard]] SessionOutput start_source_stream(const messages::ClientStreamStart& start);
     [[nodiscard]] SessionOutput send_source_audio(std::int64_t timestamp_us, std::span<const std::uint8_t> frame);
     [[nodiscard]] SessionOutput end_source_stream();
@@ -257,18 +271,19 @@ class PlayerSession {
         kHello,        // waiting for server/hello
         kProvisional,  // waiting for the first server/activate
         kActive,
+        kRekeyed,      // a re-handshake done: waiting for its server/activate
         kClosed,
     };
 
     [[nodiscard]] Phase phase() const { return phase_; }
-    [[nodiscard]] Dialect dialect() const { return dialect_; }
     [[nodiscard]] const crypto::Key32& server_key() const { return server_key_; }
     [[nodiscard]] std::optional<handshake::PskCategory> psk_category() const { return category_; }
     // The server named a PSK this player does not hold, and the handshake completed under the
-    // Sentinel: the server holds a pairing the player has lost. Against aiosendspin 9.1.1 the
-    // server then fails the handshake, and the player's owner reports it.
+    // Sentinel: the server holds a pairing the player has lost.
     [[nodiscard]] bool fell_back() const { return fell_back_; }
     [[nodiscard]] const std::string& server_name() const { return server_name_; }
+    // The codecs the server takes from source@v1; empty when it does not support the role.
+    [[nodiscard]] const std::vector<messages::Codec>& source_codecs() const { return source_codecs_; }
     [[nodiscard]] const std::vector<messages::Activity>& activities() const { return activities_; }
     [[nodiscard]] const std::vector<std::string>& active_roles() const { return active_roles_; }
     [[nodiscard]] bool clock_converged() const { return clock_.converged(); }
@@ -281,7 +296,7 @@ class PlayerSession {
     [[nodiscard]] bool artwork_streaming() const { return artwork_stream_.has_value(); }
     [[nodiscard]] bool visualizer_streaming() const { return visualizer_stream_.has_value(); }
     // source@v1: the server has started the source, and the input stream is open.
-    [[nodiscard]] bool source_started() const { return source_started_; }
+    [[nodiscard]] bool source_started() const { return source_pending_ || source_stream_open_; }
     [[nodiscard]] bool source_streaming() const { return source_stream_open_; }
     // A pairing activity is declared: from its server/activate until the next, or until the
     // re-handshake after a pairing.
@@ -301,29 +316,26 @@ class PlayerSession {
     // hands to on_rehandshake() with that storage already released.
     [[nodiscard]] SessionOutput on_json_message(std::string_view text, std::int64_t arrival,
                                                 bool& rehandshake);
+    [[nodiscard]] SessionOutput on_command(const messages::ServerCommand& command);
     [[nodiscard]] SessionOutput on_activate(const messages::Activate& activate);
     [[nodiscard]] SessionOutput on_rehandshake(std::string_view text);
     [[nodiscard]] SessionOutput pairing_step(pairing_flow::Step step);
     void end_pairing();
     // Tells the listener when pairing_attempt_in_progress() has changed.
     void report_attempt();
-    // The availability client/state reports now.
-    [[nodiscard]] bool available_now() const;
-    void send_state(SessionOutput& out);
-    // Hands the listener one player@v1 chunk, unless it is a replay.
-    void deliver_audio(std::int64_t timestamp_us, std::span<const std::uint8_t> frame);
-    // Forgets the held chunks and the last timestamp: the stream began again or was cleared, and
-    // whatever was held for the clock's first exchange is no longer wanted in the new format or
-    // the empty buffer those imply.
-    void restart_audio();
-    // The stream ended: chunks still held for the clock's first exchange were never a replay and
-    // are not discarded like restart_audio()'s - they are delivered now, with whatever time
-    // mapping the clock can give before its own convergence gates on it (roles/player/v1.md,
-    // Audio Chunks; a server can end a stream well within kReplyTimeout of activation).
-    void end_audio();
+    // Sends client/state when one is owed and may go: a role is active and the clock has converged.
+    void report(SessionOutput& out);
+    // `role`'s state changed: a report is owed if the role is active.
+    [[nodiscard]] SessionOutput changed(std::string_view role);
+    [[nodiscard]] messages::ClientState current_state() const;
     void send_clock(SessionOutput& out);
-    [[nodiscard]] bool player_active() const;
-    [[nodiscard]] bool iclforge_active() const;
+    // Takes back what an activation removed, before the new roles are in place.
+    void remove_roles(const std::vector<std::string>& roles, bool playback, SessionOutput& out);
+    // The method and format `activation` names are ones this player offers and the PSK allows.
+    [[nodiscard]] bool takes(const std::optional<messages::PairingActivation>& activation) const;
+    [[nodiscard]] bool plays() const;
+    // Pairing alone is declared, when nothing else goes out.
+    [[nodiscard]] bool only_pairing() const;
     [[nodiscard]] bool role_active(std::string_view role) const;
     // Whether the player listed `stream`'s data type and sample rate.
     [[nodiscard]] bool lists(const player::StreamStart& stream) const;
@@ -343,15 +355,15 @@ class PlayerSession {
     std::unique_ptr<handshake::Responder> responder_;
     std::unique_ptr<handshake::Responder> rehandshake_;
     std::optional<Channel> channel_;
-    Dialect dialect_ = Dialect::kSpecification;
     crypto::Key32 server_key_{};
     std::optional<handshake::PskCategory> category_;
     bool fell_back_ = false;
     std::string server_name_;
+    std::vector<messages::Codec> source_codecs_;
 
     std::vector<messages::Activity> activities_;
     std::vector<std::string> active_roles_;
-    std::size_t activations_ = 0;
+    bool activated_ = false;
 
     // Pairing activations since the last handshake (pairing.md, Pairing index).
     std::uint32_t pairing_index_ = 0;
@@ -360,21 +372,13 @@ class PlayerSession {
     bool reported_attempt_ = false;
     // Set once paired, until the server's re-handshake arrives or the wait times out.
     std::optional<std::int64_t> rehandshake_due_;
-    // A re-handshake has completed on this connection: the server's next message may be its
-    // server/activate, since the specification re-sends neither hello (connection.md, Re-handshake).
-    bool rehandshaken_ = false;
 
     ClockSync clock_;
-    bool reported_available_ = false;
-    bool sent_state_ = false;
+    // A client/state is owed: after an activation that added a role, or a change since the last.
+    bool state_due_ = false;
     bool external_source_ = false;
     messages::PlayerState state_;
     std::optional<messages::PlayerStream> stream_;
-    // player@v1's chunks from an aiosendspin 9.1.1 server that came before the clock's first
-    // exchange, held for it, and the timestamp of the last chunk the listener had (C13).
-    std::vector<std::pair<std::int64_t, std::vector<std::uint8_t>>> held_audio_;
-    std::uint64_t held_audio_bytes_ = 0;
-    std::optional<std::int64_t> last_audio_timestamp_;
     player::State iclforge_state_;
     std::optional<player::StreamStart> burst_stream_;
 
@@ -385,8 +389,11 @@ class PlayerSession {
     // The artwork transfer in flight: its channel and the bytes still to come.
     std::optional<std::pair<std::size_t, std::uint32_t>> artwork_transfer_;
     std::optional<visualizer::StreamStart> visualizer_stream_;
-    bool source_started_ = false;
+    // The server's start, until a stream is opened by it or it is declined.
+    bool source_pending_ = false;
     bool source_stream_open_ = false;
+    // A client-stream/end held back by a re-handshake.
+    bool source_end_due_ = false;
 };
 
 }  // namespace iclforge::sendspin
