@@ -8,7 +8,7 @@ This is a separate dialog, because a lossless encode has no bit rate, coding mod
 source in the workbench.
 
 1. Click **Choose WAV…** and select the source.
-2. Change the **Save as…** name if necessary. The extension selects the file type: `.thd`, `.mkv`, `.mp4`, or `.m2ts` and `.ts`.
+2. Change the **Save as…** name if necessary. The extension selects the file type: `.thd`, `.mkv`, `.mp4`, `.ts` or `.m2ts` (Blu-ray packets).
 3. Set the options that you want.
 4. Click **Encode**.
 

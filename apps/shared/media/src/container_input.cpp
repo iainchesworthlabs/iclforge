@@ -369,6 +369,7 @@ constexpr std::size_t kContainerSniffBytes = 64 * 1024;
                                                 .codec = codec_of_mpegts(other),
                                                 .language = other.language});
     }
+    facts.codec_changed = stream.codec_changed;
     if (stream.service.has_value()) {
         const iclforge::containers::mpegts::ServiceInfo& service = *stream.service;
         facts.service_present = true;

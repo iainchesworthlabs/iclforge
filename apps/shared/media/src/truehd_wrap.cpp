@@ -86,7 +86,12 @@ std::expected<Scan, std::string> scan_stream(std::span<const std::byte> stream,
     return scan;
 }
 
-std::expected<std::vector<std::byte>, std::string> mux(Container container, const Scan& scan) {
+std::expected<std::vector<std::byte>, std::string> mux(
+    Container container, const Scan& scan,
+    std::span<const std::span<const std::byte>> core_frames) {
+    if (!core_frames.empty() && container != Container::kM2ts) {
+        return std::unexpected(std::string{"an AC-3 core goes only into an .m2ts file"});
+    }
     switch (container) {
         case Container::kMatroska: {
             mkv::MuxOptions options;
@@ -118,13 +123,19 @@ std::expected<std::vector<std::byte>, std::string> mux(Container container, cons
             }
             return std::move(*file);
         }
-        case Container::kTransport: {
+        case Container::kTransport:
+        case Container::kM2ts: {
             // TH spec §21.2 gives TrueHD stream_type 0x83 under Blu-ray.
-            auto file = ts::mux(ts::AudioTrack{.codec = ts::AudioCodec::kTruehd,
-                                               .sample_rate = scan.info.sample_rate,
-                                               .channels = scan.channels,
-                                               .samples_per_frame = scan.samples_per_unit},
-                                scan.units, ts::MuxOptions{.profile = ts::BroadcastProfile::kBluray});
+            const ts::MuxOptions options =
+                container == Container::kM2ts
+                    ? ts::m2ts_options()
+                    : ts::MuxOptions{.profile = ts::BroadcastProfile::kBluray};
+            auto file =
+                ts::mux_with_core(ts::AudioTrack{.codec = ts::AudioCodec::kTruehd,
+                                                 .sample_rate = scan.info.sample_rate,
+                                                 .channels = scan.channels,
+                                                 .samples_per_frame = scan.samples_per_unit},
+                                  scan.units, core_frames, options);
             if (!file) {
                 return std::unexpected(std::string{ts::describe(file.error())});
             }
@@ -144,8 +155,11 @@ std::optional<Container> container_of(std::string_view path) {
     if (ext == ".mp4" || ext == ".m4a" || ext == ".mov") {
         return Container::kMp4;
     }
-    if (ext == ".ts" || ext == ".m2ts") {
+    if (ext == ".ts") {
         return Container::kTransport;
+    }
+    if (ext == ".m2ts" || ext == ".mts") {
+        return Container::kM2ts;
     }
     return std::nullopt;
 }

@@ -206,7 +206,9 @@ int run_truehd_atmos(std::string_view objects_path, std::string_view out_path,
                                                          "truehd-drc-start-up-gain=",
                                                          "truehd-bed=",
                                                          "truehd-objects-lfe=",
-                                                         "sign-objects", "signing-key=",
+                                                         "truehd-core=",
+                                                         "sign-objects",
+                                                         "signing-key=",
                                                          "verify"});
         refused != kExitOk) {
         return refused;
@@ -216,9 +218,12 @@ int run_truehd_atmos(std::string_view objects_path, std::string_view out_path,
     if (kind == EncodeOutput::kUnknown) {
         fmt::println(stderr,
                      "error: truehd-atmos writes a bare .thd, or Matroska (.mkv), MP4 (.mp4) or a "
-                     "Blu-ray transport stream (.ts) - not '{}'",
+                     "Blu-ray transport stream (.ts, .m2ts) - not '{}'",
                      lower_extension(out_path));
         return kExitUsage;
+    }
+    if (const int refused = check_core_output(meta, out_path); refused != kExitOk) {
+        return refused;
     }
 
     // An ADM master (BW64 or RF64, as `atmos-adm` reads) gives the channels and their paths itself:
@@ -616,7 +621,7 @@ int run_truehd_atmos(std::string_view objects_path, std::string_view out_path,
     if (kind == EncodeOutput::kMp4) {
         return run_mp4_truehd(stream, objects_path, out_path);
     }
-    return run_ts_truehd(stream, objects_path, out_path, "");
+    return run_ts_truehd(stream, objects_path, out_path, "", meta);
 }
 
 }  // namespace forge_cli::commands

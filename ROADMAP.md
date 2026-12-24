@@ -96,7 +96,7 @@ The substream for Atmos objects is **provisional**. No external program reads it
 | Decoder | Heavy DRC. The streams do not show the position of its bits. |
 | Encoder | An IIR filter, LSB bypass, a negative output shift, heavy DRC, noise, and MLP output |
 | Atmos objects (provisional) | A read by an external decoder. The Dolby Reference Player plays the bed, but it did not read the object metadata at 96 or 192 kHz. There are no measurements of the bed render for positions between the loudspeakers, for the height and for the size. `truehd-atmos` does not read IAB. |
-| Containers | An M2TS writer, and the combination of TrueHD with an AC-3 core on a disc ([`libs/containers/ERRATA.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/containers/ERRATA.md)). There is no external oracle for the MAT reader. |
+| Containers | A test of an `.m2ts` file with a disc player, and the PES headers of a disc's AC-3 core ([`libs/containers/ERRATA.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/containers/ERRATA.md)). There is no external oracle for the MAT reader. |
 | Forge | `live` and `fmp4` refuse TrueHD. There is no recorded run of `play` that sends TrueHD to a receiver. |
 | Hearth | A recorded run of MAT on WASAPI and Core Audio. On Android there is one run, in stereo, with a Shield Pro and one receiver. A network group does not start at the restart before a seek. |
 | Crucible | A recorded run of the TrueHD mode with a receiver |

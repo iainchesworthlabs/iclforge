@@ -2418,6 +2418,18 @@ bool parse_options(std::span<char*> tokens, Options& out, std::string_view comma
                     break;
             }
         }
+        // The AC-3 core of a Blu-ray TrueHD track.
+        if (key == "truehd-core" && (command == "ts" || command == "remux" ||
+                                     command == "truehd-encode" || command == "truehd-atmos")) {
+            if (value.empty()) {
+                fmt::println(stderr,
+                             "error: truehd-core needs the path of an AC-3 file, or a bitrate in "
+                             "kbit/s to encode one at");
+                return false;
+            }
+            out.thd_core = std::string{value};
+            continue;
+        }
         // TrueHD Atmos encoding: the bed and the LFE of the objects.
         if (command == "truehd-atmos" && key == "truehd-bed") {
             if (value.empty()) {
@@ -4908,6 +4920,14 @@ void note_packed_audio(std::string_view in_path, const iclforge::apps::PackedAud
                      : std::string{});
 }
 
+void warn_codec_changed(std::string_view in_path, std::string_view codec) {
+    fmt::println(
+        stderr,
+        "warning: {}: the programme goes on in another codec after its {}, and only the {} "
+        "is read",
+        in_path, codec, codec);
+}
+
 std::vector<std::byte> read_elementary_stream(std::string_view in_path, bool reads_truehd,
                                               std::size_t* ac3_core_frames) {
     auto bytes = read_all(in_path);
@@ -4929,6 +4949,9 @@ std::vector<std::byte> read_elementary_stream(std::string_view in_path, bool rea
     }
     if (ac3_core_frames != nullptr) {
         *ac3_core_frames = 0;
+    }
+    if (result.container.codec_changed && result.codec.has_value()) {
+        warn_codec_changed(in_path, iclforge::apps::codec_name(*result.codec));
     }
     if (result.packed_audio) {
         note_packed_audio(in_path, *result.packed_audio);

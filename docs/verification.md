@@ -311,7 +311,7 @@ FFmpeg refuses each substream with a `substreamid` other than 0. Thus it cannot 
 
 **AC-4** is not in the table, because FFmpeg has no AC-4 decoder ([AC-4](#ac-4)).
 
-**The TrueHD containers.** `tools/checks/verify_truehd_containers.py` compares them with FFmpeg in the two directions, bit for bit. FFmpeg is the only reference, and cannot read MAT. One receiver played MAT, and no disc player read the files ([`libs/containers/ERRATA.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/containers/ERRATA.md)).
+**The TrueHD containers.** `tools/checks/verify_truehd_containers.py` compares them with FFmpeg in the two directions, bit for bit. This includes `.m2ts` files with an AC-3 core. FFmpeg is the only reference, and cannot read MAT. One receiver played MAT, and no disc player read the files ([`libs/containers/ERRATA.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/containers/ERRATA.md)).
 
 **The AC-4 content signature.** OpenSSL examines the certificates, the chain and the ECDSA signature, and refuses a change of one bit (`tools/checks/check_content_signature_openssl.py`). We use a signature from `forge` and one sample, which is not in the repository (`ICLFORGE_CONTENT_SIGNATURE_SAMPLE`). The library tests examine the other rules of CS spec v2.5 and v2.6. These limits stay:
 

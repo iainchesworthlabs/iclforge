@@ -51,6 +51,9 @@ namespace wrap = iclforge::apps::truehd_wrap;
 
 using Scan = wrap::Scan;
 
+// An AC-3 frame's samples (A/52 §5.3.1: six blocks of 256).
+constexpr std::uint64_t kCoreFrameSamples = 1536;
+
 std::string error_text(const th::Error& error) {
     return error.detail.empty() ? std::string{th::to_string(error.kind)}
                                 : fmt::format("{}: {}", th::to_string(error.kind), error.detail);
@@ -152,7 +155,7 @@ int run_mp4_truehd(std::span<const std::byte> stream, std::string_view in_path,
 }
 
 int run_ts_truehd(std::span<const std::byte> stream, std::string_view in_path,
-                  std::string_view out_path, std::string_view profile_name) {
+                  std::string_view out_path, std::string_view profile_name, const Options& meta) {
     // TH spec §21.2 gives TrueHD stream_type 0x83 under Blu-ray; DVB and ATSC define no TrueHD
     // carriage, so naming either with a TrueHD input is a contradiction worth stopping at.
     if (!profile_name.empty() && profile_name != "bluray") {
@@ -162,11 +165,31 @@ int run_ts_truehd(std::span<const std::byte> stream, std::string_view in_path,
                      profile_name);
         return kExitUsage;
     }
+    if (const int refused = check_core_output(meta, out_path); refused != kExitOk) {
+        return refused;
+    }
     const auto scan = scan_stream(stream, in_path);
     if (!scan) {
         return kExitInput;
     }
-    const auto file = wrap::mux(wrap::Container::kTransport, *scan);
+    const bool m2ts = wrap::container_of(out_path) == wrap::Container::kM2ts;
+    Ac3Core core;
+    if (!meta.thd_core.empty()) {
+        if (scan->info.sample_rate % 48000 != 0) {
+            fmt::println(stderr,
+                         "error: a Blu-ray track's AC-3 core is at 48 kHz, beside TrueHD at 48, 96 "
+                         "or 192 kHz; {} is at {} Hz",
+                         in_path, scan->info.sample_rate);
+            return kExitUsage;
+        }
+        auto loaded = load_ac3_core(stream, in_path, meta);
+        if (!loaded) {
+            return loaded.error();
+        }
+        core = std::move(*loaded);
+    }
+    const auto file =
+        wrap::mux(m2ts ? wrap::Container::kM2ts : wrap::Container::kTransport, *scan, core.frames);
     if (!file) {
         fmt::println(stderr, "error: {}", file.error());
         return kExitInput;
@@ -174,12 +197,31 @@ int run_ts_truehd(std::span<const std::byte> stream, std::string_view in_path,
     if (!write_file(out_path, *file)) {
         return kExitOutput;
     }
+    const auto status = status_stream();
     status_println(
-        status_stream(),
+        status,
         "wrote {} {} access units ({} Hz, {} channels, {} bytes) to {} (Blu-ray profile, "
-        "188-byte packets)",
+        "{}-byte packets)",
         scan->units.size(), codec_label(scan->info.major_sync), scan->info.sample_rate,
-        scan->channels, file->size(), out_path);
+        scan->channels, file->size(), out_path, m2ts ? 192 : 188);
+    if (!core.frames.empty()) {
+        // The frames that start while the TrueHD plays, which is what the writer keeps.
+        const std::uint64_t samples =
+            static_cast<std::uint64_t>(scan->units.size()) * scan->samples_per_unit;
+        const std::uint64_t needed =
+            (samples * 48000 / scan->info.sample_rate + kCoreFrameSamples - 1) / kCoreFrameSamples;
+        const std::uint64_t written = std::min<std::uint64_t>(needed, core.frames.size());
+        status_println(status,
+                       "  AC-3 core: {} frames ({} channels, {} kbit/s) between the access units",
+                       written, core.channels,
+                       core.frames.front().size() * 8 * 48000 / kCoreFrameSamples / 1000);
+        if (core.frames.size() < needed) {
+            fmt::println(stderr,
+                         "warning: the AC-3 core is shorter than the TrueHD: {} frames where {} "
+                         "would cover it",
+                         core.frames.size(), needed);
+        }
+    }
     return kExitOk;
 }
 

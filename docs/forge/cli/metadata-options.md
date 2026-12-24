@@ -1231,6 +1231,9 @@ truehd-encode (after the positional arguments):
   truehd-downmix-gains=C,S,LFE,R
                     four gains of the downmix in dB, 0 to -60 or off: for C, for Ls
                     and Rs, for LFE, and for Lrs and Rrs (default -3,-3,off,-3)
+  truehd-core=<in.ac3>|<kbit/s>
+                    an .m2ts output only: add the AC-3 core of a Blu-ray track, from an
+                    AC-3 file at 48 kHz or encoded from the stream (also for ts and remux)
   truehd-restart=N  access units between restart headers, 1 or 8 to 4096 (default 128)
   truehd-peak-rate=KBPS
                     the maximum rate that the stream declares, kbit/s (default 18000)

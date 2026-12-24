@@ -1053,7 +1053,7 @@ The model uses the declared rate of the first major sync, or `truehd-bitrate=KBP
 |---|---|
 | `mkv` | `A_TRUEHD` |
 | `mp4` | An `mlpa` entry with its `dmlp` box, and an edit list that removes the padding samples of the last unit |
-| `ts` | A Blu-ray transport stream (`stream_type` `0x83`, `HDMV` registration). The third argument is `bluray` or nothing. `dvb` and `atsc` are usage errors. For the other codecs, `bluray` is a usage error. |
+| `ts` | A Blu-ray transport stream (`stream_type` `0x83`, `HDMV` registration). The third argument is `bluray` or nothing. `dvb` and `atsc` are usage errors. |
 | `remux` to `.ts` | The Blu-ray profile, if you do not give a profile |
 | `spdif` | MAT 1.0 bursts of 61,440 bytes (IEC 61937 data type 22). For a `.wav` output, the file is PCM16 with eight channels, at four times 48 or 44.1 kHz. For other names, it is raw bursts, the same as the `spdif` muxer of FFmpeg. |
 | `unspdif` | Reads the two forms of `spdif` |
@@ -1089,7 +1089,7 @@ In FFmpeg, the strict decode of a cut gives the same samples as that part of the
 
 #### `truehd-encode`
 
-`truehd-encode <in.wav> <out.thd|out.mkv|out.mp4|out.ts>` encodes PCM with no loss. A TrueHD decoder gives back the same samples, bit for bit. The tests compare them with the strict decode of FFmpeg and with `forge decode`.
+`truehd-encode <in.wav> <out.thd|out.mkv|out.mp4|out.ts|out.m2ts>` encodes PCM with no loss. A TrueHD decoder gives back the same samples, bit for bit. The tests compare them with the strict decode of FFmpeg and with `forge decode`.
 
 The channel mask of the WAV file gives the speakers:
 
@@ -1114,6 +1114,7 @@ The encoder reads the input as 24-bit integers. Files with 16 and 24 bits are ex
 | `truehd-rate-check=strict\|lenient` | `strict` refuses a stream that is above that rate or the 75 ms of TH spec §18 (exit 1). `lenient` writes the stream and shows the count. |
 | `truehd-bitrate=KBPS` | A limit for the bit rate in each 75 ms, 1000 to 100000. The default is the declared peak rate. |
 | `truehd-major-sync=N` | The access units between major syncs. 0 (the default) puts one at each restart header. Other values must be a multiple of `truehd-restart=`. A restart header between two major syncs has no major sync. |
+| `truehd-core=<in.ac3>\|<kbit/s>` | An AC-3 core for an `.m2ts` output ([Blu-ray files](#blu-ray-files)) |
 | `verify` | Decodes each access unit after the encode and compares it with the input |
 | `truehd-dialnorm-2ch=`, `-6ch=`, `-8ch=` | The dialogue norm of each presentation (TH spec section 12.5): 0 to 63 for 2 channels, and 0 to 31 for the others |
 | `truehd-mix-level-2ch=`, `-6ch=`, `-8ch=` | The mix level of each presentation, 0 to 63. The specification gives no unit. |
@@ -1943,7 +1944,22 @@ For a stream with more than one programme, `programme=<0..7>` writes one program
 | An AC-3 core with E-AC-3 dependents | `ec-3`. `dec3` has the `bsid` of the core, and `chan_loc` comes from the `chanmap` of the dependents (Table F.6.1). |
 | AC-4 | `ac-4` with `dac4` (TS 103 190-2 Annex E). The report shows the codecs string of Annex E.13. |
 
-`remux` uses `mkv`, `mp4` or `ts`. The extension of the output selects the command: `.mkv` or `.webm`, `.mp4`, `.m4a` or `.mov`, and `.ts` or `.m2ts`. `[dvb|atsc|bluray]` applies only to a Transport Stream. The default is DVB for AC-3, E-AC-3 and AC-4, and Blu-ray for TrueHD and MLP.
+`remux` uses `mkv`, `mp4` or `ts`. The extension of the output selects the command: `.mkv` or `.webm`, `.mp4`, `.m4a` or `.mov`, and `.ts`, `.m2ts` or `.mts`. `[dvb|atsc|bluray]` applies only to a Transport Stream. The default is DVB for AC-3, E-AC-3 and AC-4, and Blu-ray for TrueHD and MLP.
+
+For an `.m2ts` output, the default is Blu-ray for all the codecs. Blu-ray does not carry AC-4.
+
+##### Blu-ray files
+
+`ts`, `remux`, `truehd-encode` and `truehd-atmos` write an output with the name `.m2ts` in the 192-byte packets of Blu-ray. Such a file is not a disc, because it has no playlist.
+
+A TrueHD track on a disc also has an AC-3 "core", for a player without a TrueHD decoder. `truehd-core=` adds one:
+
+```bash
+forge truehd-encode in.wav out.m2ts truehd-core=640       # encode the core from the stream, at 640 kbit/s
+forge ts in.thd out.m2ts truehd-core=downmix.ac3          # use an AC-3 file at 48 kHz
+```
+
+The TrueHD must be at 48, 96 or 192 kHz. An encoded core has the 5.1 or smaller presentation of the stream, resampled to 48 kHz.
 
 #### `demux`
 
@@ -1994,6 +2010,8 @@ ATSC and DVB have different signals for AC-3 and E-AC-3 in MPEG-TS, and the two 
 ```bash
 forge ts programme.ec3 programme.ts atsc
 ```
+
+There is also a third profile, `bluray`. It writes `stream_type` `0x81` for AC-3, `0x84` for E-AC-3 and `0x83` for TrueHD, with an `HDMV` registration descriptor. It has no service data, so `mainid=` and `asvc=` are refused ([Blu-ray files](#blu-ray-files)).
 
 | | `dvb` (default) | `atsc` |
 |---|---|---|

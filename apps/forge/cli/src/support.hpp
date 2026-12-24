@@ -188,6 +188,9 @@ struct Options {
         std::optional<std::array<double, 4>> downmix_gains;
     };
     TruehdEncode thdenc{};
+    // truehd-core= (an .m2ts output of ts, remux, truehd-encode and truehd-atmos): the AC-3 core of
+    // a Blu-ray TrueHD track, an AC-3 file's path or a bitrate in kbit/s to encode one at.
+    std::string thd_core;
     // 'truehd-atmos' only: truehd-bed= (the 7.1 bed as a WAV; empty: rendered from the objects) and
     // truehd-objects-lfe= (the first channel of the objects WAV is the LFE; the default).
     std::string thd_bed_path;
@@ -1284,6 +1287,10 @@ std::vector<std::byte> read_all(std::string_view path);
 [[nodiscard]] std::vector<std::byte> read_elementary_stream(std::string_view in_path,
                                                             bool reads_truehd = true,
                                                             std::size_t* ac3_core_frames = nullptr);
+
+// The warning on stderr that a transport stream's programme map goes over to another codec, so that
+// what was read stops there (iclforge::containers::mpegts::ReadStream::codec_changed).
+void warn_codec_changed(std::string_view in_path, std::string_view codec);
 
 // The note on stderr that ID3v2 tags were set aside (read_elementary_stream, probe).
 void note_packed_audio(std::string_view in_path, const iclforge::apps::PackedAudio& packed);

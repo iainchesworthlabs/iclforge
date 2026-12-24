@@ -40,6 +40,9 @@ inline constexpr std::uint8_t kStreamTypePrivateData = 0x06;
 inline constexpr std::uint8_t kStreamTypeAtscAc3 = 0x81;
 inline constexpr std::uint8_t kStreamTypeAtscEac3 = 0x87;
 inline constexpr std::uint8_t kStreamTypeTruehd = 0x83;  // TH spec §21.2
+// Blu-ray's own for E-AC-3, under the 'HDMV' registration: libs/containers/ERRATA.md C8.
+inline constexpr std::uint8_t kStreamTypeHdmvEac3 = 0x84;
+inline constexpr std::uint8_t kStreamTypeHdmvSecondaryEac3 = 0xA1;
 
 // ISO/IEC 13818-1 Table 2-19: private_stream_1, the PES stream_id a
 // stream_type 0x06 payload is carried under.

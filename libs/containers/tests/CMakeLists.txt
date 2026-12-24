@@ -10,6 +10,7 @@ iclforge_add_test_binary(iclforge-containers-tests PROJECT containers SOURCES
     matroska/test_matroska_text.cpp
     mp4/test_mp4_reader.cpp
     mp4/test_mp4_text.cpp
+    mpegts/test_mpegts_m2ts.cpp
     mpegts/test_mpegts_reader.cpp)
 
 target_link_libraries(iclforge-containers-tests PRIVATE iclforge::containers iclforge::ac3 iclforge::ac4)

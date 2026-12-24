@@ -41,7 +41,7 @@ struct OptionToken {
     std::string_view summary;
 };
 
-constexpr std::array<OptionToken, 168> kOptionTokens{{
+constexpr std::array<OptionToken, 169> kOptionTokens{{
     {"couple", "use channel coupling in each encode of this command"},
     {"heavy", "§7.7.2 heavy compression"},
     {"heavy2", "Ch2's own heavy compression (layout 1+1)"},
@@ -187,6 +187,10 @@ constexpr std::array<OptionToken, 168> kOptionTokens{{
     {"truehd-downmix-gains=",
      "truehd-encode: the four gains of the downmix, in dB, 0 to -60 or off. They are for C, for "
      "Ls and Rs, for LFE, and for Lrs and Rrs (default -3,-3,off,-3)."},
+    {"truehd-core=",
+     "ts, remux, truehd-encode and truehd-atmos with an .m2ts output of TrueHD: the AC-3 core of a "
+     "Blu-ray track, for a player without TrueHD. Give an AC-3 file at 48 kHz, or a bit rate in "
+     "kbit/s (448, 640) to encode one from the stream."},
     {"truehd-restart=", "truehd-encode: access units between restart headers, 1 or 8 to 4096 (default 128)"},
     {"truehd-peak-rate=",
      "truehd-encode: the maximum rate that the stream declares, kbit/s (default 18000)"},
@@ -749,6 +753,7 @@ void print_truehd_topic() {
     fmt::println("truehd-encode codes a WAV without loss. These are its options:");
     fmt::println("  truehd-downmix=none|standard");
     fmt::println("  truehd-downmix-gains=<C,Ls/Rs,LFE,Lrs/Rrs in dB>");
+    fmt::println("  truehd-core=<in.ac3>|<kbit/s> (an .m2ts output)");
     fmt::println("  truehd-restart=<access units>");
     fmt::println("  truehd-peak-rate=<kbit/s>");
     fmt::println("  truehd-rate-check=strict|lenient");
@@ -1120,11 +1125,17 @@ void print_ts_topic() {
     fmt::println("");
     fmt::println("ts puts the same elementary stream in an MPEG-2 Transport Stream: a PAT, a PMT");
     fmt::println("and one audio PID with PES packets. There is a PCR in each access unit.");
-    fmt::println("[dvb|atsc] selects the broadcast profile:");
+    fmt::println("[dvb|atsc|bluray] selects the profile:");
     fmt::println("  dvb    (default) stream_type 0x06, with the AC3_descriptor or");
     fmt::println("         Enhanced_AC3_descriptor of ETSI EN 300 468 Annex D");
     fmt::println("  atsc   stream_type 0x81 or 0x87, with the AC-3_audio_stream_descriptor of A/52");
     fmt::println("         Annex A or the E-AC-3_audio_descriptor of Annex G");
+    fmt::println("  bluray stream_type 0x81 for AC-3, 0x84 for E-AC-3 and 0x83 for TrueHD, with an");
+    fmt::println("         HDMV registration");
+    fmt::println("An output with the name .m2ts is the file form of Blu-ray: 192-byte packets with");
+    fmt::println("arrival times. truehd-core=<in.ac3>|<kbit/s> puts the AC-3 core of a TrueHD track");
+    fmt::println("in it. The command writes no playlist and no clip information, so the file is not");
+    fmt::println("a disc.");
     fmt::println("The fields of the descriptor come from the bitstream. mainid= and asvc= give the");
     fmt::println("service associations, which the stream does not have.");
 }

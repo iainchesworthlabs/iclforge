@@ -1,0 +1,1 @@
+**The MPEG-TS reader follows a programme that changes.** When a new PMT moved the audio to a different PID, the reader stopped there. It now continues with the new PID, and tells you when the programme goes to a different codec. It also reads the Blu-ray E-AC-3 stream types `0x84` and `0xA1`, and AC-4 with only an `AC-4` registration descriptor.

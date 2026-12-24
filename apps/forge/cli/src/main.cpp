@@ -393,12 +393,12 @@ constexpr std::array<Command, 50> kCommands{{
      topic::kStdio | topic::kAc4Encode | topic::kContentSignature,
      Needs::kNothing,
      [](const Args& x) { return run_ac4_encode(x.str(1), x.str(2), x.u32(3, 192), x.meta); }},
-    {"truehd-encode", 3, "<in.wav> <out.thd|out.mkv|out.mp4|out.ts>",
+    {"truehd-encode", 3, "<in.wav> <out.thd|out.mkv|out.mp4|out.ts|out.m2ts>",
      "Encodes 1 to 8 channels of 16 or 24 bit PCM to a lossless TrueHD stream. The rate is 44.1, "
      "48, 88.2, 96, 176.4 or 192 kHz. The speakers come from the channel mask of the WAV. Without "
      "a mask, the order is that of decode (L R C LFE Ls Rs Lrs Rrs). src=, map= and offset= put "
      "the channels of more than one WAV at TrueHD channels. The output is a bare stream, or "
-     "Matroska, MP4 or a Blu-ray transport stream for a .mkv, .mp4 or .ts name. A decode gives "
+     "Matroska, MP4 or a Blu-ray transport stream for a .mkv, .mp4, .ts or .m2ts name. A decode gives "
      "the same samples, bit for bit, and the strict decode of FFmpeg does too. Each restart "
      "interval (truehd-restart=, default 128 access units) has FIR prediction (truehd-fir-order=) "
      "and a pair matrix where it helps (truehd-matrix=). The encoder uses the shortest of three "
@@ -415,7 +415,8 @@ constexpr std::array<Command, 50> kCommands{{
      topic::kStdio | topic::kTruehd,
      Needs::kNothing,
      [](const Args& x) { return run_truehd_encode(x.str(1), x.str(2), x.meta); }},
-    {"truehd-atmos", 3, "<objects.wav|master.adm.wav> <out.thd|out.mkv|out.mp4|out.ts> [paths.txt]",
+    {"truehd-atmos", 3,
+     "<objects.wav|master.adm.wav> <out.thd|out.mkv|out.mp4|out.ts|out.m2ts> [paths.txt]",
      "Encodes the object channels of a TrueHD Atmos stream. The input is 2 to 16 channels of 24 "
      "bit PCM at 48, 96 or 192 kHz, or an ADM master (BW64; needs -DICLFORGE_BUILD_ADM=ON). An "
      "ADM master gives its LFE first, then its beds and objects, on their own paths. If there are "
@@ -614,9 +615,10 @@ constexpr std::array<Command, 50> kCommands{{
      topic::kFmp4 | topic::kMeta,
      Needs::kNothing,
      [](const Args& x) { return run_fmp4(x.str(1), x.str(2), x.u32(3, 48), x.meta); }},
-    {"ts", 3, "<in.ac3|in.ec3|in.ac4|in.thd|in.mlp> <out.ts> [dvb|atsc|bluray]",
+    {"ts", 3, "<in.ac3|in.ec3|in.ac4|in.thd|in.mlp> <out.ts|out.m2ts> [dvb|atsc|bluray]",
      "Puts a stream in an MPEG-2 transport stream. AC-4 is for DVB only. TrueHD and MLP use "
-     "stream_type 0x83 of Blu-ray (profile bluray, their default).",
+     "stream_type 0x83 of Blu-ray (profile bluray, their default). bluray is also the default for "
+     "an output with the name .m2ts, which has the 192-byte packets of Blu-ray.",
      topic::kTs | topic::kMeta,
      Needs::kNothing, [](const Args& x) { return run_ts(x.str(1), x.str(2), x.str(3), x.meta); }},
     {"demux", 3, "<in.mkv|in.mp4|in.ts> <out.ac3|out.ec3|out.ac4|out.thd>",
@@ -626,12 +628,12 @@ constexpr std::array<Command, 50> kCommands{{
      "command can read.",
      topic::kStdio,
      Needs::kNothing, [](const Args& x) { return run_demux(x.str(1), x.str(2)); }},
-    {"remux", 3, "<in.mkv|in.mp4|in.ts> <out.mkv|out.mp4|out.ts> [dvb|atsc|bluray]",
+    {"remux", 3, "<in.mkv|in.mp4|in.ts> <out.mkv|out.mp4|out.ts|out.m2ts> [dvb|atsc|bluray]",
      "Copies a stream from one container to another. The first bytes of the input identify it, "
      "and the extension of the output sets its type. All that the two containers declare comes "
      "from the bitstream again, so this can repair a bad dec3. A .ts output without a profile is "
      "DVB for AC-3, E-AC-3 and AC-4. It is Blu-ray for TrueHD and MLP, which only bluray can "
-     "carry.",
+     "carry. An .m2ts output is Blu-ray.",
      topic::kTs | topic::kMeta,
      Needs::kNothing,
      [](const Args& x) { return run_remux(x.str(1), x.str(2), x.str(3), x.meta); }},
