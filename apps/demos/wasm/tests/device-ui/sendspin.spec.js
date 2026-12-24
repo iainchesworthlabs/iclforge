@@ -143,7 +143,7 @@ test('several servers paired, one connected', async ({ page, stub }) => {
     await expect(page.locator('#ss-server')).toHaveText('Hearth on the desk');
     await expect(page.locator('#ss-paired')).toHaveText('3');
     await expect(page.getByRole('region', { name: 'Sendspin' })).toContainText(
-        'One server plays to it at a time: one that starts playing takes over from the last.',
+        'One server plays to it at a time. If a second server starts to play, it replaces the first.',
     );
 });
 

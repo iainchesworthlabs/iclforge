@@ -402,10 +402,17 @@ depends on the same reading.
   elementary streams of the kit, and the C++ decoder returns two channels, 32.0 s and 32.03 s.
 - **Reading:** in a presentation_version 2 presentation, a channel-coded substream with either code is
   stereo wherever its channel mode is used: its channel element, its `metadata()` and the
-  presentation's `pres_ch_mode`. The Atmos indication (0b1111001) changes nothing in the audio syntax;
-  it is a label for the DSI's `dolby_atmos_indicator`, which this library does not write.
+  presentation's `pres_ch_mode`. A group that no such presentation names is read the same way where it
+  gives either code to a substream that another group gives as stereo: the substream holds one channel
+  element, so only one of the two modes can be its own. The Atmos indication (0b1111001) changes
+  nothing in the audio syntax; it is a label for the DSI's `dolby_atmos_indicator`, which this library
+  does not write.
 - **Evidence:** Observation for 0b1111000 (DEE); text of a supplementary specification, confirmed by
-  observation of Dolby's streams, for 0b1111001. Part 2 itself still says nothing.
+  observation of Dolby's streams, for 0b1111001. Part 2 itself still says nothing. FFmpeg's FATE sample
+  `ac4/presentations.ac4` names one stereo substream from two groups, the second with 0b1111001 and
+  under a presentation that is not of version 2; read as 7.1 there, the audio of the stream's stereo
+  presentations failed too, at the first or the seventh frame. Read as stereo, all 40 frames of every
+  presentation decode.
   `libs/ac4/tests/decoder/test_decoder.cpp` builds the second kind from DEE's stream by setting one bit
   per frame.
 
@@ -560,7 +567,9 @@ depends on the same reading.
   presentation's EMDF payload substreams and presentation substream, then the substream groups in the
   order the presentations reference them. A stream that names one substream twice is malformed; the
   order only makes the two transcriptions read such a stream alike.
-- **Evidence:** Text; no stream here names a substream twice.
+- **Evidence:** Text. FFmpeg's FATE sample `ac4/presentations.ac4` names one substream from two groups,
+  as stereo and with an immersive stereo code; "presentation_version 2 is read as immersive stereo"
+  says how the two are made one. No stream here names one substream with two syntaxes.
 
 #### A substream group named twice by one presentation
 
@@ -1048,6 +1057,24 @@ random payloads, reach the rest.
   decode. Chromium's stream sends no dialogue or downmix metadata in its A-JOC substream. The encoder
   writes `b_more_basic_metadata` 0 and no dialogue for object substreams, which both readings take alike.
   `test_frames.cpp` builds a pair and a single object with the fields that tell the two readings apart.
+
+#### A tools_metadata_size of 0
+
+- **Where:** Part 1 4.3.12.1.1: `tools_metadata_size` is the size in bits of the DRC and dialogue
+  enhancement metadata, `drc_frame()` and `dialog_enhancement()` in `metadata()`.
+- **Observed:** six short streams of FFmpeg's test suite (`fate-suite/ac4`: `clip-stereo`, `clip-stereo51`,
+  `clip-51-real`, `clip-impulse`, `clip-crc-bad` and `clip-gap-fail`, 23.44 fps, all from one encoder by
+  their frames) send neither, and a size of 0, though `b_de_data_present` 0 takes a bit. The metadata of
+  these streams is zeros throughout, and each audio substream has one more zero byte than its elements
+  take. The audio is sound: the tones of `clip-stereo` have the frequencies of its reference file.
+- **Reading:** 0 is taken where the only bits read are the flags that say there is no DRC and no dialogue
+  enhancement (`b_drc_present` for `sus_ver` 0, and `b_de_data_present`). Any other difference is refused:
+  it means that something before the size was misread, and it has found two such faults in this decoder.
+  `tools/references/ac4_syntax.py` still holds every stream to the exact size.
+- **What is still refused:** the second frame of each of those streams. Its table of contents names
+  substreams 0 and 1, and its `substream_index_table()` lists one substream. `forge decode` stops there;
+  with `conceal=repeat` or `conceal=mute` it makes that frame up and decodes the rest.
+- **Evidence:** Observation. `test_metadata.cpp` holds both readings.
 
 #### Prefix codes in the trace
 

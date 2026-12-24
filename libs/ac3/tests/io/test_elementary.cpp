@@ -217,6 +217,149 @@ TEST_CASE("scan tells AC-3 and E-AC-3 apart by bsid", "[elementary]") {
     CHECK(std::to_integer<std::uint8_t>(plus->at(0)) == 0x0B);
 }
 
+TEST_CASE("whole_access_units leaves out the cut ends of a stream", "[elementary]") {
+    using iclforge::ac3::io::whole_access_units;
+    namespace cm = iclforge::ac3::eac3::chanmap;
+    using iclforge::ac3::eac3::AccessUnitConfig;
+
+    // Three access units, of one AC-3 frame, one E-AC-3 frame, or two E-AC-3 substreams.
+    const auto three = [](const std::vector<std::byte>& unit) {
+        std::vector<std::byte> stream;
+        for (int i = 0; i < 3; ++i) {
+            stream.insert(stream.end(), unit.begin(), unit.end());
+        }
+        return stream;
+    };
+    const auto legacy = iclforge::ac3::build_silent_stereo_frame({.bitrate_kbps = 192});
+    const auto plus = iclforge::ac3::eac3::build_silent_frame({.bitrate_kbps = 192});
+    const AccessUnitConfig seven_one{
+        .independent = {.bitrate_kbps = 448, .acmod = iclforge::ac3::Acmod::k3_2, .lfe = true},
+        .dependents = {
+            {.bitrate_kbps = 224, .acmod = iclforge::ac3::Acmod::k2_2, .chanmap = cm::k71Rear}}};
+    const auto wide = iclforge::ac3::eac3::build_silent_access_unit(seven_one);
+    REQUIRE(legacy.has_value());
+    REQUIRE(plus.has_value());
+    REQUIRE(wide.has_value());
+    const std::size_t bed = wide->substream(0).size();
+    const std::vector<std::byte> wide_unit{wide->bytes.begin(), wide->bytes.end()};
+    const std::array<std::vector<std::byte>, 3> units{
+        std::vector<std::byte>{legacy->begin(), legacy->end()},
+        std::vector<std::byte>{plus->begin(), plus->end()}, wide_unit};
+
+    for (const auto& unit : units) {
+        CAPTURE(unit.size());
+        const auto stream = three(unit);
+        const std::span<const std::byte> all{stream};
+
+        // Whole ends: the stream itself.
+        const auto same = whole_access_units(all);
+        CHECK(same.bytes.data() == all.data());
+        CHECK(same.bytes.size() == all.size());
+        CHECK(same.skipped == 0);
+        CHECK(same.dropped == 0);
+
+        // Any cut start loses the first unit and nothing more, and any cut end the last.
+        for (const std::size_t cut :
+             {std::size_t{1}, std::size_t{2}, std::size_t{6}, std::size_t{100}, unit.size() - 1}) {
+            CAPTURE(cut);
+            const auto late = whole_access_units(all.subspan(cut));
+            CHECK(late.skipped == unit.size() - cut);
+            CHECK(late.dropped == 0);
+            CHECK(late.bytes.data() == all.data() + unit.size());
+            CHECK(late.bytes.size() == 2 * unit.size());
+
+            const auto early = whole_access_units(all.first(all.size() - cut));
+            CHECK(early.skipped == 0);
+            CHECK(early.dropped == unit.size() - cut);
+            CHECK(early.frame_cut_off);
+            CHECK_FALSE(late.frame_cut_off);
+            CHECK(early.bytes.data() == all.data());
+            CHECK(early.bytes.size() == 2 * unit.size());
+            CHECK(iclforge::ac3::io::scan(early.bytes).has_value());
+        }
+
+        // Padding goes. Other bytes are for scan() to refuse, and so is damage in the middle.
+        auto padded = stream;
+        padded.resize(stream.size() + 512);
+        CHECK(whole_access_units(padded).dropped == 512);
+        CHECK_FALSE(whole_access_units(padded).frame_cut_off);
+        auto trailing = stream;
+        trailing.insert(trailing.end(), 8, std::byte{0xAB});
+        CHECK(whole_access_units(trailing).bytes.size() == trailing.size());
+        auto damaged = stream;
+        damaged.insert(damaged.begin() + static_cast<std::ptrdiff_t>(unit.size() + 10), 37,
+                       std::byte{0x55});
+        CHECK(whole_access_units(damaged).bytes.size() == damaged.size());
+    }
+
+    // scan() reads every frame of an E-AC-3 stream as E-AC-3, whatever bsid it states, so a last
+    // frame that would be a longer one in AC-3 is not a cut one.
+    auto odd = three(units[1]);
+    const std::size_t last = odd.size() - units[1].size();
+    odd[last + 4] = std::byte{0x25};  // AC-3's frmsizecod for 640 kbit/s
+    odd[last + 5] = std::byte{8 << 3};
+    REQUIRE(iclforge::ac3::io::read_frame_header(std::span{odd}.subspan(last))->bytes >
+            units[1].size());
+    REQUIRE(iclforge::ac3::io::scan(odd).has_value());
+    CHECK(whole_access_units(odd).bytes.size() == odd.size());
+
+    // A cut that falls inside the dependent substream takes the unit's bed with it, and so does one
+    // too short to say what it is. A stream that starts on a dependent starts at the next unit.
+    const auto stream = three(wide_unit);
+    const std::span<const std::byte> all{stream};
+    for (const std::size_t left : {std::size_t{1}, std::size_t{4}, std::size_t{40}}) {
+        CAPTURE(left);
+        const auto early = whole_access_units(all.first(2 * wide_unit.size() + bed + left));
+        CHECK(early.bytes.size() == 2 * wide_unit.size());
+        CHECK(early.dropped == bed + left);
+    }
+    const auto late = whole_access_units(all.subspan(bed));
+    CHECK(late.skipped == wide_unit.size() - bed);
+    CHECK(late.bytes.size() == 2 * wide_unit.size());
+
+    // Nothing to find: as it came, for scan() to say why.
+    const std::vector<std::byte> noise(70'000, std::byte{0x5A});
+    CHECK(whole_access_units(noise).bytes.size() == noise.size());
+    CHECK(whole_access_units({}).bytes.empty());
+    // A sync word and zeros are not a stream with padding.
+    std::vector<std::byte> hollow(3000);
+    hollow[0] = std::byte{0x0B};
+    hollow[1] = std::byte{0x77};
+    CHECK(whole_access_units(hollow).bytes.size() == hollow.size());
+}
+
+TEST_CASE("whole_access_units keeps the programmes of a stream the same length", "[elementary]") {
+    // Two programmes, one frame each in turn. A cut in the second programme's last frame takes the
+    // first programme's part of that period too, and a cut start waits for the first programme.
+    const auto frame_of = [](int substreamid) {
+        const auto frame = iclforge::ac3::eac3::build_silent_frame(
+            {.bitrate_kbps = 192, .substreamid = substreamid});
+        REQUIRE(frame.has_value());
+        return std::vector<std::byte>{frame->begin(), frame->end()};
+    };
+    const auto main = frame_of(0);
+    const auto second = frame_of(1);
+    std::vector<std::byte> stream;
+    for (int i = 0; i < 3; ++i) {
+        stream.insert(stream.end(), main.begin(), main.end());
+        stream.insert(stream.end(), second.begin(), second.end());
+    }
+    const std::size_t period = main.size() + second.size();
+    const std::span<const std::byte> all{stream};
+
+    const auto early = iclforge::ac3::io::whole_access_units(all.first(all.size() - 50));
+    CHECK(early.bytes.size() == 2 * period);
+    const auto scanned = iclforge::ac3::io::scan(early.bytes);
+    REQUIRE(scanned.has_value());
+    REQUIRE(scanned->programmes.size() == 2);
+    CHECK(scanned->programmes[0].access_units.size() == 2);
+    CHECK(scanned->programmes[1].access_units.size() == 2);
+
+    const auto late = iclforge::ac3::io::whole_access_units(all.subspan(50));
+    CHECK(late.skipped == period - 50);
+    CHECK(late.bytes.size() == 2 * period);
+}
+
 TEST_CASE("scan refuses what it cannot read", "[elementary]") {
     using iclforge::ac3::io::ScanError;
     CHECK(iclforge::ac3::io::scan({}).error() == ScanError::kEmpty);

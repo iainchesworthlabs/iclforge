@@ -323,7 +323,7 @@ ScrollView {
                     Text {
                         objectName: "karaokeStreamName"
                         Layout.fillWidth: true
-                        text: root.loaded ? root.fileNameOf(root.media.path) : qsTr("Nothing is playing")
+                        text: root.loaded ? root.fileNameOf(root.media.path) : qsTr("Nothing plays now")
                         color: Theme.text
                         font.pixelSize: Theme.fontTitle
                         font.bold: true
@@ -529,7 +529,7 @@ ScrollView {
                         objectName: "notApplicableNotice"
                         Layout.fillWidth: true
                         visible: !root.applicable
-                        text: qsTr("These controls do not apply to the stream that is playing.")
+                        text: qsTr("These controls do not apply to the current stream.")
                         color: Theme.text
                         font.pixelSize: Theme.fontSmall
                         wrapMode: Text.WordWrap
@@ -565,11 +565,11 @@ ScrollView {
                         objectName: "groupNotice"
                         Layout.fillWidth: true
                         visible: root.isKaraoke && root.groupOutput
-                        text: qsTr("This is going to a network group. A sink that takes the karaoke "
-                                   + "settings decodes the stream itself and reproduces it as chosen "
-                                   + "here; one that does not is sent PCM with the reproduction "
-                                   + "applied, so the group plays one reproduction. The Network page "
-                                   + "says which each sink was sent.")
+                        text: qsTr("The output is a network group. A sink that accepts the "
+                                   + "karaoke settings decodes the stream and applies your choice. "
+                                   + "A different sink gets PCM that already has your choice. Thus "
+                                   + "all the group plays the same. The Network page shows what "
+                                   + "each sink gets.")
                         color: Theme.text
                         font.pixelSize: Theme.fontSmall
                         wrapMode: Text.WordWrap
@@ -879,7 +879,7 @@ ScrollView {
                     Text {
                         Layout.fillWidth: true
                         visible: !root.isKaraoke
-                        text: qsTr("Nothing karaoke is playing.")
+                        text: qsTr("No karaoke stream plays now.")
                         color: Theme.textMuted
                         font.pixelSize: Theme.fontSmall
                         wrapMode: Text.WordWrap
@@ -920,7 +920,7 @@ ScrollView {
                         text: {
                             const format = HearthController.outputFormat;
                             if (root.outputMode === "none" || format.channels === undefined) {
-                                return qsTr("Nothing is playing.");
+                                return qsTr("Nothing plays now.");
                             }
                             // A bitstream link's two channels are its carrier's.
                             if (root.bitstreamOutput) {

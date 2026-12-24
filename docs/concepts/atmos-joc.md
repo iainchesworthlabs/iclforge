@@ -1,22 +1,20 @@
 # Atmos & JOC
 
-[Concepts](index.md) introduced Dolby Atmos as E-AC-3 (see [AC-3 & E-AC-3](ac3-eac3.md)) plus
-an extra object layer. This page explains what an "object" is, how that layer actually rides
-inside an ordinary E-AC-3 stream, and two limitations of the technique. AC-4 codes objects in its
-own way, which the [AC-4](ac4.md) page describes.
+[Concepts](index.md) tells you that Dolby Atmos is E-AC-3 (see [AC-3 & E-AC-3](ac3-eac3.md)) with a
+layer of objects. This page explains what an "object" is, how a usual E-AC-3 stream carries this layer,
+and two limits of the technique. AC-4 has different methods to code objects, which the [AC-4](ac4.md)
+page explains.
 
 ## Channels vs. objects
 
-A traditional, channel-based mix locks each sound to a fixed speaker — or blends it between a
-couple of fixed speakers — at the time the mix is made. The mix engineer decides "this sound
-goes to left-surround" and it stays there, however many speakers the eventual listener has.
+In a channel-based mix, the mix engineer puts each sound in a fixed speaker, or between two or more
+fixed speakers. For example, a sound that goes to left-surround stays there. The number of speakers that
+the listener has makes no difference.
 
-An **object**, instead, is a sound plus a position in 3D space (left/right, front/back,
-up/down) — and that position can move over time. The mix carries the sound and its position,
-not a decision about which speaker plays it. It's the **decoder/renderer**, at playback time,
-that works out how to spread the object across whatever speakers are actually present —
-5.1, 7.1.4, a soundbar, headphones — rather than the engineer baking in one fixed layout
-months earlier.
+An **object** is a sound and a position in 3D space: left/right, front/back and up/down. The position
+can change with time. The mix carries the sound and its position, but not the speaker that plays it. The
+**decoder/renderer** selects the speakers during playback. It divides the sound of the object between the
+speakers that the listener has, for example 5.1, 7.1.4, a soundbar or headphones.
 
 ```mermaid
 graph LR
@@ -31,16 +29,15 @@ graph LR
 
 ## How Atmos actually rides inside E-AC-3
 
-Atmos-in-E-AC-3 is not a second, separate bitstream sitting next to the first. It's one
-E-AC-3 stream, built like this:
+Atmos in E-AC-3 is not a second bitstream. It is one E-AC-3 stream, and the encoder makes it in two
+parts:
 
-1. At encode time, each object gets **panned into the ordinary 5.1 bed** — mixed down into the
-   same five directional channels plus LFE that a plain E-AC-3 stream would carry anyway. A
-   receiver with no idea objects exist just plays that bed and hears a sensible 5.1 mix.
-2. In parallel, **JOC** (Joint Object Coding) computes extra per-band "side information" —
-   coefficients that describe how each object was panned into the bed, band by band. A
-   JOC-aware decoder can use those coefficients to run the panning backwards and pull each
-   object's audio back out of the bed.
+1. The encoder **pans each object into the usual 5.1 bed**. The bed has the same five directional
+   channels and LFE as a plain E-AC-3 stream. A receiver that does not know about objects plays the bed
+   and gives a good 5.1 mix.
+2. At the same time, **JOC** (Joint Object Coding) calculates side information for each frequency band.
+   These coefficients describe how the encoder panned each object into the bed. A decoder with JOC uses
+   them to get the audio of each object from the bed.
 
 ```mermaid
 graph LR
@@ -52,173 +49,179 @@ graph LR
     E --> D2["JOC-aware decoder"] --> B2["Bed + reconstructed objects"]
 ```
 
-Both paths produce the same one E-AC-3 bitstream. What a given decoder gets out of it depends
-entirely on whether it knows to look for the side information.
+The two parts go into the same E-AC-3 bitstream. The result depends on the decoder, which must know how
+to find the side information.
 
 ## Which domain the matrix lives in
 
-The JOC coefficients are per-band gains, so before anything can apply them, both ends have to
-agree on what a "band" is. TS 103 420 answers that in §7.1: the reconstruction runs in a
-**64-subband complex QMF** — an oversampled complex filterbank, not the MDCT the codec uses for
-its own audio. §6.6.6 is then just a matrix multiply per subband, per timeslot.
+The JOC coefficients are gains for each band, so the encoder and the decoder must use the same
+definition of a "band". TS 103 420 §7.1 gives the definition. The reconstruction uses a **64-subband
+complex QMF**, which is an oversampled complex filterbank. It does not use the MDCT, which the codec uses
+for its own audio.
 
-That distinction is not decoration. The MDCT is *critically sampled and real*: its subbands only
-behave like subbands as long as neighbouring blocks agree on what was done to them, because the
-overlap is what cancels the time-domain aliasing each block carries. A JOC matrix is per-band and
-changes every frame, so applying it over MDCT bins breaks that cancellation and leaves the residue
-in the output. A complex filterbank at 2× oversampling has no such dependency — a per-band gain is
-just a gain. It also resolves the matrix ramp four times as finely: 24 timeslots per frame against
-the MDCT path's six blocks.
+§6.6.6 is a matrix multiplication for each subband and each timeslot.
 
-Until this was implemented, this project had no filterbank, and estimated and applied the matrix
-over 256 MDCT bins, four to a subband. That is self-consistent between this encoder and this
-decoder, and wrong against everything else — a licensed decoder has no such setting and reads
-every matrix as a QMF one. Measured head to head, mean per-object SNR over four placements:
+This difference is important. The MDCT is *critically sampled and real*, and each of its blocks contains
+time-domain aliasing. The overlap of adjacent blocks removes the aliasing, but only if the two blocks
+receive the same changes. A JOC matrix is different for each band and changes in each frame. If you apply
+it to MDCT bins, the aliasing stays in the output.
+
+A complex filterbank with 2× oversampling does not have this problem. A gain on a band is only a gain. It
+also applies the ramp of the matrix in finer steps: 24 timeslots in each frame, against six blocks for the
+MDCT.
+
+Before this project had a filterbank, it calculated and applied the matrix on 256 MDCT bins, with four
+bins to a subband. This encoder and this decoder agree with each other in that mode, but they do not
+agree with other decoders. A licensed decoder has no such setting and always uses the QMF. This table
+gives the mean SNR of the objects for four placements:
 
 | estimated in ↓ / reconstructed in → | MDCT-band | QMF |
 |---|---|---|
 | **MDCT-band** | 22.8 dB | 23.5 dB |
 | **QMF** | 27.7 dB | **28.6 dB** |
 
-Read down the QMF column — the only one a licensed decoder has. The same objects, encoded the old
-way, reconstruct at 23.5 dB; encoded in the QMF domain, 28.6 dB. Most of that 5.1 dB is the
-*estimate* rather than the reconstruction: an MDCT coefficient's magnitude depends on where the
-tone happens to sit relative to the block boundary, so per-band power read off it is noisy in a
-way a complex subband's magnitude is not. On moving objects, where the finer ramp also counts,
-the same swap is worth 20.2 dB → 26.5 dB.
+The QMF column is the important one, because it is the only domain of a licensed decoder. With the old
+encoder method, the objects have an SNR of 23.5 dB. With the QMF method, they have 28.6 dB.
 
-Both are the default now, encoder and decoder. The MDCT path stays available as
-`AtmosConfig::joc_domain` / `DecoderConfig::joc_domain` (`joc-domain=mdct` on the CLI) for
-reproducing older output; it is not part of `mode=performance`, because unlike the two transform
-switches that flag drives, the two domains are different answers rather than the same answer at
-different speed.
+Most of this 5.1 dB comes from the *estimate*, not from the reconstruction. The magnitude of an MDCT
+coefficient depends on the position of the tone against the block boundary. Thus the power that it gives
+for a band has noise. The magnitude of a complex subband does not have this problem. For objects that
+move, the finer ramp also helps, and the change is from 20.2 dB to 26.5 dB.
 
-One thing changes for callers: reconstructed object audio lags the bed by 576 samples in the QMF
-domain rather than 256, which is the filterbank pair's own algorithmic delay (a 640-tap window
-less one 64-sample hop) and cannot be shortened. `oba::joc::reconstruction_delay(domain)` is the single
-place either number is written down.
+The QMF is now the default in the encoder and the decoder. To make the same output as an older version,
+use `AtmosConfig::joc_domain` and `DecoderConfig::joc_domain` (`joc-domain=mdct` in the CLI).
+`mode=performance` does not select the MDCT method. That option changes two transform settings that affect
+only the speed, but the two JOC domains give different results.
 
-The filterbank itself is `iclforge::dsp::QmfAnalysis` / `QmfSynthesis`. Its prototype filter is
-designed in this tree rather than transcribed: §7.1 fixes the *shape* — 64 subbands, complex,
-odd-stacked — and does not publish coefficients. The design is constrained to exact perfect
-reconstruction (analysis then synthesis returns the input bit-for-bit at the float boundary), with
-the remaining freedom spent on selectivity; `tools/generators/gen_qmf_prototype.py` carries the
-derivation.
+There is one change for callers. In the QMF domain, the audio of the reconstructed objects is 576 samples
+behind the bed. In the MDCT domain, it is 256 samples behind. The 576 samples are the delay of the
+filterbank pair (a 640-tap window minus one 64-sample hop), and you cannot decrease them. The function
+`oba::joc::reconstruction_delay(domain)` gives the two values.
+
+The filterbank is `iclforge::dsp::QmfAnalysis` and `QmfSynthesis`. This project designed its prototype
+filter, because §7.1 does not publish coefficients. §7.1 gives only the *shape*: 64 subbands, complex,
+odd-stacked. The design must have exact perfect reconstruction, so analysis and then synthesis give back
+the input bit for bit at the float boundary. With that condition, the design has the best possible
+selectivity. `tools/generators/gen_qmf_prototype.py` contains the calculation.
 
 ## OAMD
 
-**OAMD** (Object Audio MetaData) is where the position, size and motion data for each object
-actually lives — the "x, y, z position" in the diagram above, per object, per unit of time.
-It's the metadata a renderer reads to know where each object should be placed.
+**OAMD** (Object Audio MetaData) holds the position, size and motion of each object through time. It is
+the "x, y, z position" in the first diagram. A renderer reads it to know where to put each object.
 
-An object is more than a point, and OAMD says so: as well as position and gain it carries the
-object's **extent** (a width, depth and height, so a sound can be a wall of rain rather than a
-raindrop), its **priority** (which objects a renderer short of speakers should place accurately),
-**zone constraints** (which parts of the room the renderer may use — screen only, surround only,
-with or without the height layer), and **channel lock**, which asks for the object to be snapped
-to its nearest speaker instead of panned between two. All of them are read on decode and written
-on encode here; see [Spatial & Atmos objects](../library/spatial-and-atmos.md) for the API.
+OAMD also carries these properties of an object:
 
-Two things about OAMD are easy to get wrong, and both matter for reading *other people's*
-streams rather than your own:
+- **Extent**: a width, a depth and a height. For example, the sound of rain can be as large as a wall.
+- **Priority**: the objects that a renderer must put accurately when it does not have sufficient speakers.
+- **Zone constraints**: the parts of the room that the renderer can use. Examples are only the screen,
+  only the surrounds, and with or without the height layer.
+- **Channel lock**: the renderer puts the object in its nearest speaker and does not pan it between two.
 
-- **A programme need not be objects.** OAMD describes a *bed* just as happily — a fixed
-  7.1.4 speaker layout, coded exactly like objects but anchored to speakers. That is what most
-  channel-based-immersive (CBI) Atmos content actually is, and JOC still reconstructs its eleven
-  non-LFE channels out of the 5.1 downmix. `forge atmos-cbi` produces this shape directly from a
-  channel-based WAV already mixed into a 5.1.4/7.1.4/9.1.6 bed — see
-  [Spatial & Atmos objects](../library/spatial-and-atmos.md#channel-based-immersive-cbi-beds) for
-  the API and [CLI commands](../forge/cli/commands.md) for the command. It is a different thing
-  from `bed51` above: `atmos-cbi` still writes the OAMD+JOC container (`program.bed != 0`, an
-  object layer a JOC-aware decoder reconstructs), while `bed51` omits the container entirely.
-- **Metadata updates are not once per frame.** A frame can carry several update blocks, each
-  taking effect at its own offset into the frame and each able to code positions as steps
-  against the previous one — which is how an object moves faster than one position per 32 ms.
+This project reads all of these properties when it decodes, and writes them when it encodes. See
+[Spatial & Atmos objects](../library/spatial-and-atmos.md) for the API.
+
+Two facts about OAMD are important when you read streams from *other sources*:
+
+- **A programme does not always have objects.** OAMD can also describe a *bed*, for example a fixed 7.1.4
+  speaker layout. The coding is the same as for objects, but each one stays at a speaker. Most
+  channel-based immersive (CBI) Atmos content has this form. JOC reconstructs its eleven non-LFE channels
+  from the 5.1 downmix.
+
+    `forge atmos-cbi` makes this form from a WAV file with a 5.1.4, 7.1.4 or 9.1.6 bed. See
+    [Spatial & Atmos objects](../library/spatial-and-atmos.md#channel-based-immersive-cbi-beds) for the
+    API and [CLI commands](../forge/cli/commands.md) for the command.
+
+    This is not the same as `bed51`. `atmos-cbi` writes the OAMD and JOC container (`program.bed != 0`), and
+    a decoder with JOC reconstructs the object layer. `bed51` does not write the container.
+
+- **A frame can have more than one metadata update.** Each update block starts at its own offset in the
+  frame. It can also give positions as steps from the previous block. Thus an object can have more than one
+  position in 32 ms.
 
 ## EMDF
 
-**EMDF** (Extensible Metadata Delivery Format) is the generic, extensible container format
-that OAMD and JOC's side information both ride inside. Think of it as an envelope: it's tucked
-into parts of the E-AC-3 bitstream — auxiliary data and per-block skip fields — that the
-standard requires older decoders to simply skip over, since they don't know what's in them.
-That skip behaviour is *how* backward compatibility works: an old decoder ignores the EMDF
-envelope entirely and just plays the 5.1 bed underneath, no crash, no confusion, no awareness
-that objects were ever there.
+**EMDF** (Extensible Metadata Delivery Format) is the container format for the OAMD and the JOC side
+information. It is in the auxiliary data and in the skip field of each block. The standard tells older
+decoders to skip these parts of the E-AC-3 bitstream.
+
+This is *how* the format stays compatible with older decoders. An old decoder skips the EMDF container and
+plays the 5.1 bed.
 
 ## Taking the object layer back out
 
-The same property makes the reverse operation trivial to define and exact to perform. Because
-the bed **is** the full mix and the object layer only ever rides in skip fields, a DD+ JOC
-stream can be turned back into a plain DD+ 5.1 stream by removing the container — no decode, no
-re-encode, and no quality cost. `forge strip-objects in.ec3 out.ec3` does exactly that, and the
-result decodes to sample-identical PCM (see
+It is also easy to remove the object layer. The bed **is** the full mix, and the object layer is only in
+skip fields. To change a DD+ JOC stream back to a plain DD+ 5.1 stream, you remove the container. This
+does not decode or encode the audio again, and the quality does not change. The command is `forge
+strip-objects in.ec3 out.ec3`. The result decodes to the same PCM samples (see
 [Object-layer strip](../library/decoding.md#object-layer-strip)).
 
-That matters for delivery: Apple's HLS authoring requirements ask that an Atmos rendition be
-accompanied by an equivalent 5.1 bitstream in the same `#EXT-X-MEDIA` group, so a client that
-cannot render objects has something to select. `forge fmp4 … fallback-51` writes both from one
-source stream.
+This is useful for delivery. Apple's HLS authoring rules ask for an equivalent 5.1 bitstream with each
+Atmos rendition, in the same `#EXT-X-MEDIA` group. A client that cannot render objects can then select
+the 5.1 stream. `forge fmp4 … fallback-51` writes the two from one source stream.
 
 ## The fallback rule: objects, or nothing
 
-A stream **carries objects or omits the container entirely — never an empty one, and never a
-container-less stream that still claims objects.** Both halves matter, because two different
-things advertise the object layer and they have to agree:
+A stream **carries objects, or it does not have the container**. The container must not be empty, and a
+stream without a container must not say that it has objects. Two different parts of the stream show that
+there is an object layer, and they must agree:
 
-- The **EMDF container** itself. A decoder that *validates* the container's protection field
-  treats its sync word as a commitment to object decoding: if the field doesn't check out it
-  refuses the whole stream rather than falling back to the bed. So an empty or unusable
-  container is worse than no container — with nothing to find, that decoder plays ordinary 5.1.
-  This is what `forge atmos ... bed51` and `AtmosConfig::emit_object_metadata` are for. Receivers
-  differ: the Atmos receiver in the [Raspberry Pi test](../platforms/raspberry-pi.md#live-hdmi-passthrough-to-a-real-receiver)
-  played the 5.1 bed from an unsigned container instead of refusing the stream, and the rule
-  protects against the decoders that do refuse.
-- The **`addbsi` object marker** (ETSI TS 103 420 §8.3.1's `flag_ec3_extension_type_a` and
-  §8.3.2.2's `complexity_index_type_a`). This is a few bits in the bitstream header, and it is
-  the only thing a *reader* — as opposed to a decoder — has to go on: it is what
-  `iclforge::ac3::io::scan` reports, what the MP4 `dec3` box's Dolby Atmos extension is built from, what
-  becomes an HLS `CHANNELS="<N>/JOC"` attribute, and what makes FFmpeg report the stream as
-  "Dolby Digital Plus + Dolby Atmos". A stream with the marker but no container promises a
-  packager, a player and a manifest an object layer that isn't there.
+- The **EMDF container**. Some decoders *validate* the protection field of the container. If such a
+  decoder finds the sync word of the container, it expects to decode objects. If the field is not correct,
+  it can refuse the full stream and not play the bed. Thus an empty container is worse than no container.
+  Without a container, that decoder plays the usual 5.1.
 
-So the marker follows the container: emit both, or neither. The same rule is why the strip above
-has to remove both, not just the payload, and why a 5.1 fallback from an Atmos encode omits the
-container entirely instead of writing a hollow one.
+    `forge atmos ... bed51` and `AtmosConfig::emit_object_metadata` are for this condition. Receivers are
+    not all the same. In the
+    [Raspberry Pi test](../platforms/raspberry-pi.md#live-hdmi-passthrough-to-a-real-receiver), the Atmos
+    receiver played the 5.1 bed of a stream with an unsigned container.
+
+- The **`addbsi` object marker**, which is some bits in the bitstream header. ETSI TS 103 420 calls them
+  `flag_ec3_extension_type_a` (§8.3.1) and `complexity_index_type_a` (§8.3.2.2). A *reader*, which does not
+  decode the audio, has only this marker. These parts use it:
+    - the report of `iclforge::ac3::io::scan`
+    - the Dolby Atmos extension of the MP4 `dec3` box
+    - the HLS `CHANNELS="<N>/JOC"` attribute
+    - FFmpeg, when it reports "Dolby Digital Plus + Dolby Atmos".
+
+    If a stream has the marker but no container, it tells other software about an object layer that is
+    not there.
+
+Thus the encoder writes the marker and the container, or it writes neither. `strip-objects` removes the
+two for the same reason. A 5.1 fallback from an Atmos encode also has no container.
 
 ## Two limitations
 
-Object coding, and this project's implementation of it, have limits worth stating plainly:
+Object coding has two important limits.
 
-**Objects sharing a direction cannot be perfectly separated.** JOC reconstructs each object as
-a combination of the five bed channels. Two objects at the same direction from the listener
-but different heights end up with identical bed gains, so no amount of unmixing can tell them
-apart — there is no matrix that pulls them back into two separate signals. Instead, the
-reconstruction splits their combined energy between them by power. That is an inherent property
-of parametric object coding rather than a defect in this encoder: the side information describes
-*how much* energy came from where, not a per-object recording, so directly overlapping objects
-are approximated.
+**JOC cannot fully divide objects that have the same direction.** It reconstructs each object as a
+combination of the five bed channels. Two objects with the same direction but different heights have the
+same gains in the bed. No matrix can divide them into two signals again. The reconstruction divides their
+total energy between them by power.
 
-**Dolby's own decoder additionally requires an authenticity tag, and that tag needs a key you
-provide.** Beyond the spec, a Dolby-licensed decoder gates object decoding on a keyed HMAC carried
-in the stream's EMDF protection field. A stream from this encoder is spec-correct — it validates
-against independent tooling and the bed decodes correctly — but unless that tag is present and
-valid, the licensed decoder falls back to playing just the plain 5.1 bed rather than
-reconstructing the objects. This is an authenticity gate, not a correctness or conformance problem.
+All parametric object coding has this limit, and it is not a defect in this encoder. The side information
+tells the decoder *how much* energy came from each direction. It is not a recording of each object.
 
-The signer that produces the tag ships in the tree (`iclforge::ac3::signing`): the HMAC construction and the
-layout of what gets signed are clean-room and committed, and the **only** thing you supply is the
-key — provisioned at runtime, never embedded, the same way a licensed tool receives its own. With a
-matching key, a validating decoder reconstructs the objects; without one, the stream stays a valid
-Atmos-in-E-AC-3 stream that plays as 5.1 on that decoder. See
-[Object signing](object-signing.md) for the full picture and how to turn it on.
+**Dolby's own decoder also checks an authenticity tag, and you must supply the key for that tag.** The
+specification does not include this check. A Dolby-licensed decoder looks for a keyed HMAC in the EMDF
+protection field before it decodes objects. If the tag is not there, or is not valid, the decoder plays
+only the 5.1 bed. A stream from this encoder agrees with the specification, independent tools validate it,
+and the bed decodes correctly. The check is about authenticity, not about correctness.
+
+The signer that makes the tag is in this repository (`iclforge::ac3::signing`). Its HMAC construction and
+the layout of the signed data are clean-room work. You supply **only** the key, at runtime. The project
+never contains a key.
+
+If your key agrees with the key of the decoder, the decoder reconstructs the
+objects. If not, the stream continues to be a valid Atmos stream that plays as 5.1 on that decoder. See
+[Object signing](object-signing.md) for the full explanation and the procedure.
 
 !!! example "See it in code"
     - [Spatial & Atmos objects](../library/spatial-and-atmos.md)
-    - [Object signing](object-signing.md) — the EMDF protection tag and how to provision a key
-    - [CLI commands](../forge/cli/commands.md) — see the `atmos`, `atmos-encode` and `atmos-cbi`
+    - [Object signing](object-signing.md): the EMDF protection tag and how to supply a key
+    - [CLI commands](../forge/cli/commands.md): the `atmos`, `atmos-encode` and `atmos-cbi`
       commands
     - [Objects & motion (GUI)](../forge/gui/objects-and-motion.md)
 
 ---
 
-Back to [AC-3 & E-AC-3](ac3-eac3.md), or up to the [Concepts overview](index.md).
+Go back to [AC-3 & E-AC-3](ac3-eac3.md), or to the [Concepts overview](index.md).

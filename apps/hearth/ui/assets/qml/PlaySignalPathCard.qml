@@ -81,8 +81,7 @@ Card {
                 objectName: "signalPathTruehd"
                 Layout.fillWidth: true
                 visible: HearthController.thisFrame.truehd === true
-                text: qsTr("Substream %1, %n channels. Dialogue normalisation and dynamic range are read and not applied. "
-                           + "Passthrough of TrueHD is not available, so it is decoded here.", "",
+                text: qsTr("Substream %1, %n channels. Dialogue normalisation and dynamic range are read and not applied.", "",
                            HearthController.thisFrame.truehdChannels ?? 0)
                           .arg((HearthController.thisFrame.truehdSubstream ?? 0) + 1)
                 color: Theme.textMuted
@@ -246,8 +245,8 @@ Card {
                 Layout.minimumWidth: 0
                 objectName: "playUnusedPairedSinkHint"
                 visible: root.hasUnusedPairedSink
-                text: qsTr("A paired network sink isn't playing: no group is chosen as the output. "
-                          + "Choose one above, or make one on the Network page.")
+                text: qsTr("A paired network sink plays nothing, because no group is the output. "
+                           + "Choose one above, or make one on the Network page.")
                 color: Theme.textMuted
                 font.pixelSize: Theme.fontSmall
                 wrapMode: Text.WordWrap

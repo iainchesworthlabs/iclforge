@@ -1,14 +1,10 @@
 //! AC-4 encode and decode - `iclforge::ac4::Decoder`/`iclforge::ac4::Encoder` via
 //! `iclforge_ac4_decoder_t`/`iclforge_ac4_encoder_t` (ETSI TS 103 190-1/-2).
 //!
-//! Mirrors the surface the C API itself mirrors (see
-//! `iclforge_ac4_encoder_config_t`'s own comment in `iclforge.h`): channel-based
-//! and channel-based-immersive content, or one object substream (A-JOC or
-//! direct-coded, [`ObjectsConfig`]), in one substream and one presentation. The
-//! loudness/DRC/downmix/dialogue-enhancement metadata groups, multi-substream/
-//! multi-presentation configurations, EMDF payloads and the `drc_gains` and
-//! `three_zero` experimental flags are not exposed here either - a caller who
-//! needs them links `iclforge::ac4` directly instead of through this crate.
+//! Mirrors the surface of the C API: channel-based and immersive content, one object substream
+//! (A-JOC or direct-coded, [`ObjectsConfig`]), and several substreams with the presentations made
+//! of them, with the loudness, DRC, downmix and dialogue enhancement metadata. The syntax trace is
+//! the one part of `iclforge::ac4::EncoderConfig` that is not here.
 //!
 //! Present only when the linked `iclforge_c` was built with `ICLFORGE_BUILD_AC4`
 //! on (the default) - `iclforge-sys`'s bindgen output simply has no
@@ -25,6 +21,15 @@ use std::ptr;
 
 use crate::bytes::Bytes;
 use crate::error::Error;
+
+mod presentation;
+use presentation::Arena;
+pub use presentation::{
+    AssociatedMix, ContentClassifier, DialogueConfig, DialogueGating, DialogueMethod, DialogueMix,
+    DialogueSource, DownmixConfig, DrcConfig, DrcModeConfig, DrcProfile, EmdfPayload,
+    FurtherLoudness, HeightDownmix, LoudnessPractice, PreferredDownmix, PresentationConfig,
+    SubstreamConfig,
+};
 
 // --- shared enums -----------------------------------------------------------
 
@@ -1212,9 +1217,7 @@ pub struct ObjectsConfig {
 }
 
 /// Mirrors `iclforge_ac4_experimental_t` (`iclforge::ac4::EncoderConfig::Experimental`): syntax only this
-/// project's readers have read from this encoder, off unless asked for. Not mirrored:
-/// `drc_gains` and `three_zero`, which need the DRC modes and the substream list this crate does
-/// not carry.
+/// project's readers have read from this encoder, off unless asked for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Experimental {
     /// The ASPX mode's pairs as sum and balance where that is fewer bits.
@@ -1235,6 +1238,18 @@ pub struct Experimental {
     pub ajcc: bool,
     /// Object audio; required by an [`EncoderConfig::objects`].
     pub objects: bool,
+    /// 9.0.4 and 9.1.4 with the screen pair: 13 or 14 input channels.
+    pub nine_x_4: bool,
+    /// DRC modes that send gains ([`DrcModeConfig::gains_config`]).
+    pub drc_gains: bool,
+    /// A 3.0 substream, L R C.
+    pub three_zero: bool,
+    /// Spectral noise fill (Part 1 clause 5.1.4).
+    pub noise_fill: bool,
+    /// The efficient high frame rate mode (Part 2 clause 5.1.3): 2 or 4; 0 or 1 is off.
+    pub frame_rate_fraction: i32,
+    /// The 22.2 channel element: 24 input channels.
+    pub twenty_two_two: bool,
 }
 
 impl Experimental {
@@ -1249,16 +1264,21 @@ impl Experimental {
             back_pair: self.back_pair as i32,
             ajcc: self.ajcc as i32,
             objects: self.objects as i32,
+            nine_x_4: self.nine_x_4 as i32,
+            drc_gains: self.drc_gains as i32,
+            three_zero: self.three_zero as i32,
+            noise_fill: self.noise_fill as i32,
+            frame_rate_fraction: self.frame_rate_fraction,
+            twenty_two_two: self.twenty_two_two as i32,
         }
     }
 }
 
-/// Mirrors `iclforge_ac4_encoder_config_t` (`iclforge::ac4::EncoderConfig`, less what this module's own doc
-/// comment leaves out). Construct with [`EncoderConfig::default`].
+/// Mirrors `iclforge_ac4_encoder_config_t` (`iclforge::ac4::EncoderConfig`, less its syntax trace). Construct with [`EncoderConfig::default`].
 #[derive(Debug, Clone, PartialEq)]
 pub struct EncoderConfig {
     /// 1, 2, 5, 6, 9 or 10 - see `iclforge::ac4::EncoderConfig::channels`'s own comment; ignored with
-    /// `objects`.
+    /// `objects` or `substreams`.
     pub channels: i32,
     /// 48000, or 44100 (`frame_rate_index` 13 only).
     pub sample_rate_hz: i32,
@@ -1266,7 +1286,7 @@ pub struct EncoderConfig {
     pub frame_rate_index: i32,
     pub bitrate_kbps: i32,
     pub rate_mode: RateMode,
-    /// With `objects`, the object substream's.
+    /// With `objects`, the object substream's; ignored with `substreams`.
     pub codec_mode: CodecMode,
     pub iframe_interval: i32,
     pub dialnorm_db: f64,
@@ -1277,13 +1297,25 @@ pub struct EncoderConfig {
     pub fragment_starts: Vec<i64>,
     pub experimental: Experimental,
     /// `None` for channel-based content; otherwise the stream is one object substream of these
-    /// objects, and needs `experimental.objects`.
+    /// objects, and needs `experimental.objects`. The encoder refuses it beside `substreams`.
     pub objects: Option<ObjectsConfig>,
+    /// The metadata, each written where it is set. `dialnorm_db`, `loudness`, `drc` and `downmix`
+    /// are every presentation's but where one sets its own.
+    pub loudness: Option<FurtherLoudness>,
+    pub drc: Option<DrcConfig>,
+    pub downmix: Option<DownmixConfig>,
+    /// Ignored with `substreams`, which have their own.
+    pub dialogue: Option<DialogueConfig>,
+    /// Several substreams, and the presentations made of them, which several substreams need.
+    /// [`Encoder::encode`] then takes every substream's input channels, one substream after the
+    /// other. Presentations alone are of the one substream above, index 0.
+    pub substreams: Vec<SubstreamConfig>,
+    pub presentations: Vec<PresentationConfig>,
 }
 
 impl EncoderConfig {
-    /// Builds the raw struct - and the arrays it points to, which this function keeps alive on
-    /// its own stack frame - and hands it to `f` for the duration of the call.
+    /// Builds the raw struct - and what it points to, which this function keeps alive on its own
+    /// stack frame - and hands it to `f` for the duration of the call.
     fn with_raw<R>(&self, f: impl FnOnce(&sys::iclforge_ac4_encoder_config_t) -> R) -> R {
         let object_configs: Vec<sys::iclforge_ac4_object_config_t> = self
             .objects
@@ -1313,6 +1345,7 @@ impl EncoderConfig {
                 screen_size_ratio_code: objects.screen_size_ratio_code.unwrap_or_default(),
                 bed_object_chan_distribute: objects.bed_object_chan_distribute as i32,
             });
+        let arena = Arena::default();
         let raw = sys::iclforge_ac4_encoder_config_t {
             channels: self.channels,
             sample_rate_hz: self.sample_rate_hz,
@@ -1338,6 +1371,24 @@ impl EncoderConfig {
             objects: objects_raw
                 .as_ref()
                 .map_or(ptr::null(), |objects| objects as *const _),
+            loudness: arena.optional(self.loudness.as_ref().map(|item| item.raw_in(&arena))),
+            drc: arena.optional(self.drc.as_ref().map(|item| item.raw_in(&arena))),
+            downmix: arena.optional(self.downmix.as_ref().map(|item| item.raw_in(&arena))),
+            dialogue: arena.optional(self.dialogue.as_ref().map(|item| item.raw_in(&arena))),
+            substreams: arena.list(
+                self.substreams
+                    .iter()
+                    .map(|item| item.raw_in(&arena))
+                    .collect(),
+            ),
+            substream_count: self.substreams.len(),
+            presentations: arena.list(
+                self.presentations
+                    .iter()
+                    .map(|item| item.raw_in(&arena))
+                    .collect(),
+            ),
+            presentation_count: self.presentations.len(),
         };
         f(&raw)
     }
@@ -1372,6 +1423,12 @@ impl Default for EncoderConfig {
             fragment_starts: Vec::new(),
             experimental: Experimental::default(),
             objects: None,
+            loudness: None,
+            drc: None,
+            downmix: None,
+            dialogue: None,
+            substreams: Vec::new(),
+            presentations: Vec::new(),
         }
     }
 }
@@ -1576,6 +1633,49 @@ impl Encoder {
         }
         let pointers: Vec<*const f32> = channels.iter().map(|c| c.as_ptr()).collect();
         self.encode_raw(&pointers, samples_per_channel)
+    }
+
+    /// [`Encoder::encode`] for an encoder whose dialogue enhancement has
+    /// [`DialogueSource::Stem`]: `dialogue` is, sample for sample, the dialogue in the programme,
+    /// in as many slices of the same length as `channels`. With several substreams it has every
+    /// input channel, and a substream without a stem ignores its own. An encoder without a stem to
+    /// take gives [`Error::Ac4EncodeInvalidInput`], and so does [`Encoder::encode`] on one with it.
+    pub fn encode_dialogue(
+        &mut self,
+        channels: &[&[f32]],
+        dialogue: &[&[f32]],
+    ) -> Result<Vec<EncodedFrame>, Error> {
+        if channels.is_empty() || dialogue.len() != channels.len() {
+            return Err(Error::InvalidArgument);
+        }
+        let samples_per_channel = channels[0].len();
+        if channels
+            .iter()
+            .chain(dialogue)
+            .any(|c| c.len() != samples_per_channel)
+        {
+            return Err(Error::InvalidArgument);
+        }
+        let pointers: Vec<*const f32> = channels.iter().map(|c| c.as_ptr()).collect();
+        let stem: Vec<*const f32> = dialogue.iter().map(|c| c.as_ptr()).collect();
+        let mut out: *mut *mut sys::iclforge_ac4_encoded_frame_t = ptr::null_mut();
+        let mut count: usize = 0;
+        // SAFETY: `pointers` and `stem` each hold `pointers.len()` valid pointers to
+        // `samples_per_channel` live f32s for the duration of this call; `out`/`count` are valid
+        // out-parameters.
+        let status = unsafe {
+            sys::iclforge_ac4_encoder_encode_dialogue(
+                self.raw.as_ptr(),
+                pointers.as_ptr(),
+                stem.as_ptr(),
+                pointers.len(),
+                samples_per_channel,
+                &mut out,
+                &mut count,
+            )
+        };
+        Error::check(status)?;
+        Ok(Self::collect_frames(out, count))
     }
 
     /// [`Encoder::encode`] for an encoder with an [`ObjectsConfig`], and the changes to the

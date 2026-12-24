@@ -404,6 +404,7 @@ DecodeOutcome decode_stream_to_memory(const QString& path,
     for (std::size_t i = 0; i < raw.size(); ++i) {
         stream[i] = static_cast<std::byte>(static_cast<unsigned char>(raw[i]));
     }
+    iclforge::apps::keep_whole_frames(stream);
 
     if (iclforge::apps::is_ac4_stream(stream)) {
         auto result = std::make_shared<RawResult>();
@@ -422,7 +423,7 @@ DecodeOutcome decode_stream_to_memory(const QString& path,
 
     auto result = std::make_shared<RawResult>();
 
-    if (*bsid > 8) {
+    if (iclforge::apps::reads_as_access_units(stream)) {
         // §E2.3.1.2: one programme plays, never a splice of several. A stream
         // with a second independent substream (a second language, an audio
         // description) comes back from an unfiltered split_access_units with
@@ -461,7 +462,6 @@ DecodeOutcome decode_stream_to_memory(const QString& path,
         iclforge::ac3::Eac3Decoder decoder{config};
         std::vector<std::size_t> order;
         bool have_first = false;
-        double time_s = 0.0;
 
         const auto ingest = [&](const iclforge::ac3::DecodedAccessUnit& out) {
             if (!have_first) {
@@ -499,10 +499,6 @@ DecodeOutcome decode_stream_to_memory(const QString& path,
                         order[i] = i;
                     }
                 }
-            }
-            if (result->sample_rate_hz > 0) {
-                time_s += static_cast<double>(iclforge::ac3::kSamplesPerFrame) /
-                          static_cast<double>(result->sample_rate_hz);
             }
             ++result->unit_count;
             append_planar(result->channels, out.channels, order);
@@ -555,7 +551,6 @@ DecodeOutcome decode_stream_to_memory(const QString& path,
             outcome.error = QStringLiteral("%1 carried no independent substream.").arg(path);
             return outcome;
         }
-        result->duration_seconds = time_s;
     } else {
         const auto frames = iclforge::ac3::split_frames(stream);
         if (!frames || frames->empty()) {
@@ -572,7 +567,6 @@ DecodeOutcome decode_stream_to_memory(const QString& path,
         iclforge::ac3::FrameDecoder decoder{config};
         std::vector<std::size_t> order;
         bool have_first = false;
-        double time_s = 0.0;
 
         for (const auto& frame : *frames) {
             const auto decoded = decoder.decode_frame(frame);
@@ -612,10 +606,6 @@ DecodeOutcome decode_stream_to_memory(const QString& path,
                     order = iclforge::ac3::io::wav_channel_order(result->acmod, result->lfe);
                 }
             }
-            if (result->sample_rate_hz > 0) {
-                time_s += static_cast<double>(iclforge::ac3::kSamplesPerFrame) /
-                          static_cast<double>(result->sample_rate_hz);
-            }
             ++result->unit_count;
             append_planar(result->channels, decoded->channels, order);
         }
@@ -623,10 +613,13 @@ DecodeOutcome decode_stream_to_memory(const QString& path,
             outcome.error = QStringLiteral("%1 carried no frames.").arg(path);
             return outcome;
         }
-        result->duration_seconds = time_s;
     }
 
     result->frame_count = result->channels.empty() ? 0 : result->channels.front().size();
+    if (result->sample_rate_hz > 0) {
+        result->duration_seconds =
+            static_cast<double>(result->frame_count) / static_cast<double>(result->sample_rate_hz);
+    }
     outcome.result = std::move(result);
     return outcome;
 }

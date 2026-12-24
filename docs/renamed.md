@@ -1,14 +1,10 @@
 # Renamed
 
-ICL Forge was called AC3Forge up to the pre-release 0.10.0-beta.1, and its programs were `ac3cli`,
-`ac3gui`, `ac3hearth` and `ac3crucible`. The family, the programs, the libraries, the packages and
-the repository have new names. Nothing answers to both: there is no alias, no launcher and no
-compatibility layer. This page puts each old name beside the new one, for someone who installed a
-pre-release, built against one, or keeps a script that calls it.
+The earlier name of ICL Forge was AC3Forge, up to the pre-release 0.10.0-beta.1. Its programs were `ac3cli`, `ac3gui`, `ac3hearth` and `ac3crucible`. The programs, the libraries, the packages and the repository now have new names.
 
-The tree uses the new names. A package, a release file or a formula carries a new name from the
-first release made after the repository was renamed; the pre-releases keep the names they were
-published under. The first table says which release carries which.
+The old names do not operate, and there is no compatibility layer. This page gives the new name for each old name. Use it if you have a pre-release, or a script or a program that uses the old names.
+
+The first release with the new names is `v0.11.0-beta.1`. The earlier releases keep their names.
 
 ## What a release carries
 
@@ -22,16 +18,9 @@ published under. The first table says which release carries which.
 | winget | not published: a submission under `iainchesworthlabs.ac3forge` was closed unmerged | `iainchesworthlabs.iclforge`, for a release that is submitted |
 | npm, crates.io, the ESP Component Registry | not published | not published; the packages are `iclforge-wasm-decoder`, `iclforge` and `iclforge-sys` |
 
-The release files of a pre-release keep the names they were published with. A link to
-`ac3forge-0.10.0-win64.exe` stays right, and the old tags, release pages and files stay where they
-are. The pages of this site link the [releases page](https://github.com/iainchesworthlabs/iclforge/releases)
-and describe the files by their pattern, so that they do not name a file the latest release
-lacks.
+The files of a pre-release keep their names, so a link to `ac3forge-0.10.0-win64.exe` is still correct. The pages of this site give the pattern of a file name, and link to the [releases page](https://github.com/iainchesworthlabs/iclforge/releases).
 
-The repository is `iainchesworthlabs/iclforge`, and the documentation site is
-`https://iainchesworthlabs.github.io/iclforge/`. GitHub redirects the old repository address, its
-clones and its release URLs. It does not redirect the old documentation address,
-`iainchesworthlabs.github.io/ac3forge`, which ended with the rename.
+The repository is `iainchesworthlabs/iclforge`, and the documentation site is `https://iainchesworthlabs.github.io/iclforge/`. GitHub redirects the old address of the repository, its clones and its releases. It does not redirect the old documentation site, `iainchesworthlabs.github.io/ac3forge`, which does not exist now.
 
 ## Programs
 
@@ -43,20 +32,18 @@ clones and its release URLs. It does not redirect the old documentation address,
 | `ac3crucible`, `ac3crucible-run` | `crucible`, `crucible-run` |
 | `ac3tests`, `ac3probe`, `ac3perf`, `ac3bench`, `ac3membench`, `ac3kernelbench`, `ac3fuzz`, `ac3test` (built from the tree, not released) | `iclforge-tests`, `iclforge-probe`, `iclforge-perf`, `iclforge-bench`, `iclforge-membench`, `iclforge-kernelbench`, `iclforge-fuzz`, `iclforge-test` |
 
-What each program registers follows its name: the man page (`forge.1`), the completions for four
-shells (`_forge` for zsh), the Windows file type (`AC3Forge.Stream` is `IclForge.Stream`) and
-winget's command aliases. Its identifiers follow the repository's account instead:
-`com.iainchesworthlabs.forge-gui`, `com.iainchesworthlabs.hearth` and `com.iainchesworthlabs.crucible`
-are the macOS bundle identifiers, the Linux desktop file names (`<id>.desktop`) and the AppStream ids,
-and the two Android apps are `com.iainchesworthlabs.shield` and `com.iainchesworthlabs.hearth`. None
-of them was ever released under another name but the Shield app's, below, and the Linux desktop file
-of the AppImage, `ac3gui.desktop`. `forge --version` prints
-`iclforge <version>`, the library's version line, where `ac3cli --version` printed
-`ac3forge <version>`.
+The other names agree with the name of the program: the man page (`forge.1`), the shell completions (`_forge` for zsh) and the winget aliases. The Windows file type `AC3Forge.Stream` is now `IclForge.Stream`.
 
-`forge` is also the name of Foundry's command (the Ethereum toolkit) and of Laravel Forge's. On a
-computer that has either, the one that comes first on the `PATH` runs. Put ICL Forge's directory
-before it, or call `forge` by its full path, when a shell answers with the wrong program.
+The identifiers use the account of the repository. Only the Shield app and the desktop file `ac3gui.desktop` had an earlier name in a release.
+
+| Identifier | Use |
+|---|---|
+| `com.iainchesworthlabs.forge-gui`, `com.iainchesworthlabs.hearth`, `com.iainchesworthlabs.crucible` | The macOS bundles, the Linux desktop files (`<id>.desktop`) and the AppStream metadata |
+| `com.iainchesworthlabs.shield`, `com.iainchesworthlabs.hearth` | The Android apps |
+
+`forge --version` prints `iclforge <version>`. `ac3cli --version` printed `ac3forge <version>`.
+
+Foundry (the Ethereum tools) and Laravel Forge also have a command `forge`. The computer uses the first one on the `PATH`. If the wrong program answers, put the directory of ICL Forge first, or use its full path.
 
 ## Libraries and headers
 
@@ -71,12 +58,11 @@ before it, or call `forge` by its full path, when a shell answers with the wrong
 | pkg-config `ac3forge`, `ac3signing`, `matroska`, `mp4`, `mpegts`, `iamf`, `ac3iab`, `ac3adm`, `admbridge`, `ac3forge_c`, `ac4`, `ac4dec`, `ac4enc`, `ac4core` | `iclforge-<library>`: `iclforge-ac3` (and the signer's), `iclforge-containers` (the five containers'), ..., `iclforge-c`; the four AC-4 names are one, `iclforge-ac4` |
 | Library files `libac3forge`, `libac3forge_c`, `libmp4`, ... | `libiclforge_<library>`, with `_static` for the archive |
 
-The codec library `ac3::forge` became one of the libraries under `src/`, and five of its parts
-became libraries of their own: `base`, `dsp`, `objects`, `render` and `iec61937`, which is a part of
-`iclforge::containers` now. A program that linked only `ac3::forge` links `iclforge::ac3`, which
-links the first four, and `iclforge::containers` for IEC 61937; the include path of a
-header that moved changed with it (`ac3/core/layout.hpp` is `iclforge/base/layout.hpp`,
-`ac3/render/render.hpp` is `iclforge/render/render.hpp`). The CMake targets:
+The codec library `ac3::forge` became one of the libraries under `libs/`. Its parts `base`, `dsp`, `objects` and `render` became different libraries, and `iec61937` is now a part of `iclforge::containers`.
+
+If your program linked only `ac3::forge`, link `iclforge::ac3`, which also links the first four. For IEC 61937, also link `iclforge::containers`. The include paths of the headers that moved also changed. For example, `ac3/core/layout.hpp` is now `iclforge/base/layout.hpp`.
+
+These are the CMake targets:
 
 | Old | New |
 |---|---|
@@ -109,55 +95,33 @@ header that moved changed with it (`ac3/core/layout.hpp` is `iclforge/base/layou
 | The Windows silent device's driver: the hardware id `ROOT\Ac3ForgeNullSink`, the service `Ac3ForgeNullSink`, the files `Ac3ForgeNullSink.sys` and `.inf` and `ac3forgenullsink.cat` | `ROOT\IclForgeNullSink`, `IclForgeNullSink`, `IclForgeNullSink.sys` and `.inf` and `iclforgenullsink.cat` |
 | The endpoint that driver shows, which Crucible finds by its name: "Speakers (Desktop Atmos)" | "Speakers (Crucible Silent Output)" |
 
-**Every flashed ESP32 board needs one flash over USB.** A board running a firmware from before the
-rename advertises `_ac3forge_player@v1` and its update check wants the project name
-`ac3forge_hearth_sink`; Hearth and the update tool after the rename look for the new names, so
-neither side accepts the other's and an update over the network cannot bridge the change. The
-ESP32-S3, the ESP32-C6 and the ESP32-P4 all flash over USB, with the browser installer or
-`esptool`; from that flash on, updates over the network work by the new names.
+**Write each ESP32 board one time through USB.** A board with firmware from before the change uses the old role name and the old project name. Hearth and the update tool look for the new names, so a network update is not possible. Use the browser installer or `esptool`. After that, network updates operate.
 
 ## Settings, and what the programs copy
 
-`forge-gui`, Hearth and Crucible stored their settings under the organisation `ac3forge`, and
-store them under `iclforge` now, with the application names `forge-gui`, `Hearth` and `Crucible`.
-At its first start each of them copies what the old names stored, before anything reads a setting:
-the keys of the old application store (the preferences and session, the language, Hearth's paired
-sinks, pairing keys and server identity, Crucible's first-run state) and the files under the old
-per-user directories (data, local data and configuration; Qt's own cache is left). The copy
-happens once, when the new store holds nothing and the old one holds something, and a key of the new
-store records it. The old store and the old files are never written, renamed or removed, so going
-back to a pre-release finds everything where it was left. On Windows the old keys stay under
-`HKCU\Software\ac3forge`, and Qt creates the empty key of a store it reads, so a machine that never
-had one gets that key with no value in it; delete it whenever you like, since nothing reads it.
+`forge-gui`, Hearth and Crucible kept their settings under the organisation `ac3forge`. They now use `iclforge`, with the application names `forge-gui`, `Hearth` and `Crucible`.
 
-The Windows driver was never in a release, and the only installed copy known is the one in the
-project's test guest. Crucible's silent-device filter (Settings, Advanced) is copied with the other
-settings and keeps whatever was typed in it, so a filter that says "Desktop Atmos" no longer
-matches the endpoint. Clearing it brings back the default, which is the platform's own name for
-its silent device.
+At its first start, each program copies the old settings:
+
+- The preferences, the session and the language.
+- The paired sinks, the pairing keys and the server identity of Hearth.
+- The first-run state of Crucible.
+- The files in the old directories of the user, but not the cache of Qt.
+
+A program does this only one time, if the new store is empty and the old store is not. It does not change or delete the old settings, so you can go back to a pre-release.
+
+On Windows, the old keys stay under `HKCU\Software\ac3forge`. Qt can make this key empty on a computer that did not have it. You can delete the key.
+
+Crucible also copies its filter for the silent device (**Settings**, **Advanced**). A filter with the text "Desktop Atmos" does not find the new device. Clear the filter to get the default. The old Windows driver was never in a release.
 
 ## Installed copies
 
-**Windows.** The new installer does not replace the old files, because the programs have new names.
-Uninstall the old installation by hand: until its uninstaller has run, the old file association stays
-and an old `ac3hearth` Start menu entry points at a program that no longer updates. Hearth asks for a
-Windows Firewall rule per executable, named from the executable (`... (ac3hearth)`,
-`... (ac3hearth-testsink)`); those rules stay, harmless and unused, and
-`Get-NetFirewallRule -DisplayName '*(ac3hearth*'` lists them for removal. The first start of
-`hearth.exe` asks for its own rule, as the first start of `ac3hearth.exe` did.
+**Windows.** The new installer does not replace the old files. Uninstall the old version yourself. Until you do this, the old file type and the old `ac3hearth` entry in the Start menu stay.
 
-**Android.** The Shield app's application id is `com.iainchesworthlabs.shield`, so a pre-release
-APK of `com.ac3forge.shield` (every release from `v0.3.0-beta.1` to `v0.10.0-beta.1` carries one)
-stays installed beside the new app and is not upgraded. Uninstall the old one. The application id
-is not the code's package, which is `com.iclforge.shield` (it is in the stack traces and the
-`adb shell am start` line names its activity by it). `com.iclforge.shield` was the application id
-for the weeks between the rename and the change to the repository's account, and no release carried
-it.
+Hearth needs a Windows Firewall rule for each program. The rules with the old names have no effect, and you can remove them. `Get-NetFirewallRule -DisplayName '*(ac3hearth*'` lists them. `hearth.exe` asks for its own rule at its first start.
 
-**Homebrew.** Once a release made after the rename is in the tap, `brew install ac3forge` and
-`brew install --cask ac3gui` are redirected by the tap's migration map to the new formula and cask.
-Both are `iclforge`: `brew install iclforge` for `forge`, `brew install --cask iclforge` for
-`forge-gui.app`. GitHub redirects the renamed repository, so a tap added under the old name keeps fetching
-its updates. Between the rename and that release, `brew install ac3forge` builds `v0.10.0-beta.1` from
-a source tarball that GitHub now generates under the new repository name, so it fails its checksum;
-the cask and the installed copies are not affected.
+**Android.** The new Shield app has the application id `com.iainchesworthlabs.shield`. The releases from `v0.3.0-beta.1` to `v0.10.0-beta.1` have an app with the id `com.ac3forge.shield`. Android does not update that app, so uninstall it. The package name in the code is `com.iclforge.shield`, and you see it in stack traces.
+
+**Homebrew.** The tap maps the old names to the formula and the cask `iclforge`. Use `brew install iclforge` for `forge`, and `brew install --cask iclforge` for `forge-gui.app`. A tap with the old name continues to get updates.
+
+The new names operate only after the tap has a release from after the change. Until then, `brew install ac3forge` fails with a checksum error, because the name of the source archive changed. This does not affect the cask and the installed copies. [Releasing](releasing.md) gives the current status of the tap.

@@ -104,7 +104,7 @@
 # cmake/IclforgeFuzz.cmake, and a harness whose library is not listed there still
 # builds and runs, with no sanitizer checks or coverage inside that library.
 #
-# All five run in the same ubuntu:26.04 + LLVM 22 container ci.yml's
+# All five run in the same ubuntu:26.04 + LLVM 23 container ci.yml's
 # linux-llvm leg uses. The harnesses build under the same strict `iclforge::warnings`
 # set (-Werror included) as every other target - the fuzz build used to be the
 # one exception, on the assumption it carried a sign-conversion/double-promotion
@@ -231,11 +231,12 @@ jobs:
           persist-credentials: false
 
       # Also installs libclang-rt-${LLVM_VERSION}-dev (ASan/UBSan/libFuzzer's
-      # static runtime archives) unconditionally - see that package's own
-      # comment in the script - so fuzzing needs no separate install step for
+      # static runtime archives) unconditionally, so fuzzing needs no separate install step for
       # it.
-      - name: Install LLVM 22
-        run: bash .github/toolchain/03-llvm-toolchain.sh
+      - name: Install LLVM
+        uses: iainchesworthlabs/icl-common-infra/actions/setup-llvm@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
+        with:
+          export-compiler: "false"
 
       - name: Replay seeds + regression corpus (no mutation)
         run: bash tools/fuzz/run.sh regress
@@ -268,8 +269,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install LLVM 22
-        run: bash .github/toolchain/03-llvm-toolchain.sh
+      - name: Install LLVM
+        uses: iainchesworthlabs/icl-common-infra/actions/setup-llvm@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
+        with:
+          export-compiler: "false"
 
       - name: Fuzz (bounded mutation budget)
         run: bash tools/fuzz/run.sh run
@@ -310,8 +313,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install LLVM 22
-        run: bash .github/toolchain/03-llvm-toolchain.sh
+      - name: Install LLVM
+        uses: iainchesworthlabs/icl-common-infra/actions/setup-llvm@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
+        with:
+          export-compiler: "false"
 
       # The differential harnesses' own oracle (libs/ac3/fuzz/differential_oracle.hpp
       # shells out to it at run time) - the same package
@@ -390,8 +395,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install LLVM 22
-        run: bash .github/toolchain/03-llvm-toolchain.sh
+      - name: Install LLVM
+        uses: iainchesworthlabs/icl-common-infra/actions/setup-llvm@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
+        with:
+          export-compiler: "false"
 
       # The differential harnesses' own oracle - see fuzz-differential above
       # for why this is a separate install rather than part of the container
@@ -453,7 +460,7 @@ jobs:
 
   # fuzz_adm_parse on its own - see this file's header for why it is not
   # folded into fuzz-short/fuzz-nightly. Toolchain-wise it is those jobs plus
-  # vcpkg: the same ubuntu:26.04 + LLVM 22 + sanitizer runtime archives, with
+  # vcpkg: the same ubuntu:26.04 + LLVM 23 + sanitizer runtime archives, with
   # the vcpkg pin encoder-space-nightly already uses added so libadm's Boost
   # headers resolve. ICLFORGE_FUZZ_ADM makes tools/fuzz/run.sh turn
   # ICLFORGE_BUILD_ADM and -DVCPKG_MANIFEST_FEATURES=adm on and append the
@@ -495,10 +502,12 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install LLVM 22
-        run: bash .github/toolchain/03-llvm-toolchain.sh
+      - name: Install LLVM
+        uses: iainchesworthlabs/icl-common-infra/actions/setup-llvm@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
+        with:
+          export-compiler: "false"
 
-      - uses: iainchesworthlabs/icl-common-infra/actions/setup-vcpkg@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
+      - uses: iainchesworthlabs/icl-common-infra/actions/setup-vcpkg@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
         with:
           vcpkg-commit: ${{ needs.toolchain-versions.outputs.vcpkg_commit }}
 
@@ -525,7 +534,7 @@ jobs:
       - name: Save vcpkg caches
         if: always()
         continue-on-error: true
-        uses: iainchesworthlabs/icl-common-infra/actions/save-vcpkg-cache@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
+        uses: iainchesworthlabs/icl-common-infra/actions/save-vcpkg-cache@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
 
   # The deeper half of the encoder input-space search - see this file's header
   # for what it is and why it shares nothing with the four jobs above. Its
@@ -576,9 +585,11 @@ jobs:
           persist-credentials: false
 
       - name: Install LLVM ${{ needs.toolchain-versions.outputs.llvm_version }}
-        run: bash .github/toolchain/03-llvm-toolchain.sh
+        uses: iainchesworthlabs/icl-common-infra/actions/setup-llvm@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
+        with:
+          export-compiler: "false"
 
-      - uses: iainchesworthlabs/icl-common-infra/actions/setup-vcpkg@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
+      - uses: iainchesworthlabs/icl-common-infra/actions/setup-vcpkg@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
         with:
           vcpkg-commit: ${{ needs.toolchain-versions.outputs.vcpkg_commit }}
 
@@ -654,4 +665,4 @@ jobs:
       - name: Save vcpkg caches
         if: always()
         continue-on-error: true
-        uses: iainchesworthlabs/icl-common-infra/actions/save-vcpkg-cache@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
+        uses: iainchesworthlabs/icl-common-infra/actions/save-vcpkg-cache@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49

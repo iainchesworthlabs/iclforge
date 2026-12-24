@@ -274,6 +274,22 @@ TEST_CASE("reads_as_access_units sends a legacy core to the access-unit decoder"
     CHECK(played.front().channels.size() == 8);
 }
 
+TEST_CASE("unit_sample_rate_hz reads the rate of every fscod and fscod2 code",
+          "[decoder][eac3][monitor]") {
+    using iclforge::ac3::SampleRate;
+    const auto pcm = unit_pcm(std::array{1000.0, 1500.0}, 0, 0);
+    for (const auto rate : {SampleRate::k48000, SampleRate::k44100, SampleRate::k32000,
+                            SampleRate::k24000, SampleRate::k22050, SampleRate::k16000}) {
+        iclforge::ac3::eac3::FrameEncoder encoder{
+            {.sample_rate = rate, .bitrate_kbps = 96, .acmod = Acmod::k2_0}};
+        const auto frame = encoder.encode_frame(views(pcm));
+        REQUIRE(frame.has_value());
+        CHECK(iclforge::apps::unit_sample_rate_hz(*frame) == iclforge::ac3::sample_rate_hz(rate));
+    }
+    CHECK(iclforge::apps::unit_sample_rate_hz(legacy_core_streams(1, 0).held) == 48000);
+    CHECK(iclforge::apps::unit_sample_rate_hz(std::span<const std::byte>{}) == 0);
+}
+
 TEST_CASE("held_back_unit is empty when nothing was held back", "[decoder][eac3][monitor]") {
     CHECK_FALSE(iclforge::apps::held_back_unit({}, std::nullopt, false).has_value());
 

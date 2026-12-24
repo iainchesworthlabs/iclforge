@@ -33,15 +33,18 @@
 #include "iclforge/objects/placement.hpp"
 #include "iclforge/objects/scene.hpp"
 #include "iclforge/render/layout.hpp"
+#include "iclforge/truehd/core/format.hpp"
 #include "iclforge/truehd/encoder/encoder.hpp"
 #include "iclforge/truehd/encoder/layout.hpp"
 #include "iclforge/truehd/encoder/ratectl.hpp"
 #include "iclforge/truehd/io/metadata_edit.hpp"
 #include "truehd.hpp"
 #include "truehd_encode.hpp"
+#include "truehd_encode_core.hpp"
 #include "truehd_objects.hpp"
 #include "truehd_rate.hpp"
 #include "truehd_signing.hpp"
+#include "object_reduction.hpp"
 #include "truehd_render.hpp"
 
 namespace forge_cli::commands {
@@ -52,12 +55,17 @@ namespace th = iclforge::truehd;
 namespace oba = iclforge::objects::oba;
 
 constexpr std::size_t kBedChannels = 8;
+// The channels of the object presentation (substream 3), its LFE included.
+constexpr std::size_t kObjectChannels = 16;
 // The cadence of the object audio metadata: one frame of E-AC-3's length, as the owner's discs have
 // it (libs/truehd/ERRATA.md question 62), where TH spec §15.5.3 says one a 40 sample access unit.
 // Where a frame goes in the access units is libs/truehd/layout.hpp's.
 constexpr std::uint64_t kFrameSamples = th::kOamdFrameSamples;
 constexpr int kUnitSamples = 40;
 constexpr std::string_view kBedLayout = "L,R,C,LFE,Ls,Rs,Lrs,Rrs";
+constexpr std::array<th::Channel, kBedChannels> kBedSpeakers = {
+    th::Channel::kL,  th::Channel::kR,  th::Channel::kC,   th::Channel::kLfe,
+    th::Channel::kLs, th::Channel::kRs, th::Channel::kLrs, th::Channel::kRrs};
 
 // An even fan around the room at ear height, as atmos-encode places the channels of a file that
 // have no direction of their own; each object at unity gain, since a TrueHD object is lossless and
@@ -203,7 +211,9 @@ int run_truehd_atmos(std::string_view objects_path, std::string_view out_path,
                                                          "truehd-drc-start-up-gain=",
                                                          "truehd-bed=",
                                                          "truehd-objects-lfe=",
-                                                         "sign-objects", "signing-key=",
+                                                         "truehd-core=",
+                                                         "sign-objects",
+                                                         "signing-key=",
                                                          "verify"});
         refused != kExitOk) {
         return refused;
@@ -213,9 +223,12 @@ int run_truehd_atmos(std::string_view objects_path, std::string_view out_path,
     if (kind == EncodeOutput::kUnknown) {
         fmt::println(stderr,
                      "error: truehd-atmos writes a bare .thd, or Matroska (.mkv), MP4 (.mp4) or a "
-                     "Blu-ray transport stream (.ts) - not '{}'",
+                     "Blu-ray transport stream (.ts, .m2ts) - not '{}'",
                      lower_extension(out_path));
         return kExitUsage;
+    }
+    if (const int refused = check_core_output(meta, out_path); refused != kExitOk) {
+        return refused;
     }
 
     // An ADM master (BW64 or RF64, as `atmos-adm` reads) gives the channels and their paths itself:
@@ -247,6 +260,8 @@ int run_truehd_atmos(std::string_view objects_path, std::string_view out_path,
         iclforge::ac3::io::WavData wav;
         wav.sample_rate = source->sample_rate;
         std::vector<float> lfe_mix;
+        std::vector<std::span<const float>> object_pcm;
+        std::vector<bool> object_is_bed;
         for (std::size_t i = 0; i < source->channel_count(); ++i) {
             if (source->is_lfe[i]) {  // several LFE channels are summed into the one
                 lfe_mix.resize(std::max(lfe_mix.size(), source->pcm[i].size()), 0.0F);
@@ -261,9 +276,22 @@ int run_truehd_atmos(std::string_view objects_path, std::string_view out_path,
         }
         for (std::size_t i = 0; i < source->channel_count(); ++i) {
             if (!source->is_lfe[i]) {
-                wav.channels.emplace_back(source->pcm[i].begin(), source->pcm[i].end());
+                object_pcm.push_back(source->pcm[i]);
+                object_is_bed.push_back(source->is_bed[i]);
                 adm_paths.push_back(source->paths[i]);
             }
+        }
+        // Substream 3 has 16 channels, the LFE among them.
+        std::vector<std::vector<float>> mixed;
+        if (!reduce_to_fit(objects_path,
+                           {.max_objects = adm_lfe ? kObjectChannels - 1 : kObjectChannels,
+                            .sample_rate = source->sample_rate,
+                            .block_samples = static_cast<std::size_t>(kFrameSamples)},
+                           object_is_bed, adm_paths, object_pcm, mixed)) {
+            return kExitInput;
+        }
+        for (const auto channel : object_pcm) {
+            wav.channels.emplace_back(channel.begin(), channel.end());
         }
         objects_wav_data = std::move(wav);
     } else {
@@ -284,7 +312,7 @@ int run_truehd_atmos(std::string_view objects_path, std::string_view out_path,
     }
     const bool lfe = adm_paths.empty() ? meta.thd_objects_lfe : adm_lfe;
     const std::size_t dynamic = channels - (lfe ? 1U : 0U);
-    if (channels < 2 || channels > 16 || dynamic < 1) {
+    if (channels < 2 || channels > kObjectChannels || dynamic < 1) {
         fmt::println(stderr,
                      "error: {}: {} channels; the object channels of substream 3 are 2 to 16, the "
                      "first the LFE unless truehd-objects-lfe=off",
@@ -296,6 +324,7 @@ int run_truehd_atmos(std::string_view objects_path, std::string_view out_path,
     // (libs/render) from the same metadata the stream carries, so that a decoder that plays the bed
     // and one that plays the objects play the same programme (ERRATA.md entry 64).
     std::optional<iclforge::ac3::io::WavData> bed_wav;
+    std::vector<std::size_t> bed_order;  // the WAV channel each channel of the bed is taken from
     if (!meta.thd_bed_path.empty()) {
         auto bed = read_wav_arg(meta.thd_bed_path);
         if (!bed) {
@@ -311,6 +340,25 @@ int run_truehd_atmos(std::string_view objects_path, std::string_view out_path,
                          meta.thd_bed_path, kBedChannels, objects_path);
             return kExitInput;
         }
+        // The mask names the speakers, as it does for truehd-encode; a file with none is in the
+        // bed's own order.
+        const auto layout = iclforge::apps::truehd_encode::layout_of(*bed);
+        if (!layout) {
+            fmt::println(stderr, "error: {}: {}", meta.thd_bed_path, layout.error());
+            return kExitInput;
+        }
+        if (layout->assignment != 0 &&
+            !std::ranges::equal(th::channels_of_assignment(layout->assignment), kBedSpeakers)) {
+            fmt::println(stderr,
+                         "error: {}: the WAV's channel mask does not name the speakers of the bed "
+                         "(L R C LFE Ls Rs Lrs Rrs)",
+                         meta.thd_bed_path);
+            return kExitInput;
+        }
+        for (const std::string& warning : layout->warnings) {
+            fmt::println(stderr, "warning: {}: {}", meta.thd_bed_path, warning);
+        }
+        bed_order = layout->wav_index;
         bed_wav = std::move(*bed);
     }
 
@@ -458,16 +506,12 @@ int run_truehd_atmos(std::string_view objects_path, std::string_view out_path,
     for (std::size_t i = 0; i < channels; ++i) {
         identity[i] = i;
     }
-    std::vector<std::size_t> bed_identity(kBedChannels);
-    for (std::size_t i = 0; i < kBedChannels; ++i) {
-        bed_identity[i] = i;
-    }
     for (std::uint64_t frame = 0; frame * kFrameSamples < frames; ++frame) {
         const std::size_t begin = static_cast<std::size_t>(frame * kFrameSamples);
         const std::size_t end = std::min<std::size_t>(frames, begin + kFrameSamples);
         interleave_wav(*objects_wav, identity, begin, end, object_pcm);
         if (bed_wav) {
-            interleave_wav(*bed_wav, bed_identity, begin, end, bed_pcm);
+            interleave_wav(*bed_wav, bed_order, begin, end, bed_pcm);
         } else {
             // The updates as a reader finds them in the frame's payload (positions to the steps the
             // payload codes), so that the bed is what a renderer of the objects makes of the
@@ -598,7 +642,7 @@ int run_truehd_atmos(std::string_view objects_path, std::string_view out_path,
     if (kind == EncodeOutput::kMp4) {
         return run_mp4_truehd(stream, objects_path, out_path);
     }
-    return run_ts_truehd(stream, objects_path, out_path, "");
+    return run_ts_truehd(stream, objects_path, out_path, "", meta);
 }
 
 }  // namespace forge_cli::commands

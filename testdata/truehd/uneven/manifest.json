@@ -1,0 +1,20 @@
+{
+  "_comment": "Streams whose access units are not evenly spaced in time, for the MAT packer (libs/containers/ERRATA.md, M3). Made by 'forge truehd-encode' from a generated signal of short full-scale noise bursts between silences. pcm_sha256 is the SHA-256 of FFmpeg's decode as 32-bit little-endian samples, ffmpeg_mat_sha256 that of the whole bursts FFmpeg's spdif muxer writes; FFmpeg 6.1.1 and 9.1 agree on both. tools/checks/verify_truehd_containers.py runs its MAT leg over these.",
+  "fixtures": [
+    {
+      "name": "truehd_m51_s24_192k_uneven",
+      "file": "truehd_m51_s24_192k_uneven.thd",
+      "codec": "truehd",
+      "sample_rate": 192000,
+      "channels": 6,
+      "access_units": 144,
+      "pcm_samples": 23040,
+      "input_timing_step_samples": [2, 248],
+      "longest_access_unit_bytes": 2904,
+      "stream_sha256": "de603e499631322c83056ac312c07a42cf1296a1c7206547dfc1cfb95b98385d",
+      "pcm_sha256": "d4ecd756c54c06afb52b1f55c1e95da7af8aca27addd3c2e2c47fa1d60ee847d",
+      "ffmpeg_mat_bursts": 5,
+      "ffmpeg_mat_sha256": "faa4870e16b569569bfd8deace1592ba11fc83ce0a4343cc7b0c310c943fd228"
+    }
+  ]
+}

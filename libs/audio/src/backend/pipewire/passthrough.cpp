@@ -714,10 +714,10 @@ void PassthroughSink::stop() {
     if (impl_->loop) {
         pw_thread_loop_stop(impl_->loop.get());
         pw_thread_loop_lock(impl_->loop.get());
-        impl_->stream.reset();
+        iclforge::pipewire::destroy_live(impl_->stream);
         pw_thread_loop_unlock(impl_->loop.get());
     }
-    impl_->stream.reset();
+    iclforge::pipewire::destroy_live(impl_->stream);
     impl_->loop.reset();
     // A flush nobody performed, and a pause, do not outlive the stream they
     // were asked of.
@@ -845,7 +845,7 @@ std::expected<void, PassthroughError> PassthroughSink::start(const std::string& 
 
     if (!ready) {
         pw_thread_loop_unlock(impl_->loop.get());
-        impl_->stream.reset();
+        iclforge::pipewire::destroy_live(impl_->stream);
         impl_->queue.reset();
         pw_thread_loop_stop(impl_->loop.get());
         impl_->loop.reset();

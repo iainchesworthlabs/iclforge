@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "frame_device.hpp"
+#include "iclforge/base/crypto/x509.hpp"
 #include "iclforge/sendspin/firewall.hpp"
 #include "hearth_player.hpp"
 
@@ -53,11 +54,13 @@ Commands on standard input: window (open a pairing window: a server can pair by 
 five minutes, and what servers send is not played), cancel (close it), status, quit.
 )";
 
+// A line can hold a name or an error that a server on the network sent, so it is escaped: it cannot
+// move the cursor or begin a line of its own.
 class ConsoleLog final : public player::PlayerLog {
    public:
     void line(std::string_view text) override {
         const std::lock_guard lock(mutex_);
-        std::cout << text << std::endl;
+        std::cout << iclforge::base::crypto::escape_text(text) << std::endl;
     }
 
    private:
@@ -192,7 +195,7 @@ int main(int argc, char** argv) {
     ConsoleLog log;
     auto started = player::Player::start(options, log);
     if (!started) {
-        std::cerr << "hearth-player: " << started.error() << "\n";
+        std::cerr << "hearth-player: " << iclforge::base::crypto::escape_text(started.error()) << "\n";
         return EXIT_FAILURE;
     }
     player::Player& hearth = **started;

@@ -2,8 +2,10 @@
 
 #include <alsa/asoundlib.h>
 
+#include <cstddef>
 #include <cstdint>
 #include <fmt/format.h>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -100,6 +102,30 @@ enum class Include : std::uint8_t {
         });
     });
     return candidates;
+}
+
+// Which of find_candidates()' entries a render-device list flags as the
+// default: the first digital output on the configured default card, failing
+// that the first digital output anywhere, failing that the first entry.
+// Nothing when there are none.
+[[nodiscard]] inline std::optional<std::size_t> default_candidate(
+    const std::vector<Candidate>& candidates, int preferred_card) {
+    std::optional<std::size_t> digital;
+    for (std::size_t i = 0; i < candidates.size(); ++i) {
+        if (candidates[i].kind == DigitalOutput::kNone) {
+            continue;
+        }
+        if (candidates[i].card == preferred_card) {
+            return i;
+        }
+        if (!digital) {
+            digital = i;
+        }
+    }
+    if (digital || candidates.empty()) {
+        return digital;
+    }
+    return 0;
 }
 
 }  // namespace iclforge::alsa

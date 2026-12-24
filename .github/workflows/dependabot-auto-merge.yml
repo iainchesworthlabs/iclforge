@@ -50,7 +50,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
-    uses: iainchesworthlabs/icl-common-infra/.github/workflows/dependabot-auto-merge.yml@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
+    uses: iainchesworthlabs/icl-common-infra/.github/workflows/dependabot-auto-merge.yml@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
     with:
       ecosystems: "github_actions pip npm_and_yarn cargo gradle"
       merge-method: ""

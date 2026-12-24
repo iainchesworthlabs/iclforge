@@ -300,12 +300,14 @@ void SubstreamPcm::configure_outputs(const SubstreamContext& ctx, const OutputCo
                                  .decoding = decoding_};
     }
     const bool same_inputs = outputs_valid_ && add_ch_base_ == ctx.add_ch_base && layout_ == layout;
-    if (same_inputs && downmix_target_ == output.downmix && mix_lfe_ == output.mix_lfe) {
+    if (same_inputs && downmix_target_ == output.downmix && mix_lfe_ == output.mix_lfe &&
+        pro_logic_ii_ == output.pro_logic_ii) {
         return;
     }
     add_ch_base_ = ctx.add_ch_base;
     downmix_target_ = output.downmix;
     mix_lfe_ = output.mix_lfe;
+    pro_logic_ii_ = output.pro_logic_ii;
     layout_ = layout;
     // DRC acts on the decoded channels before the downmix: a new target or
     // LFE choice leaves its dialnorm and smoothing where they were.
@@ -313,7 +315,8 @@ void SubstreamPcm::configure_outputs(const SubstreamContext& ctx, const OutputCo
         drc_.configure(internal_rate_, slots_, speakers_, add_ch_base_,
                        layout_.has_value() || ch_mode_ == ch_mode::k22_2);
     }
-    downmix_.configure(speakers_, add_ch_base_, downmix_target_, mix_lfe_, layout_);
+    downmix_.configure(speakers_, add_ch_base_, downmix_target_, mix_lfe_, layout_,
+                       pro_logic_ii_);
     outputs_.clear();
     for (std::size_t o = 0; o < downmix_.speakers().size(); ++o) {
         // In place: an Output is 10 KB at double.
@@ -1663,14 +1666,16 @@ ParseResult SubstreamPcm::configure_hsf(const SubstreamContext& ctx, DecodingMod
 
 void SubstreamPcm::configure_hsf_outputs(const SubstreamContext& ctx, const OutputConfig& output) {
     if (outputs_valid_ && add_ch_base_ == ctx.add_ch_base && downmix_target_ == output.downmix &&
-        mix_lfe_ == output.mix_lfe) {
+        mix_lfe_ == output.mix_lfe && pro_logic_ii_ == output.pro_logic_ii) {
         return;
     }
     add_ch_base_ = ctx.add_ch_base;
     downmix_target_ = output.downmix;
     mix_lfe_ = output.mix_lfe;
+    pro_logic_ii_ = output.pro_logic_ii;
     layout_.reset();
-    downmix_.configure(speakers_, add_ch_base_, downmix_target_, mix_lfe_, std::nullopt);
+    downmix_.configure(speakers_, add_ch_base_, downmix_target_, mix_lfe_, std::nullopt,
+                       pro_logic_ii_);
     hsf_converters_.clear();
     for (std::size_t o = 0; o < downmix_.speakers().size(); ++o) {
         if (converter_filter_) {

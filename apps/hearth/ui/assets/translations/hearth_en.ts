@@ -4,7 +4,7 @@
 <context>
     <name>DecoderTruehd</name>
     <message numerus="yes">
-        <location filename="../qml/DecoderTruehd.qml" line="173"/>
+        <location filename="../qml/DecoderTruehd.qml" line="176"/>
         <source>%1 · %2 kHz · %n substream(s) of %3 channels</source>
         <translation>
             <numerusform>%1 · %2 kHz · %n substream of %3 channels</numerusform>
@@ -15,7 +15,7 @@
 <context>
     <name>Media</name>
     <message numerus="yes">
-        <location filename="../qml/Media.qml" line="349"/>
+        <location filename="../qml/Media.qml" line="403"/>
         <source>%n entries</source>
         <extracomment>How many edits an MP4 track&apos;s edit list holds, beside the label &apos;Edit list&apos;.</extracomment>
         <translation>
@@ -24,7 +24,7 @@
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../qml/Media.qml" line="362"/>
+        <location filename="../qml/Media.qml" line="416"/>
         <source>data rate %1 kbit/s · %n independent substreams, %2 dependent · bsid %3 · %4%5</source>
         <extracomment>The dec3 box of an MP4 track. %n counts the independent substreams; %2 is the number of dependent ones.</extracomment>
         <translation>
@@ -33,7 +33,7 @@
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../qml/Media.qml" line="569"/>
+        <location filename="../qml/Media.qml" line="623"/>
         <source>%n substream(s), %1 channels</source>
         <translation>
             <numerusform>%n substream, %1 channels</numerusform>
@@ -41,7 +41,7 @@
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../qml/Media.qml" line="625"/>
+        <location filename="../qml/Media.qml" line="679"/>
         <source>%n byte(s) did not read as access units</source>
         <translation>
             <numerusform>%n byte did not read as an access unit</numerusform>
@@ -100,7 +100,7 @@
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../qml/PlayPage.qml" line="706"/>
+        <location filename="../qml/PlayPage.qml" line="749"/>
         <source>%1 · %n channels</source>
         <translation>
             <numerusform>%1 · %n channel</numerusform>
@@ -112,14 +112,14 @@
     <name>PlaySignalPathCard</name>
     <message numerus="yes">
         <location filename="../qml/PlaySignalPathCard.qml" line="84"/>
-        <source>Substream %1, %n channels. Dialogue normalisation and dynamic range are read and not applied. Passthrough of TrueHD is not available, so it is decoded here.</source>
+        <source>Substream %1, %n channels. Dialogue normalisation and dynamic range are read and not applied.</source>
         <translation>
-            <numerusform>Substream %1, %n channel. Dialogue normalisation and dynamic range are read and not applied. Passthrough of TrueHD is not available, so it is decoded here.</numerusform>
-            <numerusform>Substream %1, %n channels. Dialogue normalisation and dynamic range are read and not applied. Passthrough of TrueHD is not available, so it is decoded here.</numerusform>
+            <numerusform>Substream %1, %n channel. Dialogue normalisation and dynamic range are read and not applied.</numerusform>
+            <numerusform>Substream %1, %n channels. Dialogue normalisation and dynamic range are read and not applied.</numerusform>
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../qml/PlaySignalPathCard.qml" line="99"/>
+        <location filename="../qml/PlaySignalPathCard.qml" line="98"/>
         <source> · %n objects</source>
         <translation>
             <numerusform> · %n object</numerusform>

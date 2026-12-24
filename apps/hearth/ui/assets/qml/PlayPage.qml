@@ -265,6 +265,14 @@ Item {
                     Accessible.name: modelData.title
                     Accessible.selected: modelData.current
 
+                    // Before the content, so that the remove control lies over it and takes its
+                    // own clicks.
+                    MouseArea {
+                        anchors.fill: parent
+                        enabled: modelData.playable
+                        onClicked: HearthController.playItem(row.index)
+                    }
+
                     ColumnLayout {
                         id: content
                         anchors.fill: parent
@@ -326,6 +334,47 @@ Item {
                                     font.pixelSize: Theme.fontFine
                                 }
                             }
+                            // Takes the item out of the queue, an unplayable one too: that is the
+                            // item a listener most wants gone. Drawn like the rest of the row,
+                            // for the reason the delegate's own comment gives.
+                            Rectangle {
+                                id: removeControl
+                                objectName: "queueRemove-" + row.index
+                                Layout.preferredWidth: Math.max(removeGlyph.implicitWidth, removeGlyph.implicitHeight) + 6
+                                Layout.preferredHeight: Layout.preferredWidth
+                                color: removeArea.containsMouse ? Theme.neutral200 : "transparent"
+                                radius: Theme.radius
+
+                                Accessible.role: Accessible.Button
+                                Accessible.name: qsTr("Remove %1 from the queue").arg(row.modelData.title)
+                                Accessible.onPressAction: HearthController.removeAt(row.index)
+
+                                activeFocusOnTab: true
+                                Keys.onSpacePressed: HearthController.removeAt(row.index)
+                                Keys.onReturnPressed: HearthController.removeAt(row.index)
+
+                                Rectangle {
+                                    anchors.fill: parent
+                                    visible: removeControl.activeFocus
+                                    color: "transparent"
+                                    border.color: Theme.focusRing
+                                    border.width: Theme.focusRingWidth
+                                }
+                                Text {
+                                    id: removeGlyph
+                                    anchors.centerIn: parent
+                                    text: "×"
+                                    color: removeArea.containsMouse ? Theme.text : Theme.textMuted
+                                    font.pixelSize: Theme.fontBody
+                                }
+                                MouseArea {
+                                    id: removeArea
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: HearthController.removeAt(row.index)
+                                }
+                            }
                         }
                         Text {
                             id: note
@@ -357,12 +406,6 @@ Item {
                                 color: Theme.accent
                             }
                         }
-                    }
-
-                    MouseArea {
-                        anchors.fill: parent
-                        enabled: modelData.playable
-                        onClicked: HearthController.playItem(row.index)
                     }
                 }
 

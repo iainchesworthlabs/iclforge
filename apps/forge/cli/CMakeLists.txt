@@ -1,7 +1,7 @@
 # ---------------------------------------------------------------------------
 # forge - the command-line front end over iclforge::ac3.
 # ---------------------------------------------------------------------------
-add_executable(forge src/main.cpp src/support.cpp src/usage.cpp src/json.cpp src/multi_source.cpp src/commands/project.cpp ../../shared/project/src/karaoke_parts.cpp ../../shared/project/src/project_document.cpp ../../shared/project/src/project_command.cpp ../../shared/media/src/fmp4_folder_writer.cpp ../../shared/media/src/recording_sink.cpp ../../shared/media/src/container_input.cpp ../../shared/media/src/stream_playback.cpp ../../shared/media/src/associated_mix.cpp ../../shared/media/src/ac4_object_render.cpp ../../shared/media/src/ac4_encode_core.cpp ../../shared/media/src/ac4_objects_core.cpp src/commands/containers.cpp src/commands/audio_io.cpp src/commands/live_audio.cpp src/commands/synth.cpp src/commands/atmos.cpp src/commands/encode.cpp src/commands/ac4_encode.cpp src/commands/ac4_encode_objects.cpp src/commands/decode.cpp src/commands/analysis.cpp src/commands/probe.cpp src/commands/truehd.cpp ../../shared/media/src/probe_truehd.cpp ../../shared/media/src/truehd_encode_core.cpp ../../shared/media/src/truehd_wrap.cpp src/commands/truehd_evolution.cpp src/commands/truehd_evolution_detail.cpp src/commands/truehd_structure.cpp src/commands/truehd_meaning.cpp src/commands/truehd_tools.cpp src/commands/truehd_cut.cpp src/commands/truehd_synth.cpp src/commands/truehd_transcode.cpp src/commands/truehd_containers.cpp
+add_executable(forge src/main.cpp src/support.cpp src/usage.cpp src/json.cpp src/multi_source.cpp src/commands/project.cpp ../../shared/project/src/karaoke_parts.cpp ../../shared/project/src/project_document.cpp ../../shared/project/src/project_command.cpp ../../shared/media/src/fmp4_folder_writer.cpp ../../shared/media/src/recording_sink.cpp ../../shared/media/src/container_input.cpp ../../shared/media/src/stream_playback.cpp ../../shared/media/src/associated_mix.cpp ../../shared/media/src/ac4_object_render.cpp ../../shared/media/src/ac4_encode_core.cpp ../../shared/media/src/ac4_objects_core.cpp src/commands/containers.cpp src/commands/audio_io.cpp src/commands/live_audio.cpp src/commands/synth.cpp src/commands/atmos.cpp src/commands/object_reduction.cpp src/commands/encode.cpp src/commands/ac4_encode.cpp src/commands/ac4_encode_objects.cpp src/commands/decode.cpp src/commands/analysis.cpp src/commands/probe.cpp src/commands/truehd.cpp ../../shared/media/src/probe_truehd.cpp ../../shared/media/src/truehd_encode_core.cpp ../../shared/media/src/truehd_wrap.cpp src/commands/truehd_evolution.cpp src/commands/truehd_evolution_detail.cpp src/commands/truehd_structure.cpp src/commands/truehd_meaning.cpp src/commands/truehd_tools.cpp src/commands/truehd_cut.cpp src/commands/truehd_synth.cpp src/commands/truehd_transcode.cpp src/commands/truehd_containers.cpp src/commands/truehd_core.cpp
     src/commands/truehd_objects.cpp src/commands/truehd_render.cpp src/commands/truehd_rate.cpp
     src/commands/truehd_encode.cpp src/commands/truehd_atmos_encode.cpp src/commands/lyrics.cpp
     src/commands/content_signature.cpp src/commands/stream_tools.cpp
@@ -56,6 +56,16 @@ endif()
 # which Hearth's media information writes too (apps/hearth/engine), compiled
 # in the same way as the apps/shared/media/src files above.
 target_sources(forge PRIVATE ../../shared/media/src/probe_json.cpp)
+
+# ../../shared/media/src/qc_report.cpp: the report files of `qc report=`, which the Forge GUI's QC
+# panel writes with the same code.
+target_sources(forge PRIVATE ../../shared/media/src/qc_report.cpp)
+# ../../shared/media/src/take_encoder.cpp: the encoder of a take from a capture device, which the
+# Forge GUI's live sessions and recordings compile too.
+target_sources(forge PRIVATE ../../shared/media/src/take_encoder.cpp)
+# ../../shared/media/src/content_signer.cpp: the operator's key and certificates for an AC-4 content
+# signature, which the Forge GUI's AC-4 page loads too.
+target_sources(forge PRIVATE ../../shared/media/src/content_signer.cpp)
 
 # src/main.cpp's 'atmos-adm' command (ADM BWF reader phase 3) needs iclforge::adm - this
 # project's one optional, non-default library dependency (ICLFORGE_BUILD_ADM, default OFF - see

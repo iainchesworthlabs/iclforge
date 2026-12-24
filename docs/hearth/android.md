@@ -1,28 +1,21 @@
 # Hearth for Android
 
-Hearth for Android is a Sendspin sink for Android TV. It is advertised on the network, pairs with
-the [desktop player](desktop-player.md), and hands the AC-3 or E-AC-3 stream Hearth sends it to the
-AV receiver on the box's HDMI output, as the bitstream it is. When the item is a karaoke stream
-with a lyrics file, it shows the words in time on the TV.
+Hearth for Android is a Sendspin sink for Android TV. It pairs with the [desktop player](desktop-player.md) and gets a stream from it. It then sends the AC-3, E-AC-3 or TrueHD stream to the AV receiver on the HDMI output, as a bitstream. If the item is a karaoke stream with a lyrics file, the app shows the words in time on the TV.
 
-!!! note "Status as of 2026-10-13: built from source; no release carries it"
-    The app pairs, passes AC-3 and E-AC-3 to a receiver and draws the lyric screen. It does not
-    decode anything itself yet, so a stream that reaches it as PCM, FLAC or Opus is accepted and
-    not heard, and it does not list AC-4. It lists TrueHD, on a route that takes the
-    eight-channel track, and sends its access units to the receiver packed as MAT: run once on a Shield (2026-11-04, stereo 48 kHz, an Onkyo TX-RZ740 reported TrueHD). CI builds a debug APK and runs its tests on an emulator;
-    no release publishes one, and it is not in an app store.
+!!! note "Status on 2026-11-04: you must build it from the source"
+    No release has the app, and it is not in an app store. CI builds a debug APK and runs its tests on an emulator.
 
-The pictures on this page are the app's own drawing at 1080p, written by its tests. They are not
-photographs of a television.
+    The app has no decoder. If a stream comes as PCM, FLAC or Opus, the app accepts it, but there is no sound. The app does not list AC-4.
+
+    The app lists TrueHD if the HDMI output accepts the eight-channel track. It then sends the access units to the receiver as MAT. In one test, on 2026-11-04, a Shield sent a stereo 48 kHz stream, and an Onkyo TX-RZ740 showed TrueHD.
+
+The tests of the app made the pictures on this page at 1080p. They are not photographs of a television.
 
 ## What you need
 
-- **An Android TV box wired by HDMI to an AV receiver** that decodes Dolby Digital and Dolby Digital
-  Plus. The app plays nothing through a TV's own speakers. It has been run on an NVIDIA Shield TV
-  (2019, Android 11) into an Onkyo TX-RZ740.
-- **A computer running Hearth** on the same network, to pair with it and send it a stream.
-- **To build it:** a [vcpkg](https://github.com/microsoft/vcpkg) checkout, the Android SDK with
-  NDK 26.1 and CMake 3.31.6, and `adb`.
+- **An Android TV box with an HDMI connection to an AV receiver** that decodes Dolby Digital and Dolby Digital Plus. The app does not play through the speakers of a TV. We tested it on an NVIDIA Shield TV (2019, Android 11) with an Onkyo TX-RZ740.
+- **A computer with Hearth** on the same network, to pair with the app and send a stream.
+- **To build it:** a [vcpkg](https://github.com/microsoft/vcpkg) checkout, the Android SDK with NDK 26.1 and CMake 3.31.6, and `adb`.
 
 ## Build and install
 
@@ -33,29 +26,20 @@ cd apps/hearth/android
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-The first build compiles the native libraries' dependencies, which takes about 25 minutes; vcpkg's
-cache keeps them for the next. The
-[app's README](https://github.com/iainchesworthlabs/iclforge/blob/main/apps/hearth/android/README.md)
-has the build's details and its tests.
+The first build also builds the native libraries, which takes about 25 minutes. The cache of vcpkg keeps them for the next build. The [README of the app](https://github.com/iainchesworthlabs/iclforge/blob/main/apps/hearth/android/README.md) has more data about the build and the tests.
 
 ## Pair and play
 
 ![The idle screen of a sink with a pairing code: the sink's name, its address and port, and the six-digit code large in the accent colour](screenshots/android-status-idle-code.png)
 
-*The idle screen with the code a server asked for.*
+*The idle screen with the code for a server.*
 
-1. **Start the app on the box.** The screen shows the sink's name, `Hearth on <the box's name>`,
-   with its address and port, and says it is not paired yet.
-2. **Pair it from Hearth.** Press OK on **Allow pairing** on the TV: for five minutes, a server can
-   pair, and the sink plays nothing. Then, on the desktop player's [Network page](desktop-player.md#network),
-   select the sink and press **Pair with this computer**. The TV shows a six-digit code; type it
-   into Hearth. Do not trust a code that appears when you did not choose **Allow pairing**. A server that asks for the code as a QR is shown one beside the name.
-   A paired Hearth can also rename the sink, on the sink's page.
-3. **Put it in a group.** A paired sink is not played to until it is in a group, and the idle
-   screen says so until its first stream: on the Network page, create a group with this sink in it.
-   A group of one plays to a single sink.
-4. **Play.** Choose the group in Hearth's [output picker](desktop-player.md#where-it-plays) and
-   play a file.
+1. Start the app on the box. The screen shows the name of the sink (`Hearth on <the box's name>`), its address and its port. It also tells you that the sink is not paired.
+2. On the TV, select <!-- ste-off -->**Allow pairing**<!-- ste-on --> and press OK. A server can pair during the next five minutes, and the sink does not play during that time.
+3. In Hearth, open the [Network page](desktop-player.md#network), select the sink and click **Pair with this computer**. The TV shows a code of six digits. If the server asks for a QR code, the TV also shows one.
+4. Type the code in Hearth. Do not use a code that shows when you did not select <!-- ste-off -->**Allow pairing**<!-- ste-on -->.
+5. On the Network page, make a group with this sink in it. A group can have only one sink. Without a group, Hearth cannot play to the sink, and the idle screen tells you so.
+6. Select the group in the [output picker](desktop-player.md#where-it-plays) of Hearth, and play a file.
 
 ![The idle screen of a paired sink that has not played yet: "To play, add this sink to a group on Hearth's Network page"](screenshots/android-idle-first-run.png)
 
@@ -63,37 +47,36 @@ has the build's details and its tests.
 
 ![The idle screen with the pairing code drawn as a QR on a light card at the right, with the token under it](screenshots/android-idle-qr.png)
 
-*The pairing code as a QR.*
+*The pairing code as a QR code.*
 
 ## What it plays
 
 | Hearth sends | What happens |
 |---|---|
-| AC-3 or E-AC-3 | Passed to the receiver as IEC 61937 bursts, each in the time slot it is due in. The receiver decodes it, and its display names the format |
-| PCM, FLAC or Opus | Accepted and dropped: nothing is heard. Hearth sends these to a sink that cannot take a stream as it is |
-| AC-4 | Not listed by the sink, so Hearth decodes it and sends PCM, which the sink drops |
+| AC-3 or E-AC-3 | The app sends it to the receiver as IEC 61937 bursts, each at its correct time. The receiver decodes it and shows the format. |
+| TrueHD | The app sends it to the receiver as MAT, if the output accepts the eight-channel track |
+| PCM, FLAC or Opus | The app accepts it, but there is no sound. Hearth sends these to a sink that cannot take a stream as it is. |
+| AC-4 | The sink does not list it. Thus Hearth decodes it and sends PCM, and there is no sound. |
 
-While a stream plays, the foot of the screen names its format and how it leaves the sink, for
-example "Dolby Digital 5.1 · Passing through".
+While a stream plays, the bottom of the screen shows its format and how it goes to the receiver. An example is "Dolby Digital 5.1 · Passing through".
 
-Because the receiver gets the coded stream, what it plays is the receiver's decode. For a karaoke
-stream that means every vocal the stream carries, whatever is chosen on Hearth's Karaoke page.
+The receiver decodes the stream. Thus, for a karaoke stream, it plays all the vocals in the stream. The selection on the Karaoke page of Hearth has no effect on this TV.
 
 ## The lyric screen
 
 ![The lyric screen: the words already sung in the accent colour, the word being sung filling from the left and underlined, the rest of the line muted](screenshots/android-lyric-singing.png)
 
-*A line being sung.*
+*The current line.*
 
-When Hearth plays a karaoke item that has a lyrics file, it sends the sink the words and where the
-sound is in them, and the sink follows them on its own clock. The screen shows the line before, the
-line being sung with the colour running through it word by word, and the lines to come. A duet's
-lines carry each singer's name, an instrumental break counts in with four dots, and a line in
-Hebrew, Yiddish or Arabic runs right to left. A file timed by line and not by word is shown a line
-at a time, and a file with no times is shown as text to scroll.
+For a karaoke item with a lyrics file, Hearth sends the words and the position of the sound. The sink then follows them with its own clock. The screen shows the line before, the current line with a colour that fills each word, and the next lines.
 
-An item with no lyrics is named in the header by what Hearth says is playing, with its position
-and length.
+- **A duet:** each line has the name of its singer.
+- **An instrumental break:** four dots count the time to the next line.
+- **Hebrew, Yiddish or Arabic:** the line goes from right to left.
+- **A file with times for lines only:** the screen shows one full line at a time.
+- **A file with no times:** the screen shows the text, which you can scroll.
+
+For an item with no lyrics, the header shows the name from Hearth, with the position and the length.
 
 ![The lyric screen for a duet: each line carries its singer's name, and the second vocal's lines are indented](screenshots/android-lyric-duet.png)
 
@@ -103,58 +86,45 @@ and length.
 
 ![The controls sheet over the lyric screen: the lyric delay with minus and plus, the vocals row with Both, V1, V2 and None, and the text size S, M and L](screenshots/android-lyric-sheet-vocals.png)
 
-*The controls sheet, opened with the remote's centre button.*
+*The controls sheet. To open it, press the centre button of the remote control.*
 
-The remote's centre button opens a sheet over the foot of the screen. The four directions move the
-focus, the centre presses, **Back** closes it, and it closes itself after eight seconds.
+The four directions move the focus, and the centre button operates a control. **Back** closes the sheet, and it also closes after eight seconds.
 
-- **Lyric delay**: shows the words later or sooner, in steps of 50 ms up to a second either way.
-  With the sheet closed, left and right nudge it.
-- **Vocals**: Both, V1, V2 or None. This asks Hearth for that choice. It changes what Hearth's own
-  page shows and what the decoding members of the group play; this TV plays the stream as coded,
-  and the sheet says so.
-- **Text size**: S, M or L.
+- **Lyric delay:** shows the words later or earlier, in steps of 50 ms, with a maximum of one second. If the sheet is closed, the left and right buttons change it.
+- **Vocals:** Both, V1, V2 or None. The app sends this selection to Hearth. It changes the Karaoke page of Hearth and what the decoding members of the group play. This TV plays the stream as coded, and the sheet tells you so.
+- **Text size:** S, M or L.
 
-The delay and the text size are kept.
+The app keeps the delay and the text size.
 
 ## When something needs attention
 
-| Screen | When | What it says |
+| Screen | When it shows | What it tells you |
 |---|---|---|
-| **Starting** | The sink is not up, the box has no network address, or the HDMI route takes neither format | The name, what it is waiting for, and what to check |
-| **Idle** | Nothing is playing | The name, the address, who it is paired with, a pairing code when a server has asked for one, and the formats the route passes through |
-| **Attention** | The sink did not start, the receiver would not take a stream, or the HDMI link dropped and did not come back within 20 seconds | One sentence of what happened and what to do; over a lyric it is a banner at the foot |
+| **Starting** | The sink did not start yet, the box has no network address, or the HDMI output does not accept the formats | The name, what the app waits for, and what to examine |
+| **Idle** | Nothing plays | The name, the address, the paired server, a pairing code if a server asks for one, and the formats that the output accepts |
+| **Attention** | The sink did not start, or the receiver refused a stream. Also if the HDMI link stopped and did not come back in 20 seconds. | What occurred and what to do, in one sentence. Above lyrics, it is a banner at the bottom. |
 
 ![An attention banner at the foot of the lyric screen, with the line being sung dimmed above it](screenshots/android-status-attention.png)
 
-*An attention banner over a lyric.*
+*An attention banner on the lyric screen.*
 
-After two minutes with nothing changing on the screen, it dims and moves slowly, to spare an OLED
-panel. Any key brings it back.
+If nothing on the screen changes for two minutes, the screen dims and moves slowly. This protects an OLED panel. Press a button to make it bright again.
 
 ## What has been run
 
-On 2026-10-12 an NVIDIA Shield TV (2019) on an Onkyo TX-RZ740 played two programmes sent by
-`hearth-testserver`, the development server, with the receiver queried for what it was decoding:
+On 2026-10-12, an NVIDIA Shield TV (2019) with an Onkyo TX-RZ740 played two programmes from `hearth-testserver`. We read the format from the receiver:
 
-| Programme | The receiver said | Bursts played | Underruns |
+| Programme | The receiver showed | Bursts played | Underruns |
 |---|---|---|---|
 | AC-3 5.1, 448 kbit/s, 121 s | Dolby Audio - DD, 48 kHz, 5.1 ch | 3,790 of 3,792 | 0 |
 | E-AC-3 5.1, 256 kbit/s, 121 s | Dolby Audio - DD+, 48 kHz, 5.1 ch | 3,792 of 3,792 | 0 |
 
-Not run: the desktop window playing to the box (the runs used the test server), an Atmos stream,
-another receiver, and a phone scanning the QR. The
-[app's README](https://github.com/iainchesworthlabs/iclforge/blob/main/apps/hearth/android/README.md#a-run-on-a-shield-and-a-receiver-phase-1e)
-has the runs in full, with what a dropped HDMI link costs.
+There is no recorded test with the desktop window as the source, an Atmos stream or a different receiver. There is also none with a telephone that reads the QR code. The [README of the app](https://github.com/iainchesworthlabs/iclforge/blob/main/apps/hearth/android/README.md#a-run-on-a-shield-and-a-receiver-phase-1e) has all the data of the tests, and the effect of an HDMI link that stops.
 
 ## What it does not do
 
-- **Decode on the device.** It passes the stream through, so it needs a receiver, and the karaoke
-  choice does not change what the TV plays.
-- **Play PCM, FLAC or Opus.** A stream of those is accepted and dropped.
-- **AC-4.** No receiver here has decoded AC-4 over this route, so the sink does not list it.
-- **Take a microphone.** The microphone and the pitch score are in the
-  [desktop player](../karaoke/index.md#sing-into-a-microphone).
-- **Come as a package.** It is built from source and installed with `adb`.
-
-Decoding on the device and playing as an ordinary Sendspin player are not done yet.
+- **Decode on the device.** The app needs a receiver, and the karaoke selection does not change what the TV plays.
+- **Play PCM, FLAC or Opus.** The app accepts such a stream, but there is no sound.
+- **Play AC-4.** We did not find a receiver that decodes AC-4 through this path, and thus the sink does not list it.
+- **Use a microphone.** The microphone and the pitch score are in the [desktop player](../karaoke/index.md#sing-into-a-microphone).
+- **Come as a package.** You build it from the source and install it with `adb`.

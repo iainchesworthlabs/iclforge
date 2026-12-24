@@ -131,7 +131,7 @@ std::string build_dash_adaptation_set(const AudioTrack& track,
     // the sample rate (an AC-4 track at 29.97 fps counts at 240 000, ETSI TS
     // 103 190-2 Table E.1, and is still 48 kHz audio, G.2.2).
     const std::uint32_t timescale = timescale_of(track);
-    const auto bandwidth = manifest_detail::estimate_bandwidth_bps(segments, timescale);
+    const auto bandwidth = manifest_detail::peak_bandwidth_bps(segments, timescale);
     // @startNumber is the number $Number$ takes for the timeline's FIRST <S>
     // entry (ISO/IEC 23009-1 §5.3.9.5.3), which for a rolling live window is
     // not 1 - it is whichever segment the window now begins at. Empty-segment

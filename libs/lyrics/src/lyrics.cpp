@@ -6,6 +6,8 @@
 #include <optional>
 #include <utility>
 
+#include "text_detail.hpp"
+
 namespace iclforge::lyrics {
 
 namespace {
@@ -93,7 +95,7 @@ constexpr std::int64_t kLastLineMs = 5000;
 }
 
 // RFC 3629: no overlong forms, no surrogates, nothing above U+10FFFF.
-[[nodiscard]] bool valid_utf8(std::string_view s) {
+[[nodiscard]] bool well_formed_utf8(std::string_view s) {
     std::size_t i = 0;
     while (i < s.size()) {
         const auto lead = static_cast<unsigned char>(s[i]);
@@ -394,7 +396,7 @@ constexpr std::string_view kMidiNotUtf8Reason =
 // page does not have them (or hands back something that is not UTF-8, which is no better).
 [[nodiscard]] std::optional<std::string> decode_legacy(const TextEncoding& encoding, std::string_view bytes) {
     std::string utf8;
-    if (encoding.decoder == nullptr || !encoding.decoder(encoding.context, bytes, utf8) || !valid_utf8(utf8)) {
+    if (encoding.decoder == nullptr || !encoding.decoder(encoding.context, bytes, utf8) || !well_formed_utf8(utf8)) {
         return std::nullopt;
     }
     return utf8;
@@ -425,7 +427,7 @@ constexpr std::string_view kMidiNotUtf8Reason =
     if (text.starts_with("\xEF\xBB\xBF")) {
         text.remove_prefix(3);
     }
-    if (!valid_utf8(text)) {
+    if (!well_formed_utf8(text)) {
         if (encoding.decoder == nullptr) {
             return std::unexpected(std::string{kNotUtf8Reason});
         }
@@ -1327,6 +1329,8 @@ std::expected<Lyrics, std::string> parse_subrip(std::string_view text,
     return lyrics;
 }
 
+bool detail::valid_utf8(std::string_view text) { return well_formed_utf8(text); }
+
 bool is_code_page_refusal(std::string_view reason) noexcept {
     return reason == kNotUtf8Reason || reason == kMidiNotUtf8Reason;
 }
@@ -1710,7 +1714,7 @@ std::expected<Lyrics, std::string> parse_midi_karaoke(std::string_view bytes,
         }
         // A syllable that is not UTF-8 is read in the code page the program gave, where it gave one.
         std::string decoded;
-        if (!valid_utf8(event.text)) {
+        if (!well_formed_utf8(event.text)) {
             if (encoding.decoder == nullptr) {
                 return std::unexpected(std::string{kMidiNotUtf8Reason});
             }

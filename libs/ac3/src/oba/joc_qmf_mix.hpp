@@ -20,7 +20,6 @@ namespace iclforge::ac3::oba::joc::qmf_mix {
 // from, and on the timeslot - never on the channel or the subband - so reconstruct_qmf picks it
 // once per (object, timeslot) and the row loops below carry no branch on it.
 enum class MixRule : std::uint8_t {
-    kTailBlend,      // the delayed tail: blend two stored snapshots
     kFlat,           // no history to ramp from: this frame outright
     kSmoothWhole,    // one data point: one ramp across the window
     kSmoothFirst,    // two data points, first half
@@ -59,25 +58,58 @@ using Rows = std::array<std::array<double, dsp::kQmfSubbands>, kNumChannels5X>;
     return x / Lane2::broadcast(divisor);
 }
 
-// The delayed tail: older + tail_frac * (previous - older). With no stored snapshot the
-// missing one is this frame's first data point, and with no older one it is the previous.
-template <bool HasPrevious, bool HasOlder>
-inline void tail_blend(double* m, const double* dq0, const std::uint8_t* map,
-                       const recon_scalar_t* previous, const recon_scalar_t* older,
-                       double tail_frac) noexcept {
-    const Lane2 fraction = Lane2::broadcast(tail_frac);
+// The delayed tail: the timeslots a six-block frame emits before its own, which are the
+// previous frame's last kQmfDelaySlots. Which of that frame's coefficients one of them is mixed
+// with, and how far it is from one to the next; `from` as it stands where they are the same.
+enum class TailSource : std::uint8_t {
+    kNothing,  // the object was absent from it
+    kOlder,    // what the previous frame ramped from
+    kFirst,    // its first data point
+    kLast,     // its last one
+};
+struct TailRamp {
+    TailSource from;
+    TailSource to;
+    double fraction;
+};
+
+// §6.6.5's rule for the previous frame's timeslot `ts`, from that frame's shape. `ramped` is
+// whether that frame had one before it to ramp from.
+[[nodiscard]] inline TailRamp tail_ramp(bool ramped, const ObjectShape& shape, int ts) noexcept {
+    const auto hold = [](TailSource source) { return TailRamp{source, source, 0.0}; };
+    if (!shape.present) {
+        return hold(TailSource::kNothing);
+    }
+    if (!ramped) {
+        return hold(TailSource::kLast);
+    }
+    if (!shape.steep) {
+        if (shape.data_points == 1) {
+            return {TailSource::kOlder, TailSource::kLast,
+                    static_cast<double>(ts + 1) / static_cast<double>(kQmfTimeslots)};
+        }
+        constexpr int kHalf = kQmfTimeslots / 2;
+        if (ts < kHalf) {
+            return {TailSource::kOlder, TailSource::kFirst,
+                    static_cast<double>(ts + 1) / static_cast<double>(kHalf)};
+        }
+        return {TailSource::kFirst, TailSource::kLast,
+                static_cast<double>(ts - kHalf + 1) / static_cast<double>(kQmfTimeslots - kHalf)};
+    }
+    if (ts < shape.offset_ts[0]) {
+        return hold(TailSource::kOlder);
+    }
+    const bool second_step = shape.data_points > 1 && ts >= shape.offset_ts[1];
+    return hold(shape.data_points == 1 || second_step ? TailSource::kLast : TailSource::kFirst);
+}
+
+// from + fraction * (to - from), over two stored rows.
+inline void tail_blend(double* m, const recon_scalar_t* from, const recon_scalar_t* to,
+                       double fraction) noexcept {
+    const Lane2 factor = Lane2::broadcast(fraction);
     for (std::size_t k = 0; k < kSubbands; k += 2) {
-        Lane2 previous_val;
-        if constexpr (HasPrevious) {
-            previous_val = widen(previous + k);
-        } else {
-            previous_val = by_band(dq0, map + k);
-        }
-        Lane2 older_val = previous_val;
-        if constexpr (HasOlder) {
-            older_val = widen(older + k);
-        }
-        (older_val + fraction * (previous_val - older_val)).store(m + k);
+        const Lane2 start = widen(from + k);
+        (start + factor * (widen(to + k) - start)).store(m + k);
     }
 }
 
@@ -140,7 +172,7 @@ inline void combine(const Rows& mix, const Rows& bed_real, const Rows& bed_imag,
 //
 // The same rows, the same arithmetic in double, over a frame of `slots` timeslots (4, 8 or 12)
 // instead of the ordinary 24: the delayed tail does not exist there (the schedule is a FIFO of
-// whole timeslots), so five of the eight rules remain, and `step` and `divisor` are passed in
+// whole timeslots), and `step` and `divisor` are passed in
 // because the ramp's window is the frame's own.
 
 // The rule of one object at one timeslot of a short frame, with the numerator and denominator
@@ -205,8 +237,6 @@ inline void short_row(const ShortRamp& ramp, double* m, const double* dq0, const
         case MixRule::kSteepSecond:
             spread(m, dq1, map);
             break;
-        case MixRule::kTailBlend:
-            break;  // the 24-slot frame's; a short frame never asks for it
     }
 }
 
@@ -255,69 +285,58 @@ inline void per_band(float* out, std::size_t bands, Vec&& vec, Scalar&& scalar) 
     }
 }
 
-// The delayed tail: older + tail_frac * (previous - older). With no stored snapshot the missing
-// one is this frame's first data point, and with no older one it is the previous. `previous`
-// and `older` are by band (the caller reads them at each band's first subband).
-template <bool HasPrevious, bool HasOlder>
-inline void tail_blend(float* out, const float* dq0, const float* previous, const float* older,
-                       float tail_frac, std::size_t bands) noexcept {
-    const Lane fraction = Lane::broadcast(tail_frac);
-    per_band(
-        out, bands,
-        [&](std::size_t b) {
-            Lane previous_val;
-            if constexpr (HasPrevious) {
-                previous_val = Lane::load(previous + b);
-            } else {
-                previous_val = Lane::load(dq0 + b);
-            }
-            Lane older_val = previous_val;
-            if constexpr (HasOlder) {
-                older_val = Lane::load(older + b);
-            }
-            return older_val + fraction * (previous_val - older_val);
-        },
-        [&](std::size_t b) {
-            float previous_val = 0.0F;
-            if constexpr (HasPrevious) {
-                previous_val = previous[b];
-            } else {
-                previous_val = dq0[b];
-            }
-            float older_val = previous_val;
-            if constexpr (HasOlder) {
-                older_val = older[b];
-            }
-            return older_val + tail_frac * (previous_val - older_val);
-        });
-}
+// Coefficients by parameter band, and the mapping that says which band a subband is in: one row
+// of `stride` a channel. A matrix keeps the mapping it was sent with, so one stored from an
+// earlier frame may not have the bands of the frame being decoded.
+struct Coefficients {
+    const float* rows = nullptr;
+    std::size_t stride = 0;
+    std::size_t bands = 0;
+    const std::uint8_t* map = nullptr;
 
-// previous + fraction * (dq0 - previous), for the smooth ramps that start from the previous
-// frame (one data point, and the first half of two).
-inline void smooth_from_previous(float* out, const float* dq0, const float* previous,
-                                 float fraction, std::size_t bands) noexcept {
+    [[nodiscard]] const float* row(std::size_t channel) const noexcept {
+        return rows + channel * stride;
+    }
+};
+
+// Every rule of §6.6.5 at one timeslot is one of these: from + fraction * (to - from), or
+// `from` as it stands where `to` is the same coefficients.
+struct Ramp {
+    const Coefficients* from = nullptr;
+    const Coefficients* to = nullptr;
+    float fraction = 0.0F;
+};
+
+// from + fraction * (to - from), by band.
+inline void blend(float* out, const float* from, const float* to, float fraction,
+                  std::size_t bands) noexcept {
     const Lane factor = Lane::broadcast(fraction);
     per_band(
         out, bands,
         [&](std::size_t b) {
-            const Lane previous_val = Lane::load(previous + b);
-            return previous_val + factor * (Lane::load(dq0 + b) - previous_val);
+            const Lane start = Lane::load(from + b);
+            return start + factor * (Lane::load(to + b) - start);
         },
-        [&](std::size_t b) { return previous[b] + fraction * (dq0[b] - previous[b]); });
+        [&](std::size_t b) { return from[b] + fraction * (to[b] - from[b]); });
 }
 
-// dq0 + fraction * (dq1 - dq0), the second half of a two-data-point smooth ramp.
-inline void smooth_between(float* out, const float* dq0, const float* dq1, float fraction,
-                           std::size_t bands) noexcept {
-    const Lane factor = Lane::broadcast(fraction);
-    per_band(
-        out, bands,
-        [&](std::size_t b) {
-            const Lane first = Lane::load(dq0 + b);
-            return first + factor * (Lane::load(dq1 + b) - first);
-        },
-        [&](std::size_t b) { return dq0[b] + fraction * (dq1[b] - dq0[b]); });
+// The same between two rows that do not share their bands, by subband.
+inline void blend_subbands(float* out, const float* from, const std::uint8_t* from_map,
+                           const float* to, const std::uint8_t* to_map, float fraction) noexcept {
+    for (std::size_t k = 0; k < kSubbands; ++k) {
+        const float start = from[from_map[k]];
+        out[k] = start + fraction * (to[to_map[k]] - start);
+    }
 }
+
+// A subband is its own band.
+inline constexpr std::array<std::uint8_t, kSubbands> kEverySubband = [] {
+    std::array<std::uint8_t, kSubbands> map{};
+    for (std::size_t k = 0; k < kSubbands; ++k) {
+        map[k] = static_cast<std::uint8_t>(k);
+    }
+    return map;
+}();
 
 // §6.6.6 in float: for each subband, the sum over the five bed channels of the coefficient times
 // the bed's real and imaginary parts, from zero and in channel order. A channel's coefficient for

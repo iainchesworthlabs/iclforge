@@ -59,7 +59,7 @@ ColumnLayout {
           assistant: qsTr("Start with the audio. Everything after this follows from what you bring in."),
           next: qsTr("Next — your speakers") },
         { key: "setup", label: qsTr("Speakers"),
-          assistant: qsTr("Tell me what you are playing it back on. I will set the channels to match."),
+          assistant: qsTr("Tell me which system plays it. I will set the channels to match."),
           next: qsTr("Next — quality") },
         { key: "quality", label: qsTr("Quality"),
           assistant: qsTr("A higher rate sounds better and makes a bigger file. Anything here is a valid Dolby stream."),
@@ -462,7 +462,8 @@ ColumnLayout {
             }
             Text {
                 Layout.fillWidth: true
-                text: qsTr("A file you already have, or whatever is playing on this machine right now. You can listen before committing to anything.")
+                text: qsTr("A file that you have, or the current sound of this machine. You can "
+                           + "listen before you decide.")
                 wrapMode: Text.WordWrap
                 font.pixelSize: Theme.fontNormal
                 color: Theme.neutral700
@@ -556,7 +557,7 @@ ColumnLayout {
                 border.width: active ? 2 : 1
 
                 Accessible.role: Accessible.Button
-                Accessible.name: qsTr("Whatever is playing right now")
+                Accessible.name: qsTr("The current sound of this machine")
                 Accessible.description: qsTr("Captures this machine's own output. Nothing is recorded until you say so.")
                 Accessible.checkable: true
                 Accessible.checked: active
@@ -580,7 +581,7 @@ ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 2
                         Text {
-                            text: qsTr("Whatever is playing right now")
+                            text: qsTr("The current sound of this machine")
                             font.pixelSize: Theme.fontHeading
                             font.weight: Font.DemiBold
                             color: Theme.text
@@ -684,7 +685,8 @@ ColumnLayout {
             }
             Text {
                 Layout.fillWidth: true
-                text: qsTr("Pick the room you actually have. This sets the channels — you never have to name them yourself.")
+                text: qsTr("Pick the room that you have. This sets the channels — you never have "
+                           + "to name them yourself.")
                 wrapMode: Text.WordWrap
                 font.pixelSize: Theme.fontHeading
                 color: Theme.neutral700
@@ -958,7 +960,9 @@ ColumnLayout {
 
             Text {
                 Layout.fillWidth: true
-                text: qsTr("Two subs means two independent low-frequency channels carrying different signal — and, like everything below, it needs Dolby Digital Plus, which the codec follows on its own.")
+                text: qsTr("Two subs means two independent low-frequency channels with different "
+                           + "signals. This and all the layouts below need Dolby Digital Plus, "
+                           + "which the codec selects automatically.")
                 wrapMode: Text.WordWrap
                 font.pixelSize: Theme.fontMono
                 color: Theme.textMuted
@@ -1114,7 +1118,7 @@ ColumnLayout {
             spacing: Theme.space4
 
             Text {
-                text: qsTr("How good should it sound?")
+                text: qsTr("Which quality do you want?")
                 font.pixelSize: Math.round(30 * Theme.fontScale)
                 font.family: Theme.headingFamily
                 font.weight: Font.ExtraBold
@@ -1255,7 +1259,7 @@ ColumnLayout {
             spacing: Theme.space4
 
             Text {
-                text: qsTr("Should anything move?")
+                text: qsTr("Do you want movement?")
                 font.pixelSize: Math.round(30 * Theme.fontScale)
                 font.family: Theme.headingFamily
                 font.weight: Font.ExtraBold
@@ -1398,7 +1402,7 @@ ColumnLayout {
                 spacing: Theme.space2
 
                 Text {
-                    text: qsTr("WHAT SHOULD MOVE")
+                    text: qsTr("WHAT MOVES")
                     font.pixelSize: Theme.fontMicro
                     font.letterSpacing: 1.5
                     color: Theme.textMuted
@@ -1685,7 +1689,7 @@ ColumnLayout {
             spacing: Theme.space4
 
             Text {
-                text: qsTr("Where should it go?")
+                text: qsTr("Where does it go?")
                 font.pixelSize: Math.round(30 * Theme.fontScale)
                 font.family: Theme.headingFamily
                 font.weight: Font.ExtraBold
@@ -1978,15 +1982,21 @@ ColumnLayout {
     Rectangle {
         readonly property string noticeText: {
             if (EncoderController.atmosEnabled) {
-                return qsTr("Movement is on, so the speaker layout is fixed at 5.1 and the format at Dolby Digital Plus — objects carry the height instead of ceiling speakers. Turn movement off in step 4 to choose your own layout again.");
+                return qsTr("Movement is on, so the speaker layout is 5.1 and the format is "
+                            + "Dolby Digital Plus. Objects carry the height, not ceiling speakers. "
+                            + "Turn movement off in step 4 to choose your own layout again.");
             }
             if (wizard.dest === "amp" && EncoderController.renderedChannelCount > 6) {
-                return qsTr("Your receiver leg tops out at what it can bitstream — the extra speakers you picked may be folded into the five on the way out. Save a file instead to keep them separate.");
+                return qsTr("Your receiver accepts only some formats. If it does not accept "
+                            + "yours, the app mixes the extra speakers into the five. To keep them "
+                            + "separate, save a file.");
             }
             const extras = EncoderController.extrasModel;
             for (let i = 0; i < extras.length; i++) {
                 if (extras[i].checked) {
-                    return qsTr("Speakers beyond the basic five need Dolby Digital Plus, so this saves as .ec3 rather than .ac3. Every modern receiver reads it; a DVD player will not.");
+                    return qsTr("Speakers beyond the basic five need Dolby Digital Plus, so this "
+                                + "saves as .ec3, not .ac3. Every modern receiver reads it; a DVD "
+                                + "player will not.");
                 }
             }
             return "";

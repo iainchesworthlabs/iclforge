@@ -193,7 +193,7 @@ inline constexpr int kEsp32p4TdmClockRevision = 300;  // v3.0
     } else {
         report.notices.push_back(
             "No PSRAM in this build: a wide buffer ring, deep DMA queues or an object "
-            "reconstruction buffer fall back to internal RAM, or may not fit at all.");
+            "reconstruction buffer use internal RAM, or do not fit.");
     }
 
     if (facts.sink_max_slots > 0) {

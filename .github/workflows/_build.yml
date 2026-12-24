@@ -459,197 +459,73 @@ jobs:
     permissions:
       contents: read
     steps:
-      # The "Assert the merged tree carries the CLI man page and completions"
-      # step below runs tools/ci/check_cli_docs_package.py, and this job
-      # otherwise has no checkout: the first real release run died there with
-      # "can't open file ... check_cli_docs_package.py". Only tools/ci is
-      # needed, so only that is fetched. This is the first step so that the
+      # The merge and the package checks below are scripts of tools/ci, and the start of forge-gui
+      # reads one short WAV file, so only those are fetched. This is the first step so that the
       # checkout's cleaning of the workspace cannot touch the downloads.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          sparse-checkout: tools/ci
+          sparse-checkout: |
+            tools/ci
+            libs/base/fuzz/seeds/fuzz_wav_read
           fetch-depth: 1
           persist-credentials: false
 
-      - name: Download arm64 runtime install tree
+      # One tar file for each architecture, with a tree for each component: runtime, hearth and
+      # crucible. _ci-macos.yml's "Install the application components" says why it is a tar.
+      - name: Download the application trees
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: macos-install-runtime-arm64
-          path: arm64-runtime
+          pattern: macos-install-apps-*
+          path: apps
+          merge-multiple: false
 
-      - name: Download x64 runtime install tree
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: macos-install-runtime-x64
-          path: x64-runtime
-
-      # rsync -a first, as the baseline: it copies everything including
-      # symlinks (an .app bundle's Frameworks are full of them - e.g.
-      # QtCore.framework/QtCore -> Versions/Current/QtCore) and permissions,
-      # which a plain `find -type f` walk below deliberately does not touch
-      # (find -type f already skips symlinks on its own - they are type l,
-      # not f). The loop then overwrites every REGULAR file that exists on
-      # both sides with a lipo-merged one; whichever side's copy the rsync
-      # baseline left in place for a file unique to x64 stays untouched,
-      # which is correct - there is nothing on the other side to merge it
-      # against. See the verify step below for what actually proves this
-      # produced fat binaries rather than silently reusing one side's thin
-      # ones.
-      - name: lipo-merge the two runtime install trees
+      # merge_macos_trees.py joins every Mach-O file both trees have, and fails when any other file
+      # differs. It then holds the result to what a Mac needs to start it: both architectures in the
+      # programs and in Qt, the execute permission, and the links inside each framework.
+      - name: Merge the two architectures
         shell: bash
         run: |
           set -euo pipefail
-          rsync -a x64-runtime/ merged/
-          merge_failed=0
-          while IFS= read -r -d '' f; do
-            rel="${f#arm64-runtime/}"
-            case "$rel" in
-              */_CodeSignature/*)
-                # forge-gui.app's Mach-O executables get ad-hoc code-signed at
-                # build time (Apple Silicon requires at least an ad-hoc
-                # signature to execute at all), which is what produces this
-                # bundle-level manifest - it hashes every file in the bundle
-                # AS IT STOOD on one architecture's build alone, so it is
-                # genuinely different content between the two builds, not a
-                # real divergence to fail on. It is also stale on both sides
-                # regardless of which one "wins" here, the moment any Mach-O
-                # file in the bundle gets lipo-merged below - "Re-sign the
-                # merged .app bundle" further down replaces it with a
-                # manifest computed against the actual merged content.
-                continue
-                ;;
-            esac
-            a="arm64-runtime/$rel"
-            x="x64-runtime/$rel"
-            m="merged/$rel"
-            if [ ! -e "$x" ]; then
-              echo "::warning::$rel present in the arm64 tree only - copying through unmerged"
-              mkdir -p "$(dirname "$m")"
-              cp -p "$a" "$m"
-              continue
-            fi
-            if lipo -info "$a" >/dev/null 2>&1 && lipo -info "$x" >/dev/null 2>&1; then
-              if [ "$(lipo -archs "$a")" = "$(lipo -archs "$x")" ]; then
-                # Two Mach-O files of the SAME architectures cannot be merged: lipo refuses
-                # ("have the same architectures"). Qt ships libworkerscriptplugin.dylib for
-                # x86_64 only, and it is in the arm64 install too; the app uses no WorkerScript.
-                # Each install is ad-hoc code-signed on its own, so the two copies differ in their
-                # signature bytes even when the code is the same, and a byte comparison says
-                # nothing. The x64 copy is already in merged/ from the rsync baseline above and
-                # stays; whether the code differs once the signatures are removed is reported.
-                sa="$(mktemp)"; sx="$(mktemp)"
-                cp "$a" "$sa"; cp "$x" "$sx"
-                codesign --remove-signature "$sa" >/dev/null 2>&1 || true
-                codesign --remove-signature "$sx" >/dev/null 2>&1 || true
-                if cmp -s "$sa" "$sx"; then
-                  echo "::warning::$rel is the same $(lipo -archs "$a") code in both installs - left unmerged (the x64 copy is kept)"
-                else
-                  echo "::warning::$rel is $(lipo -archs "$a") only in both installs and its code DIFFERS between them - the x64 copy is kept; nothing of this architecture can be merged"
-                fi
-                rm -f "$sa" "$sx"
-              else
-                lipo -create "$a" "$x" -output "$m"
-              fi
-            elif diff -q "$a" "$x" >/dev/null 2>&1; then
-              : # Already byte-identical, and already present via the rsync baseline above.
-            else
-              echo "::error::$rel is not a Mach-O file on both sides and differs between the arm64 and x64 installs - investigate before shipping"
-              merge_failed=1
-            fi
-          done < <(find arm64-runtime -type f -print0)
-          if [ "$merge_failed" -ne 0 ]; then
-            echo "::error::one or more files diverged between the two architectures' install trees outside of expected Mach-O differences"
-            exit 1
-          fi
-
-      # The actual proof this PR asked for: not "the script exited 0", but
-      # that the merged binaries really do carry both architectures' code.
-      # forge and forge-gui.app's own executable are the two entry points;
-      # QtCore is checked too so this also proves the merge over
-      # qt_generate_deploy_qml_app_script()'s copied Frameworks, not just
-      # this project's own two binaries.
-      - name: Verify the merge produced real universal binaries
-        shell: bash
-        run: |
-          set -euo pipefail
-          check() {
-            echo "== $1 =="
-            lipo -info "$1"
-            lipo -info "$1" | grep -q 'x86_64' || { echo "::error::$1 is missing an x86_64 slice"; exit 1; }
-            lipo -info "$1" | grep -q 'arm64'  || { echo "::error::$1 is missing an arm64 slice"; exit 1; }
+          for arch in arm64 x64; do
+            mkdir -p "trees/$arch"
+            tar -xf "apps/macos-install-apps-$arch/macos-install-apps.tar" -C "trees/$arch"
+          done
+          mkdir merged
+          merge() {
+            component="$1"; shift
+            python3 tools/ci/merge_macos_trees.py \
+              "trees/arm64/$component" "trees/x64/$component" "merged/$component" "$@"
           }
-          check "merged/bin/forge"
-          gui_bin="merged/forge-gui.app/Contents/MacOS/forge-gui"
-          if [ -f "$gui_bin" ]; then
-            check "$gui_bin"
-            qt_core="$(find "merged/forge-gui.app/Contents/Frameworks" -type f -name QtCore 2>/dev/null | head -1)"
-            if [ -n "$qt_core" ]; then
-              check "$qt_core"
-            else
-              echo "::warning::no QtCore framework binary found under forge-gui.app/Contents/Frameworks - was ICLFORGE_BUILD_GUI actually ON for both legs?"
-            fi
-          else
-            echo "::warning::no forge-gui.app in the merged tree - CLI-only merge, nothing to verify there"
-          fi
+          merge runtime --program bin/forge --app forge-gui.app
+          merge hearth --app hearth.app
+          merge crucible --program bin/crucible-run --app crucible.app
 
-      # The merge above skipped forge-gui.app/Contents/_CodeSignature/* rather
-      # than fail on it (see that step's own comment) - which leaves the
-      # bundle carrying whichever architecture's original signature the
-      # rsync baseline happened to copy through, computed against THAT
-      # build's file content, not the merged one. codesign --deep walks in
-      # and re-signs every nested Mach-O (the merged forge's own signature
-      # is untouched by lipo -create - it concatenates already-signed thin
-      # slices without altering their bytes, so this is about the bundle-level
-      # manifest, not the executables' own embedded signatures) and
-      # regenerates _CodeSignature/CodeResources against the real merged
-      # tree. "-" (ad-hoc, no certificate) is the only option available -
-      # DR6 (real Developer ID signing/notarization) is blocked on
-      # certificates this project does not have, same as every other macOS
-      # release artifact. Best-effort: codesign failing here would mean
-      # Gatekeeper's own signature check on the .app is no better/worse than
-      # before this step existed (it already refuses an ad-hoc/unsigned app
-      # outright - see the Homebrew Cask's own caveats), so it does not
-      # block the must-have .dmg below.
+      # Joining the slices leaves each slice's own signature as it was, but the bundle's list of file
+      # hashes (_CodeSignature/CodeResources) is still that of one architecture's build. --deep signs
+      # every nested Mach-O and writes that list again. "-" is an ad-hoc signature: DR6 (Developer ID
+      # signing and notarization) waits for certificates this project does not have, so Gatekeeper
+      # still asks the user on the first launch.
       #
-      # Observed for real, not hypothetical: the first proven run
-      # (v0.0.0-alpha.2 dry run) hit exactly this fallback - codesign
-      # refused with "bundle format is ambiguous (could be app or
-      # framework)" on forge-gui.app/Contents/Frameworks/QtQuickControls2.framework,
-      # one of Qt's own bundled frameworks, not anything this project
-      # controls the layout of. The runtime .dmg still built and shipped
-      # from the same run with a merged, lipo-verified forge/forge-gui/QtCore
-      # (confirmed via lipo -info in that job's log) - only the bundle-level
-      # signature stayed stale. Worth another look if it turns out to matter
-      # in practice; not chased further here since there is no real Mac to
-      # confirm a fix against, and Gatekeeper blocks this app either way
-      # until DR6 lands.
-      - name: Re-sign the merged .app bundle (ad-hoc)
+      # A failure here stops the release. macOS calls an app whose signature does not match its files
+      # damaged, and offers no way to open it. Until the trees travelled as tar files this step only
+      # warned, because codesign refused every framework ("bundle format is ambiguous"): their links
+      # had become directories.
+      - name: Sign the merged apps again (ad-hoc)
         shell: bash
         run: |
           set -euo pipefail
-          if [ ! -d "merged/forge-gui.app" ]; then
-            echo "no forge-gui.app in the merged tree - nothing to re-sign"
-            exit 0
-          fi
-          if codesign --force --deep --sign - "merged/forge-gui.app"; then
-            codesign --verify --deep --strict "merged/forge-gui.app" && echo "codesign: merged forge-gui.app verifies against its own (ad-hoc) signature"
-          else
-            echo "::warning::ad-hoc re-sign of the merged forge-gui.app failed - shipping it with a stale single-architecture signature instead. Gatekeeper already refuses an unsigned/ad-hoc app outright (see the Homebrew Cask's caveats and DR6), so this does not change what a downloader has to do to run it."
-          fi
+          for app in merged/runtime/forge-gui.app merged/hearth/hearth.app merged/crucible/crucible.app; do
+            codesign --force --deep --sign - "$app"
+            codesign --verify --deep --strict "$app"
+            echo "$app verifies"
+          done
 
-      # The universal .dmg is the one macOS artifact a release actually
-      # publishes, and it is built below from `merged/` rather than by cpack,
-      # so the packaging-leg assertion on forge's man page and completions
-      # (see the build job's own step) never sees it. This tree has two ways
-      # to lose those files: the install steps that fed it (`cmake --install
-      # --component runtime`, which is where an install(SCRIPT) with no
-      # COMPONENT was already found to be skipped - see that step's comment),
-      # and the lipo-merge above, which walks the arm64 tree and copies
-      # through what it finds. Checking here, before hdiutil, keeps the .dmg
-      # from being the one published package that ships without them.
+      # The .dmg is built below from merged/runtime rather than by cpack, so the packaging legs' own
+      # check of forge's man page and completions never sees it. This tree has two ways to lose those
+      # files: the install that fed it, and the merge.
       - name: Assert the merged tree carries the CLI man page and completions
         shell: bash
-        run: python3 tools/ci/check_cli_docs_package.py merged
+        run: python3 tools/ci/check_cli_docs_package.py merged/runtime
 
       # hdiutil, not cpack: CPack's DragNDrop generator only ever packages a
       # tree IT installed from a single build - there is no CPack entry point
@@ -664,7 +540,11 @@ jobs:
       # CPACK_SYSTEM_NAME plain "Darwin" on APPLE) exactly, so nothing
       # downstream - the Homebrew Cask, docs/releasing.md's published-filename
       # table - needs to change what it expects.
-      - name: Package merged tree as a DragNDrop .dmg
+      #
+      # Hearth and Crucible are a .zip each, under the names cpack gives the same components
+      # (CPACK_ARCHIVE_HEARTH_FILE_NAME and CPACK_ARCHIVE_CRUCIBLE_FILE_NAME), so the checks of those
+      # packages read them as they read a leg's own. `zip -y` keeps the links.
+      - name: Package the merged trees
         shell: bash
         env:
           VERSION_TAG_INPUT: ${{ inputs.version_tag }}
@@ -674,15 +554,43 @@ jobs:
           full_version="${version_tag#v}"
           bare_version="${full_version%%-*}"
           dmg="iclforge-${bare_version}-Darwin.dmg"
-          hdiutil create -volname iclforge -srcfolder merged -ov -format UDZO -o "$dmg"
+          hdiutil create -volname iclforge -srcfolder merged/runtime -ov -format UDZO -o "$dmg"
           shasum -a 512 "$dmg" > "$dmg.sha512"
+          for component in hearth crucible; do
+            zip_name="iclforge-${component}-${full_version}-Darwin.zip"
+            ( cd "merged/$component" && zip -qry "../../$zip_name" . )
+            shasum -a 512 "$zip_name" > "$zip_name.sha512"
+            python3 "tools/ci/check_${component}_package.py" "$zip_name"
+          done
 
-      # Best-effort dev archive: library+libruntime installed and lipo-merged
-      # the same way as the runtime tree above, packaged as a plain .zip
+      # What a user does, as far as a runner can: open the image, take the programs out of it, run
+      # them. forge-gui and Hearth each draw their window to a file and quit. Crucible is not started,
+      # because it has no such mode without a tap on the system's audio.
+      - name: Start the packaged programs
+        shell: bash
+        env:
+          QSG_RENDER_LOOP: basic
+        run: |
+          set -euo pipefail
+          run() { perl -e 'alarm shift; exec @ARGV' 120 "$@"; }
+          mkdir image started
+          hdiutil attach -nobrowse -readonly -mountpoint image iclforge-*-Darwin.dmg
+          cp -R image/. started/
+          hdiutil detach image
+          unzip -q iclforge-hearth-*-Darwin.zip -d started/hearth
+          run started/bin/forge --version
+          run started/forge-gui.app/Contents/MacOS/forge-gui --smoke \
+            libs/base/fuzz/seeds/fuzz_wav_read/roundtrip-stereo.wav forge-gui.ac3 forge-gui.png
+          run started/hearth/hearth.app/Contents/MacOS/hearth --smoke-shot hearth.png
+          test -s forge-gui.png
+          test -s hearth.png
+
+      # Best-effort dev archive: library+libruntime installed and merged
+      # the same way as the trees above, packaged as a plain .zip
       # (macOS's own CPACK_GENERATOR carries ZIP, not TGZ - see
       # cmake/Packaging.cmake; unlike Linux/Windows, macOS never gets a
       # .tar.gz today). Wrapped in continue-on-error at the step level so a
-      # problem here can never take down the runtime .dmg above, which is
+      # problem here can never take down the packages above, which are
       # the must-have half of this job - see docs/releasing.md's "What gets
       # published" for why library/libruntime are a secondary download even
       # on a single-arch build.
@@ -691,7 +599,7 @@ jobs:
       # "Unexpected input(s) 'if-no-artifact-found'" and listed the actual
       # supported set, which does not include it). continue-on-error at the
       # step level is what actually keeps a genuinely-missing artifact from
-      # failing this job; the next step's own directory check below is what
+      # failing this job; the next step's own file check below is what
       # decides "found" vs "missing" either way, so the input was redundant
       # even before this.
       - name: Download arm64/x64 dev install trees
@@ -703,7 +611,7 @@ jobs:
           path: dev
           merge-multiple: false
 
-      - name: lipo-merge and package the dev trees
+      - name: Merge and package the dev trees
         continue-on-error: true
         shell: bash
         env:
@@ -711,31 +619,20 @@ jobs:
         run: |
           set -euo pipefail
           # continue-on-error above means a failed/missing download does not
-          # stop this step from running, so check for the actual directories
+          # stop this step from running, so check for the actual files
           # here rather than trusting the previous step's outcome.
-          if [ ! -d dev/macos-install-dev-arm64 ] || [ ! -d dev/macos-install-dev-x64 ]; then
-            echo "::warning::one or both dev install trees are missing - skipping the best-effort dev archive (see the runtime .dmg above for the must-have release artifact)"
-            exit 0
-          fi
-          rsync -a dev/macos-install-dev-x64/ merged-dev/
-          while IFS= read -r -d '' f; do
-            rel="${f#dev/macos-install-dev-arm64/}"
-            a="dev/macos-install-dev-arm64/$rel"
-            x="dev/macos-install-dev-x64/$rel"
-            m="merged-dev/$rel"
-            if [ ! -e "$x" ]; then
-              mkdir -p "$(dirname "$m")"
-              cp -p "$a" "$m"
-              continue
+          for arch in arm64 x64; do
+            tree="dev/macos-install-dev-$arch/macos-install-dev.tar"
+            if [ ! -f "$tree" ]; then
+              echo "::warning::$tree is missing - skipping the best-effort dev archive"
+              exit 0
             fi
-            if lipo -info "$a" >/dev/null 2>&1 && lipo -info "$x" >/dev/null 2>&1; then
-              lipo -create "$a" "$x" -output "$m"
-            fi
-            # Deliberately no divergence check here, unlike the runtime merge
-            # above: headers/CMake config are expected to be identical text,
-            # and failing the whole (best-effort) dev archive over that would
-            # defeat the point of it being best-effort.
-          done < <(find dev/macos-install-dev-arm64 -type f -print0)
+            mkdir -p "trees-dev/$arch"
+            tar -xf "$tree" -C "trees-dev/$arch"
+          done
+          # --allow-differences: failing the whole (best-effort) dev archive over a header or a CMake
+          # file that differs would defeat the point of it being best-effort. It is reported.
+          python3 tools/ci/merge_macos_trees.py trees-dev/arm64 trees-dev/x64 merged-dev --allow-differences
 
           version_tag="${VERSION_TAG_INPUT:-v0.0.0-dev}"
           full_version="${version_tag#v}"
@@ -751,20 +648,20 @@ jobs:
       # release_package leg. release.yml's github-release job downloads every
       # packages-* artifact with merge-multiple: true into one directory and
       # globs for *.dmg/*.zip/etc there (confirmed by reading that step, not
-      # assumed) - so this needs no change there at all, and neither macos-llvm
+      # assumed) - and neither macos-llvm
       # nor macos-llvm-x64 uploads under this same name during a do_package
       # run any more (their own Package/Upload steps are conditioned on
       # !inputs.do_package now - see the matrix job's own comment), so there
       # is no collision.
-      - name: Upload universal macOS package
+      - name: Upload universal macOS packages
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: packages-macos-llvm
           path: |
             iclforge-*-Darwin.dmg
             iclforge-*-Darwin.dmg.sha512
-            iclforge-dev-*-Darwin.zip
-            iclforge-dev-*-Darwin.zip.sha512
+            iclforge-*-Darwin.zip
+            iclforge-*-Darwin.zip.sha512
           if-no-files-found: error
 
   # Windows ARM64 / reach builds (Reach): a self-contained AppImage for forge-gui, so a user on a
@@ -797,11 +694,10 @@ jobs:
   # whose own glibc/Qt is older than what built it; compiling against
   # 26.04's much newer glibc would make the result LESS portable than the
   # `.deb`/`.rpm` it exists to supplement, defeating the point outright.
-  # 02-gcc-toolchain.sh already has a fallback path for exactly this case
-  # (its own header comment): it probes the base image's own archive for
+  # setup-gcc already has a fallback path for exactly this case: it probes the base image's own archive for
   # gcc-16 first and only reaches for the ubuntu-toolchain-r PPA when that
   # comes up empty, which is exactly what happens on 22.04's older archive -
-  # nothing about that script needed to change to make this work.
+  # nothing about it needed to change to make this work.
   #
   # Runs on every push, not just do_package, for the same reason
   # windows-msvc packages continuously (docs/platforms/windows.md's
@@ -889,11 +785,10 @@ jobs:
           persist-credentials: false
           fetch-depth: ${{ inputs.fetch_depth }}
 
-      - name: Install GCC 16
-        run: |
-          set -eu
-          if command -v sudo >/dev/null 2>&1; then sudo -E bash .github/toolchain/02-gcc-toolchain.sh
-          else bash .github/toolchain/02-gcc-toolchain.sh; fi
+      - name: Install GCC
+        uses: iainchesworthlabs/icl-common-infra/actions/setup-gcc@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
+        with:
+          export-compiler: "false"
 
       # 22.04's own archive caps out around CMake 3.22, below this project's
       # cmakeMinimumRequired - apt.kitware.com is Kitware's own repository of
@@ -983,7 +878,7 @@ jobs:
           cache: true
           setup-python: false
 
-      - uses: iainchesworthlabs/icl-common-infra/actions/setup-vcpkg@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
+      - uses: iainchesworthlabs/icl-common-infra/actions/setup-vcpkg@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
         with:
           vcpkg-commit: ${{ needs.toolchain-versions.outputs.vcpkg_commit }}
 
@@ -1115,7 +1010,7 @@ jobs:
       # src/main.cpp) calls AppDir::forceDeployLibrary(), which bypasses the
       # excludelist check entirely - the documented mechanism for exactly
       # this case, not a workaround. The paths are GCC 16's own runtime
-      # libstdc++6 (installed by "Install GCC 16" above, which upgrades
+      # libstdc++6 (installed by "Install GCC" above, which upgrades
       # this exact multiarch path in place) - confirmed for real: `strings`
       # on this file lists GLIBCXX_3.4.35, the version the smoke test needed.
       # No further RPATH-ordering fix needed on top of this: forge-gui's own
@@ -1381,7 +1276,7 @@ jobs:
       - name: Save vcpkg caches
         if: always()
         continue-on-error: true
-        uses: iainchesworthlabs/icl-common-infra/actions/save-vcpkg-cache@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
+        uses: iainchesworthlabs/icl-common-infra/actions/save-vcpkg-cache@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
 
   # The Shield app (apps/demos/android): a Gradle/NDK build, not a CMake preset
   # leg, so it is its own job outside the split platform workflows - there is
@@ -1697,7 +1592,7 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358"
 
-      - uses: iainchesworthlabs/icl-common-infra/actions/setup-vcpkg@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
+      - uses: iainchesworthlabs/icl-common-infra/actions/setup-vcpkg@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
         with:
           vcpkg-commit: ${{ needs.toolchain-versions.outputs.vcpkg_commit }}
           cache-key-suffix: android-arm64-hearth
@@ -1722,7 +1617,7 @@ jobs:
       - name: Save vcpkg caches
         if: always()
         continue-on-error: true
-        uses: iainchesworthlabs/icl-common-infra/actions/save-vcpkg-cache@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
+        uses: iainchesworthlabs/icl-common-infra/actions/save-vcpkg-cache@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
 
   # Hearth for Android's debug APK and its instrumented tests: the Gradle project at
   # apps/hearth/android, whose native build puts vcpkg in front of the
@@ -1768,7 +1663,7 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358"
 
       # Exports VCPKG_ROOT and the binary cache, which the app's CMakeLists.txt reads.
-      - uses: iainchesworthlabs/icl-common-infra/actions/setup-vcpkg@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
+      - uses: iainchesworthlabs/icl-common-infra/actions/setup-vcpkg@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
         with:
           vcpkg-commit: ${{ needs.toolchain-versions.outputs.vcpkg_commit }}
           cache-key-suffix: android-arm64-hearth
@@ -1812,7 +1707,7 @@ jobs:
       - name: Save vcpkg caches
         if: always()
         continue-on-error: true
-        uses: iainchesworthlabs/icl-common-infra/actions/save-vcpkg-cache@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
+        uses: iainchesworthlabs/icl-common-infra/actions/save-vcpkg-cache@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
 
   # The WASM browser decode demo (apps/demos/wasm, WASM browser demo): a real CMake
   # preset (config-wasm-emscripten) unlike build-android above, but still its
@@ -1843,7 +1738,7 @@ jobs:
           persist-credentials: false
           fetch-depth: ${{ inputs.fetch_depth }}
 
-      - uses: iainchesworthlabs/icl-common-infra/actions/setup-emscripten@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
+      - uses: iainchesworthlabs/icl-common-infra/actions/setup-emscripten@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
 
       # Moved ahead of the CMake build (unlike the setup-node this job used
       # to do only for the Playwright harness below): WASM streaming decoder package's
@@ -1879,15 +1774,17 @@ jobs:
       - name: Build
         run: cmake --build build/config-wasm-emscripten
 
-      # The TrueHD module is the one Embind module a test here runs: it is built for Node as well as the
-      # web, and truehd-wasm.test.js holds every fixture of testdata/truehd to the samples of FFmpeg's
-      # strict decode. Without ICLFORGE_TRUEHD_WASM the test skips, which is what the `npm test` above
-      # did before the module existed.
-      - name: Test the TrueHD module in Node
+      # The AC-4 and TrueHD modules are built for Node as well as the web. ac4-wasm.test.js holds every
+      # option of the AC-4 encoder to a change in the stream it writes, and truehd-wasm.test.js holds
+      # every fixture of testdata/truehd to the samples of FFmpeg's strict decode, decoded and encoded
+      # again. Without these variables the tests skip, which is what the `npm test` above did before
+      # the modules existed.
+      - name: Test the AC-4 and TrueHD modules in Node
         working-directory: bindings/js
         env:
+          ICLFORGE_AC4_WASM: ${{ github.workspace }}/build/config-wasm-emscripten/bin/wasm_ac4_demo/iclforge_ac4.js
           ICLFORGE_TRUEHD_WASM: ${{ github.workspace }}/build/config-wasm-emscripten/bin/wasm_truehd_demo/iclforge_truehd.js
-        run: node --test tests/truehd-wasm.test.js
+        run: node --test tests/ac4-wasm.test.js tests/truehd-wasm.test.js
 
       # apps/demos/wasm/CMakeLists.txt only knows how to assemble ITS OWN static
       # files (index.html/demo.js/favicons/the demo bitstream) plus whatever
@@ -1895,11 +1792,22 @@ jobs:
       # has no reason to learn about npm. This step is the same idea
       # docs.yml's own deploy job already uses for its gh-pages assembly:
       # plain shell, not a build-system feature.
-      - name: Assemble iclforge-wasm-decoder into the demo directory
+      - name: Assemble iclforge-wasm-decoder into the demo directories
         run: |
           set -euo pipefail
-          mkdir -p build/config-wasm-emscripten/bin/wasm_decode_demo/package
-          cp -r bindings/js/dist/. build/config-wasm-emscripten/bin/wasm_decode_demo/package/
+          for demo in decode ac4 truehd; do
+            mkdir -p "build/config-wasm-emscripten/bin/wasm_${demo}_demo/package"
+            cp -r bindings/js/dist/. "build/config-wasm-emscripten/bin/wasm_${demo}_demo/package/"
+          done
+
+      # The npm package with the modules in it, as npm.yml's publish job makes it: packed, installed in
+      # an empty project and run there. Nothing is published.
+      - name: Check the npm package
+        working-directory: bindings/js
+        run: |
+          set -euo pipefail
+          npm run embed-wasm -- ../../build/config-wasm-emscripten/bin
+          npm run check-package
 
       # Not consumed by docs.yml (see this job's own header) - uploaded
       # purely so a failed/successful build's actual output is inspectable
@@ -1920,11 +1828,20 @@ jobs:
           path: build/config-wasm-emscripten/bin/wasm_encode_demo
           if-no-files-found: error
 
+      - name: Upload AC-4 and TrueHD demos artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wasm-ac4-truehd-demos
+          path: |
+            build/config-wasm-emscripten/bin/wasm_ac4_demo
+            build/config-wasm-emscripten/bin/wasm_truehd_demo
+          if-no-files-found: error
+
       # WASM/mobile headless coverage(a): until this, "it compiles" was the only thing any CI
       # leg checked - docs/platforms/wasm.md's "Not yet verified" section
       # recorded decode/playback/render correctness as manual-only,
       # re-checked by eye every time either demo changed. apps/demos/wasm/tests'
-      # Playwright harness (two projects, one per demo - see
+      # Playwright harness (projects for each demo - see
       # playwright.config.js) asserts real values on both sides: the decode
       # project drives the real published package (bindings/js/) - the same calls
       # apps/demos/wasm/demo.js itself makes - checking channel count, sample
@@ -1932,7 +1849,7 @@ jobs:
       # AudioWorklet pipeline's own non-silent decoded output; the encode
       # project drives the Embind API directly, checking the real encoded
       # byte count, QC verdict against a known signal, and round-trip
-      # decode.
+      # decode; the ac4 and truehd projects drive their pages.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
@@ -1950,6 +1867,8 @@ jobs:
         env:
           WASM_DEMO_DIR: ${{ github.workspace }}/build/config-wasm-emscripten/bin/wasm_decode_demo
           WASM_ENCODE_DEMO_DIR: ${{ github.workspace }}/build/config-wasm-emscripten/bin/wasm_encode_demo
+          WASM_AC4_DEMO_DIR: ${{ github.workspace }}/build/config-wasm-emscripten/bin/wasm_ac4_demo
+          WASM_TRUEHD_DEMO_DIR: ${{ github.workspace }}/build/config-wasm-emscripten/bin/wasm_truehd_demo
           CI: "1"
         run: npm test
 
@@ -3164,15 +3083,12 @@ jobs:
             sleep 1
           done
           [ -n "$settled" ] || fail "/status did not report the play as ended"
-          # The lane's stack (16 KB) and its enhanced coupling scratch (23 KB) are in PSRAM. The
-          # figure is the least heap_free of the plays' progress and lap lines, which the player
-          # samples while the decoder may still hold its working set, and 714-tpn's holds a second
-          # full PCM set at 7.1.4 (a stream the set's step cannot play): its lap line read 47,507
-          # locally on 2026-10-11 and 20,103 in CI's first run, and every other stream's 63,000 or
-          # more. So this is not a margin to the byte. 12,288 is under the worst sample seen, and
-          # a lane that moved its stack or scratch back into internal RAM would fail a play on a
-          # failed allocation long before it reached the floor.
-          python3 "$console" --title "ESP32-S3 decode lane" --min-heap-free 12288 qemu-lane.txt
+          # The lane's stack (16 KB), its enhanced coupling scratch (23 KB) and the decoder's PCM
+          # sets are in PSRAM. The figure is the least heap_free of the plays' progress and lap
+          # lines. The player samples it while the fetch task and received packets may still hold
+          # memory, so one build reads 245,000 to 254,000 bytes from run to run. The floor leaves
+          # 40 KB under that, and a second PCM set in internal RAM (90 KB) does not fit in it.
+          python3 "$console" --title "ESP32-S3 decode lane" --min-heap-free 204800 qemu-lane.txt
           kill "$qemu" 2>/dev/null || true
 
       # BUILD ONLY, for the four combinations no step above runs: i2s, sd,
@@ -3628,10 +3544,12 @@ jobs:
           persist-credentials: false
           fetch-depth: ${{ inputs.fetch_depth }}
 
-      - name: Install GCC 16
-        run: bash .github/toolchain/02-gcc-toolchain.sh
+      - name: Install GCC
+        uses: iainchesworthlabs/icl-common-infra/actions/setup-gcc@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
+        with:
+          export-compiler: "false"
 
-      - uses: iainchesworthlabs/icl-common-infra/actions/setup-vcpkg@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
+      - uses: iainchesworthlabs/icl-common-infra/actions/setup-vcpkg@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
         with:
           vcpkg-commit: ${{ needs.toolchain-versions.outputs.vcpkg_commit }}
           # hearth-validate's install set, so its cache.
@@ -3721,7 +3639,7 @@ jobs:
       - name: Save vcpkg caches
         if: always()
         continue-on-error: true
-        uses: iainchesworthlabs/icl-common-infra/actions/save-vcpkg-cache@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
+        uses: iainchesworthlabs/icl-common-infra/actions/save-vcpkg-cache@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
 
   build-esp32c3:
     name: Minimum-footprint codec (ESP32-C3, QEMU)

@@ -78,12 +78,9 @@ jobs:
     # longer one (the ASan+UBSan leg does - see its entry).
     timeout-minutes: ${{ matrix.timeout_minutes || 90 }}
     # Ubuntu 26.04 for the Linux legs, where the distro archive carries
-    # gcc-16 (universe component - 02-gcc-toolchain.sh enables it) and LLVM 22
-    # outright. This is a pin, not a convenience: on ubuntu-latest (24.04 at
-    # the time of writing) the LLVM script has to fall back to apt.llvm.org,
-    # whose noble repo is missing clang-tidy-22, lld-22 and libc++-22-dev, so
-    # the install fails before a single file is compiled. Pinning the
-    # container also stops a runner-image bump silently changing the
+    # gcc-16 (universe component - setup-gcc enables it). LLVM 23 comes from
+    # apt.llvm.org, because the 26.04 archive stops at 22. Pinning the
+    # container stops a runner-image bump silently changing the
     # compiler under the matrix.
     container: ${{ matrix.container }}
     # A failing experimental leg would annotate the run but not fail it - the
@@ -117,7 +114,7 @@ jobs:
       # ("File has unexpected size ... Mirror sync in progress?") - and apt's
       # own Acquire::Retries treats a 404 as final. This step runs before
       # checkout, so the loop cannot live in a repository script; every apt
-      # step in the workflows repeats it inline, and .github/toolchain/*.sh
+      # step in the workflows repeats it inline, and the shared setup actions
       # carry it as apt_retry.
       - name: Bootstrap container
         if: matrix.container
@@ -201,26 +198,22 @@ jobs:
       # ---------------------------------------------------------------------
       # Toolchains
       # ---------------------------------------------------------------------
-      # gcc-16 and LLVM 22, from the scripts the org-shared runner fleet repo,
-      # iainchesworthlabs/ci-runners, uses to build its own images, copied
-      # verbatim. On the pinned 26.04 container both take
-      # the distribution-archive path and neither fallback runs. Each script
-      # asserts its own resulting version and exits non-zero on drift.
-      # `sudo` is absent in the container (already root) and required on the
-      # host runners, hence the probe rather than a hardcoded prefix.
-      - name: Install GCC 16
+      # The majors come from .github/toolchain-versions.json. On the pinned 26.04
+      # container GCC comes from the distribution archive and LLVM from
+      # apt.llvm.org. Each asserts its own resulting version and fails on drift.
+      # export-compiler is false in every workflow: the presets' toolchain files
+      # name the compiler, and CC/CXX would also move vcpkg's host packages to it.
+      - name: Install GCC
         if: matrix.gcc
-        run: |
-          set -eu
-          if command -v sudo >/dev/null 2>&1; then sudo -E bash .github/toolchain/02-gcc-toolchain.sh
-          else bash .github/toolchain/02-gcc-toolchain.sh; fi
+        uses: iainchesworthlabs/icl-common-infra/actions/setup-gcc@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
+        with:
+          export-compiler: "false"
 
       - name: Install LLVM ${{ inputs.llvm_version }}
         if: matrix.llvm && runner.os == 'Linux'
-        run: |
-          set -eu
-          if command -v sudo >/dev/null 2>&1; then sudo -E bash .github/toolchain/03-llvm-toolchain.sh
-          else bash .github/toolchain/03-llvm-toolchain.sh; fi
+        uses: iainchesworthlabs/icl-common-infra/actions/setup-llvm@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
+        with:
+          export-compiler: "false"
 
       # ffmpeg is the gold-reference gate's decode oracle (see
       # tools/checks/verify_gold_reference.sh). Proven first on macOS alone (the

@@ -1580,43 +1580,36 @@ std::optional<Routing> route(const ChannelPlan& target, std::span<const Location
     // source rendered into 7.1.4 folds the ceiling into the bed's surrounds
     // and measured +1.5 dBFS before this existed.
     //
-    // Applied per SUBSTREAM rather than across the whole access unit. §7.8's
-    // "attenuating all downmix coefficients equally" is about one downmix, and
-    // the independent substream is the only downmix here - the dependents
-    // carry the discrete rendering, at unity, with nothing folded into them.
-    // Scaling everything together would drop that rendering by as much as
-    // 12 dB to protect a fallback nobody with a wide decoder ever hears, which
-    // is a worse answer than the clipping it prevents.
-    //
-    // Within the bed it IS one factor rather than one per speaker: scaling
-    // only the oversubscribed speaker would change the balance between
-    // speakers, which is a different mix rather than a quieter one.
-    int substreams = 0;
-    for (const auto& channel : coded) {
-        substreams = std::max(substreams, channel.substream);
-    }
-    for (int substream = 0; substream <= substreams; ++substream) {
-        double loudest = 1.0;
+    // An access unit holds two renderings, and each is attenuated as one. The
+    // wide one is every coded channel except the bed channels a dependent
+    // replaces: a 7.1 decoder plays the bed's L, C, R and LFE beside the
+    // dependent's surrounds, so a factor on the bed alone would change the
+    // balance between them. The bed channels a dependent replaces are heard
+    // only by a decoder that plays the bed by itself. They carry the fold, so
+    // the attenuation the fold needs is theirs, and the wide rendering does
+    // not pay for a channel its decoder never plays.
+    const auto worst_sum = [&](bool of_replaced) {
+        double worst = 1.0;
         for (std::size_t c = 0; c < coded.size(); ++c) {
-            if (coded[c].substream != substream) {
+            if (replaced[c] != of_replaced) {
                 continue;
             }
             double sum = 0.0;
             for (std::size_t s = 0; s < source.size(); ++s) {
                 sum += std::abs(out.gain[c * source.size() + s]);
             }
-            loudest = std::max(loudest, sum);
+            worst = std::max(worst, sum);
         }
-        if (loudest <= 1.0) {
-            continue;
-        }
-        for (std::size_t c = 0; c < coded.size(); ++c) {
-            if (coded[c].substream != substream) {
-                continue;
-            }
-            for (std::size_t s = 0; s < source.size(); ++s) {
-                out.gain[c * source.size() + s] /= loudest;
-            }
+        return worst;
+    };
+    const double wide = worst_sum(false);
+    // Never less than the wide factor: the bed on its own is L, C and R at
+    // that factor beside these.
+    const double folded = std::max(wide, worst_sum(true));
+    for (std::size_t c = 0; c < coded.size(); ++c) {
+        const double factor = replaced[c] ? folded : wide;
+        for (std::size_t s = 0; s < source.size(); ++s) {
+            out.gain[c * source.size() + s] /= factor;
         }
     }
     return out;

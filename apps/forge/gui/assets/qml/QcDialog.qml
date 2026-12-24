@@ -48,6 +48,17 @@ Dialog {
         onAccepted: QcController.measureFile(selectedFile)
     }
 
+    // The report `forge qc report=` writes: a page to read or hand over, or JSON for a script.
+    FileDialog {
+        id: qcReportDialog
+        objectName: "qcReportDialog"
+        title: qsTr("Save the QC report")
+        fileMode: FileDialog.SaveFile
+        defaultSuffix: "html"
+        nameFilters: [qsTr("Web page (*.html)"), qsTr("JSON (*.json)")]
+        onAccepted: QcController.saveReport(selectedFile)
+    }
+
     contentItem: ColumnLayout {
         spacing: Theme.space4
 
@@ -71,6 +82,12 @@ Dialog {
                 color: Theme.text
             }
             Button {
+                objectName: "qcSaveReportButton"
+                text: qsTr("Save report…")
+                enabled: QcController.hasResult && !QcController.busy
+                onClicked: qcReportDialog.open()
+            }
+            Button {
                 objectName: "qcCloseButton"
                 text: qsTr("Close")
                 onClicked: root.close()
@@ -79,7 +96,9 @@ Dialog {
         Text {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
-            text: qsTr("Decodes an already-encoded file and measures it the same way “forge qc” does — the stream's own claims, checked against what is actually in it, not the source that made it.")
+            text: qsTr("Decodes an encoded file and measures it in the same way as “forge qc”. "
+                       + "It compares the values that the stream gives with its real contents, not "
+                       + "with the source.")
             font.pixelSize: Theme.fontSmall
             color: Theme.neutral700
         }
@@ -185,6 +204,16 @@ Dialog {
             wrapMode: Text.WordWrap
             text: QcController.error
             color: Theme.bad
+            font.pixelSize: Theme.fontSmall
+        }
+
+        Text {
+            objectName: "qcReportText"
+            Layout.fillWidth: true
+            visible: QcController.reportText.length > 0
+            wrapMode: Text.WrapAnywhere
+            text: QcController.reportText
+            color: QcController.reportFailed ? Theme.bad : Theme.neutral700
             font.pixelSize: Theme.fontSmall
         }
 
@@ -315,7 +344,7 @@ Dialog {
                             }
                             Text {
                                 objectName: "qcDeltaLine"
-                                visible: programmeCard.modelData.hasLoudness
+                                visible: programmeCard.modelData.hasLoudness && programmeCard.modelData.hasDialnorm
                                 text: qsTr("delta %1 dB  (measured − claimed; derived dialnorm would be %2%3)")
                                           .arg(programmeCard.modelData.deltaDb.toFixed(2))
                                           .arg(programmeCard.modelData.impliedDialnorm)

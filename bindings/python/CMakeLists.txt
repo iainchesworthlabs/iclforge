@@ -59,7 +59,7 @@ if(TARGET iclforge::ac4)
 else()
     target_sources(_iclforge PRIVATE src/iclforge_ext/ac4/absent/ac4_module.cpp)
 endif()
-# TrueHD and MLP (iclforge::truehd): probe, scan, seek and lossless decode. A target only when
+# TrueHD and MLP (iclforge::truehd): probe, scan, seek, lossless decode and the TrueHD encoder. A target only when
 # ICLFORGE_BUILD_TRUEHD is on, so a trimmed build without it gets the absent variant and no
 # `iclforge.truehd`.
 if(TARGET iclforge::truehd)

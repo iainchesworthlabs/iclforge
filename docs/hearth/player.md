@@ -1,14 +1,11 @@
 # Hearth Player for Windows
 
-`hearth-player` is a Sendspin player that plays through the computer's speakers. A server that lists
-it (Music Assistant, Hearth's own server, `hearth-testserver`) sends it AC-3 and E-AC-3 streams
-undecoded, Dolby Atmos objects included, over `_iclforge_player@v1`, and the player decodes them,
-renders the objects to the computer's speakers (stereo unless `--speakers` says 5.1 or 7.1) and plays
-the result. PCM, FLAC and Opus arrive over
-`player@v1` and play as well.
+`hearth-player` is a Sendspin player that uses the speakers of the computer. It gets streams from a server such as Music Assistant, Hearth or `hearth-testserver`.
 
-It is the same sink the test sink uses (`libs/sink`: the pairing, the stores, the decoder), with
-a device for its output instead of a WAV file. `hearth-testsink` stays as it was.
+- **AC-3 and E-AC-3, with Dolby Atmos objects,** come with no change through `_iclforge_player@v1`. The player decodes them, and renders the objects to the speakers of the computer. The default is stereo.
+- **PCM, FLAC and Opus** come through `player@v1`.
+
+The player uses the same sink code as `hearth-testsink` (`libs/sink`, with the pairing, the stores and the decoder). Its output is a device, and the output of the test sink is a WAV file.
 
 ## Running it
 
@@ -18,64 +15,54 @@ hearth-player --device null --address 127.0.0.1 --port 0 --no-mdns
 hearth-player
 ```
 
-With no options it advertises `_sendspin._tcp` on port 8928 as `hearth-pc-<computer name>`, plays to
-the default output endpoint, and prints its `client_id` and a pairing token. To pair by a code, type
-`window` on its standard input and then start the pairing on the server: the player prints the code. It accepts a code
-for five minutes, plays silence during that time, and `cancel` ends it. `--device ID` takes an id from `--list-devices`; `--device null` plays to
-nowhere in real time, which is what the tests use. `--pair static --static-code DIGITS` offers a
-fixed code instead, which needs `window` too, and `--pair none --unpaired-access` takes
-any server. `--speakers 5.1` or `--speakers 7.1` plays to a surround device: set the same speaker setup
-for the device in the computer's own sound settings. `--help` lists the rest.
+With no options, the player advertises `_sendspin._tcp` on port 8928 as `hearth-pc-<computer name>`, and plays to the default output. It shows its `client_id` and a pairing token. To pair with a code, type `window` on the standard input, and then start the pairing on the server. The player shows the code. It accepts a code for five minutes, and plays silence during that time. `cancel` stops this.
 
-The identity and the long-term pairing key are kept in `%LOCALAPPDATA%\hearth-player` (`--state`
-chooses another place), so a server that has paired once reaches the player again without a code.
-A name that a paired server gives the player is kept there too, until `--name` gives another. Nothing is
-kept in the repository.
+| Option | Function |
+|---|---|
+| `--device ID` | Plays to the output with this id, from `--list-devices` |
+| `--device null` | Plays to no output, in real time. The tests use this. |
+| `--speakers 5.1`, `--speakers 7.1` | Plays to a surround device. Set the same speakers for the device in the sound settings of the computer. |
+| `--pair static --static-code DIGITS` | Uses a fixed code. Type `window` on the standard input to permit a pairing. |
+| `--pair none --unpaired-access` | Accepts all servers |
+| `--state` | Sets a different folder for the identity and the pairing key |
+| `--help` | Lists the other options |
+
+The player keeps its identity and its pairing key in `%LOCALAPPDATA%\hearth-player`. Thus a paired server can connect again without a code. It also keeps the name that a paired server gives it, until you give a different name with `--name`.
 
 ## What it lists
 
 | Role | Formats |
 | --- | --- |
-| `_iclforge_player@v1` | `ac3`, `eac3` (objects reconstructed and rendered to the speakers) |
-| `player@v1` | `pcm`, `flac`, `opus`, stereo, 48 kHz 16-bit (PCM and FLAC also 44.1 kHz and 24-bit, and at six or eight channels with `--speakers`) |
+| `_iclforge_player@v1` | `ac3` and `eac3`. It reconstructs the objects and renders them to the speakers. |
+| `player@v1` | `pcm`, `flac` and `opus`, in stereo at 48 kHz and 16 bits. PCM and FLAC also at 44.1 kHz and 24 bits, and with six or eight channels if you use `--speakers`. |
 
-AC-4 is not listed. The extension role states the speakers' layout and the number of outputs, so a
-server that renders for a sink knows what is wanted. The channels are in the order a sound device takes
-them: `L,R,C,LFE,Ls,Rs` for 5.1 and `L,R,C,LFE,Lrs,Rrs,Ls,Rs` for 7.1.
+The player does not list AC-4. The extension role gives the layout and the number of outputs, and thus a server knows what to send. The channels have the order of a sound device: `L,R,C,LFE,Ls,Rs` for 5.1, and `L,R,C,LFE,Lrs,Rrs,Ls,Rs` for 7.1.
 
 ## How it keeps time
 
-Every burst carries the time, on the player's clock, it is due. The player holds decoded frames
-until they are within 150 ms of that time, then queues them on the device. When a burst is due it
-asks the device when the frame would be heard (the device's queue and the delay the platform adds)
-and compares: the difference is the **sync error**. The first burst of a stream sets its alignment,
-with silence if it is early. After that the device's clock, which is not the player's, is followed a frame
-or a few at a time: the error is smoothed over about sixteen bursts, and when the smoothed error is
-above a millisecond, bursts drop or gain frames (`trimmed`), so a sound card that runs 300 ppm slow
-stays within a few milliseconds, not drifting for minutes. An error beyond 25 ms, which is a period
-and a half of WASAPI's shared mode and so more than the platform's own position can be trusted to,
-is corrected at once, by dropping frames if it is late and by playing silence if it is early, and
-counted (`corrected`). `stream/clear` drops what is waiting and
-flushes the device.
+Each burst has the time at which it must play, on the clock of the player. The player keeps the decoded frames until 150 ms before that time, and then puts them in the queue of the device.
 
-The console status line, printed every two seconds while a stream plays and when the state changes,
-shows the state, codec, channel count, objects (and whether they were placed: they are folded into
-the mix, so `not-placed` is right for this player), frames waiting, underruns, invalid
-chunks, the newest sync error, the worst, and the corrections made.
+When a burst must play, the player asks the device when the sound will come out. This includes the queue of the device and the delay of the platform. The difference is the **sync error**. The player corrects it as follows:
+
+- **At the start of a stream,** the first burst sets the alignment, with silence if it is early.
+- **During the stream,** the player calculates an average of the error for about sixteen bursts. If the average is more than one millisecond, the player removes or adds some frames (`trimmed`). Thus a sound card that is 300 ppm slow stays within some milliseconds.
+- **If the error is more than 25 ms,** the player corrects it immediately, and counts it (`corrected`). It removes frames if the sound is late, or plays silence if it is early. This limit is one and a half periods of the shared mode of WASAPI. The position from the platform is not more accurate than that.
+
+`stream/clear` removes the frames that wait, and flushes the device.
+
+The console shows a status line each two seconds during a stream, and when the state changes. It has these values:
+
+- the state, the codec and the number of channels
+- the objects, and whether they were placed. `not-placed` is correct for this player, because it folds them into the mix.
+- the frames that wait, the underruns and the invalid chunks
+- the last sync error, the largest one, and the corrections.
 
 ## The firewall
 
-A server reaches the player at TCP port 8928, and finds it by mDNS (UDP 5353). Windows asks about both
-the first time a program listens on a real interface. `hearth-player` uses libs/sendspin's
-firewall helper for this: when it is first started on a non-loopback address it relaunches itself
-elevated, once, to add an inbound rule for its own executable, and the User Account Control prompt
-is the question. Declining leaves everything working on this computer and unreachable from others.
-`--address 127.0.0.1` never asks. Nothing else changes Windows' settings.
+A server connects to TCP port 8928, and finds the player with mDNS (UDP 5353). Windows asks about these the first time that a program listens on a network.
+
+The first time that `hearth-player` starts on an address that is not a loopback address, it starts again one time with administrator rights. It then adds an inbound rule for its own executable. The User Account Control prompt asks you for this. If you refuse, the player operates on this computer only, and other computers cannot connect to it. `--address 127.0.0.1` never asks. The player makes no other change to the settings of Windows.
 
 ## How Music Assistant sees it
 
-As a Sendspin player named `hearth-pc-<computer name>`, with `player@v1` and `_iclforge_player@v1`
-listed, and a state object stating the layout (`2.0` unless `--speakers` changes it), its outputs, `ac3` and
-`eac3`. A server that
-wants Atmos sends it the coded stream and nothing to decode. A server that does not know the
-extension role sends it PCM as for any player.
+The player shows as a Sendspin player with the name `hearth-pc-<computer name>`. It lists `player@v1` and `_iclforge_player@v1`, with its layout (`2.0` by default), its outputs, `ac3` and `eac3`. A server that knows the extension role can send the coded stream, with its Atmos objects. All other servers send PCM.

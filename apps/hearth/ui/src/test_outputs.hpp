@@ -1,11 +1,13 @@
 #pragma once
 
+#include <chrono>
 #include <functional>
 #include <memory>
 
 #include "iclforge/audio/passthrough.hpp"
 #include "bitstream_sink.hpp"
 #include "output_selector.hpp"
+#include "output_watch.hpp"
 #include "pcm_sink.hpp"
 
 // The outputs HearthController::start() and refreshOutputDevices() use in
@@ -42,6 +44,14 @@ struct TestOutputs {
     // What refreshOutputDevices() lists, in place of
     // iclforge::audio::enumerate_render_devices().
     std::function<decltype(iclforge::audio::enumerate_render_devices())()> enumerate;
+    // What the watch on the outputs reads of one (OutputWatch::Sources::descriptor), in place of
+    // iclforge::audio::read_sink_capabilities() and the platform's events. Unset, there is no
+    // watch, and the outputs are read when the picker opens.
+    std::function<iclforge::hearth::OutputWatch::Descriptor(const std::string& id)> descriptor;
+    // How long play waits after start() for a kept network group to be ready
+    // (HearthController::waitingForGroup()), in place of the window's own time.
+    // None by default: the item is refused at once.
+    std::chrono::milliseconds group_wait{0};
 };
 
 }  // namespace iclforge::hearth::ui

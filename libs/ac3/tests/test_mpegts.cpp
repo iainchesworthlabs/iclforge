@@ -1,6 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -748,6 +749,78 @@ TEST_CASE("MPEG-TS continuity counters increment per PID and wrap at 16", "[mpeg
             }
         }
         CHECK(saw_wrap);
+    }
+}
+
+TEST_CASE("MPEG-TS presents each access unit once all of it has arrived", "[mpegts]") {
+    // ISO/IEC 13818-1 §2.4.2.2: the PCR is the arrival time of its own packet, and the time of
+    // the bytes between two PCRs lies between them. An access unit is therefore all there at the
+    // next one's PCR and not before, and its PTS may not be earlier than that.
+    struct Rate {
+        std::uint32_t sample_rate;
+        std::uint32_t samples_per_frame;
+    };
+    for (const auto rate : {Rate{48000, 1536}, Rate{44100, 1536}, Rate{32000, 1536},
+                            Rate{48000, 256}}) {
+        CAPTURE(rate.sample_rate, rate.samples_per_frame);
+        const std::vector<Bytes> frames(40, frame_of(768, 0x5A));
+        const auto file = iclforge::containers::mpegts::mux(
+            {.codec = iclforge::containers::mpegts::AudioCodec::kEac3,
+             .sample_rate = rate.sample_rate,
+             .channels = 2,
+             .samples_per_frame = rate.samples_per_frame},
+            frames);
+        REQUIRE(file.has_value());
+        const auto packets = parse_packets(*file);
+
+        const double ticks_per_unit = 90000.0 * rate.samples_per_frame / rate.sample_rate;
+        std::vector<std::uint64_t> pcr;
+        std::vector<std::uint64_t> pts;
+        // The PCR of the unit each PAT and PMT is sent ahead of.
+        std::vector<std::uint64_t> pat_at;
+        std::vector<std::uint64_t> pmt_at;
+        std::size_t pats = 0;
+        std::size_t pmts = 0;
+        for (const auto& p : packets) {
+            if (p.pid == 0x0000) {
+                ++pats;
+            } else if (p.pid == 0x1000) {
+                ++pmts;
+            } else if (p.pusi) {
+                REQUIRE(p.pcr_present);
+                pcr.push_back(p.pcr_base);
+                std::array<std::uint64_t, 5> b{};
+                for (std::size_t i = 0; i < b.size(); ++i) {
+                    b[i] = std::to_integer<std::uint64_t>(p.payload[9 + i]);
+                }
+                pts.push_back(((b[0] >> 1U) & 7U) << 30U | b[1] << 22U | (b[2] >> 1U) << 15U |
+                              b[3] << 7U | b[4] >> 1U);
+                if (pat_at.size() < pats) {
+                    pat_at.push_back(p.pcr_base);
+                }
+                if (pmt_at.size() < pmts) {
+                    pmt_at.push_back(p.pcr_base);
+                }
+            }
+        }
+        REQUIRE(pts.size() == frames.size());
+        CHECK(pcr.front() == 0);
+        for (std::size_t i = 0; i < pts.size(); ++i) {
+            CHECK(pts[i] == static_cast<std::uint64_t>(static_cast<double>(i + 1) * ticks_per_unit));
+            if (i + 1 < pcr.size()) {
+                CHECK(pts[i] >= pcr[i + 1]);
+            }
+        }
+        // Without a repeat asked for, PAT and PMT come back within 100 ms.
+        REQUIRE(pats == pat_at.size());
+        REQUIRE(pmts == pmt_at.size());
+        for (const auto& at : {pat_at, pmt_at}) {
+            REQUIRE(at.size() >= 2);
+            CHECK(at.front() == 0);
+            for (std::size_t i = 1; i < at.size(); ++i) {
+                CHECK(at[i] - at[i - 1] <= 9000);
+            }
+        }
     }
 }
 

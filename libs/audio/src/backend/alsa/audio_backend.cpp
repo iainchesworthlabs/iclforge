@@ -1,11 +1,13 @@
 #include "iclforge/audio/audio_backend.hpp"
 
-// ALSA: all three capabilities are real. capture.cpp reads from any ALSA PCM -
-// including `default`, which on a desktop is PipeWire or PulseAudio -
+// ALSA: capture, passthrough, monitor playback and device events are real.
+// capture.cpp reads from any ALSA PCM - including `default`, which on a
+// desktop is PipeWire or PulseAudio -
 // monitor.cpp plays ordinary PCM back through the same, and passthrough.cpp
 // opens a card's S/PDIF or HDMI output directly with the IEC 60958 non-audio
-// bit set. None of the three carries a reason, because there is nothing to
-// excuse.
+// bit set. device_watcher.cpp hears of a card arriving or leaving from the
+// kernel's own device nodes. None of the four carries a reason, because there
+// is nothing to excuse.
 //
 // "Available" means the same thing here as it does on Windows: the library was
 // built with a backend, not that this particular machine has hardware that
@@ -31,8 +33,7 @@ const AudioBackend& audio_backend() {
                                        "a capture stream to one application node; Windows uses "
                                        "AUDIOCLIENT_ACTIVATION_TYPE_PROCESS_LOOPBACK; macOS has "
                                        "had Core Audio process taps since 14.2"},
-                .device_watch = {.available = false,
-                         .reason = "no device-notification backend: libasound has no endpoint-change API, so this would be a udev listener, which is not implemented"},
+        .device_watch = {.available = true, .reason = {}},
     };
     return kBackend;
 }

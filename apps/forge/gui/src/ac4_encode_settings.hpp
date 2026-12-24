@@ -4,12 +4,15 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "ac4_objects_core.hpp"
+#include "iclforge/ac3/encoder/plan.hpp"
 #include "iclforge/ac4/io/carriage.hpp"
+#include "iclforge/ac4/decoder/decoder.hpp"
 #include "iclforge/ac4/encoder/encoder.hpp"
 
 // The AC-4 page's choices, Qt-free so that iclforge-forge-gui-tests can hold them to the two
@@ -18,13 +21,15 @@
 // reads it (apps/forge/cli/src/support.cpp). A choice at the command's own default
 // echoes nothing, so a plain encode's command line stays plain.
 //
-// What the page leaves to the command line: substreams and presentations,
-// dialogue stems and hybrid dialogue enhancement, per-mode DRC profiles and
-// transmitted gains, Lt/Rt's own mix levels, the downmix corrections, the LFE
-// mix, I-frames at named frames or fragment boundaries, the syntax trace and
-// every experimental= tool. The page encodes one source, in its own layout,
-// as `ac4-encode` takes a WAV file; in object mode, the objects of its
-// sources as `atmos-encode ... codec=ac4` takes them (the last section).
+// What the page leaves to the command line: dialogue stems and hybrid dialogue
+// enhancement, a further substream's own dialogue enhancement and codec mode, a
+// presentation's id, gains and associated mix, EMDF payloads, per-mode DRC profiles
+// and transmitted gains, Lt/Rt's own mix levels, the downmix corrections, the LFE
+// mix, I-frames at named frames or fragment boundaries, the syntax trace and every
+// experimental= tool that is not a layout. The page encodes each source as a
+// substream in its own layout, as `ac4-encode` takes a WAV file; in object mode, the
+// objects of its sources as `atmos-encode ... codec=ac4` takes them (the last
+// section).
 
 namespace forge_gui {
 
@@ -102,6 +107,63 @@ inline constexpr std::array<Ac4Choice, 2> kAc4ObjectCodings{{
     {"direct", "Direct-coded (each object a channel of its own)"},
 }};
 
+// The additional pair of a 7.0 or 7.1 source, as experimental= names it: a file of 7
+// or 8 channels does not say which it holds.
+inline constexpr std::array<Ac4Choice, 3> kAc4SevenX{
+    {{"7x-back", "Back"}, {"7x-wide", "Wide"}, {"7x-top-front", "Top front"}}};
+
+// Part 2 clause 6.2.9.8 (height-downmix=) and Table 129 (height-gain=).
+inline constexpr std::array<Ac4Choice, 3> kAc4HeightDownmixes{
+    {{"front", "Front"}, {"surround", "Surround"}, {"front-and-surround", "Front and surround"}}};
+inline constexpr std::array<Ac4Choice, 8> kAc4HeightGains{{{"0", "0 dB"},
+                                                           {"-1.5", "-1.5 dB"},
+                                                           {"-3", "-3 dB"},
+                                                           {"-4.5", "-4.5 dB"},
+                                                           {"-6", "-6 dB"},
+                                                           {"-9", "-9 dB"},
+                                                           {"-12", "-12 dB"},
+                                                           {"off", "Off"}}};
+
+// Part 1 Table 91's content classifiers, as substreamN-content= names them.
+inline constexpr std::array<Ac4Choice, 8> kAc4Contents{{
+    {"main", "Complete main"},
+    {"music-and-effects", "Music and effects"},
+    {"visually-impaired", "Visually impaired"},
+    {"hearing-impaired", "Hearing impaired"},
+    {"dialogue", "Dialogue"},
+    {"commentary", "Commentary"},
+    {"emergency", "Emergency"},
+    {"voice-over", "Voice-over"},
+}};
+
+// Part 2 Table 53's presentation_config, those whose substreams are inputs: 1 and 4 play a
+// dialogue enhancement substream, which the page does not make.
+inline constexpr std::array<Ac4Choice, 5> kAc4PresentationConfigs{{
+    {"", "One substream"},
+    {"0", "Music and effects, then dialogue"},
+    {"2", "Main, then associated audio"},
+    {"3", "Music and effects, dialogue, then associated audio"},
+    {"5", "Roles by each substream's content"},
+}};
+
+inline constexpr std::size_t kAc4MaxSubstreams = 32;
+inline constexpr std::size_t kAc4MaxPresentations = 64;
+
+// One source as a substream: substreamN-content=, -language= and -bitrate=.
+struct Ac4SubstreamSettings {
+    std::optional<std::size_t> content;  // into kAc4Contents
+    std::string language;                // a BCP 47 tag, empty for none
+    int bitrate_kbps = 0;                // 0 shares what the others leave
+};
+
+// One presentation: presentationN=, -config=, -name= and -dialnorm=.
+struct Ac4PresentationSettings {
+    std::vector<int> substreams;        // from 1, in the order its configuration gives them roles
+    std::size_t config = 0;             // into kAc4PresentationConfigs
+    std::string name;                   // an alternative presentation's, UTF-8
+    std::optional<double> dialnorm_db;  // dB below full scale; unset, the stream's
+};
+
 struct Ac4EncodeSettings {
     std::size_t frame_rate = kAc4NativeFrameRate;  // into kAc4FrameRates
     std::size_t rate_mode = 0;                     // into kAc4RateModes
@@ -126,6 +188,21 @@ struct Ac4EncodeSettings {
     // Object mode's one choice of its own, into kAc4ObjectCodings; what it shares
     // with the channels' encode is the dialnorm and the CRC.
     std::size_t object_coding = 0;
+    // The layouts whose streams no other decoder has checked, which the command line takes
+    // under experimental= names: 3.0, 7.X, 7.X.4, 9.X.4 and 22.2.
+    bool experimental_layouts = false;
+    std::size_t seven_x = 0;                    // into kAc4SevenX
+    std::optional<std::size_t> height_downmix;  // into kAc4HeightDownmixes; unset, none sent
+    std::optional<std::size_t> height_gain;     // into kAc4HeightGains
+    // Of each source, by its position; a source past the end has the defaults.
+    std::vector<Ac4SubstreamSettings> substreams;
+    std::vector<Ac4PresentationSettings> presentations;
+};
+
+// A source as the page encodes it.
+struct Ac4SourceShape {
+    std::string name;  // what substreamN= names it by
+    std::size_t channels = 0;
 };
 
 [[nodiscard]] bool ac4_downmix_named(const Ac4EncodeSettings& settings);
@@ -134,6 +211,13 @@ struct Ac4EncodeSettings {
 // The trailing tokens of `forge ac4-encode <in> <out> <kbps>` for these
 // settings, the output an MP4 file where `mp4`.
 [[nodiscard]] std::vector<std::string> ac4_cli_tokens(const Ac4EncodeSettings& settings, bool mp4);
+
+// The tokens the sources add to those: the experimental= names of their layouts, each further
+// source as substreamN=, and what the settings say of each substream and presentation. Without
+// `with_files`, no substreamN= (a project holds its sources by itself).
+[[nodiscard]] std::vector<std::string> ac4_source_tokens(const Ac4EncodeSettings& settings,
+                                                         std::span<const Ac4SourceShape> sources,
+                                                         bool with_files = true);
 
 // What one `key=value` of the line does to these settings: the inverse of ac4_cli_tokens and of
 // ac4_object_cli_tokens, which is how a project file's AC-4 options reach the page. `key` is the
@@ -151,8 +235,15 @@ enum class Ac4OptionResult : std::uint8_t { kApplied, kNotHeld, kBadValue };
 [[nodiscard]] Ac4OptionResult ac4_apply_option(Ac4EncodeSettings& settings, std::string_view key,
                                                std::string_view value);
 
+// Whether `text` can be a substream's language tag: letters, digits and hyphens, at most the 63
+// bytes content_type() holds.
+[[nodiscard]] bool ac4_language_tag(std::string_view text);
+
+// "1, 2" as the substreams a presentation plays, from 1; nothing where it is not such a list.
+[[nodiscard]] std::optional<std::vector<int>> ac4_substream_list(std::string_view text);
+
 // The keys ac4_apply_option holds, in the order ac4_cli_tokens writes them (coding, which is
-// object mode's, last).
+// object mode's, last), the numbered families by their first member.
 [[nodiscard]] const std::vector<std::string_view>& ac4_option_keys();
 
 // Why ac4-encode refuses these settings for a source of `channels` channels at
@@ -163,6 +254,20 @@ enum class Ac4OptionResult : std::uint8_t { kApplied, kNotHeld, kBadValue };
                                                               std::size_t channels,
                                                               int sample_rate_hz);
 
+// The same for sources of these channel counts, a substream each.
+[[nodiscard]] std::optional<std::string> ac4_settings_refusal(const Ac4EncodeSettings& settings,
+                                                              std::span<const std::size_t> channels,
+                                                              int sample_rate_hz);
+
+// The encoder's input channels for a source of `channels` channels; empty where AC-4 does not
+// take it, or takes it only with experimental_layouts.
+[[nodiscard]] std::vector<iclforge::ac4::Speaker> ac4_source_speakers(
+    const Ac4EncodeSettings& settings, std::size_t channels);
+
+// The layout's name, "7.1.4".
+[[nodiscard]] std::string ac4_source_layout(const Ac4EncodeSettings& settings,
+                                            std::size_t channels);
+
 // The configuration ac4-encode builds from the same tokens, for a source of
 // `channels` channels, before it measures anything: dialnorm is the page's
 // value, and the loudness values dialnorm=auto and loudness= measure are the
@@ -170,6 +275,28 @@ enum class Ac4OptionResult : std::uint8_t { kApplied, kNotHeld, kBadValue };
 [[nodiscard]] iclforge::ac4::EncoderConfig ac4_encoder_config(const Ac4EncodeSettings& settings,
                                                     int channels, int sample_rate_hz,
                                                     int bitrate_kbps);
+
+// The same for sources of these channel counts, the first the programme and a substream each.
+[[nodiscard]] iclforge::ac4::EncoderConfig ac4_encoder_config(const Ac4EncodeSettings& settings,
+                                                              std::span<const std::size_t> channels,
+                                                              int sample_rate_hz, int bitrate_kbps);
+
+// --- A take from a capture device -----------------------------------------------
+//
+// `forge record` and `forge live` with codec=ac4 take the layout, the rate, a
+// dialnorm in whole dB (1 to 31) and drc=, and write AC-4's defaults for the rest: a
+// take has no whole programme to measure either. The page's take does the same.
+
+// The page's setting that a take has no option for, in a sentence's middle; nothing
+// where the settings are a take's.
+[[nodiscard]] std::optional<std::string> ac4_take_refusal(const Ac4EncodeSettings& settings);
+
+// The settings as the metadata a take's plan carries: its dialnorm and DRC profile.
+// The settings are a take's (ac4_take_refusal says nothing).
+[[nodiscard]] iclforge::ac3::plan::Metadata ac4_take_metadata(const Ac4EncodeSettings& settings);
+
+// The same as `forge live`'s and `forge record`'s tokens; empty at the defaults.
+[[nodiscard]] std::vector<std::string> ac4_take_cli_tokens(const Ac4EncodeSettings& settings);
 
 // The practice loudness= names, where it names one.
 [[nodiscard]] std::optional<iclforge::ac4::LoudnessPractice> ac4_loudness_practice(

@@ -36,6 +36,14 @@ TestCase {
     readonly property url objectStreamUrl:
         Qt.resolvedUrl("../fixtures/atmos-objects.ec3")
 
+    // Eight access units of an AC-3 5.1 core (iclforge::ac3::FrameEncoder, 256
+    // kbit/s) with an E-AC-3 dependent (eac3::FrameEncoder, 192 kbit/s, chanmap
+    // k71Rear) that carries an OAMD payload for two dynamic objects and the LFE:
+    // the shape test_stream_playback.cpp's legacy_core_streams() builds, with
+    // the object metadata added. forge has no command that writes it.
+    readonly property url ac3CoreStreamUrl:
+        Qt.resolvedUrl("../fixtures/ac3-core-71.ec3")
+
     function init() {
         ObjectDecodeController.stopAudition();
     }
@@ -94,6 +102,27 @@ TestCase {
             }
         }
         verify(moved);
+    }
+
+    // Over an AC-3 core (§E2.3.1.2, Blu-ray's 7.1) the object layer is in the
+    // E-AC-3 dependent, since AC-3 has nowhere to put it. The inspector refused
+    // such a stream as plain AC-3. In the fixture, dynamic object 1 crosses the
+    // front wall from left to right and object 2 the ceiling from back to front.
+    function test_objectsOfAnAc3CoreStreamAreReadFromItsDependent() {
+        ObjectDecodeController.inspectFile(ac3CoreStreamUrl);
+        tryCompare(ObjectDecodeController, "busy", false, 15000);
+        compare(ObjectDecodeController.error, "");
+        compare(ObjectDecodeController.frameCount, 8);
+
+        const frames = ObjectDecodeController.frames;
+        const first = frames[0].objects;
+        const last = frames[7].objects;
+        compare(first.length, 2);  // the two dynamic objects; the LFE is a bed channel
+        fuzzyCompare(first[0].x, 0.0, 0.02);
+        fuzzyCompare(last[0].x, 1.0, 0.02);
+        fuzzyCompare(first[1].y, 1.0, 0.02);
+        fuzzyCompare(last[1].y, 0.0, 0.02);
+        fuzzyCompare(last[1].z, 1.0, 0.07);
     }
 
     // The dialog's room views draw one marker per decoded object at the

@@ -1,596 +1,353 @@
 # Threat model
 
-What this project assumes about the bytes it is handed, what it guarantees when those bytes are
-hostile, and what it does not. Written for someone deciding whether to link a decoder (AC-3,
-E-AC-3 or AC-4) into a media server, a set-top box or a browser and point it at input from the
-internet.
+This page is for a person who wants to link a decoder of this project into a media server, a set-top box or a browser. The decoders are AC-3, E-AC-3, AC-4 and TrueHD. The page describes what the project does with hostile input from the internet, and what it does not do.
 
-Nothing here is a promise of invulnerability. It is a statement of posture — where the trust
-boundary sits, what is checked, what is only structurally bounded, and where the gaps are — so
-that an embedder can reason about the remaining risk instead of guessing at it.
+This page is not a promise that there are no defects. It gives the trust boundary, the checks, the limits and the gaps, so that you can judge the risk.
 
-The reporting process is in [SECURITY.md](https://github.com/iainchesworthlabs/iclforge/blob/main/SECURITY.md);
-[Reporting an issue](#reporting-an-issue) below adds what an embedder specifically should send.
+[SECURITY.md](https://github.com/iainchesworthlabs/iclforge/blob/main/SECURITY.md) describes how to report a problem. [Reporting an issue](#reporting-an-issue) says what to send.
 
 ## Trust boundary
 
-**Untrusted.** Everything on this list is treated as adversary-controlled. Each has a parser in
-this repository that must not crash, read out of bounds, or loop unboundedly on any input:
+**Untrusted.** An attacker can control all the input in this table. For each possible input, these parsers must not crash, read out of bounds or start an endless loop. If one does, it is a defect.
 
-| Input | Entry point | Fuzzed |
+| Input | Entry point | Fuzzer |
 |---|---|---|
-| AC-3 elementary streams | `iclforge::ac3::split_frames`, `iclforge::ac3::FrameDecoder::decode_frame` | yes |
-| E-AC-3 elementary streams, including dependent substreams | `iclforge::ac3::split_access_units`, `iclforge::ac3::Eac3Decoder::decode_access_unit` | yes |
-| AC-4 elementary streams: sync frames and the table of contents | `iclforge::ac4::scan`, `iclforge::ac4::SyncFrameSplitter`, `iclforge::ac4::parse_raw_frame` | yes — `fuzz_ac4_parse` |
-| AC-4 substreams: the syntax layer and the reconstruction to PCM | `iclforge::ac4::Decoder::parse`, `iclforge::ac4::Decoder::decode`, `decode_by_block` | yes — `fuzz_ac4_decode` |
-| TrueHD and MLP elementary streams: the units, major syncs, restart and block headers, filters, matrices and residuals | `iclforge::truehd::ElementaryReader`, `iclforge::truehd::Decoder::decode` | `fuzz_truehd_parse`, `fuzz_truehd_decode` and `fuzz_truehd_encode`, in `tools/fuzz/run.sh`'s default target list, with seeds made from `testdata/truehd`, a dictionary of the sync words and a mutator that puts the stream's checks right after each mutation; `fuzz_differential_truehd_decode` decodes the same bytes with FFmpeg and compares the samples, and holds three regressions |
-| TrueHD in an IEC 61937 MAT burst, and in MP4, Matroska and MPEG-TS | `iclforge::containers::iec61937::unwrap_mat_stream`, and the three demuxers | the demuxers are fuzzed as above, each with a TrueHD seed (`truehd-mono48.*`); `fuzz_mat_unwrap` is in `run.sh`'s default list, with three seeds (`libs/containers/fuzz/seeds/fuzz_mat_unwrap/`) and a dictionary of the preamble and the three code words; the MP4 demuxer's seeds include protected TrueHD and `mlpa` files |
-| An AC-4 content signature (Thrift, DER, X.509, PEM, the credentials, and where the sync frames stop) | `iclforge::base::crypto::verify_content_signature`, `iclforge::ac4` `io/content_signature.hpp` | yes — `fuzz_content_signature`, `fuzz_ac4_content_signature` (both in `run.sh`'s default list; the changelog entry for the signature says they had not yet run under libFuzzer when it was written) |
-| Format sniffing before any decoder commits | `iclforge::ac3::io::scan` | yes |
-| Metadata edit and insert, which read a syncframe's header and then write it | `iclforge::ac3::io::edit_stream_metadata`, `iclforge::ac3::io::insert_stream_metadata` | yes - driven by `fuzz_scan` on the same seeds |
-| EMDF containers in a skip field (§H.2.2) | `iclforge::objects::emdf::parse_container` | yes — `fuzz_emdf_parse`, plus indirectly through the E-AC-3 harnesses |
-| OAMD object metadata (TS 103 420 §5.5) | `iclforge::objects::oba::parse_payload` | yes — `fuzz_oamd_parse`, plus indirectly through the E-AC-3 harnesses |
-| JOC payloads (TS 103 420 §6) | `iclforge::ac3::oba::joc::parse_payload` | yes — `fuzz_joc_parse`, plus indirectly through the E-AC-3 harnesses |
-| WAV / RIFF headers and PCM | `iclforge::ac3::io::read_wav`, `iclforge::ac3::io::WavStreamReader` | yes |
-| IAB (SMPTE ST 2098-2) elementary streams and MXF track files | `iclforge::iab::parse_iabitstream`, `iclforge::iab::parse_mxf_iab`, `iclforge::iab::parse_iaframe` | yes — `fuzz_iab_parse` |
-| IEC 61937 bursts off an S/PDIF or HDMI capture, AC-4's included, and the AC-4 sync frames the AC-4 packer reads | `iclforge::containers::iec61937::BurstReader`, `iclforge::containers::iec61937::read_ac4_sync_frame` | yes — `fuzz_iec61937_unwrap` |
-| ADM XML + BW64/RF64 (opt-in build) | `iclforge::adm::parse_bw64`, via vendored libadm/libbw64 | **opt-in only** — `fuzz_adm_parse` exists but is built only under `ICLFORGE_BUILD_ADM`; see [ADM](#adm-xml-and-bw64) |
-| Object authenticity tags | `iclforge::ac3::signing::verify_atmos_frame` | yes — `fuzz_signing_verify` (the key is part of the fuzzed input) |
-| Matroska/WebM containers | `iclforge::containers::matroska::demux`, `iclforge::containers::matroska::Reader` | yes |
-| MP4/ISOBMFF containers, a protected (Common Encryption) track's `sinf`, `frma`, `schm` and `tenc` boxes included; the reader refuses such a track by name and decrypts nothing | `iclforge::containers::mp4::demux`, `iclforge::containers::mp4::Reader`, `iclforge::containers::mp4::demux_seekable` | yes — `fuzz_mp4_demux`, whose seeds include seven protected files |
-| MPEG-TS containers | `iclforge::containers::mpegts::demux`, `iclforge::containers::mpegts::Reader` | yes |
-| OSC control packets (UDP), a live object-position source | `iclforge::objects::oba::parse_osc_packet` | yes — `fuzz_osc_parse`, part of `tools/fuzz/run.sh`'s default target list alongside the other object/metadata-layer harnesses |
-| Sendspin's handshake messages from a network peer (Hearth build) | `iclforge::sendspin::handshake` | yes — `fuzz_sendspin_handshake` |
-| Sendspin's messages after the handshake, JSON included (Hearth build) | `iclforge::sendspin::json::Document::parse`, the readers in `iclforge::sendspin::messages`, `pairing_messages`, `iclforge` and the other roles' namespaces | yes — `fuzz_sendspin_json`, `fuzz_sendspin_messages` |
-| Sendspin's fragments and binary messages: `player@v1`'s audio chunks, `_iclforge_player@v1`'s bursts, and the artwork, visualizer and source messages (Hearth build) | `iclforge::sendspin::Reassembler`, `parse_player_chunk`, `parse_burst_chunk`, `artwork::parse_message`, `visualizer::parse_frame`, `source::parse_chunk` | yes — `fuzz_sendspin_frames` |
-| mDNS packets on the local network (Hearth build) | `iclforge::sendspin::discovery::mdns_packets::parse`, over mjansson's `mdns` | **no** — see [Sendspin](#sendspin-hearths-server-and-its-sinks) |
-| WebSocket frames (Hearth build) | cpp-httplib, behind `iclforge::sendspin::transport::websocket` | **no** — third-party; see [Sendspin](#sendspin-hearths-server-and-its-sinks) |
+| AC-3 elementary streams | `iclforge::ac3::split_frames`, `iclforge::ac3::FrameDecoder::decode_frame` | `fuzz_ac3_decode` |
+| E-AC-3 elementary streams, with dependent substreams | `iclforge::ac3::split_access_units`, `iclforge::ac3::Eac3Decoder::decode_access_unit` | `fuzz_eac3_decode` |
+| AC-4 sync frames and the table of contents | `iclforge::ac4::scan`, `iclforge::ac4::SyncFrameSplitter`, `iclforge::ac4::parse_raw_frame` | `fuzz_ac4_parse` |
+| AC-4 substreams: the syntax and the decode to PCM | `iclforge::ac4::Decoder::parse`, `iclforge::ac4::Decoder::decode`, `decode_by_block` | `fuzz_ac4_decode` |
+| TrueHD and MLP elementary streams | `iclforge::truehd::ElementaryReader`, `iclforge::truehd::Decoder::decode` | `fuzz_truehd_parse`, `fuzz_truehd_decode`, `fuzz_truehd_encode` |
+| TrueHD in IEC 61937 MAT bursts | `iclforge::containers::iec61937::unwrap_mat_stream` | `fuzz_mat_unwrap` |
+| The content signature of AC-4 (Thrift, DER, X.509, PEM and the credentials) | `iclforge::base::crypto::verify_content_signature`, `iclforge::ac4` `io/content_signature.hpp` | `fuzz_content_signature`, `fuzz_ac4_content_signature` |
+| The detection of the format before a decoder starts | `iclforge::ac3::io::scan` | `fuzz_scan` |
+| The edit and the insert of metadata, which read and then write the header of a syncframe | `iclforge::ac3::io::edit_stream_metadata`, `iclforge::ac3::io::insert_stream_metadata` | `fuzz_scan`, with the same seeds |
+| EMDF containers in a skip field (§H.2.2) | `iclforge::objects::emdf::parse_container` | `fuzz_emdf_parse`, and the E-AC-3 harnesses |
+| OAMD object metadata (TS 103 420 §5.5) | `iclforge::objects::oba::parse_payload` | `fuzz_oamd_parse`, and the E-AC-3 harnesses |
+| JOC payloads (TS 103 420 §6) | `iclforge::ac3::oba::joc::parse_payload` | `fuzz_joc_parse`, and the E-AC-3 harnesses |
+| WAV and RIFF headers, and PCM | `iclforge::ac3::io::read_wav`, `iclforge::ac3::io::WavStreamReader` | `fuzz_wav_read` |
+| IAB (SMPTE ST 2098-2) streams and MXF track files | `iclforge::iab::parse_iabitstream`, `iclforge::iab::parse_mxf_iab`, `iclforge::iab::parse_iaframe` | `fuzz_iab_parse` |
+| IEC 61937 bursts from S/PDIF or HDMI, and the AC-4 sync frames that the packer reads | `iclforge::containers::iec61937::BurstReader`, `iclforge::containers::iec61937::read_ac4_sync_frame` | `fuzz_iec61937_unwrap` |
+| ADM XML with BW64 or RF64 (an optional build) | `iclforge::adm::parse_bw64`, with libadm and libbw64 | `fuzz_adm_parse`, only with `ICLFORGE_BUILD_ADM`. See [ADM](#adm-xml-and-bw64). |
+| The removal of an object layer. It finds the fields with the frame walk or the decoder, and then writes the frame. | `iclforge::ac3::io::strip_objects` | `fuzz_scan`, with the same seeds |
+| The signature of an object layer | `iclforge::ac3::signing::verify_atmos_frame` | `fuzz_signing_verify`. The key is a part of the input. |
+| Matroska and WebM | `iclforge::containers::matroska::demux`, `iclforge::containers::matroska::Reader` | `fuzz_matroska_demux` |
+| MP4 and ISOBMFF, with the boxes of a protected track (Common Encryption). The reader refuses such a track and does not decrypt it. | `iclforge::containers::mp4::demux`, `iclforge::containers::mp4::Reader`, `iclforge::containers::mp4::demux_seekable` | `fuzz_mp4_demux`, with protected files in its seeds |
+| MPEG-TS | `iclforge::containers::mpegts::demux`, `iclforge::containers::mpegts::Reader` | `fuzz_mpegts_demux` |
+| IAMF: the OBU stream, and its MP4 form | `iclforge::containers::iamf` | `fuzz_iamf_parse` |
+| OSC packets (UDP), a live source of object positions | `iclforge::objects::oba::parse_osc_packet` | `fuzz_osc_parse` |
+| The handshake messages of Sendspin (Hearth build) | `iclforge::sendspin::handshake` | `fuzz_sendspin_handshake` |
+| The Sendspin messages after the handshake, with their JSON (Hearth build) | `iclforge::sendspin::json::Document::parse`, and the readers in `iclforge::sendspin::messages`, `pairing_messages`, `iclforge` and the other roles | `fuzz_sendspin_json`, `fuzz_sendspin_messages` |
+| The fragments and the binary messages of Sendspin: audio chunks, bursts, artwork, visualizer and source (Hearth build) | `iclforge::sendspin::Reassembler`, `parse_player_chunk`, `parse_burst_chunk`, `artwork::parse_message`, `visualizer::parse_frame`, `source::parse_chunk` | `fuzz_sendspin_frames` |
+| mDNS packets on the local network (Hearth build) | `iclforge::sendspin::discovery::mdns_packets::parse`, with the `mdns` library of mjansson | **None.** See [Sendspin](#sendspin-hearths-server-and-its-sinks). |
+| WebSocket frames (Hearth build) | cpp-httplib, behind `iclforge::sendspin::transport::websocket` | **None.** This is external code. See [Sendspin](#sendspin-hearths-server-and-its-sinks). |
 
-**Trusted.** These are the caller's own inputs, and a caller that gets them wrong is a bug in the
-caller, not an attack:
+**Trusted.** This is the input of your own program. An incorrect value is a defect in your program, and not an attack.
 
-- Encoder configuration (`EncoderConfig`, `eac3::FrameConfig`, `AtmosEncoder` settings,
-  `iclforge::ac4::EncoderConfig`, the `forge` command line). Illegal combinations are rejected with a
-  `FrameError` (AC-4: `EncodeError::kInvalidConfig`, with the rule named by
-  `Encoder::refusal_reason()`), but the values are not assumed hostile.
-- PCM handed to the encoder. Any float is legal audio; nothing about it can reach a decision the
-  bitstream syntax does not already bound.
-- The signing key, if an operator supplies one. It is never generated, logged or written to disk
-  by this code (`iclforge::base::crypto::SigningKey` zeroizes on destruction).
-- File paths, output destinations, and the caller-owned spans the `_into` decode forms write
-  through — see [Raw-pointer boundaries](#raw-pointer-boundaries).
+- **The configuration of the encoders**: `EncoderConfig`, `eac3::FrameConfig`, `AtmosEncoder`, `iclforge::ac4::EncoderConfig` and the `forge` command line. The library refuses an illegal combination with a `FrameError`. For AC-4 it is `EncodeError::kInvalidConfig`, and `Encoder::refusal_reason()` names the rule.
+- **The PCM for the encoder.** Any `float` value is legal audio.
+- **The signing key.** This code never makes a key, writes it to a disk or puts it in a log. `iclforge::base::crypto::SigningKey` clears its memory at the end.
+- **File paths, output destinations, and the spans** that the `_into` functions write into. See [Raw-pointer boundaries](#raw-pointer-boundaries).
 
-**No remaining undefended container.** Matroska/WebM, MP4/ISOBMFF and MPEG-TS all had a reader
-land and are in the untrusted table above; each container this project also
-writes now has a matching demuxer this project defends. An embedder demuxing a container format
-this project does not read — or write, such as a bare Ogg or ADTS wrapper — is still trusting
-*its own* demuxer, not this one.
+The project has a reader for each container that it writes, and the table above contains them all. If you use a different container, such as Ogg or ADTS, you trust the demuxer that you use.
 
 ## Memory-safety posture
 
-The codec core is first-party C++23. It takes in two third-party libraries. {fmt} builds text the
-library writes out: version and diagnostic strings, timecodes, and the scene and census JSON.
-nlohmann/json tokenises the one file the library reads as JSON, an object scene
-(`libs/objects/src/scene_json.cpp`, the only file that includes it): it is header-only and
-compiled in privately, the library calls only its non-throwing parse so a malformed file is a
-`SceneError` and never an exception, and which members may appear, and how often, is checked by
-first-party code. Neither is included by a file that defines an entry point in the table above (a
-scene is a file the user names, not a stream). C++ is not a memory-safe language, so the posture
-is a set of specific properties rather than a language guarantee:
+The codec libraries are C++23 code of this project. They use two external libraries:
 
-- **Bit reading cannot run off the end.** The AC-3, E-AC-3 and object-layer parsers share
-  `iclforge::BitReader`, and the AC-4 inspector and decoder each have a reader of their own with the
-  same design. Reading past the end sets a sticky flag (`overflowed()`) and yields zeros rather
-  than touching memory; parsers check the flag at a frame or payload boundary instead of guarding
-  each read. A truncated or hostile frame therefore decays into a `kTruncated`
-  (`DecodeError::kTruncated`; `iclforge::ac4::Error::kTruncated` from the AC-4 inspector) rather than an
-  over-read. The IAB reader (`iclforge::iab`) is the exception to the design: its reader returns a
-  `std::expected` from every read.
-- **Every fallible path returns a value, not an exception.** `std::expected<T, DecodeError>`
-  throughout (`iclforge::ac4::DecodeError` for the AC-4 decoder). The codec core does not throw; the only
-  exceptions that can escape it are `std::bad_alloc` from an allocation it makes.
-- **No owning raw pointers, no manual `new`/`delete`, no C string handling** in the codec core.
-  Buffers are `std::vector`; borrowed views are `std::span` and `std::string_view`.
-- **Indexed access is `std::span` and `std::vector`, which are bounds-checked only where the
-  standard library's own assertions are on** — MSVC's `_STL_VERIFY` in a debug build, and
-  libstdc++/libc++ only under `_GLIBCXX_ASSERTIONS`/`_LIBCPP_HARDENING_MODE`, neither of which
-  this project sets. The CI builds that are debug builds are the two sanitizer legs, the
-  coverage job and the shared-library pass, and all four run in the nightly run, not in the
-  pull-request gate or after a merge. The ASan + UBSan leg is also the one that runs the codec
-  matrix, so an out-of-range index there fails the job (the TSan leg is debug too, but runs only
-  the `concurrency` label — see below). Every other leg, and every shipped package, is a release
-  build with no such net — which is why the fuzzers run under ASan rather than relying on the
-  library's own checks. (The WAV over-read fixed alongside this document is exactly that story:
-  caught by `_STL_VERIFY` in a debug build, invisible in a release one.)
+| Library | Use |
+|---|---|
+| {fmt} | It makes the text that the library writes: versions, diagnostics, timecodes and JSON. |
+| nlohmann/json | It reads an object scene file (`libs/objects/src/scene_json.cpp`). The library uses only its functions that do not throw, and its own code checks the members of the file. |
 
-What runs against it:
+No file with an entry point from the table above includes one of these two. C++ is not a memory-safe language. Thus the safety comes from these properties:
 
-- **Thirty-two libFuzzer harnesses** under [`fuzz/`](https://github.com/iainchesworthlabs/iclforge/blob/main/tools/fuzz/README.md),
-  built with ASan + UBSan and `-fno-sanitize-recover=all`. Twenty-seven are in `tools/fuzz/run.sh`'s
-  default list and drive the entry points in the table above for crashes and undefined
-  behaviour — format sniffing and the metadata edit and insert (`fuzz_scan`), the three container demuxers (`fuzz_matroska_demux`,
-  `fuzz_mp4_demux`, `fuzz_mpegts_demux`), the AC-3 and E-AC-3 decoders (`fuzz_ac3_decode`,
-  `fuzz_eac3_decode`), AC-4's inspector and decoder (`fuzz_ac4_parse`, `fuzz_ac4_decode`), WAV
-  (`fuzz_wav_read`), IEC 61937 burst de-framing (`fuzz_iec61937_unwrap`), the IAB reader
-  (`fuzz_iab_parse`), the three object/metadata parsers behind the skip field
-  (`fuzz_emdf_parse`, `fuzz_oamd_parse`, `fuzz_joc_parse`), the signature verifier
-  (`fuzz_signing_verify`), the OSC parser (`fuzz_osc_parse`) and Sendspin's four
-  (`fuzz_sendspin_json`, `fuzz_sendspin_handshake`, `fuzz_sendspin_messages`,
-  `fuzz_sendspin_frames`) — and `fuzz_ac4_encode`, which runs the AC-4 encoder over the
-  configurations and input it takes and holds it to the decoder. Two press an AC-4 stream's
-  content signature, which arrives with the file it signs: `fuzz_ac4_content_signature` (where the
-  sync frames stop and what the digest covers) and `fuzz_content_signature` (the Thrift, DER,
-  X.509, PEM and credential readers, and the verifier that joins them; a trusted-key file is read by
-  the same PEM and DER code). A signature made with the operator's own key authenticates nothing to
-  Dolby: it does not chain to Dolby's or PACE's trust root, and what a verifier here concludes is
-  only what the keys and certificates *it was given* vouch for ([Object
-  signing](concepts/object-signing.md#sibling-ac-4)). Four are TrueHD's and the
-  MAT unwrapper's: the reader, the decoder and the encoder (`fuzz_truehd_parse`,
-  `fuzz_truehd_decode`, `fuzz_truehd_encode`, with seeds made from the fixtures and the hand-built
-  streams, a dictionary and a mutator that rewrites the stream's checks) and `fuzz_mat_unwrap`. Three more
-  (`fuzz_differential_ac3_decode`, `fuzz_differential_eac3_decode`, `fuzz_differential_truehd_decode`)
-  decode the same mutated bytes with FFmpeg as well and diff the PCM (TrueHD's sample for sample, since
-  the codec is lossless), so a *wrong* decode that does not crash is caught too. `fuzz_adm_parse` is
-  built only when `ICLFORGE_BUILD_ADM` is on — see [ADM](#adm-xml-and-bw64) — and the last,
-  `fuzz_iamf_parse`, reads IAMF's OBU stream and its ISO-BMFF encapsulation from 17 seeds (a 7.1.4
-  PCM programme, object programmes in the three position codings, a fragmented file, and Opus,
-  AAC-LC and FLAC ones, each in both framings), made by `iclforge-iamf-seed-tool`. `Fuzz Regress` replays the checked-in seed and regression corpora on
-  every push to `main` and on pull requests into it (a repository variable can pause the
-  pull-request run, as [Where each check runs](verification.md#where-each-check-runs) says);
-  `Fuzz Short` and `Fuzz Differential` add a bounded mutation budget on pushes, and a nightly job
-  goes deeper.
-- **An ASan + UBSan CI leg** that runs the full test suite and `tools/ci/run_codec_matrix.sh` —
-  every layout, every Annex E tool token, both Atmos container modes, the metadata options —
-  so the sanitizers see the real command paths rather than only unit tests. It is a nightly leg.
-- **A ThreadSanitizer leg**. The codec core is single-threaded and holds no shared
-  state, but the audio layer's lock-free SPSC ring, silence watchdog and drift servo are shared
-  between a real-time callback thread and an encoder thread, and neither ASan nor UBSan can see a
-  race there — the two runtimes are also mutually exclusive, so it is a separate leg
-  (`Linux LLVM TSan`, a `deep`-tier leg in `.github/ci/legs.jsonc`, so it runs in the nightly run;
-  preset `linux-llvm-tsan`) rather than more entries on the one above. It runs the `concurrency`
-  ctest label only — the audio layer's tests (`libs/audio/tests/`), `forge live`'s
-  (`apps/forge/cli/tests/test_cli_live.cpp`) and the Hearth tests that carry the tag —
-  because TSan's shadow memory makes everything several times slower and the rest of the suite is
-  single-threaded codec maths. `tsan.supp` at the repository root holds the suppressions and is
-  near-empty.
-- **CodeQL** on the `security-and-quality` suite (less its advisory queries and two that misfire
-  here, filtered in `.github/codeql/codeql-config.yml`; the C++ leg builds the shipped code
-  without the tests and the examples), **MSVC PREfast** and **clang-tidy**, all run
-  nightly against `main` rather than per pull request; a run that finds something new opens a
-  `nightly-analysis` issue, and the alerts themselves are triaged in Security > Code scanning.
-  **SonarCloud** runs in the same window for maintainability, duplication and coverage on new
-  code, plus bug and vulnerability detection; its BUG and VULNERABILITY findings are also
-  triaged in Security > Code scanning (`tools/ci/sonar_to_sarif.py` converts them, since
-  SonarCloud has no server-side option to publish there itself), but maintainability findings,
-  duplication, coverage and the quality gate status stay in its own dashboard only.
-  **OSV scanning**
-  (on pull requests, pushes to `main` and a weekly schedule; the pull-request run pauses with the
-  same variable) and **OpenSSF Scorecard** (pushes to `main` and a weekly schedule) upload to the
-  same tab.
+- **A read of bits cannot go past the end.** The AC-3, E-AC-3 and object parsers use `iclforge::BitReader`, and the AC-4 parsers have readers of the same design. A read past the end sets a flag (`overflowed()`) and gives zeros. The parser examines the flag at the end of a frame or a payload, and returns `kTruncated`. The IAB reader is different: each read returns a `std::expected`.
+- **An error is a value, not an exception.** All the entry points return `std::expected<T, DecodeError>`. The only exception that can come from the codec libraries is `std::bad_alloc`.
+- **The codec libraries have no raw pointers that own memory**, no manual `new` or `delete`, and no C strings. They use `std::vector`, `std::span` and `std::string_view`.
+- **A release build does not check the index of a `std::span` or a `std::vector`.** MSVC checks it in a debug build. libstdc++ and libc++ check it only with macros that this project does not set. Thus the fuzzers use ASan to find such an error.
 
-What is *not* covered by that leg: anything threaded that is not tagged `concurrency`. The label
-comes from the Catch2 tags themselves (`catch_discover_tests(... ADD_TAGS_AS_LABELS)`), so a race
-in code whose tests carry a different tag — or in a path with no test at all — is outside what
-TSan sees on any run, and adding a case to the leg means tagging it.
+The debug builds in CI are the two sanitizer builds, the coverage job and the build with shared libraries. They run each night, and not in the pull-request gate or after a merge. All the other builds, and all the packages, are release builds.
 
-Known history in this class: one real bug of exactly this shape has been found and fixed (commit
-`8386c8f` — a decoder that shifted by an unvalidated exponent and reached undefined behaviour on
-a malformed differential exponent chain). It was found by a manual adversarial audit; the fuzzers
-exist because that audit should not have been the thing that found it.
+These tools examine the code:
+
+| Tool | What it does | When |
+|---|---|---|
+| 32 libFuzzer harnesses, with ASan and UBSan (`-fno-sanitize-recover=all`) | See the list below. | On pull requests and pushes to `main`, and each night for a longer time |
+| ASan and UBSan build | It runs all the tests and `tools/ci/run_codec_matrix.sh`, which uses all the layouts, all the Annex E tools, the two Atmos containers and the metadata options. | Each night |
+| ThreadSanitizer build (`linux-llvm-tsan`) | It runs only the tests with the label `concurrency`: the audio layer, `forge live` and some tests of Hearth. | Each night |
+| CodeQL (`security-and-quality`), MSVC PREfast and clang-tidy | A new result opens a `nightly-analysis` issue. The alerts are in Security > Code scanning. | Each night on `main` |
+| SonarCloud | Its bugs and vulnerabilities go to Security > Code scanning (`tools/ci/sonar_to_sarif.py`). Its other results stay in its own dashboard. | Each night on `main` |
+| OSV scan | It looks for known vulnerabilities in the dependencies. | On pull requests and pushes to `main`, and each week |
+| OpenSSF Scorecard | It examines the security practices of the repository. | On pushes to `main`, and each week |
+
+A repository variable can stop the fuzz and OSV runs of pull requests. See [Where each check runs](verification.md#where-each-check-runs).
+
+These are the groups of the [fuzz harnesses](https://github.com/iainchesworthlabs/iclforge/blob/main/tools/fuzz/README.md):
+
+- **28 harnesses are in the default list of `tools/fuzz/run.sh`.** 26 of them use the entry points in the table above, and `fuzz_ac4_encode` and `fuzz_truehd_encode` use an encoder and then decode its output.
+- **Three compare our decoder with FFmpeg**, to find an incorrect result that is not a crash. They are `fuzz_differential_ac3_decode`, `fuzz_differential_eac3_decode` and `fuzz_differential_truehd_decode`. The TrueHD harness compares each sample, because the codec is lossless.
+- **`fuzz_adm_parse`** exists only in the ADM build.
+
+`Fuzz Regress` decodes the seeds and the inputs that caused errors before. `Fuzz Short` and `Fuzz Differential` add a limited number of new inputs on each push. A nightly job runs for longer.
+
+**The ThreadSanitizer build does not see all the code with threads.** The codec libraries use one thread and share no data. The audio layer shares a ring, a silence detector and a drift control between two threads, and its tests have the label. A test without the Catch2 tag `concurrency` does not run in this build. `tsan.supp` has the suppressions, and is almost empty.
+
+One defect of this type is known, and it is corrected in commit `8386c8f`. A decoder used an exponent from the stream for a shift and did not check it. A manual audit found it, before the project had the fuzzers.
 
 ## Raw-pointer boundaries
 
-Three surfaces cross out of C++ into a caller that the type system cannot help. Each has a
-contract the caller must keep; none of them validate it in a release build.
+In three places, a program that is not in C++ or that owns the memory calls the library. The type system cannot help there. The library does not check these rules in a release build.
 
 ### The C API (`iclforge_c/iclforge.h`)
 
-The safest of the three, by design. Every handle is opaque, every fallible call returns
-`iclforge_status_t`, and **nothing is returned through a caller-supplied buffer** — a
-variable-length result is an owned handle read through accessors, so no caller has to predict a
-size. Every entry point is wrapped in a `noexcept` guard that turns `std::bad_alloc` into
-`ICLFORGE_ERROR_OUT_OF_MEMORY` and anything else into `ICLFORGE_ERROR_INTERNAL`, because letting
-a C++ exception unwind into a C (or Rust, or Python) frame is undefined behaviour.
+This is the safest of the three:
 
-What the caller still owns:
+- Each handle is opaque, and each function that can fail returns `iclforge_status_t`.
+- **No function returns a result in a buffer of the caller.** A result with a variable length is a handle, and you read it with functions.
+- No C++ exception leaves the library. `std::bad_alloc` becomes `ICLFORGE_ERROR_OUT_OF_MEMORY`, and each other exception becomes `ICLFORGE_ERROR_INTERNAL`.
 
-- **Lifetime.** Every `_create` needs its `_destroy`. Passing `NULL` to a `_destroy` is a no-op,
-  matching `free()`.
-- **The `const uint8_t* frame` / `size_t frame_size` pair** every decode entry point takes
-  (`iclforge_decoder_decode_frame`, `iclforge_ac4_decoder_decode` and the rest). A size larger
-  than the buffer is a caller bug this layer cannot detect; the buffer must be valid for the
-  whole call.
-- **Accessor indices.** `iclforge_decoded_frame_channel_samples(frame, channel_index)` and
-  friends take an index the caller is expected to have read from
-  `iclforge_decoded_frame_channel_count` first.
-- **No ABI promise before v1.0.** A newer ICL Forge may need a recompile, not merely a relink.
+You must obey these rules:
+
+- **Lifetime.** Call the `_destroy` function for each `_create`. `NULL` is permitted.
+- **The size of the input.** `const uint8_t* frame` and `size_t frame_size` must agree. The library cannot detect a size that is larger than the buffer. The buffer must stay valid until the function returns.
+- **The index.** Read `iclforge_decoded_frame_channel_count` first, and then use a correct index in `iclforge_decoded_frame_channel_samples` and similar functions.
+- **The ABI.** There is no promise of a stable ABI before v1.0. Compile your program again for a new version.
 
 ### The `_into` decode forms
 
-`FrameDecoder::decode_frame_into` and `Eac3Decoder::decode_access_unit_into` write PCM into
-caller-owned planar spans instead of allocating. The span count and each span's length are
-checked by `assert` — which means they are checked in a debug build and **not at all in a
-release build**, where an undersized span is a buffer overflow in the caller's memory. The
-contract is on both functions' doc comments: one span per channel the frame codes (six covers
-every AC-3 layout, sixteen covers §E3.8.2's cap for E-AC-3), each holding `kSamplesPerFrame`
-floats. Use the allocating forms if the sizes are not statically obvious.
+`FrameDecoder::decode_frame_into` and `Eac3Decoder::decode_access_unit_into` write PCM into your spans. An `assert` checks the number of spans and their lengths, so **a release build does not check them**. If a span is too small, the library writes past its end.
+
+Supply one span for each channel. Six spans are sufficient for all AC-3 layouts, and sixteen for E-AC-3 (§E3.8.2). Each span must have `kSamplesPerFrame` floats. If you are not sure about the sizes, use the functions that allocate the memory.
 
 ### The WASM bindings and the JNI bridge
 
-The WASM decoder (`apps/demos/wasm/decoder_bindings.cpp`) copies the JavaScript byte array into a
-`std::vector` before parsing, so the decode itself never reads JS-owned memory. What it hands
-*back* is a zero-copy `typed_memory_view` into the decoder instance's own buffers: those views
-are invalidated by the next `decode()` call or by the instance's destruction, and JavaScript
-holding one past that point reads freed WASM heap. The module is built with
-`ALLOW_MEMORY_GROWTH` under a 1 GiB `MAXIMUM_MEMORY` ceiling, which turns heap exhaustion into a
-catchable `std::bad_alloc` and a readable refusal instead of a dead tab.
+| Binding | Input | Output |
+|---|---|---|
+| WASM decoder (`apps/demos/wasm/decoder_bindings.cpp`) | It copies the JavaScript array into a `std::vector`. | A `typed_memory_view` of the memory of the decoder |
+| WASM AC-4 decoder (`apps/demos/wasm/ac4_bindings.cpp`) | The same | The same, for the channels and the object samples |
+| WASM AC-4 encoder | The same | A new `Uint8Array` for each frame |
+| Android JNI bridge (`apps/demos/android/app/src/main/cpp/`) | It accepts no byte arrays. | Strings, through `NewStringUTF` |
 
-The AC-4 bindings (`apps/demos/wasm/ac4_bindings.cpp`) have the same shape. The decoder copies the
-JavaScript byte array before parsing and returns each frame's channels and object samples as
-`typed_memory_view`s, valid until that instance's next call. The encoder copies every frame it
-returns into a `Uint8Array` of its own, because one call can return several.
+A `typed_memory_view` is valid only until the next `decode()` of that instance, or until you delete the instance. After that, JavaScript reads memory that is not valid.
 
-The Android JNI bridge (`apps/demos/android/app/src/main/cpp/`) is demo-app scope: it returns strings
-through `NewStringUTF` and does not take byte arrays across the boundary, so it has no
-`GetByteArrayElements`-style pinned-buffer contract to get wrong. It is not part of the library's
-supported surface.
+The WASM module has `ALLOW_MEMORY_GROWTH` and a `MAXIMUM_MEMORY` of 1 GiB. If the memory is full, the module gives an error that you can read, and the browser tab continues.
+
+The JNI bridge is a part of the demonstration, and not of the supported library.
 
 ## Resource limits
 
-For AC-3 and E-AC-3 the important structural property is that **every per-access-unit allocation
-is bounded by a bitstream field of fixed width**, so no single frame can be made to consume an
-unbounded amount of memory or time. Decode cost is linear in the number of access units, with a
-bounded cost per unit; there is no super-linear amplification and no recursive descent anywhere
-in the parsers. The OSC bundle walker (below) extends that same guarantee to network input rather
-than carving out an exception to it: arbitrarily nested bundles are walked with an explicit
-stack and a hard depth cap instead of function recursion, by construction rather than by
-convention. AC-4's syntax leaves more open, and [its own subsection](#limits-for-ac-4) says
-what holds there.
+For AC-3 and E-AC-3, **a field with a fixed width limits each allocation of an access unit**. Thus one frame cannot use unlimited memory or time. The decode time is linear in the number of access units, and the parsers do not use recursion.
 
-Enforced limits, and where they come from:
+The OSC parser has the same property. It reads bundles inside bundles with its own stack, up to a fixed depth. AC-4 has fewer fixed limits: see [Limits for AC-4](#limits-for-ac-4).
 
-| Quantity | Limit | Enforced by |
+| Quantity | Limit | Source of the limit |
 |---|---|---|
-| AC-3 syncframe | 3,840 bytes | Table 5.18 (`frmsizecod` indexes a fixed table; 38–63 rejected as reserved) |
-| E-AC-3 syncframe | 4,096 bytes | `frmsiz` is 11 bits; `(frmsiz + 1) * 2` |
-| E-AC-3 syncframe, lower bound | 6 bytes | explicit refusal: a `frmsiz` that does not cover the header it was read from is `kInvalidStream`, not a short span someone reads past |
-| Coded channels per substream | 6 (5 full-bandwidth + LFE) | `acmod`/`lfeon` are 3 + 1 bits |
-| Rendered channels per access unit | 16 | §E3.8.2 |
-| Substream identities held simultaneously | 32 | `strmtyp` (2 bits) × `substreamid` (3 bits); a flat 32-slot array, states lazily allocated |
-| Overlap-add state per identity | 12 KiB | 6 channels × 256 doubles |
-| Samples per access unit | 1,536 per channel | `kSamplesPerFrame` |
-| PCM per access unit | 96 KiB | 16 channels × 1,536 × `sizeof(float)` |
-| EMDF skip field | 511 bytes | `skipl` is 9 bits |
-| EMDF payload | bounded against the bits actually left before allocating | explicit check in `parse_container` — a `variable_bits` size field could otherwise claim gigabytes from a few dozen bits of garbage |
-| `addbsi` | 64 bytes | `addbsil` is 6 bits |
-| OAMD objects | 32 | `object_count_bits` is 5 bits; §5.5.2's escape for larger counts (`0x1F` plus a 7-bit extension) is refused rather than implemented |
-| JOC objects | 16 | `kMaxObjects`, checked explicitly; TS 103 420 §8.3.2.2's own cap |
-| OSC receive buffer | 65,535 bytes | `LivePositionSource`'s `kRecvBufferSize`, sized above the 65,507-byte IPv4 maximum a UDP datagram can ever carry — UDP's own length field is 16 bits, so nothing legal is ever larger |
-| OSC bundle nesting | 8 levels | `parse_osc_packet`'s iterative bundle walk (`kMaxBundleDepth`); a bundle nested past the cap is dropped whole rather than descended into |
-| Live OSC per-object mailbox | 1 pending update per session object slot | `LivePositionSource`, sized once at construction from the same object-slot budget as "JOC objects" above (at most 15 dynamic objects; TS 103 420 §8.3.2.2 caps the total at 16 once the bed's LFE is counted) |
-| WASM demo heap | 1 GiB | `MAXIMUM_MEMORY`, with `std::bad_alloc` caught and reported |
+| AC-3 syncframe | 3,840 bytes | Table 5.18. `frmsizecod` is an index into a fixed table, and the decoder refuses 38 to 63. |
+| E-AC-3 syncframe | 4,096 bytes | `frmsiz` has 11 bits: `(frmsiz + 1) * 2` |
+| E-AC-3 syncframe, minimum | 6 bytes | The decoder refuses a `frmsiz` that is shorter than the header (`kInvalidStream`). |
+| Coded channels in a substream | 6 (5 full-bandwidth and the LFE) | `acmod` and `lfeon` have 3 and 1 bits |
+| Rendered channels in an access unit | 16 | §E3.8.2 |
+| Substream identities at one time | 32 | `strmtyp` (2 bits) × `substreamid` (3 bits) |
+| Overlap memory for each identity | 12 KiB | 6 channels × 256 doubles |
+| Samples in an access unit | 1,536 for each channel | `kSamplesPerFrame` |
+| PCM in an access unit | 96 KiB | 16 channels × 1,536 × `sizeof(float)` |
+| EMDF skip field | 511 bytes | `skipl` has 9 bits |
+| EMDF payload | The bits that remain in the container | `parse_container` compares the size before it allocates memory |
+| `addbsi` | 64 bytes | `addbsil` has 6 bits |
+| OAMD objects | 32 | `object_count_bits` has 5 bits. The decoder refuses the extension for more objects (§5.5.2). |
+| JOC objects | 16 | `kMaxObjects`, from TS 103 420 §8.3.2.2 |
+| OSC receive buffer | 65,535 bytes | `kRecvBufferSize` of `LivePositionSource`. The maximum UDP payload in IPv4 is 65,507 bytes. |
+| OSC bundles inside bundles | 8 levels | `kMaxBundleDepth`. The parser ignores a bundle that is deeper. |
+| Live OSC updates that wait | 1 for each object, with a maximum of 15 dynamic objects | `LivePositionSource` |
+| WASM heap | 1 GiB | `MAXIMUM_MEMORY` |
 
 ### A hostile `frmsiz`
 
-Worth spelling out because it is the field an attacker reaches for first. `frmsiz` says how long
-an E-AC-3 syncframe is, and callers index into the spans the splitter hands back:
+`frmsiz` gives the length of an E-AC-3 syncframe, so an attacker tries it first.
 
-- A `frmsiz` **larger than the bytes remaining** is `DecodeError::kTruncated`. The splitter never
-  returns a span that overruns the input.
-- A `frmsiz` **smaller than the six header bytes already read** is `DecodeError::kInvalidStream` —
-  refused outright rather than becoming a short span a later parser reads past.
-- A `frmsiz` that is **merely wrong** — self-consistent, but not where the next syncframe
-  actually is — desynchronises the split, and the following frame fails its sync-word check.
-  Nothing reads outside the input span in the meantime.
+| Value of `frmsiz` | Result |
+|---|---|
+| Larger than the bytes that remain | `DecodeError::kTruncated`. The splitter never returns a span past the end of the input. |
+| Smaller than the header of six bytes | `DecodeError::kInvalidStream` |
+| Incorrect, but possible | The next frame does not start with a sync word, and the decoder refuses it. No read goes past the input. |
 
-The AC-3 equivalent is `frmsizecod`, which indexes a fixed table rather than carrying a length:
-values 38–63 are reserved and rejected, and `fscod == 3` is rejected, so the frame size is always
-one of 38 tabulated values.
+For AC-3, `frmsizecod` is an index into a table. The decoder refuses the values 38 to 63, and `fscod == 3`. Thus the size of a frame is always one of the 38 values in the table.
 
 ### Limits for AC-4
 
-AC-4 frames are sized by a 16-bit field with a 24-bit escape, and the syntax inside them leaves
-counts open that AC-3 and E-AC-3 fix, so the guarantee above is narrower here. What the AC-4
-libraries enforce:
+The size of an AC-4 frame has 16 bits, or 24 bits with an escape. The syntax also has some counts without a limit. These are the limits of the libraries:
 
-| Quantity | Limit | Enforced by |
+| Quantity | Limit | Source of the limit |
 |---|---|---|
-| AC-4 sync frame | 16,777,215 bytes, plus a 7-byte header and a 2-byte CRC | `frame_size` is 16 bits, or 24 when the 16-bit field reads `0xFFFF` (`iclforge::ac4::scan`) |
-| Frames handed back | spans into the input, or into storage the caller supplies | `iclforge::ac4::scan` copies no frame; `iclforge::ac4::SyncFrameSplitter` reports `kBufferTooSmall` rather than growing its storage |
-| Objects in an OAMD portion | 64 | `kMaxOamdObjects`; a larger count is refused as unsupported however large the stream says it is |
-| Leading ones in an `ext_code` escape | 8 | Table 40 gives the escape 21 bits at most; a ninth leading one refuses the frame |
+| AC-4 sync frame | 16,777,215 bytes, with a header of 7 bytes and a CRC of 2 bytes | `frame_size` has 16 bits, or 24 if the first value is `0xFFFF` |
+| Frames that the library returns | Spans of the input, or of the memory of the caller | `iclforge::ac4::scan` does not copy a frame. `iclforge::ac4::SyncFrameSplitter` returns `kBufferTooSmall` if its memory is too small. |
+| Objects in an OAMD portion | 64 | `kMaxOamdObjects`. The decoder refuses a larger count. |
+| First bits with value one in an `ext_code` escape | 8 | Table 40 gives the escape a maximum of 21 bits |
 
-`variable_bits()` has no limit on the number of groups in the standard, and the decoder sets none:
-the loop ends at a clear continuation flag or at the end of the substream, the value is kept
-modulo 2^64, and a size built from it is compared with what is left of the substream rather than
-looped over. What holds the rest of the property is the harness, not a table: `fuzz_ac4_decode`
-is written to fail on any read outside a substream, any loop on a count with no data behind it and
-any sanitizer report, and it found the `ext_code` loop above, which the decoder had left
-unbounded. There is no measured worst-case expansion ratio for AC-4.
+The standard gives no limit for the number of groups in `variable_bits()`, and the decoder has none. The loop stops at the end flag, or at the end of the substream. The decoder compares the size with the bytes that remain, and does not use it as a loop count.
+
+`fuzz_ac4_decode` tests the remaining cases. It fails on a read outside a substream, on a loop without data, and on each sanitizer report. It found the `ext_code` loop, which had no limit before. There is no measured value for the largest expansion of an AC-4 stream.
 
 ### Open gaps
 
-**No cap on stream length, and no streaming split in the CLI.** `iclforge::ac3::io::scan`,
-`iclforge::ac3::split_frames`, `iclforge::ac3::split_access_units` and `iclforge::ac4::scan` take the whole elementary stream as
-one `std::span` and return one span per access unit. Peak memory is therefore *O(input size)* —
-the bytes themselves plus an index entry per access unit — and there is no limit at which the
-library refuses. `forge` inherits this: it reads the encoded input fully into memory (it streams
-the *decoded* PCM out, so output is O(1)).
+**There is no limit for the length of a stream.** `iclforge::ac3::io::scan`, `iclforge::ac3::split_frames`, `iclforge::ac3::split_access_units` and `iclforge::ac4::scan` read the full stream from one `std::span`. They return one span for each access unit. Thus the memory is *O(size of the input)*. `forge` also reads its full encoded input into memory, but it writes the PCM in parts.
 
-This is deliberate rather than overlooked: what counts as "too large" is the embedder's policy,
-not the library's, and a hard cap in the library would break legitimate long-file use. The
-mitigation is on the caller:
+This is a decision, because the correct limit is different for each program. You can do one of these:
 
-- Bound the input before calling. A length limit, a container-level packet budget, or a memory
-  cgroup are all more appropriate than a constant compiled into a codec.
-- Or drive the per-frame API directly. `FrameDecoder::decode_frame` and
-  `Eac3Decoder::decode_substream`/`decode_access_unit` each take one unit at a time, and the
-  `_into` forms write into caller-owned storage, so a caller that delimits units itself never
-  needs the whole stream resident. `iclforge::ac3::io::AccessUnitAccumulator` (AC-3, E-AC-3) and
-  `iclforge::ac4::SyncFrameSplitter` (AC-4) do the delimiting incrementally in storage the caller owns;
-  the ESP32 player uses the first, and neither is used by `forge`.
+- Set a limit for the input before you call the library: a length, a number of packets or a memory limit of the operating system.
+- Decode one unit at a time with `FrameDecoder::decode_frame`, `Eac3Decoder::decode_substream` or `decode_access_unit`. To find the units in a stream, use `iclforge::ac3::io::AccessUnitAccumulator` (AC-3 and E-AC-3) or `iclforge::ac4::SyncFrameSplitter` (AC-4). They use your own memory.
 
-**No decode time bound.** Nothing in the library measures or limits wall-clock time. Because
-per-unit cost is bounded and the parsers do not recurse or backtrack, total decode time is linear
-in input length — there is no input that makes a *single* frame slow. Watchdog the call if the
-threat is a peer feeding an endless stream; there is nothing to configure here.
+**There is no limit for the decode time.** The time is linear in the length of the input, and no single frame is slow. If a remote program can send an endless stream, stop the decode after a time that you select.
 
-**Worst-case expansion ratio.** A minimum-size access unit is 6 bytes and a maximum-size one
-produces 96 KiB of PCM, so the structural upper bound on decoded-bytes-per-input-byte is roughly
-16,000:1. That is an upper bound from field widths, not a measured achievable figure — a frame
-short enough to hit it does not carry enough bits to code channels at all, and overflows the bit
-reader into `kTruncated` first. Bound decoded *output*, not input bytes, if this matters.
+**The largest expansion.** The smallest access unit has 6 bytes, and the largest result has 96 KiB of PCM. Thus the theoretical limit is about 16,000:1. A real stream cannot get to this value, because such a short frame returns `kTruncated`. If this is important for your program, set a limit for the decoded output.
 
-**A WAV file is read whole.** `iclforge::ac3::io::read_wav` reads its entire source into memory before
-parsing, so memory is O(file). `iclforge::ac3::io::WavStreamReader` is the block-at-a-time alternative and
-reads only a fixed header window (a `data` chunk beyond that window is refused rather than
-searched for). A WAV may declare up to 65,535 channels; the per-channel vector overhead that
-implies (~1.5 MB) is not proportional to the file that declared it, though the sample data itself
-is still clamped to the bytes actually present.
+**`iclforge::ac3::io::read_wav` reads the full WAV file into memory.** `iclforge::ac3::io::WavStreamReader` reads it in blocks. It examines only a header area of a fixed size, and refuses a file with its `data` chunk after that area. A WAV file can declare 65,535 channels, which uses about 1.5 MB for the vectors. The samples cannot use more memory than the file has.
 
 ### ADM XML and BW64
 
-`atmos-adm` and `iclforge::adm::` are **off by default** (`-DICLFORGE_BUILD_ADM=ON`) and, unlike every
-other parser here, are not this project's own code: the XML and BW64/RF64 reading is vendored
-libadm and libbw64, plus Boost headers. That means:
+`atmos-adm` and `iclforge::adm::` are **off by default** (`-DICLFORGE_BUILD_ADM=ON`). The code that reads the XML and the BW64 file is external: libadm, libbw64 and the Boost headers.
 
-- **The fuzz harness that covers this path is opt-in, not continuous.** `fuzz_adm_parse` drives
-  `iclforge::adm::parse_bw64` over BW64 chunks plus an arbitrary XML document, but it is built only when
-  `ICLFORGE_BUILD_ADM` is on (`tools/fuzz/run.sh` turns that on via `ICLFORGE_FUZZ_ADM=1`), and the one
-  CI job that runs it — `Fuzz ADM Nightly` — is schedule/dispatch-only and `continue-on-error`,
-  because a vcpkg restore plus the libbw64/libadm `FetchContent` pulls cost more than the mutation
-  budget and most of what the harness reaches is third-party code. It is not one of the
-  twenty-seven harnesses in `tools/fuzz/run.sh`'s default list, which run on every push. The resource
-  limits above do not apply here either way: there
-  is no document-size cap, no entity-expansion limit and no element-count limit; an enormous or
-  deeply nested ADM document is bounded by nothing this project controls.
-- **libbw64 is fetched from a maintained fork, not the EBU's own repository.** The EBU's
-  `github.com/ebu/libbw64` last tagged a release in January 2019 (`0.10.0`); its own `master`
-  branch is 77 commits ahead of that tag, and its changelog describes those commits as fixing "a
-  number of buffer overruns, integer overflows, and uses of uninitialised data which may be
-  triggered by reading malformed files", but has tagged no release containing them. This module
-  pinned `0.10.0` at first and patched around the gap
-  (`libs/adm/patch_libbw64.cmake`, `adm.cpp`'s own pre-check) as `fuzz_adm_parse` and an audit
-  of libbw64 for the same pattern found an unbounded allocation, an unbounded loop, a read of
-  uninitialised stack and a `<ds64>` table that could resize a chunk other than `<data>` to
-  whatever it liked. `github.com/pwnified/libbw64`, an active single-maintainer fork, carries the
-  EBU's own unreleased hardening forward and closes all of that — confirmed by replaying every
-  crafted input from that investigation clean, not just by reading its source — plus real
-  hardening of its own; `docs/library/adm.md`'s "Built on the EBU's own reference implementations"
-  section has the reasoning for depending on a fork rather than the EBU directly, and
-  `tools/fuzz/README.md`'s ADM section has the measurements. The fork's own commit is pinned (not a
-  branch), the same way the tag used to be. Two small patches remain against it, for behaviours
-  this module's tests need that the fork does not have by default: a truncated recording still
-  parsing, and 64-bit float actually reaching the decode the fork's own utilities already
-  support (its `<fmt >` parsing refuses any 64-bit width outright, PCM or float, before that
-  decode is ever called) — see `patch_libbw64.cmake`'s own comment, which also links the PRs
-  proposing the same fixes upstream.
-- The whole `axml` chunk is materialised as a string and re-parsed from an `istringstream`, so
-  memory is O(document).
-- Parse and graph-resolution failures do surface as real diagnostics (`iclforge::adm::AdmError`,
-  `iclforge::adm::BridgeError`, each with its own `describe()`) rather than a crash or a bare
-  non-zero exit.
+**Do not turn on the ADM build for untrusted input.** It is for professional master files that you trust. These are the reasons:
 
-**Do not enable the ADM build for untrusted input.** It exists to ingest professional master
-files an operator already trusts. Extending the threat model to cover it means putting the
-vendored parsers under the same every-push fuzzing the rest of the table gets, not a nightly
-advisory job, and deciding a document-size policy; neither has been done.
+- **The fuzzer does not run on each push.** `fuzz_adm_parse` exists only with `ICLFORGE_BUILD_ADM` (`ICLFORGE_FUZZ_ADM=1` for `tools/fuzz/run.sh`). Only the job `Fuzz ADM Nightly` runs it, and a failure of this job does not stop anything.
+- **There are no resource limits.** The size of a document, the expansion of entities and the number of elements have no limit.
+- **The library reads the full `axml` chunk into a string**, and then parses it. Thus the memory is O(document).
+
+An error in the parse or in the references gives a real message (`iclforge::adm::AdmError`, `iclforge::adm::BridgeError`), and not a crash.
+
+**libbw64 comes from a fork.** The last release of the EBU library is `0.10.0`, from January 2019. Its `master` branch has corrections for buffer overruns, integer overflows and memory that is not initialized, but no release contains them. The fork `github.com/pwnified/libbw64` has these corrections and more. The build uses one fixed commit of the fork.
+
+All the inputs that caused errors in version `0.10.0` pass with the fork. `libs/adm/patch_libbw64.cmake` adds two small patches: one for a recording that is not complete, and one for 64-bit float samples. [ADM](library/adm.md) gives the reasons for the fork, and `tools/fuzz/README.md` gives the measurements.
 
 ### Object signing is authentication, not integrity of the stream
 
-`iclforge::ac3::signing::verify_atmos_frame`/`verify_atmos_stream` (and their keyring forms,
-`verify_atmos_frame_any`/`verify_atmos_stream_any`) check an HMAC tag over the frame's audio and its
-EMDF object container together. This tells you the frame's object metadata and the audio it was
-signed with came from someone holding a key of the set. What the tag leaves out is the framing
-words, a few metadata flags, every skip field's own bytes and the CRC — which is why a frame is
-reported valid only when the container is the *whole* of its object layer: a second payload in
-another skip field, or bytes trailing the container, would be unauthenticated and so is a mismatch.
-A stream with no container at all has nothing to verify — see
-[Object signing](concepts/object-signing.md). Verification is opt-in
-(`forge decode ... verify-objects`, or `gate-objects` to play the bed where it does not verify); a
-signed-but-unchecked stream decodes exactly like an unsigned one. This project ships no key.
+`iclforge::ac3::signing::verify_atmos_frame` and `verify_atmos_stream` examine an HMAC tag. The forms `verify_atmos_frame_any` and `verify_atmos_stream_any` use a set of keys. The tag includes the audio of the frame and its EMDF object container. A correct tag shows that a person with a key of the set made the two together.
+
+The tag does not include the framing words, some metadata flags, the bytes of each skip field and the CRC. Thus a frame is valid only if the container is the full object layer. A second payload in a different skip field, or bytes after the container, make the frame invalid. A stream without a container has nothing to verify.
+
+The check is optional: use `forge decode ... verify-objects`. With `gate-objects`, the decoder plays only the bed if the check fails. Without these options, a signed stream decodes like a stream without a signature. The project does not supply a key. See [Object signing](concepts/object-signing.md).
+
+A content signature of AC-4 that you make with your own key authenticates nothing to Dolby. The result of a check here applies only to the keys and the certificates that you give. See [Object signing](concepts/object-signing.md#sibling-ac-4).
 
 ### OSC live-position input has no authentication or encryption
 
-`positions=osc:<port>` (`forge live mode=atmos`) and the GUI live room's "Drive objects from
-OSC" toggle open a plain UDP socket. OSC 1.0 has no authentication or encryption of its own, and
-this project adds neither: anyone who can reach the bound address and port can send
-`/object/<n>/xyz` and move that object, full stop. The source IP is not checked — UDP has no
-connection to check it against, and it is trivially spoofable regardless — so "only my
-show-control rig sent that" is never a guarantee this layer gives an operator.
+`positions=osc:<port>` (`forge live mode=atmos`) and the **OSC** selection of **Move objects with** in the live room of the GUI open a UDP socket. OSC 1.0 has no authentication and no encryption, and this project adds none. Any person who can send a packet to this port can move an object with `/object/<n>/xyz`. The program does not check the source address, because an attacker can easily change it.
 
-The default bind is loopback (`127.0.0.1`): a session accepts datagrams only from the machine
-running it unless the operator explicitly widens that — `positions=osc:any:<port>` on the CLI,
-or the GUI's "any interface" checkbox, both of which bind `0.0.0.0` instead. This is opt-in
-surface on top of opt-in surface: a session listens for OSC at all only when `positions=` (or
-the GUI toggle) is explicitly used, and listens on every interface only when that is explicitly
-widened too.
+The default address is `127.0.0.1`, so only programs on the same computer can send packets. To accept packets from the network, use `positions=osc:any:<port>`, or the "any interface" checkbox in the GUI. These use `0.0.0.0`.
 
-What a successful spoof or injection buys an attacker is narrow. `iclforge::objects::oba::apply`
-(`libs/objects/src/scene_osc.cpp`) merges only position, gain and `lfe_send` onto an object's
-existing placement, or releases it back to its authored automation (`/object/<n>/release`) —
-there is no path from this input to encoder configuration, to the filesystem, or to anything
-outside the object placements themselves. The blast radius of a successful attack is "objects
-move to wherever the packet says," never a compromised process.
+An attacker can only change the position, the gain and `lfe_send` of an object, or release the object to its automation (`/object/<n>/release`). `iclforge::objects::oba::apply` (`libs/objects/src/scene_osc.cpp`) has no path to the configuration of the encoder or to the files.
 
 ### Sendspin: Hearth's server and its sinks
 
-`libs/sendspin`, built only with `ICLFORGE_BUILD_HEARTH`, listens on the local network. A sink
-(`hearth-testsink` on a computer, or `hearth_sink` on an ESP32-S3, ESP32-C6 or ESP32-P4 board)
-accepts WebSocket connections on port 8928 and advertises `_sendspin._tcp`; Hearth's server
-listens on 8927, advertises `_sendspin-server._tcp`, and dials the players it finds. Anyone on the
-network can open a connection to either, and anyone can send them mDNS packets. A sink refuses a
-WebSocket upgrade that carries an `Origin` header, so a web page in a browser on the network cannot
-open one: a Sendspin server sends no such header.
+`libs/sendspin` is a part of the build only with `ICLFORGE_BUILD_HEARTH`. It listens on the local network:
 
-**A peer without a key reaches the handshake and little more.** After the handshake's text
-frames, every message is sealed with Noise `KKpsk2` under a PSK both ends hold: a pairing
-record's long-term PSK, a device's pairing PSK, or the Sentinel, whose value is public. Under the
-Sentinel a connection can pair; it can play only on a player that offers unpaired access (off by
-default on the test sink), and Hearth's server starts playback there only for a client its
-operator has approved. What such a peer can still do:
+| Program | Port | mDNS service |
+|---|---|---|
+| A sink: `hearth-testsink` on a computer, or `hearth_sink` on an ESP32-S3, ESP32-C6 or ESP32-P4 board | 8928 (WebSocket) | `_sendspin._tcp` |
+| The server of Hearth. It also connects to the players that it finds. | 8927 | `_sendspin-server._tcp` |
 
-- **Guess a pairing code, a bounded number of times.** Code pairing runs CPace over the
-  handshake's hash, so a wrong guess gives nothing to test further codes against offline. Either
-  kind of code is accepted only in a five-minute window that a gesture on the device opens, and
-  only on the connection that carried the window's first attempt. A window admits five attempts by
-  a static code, or twenty dynamic codes.
-- **Show the device's operator a false code.** A server that relays another device's pairing could
-  show or speak its code through the player. So a player that offers dynamic codes plays and shows
-  nothing a server sends while a window is open, and Hearth tells its operator to open the window on the
-  device before they read a code.
-- **Show the server's operator a sentence.** A player's `client/pair-pending` message reaches the
-  operator as text from an unauthenticated device, at most 200 bytes of it.
-- **Use connections, memory and time.** The server's listener takes 32 connections and the test
-  sink's 4; a handshake, or a wait for the first activation, that stalls is closed after 30
-  seconds; a message is refused at 4 MiB before anything is allocated for it; and a peer that
-  stops reading is disconnected once 8 MiB wait to be sent to it. There is no limit on
-  connection attempts from one address beyond these.
+Each person on the network can open a connection to these ports, and can send mDNS packets.
 
-**A key is the credential.** A device's pairing PSK token (`SP:0...`) pairs whoever enters it
-into a server; the test sink prints its own at start. A paired server can play audio and send
-the commands a player lists: volume, mute and output delay, and over `_iclforge_player@v1` the
-settings a sink admits. What a sink decodes is an elementary stream from that server, and meets
-the decoder's posture above. The test sink keeps its identity key, pairing PSK and pairing
-records as files in its state directory, readable and writable by their owner only where the
-file system supports it.
+**A program without a key can do little more than the handshake.** After the handshake, Noise `KKpsk2` encrypts each message with a key that the two ends have. The key is one of these:
 
-**mDNS is unauthenticated.** A host on the network can advertise a service pointing at any
-address and port except a loopback or unspecified one, and Hearth's server dials it every ten seconds while it is advertised. The
-handshake fails unless that address holds a key the server accepts, but the connection attempt
-goes out. A browser remembers at most 64 instances and hosts, and reads packets of at most 9,000
-bytes.
+- The long-term key of a pairing record.
+- The pairing key of a device.
+- The Sentinel, which has a public value.
 
-**Not fuzzed.** The mDNS packet reader and cpp-httplib's WebSocket framing sit outside
-`tools/fuzz/run.sh`'s build, which keeps the Sendspin library's core free of vcpkg dependencies. The
-packet reader has unit tests over packets that end early and names that point at themselves; the
-WebSocket framing is cpp-httplib's own code.
+With the Sentinel, a program can pair. It can play only on a player that permits access without pairing, and the test sink does not permit this by default. The server of Hearth starts to play on such a client only after the user approves it.
 
-**A board's page and REST API have no authentication.** `hearth_sink` serves its page and routes
-on port 80 beside the player, and whoever can reach that port can do what they allow without a
-key:
+A program without a key can also do these things:
 
-- play any HTTP URL, stop a play, and set the volume;
-- change the board's name, layout, slot width and wiring, and the network it joins at its next
-  restart (`PUT /network`, whose body carries the passphrase in clear over HTTP);
-- forget every pairing, which gives the board a new identity, or one server's pairing, and open a
-  pairing window;
-- read which servers the board is paired with (`GET /pairing`): each one's name, as its own hello
-  gave it, and its server_id, which is its public key;
-- read the network the board is on (its SSID, signal and address) and its firmware's version;
-- read `GET /status`, including the pairing code while a pairing runs. So on a board, pairing by
-  code shows only that the server's operator can reach the page, and anyone who can reach it can
-  pair a server of their own. The network is the boundary for pairing, as it is for the rest. The
-  pairing token pairs with no code at all, and only the console prints it.
+- **Try a small number of pairing codes.** The pairing uses CPace, so an attacker cannot test other codes offline after an incorrect one. A code is valid only for five minutes after an action on the device, on one connection. In that time, a dynamic code permits 20 tries, and a static code permits five.
+- **Show an incorrect code to the user of the device.** A server that relays the pairing of a different device can try to show or say its code through the player. Thus a player with dynamic codes does not play or show the data of a server during these five minutes. Hearth tells its user to permit the pairing on the device before they read a code.
+- **Show a sentence to the user of the server.** The text of `client/pair-pending` comes from a device that is not authenticated. The server shows a maximum of 200 bytes of it.
+- **Use connections, memory and time.** The table below gives the limits. There is no limit for the number of tries from one address.
 
-A page on another site, opened by someone on the same network, can send the board requests that
-need no CORS preflight, such as `POST /play` with a text body. Forgetting one server that way
-needs its whole server_id, which such a page cannot read from `GET /pairing`.
-That exposure is left as it is. The page puts every string from `/status` into
-the document as text, never as markup.
+| Limit | Value |
+|---|---|
+| Connections to the server | 32 |
+| Connections to the test sink | 4 |
+| Time for a handshake, or for the first activation | 30 seconds |
+| Size of a message | 4 MiB, checked before the memory is allocated |
+| Data that waits for a slow receiver | 8 MiB, and then the connection closes |
 
-**A board keeps its keys in NVS, unencrypted.** Its X25519 identity, its pairing PSK, up to eight
-pairing records with their servers' names, and the Wi-Fi passphrase are in the NVS partition,
-and these builds turn on neither NVS encryption nor flash encryption. Whoever holds the board can
-read them with `esptool`, and with them pass as the board to every server it paired with, or
-join its network. Turning on both is the integrator's choice, and no build here has tried it.
+**A key gives full access.** If you enter the pairing token of a device (`SP:0...`) into a server, the two pair. The test sink prints its token when it starts. A paired server can play audio and send the commands of the player: volume, mute and output delay. Through `_iclforge_player@v1` it can also change the settings that the sink permits. The sink decodes the stream of that server with the decoders above.
 
-**The console is trusted.** Anyone with the board's USB port can read its pairing token, give it a
-network over Improv Wi-Fi, and type `pair forget` or `pair open`.
+The test sink keeps its identity key, its pairing key and its pairing records as files. Only their owner can read them, if the file system has permissions.
 
-**A board's limits are its own.** The player holds three connections at once. It closes a
-connection that sends a message larger than its largest chunk
-(`CONFIG_ICLFORGE_EXAMPLE_SENDSPIN_MAX_CHUNK_BYTES`, 25,600 bytes by default) before storing it.
-A JSON message of more than 512 values (`PlayerConfig::max_json_tokens`, set to
-`kSinkMaxJsonTokens`), five times the 98 of the largest a server sends, is dropped before any
-storage is taken for it: a valid 4 KB text of two thousand one-digit values, which would need one
-32 KB block that a C6 with Wi-Fi up cannot give and whose failure aborts, costs the board its
-count and nothing else.
-A chunk that does not fit the ring between the network and the decoder is dropped and counted.
-A chunk of the wrong type, or a unit that fails to decode, is counted as invalid, and the decoder
-starts again at the next burst. The decoder meets the posture above.
+**mDNS has no authentication.** A computer on the network can announce a service at any address and port, but not at a loopback or an unspecified address. The server of Hearth then tries to connect to that address every ten seconds. The handshake fails without a correct key, but the connection occurs. The browser remembers a maximum of 64 services and computers, and reads packets of a maximum of 9,000 bytes.
+
+**A web page cannot connect to a sink.** A browser sends an `Origin` header when it opens a WebSocket, and a Sendspin server does not. A sink refuses a connection that has this header.
+
+**No fuzzer tests the mDNS reader and the WebSocket frames.** They are not in the build of `tools/fuzz/run.sh`, because that build has no vcpkg dependencies for Sendspin. The mDNS reader has unit tests with packets that stop early and names that refer to themselves. The WebSocket frames are code of cpp-httplib.
+
+**The page and the REST API of a board have no authentication.** `hearth_sink` has them on port 80. Each person who can connect to this port can do these things without a key:
+
+- Play an HTTP URL, stop it, and set the volume.
+- Change the name, the layout, the slot width, the pins and the network of the board. `PUT /network` sends the password as clear text over HTTP.
+- Remove all the pairings, which gives the board a new identity, or remove the pairing of one server.
+- Permit a pairing with a code for five minutes.
+- Read the paired servers (`GET /pairing`): the name and the `server_id` of each, which is its public key.
+- Read the network name, the signal, the address and the firmware version.
+- Read `GET /status`, which includes the pairing code while a pairing is active.
+
+Thus the pairing code of a board shows only that a person can open the page. A person who can open the page can pair a different server. For a board, the network is the security boundary. The board prints its pairing token only on the console.
+
+A web page from a different site, on a computer in the same network, can send some requests to the board. These are requests without a CORS preflight, such as `POST /play` with text. To remove one server, a request must have its full `server_id`, and such a page cannot read it. The project accepts this risk. The page of the board shows each string from `/status` as text, and never as HTML.
+
+**A board keeps its keys in NVS, without encryption.** NVS has these items:
+
+- The X25519 identity and the pairing key of the board.
+- A maximum of eight pairing records, with the names of the servers.
+- The Wi-Fi password.
+
+A person who has the board can read them with `esptool`. That person can then act as the board, or join its network. To prevent this, turn on NVS encryption and flash encryption in your own build. There is no recorded test of a build with them.
+
+**The console is trusted.** A person at the USB port of the board can read the pairing token, set the network with Improv Wi-Fi, and use `pair forget` or `pair open`.
+
+**These are the limits of a board:**
+
+| Limit | Value | Result |
+|---|---|---|
+| Connections | 3 | |
+| Size of a message (`CONFIG_ICLFORGE_EXAMPLE_SENDSPIN_MAX_CHUNK_BYTES`) | 25,600 bytes by default | The board closes the connection before it stores the message. |
+| Values in a JSON message (`PlayerConfig::max_json_tokens`, from `kSinkMaxJsonTokens`) | 512. The largest message of a server has 98. | The board ignores the message before it allocates memory. |
+| A chunk that is too large for the ring | | The board drops it and counts it. |
+| A chunk of an incorrect type, or a unit that does not decode | | The board counts it as invalid, and the decoder starts again at the next burst. |
 
 ## What a decode failure looks like
 
-Every decode entry point returns `std::expected<..., DecodeError>`. The AC-3 and E-AC-3
-decoders' error is one of seven values: `kTruncated`, `kBadSyncWord`, `kBadCrc`, `kReservedValue`,
-`kUnsupported` (a bsid this decoder does not read), `kInvalidStream` or `kNoReferenceTransform` (a
-build without the direct-form transform, asked for it). `iclforge::ac3::describe()` turns each into a
-sentence. The AC-4 decoder's `iclforge::ac4::DecodeError` has five: `kTruncated`, `kInvalidToc` (the table
-of contents did not parse), `kInvalidStream`, `kUnsupported` (legal AC-4 this decoder does not
-read; `Decoder::refusal_reason()` names it) and `kMissingIFrame` (a frame that needs configuration
-no I-frame has sent yet), and the inspector's `iclforge::ac4::Error` has three (`kTruncated`, `kLostSync`,
-`kUnsupportedBitstreamVersion`).
+Each decode function returns `std::expected<..., DecodeError>`. `iclforge::ac3::describe()` gives a sentence for each value.
 
-By default a frame that fails produces no audio and the caller decides what to do. All three
-decoders take a concealment policy (`DecoderConfig::concealment`; `conceal=repeat|mute|off` on
-`forge decode` and `monitor`, off by default) that returns a frame's worth of audio instead of
-the error, repeating the last good block with a fade or playing silence, so a stream with a
-damaged frame stays continuous. A frame that fails before any frame has decoded has nothing to
-conceal from and still returns its error.
+| Decoder | Values |
+|---|---|
+| AC-3 and E-AC-3 (`iclforge::ac3::DecodeError`) | `kTruncated`, `kBadSyncWord`, `kBadCrc`, `kReservedValue`, `kUnsupported` (a `bsid` that the decoder does not read), `kInvalidStream`, `kNoReferenceTransform` (the build does not have the direct transform) |
+| AC-4 (`iclforge::ac4::DecodeError`) | `kTruncated`, `kInvalidToc`, `kInvalidStream`, `kUnsupported` (`Decoder::refusal_reason()` gives the reason), `kMissingIFrame` (the frame needs an I-frame that did not arrive) |
+| AC-4 inspector (`iclforge::ac4::Error`) | `kTruncated`, `kLostSync`, `kUnsupportedBitstreamVersion` |
 
-A refusal is not a rollback, though. The decoder's own state — overlap-add delay, the §7.3.4
-dither generator, JOC reconstruction — advances block by block as the frame is parsed, and a
-frame refused part-way through has already advanced it as far as it got. On an `_into` form the
-caller's spans are left in an unspecified state for the same reason. Neither is a memory-safety
-problem (nothing is read or written outside its own buffer), but a caller that needs a clean
-state after an error should construct a fresh decoder rather than continue with the one that
-refused.
+By default, a frame with an error gives no audio, and your program decides what to do. The AC-3, E-AC-3 and AC-4 decoders also have error concealment (`DecoderConfig::concealment`). In `forge decode` and `monitor`, use `conceal=repeat|mute|off`. The decoder then repeats the last correct block with a fade, or gives silence. Before the first correct frame, the decoder returns the error.
 
-CRC is checked, on both generations: AC-3 checks `crc1` over the first 5/8 of the frame and
-`crc2` over the whole of it, E-AC-3 checks its single CRC over everything past the sync word.
-`kBadCrc` is a real refusal, not a warning.
+**An error does not restore the earlier state of the decoder.** The overlap memory, the dither generator (§7.3.4) and the JOC state change with each block, up to the block with the error. The content of the `_into` spans is also not defined. This is not a memory-safety problem. If you need a clean state after an error, make a new decoder.
 
-AC-4 differs. A sync frame with the sync word `0xAC41` carries a CRC-16 (Annex G), and
-`iclforge::ac4::scan` and `iclforge::ac4::SyncFrameSplitter` compute it and report the result per frame
-(`SyncFrame::crc_ok`; `forge probe` counts the failures), but neither they nor `iclforge::ac4::Decoder`
-refuse a frame for a bad CRC. A frame with one still reaches the decoder's syntax layer, which is
-why `fuzz_ac4_decode` needs no CRC-repairing mutator. A caller that wants AC-3's behaviour checks
-`crc_ok` itself.
+**CRC.** AC-3 and E-AC-3 check the CRC and refuse a bad frame with `kBadCrc`. AC-3 has `crc1` for the first 5/8 of the frame and `crc2` for the full frame. E-AC-3 has one CRC for all the bytes after the sync word.
+
+**AC-4 is different.** A sync frame with the sync word `0xAC41` has a CRC-16 (Annex G). `iclforge::ac4::scan` and `iclforge::ac4::SyncFrameSplitter` calculate it and report the result in `SyncFrame::crc_ok`. `forge probe` counts the failures. The decoder does not refuse the frame, so examine `crc_ok` in your program if you need this.
 
 ## Reporting an issue
 
-Use [GitHub Security Advisories](https://github.com/iainchesworthlabs/iclforge/security/advisories/new),
-privately — the process and timelines are in
-[SECURITY.md](https://github.com/iainchesworthlabs/iclforge/blob/main/SECURITY.md).
+Use [GitHub Security Advisories](https://github.com/iainchesworthlabs/iclforge/security/advisories/new), which are private. [SECURITY.md](https://github.com/iainchesworthlabs/iclforge/blob/main/SECURITY.md) gives the process and the times.
 
-If you found it while embedding this library, the two things that speed up a fix most are:
+Send these items if you can:
 
-1. **The input.** A stream, WAV or ADM file that reproduces it, however small. If it came out of
-   a fuzzer, the raw corpus file is ideal — it drops straight into
-   `fuzz/regressions/<harness>/` as a permanent regression case.
-2. **Which entry point you called**, and whether you were using an allocating decode form or an
-   `_into` form with your own spans. Those have different contracts and a report that does not
-   say which one is in play can take a while to place.
-
-A sanitizer report (ASan/UBSan stack) is worth more than a description of the symptom, and the
-build that produced it (`forge --version` prints version, commit and toolchain) says whether
-what you hit is already fixed.
+1. **The input.** Send a stream, a WAV file or an ADM file that shows the problem. A small file is better. A file from a fuzzer goes directly into the `regressions/<harness>/` directory of the harness.
+2. **The entry point.** Say which function you called, and if it was an `_into` form with your own spans.
+3. **The report of the sanitizer** (ASan or UBSan), which is more useful than a description.
+4. **The output of `forge --version`.** It gives the version, the commit and the toolchain, and shows if the defect is already corrected.
 
 ## See also
 
-- [Validation](verification.md) — how output correctness is checked, and where the oracles run out
-- [Conformance vectors](conformance-vectors.md) — the published stream set, and what it does and does not prove
-- [`tools/fuzz/README.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/tools/fuzz/README.md) — the harnesses, the differential oracle and its agreement floor
-- [Decoding](library/decoding.md) — the decode API this page describes the boundaries of
-- [C API](library/c-api.md) — the ownership and error conventions in full
+- [Validation](verification.md) describes how the project examines the output, and the limits of the oracles.
+- [Conformance vectors](conformance-vectors.md) describes the published streams and what they prove.
+- [`tools/fuzz/README.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/tools/fuzz/README.md) describes the harnesses and the comparison with FFmpeg.
+- [Decoding](library/decoding.md) describes the decode API.
+- [C API](library/c-api.md) gives the rules for ownership and errors.

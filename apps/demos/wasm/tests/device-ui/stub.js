@@ -512,7 +512,7 @@ function defaultHardware() {
             'Running at 240 MHz',
             "This sink's bus reaches up to 8 slots at 16-bit",
         ],
-        notices: ['No PSRAM in this build: a wide buffer ring, deep DMA queues or an object reconstruction buffer fall back to internal RAM, or may not fit at all.'],
+        notices: ['No PSRAM in this build: a wide buffer ring, deep DMA queues or an object reconstruction buffer use internal RAM, or do not fit.'],
     };
 }
 

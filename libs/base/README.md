@@ -2,12 +2,12 @@
 
 # base
 
-What every codec and service builds on and none owns: the bit reader and writer, the speaker vocabulary, the level and loudness meters, WAV reading and writing, the CPU probe, the signing key with SHA-256 and HMAC-SHA-256, the content-signature core (ECDSA P-256, X.509 chains, Thrift) that no codec owns, the scalar building blocks of the arithmetic tiers and the build version.
+The code that all the codecs use. It has the bit reader and writer, the names of the loudspeakers, the level and loudness meters, and the WAV reader and writer. It also has the CPU detection, the signing key (SHA-256 and HMAC-SHA-256) and the core of the content signature (ECDSA P-256, X.509 chains, Thrift). The last parts are the scalar functions for each arithmetic and the build version.
 
 A library.
 
 - **Uses:** nothing
-- **Used by:** `ac3`, `ac4`, `audio`, `baremetal`, `containers`, `crucible`, `crypto-bench`, `demo-android`, `dsp`, `esp-idf`, `esp-idf-host-tests`, `examples`, `forge`, `hearth`, `iab`, `objects`, `python`, `render`, `tests`, `truehd`, `truehd-probe`
+- **Used by:** `ac3`, `ac4`, `app-media`, `audio`, `baremetal`, `containers`, `crucible`, `crypto-bench`, `demo-android`, `dsp`, `esp-idf`, `esp-idf-host-tests`, `examples`, `forge`, `hearth`, `iab`, `objects`, `python`, `render`, `tests`, `truehd`, `truehd-probe`
 - **CI lanes:** core
 - **CMake target:** `iclforge::base`
 
@@ -15,8 +15,8 @@ A library.
 
 - `include/iclforge/base/`: the public headers
 - `src/`: the implementation and its private headers
-- `tests/`: its tests, one binary
-- `fuzz/`: its libFuzzer harnesses, with their seeds and regressions
+- `tests/`: the tests, in one program
+- `fuzz/`: the libFuzzer harnesses, with their seeds and regressions
 
 ## Build and test
 
@@ -25,8 +25,8 @@ cmake --preset config-linux-gcc && cmake --build --preset build-linux-gcc
 ctest --preset test-linux-gcc -L base
 ```
 
-All the projects are in the one CMake build; `ctest -L` runs this project's tests alone.
+All the projects are in one CMake build. `ctest -L` runs only the tests of this project.
 
-The table of projects, what each uses and the rules it is held to:
+For the table of the projects and their rules, see
 [`tools/checks/projects.json`](../../tools/checks/projects.json) and the
 [projects page](../../docs/projects.md).

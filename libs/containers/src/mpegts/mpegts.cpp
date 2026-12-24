@@ -124,8 +124,6 @@ constexpr std::uint8_t kStreamTypeAtscAc3 = 0x81;
 // with a stream_type value of 0x87 when transmitted as PES streams
 // conforming to ATSC-published standards."
 constexpr std::uint8_t kStreamTypeAtscEac3 = 0x87;
-// TH spec §21.2: the stream_type of TrueHD in a Blu-ray transport stream.
-constexpr std::uint8_t kStreamTypeTruehd = 0x83;
 
 // ISO/IEC 13818-1 Table 2-22's audio stream_id range ('110x xxxx') does not
 // apply to either profile: both put the audio in PES private data, which
@@ -137,6 +135,13 @@ constexpr std::uint8_t kStreamTypeTruehd = 0x83;
 // own multiplexing rules) - the PES payload here is the raw AC-3/E-AC-3
 // access unit, nothing else.
 constexpr std::uint8_t kPesStreamIdPrivateStream1 = 0xBD;
+// ISO/IEC 13818-1 Table 2-22: extended_stream_id, the id that a stream_id_extension follows. A disc
+// tells the parts of one PID apart with it. The three values are libs/containers/ERRATA.md C9's:
+// FFmpeg writes 0x71 for AC-3 and separates a core out of TrueHD at 0x76 and at no other value.
+constexpr std::uint8_t kPesStreamIdExtended = 0xFD;
+constexpr std::uint8_t kStreamIdExtensionAc3 = 0x71;
+constexpr std::uint8_t kStreamIdExtensionTruehd = 0x72;
+constexpr std::uint8_t kStreamIdExtensionAc3Core = 0x76;
 
 // ETSI EN 300 468 Annex D.2, Table D.6.
 constexpr std::uint8_t kTagDvbAc3Descriptor = 0x6A;
@@ -808,13 +813,13 @@ Bytes build_atsc_eac3_descriptor(const ServiceInfo& s) {
 // The program-level registration_descriptor (ISO/IEC 13818-1 §2.6.8) with format_identifier 'HDMV'.
 // FFmpeg's demuxer names stream_type 0x83 as TrueHD only under it: without it ffprobe reports an
 // unknown codec (the libs/containers/ERRATA.md entry C8 has the experiment).
-[[nodiscard]] Bytes build_hdmv_registration_descriptor() {
+// The elementary stream's own, 'AC-3' or 'EAC3', is what FFmpeg's Blu-ray mode gives those two.
+[[nodiscard]] Bytes build_registration_descriptor(std::string_view format_identifier) {
     Bytes d;
-    put_descriptor_header(d, 0x05, 4);
-    d.push_back(std::byte{'H'});
-    d.push_back(std::byte{'D'});
-    d.push_back(std::byte{'M'});
-    d.push_back(std::byte{'V'});
+    put_descriptor_header(d, kTagRegistrationDescriptor, format_identifier.size());
+    for (const char c : format_identifier) {
+        put_byte(d, static_cast<std::uint8_t>(c));
+    }
     return d;
 }
 
@@ -828,6 +833,9 @@ Bytes build_atsc_eac3_descriptor(const ServiceInfo& s) {
         return build_dvb_ac4_descriptor();
     }
     const bool eac3 = track.codec == AudioCodec::kEac3;
+    if (profile == BroadcastProfile::kBluray) {
+        return build_registration_descriptor(eac3 ? "EAC3" : "AC-3");
+    }
     if (profile == BroadcastProfile::kAtsc) {
         return eac3 ? build_atsc_eac3_descriptor(track.service)
                     : build_atsc_ac3_descriptor(track.service);
@@ -839,6 +847,9 @@ Bytes build_atsc_eac3_descriptor(const ServiceInfo& s) {
 [[nodiscard]] std::uint8_t stream_type_for(const AudioTrack& track, BroadcastProfile profile) {
     if (track.codec == AudioCodec::kTruehd) {
         return kStreamTypeTruehd;
+    }
+    if (profile == BroadcastProfile::kBluray) {
+        return track.codec == AudioCodec::kEac3 ? kStreamTypeHdmvEac3 : kStreamTypeAtscAc3;
     }
     if (profile != BroadcastProfile::kAtsc) {
         // DVB: 0x06 for all three codecs - the descriptor is the
@@ -922,16 +933,17 @@ void write_psi_packet(Bytes& out, std::uint16_t pid, std::uint8_t& cc, const Byt
 
 // program_clock_reference: 33-bit base (90 kHz) + 6 reserved bits (all 1) +
 // 9-bit extension (27 MHz remainder, 0-299) - ISO/IEC 13818-1 §2.4.2.2,
-// Table 2-6. This module's whole timing model runs off the same 90 kHz
-// count PTS uses (see mux()'s stamp_90k), so the extension is always 0:
-// there is no finer-grained clock anywhere in this module to put there, and
-// 0 is exactly as valid as any other value in that field.
-void write_pcr(Bytes& pkt, std::uint64_t pcr_base_90k) {
-    const std::uint64_t base = pcr_base_90k & 0x1'FFFF'FFFFull;  // 33 bits
-    const std::uint64_t word = (base << 15) | (0x3Full << 9);    // reserved(6)=111111, extension(9)=0
-    for (int i = 5; i >= 0; --i) {
-        put_byte(pkt, static_cast<std::uint8_t>(word >> (8 * i)));
+// Table 2-6. This module's timing model runs off the same 90 kHz count PTS
+// uses (see clock_90k), so the extension is 0. A source packet is the
+// exception: its arrival time is in 27 MHz, and stamp_arrival writes that.
+[[nodiscard]] std::array<std::byte, 6> pcr_field(std::uint64_t base_90k, std::uint32_t extension) {
+    const std::uint64_t base = base_90k & 0x1'FFFF'FFFFull;                // 33 bits
+    const std::uint64_t word = (base << 15) | (0x3Full << 9) | extension;  // reserved(6)=111111
+    std::array<std::byte, 6> field{};
+    for (std::size_t i = 0; i < field.size(); ++i) {
+        field[i] = static_cast<std::byte>((word >> (8 * (5 - i))) & 0xFFu);
     }
+    return field;
 }
 
 // PTS/DTS field encoding, ISO/IEC 13818-1 §2.4.3.7, Table 2-21 - the 5-byte
@@ -970,8 +982,9 @@ void append_adaptation_field(Bytes& pkt, std::size_t total_len, bool pcr_present
     put_byte(pkt, flags);
     std::size_t used = 1;
     if (pcr_present) {
-        write_pcr(pkt, pcr_base_90k);
-        used += 6;
+        const auto field = pcr_field(pcr_base_90k, 0);
+        pkt.insert(pkt.end(), field.begin(), field.end());
+        used += field.size();
     }
     // Remaining budget, if any, is pure stuffing - ISO/IEC 13818-1 §2.4.3.5:
     // "stuffing_byte - This is a fixed 8-bit value equal to '1111 1111'".
@@ -987,22 +1000,24 @@ void append_adaptation_field(Bytes& pkt, std::size_t total_len, bool pcr_present
 // E-AC-3 access unit is far smaller than that ceiling, so this is a defensive
 // check rather than something real material is expected to hit.
 std::expected<Bytes, MuxError> build_pes_packet(std::span<const std::byte> access_unit,
-                                                std::uint64_t pts_90k) {
-    constexpr std::size_t kHeaderAfterLengthField = 3 + 5;  // flags(3) + PTS(5)
-    // start_code_prefix(3) + stream_id(1) + PES_packet_length field(2), then
-    // kHeaderAfterLengthField.
-    constexpr std::size_t kFixedHeaderBytes = 6 + kHeaderAfterLengthField;
-    const std::size_t pes_packet_length = kHeaderAfterLengthField + access_unit.size();
+                                                std::uint64_t pts_90k,
+                                                std::optional<std::uint8_t> stream_id_extension) {
+    // PTS(5), then the PES extension(3) that holds a stream_id_extension.
+    const std::size_t header_data_length = stream_id_extension.has_value() ? 5 + 3 : 5;
+    const std::size_t header_after_length_field = 3 + header_data_length;  // flags(3)
+    const std::size_t pes_packet_length = header_after_length_field + access_unit.size();
     if (pes_packet_length > 0xFFFFu) {
         return std::unexpected(MuxError::kFrameTooLarge);
     }
 
     Bytes pes;
-    pes.reserve(kFixedHeaderBytes + access_unit.size());
+    // start_code_prefix(3) + stream_id(1) + PES_packet_length field(2) come first.
+    pes.reserve(6 + pes_packet_length);
     put_byte(pes, 0x00);
     put_byte(pes, 0x00);
     put_byte(pes, 0x01);  // packet_start_code_prefix
-    put_byte(pes, kPesStreamIdPrivateStream1);
+    put_byte(pes,
+             stream_id_extension.has_value() ? kPesStreamIdExtended : kPesStreamIdPrivateStream1);
     put_be16(pes, static_cast<std::uint16_t>(pes_packet_length));
     // '10'(2, fixed marker) + PES_scrambling_control(2)='00' +
     // PES_priority(1)=0 + data_alignment_indicator(1)=1 (the payload is
@@ -1011,10 +1026,18 @@ std::expected<Bytes, MuxError> build_pes_packet(std::span<const std::byte> acces
     put_byte(pes, 0x84);
     // PTS_DTS_flags(2)='10' (PTS only - audio never reorders, so no DTS) +
     // ESCR/ES_rate/DSM_trick_mode/additional_copy_info/PES_CRC/
-    // PES_extension flags, all 0.
-    put_byte(pes, 0x80);
-    put_byte(pes, 0x05);  // PES_header_data_length: just the 5-byte PTS
+    // PES_extension flags, all 0 but the last where there is a stream_id_extension.
+    put_byte(pes, stream_id_extension.has_value() ? 0x81 : 0x80);
+    put_byte(pes, static_cast<std::uint8_t>(header_data_length));  // PES_header_data_length
     write_pts(pes, pts_90k);
+    if (stream_id_extension.has_value()) {
+        // §2.4.3.7: no private data, pack header, sequence counter or P-STD buffer(4)='0000',
+        // reserved(3)='111', PES_extension_flag_2(1)=1; marker(1)=1, PES_extension_field_length(7)
+        // = 1; stream_id_extension_flag(1)='0', which says that the id follows, and the id(7).
+        put_byte(pes, 0x0F);
+        put_byte(pes, 0x81);
+        put_byte(pes, static_cast<std::uint8_t>(*stream_id_extension & 0x7Fu));
+    }
     pes.insert(pes.end(), access_unit.begin(), access_unit.end());
     return pes;
 }
@@ -1028,8 +1051,9 @@ std::expected<Bytes, MuxError> build_pes_packet(std::span<const std::byte> acces
 // true, not an approximation). Whichever packet turns out to be the last one
 // gets whatever adaptation-field stuffing it needs to land on exactly 188
 // bytes - a Transport Stream packet has no other way to be short.
+// An AC-3 core frame gets neither (`pcr_base_90k` empty): the access unit after it has both.
 void emit_pes_packets(Bytes& out, std::uint16_t pid, std::uint8_t& cc,
-                      std::span<const std::byte> pes, std::uint64_t pcr_base_90k) {
+                      std::span<const std::byte> pes, std::optional<std::uint64_t> pcr_base_90k) {
     std::size_t offset = 0;
     bool first = true;
     while (offset < pes.size()) {
@@ -1043,7 +1067,8 @@ void emit_pes_packets(Bytes& out, std::uint16_t pid, std::uint8_t& cc,
         bool has_adaptation = false;
         std::size_t adapt_len = 0;
 
-        if (first) {
+        const bool stamped = first && pcr_base_90k.has_value();
+        if (stamped) {
             // Reserve 1 (adaptation_field_length byte) + 1 (flags) + 6 (PCR)
             // = 8 of the 184-byte payload budget; 183 - take always lands
             // exactly on 7 (no stuffing) when take is the full 176, and
@@ -1067,8 +1092,8 @@ void emit_pes_packets(Bytes& out, std::uint16_t pid, std::uint8_t& cc,
         cc = static_cast<std::uint8_t>((cc + 1) & 0x0Fu);
 
         if (has_adaptation) {
-            append_adaptation_field(pkt, adapt_len, /*pcr_present=*/first, pcr_base_90k,
-                                    /*random_access=*/first);
+            append_adaptation_field(pkt, adapt_len, /*pcr_present=*/stamped,
+                                    pcr_base_90k.value_or(0), /*random_access=*/stamped);
         }
         pkt.insert(pkt.end(), pes.begin() + static_cast<std::ptrdiff_t>(offset),
                   pes.begin() + static_cast<std::ptrdiff_t>(offset + take));
@@ -1078,6 +1103,119 @@ void emit_pes_packets(Bytes& out, std::uint16_t pid, std::uint8_t& cc,
         offset += take;
         first = false;
     }
+}
+
+// The 90 kHz clock both stamps come from: when access unit `index` starts, by
+// the cumulative sample count, the same way iclforge::containers::matroska::mux
+// derives its millisecond timestamps - see that module's own comment on why the
+// cumulative count is used rather than a per-frame increment (a frame duration
+// that is not a whole number of clock ticks - 1536 samples at 44.1 kHz, for
+// one - rounds without the error ever accumulating).
+std::uint64_t clock_90k(const AudioTrack& track, std::size_t index) {
+    return static_cast<std::uint64_t>(index) * track.samples_per_frame * 90'000ull /
+           track.sample_rate;
+}
+
+// The TS packets of access unit `index`. The PCR in its first packet is the
+// time that packet arrives (ISO/IEC 13818-1 §2.4.2.2) and the rest of the unit
+// arrives by the next unit's PCR, so that is the earliest time the unit can be
+// presented: a PTS equal to its own PCR would ask a decoder for audio it has
+// received one packet of.
+std::expected<void, MuxError> emit_access_unit(Bytes& out, const AudioTrack& track,
+                                               const MuxOptions& options, std::uint8_t& cc,
+                                               std::span<const std::byte> access_unit,
+                                               std::size_t index) {
+    std::optional<std::uint8_t> stream_id_extension;
+    if (options.source_packets && track.codec == AudioCodec::kTruehd) {
+        stream_id_extension = kStreamIdExtensionTruehd;
+    } else if (options.source_packets && track.codec == AudioCodec::kAc3) {
+        stream_id_extension = kStreamIdExtensionAc3;
+    }
+    const auto pes =
+        build_pes_packet(access_unit, clock_90k(track, index + 1), stream_id_extension);
+    if (!pes.has_value()) {
+        return std::unexpected(pes.error());
+    }
+    emit_pes_packets(out, options.audio_pid, cc, *pes, clock_90k(track, index));
+    return {};
+}
+
+// --- Blu-ray source packets --------------------------------------------------
+
+// A disc's aligned unit: 32 source packets, 6144 bytes. FFmpeg's m2ts mode fills its last one too.
+constexpr std::size_t kAlignedUnitPackets = 32;
+
+// An AC-3 core's own frame, whatever the TrueHD beside it runs at.
+constexpr std::uint64_t kCoreFrameSamples = 1536;
+constexpr std::uint64_t kCoreSampleRate = 48'000;
+
+// The 27 MHz system clock when access unit `index` starts, from the cumulative count as clock_90k.
+std::uint64_t clock_27m(const AudioTrack& track, std::size_t index) {
+    return static_cast<std::uint64_t>(index) * track.samples_per_frame * 27'000'000ull /
+           track.sample_rate;
+}
+
+// Puts a TP_extra_header ahead of one packet: copy_permission_indicator(2)='00' (copy freely) and
+// arrival_time_stamp(30), the 27 MHz clock's low bits. A PCR the packet holds becomes that same
+// time, which is what a PCR is (ISO/IEC 13818-1 §2.4.2.2), to the full 27 MHz.
+void stamp_arrival(Bytes& out, std::span<const std::byte> packet, std::uint64_t arrival_27m) {
+    put_be32(out, static_cast<std::uint32_t>(arrival_27m & 0x3FFF'FFFFull));
+    const std::size_t at = out.size();
+    out.insert(out.end(), packet.begin(), packet.end());
+    const bool has_adaptation = (std::to_integer<std::uint8_t>(packet[3]) & 0x20u) != 0;
+    if (has_adaptation && packet[4] != std::byte{0} &&
+        (std::to_integer<std::uint8_t>(packet[5]) & 0x10u) != 0) {
+        const auto field =
+            pcr_field(arrival_27m / 300, static_cast<std::uint32_t>(arrival_27m % 300));
+        std::ranges::copy(field, out.begin() + static_cast<std::ptrdiff_t>(at + 6));
+    }
+}
+
+// The 188-byte packets of one access unit as source packets, the unit's time shared out evenly.
+Bytes to_source_packets(const Bytes& packets, const AudioTrack& track, std::size_t index) {
+    const std::uint64_t start = clock_27m(track, index);
+    const std::uint64_t length = clock_27m(track, index + 1) - start;
+    const std::size_t count = packets.size() / kTsPacketSize;
+    Bytes out;
+    out.reserve(count * (kTsPacketSize + 4));
+    for (std::size_t i = 0; i < count; ++i) {
+        stamp_arrival(out, std::span{packets}.subspan(i * kTsPacketSize, kTsPacketSize),
+                      start + length * i / count);
+    }
+    return out;
+}
+
+// What mux() and Writer::create both refuse.
+std::optional<MuxError> refusal(const AudioTrack& track, const MuxOptions& options) {
+    if (track.channels <= 0 || track.sample_rate == 0 || track.samples_per_frame == 0) {
+        return MuxError::kInvalidTrack;
+    }
+    if (options.pmt_pid == options.audio_pid || options.pmt_pid == kPatPid ||
+        options.audio_pid == kPatPid) {
+        return MuxError::kInvalidOptions;
+    }
+    // ATSC never registered AC-4 for MPEG-2 TS (A/342-2 is ATSC 3.0's ROUTE/MMT, not 13818-1), and
+    // no Blu-ray carriage of it is known: refusing beats inventing a stream_type.
+    if (track.codec == AudioCodec::kAc4 && options.profile != BroadcastProfile::kDvb) {
+        return MuxError::kInvalidOptions;
+    }
+    const bool bluray = options.profile == BroadcastProfile::kBluray;
+    // TrueHD is Blu-ray's alone (TH spec §21.2), and so are source packets.
+    if ((track.codec == AudioCodec::kTruehd || options.source_packets) && !bluray) {
+        return MuxError::kInvalidOptions;
+    }
+    return std::nullopt;
+}
+
+// Access units from one PAT+PMT to the next. The automatic value is as many as
+// fit in 100 ms.
+std::size_t psi_period(const AudioTrack& track, const MuxOptions& options) {
+    if (options.psi_repeat_every_au != 0) {
+        return options.psi_repeat_every_au;
+    }
+    const std::uint64_t in_100_ms =
+        track.sample_rate / (10ull * std::uint64_t{track.samples_per_frame});
+    return static_cast<std::size_t>(std::max<std::uint64_t>(in_100_ms, 1));
 }
 
 }  // namespace
@@ -1110,77 +1248,58 @@ std::string_view describe(MuxError error) {
         case MuxError::kInvalidTrack:
             return "invalid track: channels, sample rate and samples_per_frame are required";
         case MuxError::kInvalidOptions:
-            return "invalid options: pmt_pid and audio_pid must differ and neither may be 0x0000";
+            return "invalid options: pmt_pid and audio_pid must differ and neither may be 0x0000, "
+                   "and the profile must carry the codec";
         case MuxError::kFrameTooLarge:
             return "access unit too large for one PES packet";
+        case MuxError::kNoCoreHere:
+            return "an AC-3 core goes only beside TrueHD at 48, 96 or 192 kHz in an .m2ts file";
     }
     return "unknown error";
+}
+
+MuxOptions m2ts_options() {
+    MuxOptions options;
+    options.profile = BroadcastProfile::kBluray;
+    options.pmt_pid = 0x0100;
+    options.audio_pid = 0x1100;
+    options.source_packets = true;
+    return options;
+}
+
+std::expected<std::vector<std::byte>, MuxError> mux_with_core(
+    const AudioTrack& track, std::span<const std::span<const std::byte>> frames,
+    std::span<const std::span<const std::byte>> core_frames, const MuxOptions& options) {
+    if (frames.empty()) {
+        return std::unexpected(MuxError::kNoFrames);
+    }
+    auto writer = Writer::create(track, options);
+    if (!writer.has_value()) {
+        return std::unexpected(writer.error());
+    }
+    for (const auto& frame : core_frames) {
+        const auto queued = writer->push_core(frame);
+        if (!queued.has_value()) {
+            return std::unexpected(queued.error());
+        }
+    }
+    Bytes out;
+    for (const auto& frame : frames) {
+        const auto packets = writer->push(frame);
+        if (!packets.has_value()) {
+            return std::unexpected(packets.error());
+        }
+        out.insert(out.end(), packets->begin(), packets->end());
+    }
+    const Bytes tail = writer->finalize();
+    out.insert(out.end(), tail.begin(), tail.end());
+    return out;
 }
 
 std::expected<std::vector<std::byte>, MuxError> mux(
     const AudioTrack& track, std::span<const std::span<const std::byte>> frames,
     const MuxOptions& options) {
-    if (frames.empty()) {
-        return std::unexpected(MuxError::kNoFrames);
-    }
-    if (track.channels <= 0 || track.sample_rate == 0 || track.samples_per_frame == 0) {
-        return std::unexpected(MuxError::kInvalidTrack);
-    }
-    if (options.pmt_pid == options.audio_pid || options.pmt_pid == kPatPid ||
-        options.audio_pid == kPatPid) {
-        return std::unexpected(MuxError::kInvalidOptions);
-    }
-    if (track.codec == AudioCodec::kAc4 && options.profile == BroadcastProfile::kAtsc) {
-        // ATSC never registered AC-4 for MPEG-2 TS (A/342-2 is ATSC 3.0's
-        // ROUTE/MMT, not 13818-1) - refusing beats inventing a stream_type.
-        return std::unexpected(MuxError::kInvalidOptions);
-    }
-    // TrueHD is Blu-ray's alone (TH spec §21.2), and the Blu-ray profile writes nothing else.
-    if ((track.codec == AudioCodec::kTruehd) != (options.profile == BroadcastProfile::kBluray)) {
-        return std::unexpected(MuxError::kInvalidOptions);
-    }
-
-    const Bytes descriptor = build_descriptor(track, options.profile);
-    const Bytes pat_section =
-        build_pat_section(options.transport_stream_id, options.program_number, options.pmt_pid);
-    const Bytes pmt_section = build_pmt_section(options.program_number, options.audio_pid,
-                                                stream_type_for(track, options.profile), descriptor,
-                                                options.profile == BroadcastProfile::kBluray
-                                                    ? build_hdmv_registration_descriptor()
-                                                    : Bytes{});
-
-    // PTS and PCR share one 90 kHz clock derived from the cumulative sample
-    // count, the same way iclforge::containers::matroska::mux derives its millisecond timestamps -
-    // see that module's own comment on why the cumulative count is used
-    // rather than a per-frame increment (a frame duration that is not a
-    // whole number of clock ticks - 1536 samples at 44.1 kHz, for one -
-    // rounds without the error ever accumulating).
-    const auto stamp_90k = [&](std::size_t index) {
-        return static_cast<std::uint64_t>(index) * track.samples_per_frame * 90'000ull /
-               track.sample_rate;
-    };
-
-    Bytes out;
-    std::uint8_t pat_cc = 0;
-    std::uint8_t pmt_cc = 0;
-    std::uint8_t audio_cc = 0;
-    const std::uint32_t psi_period = std::max<std::uint32_t>(options.psi_repeat_every_au, 1);
-
-    for (std::size_t i = 0; i < frames.size(); ++i) {
-        if (i % psi_period == 0) {
-            write_psi_packet(out, kPatPid, pat_cc, pat_section);
-            write_psi_packet(out, options.pmt_pid, pmt_cc, pmt_section);
-        }
-
-        const auto pts = stamp_90k(i);
-        auto pes = build_pes_packet(frames[i], pts);
-        if (!pes.has_value()) {
-            return std::unexpected(pes.error());
-        }
-        emit_pes_packets(out, options.audio_pid, audio_cc, *pes, pts);
-    }
-
-    return out;
+    return mux_with_core(track, frames, {}, options);
 }
 
 std::expected<std::vector<std::byte>, MuxError> mux(
@@ -1192,23 +1311,8 @@ std::expected<std::vector<std::byte>, MuxError> mux(
 
 std::expected<Writer, MuxError> Writer::create(const AudioTrack& track,
                                                const MuxOptions& options) {
-    // The same refusals as mux(), minus kNoFrames - an incremental writer
-    // cannot know yet whether frames will arrive.
-    if (track.channels <= 0 || track.sample_rate == 0 || track.samples_per_frame == 0) {
-        return std::unexpected(MuxError::kInvalidTrack);
-    }
-    if (options.pmt_pid == options.audio_pid || options.pmt_pid == kPatPid ||
-        options.audio_pid == kPatPid) {
-        return std::unexpected(MuxError::kInvalidOptions);
-    }
-    if (track.codec == AudioCodec::kAc4 && options.profile == BroadcastProfile::kAtsc) {
-        // ATSC never registered AC-4 for MPEG-2 TS (A/342-2 is ATSC 3.0's
-        // ROUTE/MMT, not 13818-1) - refusing beats inventing a stream_type.
-        return std::unexpected(MuxError::kInvalidOptions);
-    }
-    // TrueHD is Blu-ray's alone (TH spec §21.2), and the Blu-ray profile writes nothing else.
-    if ((track.codec == AudioCodec::kTruehd) != (options.profile == BroadcastProfile::kBluray)) {
-        return std::unexpected(MuxError::kInvalidOptions);
+    if (const auto refused = refusal(track, options)) {
+        return std::unexpected(*refused);
     }
     const Bytes descriptor = build_descriptor(track, options.profile);
     return Writer(
@@ -1217,7 +1321,7 @@ std::expected<Writer, MuxError> Writer::create(const AudioTrack& track,
         build_pmt_section(options.program_number, options.audio_pid,
                           stream_type_for(track, options.profile), descriptor,
                           options.profile == BroadcastProfile::kBluray
-                              ? build_hdmv_registration_descriptor()
+                              ? build_registration_descriptor("HDMV")
                               : Bytes{}));
 }
 
@@ -1228,29 +1332,70 @@ Writer::Writer(AudioTrack track, MuxOptions options, std::vector<std::byte> pat_
       pat_section_(std::move(pat_section)),
       pmt_section_(std::move(pmt_section)) {}
 
+std::expected<void, MuxError> Writer::push_core(std::span<const std::byte> frame) {
+    if (!options_.source_packets || track_.codec != AudioCodec::kTruehd ||
+        track_.sample_rate % kCoreSampleRate != 0) {
+        return std::unexpected(MuxError::kNoCoreHere);
+    }
+    core_.emplace_back(frame.begin(), frame.end());
+    return {};
+}
+
 std::expected<std::vector<std::byte>, MuxError> Writer::push(
     std::span<const std::byte> access_unit) {
-    // One iteration of mux()'s own loop, with the cross-unit state - the
-    // continuity counters and the index the 90 kHz clock derives from -
-    // living on this object instead of the stack. Same statements, same
-    // order, so the concatenated output is mux()'s, byte for byte.
     Bytes out;
-    const std::uint32_t psi_period = std::max<std::uint32_t>(options_.psi_repeat_every_au, 1);
-    if (index_ % psi_period == 0) {
+    if (index_ % psi_period(track_, options_) == 0) {
         write_psi_packet(out, kPatPid, pat_cc_, pat_section_);
         write_psi_packet(out, options_.pmt_pid, pmt_cc_, pmt_section_);
     }
-    const std::uint64_t pts = static_cast<std::uint64_t>(index_) * track_.samples_per_frame *
-                              90'000ull / track_.sample_rate;
-    auto pes = build_pes_packet(access_unit, pts);
-    if (!pes.has_value()) {
-        return std::unexpected(pes.error());
+    // The core frames that start before this unit ends. One presented when the unit after this one
+    // starts, or later, has then arrived in time, as an access unit has (see emit_access_unit).
+    while (!core_.empty()) {
+        const std::uint64_t start = core_index_ * kCoreFrameSamples;
+        if (start * track_.sample_rate >=
+            (std::uint64_t{index_} + 1) * track_.samples_per_frame * kCoreSampleRate) {
+            break;
+        }
+        const auto pes =
+            build_pes_packet(core_.front(), start * 90'000 / kCoreSampleRate + clock_90k(track_, 1),
+                             kStreamIdExtensionAc3Core);
+        if (!pes.has_value()) {
+            return std::unexpected(pes.error());
+        }
+        emit_pes_packets(out, options_.audio_pid, audio_cc_, *pes, std::nullopt);
+        core_.pop_front();
+        ++core_index_;
     }
-    emit_pes_packets(out, options_.audio_pid, audio_cc_, *pes, pts);
+    const auto emitted = emit_access_unit(out, track_, options_, audio_cc_, access_unit, index_);
+    if (!emitted.has_value()) {
+        return std::unexpected(emitted.error());
+    }
+    if (options_.source_packets) {
+        source_packets_ += out.size() / kTsPacketSize;
+        out = to_source_packets(out, track_, index_);
+    }
     ++index_;
     return out;
 }
 
-std::vector<std::byte> Writer::finalize() { return {}; }
+std::vector<std::byte> Writer::finalize() {
+    Bytes out;
+    if (!options_.source_packets || source_packets_ % kAlignedUnitPackets == 0) {
+        return out;
+    }
+    const std::size_t count = kAlignedUnitPackets - source_packets_ % kAlignedUnitPackets;
+    // ISO/IEC 13818-1 §2.4.3.3: PID 0x1FFF, payload only; its bytes have no meaning.
+    Bytes null_packet;
+    put_byte(null_packet, kSyncByte);
+    put_be16(null_packet, kNullPid);
+    put_byte(null_packet, 0x10);
+    null_packet.resize(kTsPacketSize, std::byte{0xFF});
+    Bytes packets;
+    for (std::size_t i = 0; i < count; ++i) {
+        packets.insert(packets.end(), null_packet.begin(), null_packet.end());
+    }
+    source_packets_ += count;
+    return to_source_packets(packets, track_, index_);
+}
 
 }  // namespace iclforge::containers::mpegts

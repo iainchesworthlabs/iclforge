@@ -61,8 +61,6 @@ ENV_CLI = "ICLFORGE_CLI"
 STRICT = ["-v", "warning", "-xerror", "-err_detect", "crccheck+bitstream+buffer+explode"]
 CHUNK_FRAMES = 1 << 16
 EXTENSIONS = {".m2ts", ".mts", ".ts", ".mkv", ".mka", ".mp4", ".m4a", ".thd", ".mlp", ".truehd"}
-# FFmpeg returns the channels of these layouts in the order of its own layout bits.
-EXPECTED_FFMPEG_ORDER = {7: [0, 1, 2, 5, 6, 3, 4], 8: [0, 1, 2, 3, 6, 7, 4, 5]}
 
 
 # --- containers --------------------------------------------------------------------------------
@@ -398,10 +396,7 @@ def check_track(
         if order is not None and same_length:
             row.verdict = "identical"
             if order != list(range(len(order))):
-                note = f"FFmpeg channel order {order}"
-                if EXPECTED_FFMPEG_ORDER.get(len(order)) == order:
-                    note += " (its layout order, ERRATA 33)"
-                row.notes.append(note)
+                row.notes.append(f"FFmpeg channel order {order}")
         else:
             row.failed = True
             row.verdict = "DIFFERENT"

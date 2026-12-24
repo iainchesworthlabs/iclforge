@@ -304,7 +304,7 @@ TEST_CASE("metadata insert adds a field an E-AC-3 stream lacks, and the audio do
                     log) == 0);
     const auto text = read_log(log);
     INFO(text);
-    CHECK(text.find("gained a field") != std::string::npos);
+    CHECK(text.find("syncframes got longer") != std::string::npos);
     CHECK(fs::file_size(grown) > fs::file_size(source));
 
     const auto before = iclforge::ac3::io::read_frame_metadata(read_bytes(source));
@@ -323,16 +323,62 @@ TEST_CASE("metadata insert adds a field an E-AC-3 stream lacks, and the audio do
     require_same_audio(source, grown, "meta_insert_audio");
 }
 
-TEST_CASE("metadata insert cannot grow an AC-3 frame", "[cli][metadata]") {
+TEST_CASE("metadata insert takes an AC-3 field from the padding of the frames", "[cli][metadata]") {
     const auto dir = scratch_dir();
-    const auto source = make_stream("meta_insert_ac3.ac3", "encode", "51");
+    // Steady tones leave padding in every frame at this rate.
+    const auto source = make_stream("meta_insert_ac3_pad.ac3", "encode", "51");
+    const auto out = dir / "meta_insert_ac3_pad_out.ac3";
+    const auto log = dir / "meta_insert_ac3_pad.log";
+    REQUIRE(run_cli("metadata " + quoted(source) + " " + quoted(out) + " compr=-6 insert", log) ==
+            0);
+    CHECK(fs::file_size(out) == fs::file_size(source));
+    CHECK_FALSE(iclforge::ac3::io::read_frame_metadata(read_bytes(source))->compr.has_value());
+    const auto after = iclforge::ac3::io::read_frame_metadata(read_bytes(out));
+    REQUIRE(after.has_value());
+    CHECK(after->compr.has_value());
+    require_same_audio(source, out, "meta_insert_ac3_pad_audio");
+}
+
+TEST_CASE("metadata insert=next-rate gives an AC-3 stream the room its frames lack",
+          "[cli][metadata]") {
+    const auto dir = scratch_dir();
+    const auto wav = dir / "meta_insert_noise.wav";
+    const auto source = dir / "meta_insert_ac3.ac3";
     const auto out = dir / "meta_insert_ac3_out.ac3";
     const auto log = dir / "meta_insert_ac3.log";
     fs::remove(out);
+
+    // Noise fills the frames, each to a different point, so some of them have
+    // less than a byte left. One is enough for the refusal.
+    std::vector<std::vector<float>> noise(2, std::vector<float>(96000));
+    std::uint32_t state = 1;
+    for (auto& channel : noise) {
+        for (float& sample : channel) {
+            state = state * 1664525U + 1013904223U;
+            sample = static_cast<float>(state >> 16) / 131072.0F - 0.25F;
+        }
+    }
+    REQUIRE(iclforge::ac3::io::write_wav_f32(wav.string(), noise, 48000).has_value());
+    REQUIRE(run_cli("encode " + quoted(wav) + " " + quoted(source) + " 448 stereo", log) == 0);
     REQUIRE(run_cli("metadata " + quoted(source) + " " + quoted(out) + " compr=-6 insert", log) ==
             1);
-    CHECK(read_log(log).find("does not transmit that field") != std::string::npos);
+    const auto refusal = read_log(log);
+    INFO(refusal);
+    CHECK(refusal.find("no spare byte of padding") != std::string::npos);
+    CHECK(refusal.find("insert=next-rate") != std::string::npos);
     CHECK_FALSE(fs::exists(out));
+
+    REQUIRE(run_cli("metadata " + quoted(source) + " " + quoted(out) + " compr=-6 insert=next-rate",
+                    log) == 0);
+    const auto after = iclforge::ac3::io::read_frame_metadata(read_bytes(out));
+    REQUIRE(after.has_value());
+    CHECK(after->bytes == 2048);  // 512 kbit/s at 48 kHz, up from 448
+    CHECK(after->compr.has_value());
+    require_same_audio(source, out, "meta_insert_ac3_audio");
+
+    // Anything else after the '=' is not a way to insert.
+    CHECK(run_cli("metadata " + quoted(source) + " " + quoted(out) + " compr=-6 insert=512", log) !=
+          0);
 }
 
 TEST_CASE("metadata stamps compr onto a stream that carries one", "[cli][metadata]") {
@@ -760,6 +806,105 @@ TEST_CASE("transcode reads a legacy-core stream's Annex E dependent, not just th
     for (const double hz : {kLegacyCoreBedHz[3], kLegacyCoreBedHz[4]}) {
         INFO("not expecting the bed's own surround tone at " << hz << " Hz to survive");
         CHECK(best_channel_power(*decoded, hz) < 100.0 * std::max(silent, 1.0));
+    }
+}
+
+// The analysis and carrier commands' own versions of that trap: each chose its
+// reader from the first frame's bsid, which is the core's, so qc, levels,
+// loudness and normalize stopped at the first dependent, and spdif wrapped
+// every dependent as an AC-3 frame of its own, at twice the stream's length.
+TEST_CASE("qc, levels, loudness and normalize measure a legacy-core stream",
+          "[cli][analysis][legacy_core]") {
+    const auto dir = scratch_dir();
+    const auto source = write_legacy_core_stream("tx_legacy_core.ec3");
+    const auto log = dir / "legacy_core_measure.log";
+    const auto text_of = [&](const std::string& args) {
+        const auto rc = run_cli(args, log);
+        auto text = read_log(log);
+        INFO(text);
+        REQUIRE(rc == 0);
+        return text;
+    };
+
+    const auto bed = text_of("qc " + quoted(source));
+    CHECK(bed.find("(E-AC-3, 3/2 + LFE, 48000 Hz, 16 access unit(s), 0.51 s)") !=
+          std::string::npos);
+    CHECK(bed.find("this stream carries dependent substreams") != std::string::npos);
+    const auto rendered = text_of("qc " + quoted(source) + " layout=rendered");
+    CHECK(rendered.find("(E-AC-3, L C R Ls Rs Lrs Rrs LFE, 48000 Hz, 16 access unit(s), 0.51 s)") !=
+          std::string::npos);
+
+    const auto levels = text_of("levels " + quoted(source));
+    CHECK(levels.find("16 access units, 2 substreams each, 8 channels, 48000 Hz") !=
+          std::string::npos);
+    CHECK(text_of("loudness " + quoted(source)).find("E-AC-3, the first programme") !=
+          std::string::npos);
+
+    const auto normalised = dir / "legacy_core_normalised.ec3";
+    CHECK(text_of("normalize " + quoted(source) + " " + quoted(normalised))
+              .find("(32 syncframes, audio untouched)") != std::string::npos);
+    require_same_audio(source, normalised, "legacy_core_normalised");
+}
+
+TEST_CASE("spdif puts a legacy-core stream's whole access units in E-AC-3 bursts",
+          "[cli][spdif][legacy_core]") {
+    const auto dir = scratch_dir();
+    const auto source = write_legacy_core_stream("tx_legacy_core.ec3");
+    const auto carrier = dir / "legacy_core_spdif.wav";
+    const auto log = dir / "legacy_core_spdif.log";
+    REQUIRE(run_cli("spdif " + quoted(source) + " " + quoted(carrier), log) == 0);
+    CHECK(read_log(log).find("(192000 Hz carrier)") != std::string::npos);
+
+    // One 24,576-byte burst (6144 frames, IEC 61937-3) for each unit's 1536 samples.
+    constexpr std::uintmax_t kWavHeaderBytes = 44;
+    CHECK(fs::file_size(carrier) == kWavHeaderBytes + 16 * 24576);
+
+    const auto recovered = dir / "legacy_core_unspdif.ec3";
+    REQUIRE(run_cli("unspdif " + quoted(carrier) + " " + quoted(recovered), log) == 0);
+    CHECK(read_log(log).find("unwrapped 16 E-AC-3 bursts") != std::string::npos);
+    const bool same = read_bytes(recovered) == read_bytes(source);
+    CHECK(same);
+}
+
+// §E2.3.1.4: a syncframe can code 1, 2 or 3 blocks rather than 6. qc counted
+// 1536 samples for every one, so a stream of one-block frames read six times
+// as long as it is.
+TEST_CASE("qc states the length of a stream of one-block frames", "[cli][qc]") {
+    const auto dir = scratch_dir();
+    const auto wav = dir / "one_block_source.wav";
+    REQUIRE(iclforge::ac3::io::write_wav_f32(wav.string(), tone_channels(2, 48000, 48000), 48000)
+                .has_value());
+    const auto stream = dir / "one_block.ec3";
+    const auto log = dir / "one_block.log";
+    REQUIRE(run_cli("eac3-encode " + quoted(wav) + " " + quoted(stream) + " 192 numblkscod:0",
+                    log) == 0);
+    const auto scanned = iclforge::ac3::io::scan(read_bytes(stream));
+    REQUIRE(scanned.has_value());
+    REQUIRE(scanned->access_units.size() == 188);
+
+    for (const std::string layout : {"bed", "rendered"}) {
+        INFO(layout);
+        REQUIRE(run_cli("qc " + quoted(stream) + " layout=" + layout, log) == 0);
+        CHECK(read_log(log).find("48000 Hz, 188 access unit(s), 1.00 s)") != std::string::npos);
+    }
+}
+
+// §E2.3.1.3: fscod 3 is the half-rate path, and fscod2 says which rate.
+TEST_CASE("spdif runs a half-rate E-AC-3 stream's carrier at four times its own rate",
+          "[cli][spdif]") {
+    const auto dir = scratch_dir();
+    const auto log = dir / "half_rate.log";
+    for (const std::uint32_t rate : {24000U, 22050U, 16000U}) {
+        const auto name = "half_rate_" + std::to_string(rate);
+        const auto wav = dir / (name + ".wav");
+        const auto stream = dir / (name + ".ec3");
+        REQUIRE(iclforge::ac3::io::write_wav_f32(wav.string(), tone_channels(2, rate, rate), rate)
+                    .has_value());
+        REQUIRE(run_cli("eac3-encode " + quoted(wav) + " " + quoted(stream) + " 96", log) == 0);
+        REQUIRE(run_cli("spdif " + quoted(stream) + " " + quoted(dir / (name + "_spdif.wav")),
+                        log) == 0);
+        CHECK(read_log(log).find("(" + std::to_string(4 * rate) + " Hz carrier)") !=
+              std::string::npos);
     }
 }
 

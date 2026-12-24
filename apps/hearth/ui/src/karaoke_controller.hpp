@@ -3,6 +3,7 @@
 #include <QImage>
 #include <QObject>
 #include <QString>
+#include <QTimer>
 #include <QVariantList>
 #include <QVariantMap>
 #include <QtQmlIntegration>
@@ -11,6 +12,7 @@
 
 #include "cdg_frame_source.hpp"
 #include "cdg_frames.hpp"
+#include "item_lyrics.hpp"
 
 // The lyrics of the item playing: a third QML
 // singleton beside HearthController and NetworkController, so that
@@ -241,10 +243,16 @@ private:
     struct State;
 
     void clear_lyrics();
+    // Takes what was read as the item's lyrics.
+    void show_lyrics(iclforge::lyrics::Lyrics read);
+    // The lyrics inside the item's file, once they have been read.
+    void take_embedded();
     void refresh_timing();
     [[nodiscard]] qlonglong adjusted(qlonglong position_ms) const;
 
     std::unique_ptr<State> state_;
+    iclforge::hearth::EmbeddedLyricsReader embedded_;
+    QTimer embedded_timer_;
     QString status_ = QStringLiteral("none");
     QString file_name_;
     QString error_text_;

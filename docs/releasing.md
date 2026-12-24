@@ -1,179 +1,94 @@
 # Releasing ICL Forge
 
-How to cut a release: what triggers `.github/workflows/release.yml`, what it produces, what a
-release publishes and where, and how to set up the signing keys. Modelled on an earlier
-project's release process, with the parts that don't apply to ICL Forge (APT/DNF repository
-publishing, a Docker image, a Home Assistant add-on) removed.
+This page describes how to make a release: how `.github/workflows/release.yml` starts, what it makes, and where the packages go. It also describes the signing keys.
 
-ICL Forge was called AC3Forge up to the pre-release 0.10.0-beta.1. The repository, the packages and
-the release files have new names, and the packages and release files carry them from the first
-release made after the rename. [Renamed](renamed.md) lists which release carries which name, and the
-sections below say so where it decides what a step does.
+Up to the pre-release 0.10.0-beta.1, the name of ICL Forge was AC3Forge. The packages have the new names from `v0.11.0-beta.1`. [Renamed](renamed.md) compares the old and new names.
 
 ## What a release does today
 
-A tag push, or a dispatch of `release.yml`, starts the workflows below. Each row says what the
-workflow publishes and where:
+A tag, or a manual start of `release.yml`, starts these workflows:
 
-| Workflow | What it does for a `v*` tag | What reaches a registry |
+| Workflow | What it does for a tag `v*` | What goes to a registry |
 |---|---|---|
-| `release.yml` | builds and tests everything `_build.yml` builds (`tier: all`) with packaging on, checks the package list, signs with GPG, writes an SBOM, attests build provenance, creates the GitHub Release from the CHANGELOG section, uploads the assets and redeploys the documentation site | a GitHub Release on this repository, marked a prerelease when the tag has a suffix |
-| `manifest-bump.yml`, called by `release.yml` once the release is up | rewrites the four staged packaging manifests to the new tag and opens a pull request on this repository; with `HOMEBREW_TAP_TOKEN` it also opens a pull request on the Homebrew tap | the Homebrew tap, once a person merges its pull request; the pull request on this repository publishes nothing |
-| `wheels.yml` | builds the Python wheels; its `publish` job uploads them to PyPI through trusted publishing | PyPI, package `iclforge`; the pre-releases went to the project `ac3forge` |
-| `npm.yml` | builds and tests `bindings/js/` and packs the tarball; its `publish` job runs only from a manual dispatch on a tag | nothing |
-| `esp-component.yml` | packs and verifies the ESP-IDF component; its `publish` job runs only from a manual dispatch on a tag, and needs an `esp-component` environment and token that do not exist | nothing |
+| `release.yml` | It builds, tests and packages everything (`tier: all`), and compares the packages with a list. It signs them with GPG, writes an SBOM and makes the provenance. Then it makes the GitHub Release from the changelog, uploads the files and publishes the documentation again. | A GitHub Release. It is a prerelease if the tag has a suffix. |
+| `manifest-bump.yml`, called by `release.yml` | It changes the four package manifests to the new tag and opens a pull request here. With `HOMEBREW_TAP_TOKEN`, it also opens a pull request on the Homebrew tap. | The Homebrew tap, after a person merges its pull request |
+| `wheels.yml` | It builds the Python wheels and uploads them with trusted publishing. | PyPI, package `iclforge` |
+| `npm.yml` | It builds, tests and packs `bindings/js/`. Its `publish` job runs only with a manual start on a tag. | Nothing |
+| `esp-component.yml` | It packs and tests the ESP-IDF component. Its `publish` job needs a manual start, and an `esp-component` environment and token that do not exist. | Nothing |
 
-What had been published on 2026-10-01, from each registry's own listing and from GitHub. The names are
-the ones each artifact was published under; [Renamed](renamed.md#what-a-release-carries) lists
-what the first release made after the rename calls them:
+This table shows the published packages on 2026-12-24, from GitHub and from each registry:
 
-- **GitHub Releases:** ten prereleases, `v0.2.0-beta.1` through `v0.10.0-beta.1`
-  (`v0.8.0-beta.2` is the second one for 0.8.0). No stable release has been tagged. What each
-  carried, counting every asset including signatures and attestations:
+| Registry | State |
+|---|---|
+| GitHub Releases | Eleven prereleases, from `v0.2.0-beta.1` to `v0.11.0-beta.1`. There is no stable release. |
+| PyPI | [`iclforge`](https://pypi.org/project/iclforge/) 0.11.0b1, with 25 wheels for CPython 3.10 to 3.14. The old project [`ac3forge`](https://pypi.org/project/ac3forge/) has 0.9.0b1 and 0.10.0b1, with fifteen wheels each. There is no sdist. |
+| Homebrew | The tap [`iainchesworthlabs/homebrew-iclforge`](https://github.com/iainchesworthlabs/homebrew-iclforge) has `Formula/ac3forge.rb` and `Casks/ac3gui.rb`, at `v0.10.0-beta.1`. It does not have `v0.11.0-beta.1`. |
+| vcpkg | Not published. Pull request #53470 on `microsoft/vcpkg` has the old name `ac3forge`. It is a draft, and a reviewer asked for changes. |
+| winget | Not published. A bot closed pull request #419594 on `microsoft/winget-pkgs` (see [winget manifest](#winget-manifest)). |
+| ConanCenter | Not published. There is no pull request. |
+| npm | Not published |
+| crates.io | Not published. The crates in `bindings/rust/` have no publish step. |
+| ESP Component Registry | Not published |
 
-    - `v0.2.0-beta.1`, 25 assets: the Windows zip, one Linux set (`.deb`, `.rpm`, `.tar.gz`,
-      `.zip`), the macOS `.dmg` and `.zip`, the SPDX SBOM, `SHA512SUMS` and GPG signatures. No
-      provenance attestations yet.
-    - `v0.3.0-beta.1` and `v0.4.0-beta.1`, 52 each: the `ac3forge-dev-*` library archives, the
-      Shield APK and the `.intoto.jsonl` provenance attestations are added.
-    - `v0.5.0-beta.1`, 68: the Linux `.deb` and `.rpm` split into `runtime`, `library` and
-      `libruntime` packages.
-    - `v0.6.0-beta.1` to `v0.9.0-beta.1`, 108 each: the Linux packages, named by architecture,
-      for x86_64 and aarch64.
-    - `v0.10.0-beta.1`, 127: adds the Windows NSIS installer (`ac3forge-0.10.0-win64.exe`), the
-      Windows ARM64 `.exe` and `.zip`, the `ac3gui` AppImage and the conformance vector bundle.
-      It has no macOS runtime `.zip` beside the `.dmg`.
+This table shows what each GitHub Release added. The number includes the signatures and the provenance files.
 
-  No release has carried a Crucible package.
-- **PyPI:** [`ac3forge`](https://pypi.org/project/ac3forge/) 0.9.0b1, uploaded on 2026-08-22, and
-  0.10.0b1, uploaded on 2026-09-01. Each has fifteen wheels (CPython 3.10 to 3.14 on Windows
-  x64, macOS arm64 and Linux x86-64) and no sdist. The Linux aarch64 and Intel macOS rows were
-  added to `wheels.yml` on 2026-09-02, so the next release is the first to carry them. There is no
-  project named `iclforge` on PyPI.
-- **Homebrew:** the tap
-  [`iainchesworthlabs/homebrew-ac3forge`](https://github.com/iainchesworthlabs/homebrew-ac3forge)
-  is a public repository. Its `Formula/ac3forge.rb` and `Casks/ac3gui.rb` are both at
-  `v0.10.0-beta.1`. The formula was added on 2026-08-18, and the bumps to `v0.8.0-beta.2`,
-  `v0.9.0-beta.1` and `v0.10.0-beta.1` are the tap's merged pull requests #1 to #3.
-- **vcpkg:** not in the registry. The port was submitted to `microsoft/vcpkg` as
-  pull request #53470 on 2026-08-18, under the name `ac3forge`; it is a draft with changes requested
-  and has not been updated since 2026-08-19.
-- **winget:** not in the registry. The only submission is `microsoft/winget-pkgs` #419594, for
-  `0.8.0-beta.1` as `iainchesworthlabs.ac3forge`, opened on 2026-08-18 from the
-  `iainchesworthlabs/winget-pkgs` fork. A reviewer
-  asked for changes on 2026-09-21, nobody replied, and a bot closed it on 2026-09-29. The
-  fork still has its branch. The tree stages `0.8.0-beta.1`, `0.8.0-beta.2`, `0.9.0-beta.1` and
-  `0.10.0-beta.1`; the last three have not been submitted. See [winget manifest](#winget-manifest).
-- **Conan:** not in ConanCenter. No pull request on `conan-center-index` names the recipe.
-- **npm:** nothing. Neither `iclforge-wasm-decoder` nor `iclforge` exists on npmjs.com, and
-  `npm.yml`'s `publish` job cannot run from a tag.
-- **crates.io:** nothing. The crates under `bindings/rust/` (`iclforge` and `iclforge-sys`) have no publish
-  step, and neither name exists on crates.io.
-- **ESP Component Registry:** nothing. The registry has no component named `iclforge` and no
-  `iainchesworthlabs` namespace, and `esp-component.yml`'s `publish` job cannot run from a tag.
-
-A release does not publish an APT or DNF repository, a Docker image or a Home Assistant add-on.
-The GitHub environments the repository has are `pypi` and `github-pages`.
+| Release | Files | New |
+|---|---:|---|
+| `v0.2.0-beta.1` | 25 | The Windows zip, the Linux packages for x86-64, the macOS `.dmg` and `.zip`, the SBOM, `SHA512SUMS` and the GPG signatures |
+| `v0.3.0-beta.1`, `v0.4.0-beta.1` | 52 | The library archives, the Shield APK and the provenance files |
+| `v0.5.0-beta.1` | 68 | Separate `runtime`, `library` and `libruntime` packages for Linux |
+| `v0.6.0-beta.1` to `v0.9.0-beta.1` | 108 | The Linux packages for aarch64. For 0.8.0, `v0.8.0-beta.2` is the second one. |
+| `v0.10.0-beta.1` | 127 | The Windows installer, the Windows arm64 packages, the AppImage and the conformance vectors. The macOS `.zip` of the programs is not there. |
+| `v0.11.0-beta.1` | 246 | The new names, the packages of Hearth and Crucible, and the sink firmware for five boards |
 
 ## Versioning
 
-ICL Forge derives its version from git tags, the same way aqualink-automate does.
-`cmake/GitVersionDerivation.cmake` runs `git describe --tags --match "v*"` **before**
-`project()` in the top-level `CMakeLists.txt` and feeds the result straight into
-`project(iclforge VERSION ...)` - the tag is the single source of truth. Nothing in the tree
-hardcodes a version to bump by hand: not `CMakeLists.txt`, and not the root `vcpkg.json`, which
-carries no `"version"` field at all - per vcpkg's own schema that field is only required for a
-manifest describing a *library* (a port), and this one just declares this project's own
-build-time dependencies (Catch2, optionally Boost/Tracy). The staged port's `version-semver` is
-what actually tracks releases - see [vcpkg port](#vcpkg-port) below.
+**The version comes from the git tag.** `cmake/GitVersionDerivation.cmake` runs `git describe --tags --match "v*"` before `project()`, and gives the result to CMake. No file has a version that you must change. The `vcpkg.json` at the root has no `version` field, because it only lists the build dependencies.
 
-So the order is just:
+Thus a release has two steps:
 
-1. Merge to `main`.
-2. Tag.
+1. Merge the changes to `main`.
+2. Tag the commit.
 
-No version-bump commit, no file to keep in sync, and (since the 2026-08 move to trunk-based
-development) no second branch to sync the tag back into either - tagging *is* the release
-decision. Before trunk-based development, `main` and `develop` were separate branches and a tag
-placed only on `main` was invisible to `git describe --tags` on a `develop` build until a
-sync-back PR carried it over (the v0.6.0-beta.1 promotion, #180, missed this and left `develop`
-builds reporting a stale version until #192 caught up) - that whole class of gap no longer
-exists because there is only one branch to tag.
+The tag must be SemVer 2.0.0: `vMAJOR.MINOR.PATCH[-(alpha|beta|rc).N]`, such as `v0.2.0` or `v0.2.0-beta.1`. A tag with a suffix makes a prerelease.
 
-Tags are strict SemVer 2.0.0: `vMAJOR.MINOR.PATCH[-(alpha|beta|rc).N]`, e.g. `v0.2.0` or
-`v0.2.0-beta.1`. A tag with a prerelease suffix (or the dispatch form's `prerelease` checkbox)
-marks the GitHub Release as a prerelease. The suffix also flows into the build: CMake's
-`project()` `VERSION` field can only hold the bare `X.Y.Z` (that's what `PROJECT_VERSION` and
-CPack's package version use), but the full tag - suffix included - is carried separately as
-`PROJECT_VERSION_FULL`. It is the `iclforge::ac3::version_full` string, the headline of `forge --version`
-(`iclforge 0.10.0-beta.1`, with `+N` after it for a build N commits past the tag, so a build from
-`main` is not mistaken for the release), and the `generator` field of `forge probe ... json=1`.
+| Value | Content | Where you see it |
+|---|---|---|
+| `PROJECT_VERSION` | `X.Y.Z`, without the suffix | The versions of the packages |
+| `PROJECT_VERSION_FULL` | The full tag, with `+N` for a build that is N commits after it | `iclforge::ac3::version_full`, the first line of `forge --version`, and the `generator` field of `forge probe ... json=1` |
 
-A checkout that can't see any `v*` tag (no history, or a shallow CI clone - see `_build.yml`'s
-`fetch_depth` input) falls back to version `0.0.0-dev` rather than failing the build. Ordinary
-CI legs stay shallow and always show that fallback; only `release.yml`'s tag-triggered or
-dispatched build fetches full history (or gets the version stamped directly via
-`-DDERIVED_VERSION_OVERRIDE=`) and shows the real one.
+If the build cannot find a tag, the version is `0.0.0-dev`. This is usual for CI, which downloads only the last commit. `release.yml` downloads the full history, or sets the version with `-DDERIVED_VERSION_OVERRIDE=`.
 
 ## Pre-release checklist
 
-1. **Before tagging**: confirm `main` carries no unexplained open code-scanning alerts.
+1. Examine the code-scanning alerts of `main` (see below).
+2. Make sure that CI passed for the commit. The `verified` branch is the newest commit that passed. `git log verified..main` shows the commits after it ([After the merge](ci-agentic.md#after-the-merge)).
+3. Make sure that the nightly run passed. It moves `verified-nightly`, and tests the sanitizers, the coverage and the ABI.
+4. Make sure that the commit is on `main`. `resolve-version` refuses other commits, but a dry run is permitted.
+5. Select the tag.
+6. Put the changelog together, before you tag (see below).
+7. For `v1.0.0` only: do the steps of [Publishing to npm](#publishing-to-npm) that come before the tag, and run the script in [API stability](library/api-stability.md#inline-namespace-for-abi-tagging).
 
-   ```bash
-   gh api "repos/iainchesworthlabs/iclforge/code-scanning/alerts?ref=refs/heads/main&state=open" -q '.[] | [.number, .rule.id, .most_recent_instance.location.path] | @tsv'
-   ```
+**The code-scanning alerts.** This command lists the open alerts:
 
-   Empty output - or every remaining line individually understood and either fixed or
-   dismissed with a justification - is the bar. Under trunk-based development this is a single
-   check against the branch a release is actually cut from (a scheduled run picking up updated
-   query packs, or an already-dismissed finding re-minted by a file move, can still add an
-   alert between releases even with no separate integration branch in the picture).
-   `release.yml`'s `alert-review` job re-checks this (advisory only, default branch) as a
-   backstop - it is what caught alerts #83-94 unnoticed on `main` under the old
-   `develop`-\>`main` promotion flow, where alerts could accumulate on `develop` invisibly
-   until a promotion merge landed them all on `main` at once.
+```bash
+gh api "repos/iainchesworthlabs/iclforge/code-scanning/alerts?ref=refs/heads/main&state=open" -q '.[] | [.number, .rule.id, .most_recent_instance.location.path] | @tsv'
+```
 
-   The analysis engines - CodeQL, MSVC PREfast, clang-tidy and SonarCloud - analyse `main`
-   nightly (their crons are 02:17 to 02:35 UTC, and GitHub starts them about six and a half
-   hours later, [Self-hosted CI runners](ci-self-hosted-runners.md#nightly-analysis-window)),
-   not per pull request, so a release cut before the following night's run has not had that
-   day's merges scanned. Either wait for the nightly or dispatch them by hand first
-   (`gh workflow run codeql.yml`, `msvc-analysis.yml`, `static-analysis.yml`, `sonarcloud.yml`)
-   and let them finish before running the query above. An open `nightly-analysis` issue means a run found something that has not been
-   triaged yet - deal with it before tagging.
+The list must be empty, or you must understand each alert. Then correct it, or dismiss it with a reason. `release.yml` has the same check (`alert-review`), but it only gives a warning.
 
-   The query above and `release.yml`'s `alert-review` job both read Security > Code
-   scanning, which SonarCloud does not write to. Check its dashboard separately:
-   <https://sonarcloud.io/project/overview?id=iainchesworthlabs_ac3forge>.
-2. CI green on `main` for the commit you're about to tag. The `verified` branch points at the
-   newest commit a green run of `ci.yml` proved, so `git log verified..main` lists what has merged
-   since main was last proven ([After the merge](ci-agentic.md#after-the-merge)); tagging
-   `verified` rather than the tip of `main` ties the release to a proven commit. The nightly run
-   covers the legs the run after a merge leaves out (the sanitizers, coverage, the ABI gate), and a
-   green one also moves `verified-nightly`, which does not exist until a nightly run has passed.
-3. Releases must be **cut from main** - `resolve-version` checks this with
-   `git merge-base --is-ancestor` and fails otherwise (dry runs are exempt).
-4. Decide the tag.
-5. **Assemble the changelog.** Every change since the last release added a fragment to
-   [`changelog.d/`](https://github.com/iainchesworthlabs/iclforge/tree/main/changelog.d) (pull
-   requests never edit `CHANGELOG.md`; two of them landing together would collide on it). In a
-   release pull request, `chore/release-x.y.z`, run
+The analysis tools run each night on `main`, at about 08:30 UTC ([Self-hosted CI runners](ci-self-hosted-runners.md#nightly-analysis-window)). Thus they did not examine the merges of the same day. Wait for the next night, or start them: `gh workflow run codeql.yml`, `msvc-analysis.yml`, `static-analysis.yml` and `sonarcloud.yml`. If there is an open `nightly-analysis` issue, examine it before you tag. Also look at the [SonarCloud dashboard](https://sonarcloud.io/project/overview?id=iainchesworthlabs_ac3forge), because it has results that the list does not.
 
-   ```bash
-   python3 tools/release/changelog_tool.py pending        # read what will be written
-   python3 tools/release/changelog_tool.py assemble --version 0.10.0-beta.1 --date 2026-09-01
-   ```
+**The changelog.** Each change has a fragment in [`changelog.d/`](https://github.com/iainchesworthlabs/iclforge/tree/main/changelog.d). Make a release pull request from the branch `chore/release-x.y.z`, and run these commands in it:
 
-   `assemble` writes a `## [x.y.z] - YYYY-MM-DD` section matching the tag from step 4 without its
-   `v` (`## [0.10.0-beta.1] - 2026-09-01` for `v0.10.0-beta.1`) under `## [Unreleased]`: the
-   fragments grouped as Added, Changed, Deprecated, Removed, Fixed and Security, then whatever was
-   written by hand under `## [Unreleased]` before fragments existed, which it keeps as it was. It
-   deletes the fragments. This pull request is the one that may edit `CHANGELOG.md` (the static
-   check allows it because the pull request deletes fragments). Read the section, tidy the wording
-   if it needs it, and merge. This has to happen *before* tagging, not after: `github-release`'s
-   "Render release notes from CHANGELOG.md" step (`tools/release/render_release_notes.py`, see
-   [Post-release](#post-release)) extracts this exact section for the release body the moment the
-   tag is pushed, and hard-fails the release if it cannot find one.
+```bash
+python3 tools/release/changelog_tool.py pending        # read what will be written
+python3 tools/release/changelog_tool.py assemble --version 0.10.0-beta.1 --date 2026-09-01
+```
+
+`assemble` writes the section `## [x.y.z] - YYYY-MM-DD` below `## [Unreleased]`, with the version of the tag without its `v`. It puts the fragments in the groups Added, Changed, Deprecated, Removed, Fixed and Security. It also keeps the text that is already below `## [Unreleased]`, and deletes the fragments. Read the section, correct the text, and merge the pull request. Only this pull request can edit `CHANGELOG.md`.
+
+If the section is not on `main` when you tag, the release fails.
 
 ## Option A: tag-based release (the normal path)
 
@@ -184,207 +99,125 @@ git tag v0.2.0
 git push origin v0.2.0
 ```
 
-Prerelease: `git tag v0.2.0-beta.1 && git push origin v0.2.0-beta.1`. Watch the run under
-Actions > Release.
+For a prerelease, use a tag with a suffix, such as `v0.2.0-beta.1`. The run is in Actions > Release.
 
 ## Option B: manual dispatch
 
-Actions > Release > Run workflow, fill in `version` (e.g. `v0.2.0`), `prerelease`, `dry_run`.
-The tag does not exist yet when the run starts; `resolve-version` fails fast if it already does.
-The `github-release` job pushes the tag itself, only after build/package/sign/attest have all
-succeeded and before it renders the release notes and creates the release - so a dispatch run
-that fails in the build, the package check or the signing leaves no tag behind. For a
-**prerelease** dispatch, if the tag gets pushed but a later step (the notes, the release, the asset
-upload) still fails, `cleanup-failed-prerelease` deletes the orphaned tag automatically; a
-non-prerelease tag is left alone even on failure, because deleting a version someone explicitly
-declared is a bigger surprise than a maintainer cleaning it up by hand.
+1. Open Actions > Release > Run workflow.
+2. Set `version` (such as `v0.2.0`), `prerelease` and `dry_run`.
+3. Start the run.
+
+The tag must not exist. The `github-release` job makes it after the build, the packages, the signatures and the provenance pass. If one of these fails, there is no tag.
+
+If a later step fails, `cleanup-failed-prerelease` deletes the tag of a prerelease. It does not delete the tag of a stable release, so delete that one yourself.
 
 ## Dry run
 
-Builds and packages every platform without tagging, signing, or publishing anything. Exempt
-from the cut-from-main guard, so it can
-run from any branch - use it to validate a packaging change before merging.
+A dry run builds and packages all the platforms. It makes no tag, no signature and no release. You can run it from each branch, for example to test a change to the packages.
 
 ## Post-release
 
-Most of what used to be a manual post-release checklist here is now automated:
+1. Examine the release page: the files must be complete and the text must be correct.
+2. Make sure that the [browser installer](hearth/sink-installer.md) shows the new version. The release publishes the documentation again, with the new sink firmware.
+3. Examine and merge the pull request of `manifest-bump.yml`.
+4. Test the formula and the cask on a Mac. Then merge the pull request on the Homebrew tap.
+5. For `v1.0.0` only: publish the first npm version manually ([Publishing to npm](#publishing-to-npm)). Then correct the pages that say that the package is not on npm (`docs/platforms/index.md`, `docs/platforms/wasm.md` and this page).
 
-1. **Release notes come from CHANGELOG.md, not `--generate-notes`.** The `github-release` job's
-   "Render release notes from CHANGELOG.md" step
-   (`tools/release/render_release_notes.py`) extracts the `## [x.y.z] - YYYY-MM-DD` section
-   matching the tag being released and uses it as the release body, followed by a
-   `**Full Changelog**: …/compare/v<prev>...v<this>` line (omitted for the first release). This
-   is why [assembling the changelog](#pre-release-checklist) is in the pre-release checklist,
-   as its own step: it used to be listed here, as a post-release step done any time before
-   finishing the curated release notes by hand - now it is a hard prerequisite of tagging itself,
-   since a missing section fails the release outright with a clear error rather than falling back
-   to a commit-list draft. [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
-   format with **bold lead-in** bullets; that curation happens once per change, in its
-   `changelog.d/` fragment, as part of normal development.
+**The release notes** come from `CHANGELOG.md` (`tools/release/render_release_notes.py`), with a link to the full comparison. To add text, use `gh release edit vX.Y.Z --notes-file notes.md`. Write the changelog as in [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), with a **bold** start for each item.
 
-   Two things this deliberately does not reconstruct, left as optional manual polish via
-   `gh release edit vX.Y.Z[-beta.N] --notes-file notes.md` afterward if wanted: an `## Artifacts`
-   section with per-package checksums (every package already carries its own `*.sha512` file and
-   an aggregate `SHA512SUMS` as separate release assets - see [What gets
-   published](#what-gets-published) - so restating them in prose is a second place to keep in
-   sync, not new information), and a prerelease's `> **Pre-release.**` caveat blockquote (picking
-   the single biggest open gap to headline is a judgement call, not an extraction).
-2. Verify the release page has all expected artifacts, and that the notes render and read well.
-   `github-release` also redeploys the documentation site, which copies the release's sink
-   firmware into [the browser installer](hearth/sink-installer.md). Once `docs.yml` has run, the
-   installer page names the new release's version.
-3. **The four packaging manifests bump themselves.** Once `github-release` has published the
-   release and uploaded every asset, the `manifest-bump` job calls
-   [`.github/workflows/manifest-bump.yml`](https://github.com/iainchesworthlabs/iclforge/blob/main/.github/workflows/manifest-bump.yml),
-   which downloads the release's own source tarball and (where they exist)
-   `iclforge-*-Darwin.dmg`/`iclforge-*-win64.zip`, computes the digests each manifest needs,
-   cross-checks the two platform-asset digests against the release's published `SHA512SUMS` (the
-   source tarball has none to check against - see that workflow's own comments), and opens a PR
-   bumping [vcpkg port](#vcpkg-port), [Homebrew formula and cask](#homebrew-formula-and-cask),
-   [winget manifest](#winget-manifest) and [Conan recipe](#conan-recipe) together. It also opens
-   a pull request on the live `iainchesworthlabs/homebrew-iclforge` tap with the new Formula and
-   Cask, if `HOMEBREW_TAP_TOKEN` is provisioned (see below). The tap carries a `main protection`
-   ruleset with no bypass actors, so a pull request is the only way into it: an earlier version of
-   this workflow pushed straight to the tap's `main` and was refused, and the bumps to
-   `v0.8.0-beta.2`, `v0.9.0-beta.1` and `v0.10.0-beta.1` reached the tap as pull requests. A
-   person merges the tap's pull request after `brew audit` and `brew test` on a macOS machine,
-   since no job in CI runs them.
+**The documentation.** `docs.yml` publishes the site again after a release. It builds the documentation of the tag below `versions/<tag>/`, with its API reference ([Versions](versions.md)). The site keeps the eight newest releases.
 
-   Merging that PR is still a separate, reviewed step - this closes the gap between "tagged" and
-   "the bump has started", not the whole gap, which is why
-   `tools/checks/check_packaging_versions.sh`'s latest-tag advisory (below) stays a warning, not
-   a hard gate. What is **not** automated, because it means writing to a repository this project
-   does not own: each manifest's own **Every release tag** section below still lists a follow-up
-   PR to `microsoft/vcpkg` (once the port is merged upstream), `conan-center-index` (once the
-   recipe is merged upstream) or `microsoft/winget-pkgs`, plus Homebrew's local
-   `brew audit`/`brew install --build-from-source`/`brew test` validation on a macOS machine. No job
-   runs them on the formula or the cask; the macOS legs use Homebrew only to install their own
-   build tools (`ccache`, `llvm`, `ffmpeg`, `ninja`).
+**The package manifests.** [`manifest-bump.yml`](https://github.com/iainchesworthlabs/iclforge/blob/main/.github/workflows/manifest-bump.yml) downloads the source archive, the `.dmg` and the Windows zip of the release, and calculates their digests. It compares the last two with `SHA512SUMS`. Then it opens one pull request with the changes to the [vcpkg port](#vcpkg-port), the [Homebrew formula and cask](#homebrew-formula-and-cask), the [winget manifest](#winget-manifest) and the [Conan recipe](#conan-recipe).
 
-   **Testing this without cutting a release**: `manifest-bump.yml` is also directly
-   `workflow_dispatch`-able (Actions > Manifest Bump > Run workflow), with `dry_run: true` by
-   default. Point it at an already-shipped tag to exercise the download/digest/cross-check
-   pipeline and see the manifest diffs it would produce, with nothing written, committed, pushed
-   or opened - this is release-path automation that otherwise cannot be exercised except by
-   shipping a real release. It looks for the release files by their new names (`iclforge-*`), which
-   a tag made before the rename does not carry: a dry run against one covers the source tarball and
-   the vcpkg port, the formula and the Conan recipe, and its log says that the cask and the winget
-   files were skipped.
+It does not send anything to `microsoft/vcpkg`, `conan-center-index` or `microsoft/winget-pkgs`. The sections below give those steps.
 
-   **Digests pinned before the rename.** The port, the formula and the Conan recipe pin the digest of
-   a source tarball that GitHub generates, and GitHub names the top directory of that tarball after the
-   repository. Renaming the repository from `ac3forge` to `iclforge` therefore changes the tarball of
-   a tag made before it: the port, the formula and the recipe as staged, and the formula in the live
-   tap, fail their checksum for that tag until a bump replaces the digest. The cask and the winget
-   manifests name release files, whose bytes do not change.
+To test it without a release, open Actions > Manifest Bump > Run workflow, with an existing tag. `dry_run: true` is the default, and shows the changes only. For a tag before the rename, it does not find the files for the cask and winget.
 
-   **`HOMEBREW_TAP_TOKEN`** (optional, and set on this repository): a fine-grained GitHub PAT
-   scoped to `Contents: Read and write` and `Pull requests: Read and write` on
-   `iainchesworthlabs/homebrew-iclforge` only (the first pushes the branch, the second opens the
-   pull request; the built-in `GITHUB_TOKEN` cannot reach another repository). The workflow names
-   the tap by that name, so the tap repository has to be renamed from `homebrew-ac3forge` before the
-   first release made after the rename: until then there is nothing at that address to clone. Without
-   the token, the
-   tap step is skipped (its `if:` gate simply doesn't fire, with nothing logged) - the in-tree PR
-   still opens - and the PR body says so. Add it the same way as
-   any other repo secret (Settings > Secrets and variables > Actions); nobody but a human with
-   access to GitHub's secret store should ever generate or handle it. The in-tree PR itself needs
-   no new secret - it opens with the same built-in `GITHUB_TOKEN` every other job here already
-   uses - but does need "Allow GitHub Actions to create and approve pull requests" enabled under
-   Settings > Actions > General > Workflow permissions, if it is not already.
-4. `tools/checks/check_packaging_versions.sh -r .` also carries a latest-tag advisory now (still
-   run in the static checks (`_static.yml`) on every pull request and queue entry): a `::warning::`, never a failure,
-   per manifest that does not yet match the latest tag - see that script's own header for why
-   this stayed a warning rather than becoming a hard gate.
+`tools/checks/check_packaging_versions.sh -r .` gives a warning for each manifest that does not have the last tag. It runs in the static checks.
+
+**A digest from before the rename is not valid now.** GitHub puts the name of the repository into the source archive. Thus the archive of a tag before the rename changed when the repository got its new name. This applies to the formula `ac3forge` in the tap. The digests of the release files did not change.
+
+**The two permissions of `manifest-bump.yml`:**
+
+| Item | Function |
+|---|---|
+| Secret `HOMEBREW_TAP_TOKEN` (optional, and set on this repository) | A fine-grained token for `iainchesworthlabs/homebrew-iclforge` only, with `Contents: Read and write` and `Pull requests: Read and write`. Without it, there is no pull request on the tap. |
+| <!-- ste-off -->"Allow GitHub Actions to create and approve pull requests"<!-- ste-on -->, in Settings > Actions > General | It permits the pull request in this repository. |
+
+A person must make the token and put it in the secrets. Do not give it to an agent.
 
 ## vcpkg port
 
-A vcpkg port for `iclforge` is staged in-tree at
-[`packaging/vcpkg-port/iclforge/`](https://github.com/iainchesworthlabs/iclforge/tree/main/packaging/vcpkg-port/iclforge)
-(`vcpkg.json`,
-`portfile.cmake`, `usage`). It is not in the curated `microsoft/vcpkg` registry: it was submitted
-as pull request #53470 under the name `ac3forge`, which is a draft with changes requested (last
-updated 2026-08-19) - see
-[docs/library/index.md](library/index.md) for how a consumer uses it either way. It installs the
-library only (`iclforge::ac3`, plus `iclforge::containers::matroska`/`iclforge::containers::mp4`/
-`iclforge::containers::mpegts` behind their own `matroska`/`mp4`/`mpegts` features, `iclforge::c` behind
-`capi` (see the note below), the AC-4 library behind `ac4`, the TrueHD library behind `truehd`, `iclforge::iab` behind `iab` and
-`iclforge::containers::iamf` behind `iamf` - see `cmake/InstallLibrary.cmake`'s `ICLFORGE_BUILD_<NAME>` and
-`ICLFORGE_INSTALL_BOTH_LINKAGES` options), never the CLI/GUI/Hearth/tests/examples/fuzzers.
-`iclforge::adm` (the ADM/BW64 reader and its bridge) has no vcpkg feature
-either - it does install/export via `find_package(iclforge)` now (shared-only), but embeds
-third-party libbw64/libadm and so deliberately carries no vcpkg/Conan feature of its own for
-now - see the recipe note further down and [docs/library/index.md](library/index.md).
+The port is in [`packaging/vcpkg-port/iclforge/`](https://github.com/iainchesworthlabs/iclforge/tree/main/packaging/vcpkg-port/iclforge) (`vcpkg.json`, `portfile.cmake`, `usage`). It is not in the `microsoft/vcpkg` registry. [The library page](library/index.md) describes how to use it.
 
-None of the features is on by default: a curated-registry port's `default-features` may only
-cover behaviors, not additional public APIs/targets/binaries (see
-[vcpkg's maintainer guide](https://learn.microsoft.com/vcpkg/contributing/maintainer-guide#default-features-should-enable-behaviors-not-apis))
-, and each of `matroska`/`mp4`/`mpegts`/`capi`/`ac4`/`truehd`/`iab`/`iamf` is exactly that. Upstream's
-own `ICLFORGE_BUILD_<NAME>` options default ON; `vcpkg_check_features()` turns each OFF unless
-its feature is asked for. A plain `vcpkg install iclforge` installs the codec only; opt in
-explicitly with `vcpkg install iclforge[matroska,mp4,mpegts]`, `iclforge[ac4]` or any subset.
-`tools/checks/check_packaging_versions.sh` fails a `default-features` entry, a feature missing
-from the Conan recipe's options, a feature and option that switch different
-`ICLFORGE_BUILD_<NAME>` options, and an `ICLFORGE_BUILD_<NAME>` option the root `CMakeLists.txt`
-defaults ON that a recipe neither offers nor pins OFF. The port pins `ICLFORGE_BUILD_HEARTH` OFF:
-Hearth is an application and a library nothing installs, its dependencies are not the port's, and
-upstream refuses it beside `ICLFORGE_BUILD_AC4=OFF`, which is what a port without the `ac4`
-feature passes. The port also pins several build options a curated-registry review otherwise flags
-as uncontrolled: `ICLFORGE_BUILD_ADM`/`ICLFORGE_ENABLE_TRACY` explicitly OFF (already the
-project's own default, pinned so a future default change can't silently pull an undeclared
-dependency into this port), and `ICLFORGE_WITH_ALSA`/`ICLFORGE_WITH_PIPEWIRE` explicitly OFF -
-without that, this library-only build still probes the build machine's ambient ALSA/PipeWire
-installs (`libs/audio/` is `add_subdirectory()`'d unconditionally outside Emscripten, not gated
-on `ICLFORGE_BUILD_CLI`/`ICLFORGE_BUILD_GUI`) even though `iclforge::audio` is never installed or
-exported. `vcpkg.json` also declares `"supports": "!(android & !arm64)"` - only `arm64-v8a`
-Android is a real target (see [docs/platforms/android.md](platforms/android.md)); other Android
-architectures fail to build (`matroska`'s size comparisons assume a 64-bit `size_t`).
+The port installs only the library, and not the programs, tests, examples or fuzzers. `vcpkg install iclforge` installs `iclforge::ac3`. Each feature adds a library:
 
-`iclforge::c` is exposed as the port's `capi` feature (`vcpkg install
-iclforge[capi]`), off by default like the others above. Its `capiTargets` export
-used to require the AC-3 library's static variant even when `ICLFORGE_INSTALL_BOTH_LINKAGES=OFF`
-left that target unexported - a real bug independent of vcpkg, fixed in
-`cmake/InstallLibrary.cmake` by exporting the static variant alongside the shared one in that
-branch whenever `ICLFORGE_BUILD_CAPI` is `ON`
-(#227) - which is what made adding the feature itself a scope decision rather than
-a bug workaround.
+| Feature | Library |
+|---|---|
+| `matroska`, `mp4`, `mpegts` | `iclforge::containers::matroska`, `iclforge::containers::mp4`, `iclforge::containers::mpegts` |
+| `capi` | `iclforge::c` |
+| `ac4` | `iclforge::ac4` |
+| `truehd` | `iclforge::truehd` |
+| `iab` | `iclforge::iab` |
+| `iamf` | `iclforge::containers::iamf` |
 
-Any future optional library component follows the same three-step recipe this repo's own
-`ICLFORGE_BUILD_<NAME>` options already establish: add the CMake option and its
-`cmake/InstallLibrary.cmake` guard first (that part isn't vcpkg-specific; also add a matching
-`iclforge_install_pkgconfig()` call there - see the "pkg-config" section of
-[docs/library/index.md](library/index.md), a consumer expects one alongside every installed
-component's CMake export), then add a same-named
-feature to `packaging/vcpkg-port/iclforge/vcpkg.json` and one line to `portfile.cmake`'s
-`vcpkg_check_features()` call, and the same-named option, off by default, to
-`packaging/conan/conanfile.py` with its `tc.variables` line (the parity check above fails the
-recipes until both have it), and the component to `tools/checks/check_install_consumer.sh`'s
-list - unless the component pulls in a real third-party link dependency
-of its own, the way `iclforge::adm` does (see
-[ADM / BW64 reading](library/adm.md#why-opt-in)): those still install/export (shared-only, to
-stay self-contained without re-exporting the third party), but deliberately have no vcpkg/Conan
-feature of their own for now.
+No feature is on by default, because the [rules of vcpkg](https://learn.microsoft.com/vcpkg/contributing/maintainer-guide#default-features-should-enable-behaviors-not-apis) do not permit default features that add an API. `iclforge::adm` has no feature, because it contains the external libraries libbw64 and libadm.
 
-**Every release tag, once the port has been merged upstream** (#53470 has not been), needs a
-follow-up PR to `microsoft/vcpkg` - the curated registry has no mechanism to track a moving `main`, so a new
-`iclforge` release is invisible to `vcpkg install` until this happens. Step 1 below is now done
-by [`manifest-bump.yml`'s PR](#post-release) rather than by hand; steps 2-3 still
-are, since they write to a repository this project does not own:
+The port sets these options to OFF:
 
-1. Bump `packaging/vcpkg-port/iclforge/vcpkg.json`'s `version-semver` to the new tag, and
-   `portfile.cmake`'s `vcpkg_from_github()` `REF`/`SHA512` to match (`sha512sum` the tag's
-   release tarball, or let a first `vcpkg install` attempt report the correct hash).
-2. Validate locally first (see below) before touching the upstream fork - a portfile change
-   that fails vcpkg's own CI is slower to iterate on there than here.
-3. Copy the updated port files into the `microsoft/vcpkg` fork's `ports/iclforge/`, run
-   `vcpkg format-manifest ports/iclforge/vcpkg.json` (its formatting is stricter than this
-   repo's own JSON style - `vcpkg x-add-version` refuses to run against an unformatted
-   manifest) followed by `vcpkg x-add-version iclforge` to regenerate
-   `versions/baseline.json`/`versions/a-/iclforge.json` (don't hand-edit these), and open the
-   version-bump PR.
+| Option | Reason |
+|---|---|
+| `ICLFORGE_BUILD_HEARTH` | Hearth is a program, and its dependencies are not in the port. |
+| `ICLFORGE_BUILD_ADM`, `ICLFORGE_ENABLE_TRACY` | A later change of the default must not add a dependency. |
+| `ICLFORGE_WITH_ALSA`, `ICLFORGE_WITH_PIPEWIRE` | Without this, CMake looks for these libraries on the build computer. |
 
-**Validating the port locally**, any time `packaging/vcpkg-port/iclforge/` or the CMake options
-it drives change (whether or not a release is involved):
+`"supports": "!(android & !arm64)"` excludes the 32-bit Android platforms, which do not compile ([Android](platforms/android.md)).
+
+`tools/checks/check_packaging_versions.sh` fails if the features of the port and the options of the Conan recipe do not agree. It also fails if a default option of the root `CMakeLists.txt` is missing from a recipe.
+
+**To add an optional library**, change these files:
+
+1. Add the CMake option, its condition in `cmake/InstallLibrary.cmake`, and an `iclforge_install_pkgconfig()` call.
+2. Add the feature to `vcpkg.json`, and a line to `vcpkg_check_features()` in `portfile.cmake`.
+3. Add the option to `packaging/conan/conanfile.py`, off by default, with its `tc.variables` line.
+4. Add the library to `tools/checks/check_install_consumer.sh`.
+
+If the library links an external library, do only steps 1 and 4 ([ADM](library/adm.md#why-opt-in)).
+
+**Which registry.** `microsoft/vcpkg` accepts a component that has a release of six months or more, or six months of public development ([maturity](https://learn.microsoft.com/vcpkg/contributing/maintainer-guide)). It sees frequent changes of the name as a sign against a component. The first release was on 2026-08-10, and the name changed in `0.11.0-beta.1`. Thus do not submit the port before 2027-02-10.
+
+Until then, a git registry of the project can supply the port. It is a repository with `ports/` and `versions/` at its top, and it does not exist yet. To put a release into it:
+
+1. Clone the registry.
+2. Run `python3 tools/release/update_vcpkg_registry.py --registry <clone>`.
+3. Examine the change, commit it and push it.
+
+A project then names the registry in its `vcpkg-configuration.json`:
+
+```json
+{
+  "registries": [
+    {
+      "kind": "git",
+      "repository": "<address of the registry>",
+      "baseline": "<commit of the registry>",
+      "packages": ["iclforge"]
+    }
+  ]
+}
+```
+
+**The port of `0.11.0-beta.1` does not build** with the current vcpkg registry. That registry has fast_float 9, and that release accepts only version 8. The next release accepts the two versions.
+
+**For each release, after the port is in the `microsoft/vcpkg` registry:**
+
+1. Merge the pull request of [`manifest-bump.yml`](#post-release). It changes `version-semver`, `REF` and `SHA512`.
+2. Test the port on your computer (see below).
+3. Copy the port into `ports/iclforge/` of the `microsoft/vcpkg` fork.
+4. Run `vcpkg format-manifest ports/iclforge/vcpkg.json`, and then `vcpkg x-add-version iclforge`. Do not edit the version files manually.
+5. Open the pull request.
+
+**To test the port on your computer**, run these commands:
 
 ```bash
 vcpkg install iclforge --classic --overlay-ports=packaging/vcpkg-port --triplet x64-windows
@@ -392,167 +225,90 @@ vcpkg install iclforge --classic --overlay-ports=packaging/vcpkg-port --triplet 
 vcpkg install iclforge[matroska,mp4,mpegts,capi,ac4,truehd,iab,iamf] --classic --overlay-ports=packaging/vcpkg-port --triplet x64-windows
 ```
 
-`--classic` is required from inside this repo - the root `vcpkg.json` (manifest mode, for this
-project's *own* build-time dependencies) would otherwise shadow the package-name argument.
-Check for a clean post-build lint (no "not used"/"missing usage" warnings) and that the bare
-`iclforge` install excludes every feature's library (`iclforge::containers::matroska`/`iclforge::containers::mp4`/
-`iclforge::containers::mpegts`/`iclforge::c`, the AC-4 library, the TrueHD library, `iclforge::iab`, `iclforge::containers::iamf`) - not just
-unlinked, no matching files anywhere in the install tree - while
-`iclforge[matroska,mp4,mpegts,capi,ac4,truehd,iab,iamf]` installs all eight.
-`tools/checks/check_install_consumer.sh` makes the same check of any build tree it installs: a
-library whose `ICLFORGE_BUILD_<NAME>` option is OFF must leave no file in the prefix.
+`--classic` is necessary here, because the `vcpkg.json` at the root starts the manifest mode. Examine these results:
 
-Fetching a real tag only exercises whatever `ICLFORGE_BUILD_*` options actually existed in that
-tagged source - `vcpkg_from_github()`'s `REF` always points at an already-released tag, so a
-CMake option added since the last tag (as happened here: `ICLFORGE_BUILD_MP4`/
-`ICLFORGE_BUILD_MPEGTS` landed in `develop` after `v0.5.0-beta.1`) can't be exercised through a
-real fetch until the *next* tag contains it. To validate a port change against unreleased CMake
-options, temporarily swap the `vcpkg_from_github()` block in a scratch copy of `portfile.cmake`
-for `set(SOURCE_PATH "<absolute path to this checkout>")`, run the same three commands against
-that scratch copy, and discard it once validated - never commit that substitution.
+- There are no warnings after the build.
+- The first two commands install no file of a feature.
+- The third command installs all eight.
+
+The port downloads a tag, so it cannot test a CMake option that is newer than the last tag. For such a test, make a copy of `portfile.cmake`, and replace `vcpkg_from_github()` with `set(SOURCE_PATH "<absolute path to this checkout>")`. Do not commit the copy.
 
 ## Publishing to PyPI
 
-The Python bindings (`bindings/python/`, see
-[docs/library/python-api.md](library/python-api.md)) are the `iclforge` package, with wheels
-for Windows (x64), macOS (arm64 and Intel) and Linux (x86_64 and aarch64) built by
-`.github/workflows/wheels.yml` via `cibuildwheel`, one wheel per CPython from 3.10 to 3.14. The
-releases up to `v0.10.0-beta.1` published them to PyPI as the project `ac3forge`; a release made
-after the rename publishes the project `iclforge`. That
-workflow's `build` job runs in `ci.yml`'s own `wheels` job, on the `python` lane ([CI lane
-partitions](ci-lanes.md)): after a merge that touches `bindings/python/` or `examples/python/`, and in the
-nightly run, and not on pull requests. It always uploads the wheels it builds as a workflow
-artifact.
+The Python package is `iclforge` (`bindings/python/`, see [the Python API](library/python-api.md)). `wheels.yml` builds the wheels with `cibuildwheel`:
 
-**Publishing to PyPI is live**: the `pypi` GitHub environment is provisioned and
-[`ac3forge`](https://pypi.org/project/ac3forge/) is a published project, with two releases,
-0.9.0b1 (2026-08-22) and 0.10.0b1 (2026-09-01). Both carry the same fifteen wheels, CPython
-3.10 to 3.14 on Windows x64, macOS arm64 and Linux x86_64, and no sdist: the Linux aarch64 and
-Intel macOS rows of the wheel matrix were added on 2026-09-02, after `v0.10.0-beta.1`.
-`wheels.yml`'s
-`publish` job is gated on both a `v*` tag push and the `pypi` environment, and uses
-[PyPI trusted publishing](https://docs.pypi.org/trusted-publishers/) (OIDC) rather than a stored
-API token — there is no `PYPI_API_TOKEN` secret to leak in the first place. **Nobody should ever
-generate a long-lived PyPI API token and paste it into a chat with an agent or into a GitHub
-secret** — trusted publishing exists specifically so that never has to happen.
+| Platform | Architectures |
+|---|---|
+| Windows | x64 |
+| macOS | arm64 and Intel |
+| Linux | x86-64 and aarch64 |
 
-The one-time setup, for reference (done by a maintainer directly on pypi.org and on GitHub). It
-provisioned the project `ac3forge`. The project `iclforge` does not exist on PyPI yet, and a trusted
-publisher names its project and its repository, so the first release made after the rename needs
-steps 1 and 2 done again for `iclforge`; step 3 is in place already:
+There is one wheel for each CPython from 3.10 to 3.14. The `python` lane of `ci.yml` also builds the wheels, after a merge that changes the binding and each night ([CI lane partitions](ci-lanes.md)).
 
-1. On PyPI, either publish the very first `iclforge` release by hand (`python -m build bindings/python/`
-   then `twine upload`, using a temporary scoped token deleted immediately after) to create the
-   project, or use PyPI's **pending publisher** mechanism (Your projects → Publishing →
-   "Add a pending publisher") to pre-register the trusted publisher for a project name that does
-   not exist yet — the second path needs no manual upload at all and is the one to prefer.
-2. Either way, register the trusted publisher against this repository: owner
-   `iainchesworthlabs`, repository `iclforge`, workflow `wheels.yml`, environment `pypi`.
-3. In the GitHub repo, an environment named `pypi` (Settings → Environments) — it exists, and the
-   rename keeps it — needs no secrets; its existence and name are what PyPI's trusted-publisher registration keys
-   against, and `wheels.yml`'s `publish` job declares `environment: pypi` so the job has somewhere
-   to request the OIDC token from. Optionally add required reviewers on the environment for a
-   manual approval gate before a publish actually runs.
+A tag `v*` starts the `publish` job. The job uses the `pypi` environment and [trusted publishing](https://docs.pypi.org/trusted-publishers/), so there is no token to store. If you push the tag again, the upload ignores the files that PyPI has (`skip-existing`).
 
-Pushing a `v*` tag (the same tag that triggers `release.yml`, see
-[Option A](#option-a-tag-based-release-the-normal-path) above) triggers `wheels.yml`'s `publish`
-job for that tag, which requests an OIDC token against the `pypi` environment and uploads the
-built wheels. The upload passes `skip-existing`, so pushing a tag again (to pick up a
-release-workflow fix, as `v0.10.0-beta.1` needed) does not fail on files PyPI already has.
+**Never make a permanent PyPI token, and never give one to an agent or to a GitHub secret.**
+
+The setup is complete. A maintainer did these steps one time:
+
+1. On PyPI, open Your projects > Publishing > "Add a pending publisher". This does not need a first upload.
+2. Set the owner `iainchesworthlabs`, the repository `iclforge`, the workflow `wheels.yml` and the environment `pypi`.
+3. On GitHub, make an environment with the name `pypi` (Settings > Environments). It needs no secrets. You can add reviewers who must approve each upload.
 
 ## Publishing to npm
 
-The browser decoder package (`bindings/js/`, see
-[docs/platforms/wasm.md](platforms/wasm.md)) is meant to be the
-`iclforge-wasm-decoder` npm package.
-Versioning mirrors the PyPI package above rather than reinventing it: `bindings/js/package.json` carries a
-`0.0.0-dev` placeholder in the tree (the same untagged-build fallback CMake's own
-`GitVersionDerivation.cmake` uses), and `npm.yml`'s `publish` job stamps the real,
-resolved version (`npm version <version> --no-git-tag-version`) immediately before `npm publish`
-— nothing to keep in sync by hand, and the tag is still the single source of truth.
+The package for browsers is `iclforge-wasm-decoder` (`bindings/js/`, see [WebAssembly](platforms/wasm.md)). It contains the compiled modules, which `npm run embed-wasm` copies into it. `npm publish` first runs `check-package`, which refuses a package without them. `bindings/js/package.json` has the version `0.0.0-dev`, and the `publish` job of `npm.yml` sets the real version from the tag.
 
-**Publishing to npm is not enabled yet** — unlike PyPI above. `iclforge-wasm-decoder` has never
-been published, and two separate things hold it: the one-time setup below has not been done, and
-`npm.yml`'s `publish` job is deliberately narrowed to `workflow_dispatch` so that a `v*` tag
-cannot create a brand-new public package as a side effect of cutting a release. It uses (like
-PyPI) [npm trusted publishing](https://docs.npmjs.com/trusted-publishers)
-(OIDC) rather than a stored token — there is no `NPM_TOKEN` secret to leak in the first place.
-**Nobody should ever generate a long-lived npm token and paste it into a chat with an agent or
-into a GitHub secret** — trusted publishing exists specifically so that never has to happen.
+**The first version on npm will be `1.0.0`.** The package goes out with the `v1.0.0` release, and not before. The `publish` job accepts only a manual start. A tag builds and tests the package, and then stops. The job uses [trusted publishing](https://docs.npmjs.com/trusted-publishers), without a token.
 
-The one-time setup this needs (a maintainer, directly on npmjs.com and on GitHub — not something
-an agent should do, the same rule as PyPI's setup above):
+**Never make a permanent npm token, and never give one to an agent or to a GitHub secret.**
 
-1. Publish the very first `iclforge-wasm-decoder` release by hand (`cd bindings/js && npm publish` with a
-   temporary, scoped token deleted immediately after) to create the project on npmjs.com — npm's
-   trusted-publishing setup, unlike PyPI's, needs the package to already exist; there is no
-   "pending publisher" pre-registration mechanism for a name that doesn't exist yet.
-2. On the package's npmjs.com settings page, add a trusted publisher: provider GitHub Actions,
-   organization/user `iainchesworthlabs`, repository `iclforge`, workflow filename
-   **`npm.yml`** (the publish job lives there, not in `release.yml` — registering the wrong
-   filename is an OIDC authentication failure at publish time, not a warning), environment `npm`.
-3. In the GitHub repo, create an environment named `npm` (Settings → Environments) — no secrets
-   need adding to it, the same reasoning as the `pypi` environment above. Optionally add required
-   reviewers for a manual approval gate before a publish actually runs.
-4. Requires npm CLI ≥ 11.5.1 and Node ≥ 22.14.0 for OIDC support — `npm.yml`'s job installs
-   `npm@latest` explicitly rather than trusting whatever `actions/setup-node`'s chosen Node
-   version happens to bundle.
-5. Finally, re-arm the trigger: drop the `github.event_name == 'workflow_dispatch'` clause from
-   the `publish` job's `if:` in `npm.yml`. Do this last, and only after a manual dispatch on a
-   tag has been seen to publish successfully — until then the job is intentionally inert.
+A maintainer does these steps, and an agent does not. npm sets the sequence: a trusted publisher needs a package that exists, and a new one expires if it does not publish in two days.
 
-Once all five steps are done, pushing a `v*` tag triggers `npm.yml`'s `publish` job for that tag,
-which requests an OIDC token against the `npm` environment and runs `npm publish` from `bindings/js/` — no
-`--provenance` flag needed, npm attaches provenance attestations automatically for a
-trusted-published package. Until step 5, a tag push builds and tests `bindings/js/` and stops there.
+**Before the `v1.0.0` tag:**
+
+1. Get an npmjs.com account with two-factor authentication, and install Node 24.
+2. On GitHub, make an environment with the name `npm`. It needs no secrets. Add a reviewer if a person must approve each publication.
+
+Do not test with `npm stage publish`. For a new name, it immediately makes a public version, `0.0.0-stage`.
+
+**When the `v1.0.0` release is complete,** and the `npm.yml` run of the tag passed, publish the first version manually. Check out the tag `v1.0.0`, and build the package with its modules ([Install](https://github.com/iainchesworthlabs/iclforge/blob/main/bindings/js/README.md#install)). Then run these commands in `bindings/js`:
+
+```bash
+npm version 1.0.0 --no-git-tag-version --allow-same-version
+npm test
+npm publish --dry-run     # read the file list
+npm login
+npm publish
+npm logout
+```
+
+**Before the next release after `1.0.0`,** on the day of that release:
+
+1. On npmjs.com, add a trusted publisher in the settings of the package. Use GitHub Actions, the organisation `iainchesworthlabs`, the repository `iclforge`, the workflow **`npm.yml`** and the environment `npm`. Permit direct `npm publish`, because a new publisher permits only `npm stage publish`.
+2. After the tag, start the job manually on it, and make sure that it publishes.
+3. Remove the condition `github.event_name == 'workflow_dispatch'` from the `publish` job in `npm.yml`. After this, each tag `v*` publishes the package.
+
+The job builds the modules, and copies them into the package. It stops if npm is older than 11.5.1, which trusted publishing needs. npm adds the provenance automatically. Version `1.0.0` has none, because a person publishes it.
 
 ## Homebrew formula and cask
 
-A Homebrew formula for `forge` is staged in-tree at
-[`packaging/homebrew/Formula/iclforge.rb`](https://github.com/iainchesworthlabs/iclforge/blob/main/packaging/homebrew/Formula/iclforge.rb)
-and copied to the personal tap
-[`iainchesworthlabs/homebrew-iclforge`](https://github.com/iainchesworthlabs/homebrew-iclforge) - see
-[`packaging/homebrew/README.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/packaging/homebrew/README.md)
-for why a personal tap rather than a `homebrew-core` submission. Until the tap repository has been
-renamed from `homebrew-ac3forge` and a release made after the rename has reached it, the tap holds
-the formula `ac3forge` and the cask `ac3gui`, both at `v0.10.0-beta.1`; that release's pull request
-replaces them with `iclforge` and adds the `tap_migrations.json` that answers for the old names.
-Unlike the vcpkg port, this packages the CLI (`forge`), not the library: `ICLFORGE_BUILD_CLI=ON`
-with GUI/tests/examples/fuzzers off, built from the release source tarball.
+| File | Package | Content |
+|---|---|---|
+| [`packaging/homebrew/Formula/iclforge.rb`](https://github.com/iainchesworthlabs/iclforge/blob/main/packaging/homebrew/Formula/iclforge.rb) | Formula | `forge`, built from the source archive, without the GUI |
+| [`packaging/homebrew/Casks/iclforge.rb`](https://github.com/iainchesworthlabs/iclforge/blob/main/packaging/homebrew/Casks/iclforge.rb) | Cask | `forge-gui.app`, from the `.dmg` of the release |
 
-The GUI (`forge-gui`) is a separate Homebrew Cask,
-[`packaging/homebrew/Casks/iclforge.rb`](https://github.com/iainchesworthlabs/iclforge/blob/main/packaging/homebrew/Casks/iclforge.rb)
-- a Cask, not a Formula, is the right shape for a bundled, prebuilt `.app` the way `forge-gui.app`
-already ships in every platform's release archive (`cmake/Packaging.cmake`'s DragNDrop `.dmg` on
-macOS). It's staged the same way the formula is, and pinned to `v0.10.0-beta.1` today (its `version` and
-`sha256`, which `manifest-bump.yml` rewrites for each release; see the cask file's own header
-comment). Its `url` names the release file the way a release made after the rename does
-(`iclforge-<version>-Darwin.dmg`), and `v0.10.0-beta.1` carries it as `ac3forge-0.10.0-Darwin.dmg`, so
-the staged cask cannot download the release it names until the first bump after the rename.
-`v0.8.0-beta.2` was the first tagged release whose macOS build contained the GUI, as `ac3gui.app` -
-`macos-llvm` only started building the GUI at all once
-[GUI on macOS](platforms/macos.md#gui-on-macos) landed.
+The two are at `v0.11.0-beta.1` in this repository. The tap [`iainchesworthlabs/homebrew-iclforge`](https://github.com/iainchesworthlabs/homebrew-iclforge) still has the formula `ac3forge` and the cask `ac3gui`, at `v0.10.0-beta.1`. The pull request for the new names replaces them, and adds `tap_migrations.json` for the old names. [`packaging/homebrew/README.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/packaging/homebrew/README.md) gives the reason for a tap of our own.
 
-**Every release tag** needs a follow-up update to the formula, same shape as the vcpkg port's.
-Steps 1 and 3 are now done by [`manifest-bump.yml`'s PR and tap pull request](#post-release)
-rather than by hand - step 2, local `brew` validation, still is, since no job runs `brew` on
-the formula or the cask:
+**For each release:**
 
-1. Bump `packaging/homebrew/Formula/iclforge.rb`'s `url` to the new tag and `sha256` to match
-   (`sha256sum` the tag's release tarball - the same tarball the vcpkg port's `SHA512` already
-   points at, just a different digest algorithm).
-2. Validate locally first (see below) before touching a tap - a formula change that fails
-   `brew audit` is slower to iterate on there than here.
-3. Open a pull request on the `homebrew-iclforge` tap with the updated formula as
-   `Formula/iclforge.rb`; the tap's `main` accepts nothing else.
+1. Merge the pull request of [`manifest-bump.yml`](#post-release). It changes the version, the `url` and the `sha256`.
+2. Test the formula and the cask on a Mac (see below). No CI job does this.
+3. Merge the pull request on the tap. The `main` branch of the tap accepts only pull requests.
 
-The same three steps apply to the cask now that it tracks a real release too: bump `version` to
-the new tag and `sha256` to the release's `iclforge-*-Darwin.dmg` (`sha256sum` it, or trust
-CPack's own published `.dmg.sha512` after converting digest algorithms), validate locally, then
-put `packaging/homebrew/Casks/iclforge.rb` into the same tap pull request, as `Casks/iclforge.rb` -
-both files ship from the same tap.
+If there is no pull request on the tap, make one with the two files.
 
-**Validating the formula locally**, from a macOS machine with Homebrew installed:
+**To test the formula**, run these commands on a Mac with Homebrew:
 
 ```bash
 brew install --build-from-source ./packaging/homebrew/Formula/iclforge.rb
@@ -561,8 +317,7 @@ brew audit --formula ./packaging/homebrew/Formula/iclforge.rb
 brew uninstall iclforge
 ```
 
-**Validating the cask locally**, the same way, from a macOS machine with Homebrew
-installed:
+**To test the cask**, run these commands:
 
 ```bash
 brew audit --cask ./packaging/homebrew/Casks/iclforge.rb
@@ -570,116 +325,55 @@ brew install --cask ./packaging/homebrew/Casks/iclforge.rb
 brew uninstall --cask iclforge
 ```
 
-No job runs `brew audit`, `brew install` or `brew test` on the formula or the cask (the macOS
-legs use Homebrew only for their own build tools), so this validation is manual, and nothing checks
-the tap's pull request for you - unlike the vcpkg `--overlay-ports` flow above.
-
 ## winget manifest
 
-A winget manifest for `iclforge` (`forge` and `forge-gui` together) is staged in-tree at
-[`packaging/winget/manifests/`](https://github.com/iainchesworthlabs/iclforge/tree/main/packaging/winget/manifests),
-at the exact `manifests/<first-letter>/<publisher>/<package>/<version>/` path a
-`microsoft/winget-pkgs` submission uses, so the version directory can be copied straight into a
-fork of that repo. The package identifier is `iainchesworthlabs.iclforge` for a release made after the
-rename, and the four versions staged so far, up to `0.10.0-beta.1`, keep `iainchesworthlabs.ac3forge`
-and the directory `ac3forge/` as they were made: a new identifier is a new package upstream, and a
-staged version directory is never rewritten. It is not in the winget registry. The one submission, for
-`0.8.0-beta.1` (`microsoft/winget-pkgs` #419594, opened on 2026-08-18 from the
-`iainchesworthlabs/winget-pkgs` fork), raised a Windows Defender error in its first validation run, which cleared when a
-moderator re-ran the validation on 2026-08-24, and then passed. On 2026-09-21 a reviewer asked
-for changes: the manifest is missing dependencies it should declare, and the review attaches two
-screenshots. Nobody replied, and a bot closed the pull request on 2026-09-29, three days after a
-stale warning. The fork still has the branch. The tree stages `0.8.0-beta.1`, `0.8.0-beta.2`,
-`0.9.0-beta.1` and `0.10.0-beta.1`, and the last three have not been submitted.
+The manifests are in [`packaging/winget/manifests/`](https://github.com/iainchesworthlabs/iclforge/tree/main/packaging/winget/manifests), with the same directories as `microsoft/winget-pkgs`. One package contains `forge` and `forge-gui`.
 
-The `windows-msvc` leg of `.github/workflows/_ci-windows.yml` installs `makensis` via
-Chocolatey and `cpack` produces a real NSIS `.exe` installer in every run of `ci.yml` that
-builds that leg - the leg fails outright if it doesn't (see `cmake/Packaging.cmake`'s
-`find_program(makensis)` gate and the "Assert the NSIS installer was produced" step). From
-`v0.10.0-beta.1` on, a release carries that installer, and the manifest should use
-`InstallerType: nullsoft` against that release's `iclforge-X.Y.Z-win64.exe`, dropping
-`NestedInstallerType`/`NestedInstallerFiles` entirely - a real installer replaces the
-nested-portable-zip shape, it doesn't add to it.
+| Versions | Package identifier | Directory |
+|---|---|---|
+| Up to `0.10.0-beta.1` | `iainchesworthlabs.ac3forge` | `ac3forge/` |
+| From `0.11.0-beta.1` | `iainchesworthlabs.iclforge` | `iclforge/` |
 
-Every version directory for a release cut **before** the installer existed (`0.9.0-beta.1` and
-earlier) legitimately keeps `InstallerType: zip` with `NestedInstallerType: portable` against that
-release's `win64.zip`: those releases really did ship without an NSIS `.exe` (`makensis` wasn't
-on the runner yet), and a staged manifest must describe what a release actually shipped, not what
-a later fix made possible. Never rewrite an earlier release's version directory to claim an
-installer that release never produced. `v0.10.0-beta.1` is the first release that carries the
-installer (`ac3forge-0.10.0-win64.exe`), and its staged directory is still the zip shape, because
-`manifest-bump.yml` rendered it that way and the conversion below has not been done for any
-release.
+**The package is not in the winget registry.** The only submission was `0.8.0-beta.1` (`microsoft/winget-pkgs` #419594, on 2026-08-18). It passed the automatic validation. On 2026-09-21, a reviewer said that the manifest does not declare some dependencies. Nobody replied, and a bot closed the pull request on 2026-09-29.
 
-**Every release tag** needs a new version directory, since winget-pkgs versions each release
-independently rather than tracking a moving tag the way vcpkg's `version-semver` does. Step 1
-is now done by [`manifest-bump.yml`'s PR](#post-release), which renders all three
-files fresh from a template rather than copying the previous version directory - but it renders
-the zip shape (`InstallerType: zip` with `NestedInstallerType: portable`, digested against
-the release's `win64.zip`; `tools/release/bump_manifests.py` never downloads the `win64.exe` at
-all), so step 2's nullsoft conversion, step 3's local `winget validate`, and step 4's fork PR
-all still need a human with the `winget` CLI:
+The reviewer probably meant the Visual C++ runtime. The packages up to `0.11.0-beta.1` contain `vc_redist.x64.exe`, but nothing starts it. Thus their programs do not start on a computer without the runtime. The packages now contain the DLLs of the runtime (`cmake/WindowsRuntime.cmake`), and `tools/ci/check_windows_runtime.py` examines each package. The manifest from `0.11.0-beta.1` also names `Microsoft.VCRedist.2015+.x64` as a dependency.
 
-1. Make `packaging/winget/manifests/i/iainchesworthlabs/iclforge/<new-version>/` with the three files
-   (`bump_manifests.py` renders them from a template). A directory made before the rename belongs to
-   `ac3forge` and is not a base to copy: its package identifier is another package's.
-2. Update the installer manifest to `InstallerType: nullsoft`, its `InstallerUrl` to the new
-   release's `win64.exe` and `InstallerSha256` to match (`sha256sum` the `.exe` - winget wants
-   SHA256, unlike the `SHA512SUMS` `release.yml` publishes for every artifact, see [What gets
-   published](#what-gets-published) below), and remove `NestedInstallerType`/
-   `NestedInstallerFiles`.
-3. Validate locally first (see below) before touching a fork.
-4. Copy the new version directory into the `microsoft/winget-pkgs` fork at the matching
-   `manifests/i/iainchesworthlabs/iclforge/<new-version>/` path and open the submission PR.
+**The type of installer.** `bump_manifests.py` uses the NSIS installer (`InstallerType: nullsoft`) if the release has one. If not, it uses the Windows zip (`InstallerType: zip` with `NestedInstallerType: portable`). Do not change the manifest of a release before `0.11.0-beta.1`.
 
-The binaries inside that `.exe` are unsigned: the project has no code-signing certificate yet.
-The Defender error on the `0.8.0-beta.1` submission cleared on a re-run, so signing is not what
-stopped it, but an unsigned installer can still draw a SmartScreen warning from a user. What
-stopped it was the reviewer's request for dependencies, and none of the staged manifests has a
-`Dependencies:` block, so a resubmission starts by finding out which ones the reviewer meant.
+**For each release:**
 
-**Validating the manifest locally**, with the `winget` CLI (ships with Windows 10/11):
+1. Merge the pull request of [`manifest-bump.yml`](#post-release). It makes the directory `packaging/winget/manifests/i/iainchesworthlabs/iclforge/<new-version>/` with three files.
+2. Test the manifest (see below).
+3. Copy the directory into the `microsoft/winget-pkgs` fork, and open the pull request.
+
+The programs in the installer have no Authenticode signature, because the project has no certificate. Thus Windows SmartScreen can show a warning.
+
+**To test the manifest**, run this command on Windows:
 
 ```bash
 winget validate --manifest packaging/winget/manifests/i/iainchesworthlabs/iclforge/<version>
 ```
 
-For a version up to `0.10.0-beta.1` the directory is `ac3forge` in place of `iclforge`.
+For a version up to `0.10.0-beta.1`, use the directory `ac3forge`.
 
 ## Conan recipe
 
-A Conan (2.x) recipe for `iclforge` is staged in-tree at
-[`packaging/conan/`](https://github.com/iainchesworthlabs/iclforge/tree/main/packaging/conan)
-(`conanfile.py`, `conandata.yml`, `test_package/`) and has not been submitted to ConanCenter
-(`conan-center-index`), where no pull request names it. Scoped the same as the vcpkg port - the library only (`iclforge::ac3`,
-plus `iclforge::containers::matroska`/`iclforge::containers::mp4`/`iclforge::containers::mpegts` behind their own default-on `matroska`/
-`mp4`/`mpegts` options, and `iclforge::c`, the AC-4 library, the TrueHD library, `iclforge::iab` and
-`iclforge::containers::iamf` behind default-off `capi`/`ac4`/`truehd`/`iab`/`iamf` options), never the
-CLI/GUI/Hearth/tests/examples/fuzzers - with one Conan option per `ICLFORGE_BUILD_<NAME>` CMake option,
-the same pattern the vcpkg port's `vcpkg_check_features()` call already establishes, and the same
-options as the port's features, which `tools/checks/check_packaging_versions.sh` checks. The
-two differ in one default: the three container writers are on by default here, as they have been
-since the recipe was written, and off in the port since its curated-registry review. Rather than asking Conan's `CMakeDeps` generator to synthesise a
-second CMake package config, the recipe sets `cmake_find_mode` to `"none"` and points consumers
-at the config `cmake/InstallLibrary.cmake` already installs - see `conanfile.py`'s
-`package_info()` comment. A consumer's `find_package(iclforge CONFIG REQUIRED)` and
-`target_link_libraries(main PRIVATE iclforge::ac3)` calls are identical to the vcpkg or plain
-`cmake --install` case (see [docs/library/index.md](library/index.md)), Conan or not.
+The Conan 2 recipe is in [`packaging/conan/`](https://github.com/iainchesworthlabs/iclforge/tree/main/packaging/conan) (`conanfile.py`, `conandata.yml`, `test_package/`). It is not in ConanCenter. It installs the same libraries as the vcpkg port, with one option for each feature:
 
-**Every release tag**, once the recipe has been merged upstream, needs a follow-up PR to
-`conan-center-index` - ConanCenter has no mechanism to track a moving `main` either, same as
-vcpkg's curated registry. Step 1 is now done by [`manifest-bump.yml`'s PR](#post-release)
-rather than by hand; steps 2-3 still are:
+| Options | Default |
+|---|---|
+| `matroska`, `mp4`, `mpegts` | On. In the vcpkg port they are off. |
+| `capi`, `ac4`, `truehd`, `iab`, `iamf` | Off |
 
-1. Add a new entry to `packaging/conan/conandata.yml`'s `sources` map, keyed by the new
-   version, with the tag's release tarball `url` and `sha256` (same tarball the vcpkg port's
-   `SHA512` and the Homebrew formula's `sha256` already point at, just fetched fresh).
-2. Validate locally first (see below) before touching the upstream fork.
-3. Copy the updated recipe into the `conan-center-index` fork's `recipes/iclforge/`, add the
-   new version to that recipe's own `config.yml`, and open the version-bump PR.
+The recipe uses the CMake configuration that the library installs, and Conan does not make a second one (`cmake_find_mode` is `"none"`). Thus `find_package(iclforge CONFIG REQUIRED)` operates in the same way as without Conan ([the library page](library/index.md)).
 
-**Validating the recipe locally**, any time `packaging/conan/` or the CMake options it drives
-change (whether or not a release is involved):
+**For each release, after the recipe is in ConanCenter:**
+
+1. Merge the pull request of [`manifest-bump.yml`](#post-release). It adds the version to `sources` in `conandata.yml`.
+2. Test the recipe on your computer (see below).
+3. Copy the recipe into `recipes/iclforge/` of the `conan-center-index` fork, add the version to its `config.yml`, and open the pull request.
+
+**To test the recipe**, run these commands:
 
 ```bash
 conan create packaging/conan --version <version> -s compiler.cppstd=23
@@ -689,237 +383,81 @@ conan create packaging/conan --version <version> -s compiler.cppstd=23 -o "&:cap
 conan create packaging/conan --version <version> -s compiler.cppstd=23 -o "&:ac4=True" -o "&:truehd=True" -o "&:iab=True" -o "&:iamf=True"
 ```
 
-`-s compiler.cppstd=23` is required - a bare default profile's `compiler.cppstd` predates
-C++23 on most Conan installs, and `check_min_cppstd(self, 23)` in `conanfile.py` fails fast
-rather than configuring a build that would fail deep inside compilation instead. Each command
-above builds `test_package/`, which links `iclforge::ac3` and runs it, exercising the exact
-`find_package(iclforge)` path a real consumer uses - a passing `conan create` is a stronger
-signal than a configure-only check for that reason. Fetching a real tag only exercises whatever
-`ICLFORGE_BUILD_*` options actually existed in that tagged source, same caveat as the vcpkg
-port's local-source-override technique above - `packaging/conan/conandata.yml` would need the
-same scratch-entry treatment (a local `url` pointing at this checkout instead of a GitHub
-tarball) to validate a CMake option added since the last tag.
+`-s compiler.cppstd=23` is necessary, because the default profile usually has an older C++ version. Each command also builds and runs `test_package/`, which uses the library as a real program does. To test an option that is newer than the last tag, set a `url` in `conandata.yml` to an archive of your checkout. Do not commit this change.
 
 ## What gets published
 
-The file names below are the ones a release made after the rename carries (`iclforge-...`, and
-`forge-gui-...` for the AppImage). The releases up to `v0.10.0-beta.1` carry `ac3forge-...` and
-`ac3gui-...`, as [Renamed](renamed.md#what-a-release-carries) lists.
+A release has one package for each operating system and architecture. If two compilers build the same platform, only one of them makes the package. `release_package: true` in `.github/ci/legs.jsonc` selects the leg.
 
-One package per OS **and architecture**, not one per compiler-toolchain leg: `_build.yml`'s matrix
-(the legs in `.github/ci/legs.jsonc`) builds and tests both Windows toolchains (MSVC, clang-cl),
-both Linux toolchains (GCC, Clang) - on both x64 and arm64 - and both macOS
-architectures (arm64 and x86_64), all of them in a release run. For Windows and Linux, only the
-leg marked `release_package: true` per OS/arch actually packages for a release - windows-msvc,
-windows-msvc-arm64, linux-gcc and linux-gcc-arm64. windows-llvm and linux-llvm still catch
-compiler-specific bugs in full in every run after a merge, and linux-llvm-arm64 in the nightly run;
-they just don't produce a second, redundantly canonical archive that a downloader would have no way
-to choose between. `cmake/Packaging.cmake` arch-qualifies the Linux archive filename
-(`iclforge-X.Y.Z-Linux-x86_64.tar.gz` vs. `...-Linux-aarch64.tar.gz`) specifically so the two
-Linux architectures' TGZ/ZIP downloads never collide; DEB/RPM already carry their arch in their
-own filenames. The two linux-llvm legs are the one exception to all of that, and only for
-Crucible: they are the legs that build against PipeWire, which is the only backend
-Crucible accepts, so they are the only legs that can package that component - one per Linux
-architecture - and those packages do reach the release, on the artifact glob rather than on a
-`release_package` gate (the last three rows below, and the Linux paragraph after them).
-
-macOS doesn't fit the "one `release_package` leg" shape at all: neither `macos-llvm` (arm64) nor
-`macos-llvm-x64` (x86_64, on GitHub's native-Intel `macos-15-intel` runner - real hardware, not
-Rosetta) carries `release_package`. A separate `package-macos-universal` job instead
-`cmake --install`s each leg's `runtime` component, `lipo -create`s every Mach-O file the two trees
-have in common (`forge`, `forge-gui`, and every dylib/framework binary
-`qt_generate_deploy_qml_app_script` copies into `forge-gui.app/Contents/Frameworks/`), and packages the
-merged tree with `hdiutil` directly - the same call CPack's own DragNDrop generator makes under the
-hood. So there is still exactly one macOS end-user package per release, just built from two legs'
-output rather than one leg's own `cpack` run - which is also why it ships as a `.dmg` only, not the
-`.zip` a single-arch leg's own `cpack --preset pack-macos-llvm` also produces alongside its `.dmg`:
-nothing merges a second, redundant plain-archive form of the same universal binary today. The
-matching `iclforge-dev-*` library archive is attempted the same way (`library`/`libruntime`
-components instead of `runtime`) but is best-effort - see `package-macos-universal`'s own comment in
-`_build.yml` - so it may be missing from a given release; check that job's log if it's absent.
-
-What a release carries, and which leg builds it. The first five rows are the library and Forge's
-`forge`/`forge-gui` and the sixth is the Shield app; the last three are Crucible's own
-component, a separate download on both platforms that have one, and on both Linux
-architectures. The `.AppImage` and the conformance-vector bundle are not CPack products and are
-described after the table.
-
-| Platform | Arch | Leg | End-user packages | Library (`iclforge-dev-*`) |
+| Platform | Architecture | Leg | Packages for users | Library (`iclforge-dev-*`) |
 |---|---|---|---|---|
 | Windows | x64 | windows-msvc | `.zip`, `.exe` (NSIS) | `.zip` |
-| Windows | arm64 | windows-msvc-arm64 | `.zip`, `.exe` (NSIS) - `forge` only, and the leg is still `experimental: true`; both are explained below | `.zip` |
-| Linux | x86_64 | linux-gcc | `.tar.gz`, `.zip`, `.deb`, `.rpm` | `.tar.gz` and `.zip`, plus real system packages: `libiclforge0`/`iclforge-devel` (RPM) and `libiclforge0`/`libiclforge-dev` (DEB) |
-| Linux | aarch64 (Raspberry Pi 4/5 and other arm64 targets) | linux-gcc-arm64 | `.tar.gz`, `.zip`, `.deb`, `.rpm` | same split as x86_64, above |
-| macOS | arm64 + x86_64 (universal) | macos-llvm + macos-llvm-x64, merged by `package-macos-universal` | `.dmg` | `.zip`, best-effort (see above) |
-| Android (Shield) | arm64 (NDK) | build-android | `.apk` | none - Shield links `iclforge::ac3`/`iclforge::audio` in-tree, it isn't a `find_package(iclforge)` consumer |
-| Crucible, Windows | x64 | windows-msvc | `iclforge-crucible-*-win64.zip` | none - the `crucible` component carries no headers or CMake config |
-| Crucible, Linux | x86_64 | linux-llvm | `iclforge-crucible-*-Linux-x86_64.tar.gz`, `iclforge-crucible_*_amd64.deb` | none, same reason |
-| Crucible, Linux | aarch64 | linux-llvm-arm64 | `iclforge-crucible-*-Linux-aarch64.tar.gz`, `iclforge-crucible_*_arm64.deb` | none, same reason |
+| Windows | arm64 | windows-msvc-arm64 | `.zip`, `.exe` (NSIS), with `forge` only | `.zip` |
+| Linux | x86_64 | linux-gcc | `.tar.gz`, `.zip`, `.deb`, `.rpm` | `.tar.gz`, `.zip`, and the packages `libiclforge0` and `iclforge-devel` (RPM), or `libiclforge0` and `libiclforge-dev` (DEB) |
+| Linux | aarch64, such as Raspberry Pi 4 and 5 | linux-gcc-arm64 | `.tar.gz`, `.zip`, `.deb`, `.rpm` | The same as x86_64 |
+| macOS | arm64 and x86_64 (universal) | macos-llvm and macos-llvm-x64, joined by `package-macos-universal` | `.dmg` | `.zip`, which can be missing |
+| Android (Shield) | arm64 | build-android | `.apk` | None |
+| Crucible, Windows | x64 | windows-msvc | `iclforge-crucible-*-win64.zip` | None |
+| Crucible, macOS | arm64 and x86_64 (universal) | `package-macos-universal` | `iclforge-crucible-*-Darwin.zip` | None |
+| Hearth, macOS | arm64 and x86_64 (universal) | `package-macos-universal` | `iclforge-hearth-*-Darwin.zip` | None |
+| Crucible, Linux | x86_64 | linux-llvm | `iclforge-crucible-*-Linux-x86_64.tar.gz`, `iclforge-crucible_*_amd64.deb` | None |
+| Crucible, Linux | aarch64 | linux-llvm-arm64 | `iclforge-crucible-*-Linux-aarch64.tar.gz`, `iclforge-crucible_*_arm64.deb` | None |
 
-Windows x64 additionally ships Crucible as its own
-`iclforge-crucible-*-win64.zip` ([the Crucible guide](crucible/index.md)): the
-`crucible` CPack component - `crucible.exe`, the `crucible-run` runner, the driver's
-install/remove scripts, a Qt runtime of its own, and `NOTICES.txt` beside `LICENSE.txt` at the
-archive root (the third-party notices, generated per platform from `notices/` at
-configure time) - packaged by the same `windows-msvc` leg as the first row, uploaded inside that
-leg's own `packages-windows-msvc` artifact and attached to the release with everything else in it.
-It is a separate download rather than part of the `runtime` component, and deliberately absent
-from the NSIS installer (`cmake/CPackProjectConfig.cmake` says why): its null-sink driver is
-test-signed only, so the application needs a machine with test signing on to be useful, which is
-not something a `forge` download should carry. When the EV certificate lands, the installer
-takes over installing the application and its signed driver - one line in that file, and this
-paragraph, change together. `tools/ci/check_crucible_package.py` guards the archive's shape in
-CI and against a local `cpack`.
+A release also has the packages of Hearth ([Hearth](hearth/index.md)), a `forge-gui` AppImage for Linux x86_64 ([Linux](platforms/linux.md#appimage)), the conformance vectors and the sink firmware.
 
-Linux ships the same component as `iclforge-crucible-*-Linux-x86_64.tar.gz` and the
-`iclforge-crucible` `.deb` beside it (named the way `dpkg` names things,
-`iclforge-crucible_<version>_amd64.deb`), and again as the `-Linux-aarch64.tar.gz` and
-`_arm64.deb` pair the arm64 leg builds. Those and no `.rpm`: the CI pass runs
-`cpack -G "TGZ;DEB"`, and the RPM settings `cmake/Packaging.cmake` carries for the component are
-there for a local `cpack` on a machine with `rpmbuild`. The archives hold `crucible`,
-`crucible-run`, the freedesktop launcher, the AppStream record and its icons in the hicolor
-theme, and under `share/doc/iclforge-crucible/` the notices (`NOTICES.txt`, once more as the
-`copyright` file a `.deb` is expected to carry) with `LICENSE.txt` - and nothing else: no Qt
-(the system's own loader finds it), and no driver scripts, because Linux needs no driver. The `.deb` depends on `pipewire` and a session manager
-(`wireplumber | pipewire-media-session`) explicitly, since those are running services rather
-than libraries shlibdeps could see; everything else it depends on is resolved from the binary.
-Two things to know. The component is packaged only from a PipeWire build, which is the only
-build Crucible accepts on Linux ([why](crucible/design/promotion.md#alsa-or-pipewire)), so the
-Linux release legs - which build ALSA - do not produce it. The Crucible pass runs on both Linux
-LLVM legs instead - x86_64 on linux-llvm, aarch64 on linux-llvm-arm64 since 2026-09-06 - and each
-builds, packages and uploads its own pair as `packages-crucible-<preset>`, which is the
-`packages-*` pattern `release.yml` downloads and then attaches file by file, so all four files
-are release assets, checksummed, GPG-signed, SBOM'd and attested with every other package. Its
-configure step passes the same `DERIVED_VERSION_OVERRIDE` every other release-bound build does,
-or it would stamp the previous release's version onto them. One qualification comes with that
-route: neither leg carries `release_package`, so the packages ride on the artifact glob rather
-than on a release gate. On x86_64 that has a visible consequence - when the pass finds a Qt older
-than 6.8 it skips the window and its package with a warning, the upload step then finds nothing
-to attach, and `if-no-files-found: ignore` lets the release publish without it rather than fail,
-which is why the completeness check deliberately does not require it. The arm64 leg does not
-skip: a step beside the pass fails that leg when the window is missing, and reads the
-architecture off the binary and the `.deb` rather than off their filenames. Any other failure in
-that pass does block the release - neither linux-llvm leg is experimental, so they fail the run
-like any other. No tag has been cut since that wiring landed, so this is what the workflow is
-configured to do rather than a route a published release has been seen to take; a `release.yml`
-dry run is what would exercise it before a tag does. And the `.deb`'s one-line synopsis is the
-library's, not Crucible's: CPack's DEB generator headlines every component's package with the
-project summary and offers no per-component override that takes effect, so
-`apt show iclforge-crucible` opens with "Clean-room AC-3 encoder" and says what the package
-actually is on the next line. The same check script reads the tarball's layout, and refuses one
-that carries a PowerShell script; on both platforms it also reads `NOTICES.txt` and refuses a
-notices file written for the other platform, or one whose Quick 3D section disagrees with what
-the archive ships.
+**The user packages** contain `forge` and `forge-gui`. **The library packages** are for a program that uses `find_package(iclforge)` ([the library page](library/index.md)). They contain the headers, the static and shared libraries and the CMake configuration. They do not contain `iclforge::audio`.
 
-Linux x86_64 also ships a self-contained `forge-gui` `.AppImage`, built by its own
-`linux-appimage` job rather than a `release_package: true` leg above - it isn't a CPack product
-at all, so it sits outside this table's "one canonical leg per OS/arch" framing, but it is built
-in the nightly run and lands in every real release alongside the row above. See [docs/platforms/linux.md](platforms/linux.md#appimage) for why it
-exists and how it's built.
+**Windows arm64.** The packages have no `forge-gui`, because the preset `windows-msvc-arm64` does not build it. The leg is experimental, so its failure does not fail the job. The step "Verify every documented package was built" of `release.yml` finds the missing packages and stops the release.
 
-The end-user packages are `forge`/`forge-gui` (CPack's `runtime` component) on desktop, or the
-Shield app's `.apk` on Android. The library packages are a second, independent download for a
-third party consuming `iclforge::ac3`/`iclforge::containers::matroska` via `find_package(iclforge)` (see
-[docs/library/index.md](library/index.md)) - headers, static and shared libraries, and the
-CMake package config, but neither `forge`/`forge-gui` nor `iclforge::audio` (live capture/monitor/
-passthrough stays a CLI/GUI-internal detail, not part of what's installed here).
+**macOS.** `package-macos-universal` gets the installed files of the two builds, and `tools/ci/merge_macos_trees.py` joins them with `lipo -create`. The job signs each application again, without a certificate. It makes the `.dmg` with `forge` and `forge-gui`, and a zip for each of Hearth and Crucible.
 
-Archive downloads (ZIP/TGZ) bundle everything above into one `iclforge-dev-*` file, one per
-platform regardless of compiler leg, same reasoning as the end-user package above - not NSIS (a
-component installer can't also produce a second standalone download), not DragNDrop (no macOS
-host to build or verify it against at all).
+Then the job opens the packages and starts `forge`, `forge-gui` and Hearth. If one of these steps fails, the release stops. The job also tries to make the library archive, but the release continues if that fails.
 
-Linux additionally gets a **real runtime/`-dev` split** as proper system packages, not just an
-archive: `cmake/InstallLibrary.cmake` files the shared libraries' versioned `.so` under its own
-CPack component (`libruntime`, split out via `NAMELINK_COMPONENT` - see that file's comment),
-separate from headers/static-archives/CMake-config/namelink-symlink (`library`). DEB/RPM's own
-component-install switches turn that into three independent packages - `iclforge` (the CLI/GUI),
-`libiclforge0` (just the `.so` a linked binary loads), and `libiclforge-dev`/`iclforge-devel`
-(everything a builder needs, version-pinned to depend on the exact matching `libiclforge0`) -
-the same `libFOO`/`libFOO-dev` shape as any other Linux C library, installable with a plain
-`apt install`/`dnf install` rather than a manual archive download. ZIP/TGZ still produce one
-merged `iclforge-dev-*` archive as before (`cmake/Packaging.cmake` groups `library`+`libruntime`
-together for the archive generators; `cmake/CPackProjectConfig.cmake` overrides that back apart
-for DEB/RPM specifically). Confirmed against real `dpkg-deb -c`/`-I` and `rpm -qlp`/`-qRp` output
-in a Linux build, not just a CMake reading - the pre-split `.deb` was, on inspection, a single
-package silently bundling `forge` together with the *entire* SDK (headers, static archives, and
-the CMake package config all thrown in beside the binary), which this split also fixes as a
-side effect.
+The two builds send their files as a tar file. GitHub artifacts do not keep the execute permission or the symbolic links, and an application without them does not start. The `.dmg` of `v0.11.0-beta.1` has this fault.
 
-The Shield `.apk` is signed with a real release keystore when one is provisioned (see
-"Provisioning the Android release keystore" below; the four `ANDROID_KEY*` secrets are set on
-this repository), and falls back to AGP's default debug keystore cleanly if it isn't - either way
-it's fine for sideloading onto a Shield in developer mode. A release keystore is a prerequisite before this could ever go through the Play Store,
-which sideloading itself doesn't require. (Not to be confused with **object signing** - the EMDF
-Atmos authenticity tag, provisioned separately via the `ATMOS_SIGNING_KEY` secret and
-unrelated to APK code-signing; see "Provisioning the Android object-signing key" below.)
+**Linux packages.** Each Linux library has three packages, like other C libraries:
 
-Alongside the packages, one artifact that is not a build of anything:
-**`iclforge-conformance-vectors-<version>.tar.gz`**, the published conformance vector set:
-60 AC-3 / E-AC-3 / Atmos streams covering each coding tool, layout and sample
-rate the encoder can emit, with the source PCM each was encoded from, the expected decode hashes
-and a manifest of what each exercises. `_build.yml`'s linux-gcc leg builds it, from
-`tools/generators/gen_conformance_vectors.py`; the release call additionally sets
-`publish_conformance_vectors`, which regenerates the whole bundle a second time and fails the leg
-if a single hash moved. It lands in `release-artifacts/` after the "at least one package was
-built" check - deliberately, since it is a `.tar.gz` and would otherwise satisfy that check on
-its own - and from there it is signed, checksummed, SBOM'd and attested exactly like a package.
-See [Conformance vectors](conformance-vectors.md) for what is in it and how a decoder implementer
-uses it.
+| Package | Content |
+|---|---|
+| `iclforge` | `forge` |
+| `libiclforge0` | The shared library that a program loads |
+| `libiclforge-dev` or `iclforge-devel` | The headers, the static libraries and the CMake configuration. It needs the same version of `libiclforge0`. |
 
-And **the Hearth sink firmware**. No tag has been cut since this job landed (`v0.10.0-beta.1` has no `hearth-sink-*` assets), so
-this is what the workflow is configured to publish rather than a route a published release has
-been seen to take. `_build.yml`'s `package-esp32-firmware` job gathers the five board images `build-esp32s3`
-and `build-esp32c3` build: `hearth-sink-esp32s3`, `hearth-sink-esp32c6` (4 MB table),
-`hearth-sink-esp32c6-16mb`, `hearth-sink-esp32p4-rev1` and `hearth-sink-esp32p4-rev3`. Each is
-published as four files:
+**Crucible for Windows.** The archive has `crucible.exe`, `crucible-run`, the scripts of the driver, its own copy of Qt, and the notices. The installer of `forge` does not contain Crucible, because the driver has only a test signature and Windows must accept test signatures. `tools/ci/check_crucible_package.py` examines the archive.
 
-- `<image>-<version>.bin`, the app image, for an update over the network;
-- `-factory.bin`, the whole flash from `0x0`, for a new board (it overwrites NVS);
-- `-parts.zip`, the same pieces with a `flash_args` of relative paths, which move a board already
-  in use to the layout with its NVS kept;
-- `-elf.zip`, for a backtrace or a core dump.
+**Crucible for Linux.** The packages have `crucible`, `crucible-run`, the desktop files and the notices. They have no Qt and no driver. The `.deb` needs `pipewire` and a session manager. There is no `.rpm`. The two linux-llvm legs make the packages, because they use PipeWire, which Crucible needs ([ALSA or PipeWire](crucible/design/promotion.md#alsa-or-pipewire)).
 
-One `hearth-sink-manifest.json` describes them all, and `tools/hearth/ota.py push --release`
-reads it to give each board its image. `tools/ci/check_firmware_package.py` holds each image to
-its name before anything is uploaded: its chip, revisions, flash size and PSRAM, its own
-SHA-256, the smallest slot of its table, its parts against its factory image, and no network
-built in. On a release each image carries the tag as its version (`PROJECT_VER`). The files are
-checksummed, GPG-signed and attested with everything else; the images themselves are not yet
-signed with a key the boards check (O7). Every CI run keeps the same set for 14 days as the
-`esp32-firmware` artifact, which `ota.py push --run <run id>` takes.
+On x86_64, the leg does not make the package if Qt is older than 6.8, and the release continues. On arm64, the leg fails in this case.
 
-One leg is still `experimental: true`, `windows-msvc-arm64` on its own runner label
-(`.github/ci/legs.jsonc` says why), and it carries `release_package: true` as well, so a
-release run packages it and its files are collected with the rest. `v0.10.0-beta.1` carried its
-`.exe`, `.zip` and library archive. What it packages is `forge` and not `forge-gui`:
-`CMakePresets.json`'s `windows-msvc-arm64` preset leaves `ICLFORGE_BUILD_GUI` off, because when the
-leg was written Qt's only Windows arm64 kit was a cross-compile kit expecting a paired x64
-install for its host tools - that preset's own description says the rest. What
-`experimental` costs is the leg's own failure signal: `_build.yml` runs it under
-`continue-on-error`, so it can die and still report green to the reusable workflow. That is why
-`release.yml`'s "Verify every documented package was built" step names each package this section
-promises and fails on whatever is absent, rather than counting files - a release cannot quietly
-go out missing this platform. That line is still on the leg, and comes off only once a run has
-gone green. The other four package for real rather than best-effort - a packaging failure on any
-of them blocks the release the same as a build or test failure would. Every package - end-user or
-library - gets a `.sha512` (`CPACK_PACKAGE_CHECKSUM` in `cmake/Packaging.cmake`), and the release
-carries an aggregate `SHA512SUMS` manifest, keyless Sigstore/OIDC build provenance (a
-`.intoto.jsonl` beside each file, also attested through GitHub's attestation API) and an SPDX SBOM
-(`iclforge-<version>.spdx.json`). With the GPG key provisioned, each file also has a detached
-`.asc` signature, `SHA512SUMS.asc` signs the manifest, and the public key is attached as
-`iclforge-signing-key.asc`.
+**The Shield APK** has a release signature if the keystore is available, and a debug signature if not. The four `ANDROID_KEY*` secrets are set on this repository. You can install the two types on a Shield in developer mode. The Play Store needs the release signature. This signature is not the object signature, which has its own key (see below).
+
+**The conformance vectors** (`iclforge-conformance-vectors-<version>.tar.gz`) are 60 streams of AC-3, E-AC-3 and Atmos, with the source PCM, the hashes and a manifest. The release makes them two times, and fails if a hash is different. See [Conformance vectors](conformance-vectors.md).
+
+**The sink firmware of Hearth** has images for five boards: `hearth-sink-esp32s3`, `hearth-sink-esp32c6` (4 MB), `hearth-sink-esp32c6-16mb`, `hearth-sink-esp32p4-rev1` and `hearth-sink-esp32p4-rev3`. Each image has four files:
+
+| File | Use |
+|---|---|
+| `<image>-<version>.bin` | An update through the network |
+| `-factory.bin` | A new board. It writes the full flash from `0x0`, and removes the settings in NVS. |
+| `-parts.zip` | A new flash layout for a board in use. It keeps NVS. |
+| `-elf.zip` | The analysis of a backtrace or a core dump |
+
+`hearth-sink-manifest.json` describes the images, and `tools/hearth/ota.py push --release` uses it. `tools/ci/check_firmware_package.py` examines each image: the chip, the revision, the flash, the PSRAM, the SHA-256 and the slot size. It also makes sure that no network name is in the image. The boards do not check a signature (O7). Each CI run keeps the images for 14 days as `esp32-firmware`, for `ota.py push --run <run id>`.
+
+**The checks for each file:**
+
+| Item | Content |
+|---|---|
+| `*.sha512` and `SHA512SUMS` | The digests |
+| `*.intoto.jsonl` | The provenance (Sigstore), which GitHub also stores |
+| `iclforge-<version>.spdx.json` | The SBOM |
+| `*.asc`, `SHA512SUMS.asc`, `iclforge-signing-key.asc` | The GPG signatures and the public key |
 
 ## Provisioning the GPG signing key (optional, one-time)
 
-The release workflow checks whether `REPO_GPG_PRIVATE_KEY` is set and skips the signing steps
-cleanly if it isn't. Both `REPO_GPG_PRIVATE_KEY` and `REPO_GPG_PASSPHRASE` are set on this
-repository, and the assets of `v0.10.0-beta.1` carry the `.asc` signatures. The `SHA512SUMS` manifest itself is
-generated either way, unconditionally, in its own step ahead of the GPG-gated one - GPG only adds
-a detached signature over it and over each artifact; `manifest-bump.yml` depends on
-`SHA512SUMS` existing for every release, signed or not. **Nobody should ever paste a private key
-into chat with an agent, or ask one to generate/handle key material** - do this yourself,
-locally:
+This repository has the secrets `REPO_GPG_PRIVATE_KEY` and `REPO_GPG_PASSPHRASE`. Without the first one, the release has no GPG signatures, but it still has `SHA512SUMS`.
+
+**Never paste a private key into a chat with an agent, and never ask an agent to make one.** Do these steps on your own computer:
 
 ```bash
 # 1. Generate a signing-only key (no passphrase keeps CI simplest - see the
@@ -930,24 +468,17 @@ gpg --batch --quick-generate-key "iclforge <you@example.com>" rsa4096 sign never
 gpg --armor --export-secret-keys "iclforge" > iclforge-signing-key-private.asc
 ```
 
-3. In the GitHub repo, go to Settings > Secrets and variables > Actions, and add:
-   - `REPO_GPG_PRIVATE_KEY` - the full contents of `iclforge-signing-key-private.asc`.
-   - `REPO_GPG_PASSPHRASE` - only if you gave the key a passphrase in step 1.
-4. Delete the local `iclforge-signing-key-private.asc` file.
+3. On GitHub, open Settings > Secrets and variables > Actions. Add `REPO_GPG_PRIVATE_KEY` with the full content of `iclforge-signing-key-private.asc`.
+4. If the key has a passphrase, add it as `REPO_GPG_PASSPHRASE`.
+5. Delete the file `iclforge-signing-key-private.asc`.
 
-**The no-passphrase tradeoff**: a passphrase-less key is simpler to automate (no
-`REPO_GPG_PASSPHRASE` secret, no interactive unlock to script around) but weaker if GitHub's
-secret store is ever compromised - decide deliberately rather than defaulting to it. There is no
-key-rotation procedure documented here; if you want one, design it before you need it, not
-during an incident.
+A key without a passphrase is easier to use in CI, but it is weaker if a person gets the secrets of GitHub. There is no procedure to replace the key. If you want one, write it before you need it.
 
 ## Provisioning the Android release keystore (optional, one-time)
 
-Off by default the same way GPG signing is - `_build.yml`'s `build-android` job checks whether
-`ANDROID_KEYSTORE_BASE64` and its three companion secrets are set, and falls back to the debug
-keystore cleanly if they aren't (see `build.gradle.kts`'s `releaseSigningAvailable`). **Nobody
-should ever paste a private key into chat with an agent, or ask one to generate/handle key
-material** - do this yourself, locally:
+The `build-android` job uses the four secrets below. Without them, it signs the APK with the debug keystore.
+
+**Never paste a private key into a chat with an agent, and never ask an agent to make one.** Do these steps on your own computer:
 
 ```bash
 # 1. Generate a release keystore. Requires a JDK (keytool ships with any
@@ -978,25 +509,23 @@ keytool -genkeypair -v \
 base64 -w0 iclforge-shield-release.keystore > iclforge-shield-release.keystore.b64
 ```
 
-4. In the GitHub repo, go to Settings > Secrets and variables > Actions, and add:
-   - `ANDROID_KEYSTORE_BASE64` - the full contents of `iclforge-shield-release.keystore.b64`.
-   - `ANDROID_KEYSTORE_PASSWORD` - the password from step 1.
-   - `ANDROID_KEY_ALIAS` - `iclforge-shield` (or whatever `-alias` you used).
-   - `ANDROID_KEY_PASSWORD` - the same password as `ANDROID_KEYSTORE_PASSWORD` (PKCS12 doesn't
-     support a different one - see step 1).
-5. Delete the local `iclforge-shield-release.keystore.b64` file. **Keep the `.keystore` file
-   itself** - see step 2.
+4. On GitHub, open Settings > Secrets and variables > Actions, and add the secrets in the table.
+5. Delete the file `iclforge-shield-release.keystore.b64`. **Keep the `.keystore` file.** Without it, you cannot sign an update of the app.
 
-No key-rotation procedure is documented here for the same reason as the GPG key above - design
-one before an incident forces the question, not during it.
+| Secret | Value |
+|---|---|
+| `ANDROID_KEYSTORE_BASE64` | The full content of `iclforge-shield-release.keystore.b64` |
+| `ANDROID_KEYSTORE_PASSWORD` | The password from step 1 |
+| `ANDROID_KEY_ALIAS` | `iclforge-shield`, or your own `-alias` |
+| `ANDROID_KEY_PASSWORD` | The same password, because PKCS12 has only one |
+
+There is no procedure to replace this key.
 
 ## Provisioning the Android object-signing key (optional, one-time)
 
-Separate from the APK keystore above: this is the EMDF Atmos authenticity key that lets a
-validating decoder reconstruct the objects (see [Object signing](concepts/object-signing.md)). Off
-by default - `build-android` checks whether `ATMOS_SIGNING_KEY` is set and, if not, writes
-no key asset, so the app ships the safe unsigned bed51 stream. **The key is yours to provision; do
-not paste key material into a chat with an agent - do this yourself, locally.**
+This key signs the objects of Atmos, so that a decoder with a check accepts them ([Object signing](concepts/object-signing.md)). It is not the keystore of the APK. Without the secret `ATMOS_SIGNING_KEY`, the app has no key and plays the unsigned 5.1 bed.
+
+**Supply your own key, and never paste it into a chat with an agent.** Do these steps on your own computer:
 
 ```bash
 # Base64-encode your 32-byte key file into one line, ready to paste into a
@@ -1006,21 +535,15 @@ not paste key material into a chat with an agent - do this yourself, locally.**
 base64 -w0 atmos.key > atmos.key.b64
 ```
 
-Then, in the GitHub repo, go to Settings > Secrets and variables > Actions and add
-`ATMOS_SIGNING_KEY` - the full contents of `atmos.key.b64` - and delete the local
-`atmos.key.b64` afterward.
+1. On GitHub, open Settings > Secrets and variables > Actions. Add `ATMOS_SIGNING_KEY` with the full content of `atmos.key.b64`.
+2. Delete the file `atmos.key.b64`.
 
-!!! danger "An APK carrying the `signing.key` asset *is* the key"
-    Because the app signs on-device, any Shield build made **with the asset present** bundles the
-    key and is therefore key material: it must never be distributed. In CI that is the debug APK
-    only — a smoke test that never leaves the runner. `build-android` deletes the asset before any
-    release step and then asserts the staged `.apk` contains no `signing.key` entry, so the
-    published release asset is always the unsigned `bed51` app. Locally, a build with your own
-    `signing.key` dropped in is as sensitive as the key itself: sideload it to your own Shield and
-    nothing else.
+!!! danger "An APK with the file `signing.key` contains the key"
+    The app signs on the device, so an APK with this file contains your key. Never give such an APK to a different person. Install it only on your own Shield.
 
-    Treat `ATMOS_SIGNING_KEY` as rotatable: regenerate it and re-set the secret whenever you have
-    any reason to think a build carrying the asset left a machine you control.
+    In CI, only the debug APK has the key, and it does not leave the runner. `build-android` deletes the file before the release steps, and then makes sure that the release APK does not contain it.
+
+    If an APK with the key left your computer, make a new key and change the secret.
 
 ## Verifying a download
 
@@ -1041,37 +564,19 @@ gpg --verify iclforge-<version>-win64.zip.asc iclforge-<version>-win64.zip
 
 ## Troubleshooting
 
-**"... is not on main - releases must be cut from main"** - the commit you tagged (or the ref
-you dispatched from) hasn't been merged to `main` yet.
+| Message | Cause and solution |
+|---|---|
+| "... is not on main - releases must be cut from main" | The commit is not on `main`. Merge it first. |
+| "tag vX.Y.Z already exists" (manual start only) | Use a different version. If the tag is an error, delete it: `git push origin :refs/tags/vX.Y.Z && git tag -d vX.Y.Z`. |
+| "this release is missing packages it is documented to publish" | A package from [What gets published](#what-gets-published) did not arrive. The log names it. Look at the leg that makes it. A failure of `windows-msvc-arm64` does not show as red. |
 
-**"tag vX.Y.Z already exists"** (manual dispatch only) - either retry with a different version,
-or delete the existing tag first if it was created in error:
-`git push origin :refs/tags/vX.Y.Z && git tag -d vX.Y.Z`.
+These packages can be missing without a failure:
 
-**"this release is missing packages it is documented to publish"** - the `github-release` job's
-completeness check found that a package listed under
-[What gets published](#what-gets-published) never arrived, and stopped before the release was
-created. Its log names each missing one and lists everything that did arrive. Start at the
-`build-packages` run: the usual cause is that leg failing, and on `windows-msvc-arm64` that
-failure does not turn the job red by itself (`experimental: true`, so `continue-on-error`) - the
-step exists to catch exactly that. What that leg packages is `forge` without `forge-gui` (see
-[What gets published](#what-gets-published) above), so its absence is one package and not two.
+- The library archive for macOS.
+- The Crucible packages for Linux x86_64, if Qt was older than 6.8. The log of `linux-llvm` shows this.
 
-Two absences are expected and deliberately not required. The macOS `iclforge-dev-*` archive is
-best-effort, as above. So is the x86_64 Linux Crucible package: it comes off
-`linux-llvm`, which carries no `release_package`, and that leg skips the window and its package
-with a warning when the Qt it finds is older than 6.8 - so a release with no
-`iclforge-crucible-*-Linux-x86_64.tar.gz` can be that rather than a failure, and the leg's log
-distinguishes the two. The aarch64 pair off `linux-llvm-arm64` has no such excuse: a step beside
-that leg's pass fails it when the window is missing rather than letting the skip stand, so a
-release missing `iclforge-crucible-*-Linux-aarch64.tar.gz` means that leg failed.
+If the Crucible packages for Linux aarch64 are missing, the leg `linux-llvm-arm64` failed.
 
 ## What's deliberately not here
 
-A tag-triggered release publishes signed, attested, SBOM'd packages and a GitHub Release,
-`wheels.yml` uploads the Python wheels to PyPI, and `manifest-bump.yml` opens the pull request that
-updates the Homebrew tap ([What a release does today](#what-a-release-does-today)). It does **not** publish an APT/DNF package repository, a Docker
-image, or anything Home Assistant-shaped - the earlier project this process was modelled on has
-release and repository-publishing workflows to copy from if any of those are ever wanted here -
-and it publishes nothing to npm, the ESP Component Registry, crates.io, vcpkg, ConanCenter or
-winget.
+A release does not make an APT or DNF repository, a Docker image or a Home Assistant add-on. It also publishes nothing to npm, the ESP Component Registry, crates.io, vcpkg, ConanCenter or winget. See [What a release does today](#what-a-release-does-today).

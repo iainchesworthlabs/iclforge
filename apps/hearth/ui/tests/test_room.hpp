@@ -1,5 +1,6 @@
 #pragma once
 
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -87,7 +88,9 @@ class FakeRoom;
 // The TestOutputs over `room` - one PCM sink whose open() plays into
 // whichever endpoint the engine's output decision names, and one passthrough
 // sink whose open() is the room's link on an endpoint that takes a bitstream.
-[[nodiscard]] std::shared_ptr<iclforge::hearth::ui::TestOutputs> outputs_for(const std::shared_ptr<FakeRoom>& room);
+// `group_wait` is how long a play waits for a network group to be ready.
+[[nodiscard]] std::shared_ptr<iclforge::hearth::ui::TestOutputs> outputs_for(
+    const std::shared_ptr<FakeRoom>& room, std::chrono::milliseconds group_wait = std::chrono::milliseconds{0});
 [[nodiscard]] RoomReading read(const FakeRoom& room);
 [[nodiscard]] LinkReading read_link(const FakeRoom& room);
 // Whether the elementary stream the link has carried since it last opened is
@@ -100,6 +103,8 @@ void reset_peak(FakeRoom& room);
 // Whether endpoint `id` says it takes AC-3 and E-AC-3 as a bitstream from here
 // on, as a receiver switched on or off does. False for an id the room lacks.
 bool set_passthrough(FakeRoom& room, const std::string& id, bool takes);
+// An output plugged in while the room is in use.
+void plug_in(FakeRoom& room, FakeEndpoint endpoint);
 // The device clock's rate against real time (1.0 = real time).
 void set_speed(FakeRoom& room, double speed);
 // The level of the tone at `hz` in rendered slot `slot`, in dB against full
@@ -132,7 +137,8 @@ bool write_ac4_stream(const std::string& path, const std::string& kind, std::str
 // Rs 1270, LFE 90 Hz - so for a karaoke stream L, M, R, V1 and V2 - at -20 dBFS.
 // "eac3-karaoke-3/2" is the same programme as E-AC-3, one independent substream; "eac3-karaoke-3/2+rear"
 // adds the 7.1 rear pair in a dependent substream (1500, 1700, 1900 and 2100 Hz), which a
-// karaoke reproduction has no vocals for.
+// karaoke reproduction has no vocals for. "eac3-described-3/2" is a complete main of the same six
+// tones with a mono audio description of 1500 Hz as a second programme.
 bool write_ac3_stream(const std::string& path, const std::string& kind, std::string* error);
 
 // An in-process apps/hearth/testsink Sink on 127.0.0.1, dynamic six-digit

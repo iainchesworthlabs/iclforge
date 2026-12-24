@@ -27,6 +27,7 @@
 #include "iclforge/base/crypto/thrift_binary.hpp"
 #include "iclforge/base/loudness.hpp"
 #include "iclforge/base/speaker.hpp"
+#include "iclforge/containers/mpegts/reader.hpp"
 #include "iclforge/objects/emdf.hpp"
 #include "iclforge/objects/oamd.hpp"
 #include "iclforge/truehd/core/crc.hpp"
@@ -1012,6 +1013,11 @@ void patch_mask(const fs::path& path, std::uint32_t mask) {
               static_cast<std::streamsize>(bytes.size()));
 }
 
+// The channel mask a WAVE_FORMAT_EXTENSIBLE file states.
+std::uint32_t channel_mask_of(const fs::path& path) {
+    return static_cast<std::uint32_t>(le(read_bytes(path), 40, 4));
+}
+
 std::string digest_of(const Wav& wav) {
     return hex(iclforge::base::crypto::sha256(wav.s32le));
 }
@@ -1106,19 +1112,18 @@ TEST_CASE("truehd-encode reads the speakers of the WAV's channel mask",
         REQUIRE(run_cli("truehd-encode \"" + wav.string() + "\" \"" + stream.string() + "\" verify",
                         log) == 0);
         REQUIRE(run_cli("decode \"" + stream.string() + "\" \"" + out.string() + "\"", log) == 0);
-        CHECK(read_text(log).find("(L R C LFE Ls Rs Lrs Rrs)") != std::string::npos);
-        // decode writes the stream's order, L R C LFE Ls Rs Lrs Rrs: the WAV's with its back pair
-        // (columns 4 and 5) and its side pair (6 and 7) swapped.
+        // The stream has L R C LFE Ls Rs Lrs Rrs; decode writes the WAV's own order and states it.
+        CHECK(read_text(log).find("(L R C LFE Lrs Rrs Ls Rs)") != std::string::npos);
         const Wav decoded = read_wav(out);
         REQUIRE(decoded.channels == 8);
+        CHECK(channel_mask_of(out) == 0x63F);
         REQUIRE(decoded.s32le.size() == samples.size() * 4);
-        constexpr std::array<std::size_t, 8> kWavOfStream{0, 1, 2, 3, 6, 7, 4, 5};
         bool equal = true;
         for (std::size_t n = 0; n < kFrames && equal; ++n) {
             for (std::size_t c = 0; c < 8 && equal; ++c) {
                 const auto got =
                     static_cast<std::int32_t>(le(decoded.s32le, (n * 8 + c) * 4, 4)) >> 8;
-                equal = got == samples[n * 8 + kWavOfStream[c]];
+                equal = got == samples[n * 8 + c];
             }
         }
         CHECK(equal);
@@ -1569,6 +1574,176 @@ TEST_CASE("a TrueHD transport stream is Blu-ray's, and remux defaults to it",
                 CHECK_FALSE(fs::exists(out));
             }
         }
+    }
+}
+
+TEST_CASE("an .m2ts output is Blu-ray's source packets, with the AC-3 core truehd-core= names",
+          "[forge-cli][truehd][containers][m2ts]") {
+    const ToneFiles& tone = tone_files();
+    const fs::path log = tone.dir / "m2ts.log";
+    const std::vector<std::byte> stream = read_bytes(tone.thd);
+    const auto demuxed = [&](const fs::path& file) {
+        const auto bytes = read_bytes(file);
+        CHECK(bytes.size() % 6144 == 0);
+        auto out = iclforge::containers::mpegts::demux(bytes);
+        REQUIRE(out.has_value());
+        CHECK(out->stream.packet_size == 192);
+        CHECK(out->stream.truehd);
+        return std::move(*out);  // its payloads are views into its storage
+    };
+    const auto core_frames = [](const iclforge::containers::mpegts::Demuxed& file) {
+        std::vector<std::byte> core;
+        std::vector<std::byte> units;
+        for (const auto& payload : file.payloads) {
+            const bool ac3 = payload[0] == std::byte{0x0B} && payload[1] == std::byte{0x77};
+            auto& part = ac3 ? core : units;
+            part.insert(part.end(), payload.begin(), payload.end());
+        }
+        return std::pair{core, units};
+    };
+
+    SECTION("without one") {
+        const fs::path out = tone.dir / "plain.m2ts";
+        REQUIRE(run_cli("ts " + cli_arg(tone.thd) + cli_arg(out), log) == 0);
+        const auto [core, units] = core_frames(demuxed(out));
+        CHECK(core.empty());
+        CHECK(units == stream);
+        // truehd-encode writes the same file from the WAV.
+        const fs::path direct = tone.dir / "direct.m2ts";
+        REQUIRE(run_cli("truehd-encode " + cli_arg(tone.wav) + cli_arg(direct), log) == 0);
+        CHECK(read_bytes(direct) == read_bytes(out));
+    }
+
+    SECTION("a file's frames and an encoded core") {
+        const fs::path ac3 = tone.dir / "core.ac3";
+        REQUIRE(run_cli("transcode " + cli_arg(tone.thd) + cli_arg(ac3) + "448", log) == 0);
+        const std::vector<std::byte> source = read_bytes(ac3);
+        const fs::path from_file = tone.dir / "from_file.m2ts";
+        REQUIRE(
+            run_cli("ts " + cli_arg(tone.thd) + cli_arg(from_file) + "truehd-core=" + cli_arg(ac3),
+                    log) == 0);
+        CHECK(read_text(log).find("AC-3 core: ") != std::string::npos);
+        const auto [core, units] = core_frames(demuxed(from_file));
+        CHECK(units == stream);
+        // As many frames as start while the TrueHD plays, from the first.
+        REQUIRE_FALSE(core.empty());
+        REQUIRE(core.size() <= source.size());
+        CHECK(std::equal(core.begin(), core.end(), source.begin()));
+        CHECK(source.size() - core.size() <= 2 * 1792);
+
+        const fs::path encoded = tone.dir / "encoded.m2ts";
+        REQUIRE(run_cli("ts " + cli_arg(tone.thd) + cli_arg(encoded) + "truehd-core=448", log) ==
+                0);
+        CHECK(read_bytes(encoded) == read_bytes(from_file));
+
+        // decode and demux see the TrueHD alone.
+        const fs::path wav = tone.dir / "from_core.wav";
+        REQUIRE(run_cli("decode " + cli_arg(from_file) + cli_arg(wav), log) == 0);
+        const fs::path reference = tone.dir / "from_thd.wav";
+        REQUIRE(run_cli("decode " + cli_arg(tone.thd) + cli_arg(reference), log) == 0);
+        CHECK(read_bytes(wav) == read_bytes(reference));
+    }
+
+    SECTION("what is refused writes nothing") {
+        const fs::path eac3 = tone.dir / "core.ec3";
+        REQUIRE(run_cli("eac3-sine " + cli_arg(eac3) + "1", log) == 0);
+        const fs::path refused = tone.dir / "refused.m2ts";
+        struct Case {
+            std::string args;
+            std::string message;
+        };
+        const fs::path ts = tone.dir / "refused.ts";
+        for (const Case& c :
+             {Case{"ts " + cli_arg(tone.thd) + cli_arg(ts) + "truehd-core=448", "an .m2ts file"},
+              Case{"truehd-encode " + cli_arg(tone.wav) + cli_arg(ts) + "truehd-core=448",
+                   "an .m2ts file"},
+              Case{"ts " + cli_arg(tone.thd) + cli_arg(refused) + "truehd-core=" + cli_arg(eac3),
+                   "AC-3 at 48 kHz"},
+              Case{"ts " + cli_arg(eac3) + cli_arg(refused) + "truehd-core=448", "is not TrueHD"},
+              Case{"ts " + cli_arg(tone.thd) + cli_arg(refused) + "truehd-core=none.ac3",
+                   "cannot read"}}) {
+            CAPTURE(c.args);
+            CHECK(run_cli(c.args, log) != 0);
+            CHECK(read_text(log).find(c.message) != std::string::npos);
+            CHECK_FALSE(fs::exists(refused));
+            CHECK_FALSE(fs::exists(ts));
+        }
+    }
+}
+
+TEST_CASE("transcode of TrueHD at 96 and 192 kHz gives AC-3 at 48 kHz",
+          "[forge-cli][truehd][transcode]") {
+    const fs::path dir = scratch_dir();
+    const fs::path log = dir / "resampled.log";
+    for (const std::string rate : {"96", "192", "88", "176"}) {
+        CAPTURE(rate);
+        const fs::path source =
+            fs::path{ICLFORGE_TRUEHD_FIXTURE_DIR} / ("truehd_st" + rate + "_s24.thd");
+        const fs::path out = dir / ("resampled_" + rate + ".ac3");
+        REQUIRE(run_cli("transcode " + cli_arg(source) + cli_arg(out) + "192", log) == 0);
+        const auto bytes = read_bytes(out);
+        const auto scanned = iclforge::ac3::io::scan(bytes);
+        REQUIRE(scanned.has_value());
+        const bool family_44 = rate == "88" || rate == "176";
+        CHECK(iclforge::ac3::sample_rate_hz(scanned->sample_rate) == (family_44 ? 44100U : 48000U));
+        CHECK(read_text(log).find("resampled to") != std::string::npos);
+        // As long as the source, to a frame at each end.
+        const auto info = iclforge::truehd::probe_stream(read_bytes(source));
+        REQUIRE(info.has_value());
+        std::size_t units = 0;
+        const auto thd = read_bytes(source);
+        iclforge::truehd::ElementaryReader reader(thd);
+        while (reader.next()) {
+            ++units;
+        }
+        const double seconds = static_cast<double>(units) * info->samples_per_access_unit /
+                               static_cast<double>(info->sample_rate);
+        const double coded = static_cast<double>(scanned->access_units.size()) * 1536.0 /
+                             (family_44 ? 44100.0 : 48000.0);
+        CHECK(coded >= seconds - 0.001);
+        CHECK(coded <= seconds + 0.07);
+    }
+}
+
+TEST_CASE("a transport stream whose programme goes to another codec or language is warned about",
+          "[forge-cli][containers]") {
+    namespace mt = iclforge::test::multi_track;
+    const fs::path dir = scratch_dir();
+    const fs::path log = dir / "programme.log";
+    const fs::path ec3 = dir / "programme.ec3";
+    REQUIRE(run_cli("eac3-sine " + cli_arg(ec3) + "1", log) == 0);
+    const std::vector<std::byte> stream = read_bytes(ec3);
+    const auto scanned = iclforge::ac3::io::scan(stream);
+    REQUIRE(scanned.has_value());
+    const mt::Track english{
+        .codec = mt::Codec::kEac3, .units = scanned->access_units, .language = "eng"};
+    const mt::Track french{
+        .codec = mt::Codec::kEac3, .units = scanned->access_units, .language = "fra"};
+    const std::vector<std::byte> unit(100);
+    const mt::Track truehd{.codec = mt::Codec::kTruehd, .units = {unit}};
+    const auto first = mt::mpegts_file(std::array{english});
+    struct Case {
+        std::vector<std::byte> second;
+        std::string message;
+    };
+    for (const Case& c :
+         {Case{mt::mpegts_file(std::array{truehd, french}),
+               "goes on in another language after its eng audio"},
+          Case{mt::mpegts_file(std::array{truehd}), "goes on in another codec after its E-AC-3"}}) {
+        CAPTURE(c.message);
+        const fs::path ts = dir / "programme.ts";
+        std::ofstream file(ts, std::ios::binary);
+        for (const auto* part : {&first, &c.second}) {
+            file.write(reinterpret_cast<const char*>(part->data()),
+                       static_cast<std::streamsize>(part->size()));
+        }
+        file.close();
+        const fs::path out = dir / "programme_out.ec3";
+        REQUIRE(run_cli("demux " + cli_arg(ts) + cli_arg(out), log) == 0);
+        CHECK(read_text(log).find(c.message) != std::string::npos);
+        CHECK(read_bytes(out) == stream);
+        REQUIRE(run_cli("decode " + cli_arg(ts) + cli_arg(dir / "programme.wav"), log) == 0);
+        CHECK(read_text(log).find(c.message) != std::string::npos);
     }
 }
 
@@ -2154,6 +2329,20 @@ TEST_CASE(
         CHECK(failing.find("ebu-r128-s2") != std::string::npos);
         CHECK(failing.find("verdict: FAIL") != std::string::npos);
         CHECK(failing.find("integrity verdict: PASS") != std::string::npos);
+        // The report of a run whose gate failed is written all the same.
+        const fs::path json = tone.dir / "qc_report.json";
+        const fs::path html = tone.dir / "qc_report.html";
+        CHECK(run_cli("qc " + cli_arg(tone.thd) + "preset=ebu-r128-s2 \"report=" + json.string() +
+                          "\" \"report=" + html.string() + "\"",
+                      log) == 6);
+        const std::string report = read_text(json);
+        CHECK(report.find("\"codec\": \"TrueHD\"") != std::string::npos);
+        CHECK(report.find("\"result\": \"fail\"") != std::string::npos);
+        CHECK(report.find("\"check\": \"Lossless check\"") != std::string::npos);
+        CHECK(report.find("\"preset\": \"ebu-r128-s2\"") != std::string::npos);
+        // Judged on one presentation: the other's gates are an empty list.
+        CHECK(report.find("\"gates\": []") != std::string::npos);
+        CHECK(read_text(html).find("Measured only") != std::string::npos);
         // Scaled to -23.0 LKFS and clear of -1 dBTP, the 6 channel presentation passes.
         const fs::path wav = tone.dir / "qc_minus23.wav";
         const fs::path thd = tone.dir / "qc_minus23.thd";
@@ -2366,7 +2555,8 @@ TEST_CASE("qc of a TrueHD stream holds the word that ends it to the rules of the
     }
 }
 
-TEST_CASE("fmp4 and transcode to AC-4 refuse a TrueHD stream by name", "[forge-cli][truehd][refusals]") {
+TEST_CASE("fmp4 and transcode refuse by name what they do not do with a TrueHD stream",
+          "[forge-cli][truehd][refusals]") {
     const ToneFiles& tone = tone_files();
     const fs::path log = tone.dir / "refusals.log";
     const fs::path out = tone.dir / "refused_out";
@@ -2377,10 +2567,11 @@ TEST_CASE("fmp4 and transcode to AC-4 refuse a TrueHD stream by name", "[forge-c
         CHECK(text.find("CMAF, HLS or DASH") != std::string::npos);
         CHECK(text.find("lost sync") == std::string::npos);
     }
-    SECTION("transcode to AC-4") {
+    SECTION("transcode to an AC-4 layout no presentation has") {
         const fs::path ac4 = tone.dir / "refused_out.ac4";
-        CHECK(run_cli("transcode " + cli_arg(tone.thd) + cli_arg(ac4), log) == kExitUsage);
-        CHECK(read_text(log).find("no TrueHD to AC-4") != std::string::npos);
+        CHECK(run_cli("transcode " + cli_arg(tone.thd) + cli_arg(ac4) + "192 714", log) ==
+              kExitUsage);
+        CHECK(read_text(log).find("714") != std::string::npos);
         CHECK_FALSE(fs::exists(ac4));
     }
     SECTION("transcode applies few options, and says which") {
@@ -2451,14 +2642,14 @@ double channel_rms(const fs::path& wav_path, std::uint32_t channel, std::uint32_
 
 }  // namespace
 
-TEST_CASE("transcode of a TrueHD stream to AC-3 and E-AC-3 keeps the programme",
+TEST_CASE("transcode of a TrueHD stream to AC-3, E-AC-3 and AC-4 keeps the programme",
           "[forge-cli][truehd][transcode]") {
     const ToneFiles& tone = tone_files();
     const fs::path log = tone.dir / "transcode.log";
     const std::string in = cli_arg(tone.thd);
     // The tone's channels are sines of known size (kToneShare); a lossy encode keeps each within a
     // dB or so of its RMS, and the channel they are in.
-    for (const std::string suffix : {"ac3", "ec3"}) {
+    for (const std::string suffix : {"ac3", "ec3", "ac4"}) {
         DYNAMIC_SECTION(suffix) {
             const fs::path coded = tone.dir / ("transcoded." + suffix);
             const fs::path decoded = tone.dir / ("transcoded_" + suffix + ".wav");
@@ -2491,6 +2682,16 @@ TEST_CASE("transcode of a TrueHD stream to AC-3 and E-AC-3 keeps the programme",
         CHECK(channels == 2);
         CHECK(std::abs(20.0 * std::log10(left / (kToneShare[0] / std::sqrt(2.0)))) < 1.5);
     }
+    SECTION("a stereo AC-4 is the 2ch presentation") {
+        const fs::path coded = tone.dir / "transcoded_2ch.ac4";
+        const fs::path decoded = tone.dir / "transcoded_2ch_ac4.wav";
+        REQUIRE(run_cli("transcode " + in + cli_arg(coded) + "128 stereo", log) == 0);
+        REQUIRE(run_cli("decode " + cli_arg(coded) + cli_arg(decoded), log) == 0);
+        std::uint32_t channels = 0;
+        const double left = channel_rms(decoded, 0, channels);
+        CHECK(channels == 2);
+        CHECK(std::abs(20.0 * std::log10(left / (kToneShare[0] / std::sqrt(2.0)))) < 1.5);
+    }
     SECTION("the dialogue norm the stream stores is carried as the dialnorm") {
         // The 6 channel field is the dialnorm; the 2 channel field is the dialnorm plus 6.
         const fs::path coded = tone.dir / "stored_dialnorm.thd";
@@ -2511,6 +2712,11 @@ TEST_CASE("transcode of a TrueHD stream to AC-3 and E-AC-3 keeps the programme",
               std::string::npos);
         CHECK(dialnorm_of("truehd-presentation=2ch").find("metadata: dialnorm 27 ") !=
               std::string::npos);
+        // AC-4's dialnorm is the same level, in dBFS.
+        const fs::path ac4 = tone.dir / "stored_dialnorm.ac4";
+        REQUIRE(run_cli("transcode " + cli_arg(coded) + cli_arg(ac4) + "192", log) == 0);
+        REQUIRE(run_cli("probe " + cli_arg(ac4), log) == 0);
+        CHECK(read_text(log).find("-27") != std::string::npos);
         // The operator's word beats the stream's.
         CHECK(dialnorm_of("dialnorm=20").find("metadata: dialnorm 20 ") != std::string::npos);
     }
@@ -2694,7 +2900,9 @@ TEST_CASE("monitor reads a TrueHD stream: it plays it, or says why the output ca
     const fs::path log = tone.dir / "monitor.log";
     const std::string in = cli_arg(tone.thd);
     SECTION("the stream is read, not refused") {
-        const int code = run_cli("monitor " + in, log);
+        // By default a stereo output gets the stream's own 2 channel presentation; best asks for
+        // all of the channels on any output.
+        const int code = run_cli("monitor " + in + "truehd-presentation=best", log);
         const std::string text = read_text(log);
         CHECK(code != kExitUsage);
         CHECK(text.find("does not read") == std::string::npos);
@@ -2703,6 +2911,17 @@ TEST_CASE("monitor reads a TrueHD stream: it plays it, or says why the output ca
             CHECK(text.find("(TrueHD, 6 channels (L R C LFE Ls Rs), 48000 Hz)") !=
                   std::string::npos);
             CHECK(text.find("played ") != std::string::npos);
+        }
+    }
+    SECTION("with no presentation asked for, a stereo output gets the 2 channel one") {
+        const int code = run_cli("monitor " + in, log);
+        const std::string text = read_text(log);
+        CHECK(code != kExitUsage);
+        if (code == 0) {
+            const bool stereo = text.find("the output renders 2 channels: playing the stream's "
+                                          "2ch presentation") != std::string::npos;
+            CHECK((text.find("(TrueHD, 2 channels (L R), 48000 Hz)") != std::string::npos) ==
+                  stereo);
         }
     }
     SECTION("the presentation is chosen as decode chooses it, and what monitor does not apply is refused") {
@@ -2927,7 +3146,7 @@ TEST_CASE("monitor takes eight channels and the high rates, or names the one the
         const int encoded = run_cli("truehd-encode " + cli_arg(wav) + cli_arg(stream) + "truehd-rate-check=lenient", log);
         INFO(read_text(log));
         REQUIRE(encoded == 0);
-        const int code = run_cli("monitor " + cli_arg(stream), log);
+        const int code = run_cli("monitor " + cli_arg(stream) + "truehd-presentation=best", log);
         const std::string text = read_text(log);
         INFO("rate " << rate << ": " << text);
         CHECK(code != kExitUsage);

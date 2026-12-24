@@ -1,253 +1,195 @@
 # Settings
 
-`Ctrl+3`, the page switch in the header, or **Settings…** in the tray menu where there is one.
-The page is nine numbered blocks, in the order that matters on a new machine: the two things that
-make the whole thing work, then how it sounds, then how it looks and behaves, then the file you
-attach to a bug report, then the lyric events a rig can read, then About. It lays out as two columns when the window is wide enough and one when it
-is not, and every block wraps inside its column.
+To open this page, press `Ctrl+3`, use the page switch in the header, or click **Settings…** in the tray menu. The
+page has nine blocks with numbers. If the window is wide, the page has two columns. If not, it has one.
 
-Nothing here has an Apply button. Each control writes its setting as you change it, and the
-settings live in Qt's own per-user store — the registry on Windows, an INI file under
-`~/.config/iclforge/` on Linux — under the organisation `iclforge` and the application
-`Crucible`. A machine that ran the Desktop Atmos demo has that tree copied across the first time
-Crucible starts with nothing of its own, and the demo's tree is left where it is rather than
-deleted.
+There is no Apply button. Each control writes its setting immediately. Crucible keeps the settings for each user
+in the settings store of Qt, with the organisation `iclforge` and the application `Crucible`:
 
-The window itself is kept in the same store, and is not a setting you change here: its size, its
-position and whether it was maximised (`window/geometry` and `window/maximised`) are written as you
-move it and read on the next start. A remembered position that is on no connected screen any more,
-such as a monitor that has been unplugged, is ignored, and the window opens at its remembered size
-wherever the system puts it. It is never smaller than 960×620, and a window hidden to the tray comes
-back where it was. The first start opens at 1480×820.
+- Windows: the registry
+- Linux: an INI file in `~/.config/iclforge/`.
 
-**Four of these restart the stream** when you change them: latency, bitrate, the split-by-default
-tick, and the silent device's name. The engine stops and starts again, which is a gap in the
-sound, and the status strip says where it ended up.
+If the computer has settings from the Desktop Atmos demo, Crucible copies them at the first start. It does not
+delete the settings of the demo.
+
+Crucible also keeps the size and the position of the window (`window/geometry` and `window/maximised`), and uses
+them at the next start. If that position is on a screen that is not connected, the system selects a new position.
+The minimum size is 960×620, and the size at the first start is 1480×820.
+
+**Four settings start the stream again:** the latency, the bitrate, the split default, and the name of the silent
+device. The sound stops for a short time, and the status strip shows the new condition.
 
 ![The Settings page: the silent device block with its warnings, the signing key, latency, codec, appearance and behaviour](screenshots/crucible-settings.png)
 
-*The page with no silent device installed and the signing key taken from the environment.*
+*The page with no silent device. The signing key comes from the environment.*
 
-## 01 Silent device — where applications play
+## 01 Silent device: where applications play
 
-This is the block that makes the rest of the window mean anything, and it is the one that differs
-most between platforms. What it is and why there have to be two devices is
-[The signal path](signal-path.md); what to do about it on your platform is
-[Install and first run](install.md).
+This block is different on each platform. [The signal path](signal-path.md) explains the silent device, and why
+there are two devices. [Install and first run](install.md) tells you what to do on your platform.
 
-The card states three things in the order they matter, each with a tick or a warning sign:
+The card shows three facts, each with a tick or a warning:
 
-1. **whether the silent device exists** — an endpoint whose name matches the filter;
-2. **whether applications play to it** — whether it is the system default output, and if not,
-   which device is, with a pointer to the Room or Signal path page where the button that moves it
-   lives;
-3. **what stands in the way**, shown only while there is no silent device, in the platform's own
-   words.
+1. **If the silent device is there.** This is an endpoint with a name that agrees with the filter.
+2. **If the applications play to it.** The card shows if it is the default output, and if not, which device is.
+3. **What prevents it.** You see this only if there is no silent device.
 
-The button under them reads **Install driver** on Windows and **Create device** on Linux, because
-they are different actions and the page does not pretend otherwise; it is there only while there
-is no silent device. **Check again** stays, and re-reads the machine without changing anything.
+If there is no silent device, there is a button: **Install driver** on Windows, or **Create device** on Linux.
+**Check again** reads the condition of the computer again and changes nothing.
 
-**On Windows** the silent device is a kernel driver, because Windows has no user-mode way to
-create a render endpoint. The release archive carries its install and remove scripts only.
-Until attestation signing is in place, build the driver from source and point Crucible at its
-package under Advanced. The install button runs the script elevated. A test-signed driver also
-requires Windows test signing on and memory integrity off.
+**On Windows** the silent device is a kernel driver, because Windows has no other way to make a render endpoint.
+The release archive contains only the scripts that install and remove it. Until Microsoft attestation signs the
+driver, build it from source, and set the folder of its package in Advanced. The install button runs the script as
+an administrator. Windows loads a test-signed driver only if test signing is on and memory integrity is off.
 
-**On Linux** there is nothing to install. Crucible creates a PipeWire `support.null-audio-sink`
-node named "Crucible (silent)" while it runs and takes it away when it exits, so the action needs
-no elevation and cannot fail for signing reasons. The page says as much instead of offering a
-driver folder that would mean nothing there.
+**On Linux** you install nothing. Crucible makes a PipeWire `support.null-audio-sink` node with the name
+"Crucible (silent)" while it runs. It is not necessary to be an administrator.
 
-**On macOS** there is nothing here to install: process taps mute each application where they
-capture it, so there's no default output to move either. The macOS seam answers that a silent
-device isn't needed (`apps/crucible/engine/src/platform/macos/virtual_device.cpp`), and the whole card
-is hidden wherever a platform answers that way. Crucible's macOS half compiles and its test suites
-run in CI, but nothing has launched on a Mac ([Install](install.md#macos)).
+**On macOS** you install nothing. A process tap mutes each application when it captures it, so Crucible does not
+change the default output. Thus the page does not show this card on macOS
+(`apps/crucible/engine/src/platform/macos/virtual_device.cpp`). There is no recorded run on a Mac
+([Install](install.md#macos)).
 
 ### Advanced
 
-A disclosure under the card, closed by default, holding what a source build and an unusual machine
-need.
+This section is closed by default. It is for a build from source, and for an unusual computer.
 
-- **Driver folder** — where `install.ps1`, `remove.ps1` and a source-built driver package live.
-  The scripts are beside the application by default; a source tree uses `apps/crucible/windows/driver`.
-  Windows only; on Linux the row is not shown.
-- **Remove driver** / **Remove device** — undoes what the button above installed or created. On
-  Linux this removes the application's own node, which also goes when the application does. It
-  shares the Create device button's enabling condition there, so it greys once the node exists and
-  quitting is what takes the node away in practice; that is read off the source rather than tried
-  on a machine.
-- **Silent device** — the name filter. Any endpoint whose name contains this text is treated as
-  the silent device and is never chosen as an output. It defaults to the platform's own name for
-  its silent device — "Crucible Silent Output" on Windows, "Crucible (silent)" on Linux — and it
-  is the setting that lets a machine with no driver point Crucible at some other endpoint it
-  cannot hear ([Install](install.md#without-the-driver)). Changing it restarts the stream.
+- **Driver folder** is the folder of `install.ps1`, `remove.ps1` and a driver package that you built. The default is
+  the folder of the scripts adjacent to the application. In a checkout, it is `apps/crucible/windows/driver`. This
+  row is only for Windows.
+- **Remove driver** / **Remove device** removes what the button above installed or made. On Linux, the button is
+  grey after the node exists, so you must quit Crucible to remove the node. The source shows this, but there is no
+  recorded test of it.
+- **Silent device** is the name filter. Crucible uses each endpoint that has this text in its name as a silent
+  device, and does not select it for its output. The default is "Crucible Silent Output" on Windows and "Crucible
+  (silent)" on Linux. If there is no driver, you can enter the name of a different endpoint that you cannot hear
+  ([Install](install.md#without-the-driver)). A change starts the stream again.
 
 ## 02 Signing key
 
-Objects need a signing key. Without one the stream is the 5.1 bed only and your placements pan
-within it; [the room page](room.md#what-height-and-depth-do-and-what-they-do-not) says the same
-thing where the placing happens, and says what height and size stop doing.
+Objects need a signing key. Without a key, the stream is only the 5.1 bed, and your positions pan in it.
+[The room page](room.md#what-height-and-depth-do-and-what-they-do-not) explains the effect on height and size.
 
-**Browse…** points Crucible at a key file and **Clear** forgets it. A coloured dot and one
-sentence from the engine below them say what the key did. Loading or clearing a key does not need
-a restart: the encoder is rebuilt and the output re-probed in place, so the mode line follows on
-the next probe.
+**Browse…** selects a key file, and **Clear** removes the selection. A dot with a colour and one sentence show the
+result. A restart is not necessary, because Crucible makes a new encoder and probes the output again.
 
-Only the **path** is stored, under the settings prefix `signing/`; the key material stays in its
-file. With no file chosen here the environment is honoured instead — `ICLFORGE_SIGNING_KEY_FILE`
-names a key file and `ICLFORGE_SIGNING_KEY` carries the key itself, the same two variables
-`forge` reads. Neither the key nor the path reaches a log or the diagnostics file; see
-[block 07](#07-diagnostics) and
+Crucible keeps only the **path** of the file, below `signing/` in the settings. If you select no file, Crucible uses
+the environment, as `forge` does: `ICLFORGE_SIGNING_KEY_FILE` is the name of a key file, and `ICLFORGE_SIGNING_KEY`
+is the key. Crucible does not write the key or its path to a log or to the diagnostics file. See
 [Saving a diagnostics file](troubleshooting.md#saving-a-diagnostics-file).
 
 ## 03 Latency
 
-**Normal · 32 ms frames** or **Low · 5.3 ms frames**. Low latency shortens the E-AC-3 frame to one
-block and raises the bitrate to about 1.5 Mb/s, so that fifteen objects' metadata still fits in
-the shorter frame. It shortens Crucible's own cadence and leaves the receiver's decode delay where
-it was. AC-3 has no short frame: on a Dolby Digital 5.1 output Crucible gathers the one-block beds
-into whole six-block AC-3 frames, so that output stays at 32 ms. What the whole chain comes to has
-not been measured end to end;
-[Troubleshooting](troubleshooting.md#sound-is-behind-the-picture) carries the estimate. Changing
-it restarts the stream.
+The setting is **Normal · 32 ms frames** or **Low · 5.3 ms frames**. A change starts the stream again.
 
-The setting does not apply to the pinned **TrueHD 5.1** mode, and the page says so while that mode
-is in use. TrueHD has no short frame: its encoder works in intervals of 128 access units (about
-107 ms) before the first burst leaves, and it sends 20 ms bursts after that.
+Low latency makes the E-AC-3 frame one block long. The bitrate increases to 1.5 Mb/s, so that the metadata of fifteen
+objects fits in the short frame. It does not change the decode delay of the receiver. AC-3 has no short frame. On a
+Dolby Digital 5.1 output, Crucible collects six blocks for each AC-3 frame, so the frame stays at 32 ms.
+
+There is no measurement of the latency of the full chain.
+[Troubleshooting](troubleshooting.md#sound-is-behind-the-picture) gives an estimate.
+
+The setting has no effect on the pinned **TrueHD 5.1** mode, and the page tells you this. See
+[What the TrueHD mode costs](signal-path.md#what-the-truehd-mode-costs).
 
 ## 04 Codec
 
-**Bitrate** is automatic or one of seven fixed rates from 256 kb/s to 2048 kb/s. Automatic is
-448 kb/s, or 1536 kb/s in low latency. Changing it restarts the stream. It does not apply to the
-pinned **TrueHD 5.1** mode, which is lossless and has a rate that follows the music; the page says
-so while that mode is in use. The encoder declares a peak of 18 Mb/s, and the bed's raw 24-bit
-PCM at 48 kHz is 6.9 Mb/s.
+**Bitrate** is automatic, or one of seven fixed rates from 256 kb/s to 2048 kb/s. Automatic is 448 kb/s, or 1536 kb/s
+in low latency. A change starts the stream again. The setting has no effect on the pinned **TrueHD 5.1** mode, which
+is lossless and has a variable rate. Its encoder declares a peak of 18 Mb/s. The 24-bit PCM of the bed at 48 kHz is
+6.9 Mb/s.
 
-**Split stereo applications into two objects** is the default for applications the engine meets
-from now on; the Split button on the Room page overrides it either way for one application. That
-button sits on the selected application's card under the room, while the note beside this tick
-still places it on the application's row in the rail. A split costs a second slot, and an
-application that cannot get two free ones waits in the bed until it can. Changing this restarts
-the stream, which is what applies it to the applications the engine already has.
+**Split stereo applications into two objects** is the default for the applications that Crucible finds from now on.
+For one application, the **Split** button on its card on the Room page overrides this default. A split uses a second
+slot. If there are not two free slots, the application stays in the bed until there are. A change starts the stream
+again, and thus also applies to the applications in the list.
 
 ## 05 Appearance
 
-**Theme** is System, Light or Dark. System follows the platform's colour scheme and changes with
-it while the window is open.
+**Theme** is System, Light or Dark. System follows the colour scheme of the platform, also while the window is open.
 
-**Palette** is System, Signal, Ink or Console. Signal is the design system's red, Ink a cool blue,
-Console a studio amber. System derives its accent ramp from the desktop's own accent colour and
-wears Ink's neutrals. The three named palettes are checked for contrast by the test suite in both
-modes ([Colour and contrast](accessibility.md#colour-and-contrast)). The System palette is not
-among them, because its accent comes from the desktop while the window runs; what it does hold is
-that the fill of a labelled control and the label on it reach 4.5:1 whatever accent the desktop
-reports.
+**Palette** is System, Signal, Ink or Console. Signal is red, Ink is blue, and Console is amber. System gets its accent
+from the desktop and uses the neutral colours of Ink. The tests measure the contrast of the palettes. See
+[Colour and contrast](accessibility.md#colour-and-contrast).
 
-**Language** is System, English, or one of the six the window is translated into: French, German,
-Spanish, Arabic, Hebrew and Yiddish. Choosing one of the six swaps in its translators, the
-application font where the language needs glyph coverage the window's own face has not, and the
-window's layout direction, and retranslates the running window without a restart; English takes
-the translators away and leaves the source strings. Every string the window has is translated in
-all six: the catalogues carry 428 messages each and none is left unfinished, so nothing falls back
-to English. What is not settled is whether each rendering is the right one. The translations are
-machine-made and no speaker of any of the six has read them, which is what the window's own note
-under this control says. That note also words System as following the language the desktop is set
-to, which is what it does on Windows and on Linux alike. [Languages](localisation.md) is the
-glossary they are held to and the review that has yet to run.
+**Language** is System, English, French, German, Spanish, Arabic, Hebrew or Yiddish. A change applies immediately, and
+also changes the font and the direction of the layout if necessary. System uses the language of the desktop.
 
-**Text size** is 100%, 125%, 150%, 175% or System, and every size in the window is a multiple of
-it. What System means, and why it starts a Linux window larger than a Windows one, is
-[Text size](accessibility.md#text-size).
+All the text of the window has a translation in the six languages. A machine made the translations, and there is no recorded
+review by a speaker of the languages. The window has a note about this. See [Languages](localisation.md).
 
-**Motion** is System, Reduced or Full. System follows the operating system's own request to cut
-back animation; Reduced and Full are the person's answer and win over it. What Reduced stops, and
-how the system's setting is read on each platform, is [Motion](accessibility.md#motion).
+**Text size** is 100%, 125%, 150%, 175% or System. See [Text size](accessibility.md#text-size).
 
-**3D layout** is the reference speaker layout the [3D room](room.md#the-3d-view) draws — Auto,
-5.1, 7.1 or 7.1.4. Auto shows 5.1 while the stream is the bed only and 7.1.4 once objects are on.
-It changes the picture and nothing about the stream.
+**Motion** is System, Reduced or Full. See [Motion](accessibility.md#motion).
+
+**3D layout** is the speaker layout that the [3D room](room.md#the-3d-view) draws: Auto, 5.1, 7.1 or 7.1.4. Auto
+shows 5.1 when the stream is only the bed, and 7.1.4 when there are objects. It does not change the stream.
 
 ## 06 Behaviour
 
-**Move the default output to the silent device on launch.** Off by default. With it on, Crucible
-moves your default output when it starts rather than waiting for you to press Send applications,
-and restores the previous device on quit. It is the same setting as the tick in the first-run
-dialog ([First run](install.md#first-run)).
+**Move the default output to the silent device on launch.** The default is off. If it is on, Crucible changes your
+default output when it starts, and sets the previous one again when you quit. This is the same setting as the tick in
+the [first-run dialog](install.md#first-run).
 
-**Keep running in the tray when the window is closed.** On where there is a tray, and closing the
-window then hides it: the engine keeps running, applications stay on the silent device, and the
-tray icon brings the window back. Quitting from the tray is what puts your default output back.
+**Keep running in the tray when the window is closed.** The default is on, if there is a tray. When you close the
+window, the engine continues, and the applications stay on the silent device. Use the tray icon to show the window
+again. When you quit from the tray, Crucible sets your previous default output again.
 
-The setting is **unavailable on a session with no tray** — no Windows notification area, no Linux
-panel that shows tray icons. There is then nowhere to keep the window, so the tick is disabled,
-the note beside it says which, and closing the window quits.
-[Troubleshooting](troubleshooting.md#there-is-no-tray-icon) says how to check what your session
-has.
+If the session has no tray, you cannot use this setting, and Crucible quits when you close the window. A note shows
+the reason. See [Troubleshooting](troubleshooting.md#there-is-no-tray-icon).
 
-The tray's menu is flat on every platform: the signal path appears there as a heading and up to
-seven choices (Headphones only where an OS renderer exists) rather than a submenu. A `Menu` nested
-inside a tray icon's menu hit a Qt bug on Linux (handed the QWidget fallback, then read as a D-Bus
-menu) that crashed the window on nine or ten launches out of ten, and a flat menu cannot reach it
+The tray menu has no submenus. It shows the signal path as a heading with a maximum of seven items. On Linux, a menu in
+the tray menu stopped the window in nine or ten of ten starts, because of a Qt bug
 (`apps/crucible/ui/src/platform/linux/tray_support.cpp`).
 
-**Show applications with no audio.** On by default. Running applications with a window but no
-audio session, greyed until they play. Off hides them unless they are placed. This is a Windows
-distinction in practice: on Linux an application without a stream is not in the list to hide
+**Show applications with no audio.** The default is on. It shows the applications that have a window but no audio
+session, in grey. If it is off, you see them only if you place them. This applies to Windows. On Linux, an application
+without a stream is not in the list
 ([An application is not in the list](troubleshooting.md#an-application-is-not-in-the-list)).
 
-**Show background processes in the room.** Off by default. Processes with sound but no window of
-their own — a virtual machine's backend, the text-input host. They stay in the bed whether or not
-they are shown. This one is Windows-only in effect as well: there is no portable way on Linux to
-ask whether a process owns a visible window, and no way at all under Wayland, so the Linux build
-reports everything with an audio stream as an application and has nothing to hide by this rule.
+**Show background processes in the room.** The default is off. These processes have sound but no window, for example
+the process of a virtual machine. They stay in the bed in the two conditions.
+
+This setting also applies only to Windows. On
+Linux, there is no general way to find out if a process has a window. Thus Crucible shows all the processes that
+have an audio stream.
 
 ## 07 Diagnostics
 
-**Save diagnostics…** writes a plain-text file for a bug report, suggesting a dated name in your
-Documents folder; the page says where it went once it is written. The note above the button says
-both what the file holds and what it withholds, so that it is read before it is attached: it
-carries the version and platform, the engine's counters, the endpoints the probe found, the two
-devices of the signal path, this application's settings and its recent messages, and it names your
-audio devices and running applications. It does not carry the signing key, the path to the key
-file, or the value of any environment variable.
-
-The full contents, the two limits and how the withholding is held are in
-[Saving a diagnostics file](troubleshooting.md#saving-a-diagnostics-file).
+**Save diagnostics…** writes a text file for a bug report, and the page then shows where the file is. The dialog
+suggests a name with the date, in your Documents folder. The file contains the names of your audio devices and of the
+applications that run. It does not contain the signing key, its path, or the value of an environment variable. Read
+the note above the button, and the file, before you attach the file.
+[Saving a diagnostics file](troubleshooting.md#saving-a-diagnostics-file) gives the full contents.
 
 ## 08 Lyric events out
 
-What the [lyric strip](room.md#06-lyrics) follows, said over OSC for a lighting console, a
-show-control desk or a visual rig that reads it. **Off until you turn it on**, and only the strip's
-events are sent: nothing of the audio, and nothing is received.
+Crucible can send the position of the [lyrics](room.md#06-lyrics) through OSC, for example to a lighting console or a
+show-control system. **It is off by default.** It sends only these events. It sends no audio, and it receives nothing.
 
-- **Send the lyric strip's events over OSC** is the switch. While it is off no socket is opened.
-- **Send to** is an IPv4 address (`127.0.0.1`, or `localhost`, for this machine; a rig on the
-  network by its address). A host name is not looked up, and the page says so when one is typed.
-- **Port** is the UDP port, 1 to 65535; it starts at 9000.
-- **Lines**, **Words** and **Position, ten times a second** choose what is said. Lines and words
-  are on, the position off.
+- **Send the lyric strip's events over OSC** is the switch. When it is off, no socket is open.
+- **Send to** is an IPv4 address. For this computer, enter `127.0.0.1` or `localhost`. Crucible does not look up a host
+  name, and the page tells you if you enter one.
+- **Port** is the UDP port, from 1 to 65535. The default is 9000.
+- **Lines**, **Words** and **Position, ten times a second** select the messages. Lines and Words are on, and Position is
+  off.
 
-Every message begins with the application's name, so a rig can tell which application of the room
-a line is from. Times are milliseconds from the start of the song; text is UTF-8, cut at 480 bytes.
+Each message starts with the name of the application. The times are in milliseconds from the start of the song. The
+text is UTF-8, with a maximum of 480 bytes.
 
-| Address | Arguments | Sent when |
+| Address | Arguments | When Crucible sends it |
 |---|---|---|
-| `/crucible/lyrics/state` | `s` app, `s` state | following starts (`following`), stops (`stopped`), or its lyrics are cleared (`cleared`) |
-| `/crucible/lyrics/line` | `s` app, `i` line, `s` text, `i` start, `i` end | the line being sung changes; line `-1` and no text when the song is between lines |
-| `/crucible/lyrics/word` | `s` app, `i` line, `i` word, `s` text, `i` start, `i` end | the word being sung changes (a word-timed line only) |
-| `/crucible/lyrics/position` | `s` app, `i` position | ten times a second while the song is followed, when **Position** is on |
+| `/crucible/lyrics/state` | `s` app, `s` state | the strip starts to follow the song (`following`), stops (`stopped`), or you clear the lyrics (`cleared`) |
+| `/crucible/lyrics/line` | `s` app, `i` line, `s` text, `i` start, `i` end | the line changes. Between two lines, the line is `-1` and there is no text |
+| `/crucible/lyrics/word` | `s` app, `i` line, `i` word, `s` text, `i` start, `i` end | the word changes (only in a file with times for the words) |
+| `/crucible/lyrics/position` | `s` app, `i` position | ten times each second, if **Position** is on |
 
-The messages are single OSC 1.0 messages in single UDP datagrams (no bundles, no time tags), sent
-from a socket of the operating system's choosing. UDP has no delivery: a rig that is not listening
-loses them, and the page cannot tell. The strip's own position is what is read, so whichever
-[origin](room.md#06-lyrics) it has, a media session or Start, the events
-follow it.
+Each message is one OSC 1.0 message in one UDP datagram, without bundles or time tags. UDP does not confirm that a
+message arrives, so the page cannot tell you if the system receives it. The events use the position of the strip, from a
+media session or from Start.
 
 ## 09 About
 
-**About Crucible…** opens the same About window the header's **?**, `F1` and the tray menu's
-**About…** open: what Crucible is, the version and the build it came from, the licence, the
-repository, and **Licences…**, which lists what this build carries from others with each licence.
-Forge's Settings and Hearth's Settings reach theirs the same way.
+**About Crucible…** opens the About window. You can also open it with the **?** in the header, `F1`, or **About…** in the
+tray menu. It shows the version, the build, the licence and the repository. **Licences…** lists the other software in this
+build with its licences. The Settings pages of Forge and Hearth open their About windows in the same way.

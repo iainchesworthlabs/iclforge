@@ -1,0 +1,1 @@
+**`forge metadata insert` works on AC-3 streams.** AC-3 fixes the size of a frame, so `compr=` and `compr2=` go into padding that the frame already has. If a frame has no spare byte, the command refuses the stream, and the new `insert=next-rate` moves every frame up one bit rate to make the room. The audio stays bit-identical in both cases.

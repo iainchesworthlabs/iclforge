@@ -929,7 +929,8 @@ run loudness bootstrap_51.wav
 # proves the option parses and the whole measure-then-gate path runs to
 # completion on both AC-3 and E-AC-3, which is what this script checks.
 run qc bootstrap_51.ac3
-run qc eac3enc_none.ec3
+run qc eac3enc_none.ec3 report=qc_report.json report=qc_report.html
+python3 -m json.tool qc_report.json >/dev/null
 count=$((count + 1))
 echo "[$count] qc bootstrap_51.ac3 preset=all (verdict not asserted - see comment above)"
 "$CLI" qc bootstrap_51.ac3 preset=all >/dev/null || true
@@ -1302,6 +1303,8 @@ if command -v openssl >/dev/null 2>&1; then
     root_pin1=$(openssl x509 -in cs/root.pem -noout -fingerprint -sha1 | sed 's/.*=//; s/://g')
     run ac4-verify cs/signed.ac4 pin="$root_pin"
     run ac4-verify cs/signed.ac4 pin="$root_pin1"
+    openssl pkey -in cs/signer.key -pubout -out cs/signer.pub
+    run ac4-verify cs/signed.ac4 trust-key=cs/signer.pub
     run ac4-verify cs/signed.ac4 trust-anchor=cs/root.pem verify-time=signed
     run ac4-verify cs/signed.ac4 trust-anchor=cs/root.pem verify-time=ignore
     run ac4-verify cs/signed.ac4 trust-anchor=cs/root.pem leaf-title=any
@@ -1642,11 +1645,59 @@ for fixture in truehd_st48_s24.thd truehd_st96_s24.thd truehd_st192_s24.thd true
     fi
 done
 
+# --- TrueHD: the tone, silence, cut and transcode -------------------------------------------------
+# sine and silence write a lossless stream when the output is named .thd; cut takes whole access
+# units from one; transcode decodes one and encodes AC-3, E-AC-3 or AC-4.
+run sine th_tone.thd 1 0 440 50
+run silence th_silence.thd 1
+run cut th_tone.thd th_tone_cut.thd 0.25 0.5
+for name in th_tone th_silence th_tone_cut; do
+    run decode "$name.thd" "$name.wav"
+    run_truehd_bitexact_check "$name.wav" "$name.thd" truehd
+done
+run transcode th_tone.thd th_transcoded.ac3 192
+run_ffmpeg_check th_transcoded.ac3
+run transcode th_tone.thd th_transcoded.ac4 192
+run decode th_transcoded.ac4 th_transcoded.wav
+
+# The bitrate limit and the major sync spacing of the encoder, and the evolution frames an Atmos
+# stream carries. FFmpeg refuses a restart header without a major sync ("Invalid nonrestart_substr"),
+# so a stream spaced wider than its restarts is read by forge alone, with verify beside it.
+run truehd-encode th_sine.wav th_paced.thd verify truehd-restart=8 truehd-major-sync=32 \
+    truehd-bitrate=4000
+run decode th_paced.thd th_paced.wav
+cmp -s th_paced.wav th_sine.wav || {
+    echo "forge's decode of th_paced.thd differs from its source" >&2
+    exit 1
+}
+run truehd-atmos th_sine.wav th_objects.thd truehd-evo-frames=every:2
+run decode th_objects.thd th_objects.wav
+run_truehd_bitexact_check th_objects.wav th_objects.thd truehd
+
+# --- HLS packed audio -----------------------------------------------------------------------------
+# RFC 8216 section 3.4: a segment is an ID3v2 tag with a PRIV frame, then the elementary stream. The
+# tag here is 73 bytes, with the timestamp owner HLS names, and a second one stands where a second
+# segment would begin. The decode is the untagged stream's.
+python3 - <<'PYEOF'
+import pathlib
+owner = b"com.apple.streaming.transportStreamTimestamp\0" + bytes(8)
+frame = b"PRIV" + len(owner).to_bytes(4, "big") + bytes(2) + owner
+tag = b"ID3\x04\0\0" + bytes([0, 0, 0, len(frame)]) + frame
+data = pathlib.Path("enc_51.ac3").read_bytes()
+size = 768 * 448 // 192  # one 448 kbit/s syncframe at 48 kHz
+pathlib.Path("hls_packed.ac3").write_bytes(tag + data[: 8 * size] + tag + data[8 * size :])
+PYEOF
+run decode enc_51.ac3 hls_untagged.wav
+run decode hls_packed.ac3 hls_packed.wav
+run probe hls_packed.ac3
+cmp -s hls_untagged.wav hls_packed.wav || {
+    echo "the decode of HLS packed audio differs from its stream's own" >&2
+    exit 1
+}
+
 # Refusals. Every command that does not read TrueHD says so by name and exits 1 (kExitUsage); the other
 # transports' profiles do not apply to it; and an option a TrueHD run does not apply is refused, not
-# dropped (a verification flag above all, which must never exit 0 without verifying). play and
-# monitor refuse too (audio_io.cpp, live_audio.cpp) but need an audio backend to get that far, which
-# this job has not got. Each line names the command and the exit status it gave.
+# dropped (a verification flag above all, which must never exit 0 without verifying). Each line names the command and the exit status it gave.
 count=$((count + 1))
 echo "[$count] truehd is refused by fmp4, by the dvb and atsc ts profiles, and when an option is not applied (metadata, normalize and qc refuse E-AC-3's options; cut, cat and transcode read TrueHD now, and decode applies verify-objects and channels=2)"
 th_in=th_truehd_st48_s24.thd
@@ -1722,7 +1773,7 @@ cmp -s strict_junk.wav strict_junk_strict.wav || {
 # --- TrueHD encoding (iclforge::truehd::Encoder) --------------------------------------------------
 # FFmpeg makes the sources, a different sine in each channel, with the speaker mask of the layout
 # (forge reads the channels' meaning from it: 7.1 is FL FR FC LFE BL BR SL SR, which forge codes as
-# L R C LFE Lrs Rrs Ls Rs; ERRATA 33 says how FFmpeg orders such a stream). Every stream is
+# L R C LFE Ls Rs Lrs Rrs, and both decoders give back in the mask's order; ERRATA 33). Every stream is
 # held to three readings of the same samples: FFmpeg's read of the source WAV, FFmpeg's strict
 # decode of forge's stream, and forge's own decode of it. The codec is lossless, so each pair is
 # equal byte for byte. `verify` makes the encoder decode every access unit as it writes it.
@@ -1742,19 +1793,9 @@ thd_sines() { # out.wav rate channels layout pcm_codec
     fi
 }
 
-# forge's decode writes a stream's channels in stream order; FFmpeg returns a 7.1 stream in the
-# order of its own layout (back pair before side pair): $3 maps the one to the other.
-truehd_reorder_pcm() { # file.wav "map" (e.g. 0|1|2|3|6|7|4|5), as s32le on stdout
-    if [[ -z "$2" ]]; then
-        ffmpeg -v error -i "$1" -f s32le -
-    else
-        ffmpeg -v error -i "$1" -af "channelmap=map=$2" -f s32le -
-    fi
-}
-
-run_truehd_encode_case() { # name rate channels layout pcm_codec channelmap [forge options...]
-    local name="te_$1" rate="$2" channels="$3" layout="$4" pcm="$5" map="$6"
-    shift 6
+run_truehd_encode_case() { # name rate channels layout pcm_codec [forge options...]
+    local name="te_$1" rate="$2" channels="$3" layout="$4" pcm="$5"
+    shift 5
     thd_sines "$name.wav" "$rate" "$channels" "$layout" "$pcm"
     run truehd-encode "$name.wav" "$name.thd" verify "$@"
     run probe "$name.thd"
@@ -1767,35 +1808,35 @@ run_truehd_encode_case() { # name rate channels layout pcm_codec channelmap [for
         exit 1
     }
     run decode "$name.thd" "$name.dec.wav"
-    truehd_reorder_pcm "$name.dec.wav" "$map" >"$name.dec.s32"
+    ffmpeg -v error -y -i "$name.dec.wav" -f s32le "$name.dec.s32"
     cmp -s "$name.dec.s32" "$name.ffmpeg.s32" || {
         echo "forge's decode of $name.thd differs from ffmpeg's strict decode" >&2
         exit 1
     }
 }
 
-run_truehd_encode_case st44_s24 44100 2 stereo pcm_s24le ""
-run_truehd_encode_case st48_s24 48000 2 stereo pcm_s24le ""
-run_truehd_encode_case st48_s16 48000 2 stereo pcm_s16le ""
-run_truehd_encode_case st96_s24 96000 2 stereo pcm_s24le ""
-run_truehd_encode_case st192_s24 192000 2 stereo pcm_s24le ""
-run_truehd_encode_case mono48_s24 48000 1 mono pcm_s24le ""
-run_truehd_encode_case m51_48_s24 48000 6 5.1 pcm_s24le ""
-run_truehd_encode_case m51_48_s16 48000 6 5.1 pcm_s16le ""
-run_truehd_encode_case m51_96_s24 96000 6 5.1 pcm_s24le ""
-run_truehd_encode_case m71_48_s24 48000 8 7.1 pcm_s24le "0|1|2|3|6|7|4|5"
-run_truehd_encode_case m71_96_s16 96000 8 7.1 pcm_s16le "0|1|2|3|6|7|4|5"
+run_truehd_encode_case st44_s24 44100 2 stereo pcm_s24le
+run_truehd_encode_case st48_s24 48000 2 stereo pcm_s24le
+run_truehd_encode_case st48_s16 48000 2 stereo pcm_s16le
+run_truehd_encode_case st96_s24 96000 2 stereo pcm_s24le
+run_truehd_encode_case st192_s24 192000 2 stereo pcm_s24le
+run_truehd_encode_case mono48_s24 48000 1 mono pcm_s24le
+run_truehd_encode_case m51_48_s24 48000 6 5.1 pcm_s24le
+run_truehd_encode_case m51_48_s16 48000 6 5.1 pcm_s16le
+run_truehd_encode_case m51_96_s24 96000 6 5.1 pcm_s24le
+run_truehd_encode_case m71_48_s24 48000 8 7.1 pcm_s24le
+run_truehd_encode_case m71_96_s16 96000 8 7.1 pcm_s16le
 
 # Every encoder option once, on a stream each of which is read back as above: the restart interval,
 # the prediction order, the matrix search, the 2-channel mode, the downmix presentations and their
 # gains, and a peak rate the stream is allowed to break.
-run_truehd_encode_case opt_restart 48000 2 stereo pcm_s24le "" truehd-restart=8 truehd-fir-order=0 \
+run_truehd_encode_case opt_restart 48000 2 stereo pcm_s24le truehd-restart=8 truehd-fir-order=0 \
     truehd-matrix=off truehd-stereo-mode=ltrt
-run_truehd_encode_case opt_headphone 48000 2 stereo pcm_s24le "" truehd-restart=1 truehd-stereo-mode=headphone
-run_truehd_encode_case opt_downmix 48000 6 5.1 pcm_s24le "" truehd-downmix=standard \
+run_truehd_encode_case opt_headphone 48000 2 stereo pcm_s24le truehd-restart=1 truehd-stereo-mode=headphone
+run_truehd_encode_case opt_downmix 48000 6 5.1 pcm_s24le truehd-downmix=standard \
     truehd-downmix-gains=-6,-6,off,-6
-run_truehd_encode_case opt_downmix71 48000 8 7.1 pcm_s24le "0|1|2|3|6|7|4|5" truehd-downmix=standard
-run_truehd_encode_case opt_rate 48000 6 5.1 pcm_s24le "" truehd-peak-rate=18000 truehd-rate-check=lenient \
+run_truehd_encode_case opt_downmix71 48000 8 7.1 pcm_s24le truehd-downmix=standard
+run_truehd_encode_case opt_rate 48000 6 5.1 pcm_s24le truehd-peak-rate=18000 truehd-rate-check=lenient \
     truehd-downmix=none
 
 # The channel meaning of TH spec section 14.1, every field of every presentation set (provisional, no
@@ -1806,8 +1847,8 @@ thd_meaning_options=(truehd-dialnorm-2ch=40 truehd-dialnorm-6ch=27 truehd-dialno
     truehd-mix-level-2ch=33 truehd-mix-level-6ch=17 truehd-mix-level-8ch=49
     truehd-source-format-6ch=5 truehd-source-format-8ch=38 truehd-control-2ch=on truehd-control-6ch=off
     truehd-control-8ch=on truehd-heavy-drc-start-up-gain=-9 truehd-drc-start-up-gain=21)
-run_truehd_encode_case opt_meaning51 48000 6 5.1 pcm_s24le "" truehd-restart=8 "${thd_meaning_options[@]}"
-run_truehd_encode_case opt_meaning71 48000 8 7.1 pcm_s24le "0|1|2|3|6|7|4|5" truehd-restart=8 \
+run_truehd_encode_case opt_meaning51 48000 6 5.1 pcm_s24le truehd-restart=8 "${thd_meaning_options[@]}"
+run_truehd_encode_case opt_meaning71 48000 8 7.1 pcm_s24le truehd-restart=8 \
     "${thd_meaning_options[@]}"
 for case in opt_meaning51 opt_meaning71; do
     count=$((count + 1))
@@ -1967,7 +2008,7 @@ done
 # --- TrueHD Atmos (forge truehd-atmos, libs/truehd/ERRATA.md entries 61 to 64) --------------------
 # 12 object channels (the LFE first) and a 7.1 bed, coded as substream 3 and substreams 0 to 2. FFmpeg
 # reads substreams 0 to 2 and leaves substream 3 alone, so its strict decode is the bed forge decodes
-# (best presentation), in its own channel order; forge's decode of all four substreams is the objects
+# (best presentation), in the WAV order; forge's decode of all four substreams is the objects
 # it was given, byte for byte. No decoder outside this repository reads substream 3.
 thd_sines ta_objects.wav 48000 12 7.1.4 pcm_s24le
 thd_sines ta_bed.wav 48000 8 7.1 pcm_s24le
@@ -1981,7 +2022,7 @@ run_truehd_atmos_case() { # name [forge options...]
     echo "[$count] truehd atmos $name: ffmpeg reads the 7.1 bed, forge reads the bed and the objects"
     truehd_ffmpeg_pcm "$name.thd" -f truehd >"$name.ffmpeg.s32"
     run decode "$name.thd" "$name.bed.wav"
-    truehd_reorder_pcm "$name.bed.wav" "0|1|2|3|6|7|4|5" >"$name.bed.s32"
+    ffmpeg -v error -y -i "$name.bed.wav" -f s32le "$name.bed.s32"
     cmp -s "$name.bed.s32" "$name.ffmpeg.s32" || {
         echo "forge's decode of $name.thd's bed differs from ffmpeg's strict decode" >&2
         exit 1
@@ -2009,8 +2050,9 @@ run decode ta_fan.thd ta_fan.objects.wav ta_objects_dir truehd-presentation=all
     echo "decode did not write the object channels of ta_fan.thd" >&2
     exit 1
 }
-run decode ta_fan.thd ta_fan.rendered.wav truehd-presentation=all truehd-render=L,R,C,LFE,Ls,Rs,Lrs,Rrs
-cmp -s ta_fan.bed.wav ta_fan.rendered.wav || {
+run decode ta_fan.thd ta_fan.rendered.wav truehd-presentation=all truehd-render=L,R,C,LFE,Lrs,Rrs,Ls,Rs
+# Past the headers: the render states no channel mask, since its order is the one asked for.
+cmp -s -i 68 ta_fan.bed.wav ta_fan.rendered.wav || {
     echo "the render of ta_fan.thd's objects is not its bed" >&2
     exit 1
 }

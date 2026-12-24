@@ -25,7 +25,7 @@
     </message>
     <message>
         <location filename="../qml/AboutDialog.qml" line="112"/>
-        <source>Plays AC-3, E-AC-3 and E-AC-3 JOC to a device on this computer, as a bitstream to a receiver, or to Hearth sinks and Sendspin players on the network, and shows what the decoder did with each stream. Part of the ICL Forge project: the decoder, the renderer and the Sendspin implementation are the library&apos;s.</source>
+        <source>Plays AC-3, E-AC-3 and E-AC-3 JOC to a device on this computer, or as a bitstream to a receiver. It also plays to Hearth sinks and Sendspin players on the network. It shows what the decoder did with each stream. Hearth is part of the ICL Forge project, and uses its decoder, its renderer and its Sendspin code.</source>
         <translation>מנגן AC-3, E-AC-3 ו-E-AC-3 JOC להתקן במחשב הזה, כזרם סיביות למקלט, או לנגני Hearth ולנגני Sendspin ברשת, ומציג מה עשה המפענח עם כל זרם. חלק מפרויקט ICL Forge: המפענח, מנגנון העיבוד והמימוש של Sendspin הם של הספרייה.</translation>
     </message>
     <message>
@@ -40,21 +40,21 @@
     </message>
     <message>
         <location filename="../qml/AboutDialog.qml" line="127"/>
-        <source>Hearth and the iclforge library are free software under the GNU General Public License, version 3 or later; the full text is LICENSE.txt in the package. Dolby, Dolby Atmos and Dolby Digital Plus are trademarks of Dolby Laboratories; this is a clean-room implementation of published standards and is not affiliated with Dolby.</source>
+        <source>Hearth and the iclforge library are free software under the GNU General Public License, version 3 or later. The full text is LICENSE.txt in the package. Dolby, Dolby Atmos and Dolby Digital Plus are trademarks of Dolby Laboratories. This is a clean-room implementation of published standards, and is not affiliated with Dolby.</source>
         <translation>Hearth וספריית iclforge הם תוכנה חופשית תחת GNU General Public License, גרסה 3 או מאוחרת יותר; הנוסח המלא הוא LICENSE.txt שבחבילה. Dolby, Dolby Atmos ו-Dolby Digital Plus הם סימנים מסחריים של Dolby Laboratories; זהו מימוש חדר נקי של תקנים שפורסמו ואין לו זיקה ל-Dolby.</translation>
     </message>
     <message>
-        <location filename="../qml/AboutDialog.qml" line="137"/>
+        <location filename="../qml/AboutDialog.qml" line="138"/>
         <source>Licences lists the third-party code in this build with each one&apos;s licence. The package carries the same text as NOTICES.txt.</source>
         <translation>״רישיונות״ מפרט את קוד הצד השלישי בגרסה זו עם הרישיון של כל אחד מהם. החבילה נושאת את אותו טקסט בשם NOTICES.txt.</translation>
     </message>
     <message>
-        <location filename="../qml/AboutDialog.qml" line="151"/>
+        <location filename="../qml/AboutDialog.qml" line="152"/>
         <source>Licences…</source>
         <translation>רישיונות…</translation>
     </message>
     <message>
-        <location filename="../qml/AboutDialog.qml" line="152"/>
+        <location filename="../qml/AboutDialog.qml" line="153"/>
         <source>Close</source>
         <translation>סגירה</translation>
     </message>
@@ -161,7 +161,7 @@
     </message>
     <message>
         <location filename="../qml/DecoderAc4.qml" line="152"/>
-        <location filename="../qml/DecoderAc4.qml" line="379"/>
+        <location filename="../qml/DecoderAc4.qml" line="380"/>
         <source>Automatic</source>
         <translation>אוטומטי</translation>
     </message>
@@ -182,7 +182,7 @@
     </message>
     <message>
         <location filename="../qml/DecoderAc4.qml" line="189"/>
-        <source>Nothing AC-4 is playing.</source>
+        <source>No AC-4 stream plays now.</source>
         <translation>שום דבר ב-AC-4 לא מושמע.</translation>
     </message>
     <message>
@@ -229,7 +229,7 @@
     <message>
         <location filename="../qml/DecoderAc4.qml" line="268"/>
         <location filename="../qml/DecoderAc4.qml" line="303"/>
-        <location filename="../qml/DecoderAc4.qml" line="348"/>
+        <location filename="../qml/DecoderAc4.qml" line="349"/>
         <source>%1 dB</source>
         <translation>%1 dB</translation>
     </message>
@@ -240,7 +240,7 @@
     </message>
     <message>
         <location filename="../qml/DecoderAc4.qml" line="277"/>
-        <source>This stream allows up to %1 dB.</source>
+        <source>This stream permits up to %1 dB.</source>
         <translation>הזרם הזה מאפשר עד %1 dB.</translation>
     </message>
     <message>
@@ -255,268 +255,278 @@
     </message>
     <message>
         <location filename="../qml/DecoderAc4.qml" line="309"/>
-        <source>The dialogue against the music and effects, where a presentation carries them apart, up to the most the stream allows.</source>
+        <source>The dialogue against the music and effects, where a presentation carries them separately, up to the maximum of the stream.</source>
         <translation>הדיאלוג ביחס למוזיקה ולאפקטים, כשמצגת נושאת אותם בנפרד, עד המרבי שהזרם מאפשר.</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderAc4.qml" line="322"/>
+        <location filename="../qml/DecoderAc4.qml" line="323"/>
         <source>When the presentation carries an associated programme. A presentation that carries one plays first.</source>
         <translation>כשהמצגת נושאת תוכנית נלווית. מצגת שנושאת תוכנית כזו מושמעת ראשונה.</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderAc4.qml" line="366"/>
-        <location filename="../qml/DecoderAc4.qml" line="564"/>
+        <location filename="../qml/DecoderAc4.qml" line="367"/>
+        <location filename="../qml/DecoderAc4.qml" line="579"/>
         <source>AC-4 only</source>
         <translation>AC-4 בלבד</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderAc4.qml" line="379"/>
+        <location filename="../qml/DecoderAc4.qml" line="380"/>
         <source>Flat panel TV</source>
         <translation>טלוויזיה שטוחה</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderAc4.qml" line="380"/>
+        <location filename="../qml/DecoderAc4.qml" line="381"/>
         <source>Portable speakers</source>
         <translation>רמקולים ניידים</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderAc4.qml" line="380"/>
+        <location filename="../qml/DecoderAc4.qml" line="381"/>
         <source>Portable headphones</source>
         <translation>אוזניות ניידות</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderAc4.qml" line="380"/>
+        <location filename="../qml/DecoderAc4.qml" line="381"/>
         <source>No compression</source>
         <translation>ללא דחיסה</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderAc4.qml" line="394"/>
+        <location filename="../qml/DecoderAc4.qml" line="395"/>
         <source>AC-4 carries a compression curve for each kind of device; this picks which one applies. Automatic takes the one for the output level: home theatre to −27 dBFS, flat panel TV to −17, portable above that.</source>
         <translation>AC-4 נושא עקומת דחיסה לכל סוג התקן; כאן בוחרים איזו מהן חלה. ״אוטומטי״ לוקח את העקומה התואמת את רמת הפלט: קולנוע ביתי עד −27 dBFS, טלוויזיה שטוחה עד −17, נייד מעל זה.</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderAc4.qml" line="404"/>
+        <location filename="../qml/DecoderAc4.qml" line="405"/>
         <source>Output level</source>
         <translation>רמת הפלט</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderAc4.qml" line="412"/>
+        <location filename="../qml/DecoderAc4.qml" line="413"/>
         <source>Output level, dBFS</source>
         <translation>רמת הפלט, dBFS</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderAc4.qml" line="421"/>
+        <location filename="../qml/DecoderAc4.qml" line="422"/>
         <source>%1 dBFS</source>
         <translation>%1 dBFS</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderAc4.qml" line="431"/>
+        <location filename="../qml/DecoderAc4.qml" line="432"/>
         <source>Dialogue normalisation</source>
         <translation>נרמול דיאלוג</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderAc4.qml" line="432"/>
+        <location filename="../qml/DecoderAc4.qml" line="433"/>
         <source>Brings dialogue to the output level, cutting or boosting it. Off plays the stream at its coded level, with no compression.</source>
         <translation>מביא את הדיאלוג לרמת הפלט, בהנמכה או בהגברה. כשהאפשרות כבויה, הזרם מושמע ברמה המקודדת שלו, ללא דחיסה.</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderAc4.qml" line="442"/>
+        <location filename="../qml/DecoderAc4.qml" line="443"/>
         <source>This stream&apos;s dialogue is at %1 dBFS.</source>
         <translation>הדיאלוג בזרם הזה ברמה של %1 dBFS.</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderAc4.qml" line="446"/>
+        <location filename="../qml/DecoderAc4.qml" line="447"/>
         <source>It carries compression for: %1.</source>
         <translation>הוא נושא דחיסה עבור: %1.</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderAc4.qml" line="496"/>
+        <location filename="../qml/DecoderAc4.qml" line="498"/>
+        <source>Pro Logic II</source>
+        <translation>Pro Logic II</translation>
+    </message>
+    <message>
+        <location filename="../qml/DecoderAc4.qml" line="499"/>
+        <source>Folds Lt/Rt for a Pro Logic II decoder, which can then part the left surround from the right. Needs Lt/Rt above. AC-4 only.</source>
+        <translation>ממזג Lt/Rt עבור מפענח Pro Logic II, שיכול אז להפריד בין הסראונד השמאלי לימני. דורש Lt/Rt למעלה. AC-4 בלבד.</translation>
+    </message>
+    <message>
+        <location filename="../qml/DecoderAc4.qml" line="511"/>
         <source>Follow the stream&apos;s preferred downmix</source>
         <translation>לפעול לפי הדאונמיקס המועדף של הזרם</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderAc4.qml" line="497"/>
+        <location filename="../qml/DecoderAc4.qml" line="512"/>
         <source>Where the stream names one, in place of the choice above. Lt/Rt takes its Pro Logic II form where the stream prefers that. AC-4 only.</source>
         <translation>כשהזרם מציין אחד, במקום הבחירה שלמעלה. Lt/Rt משתמש בצורת Pro Logic II כשהזרם מעדיף זאת. AC-4 בלבד.</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderAc4.qml" line="509"/>
+        <location filename="../qml/DecoderAc4.qml" line="524"/>
         <source>Mix the LFE in</source>
         <translation>לערבב פנימה את ה-LFE</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderAc4.qml" line="510"/>
+        <location filename="../qml/DecoderAc4.qml" line="525"/>
         <source>At the stream&apos;s own LFE mix level, where it carries one. On for AC-4 until set here or on the AC-3 and E-AC-3 tab.</source>
         <translation>ברמת מיקס ה-LFE של הזרם עצמו, כשהוא נושא אחת. מופעל עבור AC-4 עד שנקבע כאן או בלשונית AC-3 ו-E-AC-3.</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderAc4.qml" line="525"/>
+        <location filename="../qml/DecoderAc4.qml" line="540"/>
         <source>Errors</source>
         <translation>שגיאות</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderAc4.qml" line="532"/>
-        <location filename="../qml/DecoderAc4.qml" line="535"/>
+        <location filename="../qml/DecoderAc4.qml" line="547"/>
+        <location filename="../qml/DecoderAc4.qml" line="550"/>
         <source>Bad frame</source>
         <translation>מסגרת פגומה</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderAc4.qml" line="538"/>
+        <location filename="../qml/DecoderAc4.qml" line="553"/>
         <source>Stop</source>
         <translation>עצרו</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderAc4.qml" line="539"/>
+        <location filename="../qml/DecoderAc4.qml" line="554"/>
         <source>Repeat and fade</source>
         <translation>חזרה והעלמה</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderAc4.qml" line="541"/>
+        <location filename="../qml/DecoderAc4.qml" line="556"/>
         <source>Mute</source>
         <extracomment>Option for a frame that will not decode: play silence in its place. Not a volume mute switch.</extracomment>
         <translation>השתקה</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderAc4.qml" line="548"/>
+        <location filename="../qml/DecoderAc4.qml" line="563"/>
         <source>What plays in place of a frame that will not decode. AC-4 is back to what the stream carries at its next I-frame.</source>
         <translation>מה מושמע במקום מסגרת שאינה מתפענחת. AC-4 חוזר למה שהזרם נושא ב-I-frame הבא.</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderAc4.qml" line="562"/>
+        <location filename="../qml/DecoderAc4.qml" line="577"/>
         <source>Immersive and objects</source>
         <translation>סראונד תלת-ממדי ואובייקטים</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderAc4.qml" line="569"/>
+        <location filename="../qml/DecoderAc4.qml" line="584"/>
         <source>Layout</source>
         <translation>פריסה</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderAc4.qml" line="572"/>
+        <location filename="../qml/DecoderAc4.qml" line="587"/>
         <source>Immersive layout</source>
         <translation>פריסה תלת-ממדית</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderAc4.qml" line="575"/>
+        <location filename="../qml/DecoderAc4.qml" line="590"/>
         <source>As coded</source>
         <translation>כפי שקודד</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderAc4.qml" line="576"/>
+        <location filename="../qml/DecoderAc4.qml" line="591"/>
         <source>5.1</source>
         <translation>5.1</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderAc4.qml" line="577"/>
+        <location filename="../qml/DecoderAc4.qml" line="592"/>
         <source>5.1.2</source>
         <translation>5.1.2</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderAc4.qml" line="578"/>
+        <location filename="../qml/DecoderAc4.qml" line="593"/>
         <source>5.1.4</source>
         <translation>5.1.4</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderAc4.qml" line="579"/>
+        <location filename="../qml/DecoderAc4.qml" line="594"/>
         <source>7.1</source>
         <translation>7.1</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderAc4.qml" line="580"/>
+        <location filename="../qml/DecoderAc4.qml" line="595"/>
         <source>7.1.2</source>
         <translation>7.1.2</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderAc4.qml" line="581"/>
+        <location filename="../qml/DecoderAc4.qml" line="596"/>
         <source>7.1.4</source>
         <translation>7.1.4</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderAc4.qml" line="588"/>
-        <source>What the immersive element&apos;s own renderer folds down to, when the speaker layout does not itself ask for a stereo or mono fold (the &quot;Stereo and mono&quot; card above, which takes priority when it applies).</source>
+        <location filename="../qml/DecoderAc4.qml" line="603"/>
+        <source>The output layout of the renderer for the immersive element. If the speaker layout is stereo or mono, the &quot;Stereo and mono&quot; card above applies instead.</source>
         <translation>למה המרנדר העצמי של האלמנט התלת-ממדי מתקפל, כאשר פריסת הרמקולים עצמה לא מבקשת קיפול לסטריאו או מונו (הכרטיס &quot;סטריאו ומונו&quot; למעלה גובר כשהוא חל).</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderAc4.qml" line="601"/>
+        <location filename="../qml/DecoderAc4.qml" line="616"/>
         <source>Core decoding</source>
         <translation>פנוח ליבה</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderAc4.qml" line="602"/>
+        <location filename="../qml/DecoderAc4.qml" line="617"/>
         <source>A lighter reconstruction of the immersive element and its objects, for low-complexity playback. Off decodes in full.</source>
         <translation>שחזור קליל יותר של האלמנט התלת-ממדי והאובייקטים שלו, לניגון בעל מורכבות נמוכה. כבוי מפענח במלואו.</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderAc4.qml" line="321"/>
+        <location filename="../qml/DecoderAc4.qml" line="322"/>
         <source>Mix in audio description</source>
         <translation>לערבב פנימה את התיאור הקולי</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderAc4.qml" line="331"/>
+        <location filename="../qml/DecoderAc4.qml" line="332"/>
         <source>Its level</source>
         <translation>הרמה שלו</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderAc4.qml" line="339"/>
+        <location filename="../qml/DecoderAc4.qml" line="340"/>
         <source>Audio description level, dB</source>
         <translation>רמת התיאור הקולי, dB</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderAc4.qml" line="364"/>
+        <location filename="../qml/DecoderAc4.qml" line="365"/>
         <source>Dynamic range</source>
         <translation>טווח דינמי</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderAc4.qml" line="372"/>
-        <location filename="../qml/DecoderAc4.qml" line="382"/>
+        <location filename="../qml/DecoderAc4.qml" line="373"/>
+        <location filename="../qml/DecoderAc4.qml" line="383"/>
         <source>Device</source>
         <extracomment>The kind of playback device a compression curve is for: home theatre, flat panel TV, portable speakers or portable headphones. Not an audio device.</extracomment>
         <translation>סוג התקן</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderAc4.qml" line="379"/>
+        <location filename="../qml/DecoderAc4.qml" line="380"/>
         <source>Home theatre</source>
         <translation>קולנוע ביתי</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderAc4.qml" line="459"/>
+        <location filename="../qml/DecoderAc4.qml" line="460"/>
         <source>Stereo and mono</source>
         <translation>סטריאו ומונו</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderAc4.qml" line="461"/>
-        <location filename="../qml/DecoderAc4.qml" line="527"/>
+        <location filename="../qml/DecoderAc4.qml" line="462"/>
+        <location filename="../qml/DecoderAc4.qml" line="542"/>
         <source>shared with AC-3 and E-AC-3</source>
         <translation>משותף עם AC-3 ו-E-AC-3</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderAc4.qml" line="467"/>
+        <location filename="../qml/DecoderAc4.qml" line="468"/>
         <source>Used when the speaker layout is 2.0.</source>
         <translation>בשימוש כשפריסת הרמקולים היא 2.0.</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderAc4.qml" line="469"/>
+        <location filename="../qml/DecoderAc4.qml" line="470"/>
         <source>Used when the speaker layout is 1.0.</source>
         <translation>בשימוש כשפריסת הרמקולים היא 1.0.</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderAc4.qml" line="470"/>
+        <location filename="../qml/DecoderAc4.qml" line="471"/>
         <source>Not used: the current layout is rendered instead of folded.</source>
         <translation>לא בשימוש: הפריסה הנוכחית מעובדת במקום להיות מקופלת.</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderAc4.qml" line="478"/>
-        <location filename="../qml/DecoderAc4.qml" line="481"/>
+        <location filename="../qml/DecoderAc4.qml" line="479"/>
+        <location filename="../qml/DecoderAc4.qml" line="482"/>
         <source>Downmix</source>
         <translation>דאונמיקס</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderAc4.qml" line="484"/>
+        <location filename="../qml/DecoderAc4.qml" line="485"/>
         <source>Lo/Ro</source>
         <translation>Lo/Ro</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderAc4.qml" line="485"/>
+        <location filename="../qml/DecoderAc4.qml" line="486"/>
         <source>Lt/Rt</source>
         <translation>Lt/Rt</translation>
     </message>
@@ -525,372 +535,448 @@
     <name>DecoderEac3</name>
     <message>
         <location filename="../qml/DecoderEac3.qml" line="41"/>
-        <location filename="../qml/DecoderEac3.qml" line="106"/>
+        <location filename="../qml/DecoderEac3.qml" line="119"/>
         <source>RF</source>
         <translation>RF</translation>
     </message>
     <message>
         <location filename="../qml/DecoderEac3.qml" line="41"/>
-        <location filename="../qml/DecoderEac3.qml" line="107"/>
+        <location filename="../qml/DecoderEac3.qml" line="120"/>
         <source>Custom</source>
         <translation>מותאם אישית</translation>
     </message>
     <message>
         <location filename="../qml/DecoderEac3.qml" line="41"/>
-        <location filename="../qml/DecoderEac3.qml" line="105"/>
+        <location filename="../qml/DecoderEac3.qml" line="118"/>
         <source>Line</source>
         <extracomment>Dolby&apos;s line mode, beside RF and Custom. Keep it as it is unless the language has an established term for it.</extracomment>
         <translation>Line</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="61"/>
-        <location filename="../qml/DecoderEac3.qml" line="375"/>
-        <location filename="../qml/DecoderEac3.qml" line="387"/>
-        <location filename="../qml/DecoderEac3.qml" line="402"/>
+        <location filename="../qml/DecoderEac3.qml" line="74"/>
+        <location filename="../qml/DecoderEac3.qml" line="388"/>
+        <location filename="../qml/DecoderEac3.qml" line="400"/>
+        <location filename="../qml/DecoderEac3.qml" line="415"/>
         <source>not carried</source>
         <translation>לא נישא</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="66"/>
+        <location filename="../qml/DecoderEac3.qml" line="79"/>
         <source>dialnorm %1 to %2, so %3 to %4 dB down</source>
         <translation>dialnorm %1 עד %2, כלומר %3 עד %4 dB פחות</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="70"/>
+        <location filename="../qml/DecoderEac3.qml" line="83"/>
         <source>dialnorm %1, so %2 dB down</source>
         <translation>dialnorm %1, כלומר %2 dB פחות</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="92"/>
-        <location filename="../qml/DecoderEac3.qml" line="370"/>
+        <location filename="../qml/DecoderEac3.qml" line="105"/>
+        <location filename="../qml/DecoderEac3.qml" line="383"/>
         <source>Dynamic range</source>
         <translation>טווח דינמי</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="98"/>
-        <location filename="../qml/DecoderEac3.qml" line="101"/>
+        <location filename="../qml/DecoderEac3.qml" line="111"/>
+        <location filename="../qml/DecoderEac3.qml" line="114"/>
         <source>Mode</source>
         <translation>מצב</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="114"/>
+        <location filename="../qml/DecoderEac3.qml" line="127"/>
         <source>Line: dialogue normalisation and the stream&apos;s dynamic range control in full (§7.7.1). RF: heavy compression and overload protection as well (§7.7.2). Custom: the settings below.</source>
         <translation>Line: נרמול דיאלוג ובקרת הטווח הדינמי של הזרם במלואם (§7.7.1). RF: גם דחיסה כבדה והגנה מפני עומס יתר (§7.7.2). מותאם אישית: ההגדרות שלמטה.</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="130"/>
+        <location filename="../qml/DecoderEac3.qml" line="143"/>
         <source>Cut</source>
         <extracomment>Dynamic range scaling in percent: how far the loud parts are cut. A noun, not a verb.</extracomment>
         <translation>הנמכה</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="151"/>
-        <location filename="../qml/DecoderEac3.qml" line="188"/>
+        <location filename="../qml/DecoderEac3.qml" line="164"/>
+        <location filename="../qml/DecoderEac3.qml" line="201"/>
         <source>%1%</source>
         <translation>%1%</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="167"/>
+        <location filename="../qml/DecoderEac3.qml" line="180"/>
         <source>Boost</source>
         <extracomment>Dynamic range scaling in percent: how far the quiet parts are boosted. A noun, not a verb.</extracomment>
         <translation>הגברה</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="203"/>
-        <location filename="../qml/DecoderEac3.qml" line="380"/>
+        <location filename="../qml/DecoderEac3.qml" line="216"/>
+        <location filename="../qml/DecoderEac3.qml" line="393"/>
         <source>Heavy compression</source>
         <translation>דחיסה כבדה</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="204"/>
+        <location filename="../qml/DecoderEac3.qml" line="217"/>
         <source>Uses the compr words where the stream carries them.</source>
         <translation>משתמש במילות compr כשהזרם נושא אותן.</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="216"/>
+        <location filename="../qml/DecoderEac3.qml" line="229"/>
         <source>Dialogue normalisation</source>
         <translation>נרמול דיאלוג</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="217"/>
+        <location filename="../qml/DecoderEac3.qml" line="230"/>
         <source>Brings dialogue to −31 dBFS and never raises it. Line and RF turn it on.</source>
         <translation>מביא את הדיאלוג לרמה של −31 dBFS ולעולם אינו מגביר אותו. Line ו-RF מפעילים זאת.</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="226"/>
+        <location filename="../qml/DecoderEac3.qml" line="239"/>
         <source>RF ceiling</source>
         <translation>תקרת RF</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="234"/>
+        <location filename="../qml/DecoderEac3.qml" line="247"/>
         <source>dBFS</source>
         <translation>dBFS</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="247"/>
+        <location filename="../qml/DecoderEac3.qml" line="260"/>
         <source>RF ceiling, dBFS</source>
         <translation>תקרת RF, dBFS</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="265"/>
+        <location filename="../qml/DecoderEac3.qml" line="278"/>
         <source>What RF mode holds the fold under. Full scale by default; no effect in Line or Custom mode.</source>
         <translation>מתחת לאיזו רמה מצב RF מחזיק את הקיפול. סולם מלא כברירת מחדל; ללא השפעה במצב Line או במצב מותאם אישית.</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="276"/>
+        <location filename="../qml/DecoderEac3.qml" line="289"/>
         <source>Stereo and mono</source>
         <translation>סטריאו ומונו</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="283"/>
+        <location filename="../qml/DecoderEac3.qml" line="296"/>
         <source>Used when the speaker layout is 2.0.</source>
         <translation>בשימוש כשפריסת הרמקולים היא 2.0.</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="285"/>
+        <location filename="../qml/DecoderEac3.qml" line="298"/>
         <source>Used when the speaker layout is 1.0.</source>
         <translation>בשימוש כשפריסת הרמקולים היא 1.0.</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="286"/>
+        <location filename="../qml/DecoderEac3.qml" line="299"/>
         <source>Not used: the current layout is rendered instead of folded.</source>
         <translation>לא בשימוש: הפריסה הנוכחית מעובדת במקום להיות מקופלת.</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="294"/>
-        <location filename="../qml/DecoderEac3.qml" line="297"/>
+        <location filename="../qml/DecoderEac3.qml" line="307"/>
+        <location filename="../qml/DecoderEac3.qml" line="310"/>
         <source>Downmix</source>
         <translation>דאונמיקס</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="300"/>
+        <location filename="../qml/DecoderEac3.qml" line="313"/>
         <source>Lo/Ro</source>
         <translation>Lo/Ro</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="301"/>
+        <location filename="../qml/DecoderEac3.qml" line="314"/>
         <source>Lt/Rt</source>
         <translation>Lt/Rt</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="312"/>
+        <location filename="../qml/DecoderEac3.qml" line="325"/>
         <source>Phase-shift the surround sum</source>
         <translation>הזזת פאזה של סכום ההיקפיים</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="313"/>
+        <location filename="../qml/DecoderEac3.qml" line="326"/>
         <source>Lt/Rt only. Delays the output by 63 samples.</source>
         <translation>Lt/Rt בלבד. מעכב את הפלט ב-63 דגימות.</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="324"/>
+        <location filename="../qml/DecoderEac3.qml" line="337"/>
         <source>Mix the LFE in</source>
         <translation>לערבב פנימה את ה-LFE</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="325"/>
+        <location filename="../qml/DecoderEac3.qml" line="338"/>
         <source>At the stream&apos;s own LFE mix level where it carries one, and +10 dB where it does not.</source>
         <translation>ברמת מיקס ה-LFE של הזרם עצמו כשהוא נושא אחת, וב-+10 dB כשלא.</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="343"/>
+        <location filename="../qml/DecoderEac3.qml" line="356"/>
         <source>This stream</source>
         <translation>הזרם הזה</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="350"/>
-        <location filename="../qml/DecoderEac3.qml" line="430"/>
+        <location filename="../qml/DecoderEac3.qml" line="363"/>
+        <location filename="../qml/DecoderEac3.qml" line="443"/>
         <source>Nothing playing.</source>
         <translation>שום דבר לא מושמע.</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="362"/>
+        <location filename="../qml/DecoderEac3.qml" line="375"/>
         <source>Dialogue level</source>
         <translation>רמת הדיאלוג</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="374"/>
+        <location filename="../qml/DecoderEac3.qml" line="387"/>
         <source>carried, applied in full in %1 mode</source>
         <translation>נישא, מוחל במלואו במצב %1</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="385"/>
+        <location filename="../qml/DecoderEac3.qml" line="398"/>
         <source>carried, used in RF mode</source>
         <translation>נישא, בשימוש במצב RF</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="386"/>
+        <location filename="../qml/DecoderEac3.qml" line="399"/>
         <source>carried, not used in %1 mode</source>
         <translation>נישא, לא בשימוש במצב %1</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="392"/>
+        <location filename="../qml/DecoderEac3.qml" line="405"/>
         <source>Mix levels</source>
         <translation>רמות מיקס</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="396"/>
+        <location filename="../qml/DecoderEac3.qml" line="409"/>
         <source>centre %1 dB · surround %2 dB%3</source>
         <translation>מרכז %1 dB · היקפי %2 dB%3</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="400"/>
+        <location filename="../qml/DecoderEac3.qml" line="413"/>
         <source> · LFE %1 dB</source>
         <translation> · LFE %1 dB</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="407"/>
-        <location filename="../qml/DecoderEac3.qml" line="502"/>
+        <location filename="../qml/DecoderEac3.qml" line="420"/>
+        <location filename="../qml/DecoderEac3.qml" line="580"/>
         <source>Objects</source>
         <translation>אובייקטים</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="411"/>
+        <location filename="../qml/DecoderEac3.qml" line="424"/>
         <source>none</source>
         <translation>ללא</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="413"/>
+        <location filename="../qml/DecoderEac3.qml" line="426"/>
         <source>%1 reconstructed from the %2, placed by position</source>
         <translation>%1 שוחזרו מ-%2, ממוקמים לפי מיקום</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="415"/>
+        <location filename="../qml/DecoderEac3.qml" line="428"/>
         <source>%1 · %2</source>
         <translation>%1 · %2</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="424"/>
-        <location filename="../qml/DecoderEac3.qml" line="447"/>
-        <location filename="../qml/DecoderEac3.qml" line="456"/>
+        <location filename="../qml/DecoderEac3.qml" line="437"/>
+        <location filename="../qml/DecoderEac3.qml" line="460"/>
+        <location filename="../qml/DecoderEac3.qml" line="469"/>
         <source>Programme</source>
         <translation>תוכנית</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="453"/>
+        <location filename="../qml/DecoderEac3.qml" line="466"/>
         <source>%1 · %2 · %3</source>
         <translation>%1 · %2 · %3</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="463"/>
+        <location filename="../qml/DecoderEac3.qml" line="476"/>
         <source>This stream carries %1 programmes. Not adjustable from this build yet; the first one always plays.</source>
         <translation>הזרם הזה נושא %1 תוכניות. עדיין לא ניתן לשינוי בגרסה זו; הראשונה מושמעת תמיד.</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="466"/>
+        <location filename="../qml/DecoderEac3.qml" line="479"/>
         <source>This stream carries one programme.</source>
         <translation>הזרם הזה נושא תוכנית אחת.</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="476"/>
+        <location filename="../qml/DecoderEac3.qml" line="491"/>
+        <source>Mix in</source>
+        <extracomment>An associated service (A/52): a second programme of the stream, such as audio description, mixed into the main one.</extracomment>
+        <translation>מיזוג</translation>
+    </message>
+    <message>
+        <location filename="../qml/DecoderEac3.qml" line="497"/>
+        <source>No associated service</source>
+        <translation>ללא שירות נלווה</translation>
+    </message>
+    <message>
+        <location filename="../qml/DecoderEac3.qml" line="497"/>
+        <source>Audio description</source>
+        <translation>תיאור קולי</translation>
+    </message>
+    <message>
+        <location filename="../qml/DecoderEac3.qml" line="498"/>
+        <source>For the hearing impaired</source>
+        <translation>לכבדי שמיעה</translation>
+    </message>
+    <message>
+        <location filename="../qml/DecoderEac3.qml" line="498"/>
+        <source>Dialogue</source>
+        <translation>דיאלוג</translation>
+    </message>
+    <message>
+        <location filename="../qml/DecoderEac3.qml" line="498"/>
+        <source>Commentary</source>
+        <translation>פרשנות</translation>
+    </message>
+    <message>
+        <location filename="../qml/DecoderEac3.qml" line="499"/>
+        <source>Emergency messages</source>
+        <translation>הודעות חירום</translation>
+    </message>
+    <message>
+        <location filename="../qml/DecoderEac3.qml" line="501"/>
+        <source>Associated service to mix in</source>
+        <translation>השירות הנלווה למיזוג</translation>
+    </message>
+    <message>
+        <location filename="../qml/DecoderEac3.qml" line="515"/>
+        <source>Its level</source>
+        <translation>הרמה שלו</translation>
+    </message>
+    <message>
+        <location filename="../qml/DecoderEac3.qml" line="524"/>
+        <source>Associated service level, dB</source>
+        <translation>עוצמת השירות הנלווה, dB</translation>
+    </message>
+    <message>
+        <location filename="../qml/DecoderEac3.qml" line="533"/>
+        <source>%1 dB</source>
+        <translation>%1 dB</translation>
+    </message>
+    <message>
+        <location filename="../qml/DecoderEac3.qml" line="541"/>
+        <source>A second programme of an E-AC-3 stream, mixed into the first by the stream&apos;s own levels.</source>
+        <translation>תוכנית שנייה של זרם E-AC-3, הממוזגת בראשונה לפי העוצמות של הזרם עצמו.</translation>
+    </message>
+    <message>
+        <location filename="../qml/DecoderEac3.qml" line="542"/>
+        <source>Mixed in when a stream carries it.</source>
+        <translation>ממוזג כשהזרם נושא אותו.</translation>
+    </message>
+    <message>
+        <location filename="../qml/DecoderEac3.qml" line="544"/>
+        <source>Mixed into this stream here, so a receiver is sent PCM and objects are not reconstructed.</source>
+        <translation>ממוזג כאן בזרם הזה, ולכן מקלט מקבל PCM והאובייקטים אינם משוחזרים.</translation>
+    </message>
+    <message>
+        <location filename="../qml/DecoderEac3.qml" line="545"/>
+        <source>This stream does not carry it, and plays as it is.</source>
+        <translation>הזרם הזה אינו נושא אותו, ומושמע כמות שהוא.</translation>
+    </message>
+    <message>
+        <location filename="../qml/DecoderEac3.qml" line="554"/>
         <source>For a 1+1 stream: which of its two unrelated programmes plays, or both, one to each side.</source>
         <translation>עבור זרם 1+1: איזו משתי התוכניות הבלתי קשורות מושמעת, או שתיהן, אחת לכל צד.</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="484"/>
-        <location filename="../qml/DecoderEac3.qml" line="487"/>
+        <location filename="../qml/DecoderEac3.qml" line="562"/>
+        <location filename="../qml/DecoderEac3.qml" line="565"/>
         <source>Dual mono</source>
         <translation>דו-מונו</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="490"/>
+        <location filename="../qml/DecoderEac3.qml" line="568"/>
         <source>Channel 1</source>
         <translation>ערוץ 1</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="491"/>
+        <location filename="../qml/DecoderEac3.qml" line="569"/>
         <source>Channel 2</source>
         <translation>ערוץ 2</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="493"/>
+        <location filename="../qml/DecoderEac3.qml" line="571"/>
         <source>Both</source>
         <extracomment>Dual mono: play both of the stream&apos;s two programmes, one to each side.</extracomment>
         <translation>שניהם</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="509"/>
-        <location filename="../qml/DecoderEac3.qml" line="512"/>
+        <location filename="../qml/DecoderEac3.qml" line="587"/>
+        <location filename="../qml/DecoderEac3.qml" line="590"/>
         <source>Reconstruct</source>
         <extracomment>Setting: whether the decoder reconstructs the objects of a JOC stream from its bed. A verb used as a label; the choices are Auto, Always and Never.</extracomment>
         <translation>שחזור</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="515"/>
+        <location filename="../qml/DecoderEac3.qml" line="593"/>
         <source>Auto</source>
         <translation>אוטומטי</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="516"/>
+        <location filename="../qml/DecoderEac3.qml" line="594"/>
         <source>Always</source>
         <translation>תמיד</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="517"/>
+        <location filename="../qml/DecoderEac3.qml" line="595"/>
         <source>Never</source>
         <translation>אף פעם</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="524"/>
+        <location filename="../qml/DecoderEac3.qml" line="602"/>
         <source>Auto reconstructs the object layer when the speaker layout has heights.</source>
         <translation>״אוטומטי״ משחזר את שכבת האובייקטים כשלפריסת הרמקולים יש גבהים.</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="533"/>
-        <location filename="../qml/DecoderEac3.qml" line="536"/>
+        <location filename="../qml/DecoderEac3.qml" line="611"/>
+        <location filename="../qml/DecoderEac3.qml" line="614"/>
         <source>Domain</source>
         <extracomment>The signal domain the objects are reconstructed in: QMF or MDCT band.</extracomment>
         <translation>תחום</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="539"/>
+        <location filename="../qml/DecoderEac3.qml" line="617"/>
         <source>QMF</source>
         <translation>QMF</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="540"/>
+        <location filename="../qml/DecoderEac3.qml" line="618"/>
         <source>MDCT band</source>
         <translation>פס MDCT</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="547"/>
-        <source>QMF is the domain TS 103 420 specifies. MDCT band costs less, and its objects lag the bed by 256 samples rather than 576.</source>
+        <location filename="../qml/DecoderEac3.qml" line="625"/>
+        <source>QMF is the domain TS 103 420 specifies. MDCT band costs less, and its objects are 256 samples after the bed, not 576.</source>
         <translation>QMF הוא התחום ש-TS 103 420 מגדירה. פס MDCT עולה פחות, והאובייקטים שלו מפגרים אחרי שכבת הבסיס ב-256 דגימות במקום 576.</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="557"/>
+        <location filename="../qml/DecoderEac3.qml" line="635"/>
         <source>Errors and transform</source>
         <translation>שגיאות והמרה</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="563"/>
-        <location filename="../qml/DecoderEac3.qml" line="566"/>
+        <location filename="../qml/DecoderEac3.qml" line="641"/>
+        <location filename="../qml/DecoderEac3.qml" line="644"/>
         <source>Bad frame</source>
         <translation>מסגרת פגומה</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="569"/>
+        <location filename="../qml/DecoderEac3.qml" line="647"/>
         <source>Stop</source>
         <translation>עצרו</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="570"/>
+        <location filename="../qml/DecoderEac3.qml" line="648"/>
         <source>Repeat and fade</source>
         <translation>חזרה והעלמה</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="572"/>
+        <location filename="../qml/DecoderEac3.qml" line="650"/>
         <source>Mute</source>
         <extracomment>Option for a frame that will not decode: play silence in its place. Not a volume mute switch.</extracomment>
         <translation>השתקה</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="582"/>
+        <location filename="../qml/DecoderEac3.qml" line="660"/>
         <source>Fast inverse transform</source>
         <translation>המרה הפוכה מהירה</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderEac3.qml" line="583"/>
+        <location filename="../qml/DecoderEac3.qml" line="661"/>
         <source>The FFT form. Off uses the reference form, to compare the two.</source>
         <translation>צורת ה-FFT. כשהאפשרות כבויה משתמשים בצורת הייחוס, להשוואה בין השתיים.</translation>
     </message>
@@ -956,111 +1042,107 @@
 <context>
     <name>DecoderTruehd</name>
     <message>
-        <location filename="../qml/DecoderTruehd.qml" line="43"/>
-        <location filename="../qml/DecoderTruehd.qml" line="62"/>
+        <location filename="../qml/DecoderTruehd.qml" line="44"/>
+        <location filename="../qml/DecoderTruehd.qml" line="64"/>
         <source>Presentation</source>
         <translation>מצגת</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderTruehd.qml" line="48"/>
-        <source>A TrueHD stream carries a 2 channel, a 6 channel and an 8 channel presentation as substreams, each built on the ones before it. Best plays the highest, and reading fewer is less work. The channels are placed on the speaker layout; one it has no speaker for is panned between those it has.</source>
-        <translation>זרם TrueHD נושא מצגת של 2 ערוצים, מצגת של 6 ערוצים ומצגת של 8 ערוצים כתתי-זרמים, שכל אחד מהם בנוי על קודמיו. ״הטובה ביותר״ משמיעה את הגבוהה ביותר, וקריאה של פחות ערוצים היא פחות עבודה. הערוצים ממוקמים על פריסת הרמקולים; ערוץ שאין לו רמקול מפוזר בין הרמקולים שיש.</translation>
-    </message>
-    <message>
-        <location filename="../qml/DecoderTruehd.qml" line="59"/>
-        <location filename="../qml/DecoderTruehd.qml" line="129"/>
+        <location filename="../qml/DecoderTruehd.qml" line="61"/>
+        <location filename="../qml/DecoderTruehd.qml" line="132"/>
         <source>Plays</source>
         <translation>משמיע</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderTruehd.qml" line="65"/>
+        <location filename="../qml/DecoderTruehd.qml" line="68"/>
         <source>Best</source>
         <translation>הטובה ביותר</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderTruehd.qml" line="66"/>
+        <location filename="../qml/DecoderTruehd.qml" line="69"/>
         <source>2 channels</source>
         <translation>2 ערוצים</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderTruehd.qml" line="67"/>
+        <location filename="../qml/DecoderTruehd.qml" line="70"/>
         <source>6 channels</source>
         <translation>6 ערוצים</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderTruehd.qml" line="68"/>
+        <location filename="../qml/DecoderTruehd.qml" line="71"/>
         <source>8 channels</source>
         <translation>8 ערוצים</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderTruehd.qml" line="77"/>
+        <location filename="../qml/DecoderTruehd.qml" line="80"/>
         <source>Checks</source>
         <translation>בדיקות</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderTruehd.qml" line="82"/>
+        <location filename="../qml/DecoderTruehd.qml" line="85"/>
         <source>Every restart interval of a TrueHD stream is checked against the next restart header, as are the parity and CRC bytes. Strict drops a unit that fails a check and plays silence until the stream&apos;s next restart header. Lenient counts the failure and decodes what it can read, which can be wrong until the next restart.</source>
         <translation>כל מקטע אתחול בזרם TrueHD נבדק מול כותרת האתחול הבאה, וכך גם בתי הזוגיות וה-CRC. מצב קפדני משמיט יחידה שנכשלת בבדיקה ומשמיע שקט עד כותרת האתחול הבאה של הזרם. מצב סלחני סופר את הכישלון ומפענח את מה שאפשר לקרוא, מה שעלול להיות שגוי עד האתחול הבא.</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderTruehd.qml" line="94"/>
         <location filename="../qml/DecoderTruehd.qml" line="97"/>
+        <location filename="../qml/DecoderTruehd.qml" line="100"/>
         <source>When a check fails</source>
         <translation>כשבדיקה נכשלת</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderTruehd.qml" line="100"/>
+        <location filename="../qml/DecoderTruehd.qml" line="103"/>
         <source>Strict</source>
         <translation>קפדני</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderTruehd.qml" line="101"/>
+        <location filename="../qml/DecoderTruehd.qml" line="104"/>
         <source>Lenient</source>
         <translation>סלחני</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderTruehd.qml" line="111"/>
-        <location filename="../qml/DecoderTruehd.qml" line="132"/>
+        <location filename="../qml/DecoderTruehd.qml" line="114"/>
+        <location filename="../qml/DecoderTruehd.qml" line="135"/>
         <source>Track</source>
         <translation>רצועה</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderTruehd.qml" line="116"/>
-        <source>A file can hold a TrueHD track and an AC-3, E-AC-3 or AC-4 track, as a Blu-ray remux does. Hearth decodes the TrueHD itself and cannot send it on as it is yet. Automatic plays the AC-3, E-AC-3 or AC-4 track where the output takes that as a bitstream, a receiver, and the TrueHD track everywhere else. TrueHD always plays the TrueHD, and Compressed always the other track. A change applies from the next item.</source>
-        <translation>קובץ יכול להכיל רצועת TrueHD ורצועת AC-3, E-AC-3 או AC-4, כמו ברימיקס של Blu-ray. Hearth מפענח את ה-TrueHD בעצמו ועדיין אינו יכול לשלוח אותו כמות שהוא. אוטומטי מנגן את רצועת AC-3, E-AC-3 או AC-4 כאשר היציאה מקבלת אותה כזרם סיביות, כמו מקלט, ואת רצועת ה-TrueHD בכל מקום אחר. TrueHD מנגן תמיד את רצועת ה-TrueHD, ו״דחוס״ מנגן תמיד את הרצועה האחרת. שינוי חל מהפריט הבא.</translation>
-    </message>
-    <message>
-        <location filename="../qml/DecoderTruehd.qml" line="135"/>
+        <location filename="../qml/DecoderTruehd.qml" line="67"/>
+        <location filename="../qml/DecoderTruehd.qml" line="138"/>
         <source>Automatic</source>
         <translation>אוטומטי</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderTruehd.qml" line="137"/>
+        <location filename="../qml/DecoderTruehd.qml" line="119"/>
+        <source>A file can hold a TrueHD track and an AC-3, E-AC-3 or AC-4 track, as a Blu-ray remux does. Hearth decodes the TrueHD, or sends it as it is to an output that takes it. Automatic plays the AC-3, E-AC-3 or AC-4 track where the output takes that as a bitstream, a receiver, and the TrueHD track everywhere else. TrueHD always plays the TrueHD, and Compressed always the other track. A change applies from the next item.</source>
+        <translation>קובץ יכול להכיל רצועת TrueHD ורצועת AC-3, E-AC-3 או AC-4, כמו ברימיקס של Blu-ray. Hearth מפענח את ה-TrueHD, או שולח אותו כמות שהוא ליציאה שמקבלת אותו. אוטומטי מנגן את רצועת AC-3, E-AC-3 או AC-4 כאשר היציאה מקבלת אותה כזרם סיביות, כמו מקלט, ואת רצועת ה-TrueHD בכל מקום אחר. TrueHD מנגן תמיד את רצועת ה-TrueHD, ו״דחוס״ מנגן תמיד את הרצועה האחרת. שינוי חל מהפריט הבא.</translation>
+    </message>
+    <message>
+        <location filename="../qml/DecoderTruehd.qml" line="140"/>
         <source>Compressed</source>
         <translation>דחוס</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderTruehd.qml" line="146"/>
+        <location filename="../qml/DecoderTruehd.qml" line="149"/>
         <source>Level</source>
         <translation>רמה</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderTruehd.qml" line="152"/>
+        <location filename="../qml/DecoderTruehd.qml" line="155"/>
         <source>The stream&apos;s dialogue normalisation and dynamic range words are read and shown, and nothing applies them: the level is the stream&apos;s own. The output is float32 through the operating system&apos;s mixer, which is not a bit-exact path.</source>
         <translation>מילות נרמול הדיאלוג וטווח הדינמיקה של הזרם נקראות ומוצגות, ושום דבר אינו מחיל אותן: הרמה היא הרמה של הזרם עצמו. הפלט הוא float32 דרך המיקסר של מערכת ההפעלה, שאינו נתיב מדויק עד רמת הסיבית.</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderTruehd.qml" line="164"/>
+        <location filename="../qml/DecoderTruehd.qml" line="167"/>
         <source>This stream</source>
         <translation>הזרם הזה</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderTruehd.qml" line="167"/>
-        <source>Nothing TrueHD is playing.</source>
+        <location filename="../qml/DecoderTruehd.qml" line="170"/>
+        <source>No TrueHD stream plays now.</source>
         <translation>שום דבר ב-TrueHD לא מושמע.</translation>
     </message>
     <message numerus="yes">
-        <location filename="../qml/DecoderTruehd.qml" line="173"/>
+        <location filename="../qml/DecoderTruehd.qml" line="176"/>
         <source>%1 · %2 kHz · %n substream(s) of %3 channels</source>
         <translation>
             <numerusform>%1 · %2 kHz · תת-זרם אחד של %3 ערוצים</numerusform>
@@ -1068,18 +1150,23 @@
         </translation>
     </message>
     <message>
-        <location filename="../qml/DecoderTruehd.qml" line="174"/>
+        <location filename="../qml/DecoderTruehd.qml" line="177"/>
         <source>MLP</source>
         <translation>MLP</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderTruehd.qml" line="136"/>
-        <location filename="../qml/DecoderTruehd.qml" line="174"/>
+        <location filename="../qml/DecoderTruehd.qml" line="139"/>
+        <location filename="../qml/DecoderTruehd.qml" line="177"/>
         <source>TrueHD</source>
         <translation>TrueHD</translation>
     </message>
     <message>
-        <location filename="../qml/DecoderTruehd.qml" line="184"/>
+        <location filename="../qml/DecoderTruehd.qml" line="49"/>
+        <source>A TrueHD stream carries a 2 channel, a 6 channel and an 8 channel presentation as substreams, each built on the ones before it. Automatic plays the one that matches the output and the speaker layout, Best plays the highest, and reading fewer is less work. The channels are placed on the speaker layout; one it has no speaker for is panned between those it has.</source>
+        <translation>זרם TrueHD נושא מצגת של 2 ערוצים, מצגת של 6 ערוצים ומצגת של 8 ערוצים כתתי-זרמים, שכל אחד מהם בנוי על קודמיו. ״אוטומטי״ משמיע את זו שמתאימה לפלט ולפריסת הרמקולים, ״הטובה ביותר״ משמיעה את הגבוהה ביותר, וקריאה של פחות ערוצים היא פחות עבודה. הערוצים ממוקמים על פריסת הרמקולים; ערוץ שאין לו רמקול מפוזר בין הרמקולים שיש.</translation>
+    </message>
+    <message>
+        <location filename="../qml/DecoderTruehd.qml" line="187"/>
         <source>A decoder can join it about every %1 ms; a seek decodes from the join point before the place asked for.</source>
         <translation>מפענח יכול להצטרף אליו בערך כל %1 ms; חיפוש מפענח החל מנקודת ההצטרפות שלפני המקום המבוקש.</translation>
     </message>
@@ -1193,7 +1280,7 @@
     </message>
     <message>
         <location filename="../qml/KaraokePage.qml" line="326"/>
-        <source>Nothing is playing</source>
+        <source>Nothing plays now</source>
         <translation>שום דבר לא מושמע</translation>
     </message>
     <message>
@@ -1305,7 +1392,7 @@
     </message>
     <message>
         <location filename="../qml/KaraokePage.qml" line="532"/>
-        <source>These controls do not apply to the stream that is playing.</source>
+        <source>These controls do not apply to the current stream.</source>
         <translation>הפקדים האלה אינם חלים על הזרם שמושמע כעת.</translation>
     </message>
     <message>
@@ -1315,7 +1402,7 @@
     </message>
     <message>
         <location filename="../qml/KaraokePage.qml" line="568"/>
-        <source>This is going to a network group. A sink that takes the karaoke settings decodes the stream itself and reproduces it as chosen here; one that does not is sent PCM with the reproduction applied, so the group plays one reproduction. The Network page says which each sink was sent.</source>
+        <source>The output is a network group. A sink that accepts the karaoke settings decodes the stream and applies your choice. A different sink gets PCM that already has your choice. Thus all the group plays the same. The Network page shows what each sink gets.</source>
         <translation>זה נשלח לקבוצת רשת. נגן שמקבל את הגדרות הקריוקי מפענח את הזרם בעצמו ומשחזר אותו כפי שנבחר כאן; נגן שאינו מקבל אותן מקבל PCM כשהשחזור כבר הוחל, כך שהקבוצה משמיעה שחזור אחד. דף הרשת מציג מה נשלח לכל נגן.</translation>
     </message>
     <message>
@@ -1498,7 +1585,7 @@
     </message>
     <message>
         <location filename="../qml/KaraokePage.qml" line="882"/>
-        <source>Nothing karaoke is playing.</source>
+        <source>No karaoke stream plays now.</source>
         <translation>לא מושמע קריוקי.</translation>
     </message>
     <message>
@@ -1538,7 +1625,7 @@
     </message>
     <message>
         <location filename="../qml/KaraokePage.qml" line="923"/>
-        <source>Nothing is playing.</source>
+        <source>Nothing plays now.</source>
         <translation>שום דבר לא מושמע.</translation>
     </message>
     <message>
@@ -1757,7 +1844,7 @@
     </message>
     <message>
         <location filename="../qml/LyricTimingDialog.qml" line="299"/>
-        <source>Choose a text file with one line of the words to a line (an .lrc file with no times will do), saved as UTF-8 or UTF-16.</source>
+        <source>Choose a text file in UTF-8 or UTF-16, with one line of the song on each line. You can also use an .lrc file with no times.</source>
         <translation>בחרו קובץ טקסט עם שורה אחת של מילים בכל שורה (קובץ lrc ללא זמנים מתאים), שמור כ-UTF-8 או UTF-16.</translation>
     </message>
     <message>
@@ -1797,131 +1884,131 @@
     </message>
     <message>
         <location filename="../qml/LyricTimingDialog.qml" line="358"/>
-        <source>To put one word right, choose it: the item is cued just before it. Press Space as it starts, or stamp it again, or nudge it 10 ms at a time.</source>
+        <source>To correct one word, choose it. The item goes to a position before the word. Press Space when the word starts, stamp it again, or move it in steps of 10 ms.</source>
         <translation>כדי לתקן מילה אחת, בחרו בה: הפריט ממוקם ממש לפניה. לחצו על רווח כשהיא מתחילה, או קבעו אותה שוב, או הזיזו אותה 10 מילישניות בכל פעם.</translation>
     </message>
     <message>
-        <location filename="../qml/LyricTimingDialog.qml" line="372"/>
+        <location filename="../qml/LyricTimingDialog.qml" line="373"/>
         <source>Pause</source>
         <translation>השהו</translation>
     </message>
     <message>
-        <location filename="../qml/LyricTimingDialog.qml" line="372"/>
+        <location filename="../qml/LyricTimingDialog.qml" line="373"/>
         <source>Play</source>
         <translation>נגנו</translation>
     </message>
     <message>
-        <location filename="../qml/LyricTimingDialog.qml" line="377"/>
+        <location filename="../qml/LyricTimingDialog.qml" line="378"/>
         <source>Back 5 s</source>
         <translation>אחורה 5 שנ&apos;</translation>
     </message>
     <message>
-        <location filename="../qml/LyricTimingDialog.qml" line="382"/>
+        <location filename="../qml/LyricTimingDialog.qml" line="383"/>
         <source>Forward 5 s</source>
         <translation>קדימה 5 שנ&apos;</translation>
     </message>
     <message>
-        <location filename="../qml/LyricTimingDialog.qml" line="397"/>
+        <location filename="../qml/LyricTimingDialog.qml" line="398"/>
         <source>Start of line · Space</source>
         <translation>תחילת שורה · רווח</translation>
     </message>
     <message>
-        <location filename="../qml/LyricTimingDialog.qml" line="398"/>
+        <location filename="../qml/LyricTimingDialog.qml" line="399"/>
         <source>Start of word · Space</source>
         <translation>תחילת מילה · רווח</translation>
     </message>
     <message>
-        <location filename="../qml/LyricTimingDialog.qml" line="577"/>
+        <location filename="../qml/LyricTimingDialog.qml" line="578"/>
         <source>Chosen word: %1, in line %2, starts at %3.</source>
         <translation>המילה שנבחרה: %1, בשורה %2, מתחילה ב-%3.</translation>
     </message>
     <message>
-        <location filename="../qml/LyricTimingDialog.qml" line="594"/>
+        <location filename="../qml/LyricTimingDialog.qml" line="595"/>
         <source>%1 of %2 lines have a time</source>
         <translation>%1 מתוך %2 שורות בעלות זמן</translation>
     </message>
     <message>
-        <location filename="../qml/LyricTimingDialog.qml" line="603"/>
+        <location filename="../qml/LyricTimingDialog.qml" line="604"/>
         <source>Stamp again</source>
         <translation>קבעו שוב</translation>
     </message>
     <message>
-        <location filename="../qml/LyricTimingDialog.qml" line="609"/>
+        <location filename="../qml/LyricTimingDialog.qml" line="610"/>
         <source>−10 ms</source>
         <translation>−10 ms</translation>
     </message>
     <message>
-        <location filename="../qml/LyricTimingDialog.qml" line="615"/>
+        <location filename="../qml/LyricTimingDialog.qml" line="616"/>
         <source>+10 ms</source>
         <translation>+10 ms</translation>
     </message>
     <message>
-        <location filename="../qml/LyricTimingDialog.qml" line="625"/>
+        <location filename="../qml/LyricTimingDialog.qml" line="626"/>
         <source>Singer</source>
         <translation>זמר</translation>
     </message>
     <message>
-        <location filename="../qml/LyricTimingDialog.qml" line="632"/>
+        <location filename="../qml/LyricTimingDialog.qml" line="633"/>
         <source>Who sings the selected line</source>
         <translation>מי שר את השורה שנבחרה</translation>
     </message>
     <message>
-        <location filename="../qml/LyricTimingDialog.qml" line="634"/>
+        <location filename="../qml/LyricTimingDialog.qml" line="635"/>
         <source>Not marked</source>
         <translation>לא מסומן</translation>
     </message>
     <message>
-        <location filename="../qml/LyricTimingDialog.qml" line="637"/>
+        <location filename="../qml/LyricTimingDialog.qml" line="638"/>
         <source>Both</source>
         <translation>שתיהן</translation>
     </message>
     <message>
-        <location filename="../qml/LyricTimingDialog.qml" line="647"/>
+        <location filename="../qml/LyricTimingDialog.qml" line="648"/>
         <source>Name of V1</source>
         <translation>שם של V1</translation>
     </message>
     <message>
-        <location filename="../qml/LyricTimingDialog.qml" line="649"/>
+        <location filename="../qml/LyricTimingDialog.qml" line="650"/>
         <source>Name of the first singer, saved in the file</source>
         <translation>שם הזמר הראשון, נשמר בקובץ</translation>
     </message>
     <message>
-        <location filename="../qml/LyricTimingDialog.qml" line="656"/>
+        <location filename="../qml/LyricTimingDialog.qml" line="657"/>
         <source>Name of V2</source>
         <translation>שם של V2</translation>
     </message>
     <message>
-        <location filename="../qml/LyricTimingDialog.qml" line="658"/>
+        <location filename="../qml/LyricTimingDialog.qml" line="659"/>
         <source>Name of the second singer, saved in the file</source>
         <translation>שם הזמר השני, נשמר בקובץ</translation>
     </message>
     <message>
-        <location filename="../qml/LyricTimingDialog.qml" line="668"/>
+        <location filename="../qml/LyricTimingDialog.qml" line="669"/>
         <source>Reaction time</source>
         <translation>זמן תגובה</translation>
     </message>
     <message>
-        <location filename="../qml/LyricTimingDialog.qml" line="680"/>
+        <location filename="../qml/LyricTimingDialog.qml" line="681"/>
         <source>Reaction time in milliseconds</source>
         <translation>זמן תגובה באלפיות שנייה</translation>
     </message>
     <message>
-        <location filename="../qml/LyricTimingDialog.qml" line="683"/>
+        <location filename="../qml/LyricTimingDialog.qml" line="684"/>
         <source>ms taken off each press</source>
         <translation>אלפיות שנייה שמופחתות מכל לחיצה</translation>
     </message>
     <message>
-        <location filename="../qml/LyricTimingDialog.qml" line="692"/>
+        <location filename="../qml/LyricTimingDialog.qml" line="693"/>
         <source>Save</source>
         <translation>שמירה</translation>
     </message>
     <message>
-        <location filename="../qml/LyricTimingDialog.qml" line="697"/>
+        <location filename="../qml/LyricTimingDialog.qml" line="698"/>
         <source>Discard and close</source>
         <translation>ביטול השינויים וסגירה</translation>
     </message>
     <message>
-        <location filename="../qml/LyricTimingDialog.qml" line="697"/>
+        <location filename="../qml/LyricTimingDialog.qml" line="698"/>
         <source>Close</source>
         <translation>סגירה</translation>
     </message>
@@ -1965,7 +2052,7 @@
     </message>
     <message>
         <location filename="../qml/LyricView.qml" line="492"/>
-        <source>Nothing is playing.</source>
+        <source>Nothing plays now.</source>
         <translation>שום דבר לא מושמע.</translation>
     </message>
     <message>
@@ -1989,54 +2076,59 @@
     </message>
     <message>
         <location filename="../qml/Main.qml" line="250"/>
+        <source>Waiting for the network group to be ready…</source>
+        <translation>ממתין שקבוצת הרשת תהיה מוכנה…</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="252"/>
         <source>no output chosen yet</source>
         <translation>עדיין לא נבחר פלט</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="276"/>
+        <location filename="../qml/Main.qml" line="278"/>
         <source>Page</source>
         <extracomment>Accessible name of the control that switches between the pages.</extracomment>
         <translation>דף</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="280"/>
+        <location filename="../qml/Main.qml" line="282"/>
         <source>Play</source>
         <extracomment>Name of the page that plays the queue. Not the verb: the Play button is in the transport bar.</extracomment>
         <translation>נגנו</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="282"/>
+        <location filename="../qml/Main.qml" line="284"/>
         <source>Media</source>
         <extracomment>Name of the page that shows what a media file contains: its streams, presentations and metadata.</extracomment>
         <translation>מדיה</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="283"/>
+        <location filename="../qml/Main.qml" line="285"/>
         <source>Speakers</source>
         <translation>רמקולים</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="284"/>
+        <location filename="../qml/Main.qml" line="286"/>
         <source>Decoder</source>
         <translation>מפענח</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="285"/>
+        <location filename="../qml/Main.qml" line="287"/>
         <source>Network</source>
         <translation>רשת</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="286"/>
+        <location filename="../qml/Main.qml" line="288"/>
         <source>Settings</source>
         <translation>הגדרות</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="287"/>
+        <location filename="../qml/Main.qml" line="289"/>
         <source>Karaoke</source>
         <translation>קריוקי</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="299"/>
+        <location filename="../qml/Main.qml" line="301"/>
         <source>Keyboard shortcuts</source>
         <translation>קיצורי מקלדת</translation>
     </message>
@@ -2044,480 +2136,498 @@
 <context>
     <name>Media</name>
     <message>
-        <location filename="../qml/Media.qml" line="67"/>
+        <location filename="../qml/Media.qml" line="76"/>
         <source>AC-3</source>
         <translation>AC-3</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="68"/>
+        <location filename="../qml/Media.qml" line="77"/>
         <source>E-AC-3</source>
         <translation>E-AC-3</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="69"/>
+        <location filename="../qml/Media.qml" line="78"/>
         <source>AC-3 core + E-AC-3</source>
         <translation>ליבת AC-3 + E-AC-3</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="70"/>
+        <location filename="../qml/Media.qml" line="79"/>
         <source>AC-4</source>
         <translation>AC-4</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="71"/>
+        <location filename="../qml/Media.qml" line="80"/>
         <source>TrueHD</source>
         <translation>TrueHD</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="72"/>
+        <location filename="../qml/Media.qml" line="81"/>
         <source>MLP</source>
         <translation>MLP</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="73"/>
-        <location filename="../qml/Media.qml" line="429"/>
-        <location filename="../qml/Media.qml" line="437"/>
-        <location filename="../qml/Media.qml" line="591"/>
-        <location filename="../qml/Media.qml" line="653"/>
-        <location filename="../qml/Media.qml" line="663"/>
-        <location filename="../qml/Media.qml" line="688"/>
+        <location filename="../qml/Media.qml" line="82"/>
+        <location filename="../qml/Media.qml" line="483"/>
+        <location filename="../qml/Media.qml" line="491"/>
+        <location filename="../qml/Media.qml" line="645"/>
+        <location filename="../qml/Media.qml" line="707"/>
+        <location filename="../qml/Media.qml" line="717"/>
+        <location filename="../qml/Media.qml" line="742"/>
         <source>unknown</source>
         <translation>לא ידוע</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="79"/>
+        <location filename="../qml/Media.qml" line="88"/>
+        <source>Automatic</source>
+        <translation>אוטומטי</translation>
+    </message>
+    <message>
+        <location filename="../qml/Media.qml" line="92"/>
+        <location filename="../qml/Media.qml" line="95"/>
+        <source>Track %1</source>
+        <translation>רצועה %1</translation>
+    </message>
+    <message>
+        <location filename="../qml/Media.qml" line="100"/>
         <source>MP4</source>
         <translation>MP4</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="80"/>
+        <location filename="../qml/Media.qml" line="101"/>
         <source>Matroska</source>
         <translation>Matroska</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="81"/>
-        <location filename="../qml/Media.qml" line="385"/>
+        <location filename="../qml/Media.qml" line="102"/>
+        <location filename="../qml/Media.qml" line="439"/>
         <source>MPEG-TS</source>
         <translation>MPEG-TS</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="87"/>
-        <location filename="../qml/Media.qml" line="498"/>
-        <location filename="../qml/Media.qml" line="882"/>
-        <location filename="../qml/Media.qml" line="893"/>
-        <location filename="../qml/Media.qml" line="905"/>
-        <location filename="../qml/Media.qml" line="916"/>
-        <location filename="../qml/Media.qml" line="932"/>
-        <location filename="../qml/Media.qml" line="965"/>
-        <location filename="../qml/Media.qml" line="1052"/>
-        <location filename="../qml/Media.qml" line="1062"/>
+        <location filename="../qml/Media.qml" line="108"/>
+        <location filename="../qml/Media.qml" line="552"/>
+        <location filename="../qml/Media.qml" line="936"/>
+        <location filename="../qml/Media.qml" line="947"/>
+        <location filename="../qml/Media.qml" line="959"/>
+        <location filename="../qml/Media.qml" line="970"/>
+        <location filename="../qml/Media.qml" line="986"/>
+        <location filename="../qml/Media.qml" line="1019"/>
+        <location filename="../qml/Media.qml" line="1106"/>
+        <location filename="../qml/Media.qml" line="1116"/>
         <source>not carried</source>
         <translation>לא נישא</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="105"/>
+        <location filename="../qml/Media.qml" line="126"/>
         <source>main</source>
         <translation>ראשי</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="106"/>
+        <location filename="../qml/Media.qml" line="127"/>
         <source>music and effects</source>
         <translation>מוזיקה ואפקטים</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="107"/>
+        <location filename="../qml/Media.qml" line="128"/>
         <source>dialogue</source>
         <translation>דיאלוג</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="108"/>
+        <location filename="../qml/Media.qml" line="129"/>
         <source>audio description</source>
         <translation>תיאור קולי</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="109"/>
+        <location filename="../qml/Media.qml" line="130"/>
         <source>hearing impaired</source>
         <translation>לקויי שמיעה</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="110"/>
+        <location filename="../qml/Media.qml" line="131"/>
         <source>commentary</source>
         <translation>פרשנות</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="111"/>
+        <location filename="../qml/Media.qml" line="132"/>
         <source>emergency</source>
         <translation>חירום</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="112"/>
+        <location filename="../qml/Media.qml" line="133"/>
         <source>voice over</source>
         <translation>קריינות</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="113"/>
+        <location filename="../qml/Media.qml" line="134"/>
         <source>associated audio</source>
         <translation>שמע נלווה</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="122"/>
+        <location filename="../qml/Media.qml" line="143"/>
         <source>presentation_id %1</source>
         <translation>presentation_id %1</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="125"/>
+        <location filename="../qml/Media.qml" line="146"/>
         <source>&quot;%1&quot;</source>
         <translation>״%1״</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="128"/>
+        <location filename="../qml/Media.qml" line="149"/>
         <source>alternative</source>
         <translation>חלופי</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="131"/>
+        <location filename="../qml/Media.qml" line="152"/>
         <source>made for headphones</source>
         <translation>מיועד לאוזניות</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="134"/>
+        <location filename="../qml/Media.qml" line="155"/>
         <source>disabled</source>
         <translation>מושבת</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="137"/>
+        <location filename="../qml/Media.qml" line="158"/>
         <source>not decoded in this build</source>
         <translation>לא מפוענח בגרסה זו</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="143"/>
+        <location filename="../qml/Media.qml" line="164"/>
         <source>home theatre</source>
         <translation>קולנוע ביתי</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="144"/>
+        <location filename="../qml/Media.qml" line="165"/>
         <source>flat panel TV</source>
         <translation>טלוויזיה שטוחה</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="145"/>
+        <location filename="../qml/Media.qml" line="166"/>
         <source>portable speakers</source>
         <translation>רמקולים ניידים</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="146"/>
+        <location filename="../qml/Media.qml" line="167"/>
         <source>portable headphones</source>
         <translation>אוזניות ניידות</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="147"/>
+        <location filename="../qml/Media.qml" line="168"/>
         <source>mode %1</source>
         <translation>מצב %1</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="152"/>
+        <location filename="../qml/Media.qml" line="173"/>
         <source>default profile</source>
         <translation>פרופיל ברירת מחדל</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="153"/>
+        <location filename="../qml/Media.qml" line="174"/>
         <source>its own curve</source>
         <translation>עקומה משלו</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="154"/>
+        <location filename="../qml/Media.qml" line="175"/>
         <source>transmitted gains</source>
         <translation>הגברות מועברות</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="160"/>
+        <location filename="../qml/Media.qml" line="181"/>
         <source>Lo/Ro</source>
         <translation>Lo/Ro</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="161"/>
+        <location filename="../qml/Media.qml" line="182"/>
         <source>Lt/Rt</source>
         <translation>Lt/Rt</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="162"/>
+        <location filename="../qml/Media.qml" line="183"/>
         <source>Lt/Rt, Pro Logic II</source>
         <translation>Lt/Rt, Pro Logic II</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="163"/>
+        <location filename="../qml/Media.qml" line="184"/>
         <source>not indicated</source>
         <translation>לא צוין</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="168"/>
+        <location filename="../qml/Media.qml" line="189"/>
         <source>off</source>
         <translation>כבוי</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="175"/>
-        <location filename="../qml/Media.qml" line="465"/>
+        <location filename="../qml/Media.qml" line="196"/>
+        <location filename="../qml/Media.qml" line="519"/>
         <source>reading…</source>
         <translation>קורא…</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="178"/>
-        <location filename="../qml/Media.qml" line="350"/>
-        <location filename="../qml/Media.qml" line="603"/>
-        <location filename="../qml/Media.qml" line="1083"/>
+        <location filename="../qml/Media.qml" line="199"/>
+        <location filename="../qml/Media.qml" line="404"/>
+        <location filename="../qml/Media.qml" line="657"/>
+        <location filename="../qml/Media.qml" line="1137"/>
         <source>none</source>
         <translation>ללא</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="185"/>
+        <location filename="../qml/Media.qml" line="206"/>
         <source>reconstructed by JOC from the %1</source>
         <translation>שוחזרו על ידי JOC מ-%1</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="187"/>
-        <location filename="../qml/Media.qml" line="670"/>
+        <location filename="../qml/Media.qml" line="208"/>
+        <location filename="../qml/Media.qml" line="724"/>
         <source>%1 · %2</source>
         <translation>%1 · %2</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="206"/>
+        <location filename="../qml/Media.qml" line="227"/>
         <source>Export JSON</source>
         <translation>ייצוא JSON</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="208"/>
+        <location filename="../qml/Media.qml" line="229"/>
         <source>JSON (*.json)</source>
         <translation>JSON (*.json)</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="208"/>
+        <location filename="../qml/Media.qml" line="229"/>
         <source>All files (*)</source>
         <translation>כל הקבצים (*)</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="230"/>
-        <location filename="../qml/Media.qml" line="243"/>
+        <location filename="../qml/Media.qml" line="251"/>
+        <location filename="../qml/Media.qml" line="264"/>
         <source>Showing</source>
         <extracomment>Label before a drop-down that chooses what the page shows: which stream or track of the file.</extracomment>
         <translation>מוצג</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="257"/>
+        <location filename="../qml/Media.qml" line="278"/>
         <source>Copy</source>
         <translation>העתיקו</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="262"/>
+        <location filename="../qml/Media.qml" line="283"/>
         <source>Export JSON…</source>
         <translation>ייצוא JSON…</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="271"/>
+        <location filename="../qml/Media.qml" line="296"/>
+        <location filename="../qml/Media.qml" line="308"/>
+        <source>Audio track</source>
+        <extracomment>Label before a drop-down that chooses which audio track of a file plays.</extracomment>
+        <translation>רצועת שמע</translation>
+    </message>
+    <message>
+        <location filename="../qml/Media.qml" line="325"/>
         <source>Nothing in the queue yet. Add files on the Play page.</source>
         <translation>עדיין אין דבר בתור. הוסיפו קבצים בדף ״נגנו״.</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="311"/>
-        <location filename="../qml/Media.qml" line="459"/>
+        <location filename="../qml/Media.qml" line="365"/>
+        <location filename="../qml/Media.qml" line="513"/>
         <source>Container</source>
         <translation>מכל</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="321"/>
+        <location filename="../qml/Media.qml" line="375"/>
         <source>Format</source>
         <translation>פורמט</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="325"/>
-        <location filename="../qml/Media.qml" line="335"/>
+        <location filename="../qml/Media.qml" line="379"/>
+        <location filename="../qml/Media.qml" line="389"/>
         <source> · %1</source>
         <translation> · %1</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="329"/>
+        <location filename="../qml/Media.qml" line="383"/>
         <source>Track</source>
         <extracomment>A track of an MP4 file.</extracomment>
         <translation>רצועה</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="333"/>
-        <location filename="../qml/Media.qml" line="697"/>
-        <location filename="../qml/Media.qml" line="702"/>
-        <location filename="../qml/Media.qml" line="781"/>
-        <location filename="../qml/Media.qml" line="965"/>
-        <location filename="../qml/Media.qml" line="1007"/>
+        <location filename="../qml/Media.qml" line="387"/>
+        <location filename="../qml/Media.qml" line="751"/>
+        <location filename="../qml/Media.qml" line="756"/>
+        <location filename="../qml/Media.qml" line="835"/>
+        <location filename="../qml/Media.qml" line="1019"/>
+        <location filename="../qml/Media.qml" line="1061"/>
         <source>%1</source>
         <translation>%1</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="341"/>
+        <location filename="../qml/Media.qml" line="395"/>
         <source>Edit list</source>
         <extracomment>The elst box of an MP4 track: a list of edits that trim or shift it. Not a playlist.</extracomment>
         <translation>רשימת עריכה</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="354"/>
+        <location filename="../qml/Media.qml" line="408"/>
         <source>dec3</source>
         <translation>dec3</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="369"/>
+        <location filename="../qml/Media.qml" line="423"/>
         <source> · LFE on</source>
         <translation> · LFE פועל</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="375"/>
+        <location filename="../qml/Media.qml" line="429"/>
         <source>Atmos extension</source>
         <translation>הרחבת Atmos</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="381"/>
+        <location filename="../qml/Media.qml" line="435"/>
         <source>complexity index %1</source>
         <translation>מדד מורכבות %1</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="392"/>
+        <location filename="../qml/Media.qml" line="446"/>
         <source>program %1 · PMT PID %2 · stream type %3</source>
         <translation>תוכנית %1 · PMT PID %2 · סוג זרם %3</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="403"/>
-        <location filename="../qml/Media.qml" line="542"/>
-        <location filename="../qml/Media.qml" line="633"/>
+        <location filename="../qml/Media.qml" line="457"/>
+        <location filename="../qml/Media.qml" line="596"/>
+        <location filename="../qml/Media.qml" line="687"/>
         <source>Stream</source>
         <translation>זרם</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="419"/>
-        <location filename="../qml/Media.qml" line="552"/>
-        <location filename="../qml/Media.qml" line="643"/>
+        <location filename="../qml/Media.qml" line="473"/>
+        <location filename="../qml/Media.qml" line="606"/>
+        <location filename="../qml/Media.qml" line="697"/>
         <source>Codec</source>
         <translation>קודק</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="425"/>
-        <location filename="../qml/Media.qml" line="558"/>
-        <location filename="../qml/Media.qml" line="649"/>
+        <location filename="../qml/Media.qml" line="479"/>
+        <location filename="../qml/Media.qml" line="612"/>
+        <location filename="../qml/Media.qml" line="703"/>
         <source>Sample rate</source>
         <translation>קצב דגימה</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="428"/>
-        <location filename="../qml/Media.qml" line="561"/>
-        <location filename="../qml/Media.qml" line="652"/>
+        <location filename="../qml/Media.qml" line="482"/>
+        <location filename="../qml/Media.qml" line="615"/>
+        <location filename="../qml/Media.qml" line="706"/>
         <source>%1 kHz</source>
         <translation>%1 kHz</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="432"/>
-        <location filename="../qml/Media.qml" line="683"/>
+        <location filename="../qml/Media.qml" line="486"/>
+        <location filename="../qml/Media.qml" line="737"/>
         <source>Bitrate</source>
         <translation>קצב סיביות</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="436"/>
+        <location filename="../qml/Media.qml" line="490"/>
         <source>%1 kbit/s measured</source>
         <translation>%1 kbit/s נמדד</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="440"/>
+        <location filename="../qml/Media.qml" line="494"/>
         <source>Duration</source>
         <translation>משך</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="446"/>
-        <location filename="../qml/Media.qml" line="609"/>
-        <location filename="../qml/Media.qml" line="955"/>
+        <location filename="../qml/Media.qml" line="500"/>
+        <location filename="../qml/Media.qml" line="663"/>
+        <location filename="../qml/Media.qml" line="1009"/>
         <source>Objects</source>
         <translation>אובייקטים</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="465"/>
+        <location filename="../qml/Media.qml" line="519"/>
         <source>none: an elementary stream</source>
         <translation>ללא: זרם אלמנטרי</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="474"/>
+        <location filename="../qml/Media.qml" line="528"/>
         <source>Bitstream information</source>
         <translation>מידע על זרם הסיביות</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="486"/>
+        <location filename="../qml/Media.qml" line="540"/>
         <source>Service</source>
         <extracomment>The audio service type of an AC-3 or E-AC-3 stream (bsmod), such as main or music and effects.</extracomment>
         <translation>שירות</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="492"/>
-        <location filename="../qml/Media.qml" line="877"/>
+        <location filename="../qml/Media.qml" line="546"/>
+        <location filename="../qml/Media.qml" line="931"/>
         <source>Dialogue level</source>
         <translation>רמת הדיאלוג</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="496"/>
+        <location filename="../qml/Media.qml" line="550"/>
         <source>dialnorm %1, %2 dB down</source>
         <translation>dialnorm %1, %2 dB פחות</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="501"/>
+        <location filename="../qml/Media.qml" line="555"/>
         <source>Surround</source>
         <translation>היקפי</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="507"/>
+        <location filename="../qml/Media.qml" line="561"/>
         <source>Lo/Ro mix levels</source>
         <translation>רמות מיקס Lo/Ro</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="510"/>
+        <location filename="../qml/Media.qml" line="564"/>
         <source>centre %1 · surround %2%3</source>
         <translation>מרכז %1 · היקפי %2%3</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="514"/>
-        <location filename="../qml/Media.qml" line="929"/>
+        <location filename="../qml/Media.qml" line="568"/>
+        <location filename="../qml/Media.qml" line="983"/>
         <source> · LFE %1</source>
         <translation> · LFE %1</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="519"/>
+        <location filename="../qml/Media.qml" line="573"/>
         <source>Lt/Rt mix levels</source>
         <translation>רמות מיקס Lt/Rt</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="522"/>
+        <location filename="../qml/Media.qml" line="576"/>
         <source>centre %1 · surround %2</source>
         <translation>מרכז %1 · היקפי %2</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="528"/>
+        <location filename="../qml/Media.qml" line="582"/>
         <source>Copyright</source>
         <translation>זכויות יוצרים</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="532"/>
-        <location filename="../qml/Media.qml" line="1017"/>
+        <location filename="../qml/Media.qml" line="586"/>
+        <location filename="../qml/Media.qml" line="1071"/>
         <source>yes</source>
         <translation>כן</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="532"/>
-        <location filename="../qml/Media.qml" line="1017"/>
+        <location filename="../qml/Media.qml" line="586"/>
+        <location filename="../qml/Media.qml" line="1071"/>
         <source>no</source>
         <translation>לא</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="534"/>
+        <location filename="../qml/Media.qml" line="588"/>
         <source>original bitstream: yes</source>
         <translation>זרם סיביות מקורי: כן</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="534"/>
+        <location filename="../qml/Media.qml" line="588"/>
         <source>original bitstream: no</source>
         <translation>זרם סיביות מקורי: לא</translation>
     </message>
     <message numerus="yes">
-        <location filename="../qml/Media.qml" line="569"/>
+        <location filename="../qml/Media.qml" line="623"/>
         <source>%n substream(s), %1 channels</source>
         <translation>
             <numerusform>תת-זרם אחד, ערוצים: %1</numerusform>
@@ -2525,57 +2635,57 @@
         </translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="574"/>
+        <location filename="../qml/Media.qml" line="628"/>
         <source>Access units</source>
         <translation>יחידות גישה</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="578"/>
+        <location filename="../qml/Media.qml" line="632"/>
         <source>%1 · %2 samples each · %3</source>
         <translation>%1 · %2 דגימות כל אחת · %3</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="585"/>
+        <location filename="../qml/Media.qml" line="639"/>
         <source>Bit rate</source>
         <translation>קצב סיביות</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="589"/>
+        <location filename="../qml/Media.qml" line="643"/>
         <source>%1 kbit/s, %2</source>
         <translation>%1 kbit/s, %2</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="590"/>
+        <location filename="../qml/Media.qml" line="644"/>
         <source>variable</source>
         <translation>משתנה</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="590"/>
+        <location filename="../qml/Media.qml" line="644"/>
         <source>constant</source>
         <translation>קבוע</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="594"/>
+        <location filename="../qml/Media.qml" line="648"/>
         <source>Join points</source>
         <translation>נקודות הצטרפות</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="600"/>
+        <location filename="../qml/Media.qml" line="654"/>
         <source>%1 · one every %2 ms on average</source>
         <translation>%1 · אחת בכל %2 ms בממוצע</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="614"/>
+        <location filename="../qml/Media.qml" line="668"/>
         <source>An object layer is present and is not rendered; the bed plays.</source>
         <translation>קיימת שכבת אובייקטים והיא אינה מעובדת; שכבת הבסיס מושמעת.</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="620"/>
+        <location filename="../qml/Media.qml" line="674"/>
         <source>Skipped</source>
         <translation>דולגו</translation>
     </message>
     <message numerus="yes">
-        <location filename="../qml/Media.qml" line="625"/>
+        <location filename="../qml/Media.qml" line="679"/>
         <source>%n byte(s) did not read as access units</source>
         <translation>
             <numerusform>בית אחד לא נקרא כיחידת גישה</numerusform>
@@ -2583,114 +2693,114 @@
         </translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="675"/>
+        <location filename="../qml/Media.qml" line="729"/>
         <source>Sync frames</source>
         <translation>מסגרות סנכרון</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="679"/>
+        <location filename="../qml/Media.qml" line="733"/>
         <source>%1 · CRC %2 failed</source>
         <translation>%1 · כשלי CRC: %2</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="564"/>
-        <location filename="../qml/Media.qml" line="709"/>
+        <location filename="../qml/Media.qml" line="618"/>
+        <location filename="../qml/Media.qml" line="763"/>
         <source>Presentations</source>
         <translation>מצגות</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="703"/>
+        <location filename="../qml/Media.qml" line="757"/>
         <source>Substreams</source>
         <translation>תת-זרמים</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="770"/>
+        <location filename="../qml/Media.qml" line="824"/>
         <source>Programmes</source>
         <translation>תוכניות</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="787"/>
+        <location filename="../qml/Media.qml" line="841"/>
         <source>%1 · %2 channels · %3</source>
         <translation>%1 · ערוצים: %2 · %3</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="801"/>
+        <location filename="../qml/Media.qml" line="855"/>
         <source>Substream groups</source>
         <translation>קבוצות תת-זרמים</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="812"/>
+        <location filename="../qml/Media.qml" line="866"/>
         <source>Group %1 · %2</source>
         <translation>קבוצה %1 · %2</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="813"/>
+        <location filename="../qml/Media.qml" line="867"/>
         <source>channels</source>
         <translation>ערוצים</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="813"/>
+        <location filename="../qml/Media.qml" line="867"/>
         <source>objects</source>
         <translation>אובייקטים</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="835"/>
+        <location filename="../qml/Media.qml" line="889"/>
         <source>Immersive</source>
         <translation>סראונד תלת-ממדי</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="845"/>
+        <location filename="../qml/Media.qml" line="899"/>
         <source>A-JOC</source>
         <translation>A-JOC</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="848"/>
+        <location filename="../qml/Media.qml" line="902"/>
         <source>present</source>
         <translation>קיים</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="851"/>
+        <location filename="../qml/Media.qml" line="905"/>
         <source>Object metadata</source>
         <translation>מטא-נתוני אובייקטים</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="854"/>
+        <location filename="../qml/Media.qml" line="908"/>
         <source>present · not read by this build&apos;s inspector</source>
         <translation>קיימים · לא נקראו על ידי הבודק של גרסה זו</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="941"/>
+        <location filename="../qml/Media.qml" line="995"/>
         <source>Objects · OAMD</source>
         <translation>אובייקטים · OAMD</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="961"/>
+        <location filename="../qml/Media.qml" line="1015"/>
         <source>Complexity index</source>
         <translation>מדד מורכבות</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="968"/>
+        <location filename="../qml/Media.qml" line="1022"/>
         <source>Authenticity tag</source>
         <translation>תג אותנטיות</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="972"/>
+        <location filename="../qml/Media.qml" line="1026"/>
         <source>%1 of %2 access units</source>
         <translation>%1 מתוך %2 יחידות גישה</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="974"/>
+        <location filename="../qml/Media.qml" line="1028"/>
         <source>none in this stream</source>
         <translation>אין בזרם הזה</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="718"/>
-        <location filename="../qml/Media.qml" line="987"/>
+        <location filename="../qml/Media.qml" line="772"/>
+        <location filename="../qml/Media.qml" line="1041"/>
         <source>#</source>
         <translation>#</translation>
     </message>
     <message numerus="yes">
-        <location filename="../qml/Media.qml" line="349"/>
+        <location filename="../qml/Media.qml" line="403"/>
         <source>%n entries</source>
         <extracomment>How many edits an MP4 track&apos;s edit list holds, beside the label &apos;Edit list&apos;.</extracomment>
         <translation>
@@ -2699,7 +2809,7 @@
         </translation>
     </message>
     <message numerus="yes">
-        <location filename="../qml/Media.qml" line="362"/>
+        <location filename="../qml/Media.qml" line="416"/>
         <source>data rate %1 kbit/s · %n independent substreams, %2 dependent · bsid %3 · %4%5</source>
         <extracomment>The dec3 box of an MP4 track. %n counts the independent substreams; %2 is the number of dependent ones.</extracomment>
         <translation>
@@ -2708,195 +2818,195 @@
         </translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="646"/>
+        <location filename="../qml/Media.qml" line="700"/>
         <source>AC-4 · bitstream version %1</source>
         <translation>AC-4 · גרסת זרם סיביות %1</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="656"/>
+        <location filename="../qml/Media.qml" line="710"/>
         <source>Frame rate</source>
         <translation>קצב מסגרות</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="660"/>
+        <location filename="../qml/Media.qml" line="714"/>
         <source>%1 fps · %2 samples a frame</source>
         <translation>%1 fps · %2 דגימות למסגרת</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="666"/>
+        <location filename="../qml/Media.qml" line="720"/>
         <source>Frames</source>
         <translation>מסגרות</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="687"/>
+        <location filename="../qml/Media.qml" line="741"/>
         <source>%1 kbit/s</source>
         <translation>%1 kbit/s</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="691"/>
+        <location filename="../qml/Media.qml" line="745"/>
         <source>I-frames</source>
         <translation>I-frames</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="695"/>
+        <location filename="../qml/Media.qml" line="749"/>
         <source>%1, every %2 to %3 frames</source>
         <translation>%1, כל %2 עד %3 מסגרות</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="701"/>
+        <location filename="../qml/Media.qml" line="755"/>
         <source>Splices</source>
         <extracomment>Splice points of an AC-4 stream: where two streams were joined.</extracomment>
         <translation>חיבורים</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="720"/>
+        <location filename="../qml/Media.qml" line="774"/>
         <source>Language</source>
         <translation>שפה</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="722"/>
+        <location filename="../qml/Media.qml" line="776"/>
         <source>Channels</source>
         <translation>ערוצים</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="724"/>
+        <location filename="../qml/Media.qml" line="778"/>
         <source>Content</source>
         <translation>תוכן</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="726"/>
+        <location filename="../qml/Media.qml" line="780"/>
         <source>Groups</source>
         <translation>קבוצות</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="865"/>
+        <location filename="../qml/Media.qml" line="919"/>
         <source>Metadata</source>
         <translation>מטא-נתונים</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="868"/>
+        <location filename="../qml/Media.qml" line="922"/>
         <source>presentation %1</source>
         <translation>מצגת %1</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="881"/>
+        <location filename="../qml/Media.qml" line="935"/>
         <source>dialnorm %1 dBFS</source>
         <translation>dialnorm %1 dBFS</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="885"/>
+        <location filename="../qml/Media.qml" line="939"/>
         <source>Loudness</source>
         <translation>עוצמת שמע</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="889"/>
+        <location filename="../qml/Media.qml" line="943"/>
         <source>%1 LKFS integrated</source>
         <translation>%1 LKFS משולבת</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="891"/>
+        <location filename="../qml/Media.qml" line="945"/>
         <source> · true peak %1 dBTP</source>
         <translation> · שיא אמיתי %1 dBTP</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="902"/>
+        <location filename="../qml/Media.qml" line="956"/>
         <source>%1 (%2)</source>
         <translation>%1 (%2)</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="909"/>
+        <location filename="../qml/Media.qml" line="963"/>
         <source>Dialogue enhancement</source>
         <translation>שיפור דיאלוג</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="913"/>
+        <location filename="../qml/Media.qml" line="967"/>
         <source>up to %1 dB · method %2</source>
         <translation>עד %1 dB · שיטה %2</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="919"/>
+        <location filename="../qml/Media.qml" line="973"/>
         <source>Downmix</source>
         <translation>דאונמיקס</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="923"/>
+        <location filename="../qml/Media.qml" line="977"/>
         <source>Lo/Ro centre %1 · surround %2; Lt/Rt centre %3 · surround %4%5 · prefers %6</source>
         <translation>Lo/Ro מרכז %1 · היקפי %2; Lt/Rt מרכז %3 · היקפי %4%5 · מעדיף %6</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="989"/>
+        <location filename="../qml/Media.qml" line="1043"/>
         <source>X</source>
         <translation>X</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="991"/>
+        <location filename="../qml/Media.qml" line="1045"/>
         <source>Y</source>
         <translation>Y</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="993"/>
+        <location filename="../qml/Media.qml" line="1047"/>
         <source>Z</source>
         <translation>Z</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="995"/>
+        <location filename="../qml/Media.qml" line="1049"/>
         <source>GAIN</source>
         <translation>הגבר</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="997"/>
+        <location filename="../qml/Media.qml" line="1051"/>
         <source>ACTIVE</source>
         <translation>פעיל</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="1025"/>
+        <location filename="../qml/Media.qml" line="1079"/>
         <source>The object layer could not be read as per-object detail for this stream.</source>
         <translation>שכבת האובייקטים לא נקראה כפירוט לכל אובייקט עבור הזרם הזה.</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="1035"/>
+        <location filename="../qml/Media.qml" line="1089"/>
         <source>Probe summary</source>
         <translation>סיכום בדיקה</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="897"/>
-        <location filename="../qml/Media.qml" line="1045"/>
+        <location filename="../qml/Media.qml" line="951"/>
+        <location filename="../qml/Media.qml" line="1099"/>
         <source>Dynamic range</source>
         <translation>טווח דינמי</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="1049"/>
-        <location filename="../qml/Media.qml" line="1059"/>
+        <location filename="../qml/Media.qml" line="1103"/>
+        <location filename="../qml/Media.qml" line="1113"/>
         <source>%1 to %2</source>
         <translation>%1 עד %2</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="1055"/>
+        <location filename="../qml/Media.qml" line="1109"/>
         <source>Heavy compression</source>
         <translation>דחיסה כבדה</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="1065"/>
+        <location filename="../qml/Media.qml" line="1119"/>
         <source>Block switching</source>
         <translation>מעבר בין בלוקים</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="1068"/>
+        <location filename="../qml/Media.qml" line="1122"/>
         <source>in %1 of %2 blocks read</source>
         <translation>ב-%1 מתוך %2 בלוקים שנקראו</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="1072"/>
+        <location filename="../qml/Media.qml" line="1126"/>
         <source>CRC</source>
         <translation>CRC</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="1075"/>
+        <location filename="../qml/Media.qml" line="1129"/>
         <source>%1 access units · %2 failed</source>
         <translation>%1 יחידות גישה · %2 נכשלו</translation>
     </message>
     <message>
-        <location filename="../qml/Media.qml" line="1079"/>
+        <location filename="../qml/Media.qml" line="1133"/>
         <source>EMDF payloads</source>
         <translation>מטענים של EMDF</translation>
     </message>
@@ -2975,7 +3085,7 @@
     </message>
     <message>
         <location filename="../qml/MicrophoneCard.qml" line="197"/>
-        <source>Through open speakers the microphone hears the backing as well as you, and the score can read as nearly perfect for no singing. The score is shown only when you say you are wearing headphones.</source>
+        <source>With open speakers, the microphone also hears the backing. Then the score can be almost perfect when you do not sing. Thus the score is visible only when you say that you use headphones.</source>
         <translation>דרך רמקולים פתוחים המיקרופון שומע את הליווי כמו אתכם, והציון עשוי להיראות כמעט מושלם בלי שירה. הציון מוצג רק כשאתם מצהירים שאתם עם אוזניות.</translation>
     </message>
     <message>
@@ -3031,230 +3141,257 @@
         <translation>%1 נשמר (%2)</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="359"/>
+        <location filename="../qml/MicrophoneCard.qml" line="362"/>
+        <location filename="../qml/MicrophoneCard.qml" line="433"/>
+        <source>Save as a karaoke stream</source>
+        <extracomment>Button: make a karaoke stream of the song with this take (the singer&apos;s voice) as its vocal.</extracomment>
+        <translation>שמרו כזרם קריוקי</translation>
+    </message>
+    <message>
+        <location filename="../qml/MicrophoneCard.qml" line="369"/>
         <source>Show in folder</source>
         <translation>הציגו בתיקייה</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="366"/>
+        <location filename="../qml/MicrophoneCard.qml" line="376"/>
         <source>Delete this take</source>
         <translation>מחקו את ההקלטה הזו</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="382"/>
+        <location filename="../qml/MicrophoneCard.qml" line="392"/>
         <source>Your takes</source>
         <translation>ההקלטות שלכם</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="422"/>
+        <location filename="../qml/MicrophoneCard.qml" line="441"/>
         <source>Delete</source>
         <translation>מחיקה</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="430"/>
+        <location filename="../qml/MicrophoneCard.qml" line="449"/>
         <source>Delete for good</source>
         <translation>מחיקה סופית</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="439"/>
+        <location filename="../qml/MicrophoneCard.qml" line="458"/>
         <source>Keep</source>
         <extracomment>Button shown beside &quot;Delete for good&quot; once Delete is pressed: do not delete this take (a recording of the singer&apos;s voice), keep it.</extracomment>
         <translation>השאירו</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="449"/>
+        <location filename="../qml/MicrophoneCard.qml" line="468"/>
         <source>and %1 more in the folder</source>
         <translation>ועוד %1 בתיקייה</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="458"/>
+        <location filename="../qml/MicrophoneCard.qml" line="486"/>
+        <source>Making the karaoke stream: %1%</source>
+        <translation>יוצר את זרם הקריוקי: %1%</translation>
+    </message>
+    <message>
+        <location filename="../qml/MicrophoneCard.qml" line="488"/>
+        <source>Saved the karaoke stream %1</source>
+        <translation>זרם הקריוקי %1 נשמר</translation>
+    </message>
+    <message>
+        <location filename="../qml/MicrophoneCard.qml" line="497"/>
+        <source>Cancel</source>
+        <translation>ביטול</translation>
+    </message>
+    <message>
+        <location filename="../qml/MicrophoneCard.qml" line="497"/>
+        <source>Play it</source>
+        <translation>נגנו אותו</translation>
+    </message>
+    <message>
+        <location filename="../qml/MicrophoneCard.qml" line="510"/>
         <source>A take is your voice alone, not the backing: a lossless file with a small description beside it saying where in the song it began. Through speakers the backing is in it too.</source>
         <translation>הקלטה היא הקול שלכם בלבד, בלי הליווי: קובץ ללא אובדן עם תיאור קטן לידו שאומר היכן בשיר היא התחילה. דרך רמקולים גם הליווי נמצא בה.</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="484"/>
+        <location filename="../qml/MicrophoneCard.qml" line="536"/>
         <source>Level</source>
         <translation>רמה</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="508"/>
+        <location filename="../qml/MicrophoneCard.qml" line="560"/>
         <source>Microphone level</source>
         <translation>רמת המיקרופון</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="514"/>
+        <location filename="../qml/MicrophoneCard.qml" line="566"/>
         <source>Too loud</source>
         <translation>חזק מדי</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="525"/>
-        <source>No sound from the microphone. It may be muted, or the wrong input is chosen.</source>
+        <location filename="../qml/MicrophoneCard.qml" line="577"/>
+        <source>No sound from the microphone. Make sure that it is not muted, and that the input is correct.</source>
         <translation>אין צליל מהמיקרופון. ייתכן שהוא מושתק, או שנבחר הקלט הלא נכון.</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="536"/>
+        <location filename="../qml/MicrophoneCard.qml" line="589"/>
         <source>Scored against %1.</source>
         <translation>נוקד מול %1.</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="539"/>
+        <location filename="../qml/MicrophoneCard.qml" line="592"/>
         <source>No melody to score against: %1</source>
         <translation>אין מנגינה לניקוד מולה: %1</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="553"/>
+        <location filename="../qml/MicrophoneCard.qml" line="606"/>
         <source>Listening…</source>
         <translation>מאזין…</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="556"/>
+        <location filename="../qml/MicrophoneCard.qml" line="609"/>
         <source>%1 · %2 Hz</source>
         <translation>%1 · %2 Hz</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="558"/>
+        <location filename="../qml/MicrophoneCard.qml" line="611"/>
         <source>%1 · %2</source>
         <translation>%1 · %2</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="586"/>
-        <source>Say you are wearing headphones to see a score.</source>
+        <location filename="../qml/MicrophoneCard.qml" line="639"/>
+        <source>To see a score, say that you use headphones.</source>
         <translation>ציינו שאתם עם אוזניות כדי לראות ציון.</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="589"/>
+        <location filename="../qml/MicrophoneCard.qml" line="642"/>
         <source>Sing a few notes to get a score.</source>
         <translation>שירו כמה תווים כדי לקבל ציון.</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="592"/>
+        <location filename="../qml/MicrophoneCard.qml" line="645"/>
         <source>Pitch score so far: %1 %</source>
         <translation>ציון גובה הצליל עד כה: %1 %</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="603"/>
+        <location filename="../qml/MicrophoneCard.qml" line="656"/>
         <source>It counts how much of the tune&apos;s time your pitch was within %1 cents of it, in any octave. It hears pitch only, not timing, words or feeling.</source>
         <translation>הוא סופר כמה מזמן המנגינה גובה הצליל שלכם היה בטווח של %1 סנט ממנה, בכל אוקטבה. הוא שומע רק גובה צליל, לא תזמון, מילים או הבעה.</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="618"/>
+        <location filename="../qml/MicrophoneCard.qml" line="671"/>
         <source>How close counts</source>
         <translation>עד כמה קרוב נחשב</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="630"/>
+        <location filename="../qml/MicrophoneCard.qml" line="683"/>
         <source>Close: within half a semitone (50 cents)</source>
         <translation>הדוק: בטווח של רבע טון (50 סנט)</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="631"/>
+        <location filename="../qml/MicrophoneCard.qml" line="684"/>
         <source>A semitone (100 cents)</source>
         <translation>חצי טון (100 סנט)</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="632"/>
+        <location filename="../qml/MicrophoneCard.qml" line="685"/>
         <source>Loose: within a whole tone (200 cents)</source>
         <translation>רחב: בטווח של טון שלם (200 סנט)</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="636"/>
+        <location filename="../qml/MicrophoneCard.qml" line="689"/>
         <source>How close your pitch must be to the tune to count</source>
         <translation>עד כמה גובה הצליל שלכם צריך להיות קרוב למנגינה כדי להיחשב</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="653"/>
+        <location filename="../qml/MicrophoneCard.qml" line="706"/>
         <source>Score against my key</source>
         <extracomment>The key is the song&apos;s musical key (its tonality), not a cryptographic key.</extracomment>
         <translation>ניקוד לפי הסולם שלי</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="654"/>
-        <source>If you sing the whole song a little sharp or flat of the tune, judge the shape of your melody instead: your own key is taken from your first sung notes and allowed for. It is off each time Hearth starts, and the card says when it is in use.</source>
+        <location filename="../qml/MicrophoneCard.qml" line="707"/>
+        <source>If you sing all the song a little sharp or flat, this scores the shape of your melody. Hearth finds your key from your first notes and corrects for it. It is off each time Hearth starts, and the card shows when it is on.</source>
         <translation>אם אתם שרים את כל השיר מעט גבוה או נמוך מהמנגינה, שפטו במקום זאת את צורת המנגינה שלכם: הסולם שלכם נלקח מהתווים הראשונים שהושרו ומובא בחשבון. הוא כבוי בכל פעם ש-Hearth מתחיל, והכרטיס אומר מתי הוא בשימוש.</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="667"/>
+        <location filename="../qml/MicrophoneCard.qml" line="719"/>
         <source>Waiting for a few sung notes to find your key.</source>
         <extracomment>The key is the singer&apos;s musical key (tonality), not a cryptographic key.</extracomment>
         <translation>ממתין לכמה תווים שהושרו כדי למצוא את הסולם שלכם.</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="668"/>
-        <source>Scored against your key: you are about %1 cents %2 the tune&apos;s, and that is allowed for.</source>
+        <location filename="../qml/MicrophoneCard.qml" line="720"/>
+        <source>The score uses your key. You are about %1 cents %2 the tune, and the score corrects for that.</source>
         <translation>נוקד לפי הסולם שלכם: אתם %2 מסולם המנגינה בכ-%1 סנט, וזה מובא בחשבון.</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="671"/>
-        <location filename="../qml/MicrophoneCard.qml" line="731"/>
+        <location filename="../qml/MicrophoneCard.qml" line="724"/>
+        <location filename="../qml/MicrophoneCard.qml" line="784"/>
         <source>sharp of</source>
         <extracomment>&apos;sharp of&apos; and &apos;flat of&apos; fill %2 of &quot;you are about %1 cents %2 the tune&apos;s&quot;: higher than, lower than. Fragments, not sentences.</extracomment>
         <translation>גבוהים</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="671"/>
-        <location filename="../qml/MicrophoneCard.qml" line="731"/>
+        <location filename="../qml/MicrophoneCard.qml" line="724"/>
+        <location filename="../qml/MicrophoneCard.qml" line="784"/>
         <source>flat of</source>
         <translation>נמוכים</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="724"/>
+        <location filename="../qml/MicrophoneCard.qml" line="777"/>
         <source>Compared with %1, within %2 cents, in any octave%3. Lines the tune has no notes in were not scored. It is shown here and kept nowhere.</source>
         <translation>בהשוואה ל-%1, בטווח של %2 סנט, בכל אוקטבה%3. שורות שאין בהן תווים במנגינה לא נוקדו. הציון מוצג כאן ואינו נשמר בשום מקום.</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="729"/>
+        <location filename="../qml/MicrophoneCard.qml" line="782"/>
         <source>, against your own key (about %1 cents %2 the tune&apos;s)</source>
         <translation>, לפי הסולם שלכם (אתם %2 מסולם המנגינה בכ-%1 סנט)</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="688"/>
+        <location filename="../qml/MicrophoneCard.qml" line="741"/>
         <source>Last performance</source>
         <translation>הביצוע האחרון</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="697"/>
+        <location filename="../qml/MicrophoneCard.qml" line="750"/>
         <source>Pitch score: %1 %</source>
         <translation>ציון גובה הצליל: %1 %</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="706"/>
+        <location filename="../qml/MicrophoneCard.qml" line="759"/>
         <source>You sang for %1 % of the tune&apos;s voiced time.</source>
         <translation>שרתם במשך %1 % מזמן הקול של המנגינה.</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="709"/>
+        <location filename="../qml/MicrophoneCard.qml" line="762"/>
         <source>On average you were %1.</source>
         <translation>בממוצע הייתם %1.</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="748"/>
+        <location filename="../qml/MicrophoneCard.qml" line="801"/>
         <source>Microphone delay</source>
         <translation>השהיית המיקרופון</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="769"/>
+        <location filename="../qml/MicrophoneCard.qml" line="822"/>
         <source>Microphone delay, milliseconds</source>
         <translation>השהיית המיקרופון, באלפיות שנייה</translation>
     </message>
     <message>
         <location filename="../qml/MicrophoneCard.qml" line="65"/>
-        <location filename="../qml/MicrophoneCard.qml" line="779"/>
-        <location filename="../qml/MicrophoneCard.qml" line="825"/>
+        <location filename="../qml/MicrophoneCard.qml" line="832"/>
+        <location filename="../qml/MicrophoneCard.qml" line="878"/>
         <source>%1 ms</source>
         <translation>%1 ms</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="794"/>
+        <location filename="../qml/MicrophoneCard.qml" line="847"/>
         <source>Move your timing</source>
         <translation>הזיזו את התזמון שלכם</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="815"/>
+        <location filename="../qml/MicrophoneCard.qml" line="868"/>
         <source>Move your timing, milliseconds</source>
         <translation>הזיזו את התזמון שלכם, באלפיות שנייה</translation>
     </message>
     <message>
-        <location filename="../qml/MicrophoneCard.qml" line="836"/>
+        <location filename="../qml/MicrophoneCard.qml" line="889"/>
         <source>A microphone&apos;s sound reaches the program a little after it was sung, and some take a tenth of a second or more. If you are told you are behind the tune when you are not, raise the delay.</source>
         <translation>הצליל של מיקרופון מגיע לתוכנה מעט אחרי שהושר, וחלקם לוקחים עשירית שנייה או יותר. אם אומרים לכם שאתם מאחרים אחרי המנגינה כשאתם לא, הגדילו את ההשהיה.</translation>
     </message>
@@ -3284,12 +3421,12 @@
     </message>
     <message>
         <location filename="../qml/Network.qml" line="159"/>
-        <source>JUST PAIRED</source>
+        <source>NEW PAIR</source>
         <translation>צומד זה עתה</translation>
     </message>
     <message>
         <location filename="../qml/Network.qml" line="168"/>
-        <source>%1 isn&apos;t playing anything yet</source>
+        <source>%1 plays nothing yet</source>
         <translation>%1 עדיין לא מנגן דבר</translation>
     </message>
     <message>
@@ -3440,7 +3577,7 @@
     </message>
     <message>
         <location filename="../qml/NetworkGroupEdit.qml" line="285"/>
-        <source>✓ Every member has synchronised its clock with this computer. A member reports itself ready only once it has.</source>
+        <source>✓ The clock of every member agrees with this computer. A member is ready only after this.</source>
         <translation>✓ כל חבר סנכרן את השעון שלו עם המחשב הזה. חבר מדווח על עצמו כמוכן רק לאחר שעשה זאת.</translation>
     </message>
     <message>
@@ -3511,67 +3648,67 @@
     </message>
     <message>
         <location filename="../qml/NetworkPairing.qml" line="52"/>
-        <source>%1 has not been paired with this computer. Pairing makes a key that both keep; after it, the sink takes streams from Hearth without a code.</source>
+        <source>%1 is not paired with this computer. Pairing makes a key that both keep. After that, the sink accepts streams from Hearth without a code.</source>
         <translation>%1 עדיין לא צומד עם המחשב הזה. הצימוד יוצר מפתח ששני הצדדים שומרים; לאחריו הנגן מקבל זרמים מ-Hearth בלי קוד.</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkPairing.qml" line="63"/>
+        <location filename="../qml/NetworkPairing.qml" line="64"/>
         <source>%1 Pairing takes it from the other server.</source>
         <translation>%1 הצימוד לוקח אותו מהשרת האחר.</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkPairing.qml" line="74"/>
+        <location filename="../qml/NetworkPairing.qml" line="75"/>
         <source>First, allow pairing on the sink: on its screen, on its own page (%1) or on its console. Then type the six-digit code that it shows. Do not use a code that shows when you did not allow pairing on the sink.</source>
         <translation>תחילה יש לאפשר צימוד בנגן: במסך שלו, בדף שלו (%1) או במסוף שלו. לאחר מכן יש להקליד את הקוד בן שש הספרות שהוא מציג. אין להשתמש בקוד שמופיע בלי שאפשרת צימוד בנגן.</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkPairing.qml" line="77"/>
+        <location filename="../qml/NetworkPairing.qml" line="78"/>
         <source>First, allow pairing on the sink: on its screen, on its own page or on its console. Then type the six-digit code that it shows. Do not use a code that shows when you did not allow pairing on the sink.</source>
         <translation>תחילה יש לאפשר צימוד בנגן: במסך שלו, בדף שלו או במסוף שלו. לאחר מכן יש להקליד את הקוד בן שש הספרות שהוא מציג. אין להשתמש בקוד שמופיע בלי שאפשרת צימוד בנגן.</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkPairing.qml" line="91"/>
+        <location filename="../qml/NetworkPairing.qml" line="92"/>
         <source>Pair with this computer</source>
         <translation>צימוד עם המחשב הזה</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkPairing.qml" line="112"/>
+        <location filename="../qml/NetworkPairing.qml" line="113"/>
         <source>%1 waits until you allow pairing on it.</source>
         <translation>%1 ממתין עד שיאופשר בו צימוד.</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkPairing.qml" line="113"/>
+        <location filename="../qml/NetworkPairing.qml" line="114"/>
         <source>Asking %1 to pair…</source>
         <translation>מבקש מ-%1 לבצע צימוד…</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkPairing.qml" line="130"/>
+        <location filename="../qml/NetworkPairing.qml" line="131"/>
         <source>The sink says: “%1”</source>
         <translation>הנגן אומר: &quot;%1&quot;</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkPairing.qml" line="138"/>
+        <location filename="../qml/NetworkPairing.qml" line="139"/>
         <source>THE CODE THE SINK SHOWS</source>
         <translation>הקוד שהנגן מציג</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkPairing.qml" line="165"/>
+        <location filename="../qml/NetworkPairing.qml" line="166"/>
         <source>Digit %1 of %2</source>
         <translation>ספרה %1 מתוך %2</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkPairing.qml" line="198"/>
+        <location filename="../qml/NetworkPairing.qml" line="199"/>
         <source>Pair</source>
         <translation>צימוד</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkPairing.qml" line="118"/>
-        <location filename="../qml/NetworkPairing.qml" line="204"/>
+        <location filename="../qml/NetworkPairing.qml" line="119"/>
+        <location filename="../qml/NetworkPairing.qml" line="205"/>
         <source>Cancel</source>
         <translation>ביטול</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkPairing.qml" line="213"/>
+        <location filename="../qml/NetworkPairing.qml" line="214"/>
         <source>✓ The connection to the sink is encrypted before any code is typed.</source>
         <translation>✓ החיבור לנגן מוצפן לפני שמקלידים קוד כלשהו.</translation>
     </message>
@@ -3788,7 +3925,7 @@
     <message>
         <location filename="../qml/NetworkSinkFirmware.qml" line="43"/>
         <location filename="../qml/NetworkSinkFirmware.qml" line="112"/>
-        <location filename="../qml/NetworkSinkFirmware.qml" line="329"/>
+        <location filename="../qml/NetworkSinkFirmware.qml" line="330"/>
         <source>Update</source>
         <extracomment>Row: the progress of the update being sent to the sink. Also a button label elsewhere in this file.</extracomment>
         <translation>עדכון</translation>
@@ -3820,109 +3957,109 @@
     </message>
     <message>
         <location filename="../qml/NetworkSinkFirmware.qml" line="180"/>
-        <location filename="../qml/NetworkSinkFirmware.qml" line="330"/>
+        <location filename="../qml/NetworkSinkFirmware.qml" line="331"/>
         <source>Roll back</source>
         <extracomment>Button: return the sink to the firmware image it ran before.</extracomment>
         <translation>חזרה לגרסה קודמת</translation>
     </message>
     <message>
         <location filename="../qml/NetworkSinkFirmware.qml" line="186"/>
-        <location filename="../qml/NetworkSinkFirmware.qml" line="330"/>
+        <location filename="../qml/NetworkSinkFirmware.qml" line="331"/>
         <source>Restart</source>
         <translation>הפעלה מחדש</translation>
     </message>
     <message>
         <location filename="../qml/NetworkSinkFirmware.qml" line="193"/>
-        <source>An update stops what the sink plays. The sink checks the image before it writes it, restarts on it, and keeps it only once it has held healthy through its trial; otherwise it goes back to the image before by itself.</source>
+        <source>An update stops what the sink plays. The sink checks the image, writes it and restarts. It keeps the new image only if a trial shows that it operates correctly. If not, it goes back to the old image automatically.</source>
         <translation>עדכון עוצר את מה שהנגן מנגן. הנגן בודק את התמונה לפני שהוא כותב אותה, מופעל מחדש עליה, ושומר אותה רק לאחר שעמדה בניסיון שלה; אחרת הוא חוזר מעצמו לתמונה הקודמת.</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkSinkFirmware.qml" line="204"/>
+        <location filename="../qml/NetworkSinkFirmware.qml" line="205"/>
         <source>Without a cable</source>
         <translation>בלי כבל</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkSinkFirmware.qml" line="209"/>
+        <location filename="../qml/NetworkSinkFirmware.qml" line="210"/>
         <source>The sink keeps its console&apos;s recent output, and the core dump of its last crash. Each opens in the browser.</source>
         <translation>הנגן שומר את הפלט האחרון של המסוף שלו ואת תמונת הזיכרון של הקריסה האחרונה. כל אחד נפתח בדפדפן.</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkSinkFirmware.qml" line="222"/>
+        <location filename="../qml/NetworkSinkFirmware.qml" line="223"/>
         <source>Recent console output</source>
         <translation>פלט המסוף האחרון</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkSinkFirmware.qml" line="228"/>
+        <location filename="../qml/NetworkSinkFirmware.qml" line="229"/>
         <source>Save the core dump</source>
         <translation>שמירת תמונת הזיכרון</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkSinkFirmware.qml" line="237"/>
+        <location filename="../qml/NetworkSinkFirmware.qml" line="238"/>
         <source>Choose a firmware image</source>
         <translation>בחרו תמונת קושחה</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkSinkFirmware.qml" line="238"/>
+        <location filename="../qml/NetworkSinkFirmware.qml" line="239"/>
         <source>Firmware images (*.bin)</source>
         <translation>תמונות קושחה (*.bin)</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkSinkFirmware.qml" line="238"/>
+        <location filename="../qml/NetworkSinkFirmware.qml" line="239"/>
         <source>All files (*)</source>
         <translation>כל הקבצים (*)</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkSinkFirmware.qml" line="277"/>
+        <location filename="../qml/NetworkSinkFirmware.qml" line="278"/>
         <source>This image cannot go on %1</source>
         <translation>אי אפשר להתקין את התמונה הזו על %1</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkSinkFirmware.qml" line="278"/>
+        <location filename="../qml/NetworkSinkFirmware.qml" line="279"/>
         <source>Update %1?</source>
         <translation>לעדכן את %1?</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkSinkFirmware.qml" line="280"/>
+        <location filename="../qml/NetworkSinkFirmware.qml" line="281"/>
         <source>Roll %1 back?</source>
         <translation>להחזיר את %1 לגרסה קודמת?</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkSinkFirmware.qml" line="281"/>
+        <location filename="../qml/NetworkSinkFirmware.qml" line="282"/>
         <source>Restart %1?</source>
         <translation>להפעיל מחדש את %1?</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkSinkFirmware.qml" line="298"/>
+        <location filename="../qml/NetworkSinkFirmware.qml" line="299"/>
         <source>%1: %2.</source>
         <translation>%1: %2.</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkSinkFirmware.qml" line="299"/>
+        <location filename="../qml/NetworkSinkFirmware.qml" line="300"/>
         <source>%1 goes onto the sink in place of %2. It stops playing while it takes the image.</source>
         <translation>%1 עולה על הנגן במקום %2. הוא מפסיק לנגן בזמן שהוא מקבל את התמונה.</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkSinkFirmware.qml" line="304"/>
+        <location filename="../qml/NetworkSinkFirmware.qml" line="305"/>
         <source>The sink gives up the trial of the image it runs, and restarts into the image before it.</source>
         <translation>הנגן מוותר על הניסיון של התמונה שהוא מריץ, ומופעל מחדש על התמונה הקודמת.</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkSinkFirmware.qml" line="306"/>
+        <location filename="../qml/NetworkSinkFirmware.qml" line="307"/>
         <source>The sink restarts into %1, the image in its other slot, which then has a trial of its own.</source>
         <translation>הנגן מופעל מחדש על %1, התמונה במשבצת האחרת שלו, שאז עוברת ניסיון משלה.</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkSinkFirmware.qml" line="309"/>
+        <location filename="../qml/NetworkSinkFirmware.qml" line="310"/>
         <source>The sink stops playing and starts again on the image it runs.</source>
         <translation>הנגן מפסיק לנגן ומתחיל שוב על התמונה שהוא מריץ.</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkSinkFirmware.qml" line="322"/>
+        <location filename="../qml/NetworkSinkFirmware.qml" line="323"/>
         <source>Close</source>
         <translation>סגירה</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkSinkFirmware.qml" line="322"/>
+        <location filename="../qml/NetworkSinkFirmware.qml" line="323"/>
         <source>Cancel</source>
         <translation>ביטול</translation>
     </message>
@@ -4478,7 +4615,7 @@
     <message>
         <location filename="../qml/OutputPicker.qml" line="300"/>
         <location filename="../qml/OutputPicker.qml" line="389"/>
-        <location filename="../qml/OutputPicker.qml" line="494"/>
+        <location filename="../qml/OutputPicker.qml" line="495"/>
         <source>playing here</source>
         <translation>מנגן כאן</translation>
     </message>
@@ -4504,46 +4641,46 @@
     </message>
     <message>
         <location filename="../qml/OutputPicker.qml" line="412"/>
-        <source>Read by asking each endpoint whether it accepts AC-3 and E-AC-3 over IEC 61937 in exclusive mode. An item the receiver takes is sent to it untouched, and the receiver decodes and renders it: the decoder settings, the speaker setup and the volume here do not apply, and the meters show a decode made here. Anything else is decoded and played to the same output as PCM.</source>
+        <source>Read by asking each endpoint whether it accepts AC-3 and E-AC-3 over IEC 61937 in exclusive mode. If the receiver accepts an item, it gets the item with no change, and decodes and renders it. The decoder settings, the speaker setup and the volume here then do not apply. The meters show a decode on this computer. This computer decodes all other items, and plays them to the same output as PCM.</source>
         <translation>נקבע בכך ששואלים כל נקודת קצה אם היא מקבלת AC-3 ו-E-AC-3 דרך IEC 61937 במצב בלעדי. פריט שהמקלט מקבל נשלח אליו ללא שינוי, והמקלט מפענח ומעבד אותו: הגדרות המפענח, תצורת הרמקולים ועוצמת הקול כאן אינן חלות, והמדדים מציגים פענוח שנעשה כאן. כל השאר מפוענח ומושמע באותו פלט כ-PCM.</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPicker.qml" line="424"/>
+        <location filename="../qml/OutputPicker.qml" line="425"/>
         <source>Network · Sendspin</source>
         <translation>רשת · Sendspin</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPicker.qml" line="447"/>
+        <location filename="../qml/OutputPicker.qml" line="448"/>
         <source>%1, group</source>
         <translation>%1, קבוצה</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPicker.qml" line="486"/>
+        <location filename="../qml/OutputPicker.qml" line="487"/>
         <source>%1 · %2</source>
         <translation>%1 · %2</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPicker.qml" line="508"/>
+        <location filename="../qml/OutputPicker.qml" line="509"/>
         <source>No groups yet. On the Network page, pair a sink and add it to a group - a group of one plays to a single sink.</source>
         <translation>עדיין אין קבוצות. בדף הרשת, צמדו נגן והוסיפו אותו לקבוצה - קבוצה של אחד מנגנת אל נגן יחיד.</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPicker.qml" line="519"/>
+        <location filename="../qml/OutputPicker.qml" line="520"/>
         <source>Each sink in a group decodes the stream for itself, to its own speakers. A group plays to the members connected when it starts, and to others as they connect.</source>
         <translation>כל נגן בקבוצה מפענח את הזרם לעצמו, אל הרמקולים שלו. קבוצה מנגנת אל החברים המחוברים כשהיא מתחילה, ואל האחרים כשהם מתחברים.</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPicker.qml" line="535"/>
+        <location filename="../qml/OutputPicker.qml" line="536"/>
         <source>Network page…</source>
         <translation>דף הרשת…</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPicker.qml" line="541"/>
+        <location filename="../qml/OutputPicker.qml" line="542"/>
         <source>Cancel</source>
         <translation>ביטול</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPicker.qml" line="546"/>
+        <location filename="../qml/OutputPicker.qml" line="547"/>
         <source>Play here</source>
         <translation>נגנו כאן</translation>
     </message>
@@ -4655,7 +4792,7 @@
     <message>
         <location filename="../qml/PlayPage.qml" line="104"/>
         <location filename="../qml/PlayPage.qml" line="150"/>
-        <location filename="../qml/PlayPage.qml" line="768"/>
+        <location filename="../qml/PlayPage.qml" line="811"/>
         <source>%1 kbit/s</source>
         <translation>%1 kbit/s</translation>
     </message>
@@ -4715,42 +4852,42 @@
         <translation>הוספת תיקייה…</translation>
     </message>
     <message>
-        <location filename="../qml/PlayPage.qml" line="324"/>
+        <location filename="../qml/PlayPage.qml" line="332"/>
         <source>playing</source>
         <translation>מושמע</translation>
     </message>
     <message>
-        <location filename="../qml/PlayPage.qml" line="324"/>
+        <location filename="../qml/PlayPage.qml" line="332"/>
         <source>not playable</source>
         <translation>לא ניתן לנגן</translation>
     </message>
     <message>
-        <location filename="../qml/PlayPage.qml" line="406"/>
+        <location filename="../qml/PlayPage.qml" line="449"/>
         <source>Drop files or folders here to add them to the queue</source>
         <translation>שחררו כאן קבצים או תיקיות כדי להוסיף אותם לתור</translation>
     </message>
     <message>
-        <location filename="../qml/PlayPage.qml" line="448"/>
+        <location filename="../qml/PlayPage.qml" line="491"/>
         <source>Now playing</source>
         <translation>מושמע כעת</translation>
     </message>
     <message>
-        <location filename="../qml/PlayPage.qml" line="455"/>
+        <location filename="../qml/PlayPage.qml" line="498"/>
         <source>Nothing playing</source>
         <translation>שום דבר לא מושמע</translation>
     </message>
     <message>
-        <location filename="../qml/PlayPage.qml" line="479"/>
+        <location filename="../qml/PlayPage.qml" line="522"/>
         <source>Levels · at play time</source>
         <translation>רמות · בזמן ההשמעה</translation>
     </message>
     <message>
-        <location filename="../qml/PlayPage.qml" line="488"/>
+        <location filename="../qml/PlayPage.qml" line="531"/>
         <source>%1 · %2 outputs</source>
         <translation>%1 · פלטים: %2</translation>
     </message>
     <message>
-        <location filename="../qml/PlayPage.qml" line="484"/>
+        <location filename="../qml/PlayPage.qml" line="527"/>
         <source>No output device chosen yet</source>
         <translation>עדיין לא נבחר התקן פלט</translation>
     </message>
@@ -4781,134 +4918,139 @@
         </translation>
     </message>
     <message>
-        <location filename="../qml/PlayPage.qml" line="381"/>
+        <location filename="../qml/PlayPage.qml" line="349"/>
+        <source>Remove %1 from the queue</source>
+        <translation>הסירו את %1 מהתור</translation>
+    </message>
+    <message>
+        <location filename="../qml/PlayPage.qml" line="424"/>
         <source>Nothing in the queue.
 Drop AC-3, E-AC-3, AC-4, TrueHD or MLP files (raw, MP4, Matroska or MPEG-TS) or a folder here.</source>
         <translation>אין דבר בתור.
 שחררו כאן קבצי AC-3, E-AC-3, AC-4, TrueHD או MLP (גולמיים, MP4, Matroska או MPEG-TS) או תיקייה.</translation>
     </message>
     <message>
-        <location filename="../qml/PlayPage.qml" line="487"/>
+        <location filename="../qml/PlayPage.qml" line="530"/>
         <source>%1 · a decode made here</source>
         <translation>%1 · פענוח שנעשה כאן</translation>
     </message>
     <message>
-        <location filename="../qml/PlayPage.qml" line="494"/>
-        <location filename="../qml/PlayPage.qml" line="643"/>
-        <location filename="../qml/PlayPage.qml" line="693"/>
+        <location filename="../qml/PlayPage.qml" line="537"/>
+        <location filename="../qml/PlayPage.qml" line="686"/>
+        <location filename="../qml/PlayPage.qml" line="736"/>
         <source>Nothing playing.</source>
         <translation>שום דבר לא מושמע.</translation>
     </message>
     <message>
-        <location filename="../qml/PlayPage.qml" line="591"/>
+        <location filename="../qml/PlayPage.qml" line="634"/>
         <source>CLIP</source>
         <extracomment>Clip indicator of a level meter: lit when the signal reached full scale.</extracomment>
         <translation>חיתוך</translation>
     </message>
     <message>
-        <location filename="../qml/PlayPage.qml" line="613"/>
+        <location filename="../qml/PlayPage.qml" line="656"/>
         <source>unrouted</source>
         <extracomment>A speaker that goes to no output.</extracomment>
         <translation>לא מנותב</translation>
     </message>
     <message>
-        <location filename="../qml/PlayPage.qml" line="617"/>
+        <location filename="../qml/PlayPage.qml" line="660"/>
         <source>%1 %2</source>
         <translation>%1 %2</translation>
     </message>
     <message>
-        <location filename="../qml/PlayPage.qml" line="630"/>
+        <location filename="../qml/PlayPage.qml" line="673"/>
         <source>−60 · −48 · −36 · −24 · −12 · −6 · 0 dB</source>
         <translation>−60 · −48 · −36 · −24 · −12 · −6 · 0 dB</translation>
     </message>
     <message>
-        <location filename="../qml/PlayPage.qml" line="639"/>
+        <location filename="../qml/PlayPage.qml" line="682"/>
         <source>Loudness · BS.1770-4</source>
         <translation>עוצמת שמע · BS.1770-4</translation>
     </message>
     <message>
-        <location filename="../qml/PlayPage.qml" line="642"/>
+        <location filename="../qml/PlayPage.qml" line="685"/>
         <source>Integrated since this item started</source>
         <translation>משולבת מאז שהפריט הזה התחיל</translation>
     </message>
     <message>
-        <location filename="../qml/PlayPage.qml" line="651"/>
+        <location filename="../qml/PlayPage.qml" line="694"/>
         <source>Scroll for this frame, objects and signal path.</source>
         <translation>גללו כדי לראות את המסגרת הזו, את האובייקטים ואת נתיב האות.</translation>
     </message>
     <message>
-        <location filename="../qml/PlayPage.qml" line="665"/>
+        <location filename="../qml/PlayPage.qml" line="708"/>
         <source>MOMENTARY</source>
         <translation>רגעית</translation>
     </message>
     <message>
-        <location filename="../qml/PlayPage.qml" line="665"/>
-        <location filename="../qml/PlayPage.qml" line="666"/>
-        <location filename="../qml/PlayPage.qml" line="667"/>
+        <location filename="../qml/PlayPage.qml" line="708"/>
+        <location filename="../qml/PlayPage.qml" line="709"/>
+        <location filename="../qml/PlayPage.qml" line="710"/>
         <source>LUFS</source>
         <translation>LUFS</translation>
     </message>
     <message>
-        <location filename="../qml/PlayPage.qml" line="666"/>
+        <location filename="../qml/PlayPage.qml" line="709"/>
         <source>SHORT-TERM</source>
         <translation>טווח קצר</translation>
     </message>
     <message>
-        <location filename="../qml/PlayPage.qml" line="667"/>
+        <location filename="../qml/PlayPage.qml" line="710"/>
         <source>INTEGRATED</source>
         <translation>משולבת</translation>
     </message>
     <message>
-        <location filename="../qml/PlayPage.qml" line="669"/>
+        <location filename="../qml/PlayPage.qml" line="712"/>
         <source>RANGE</source>
         <extracomment>Loudness range (LRA), one of the loudness figures beside MOMENTARY and SHORT-TERM.</extracomment>
         <translation>טווח</translation>
     </message>
     <message>
-        <location filename="../qml/PlayPage.qml" line="669"/>
+        <location filename="../qml/PlayPage.qml" line="712"/>
         <source>LU</source>
         <translation>LU</translation>
     </message>
     <message>
-        <location filename="../qml/PlayPage.qml" line="670"/>
+        <location filename="../qml/PlayPage.qml" line="713"/>
         <source>TRUE PEAK</source>
         <translation>שיא אמיתי</translation>
     </message>
     <message>
-        <location filename="../qml/PlayPage.qml" line="670"/>
+        <location filename="../qml/PlayPage.qml" line="713"/>
         <source>dBTP</source>
         <translation>dBTP</translation>
     </message>
     <message>
-        <location filename="../qml/PlayPage.qml" line="680"/>
-        <location filename="../qml/PlayPage.qml" line="708"/>
-        <location filename="../qml/PlayPage.qml" line="715"/>
-        <location filename="../qml/PlayPage.qml" line="724"/>
-        <location filename="../qml/PlayPage.qml" line="731"/>
-        <location filename="../qml/PlayPage.qml" line="737"/>
-        <location filename="../qml/PlayPage.qml" line="743"/>
+        <location filename="../qml/PlayPage.qml" line="723"/>
         <location filename="../qml/PlayPage.qml" line="751"/>
-        <location filename="../qml/PlayPage.qml" line="769"/>
+        <location filename="../qml/PlayPage.qml" line="758"/>
+        <location filename="../qml/PlayPage.qml" line="767"/>
+        <location filename="../qml/PlayPage.qml" line="774"/>
+        <location filename="../qml/PlayPage.qml" line="780"/>
+        <location filename="../qml/PlayPage.qml" line="786"/>
+        <location filename="../qml/PlayPage.qml" line="794"/>
+        <location filename="../qml/PlayPage.qml" line="812"/>
         <source>—</source>
         <translation>—</translation>
     </message>
     <message>
-        <location filename="../qml/PlayPage.qml" line="688"/>
+        <location filename="../qml/PlayPage.qml" line="731"/>
         <source>This frame</source>
         <translation>המסגרת הזו</translation>
     </message>
     <message>
-        <location filename="../qml/PlayPage.qml" line="691"/>
+        <location filename="../qml/PlayPage.qml" line="734"/>
         <source>At play time · access unit %1</source>
         <translation>בזמן ההשמעה · יחידת גישה %1</translation>
     </message>
     <message>
-        <location filename="../qml/PlayPage.qml" line="704"/>
+        <location filename="../qml/PlayPage.qml" line="747"/>
         <source>SUBSTREAM</source>
         <translation>תת-זרם</translation>
     </message>
     <message numerus="yes">
-        <location filename="../qml/PlayPage.qml" line="706"/>
+        <location filename="../qml/PlayPage.qml" line="749"/>
         <source>%1 · %n channels</source>
         <translation>
             <numerusform>%1 · ערוץ אחד</numerusform>
@@ -4916,103 +5058,103 @@ Drop AC-3, E-AC-3, AC-4, TrueHD or MLP files (raw, MP4, Matroska or MPEG-TS) or 
         </translation>
     </message>
     <message>
-        <location filename="../qml/PlayPage.qml" line="712"/>
-        <location filename="../qml/PlayPage.qml" line="735"/>
+        <location filename="../qml/PlayPage.qml" line="755"/>
+        <location filename="../qml/PlayPage.qml" line="778"/>
         <source>DIALNORM</source>
         <translation>DIALNORM</translation>
     </message>
     <message>
-        <location filename="../qml/PlayPage.qml" line="714"/>
+        <location filename="../qml/PlayPage.qml" line="757"/>
         <source>%1 (not applied)</source>
         <translation>%1 (לא מוחל)</translation>
     </message>
     <message>
-        <location filename="../qml/PlayPage.qml" line="719"/>
+        <location filename="../qml/PlayPage.qml" line="762"/>
         <source>RESTARTS</source>
         <translation>אתחולים</translation>
     </message>
     <message>
-        <location filename="../qml/PlayPage.qml" line="721"/>
+        <location filename="../qml/PlayPage.qml" line="764"/>
         <source>%1 · %2 units waited</source>
         <translation>%1 · %2 יחידות המתינו</translation>
     </message>
     <message>
-        <location filename="../qml/PlayPage.qml" line="728"/>
+        <location filename="../qml/PlayPage.qml" line="771"/>
         <source>LOSSLESS CHECKS</source>
         <translation>בדיקות ללא אובדן</translation>
     </message>
     <message>
-        <location filename="../qml/PlayPage.qml" line="730"/>
+        <location filename="../qml/PlayPage.qml" line="773"/>
         <source>%1 failed</source>
         <translation>%1 נכשלו</translation>
     </message>
     <message>
-        <location filename="../qml/PlayPage.qml" line="737"/>
+        <location filename="../qml/PlayPage.qml" line="780"/>
         <source>−%1 dB</source>
         <translation>−%1 dB</translation>
     </message>
     <message>
-        <location filename="../qml/PlayPage.qml" line="740"/>
+        <location filename="../qml/PlayPage.qml" line="783"/>
         <source>COMPR</source>
         <translation>COMPR</translation>
     </message>
     <message>
-        <location filename="../qml/PlayPage.qml" line="742"/>
+        <location filename="../qml/PlayPage.qml" line="785"/>
         <source>%1 dB</source>
         <translation>%1 dB</translation>
     </message>
     <message>
-        <location filename="../qml/PlayPage.qml" line="746"/>
+        <location filename="../qml/PlayPage.qml" line="789"/>
         <source>DYNRNG</source>
         <translation>DYNRNG</translation>
     </message>
     <message>
-        <location filename="../qml/PlayPage.qml" line="748"/>
+        <location filename="../qml/PlayPage.qml" line="791"/>
         <source>%1…%2 dB</source>
         <translation>%1…%2 dB</translation>
     </message>
     <message>
-        <location filename="../qml/PlayPage.qml" line="754"/>
+        <location filename="../qml/PlayPage.qml" line="797"/>
         <source>SHORT BLOCKS</source>
         <translation>בלוקים קצרים</translation>
     </message>
     <message>
-        <location filename="../qml/PlayPage.qml" line="758"/>
+        <location filename="../qml/PlayPage.qml" line="801"/>
         <source>%1 of %2</source>
         <translation>%1 מתוך %2</translation>
     </message>
     <message>
-        <location filename="../qml/PlayPage.qml" line="760"/>
+        <location filename="../qml/PlayPage.qml" line="803"/>
         <source>n/a</source>
         <translation>לא זמין</translation>
     </message>
     <message>
-        <location filename="../qml/PlayPage.qml" line="763"/>
+        <location filename="../qml/PlayPage.qml" line="806"/>
         <source>BITRATE</source>
         <translation>קצב סיביות</translation>
     </message>
     <message>
-        <location filename="../qml/PlayPage.qml" line="817"/>
+        <location filename="../qml/PlayPage.qml" line="860"/>
         <source>Add files</source>
         <translation>הוספת קבצים</translation>
     </message>
     <message>
-        <location filename="../qml/PlayPage.qml" line="819"/>
+        <location filename="../qml/PlayPage.qml" line="862"/>
         <source>AC-3 / E-AC-3 / AC-4 / TrueHD / MLP (*.ac3 *.ec3 *.ac4 *.thd *.mlp)</source>
         <translation>AC-3 / E-AC-3 / AC-4 / TrueHD / MLP (*.ac3 *.ec3 *.ac4 *.thd *.mlp)</translation>
     </message>
     <message>
-        <location filename="../qml/PlayPage.qml" line="820"/>
+        <location filename="../qml/PlayPage.qml" line="863"/>
         <source>All files (*)</source>
         <translation>כל הקבצים (*)</translation>
     </message>
     <message>
-        <location filename="../qml/PlayPage.qml" line="820"/>
+        <location filename="../qml/PlayPage.qml" line="863"/>
         <source>MP4, Matroska and MPEG-TS (*.mp4 *.mkv *.ts)</source>
         <translation>MP4, Matroska ו-MPEG-TS (*.mp4 *.mkv *.ts)</translation>
     </message>
     <message>
-        <location filename="../qml/PlayPage.qml" line="826"/>
+        <location filename="../qml/PlayPage.qml" line="869"/>
         <source>Add folder</source>
         <translation>הוספת תיקייה</translation>
     </message>
@@ -5077,19 +5219,19 @@ Drop AC-3, E-AC-3, AC-4, TrueHD or MLP files (raw, MP4, Matroska or MPEG-TS) or 
     </message>
     <message numerus="yes">
         <location filename="../qml/PlaySignalPathCard.qml" line="84"/>
-        <source>Substream %1, %n channels. Dialogue normalisation and dynamic range are read and not applied. Passthrough of TrueHD is not available, so it is decoded here.</source>
+        <source>Substream %1, %n channels. Dialogue normalisation and dynamic range are read and not applied.</source>
         <translation>
-            <numerusform>תת-זרם %1, ערוץ אחד. נרמול הדיאלוג וטווח הדינמיקה נקראים ואינם מוחלים. מעבר ישיר של TrueHD אינו זמין, ולכן הוא מפוענח כאן.</numerusform>
-            <numerusform>תת-זרם %1, %n ערוצים. נרמול הדיאלוג וטווח הדינמיקה נקראים ואינם מוחלים. מעבר ישיר של TrueHD אינו זמין, ולכן הוא מפוענח כאן.</numerusform>
+            <numerusform>תת-זרם %1, ערוץ אחד. נרמול הדיאלוג וטווח הדינמיקה נקראים ואינם מוחלים.</numerusform>
+            <numerusform>תת-זרם %1, %n ערוצים. נרמול הדיאלוג וטווח הדינמיקה נקראים ואינם מוחלים.</numerusform>
         </translation>
     </message>
     <message>
-        <location filename="../qml/PlaySignalPathCard.qml" line="95"/>
+        <location filename="../qml/PlaySignalPathCard.qml" line="94"/>
         <source>dialnorm −%1: %2 dB down%3</source>
         <translation>dialnorm −%1: %2 dB פחות%3</translation>
     </message>
     <message numerus="yes">
-        <location filename="../qml/PlaySignalPathCard.qml" line="99"/>
+        <location filename="../qml/PlaySignalPathCard.qml" line="98"/>
         <source> · %n objects</source>
         <translation>
             <numerusform> · אובייקט אחד</numerusform>
@@ -5097,93 +5239,93 @@ Drop AC-3, E-AC-3, AC-4, TrueHD or MLP files (raw, MP4, Matroska or MPEG-TS) or 
         </translation>
     </message>
     <message>
-        <location filename="../qml/PlaySignalPathCard.qml" line="127"/>
+        <location filename="../qml/PlaySignalPathCard.qml" line="126"/>
         <source>2 · RENDER</source>
         <translation>2 · עיבוד</translation>
     </message>
     <message>
-        <location filename="../qml/PlaySignalPathCard.qml" line="134"/>
+        <location filename="../qml/PlaySignalPathCard.qml" line="133"/>
         <source>Not rendered here</source>
         <translation>לא מעובד כאן</translation>
     </message>
     <message>
-        <location filename="../qml/PlaySignalPathCard.qml" line="136"/>
+        <location filename="../qml/PlaySignalPathCard.qml" line="135"/>
         <source>%1 onto %2 outputs</source>
         <translation>%1 על %2 פלטים</translation>
     </message>
     <message>
-        <location filename="../qml/PlaySignalPathCard.qml" line="138"/>
+        <location filename="../qml/PlaySignalPathCard.qml" line="137"/>
         <source>Not rendering</source>
         <translation>אין עיבוד</translation>
     </message>
     <message>
-        <location filename="../qml/PlaySignalPathCard.qml" line="148"/>
+        <location filename="../qml/PlaySignalPathCard.qml" line="147"/>
         <source>the receiver decodes it for its own speakers · the levels show a decode made here</source>
         <translation>המקלט מפענח אותו עבור הרמקולים שלו · הרמות מציגות פענוח שנעשה כאן</translation>
     </message>
     <message>
-        <location filename="../qml/PlaySignalPathCard.qml" line="158"/>
+        <location filename="../qml/PlaySignalPathCard.qml" line="157"/>
         <source>%1 small at %2 Hz</source>
         <translation>%1 קטנים ב-%2 Hz</translation>
     </message>
     <message>
-        <location filename="../qml/PlaySignalPathCard.qml" line="158"/>
+        <location filename="../qml/PlaySignalPathCard.qml" line="157"/>
         <source> and </source>
         <translation> ו- </translation>
     </message>
     <message>
-        <location filename="../qml/PlaySignalPathCard.qml" line="160"/>
+        <location filename="../qml/PlaySignalPathCard.qml" line="159"/>
         <source>no small speakers</source>
         <translation>אין רמקולים קטנים</translation>
     </message>
     <message>
-        <location filename="../qml/PlaySignalPathCard.qml" line="161"/>
+        <location filename="../qml/PlaySignalPathCard.qml" line="160"/>
         <source> · trims and delays</source>
         <translation> · כוונונים והשהיות</translation>
     </message>
     <message>
-        <location filename="../qml/PlaySignalPathCard.qml" line="190"/>
+        <location filename="../qml/PlaySignalPathCard.qml" line="189"/>
         <source>3 · YOU HEAR IT ON</source>
         <translation>3 · שומעים אותו על</translation>
     </message>
     <message>
-        <location filename="../qml/PlaySignalPathCard.qml" line="197"/>
+        <location filename="../qml/PlaySignalPathCard.qml" line="196"/>
         <source>No output chosen</source>
         <translation>לא נבחר פלט</translation>
     </message>
     <message>
-        <location filename="../qml/PlaySignalPathCard.qml" line="210"/>
+        <location filename="../qml/PlaySignalPathCard.qml" line="209"/>
         <source>%1 bitstream over IEC 61937 at %2 kHz</source>
         <translation>זרם סיביות %1 דרך IEC 61937 ב-%2 kHz</translation>
     </message>
     <message>
-        <location filename="../qml/PlaySignalPathCard.qml" line="213"/>
+        <location filename="../qml/PlaySignalPathCard.qml" line="212"/>
         <source>%1 ch %2 at %3 kHz</source>
         <translation>%1 ער&apos; %2 ב-%3 kHz</translation>
     </message>
     <message>
-        <location filename="../qml/PlaySignalPathCard.qml" line="215"/>
+        <location filename="../qml/PlaySignalPathCard.qml" line="214"/>
         <source>PCM</source>
         <translation>PCM</translation>
     </message>
     <message>
-        <location filename="../qml/PlaySignalPathCard.qml" line="215"/>
+        <location filename="../qml/PlaySignalPathCard.qml" line="214"/>
         <source>bitstream</source>
         <translation>זרם סיביות</translation>
     </message>
     <message>
-        <location filename="../qml/PlaySignalPathCard.qml" line="227"/>
+        <location filename="../qml/PlaySignalPathCard.qml" line="226"/>
         <source>output: your choice</source>
         <translation>פלט: הבחירה שלכם</translation>
     </message>
     <message>
-        <location filename="../qml/PlaySignalPathCard.qml" line="233"/>
+        <location filename="../qml/PlaySignalPathCard.qml" line="232"/>
         <source>Choose…</source>
         <translation>בחירה…</translation>
     </message>
     <message>
-        <location filename="../qml/PlaySignalPathCard.qml" line="249"/>
-        <source>A paired network sink isn&apos;t playing: no group is chosen as the output. Choose one above, or make one on the Network page.</source>
+        <location filename="../qml/PlaySignalPathCard.qml" line="248"/>
+        <source>A paired network sink plays nothing, because no group is the output. Choose one above, or make one on the Network page.</source>
         <translation>נגן רשת מצומד אינו מנגן: לא נבחרה קבוצה כפלט. בחרו אחת למעלה, או צרו אחת בדף הרשת.</translation>
     </message>
 </context>
@@ -5421,191 +5563,191 @@ Drop AC-3, E-AC-3, AC-4, TrueHD or MLP files (raw, MP4, Matroska or MPEG-TS) or 
     </message>
     <message>
         <location filename="../qml/Settings.qml" line="322"/>
-        <source>No sink or player has paired with this computer yet.</source>
+        <source>There is no sink or player that is paired with this computer.</source>
         <translation>אף נגן עדיין לא צומד עם המחשב הזה.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="352"/>
+        <location filename="../qml/Settings.qml" line="353"/>
         <source>SINK OR PLAYER</source>
         <translation>נגן</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="360"/>
+        <location filename="../qml/Settings.qml" line="361"/>
         <source>PAIRED</source>
         <translation>מצומד</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="401"/>
+        <location filename="../qml/Settings.qml" line="402"/>
         <source>paired %1</source>
         <translation>צומד ב-%1</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="412"/>
+        <location filename="../qml/Settings.qml" line="413"/>
         <source>Forget</source>
         <extracomment>Button: forget this pairing record. The sink or player must pair again.</extracomment>
         <translation>שכחו</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="413"/>
+        <location filename="../qml/Settings.qml" line="414"/>
         <source>Forgets this pairing; it has to pair again with a new code.</source>
         <translation>שוכח את הצימוד הזה; הוא יצטרך להצטמד שוב עם קוד חדש.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="430"/>
+        <location filename="../qml/Settings.qml" line="431"/>
         <source>Kept in this computer&apos;s settings folder, readable by your account only. Forgetting one means pairing again with a new code.</source>
         <translation>נשמרות בתיקיית ההגדרות של המחשב הזה, וקריאות רק מהחשבון שלכם. שכחת אחת פירושה צימוד מחדש עם קוד חדש.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="449"/>
+        <location filename="../qml/Settings.qml" line="450"/>
         <source>Appearance</source>
         <translation>מראה</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="456"/>
-        <location filename="../qml/Settings.qml" line="463"/>
+        <location filename="../qml/Settings.qml" line="457"/>
+        <location filename="../qml/Settings.qml" line="464"/>
         <source>Theme</source>
         <translation>ערכת נושא</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="467"/>
-        <location filename="../qml/Settings.qml" line="494"/>
-        <location filename="../qml/Settings.qml" line="518"/>
-        <location filename="../qml/Settings.qml" line="551"/>
-        <location filename="../qml/Settings.qml" line="594"/>
+        <location filename="../qml/Settings.qml" line="468"/>
+        <location filename="../qml/Settings.qml" line="495"/>
+        <location filename="../qml/Settings.qml" line="519"/>
+        <location filename="../qml/Settings.qml" line="552"/>
+        <location filename="../qml/Settings.qml" line="595"/>
         <source>System</source>
         <extracomment>Option: follow the desktop&apos;s own setting.</extracomment>
         <translation>מערכת</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="468"/>
+        <location filename="../qml/Settings.qml" line="469"/>
         <source>Light</source>
         <translation>בהיר</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="469"/>
+        <location filename="../qml/Settings.qml" line="470"/>
         <source>Dark</source>
         <translation>כהה</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="478"/>
-        <location filename="../qml/Settings.qml" line="485"/>
+        <location filename="../qml/Settings.qml" line="479"/>
+        <location filename="../qml/Settings.qml" line="486"/>
         <source>Palette</source>
         <translation>פלטה</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="489"/>
+        <location filename="../qml/Settings.qml" line="490"/>
         <source>Signal</source>
         <extracomment>Palette name. A product name: leave it as it is unless the language has an established rendering of its own.</extracomment>
         <translation>אות</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="491"/>
+        <location filename="../qml/Settings.qml" line="492"/>
         <source>Ink</source>
         <extracomment>Palette name, as &quot;Signal&quot; above.</extracomment>
         <translation>דיו</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="493"/>
+        <location filename="../qml/Settings.qml" line="494"/>
         <source>Console</source>
         <extracomment>Palette name, as &quot;Signal&quot; above.</extracomment>
         <translation>קונסולה</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="503"/>
-        <location filename="../qml/Settings.qml" line="511"/>
+        <location filename="../qml/Settings.qml" line="504"/>
+        <location filename="../qml/Settings.qml" line="512"/>
         <source>Text size</source>
         <translation>גודל טקסט</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="529"/>
+        <location filename="../qml/Settings.qml" line="530"/>
         <source>Every size in the window follows this; 100% is the size it is drawn at. System takes the text size the desktop reports and counts 9 pt as 100%.</source>
         <translation>כל הגדלים בחלון עוקבים אחר ההגדרה הזו; 100 % הוא הגודל שבו הוא מצויר. ״מערכת״ לוקח את גודל הטקסט ששולחן העבודה מדווח וסופר 9 pt כ-100 %.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="540"/>
-        <location filename="../qml/Settings.qml" line="548"/>
+        <location filename="../qml/Settings.qml" line="541"/>
+        <location filename="../qml/Settings.qml" line="549"/>
         <source>Motion</source>
         <translation>תנועה</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="552"/>
+        <location filename="../qml/Settings.qml" line="553"/>
         <source>Reduced</source>
         <translation>מופחתת</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="553"/>
+        <location filename="../qml/Settings.qml" line="554"/>
         <source>Full</source>
         <translation>מלאה</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="564"/>
+        <location filename="../qml/Settings.qml" line="565"/>
         <source>Reduced draws the waiting mark as three still squares instead of a turning spinner. System follows the desktop&apos;s own setting for animation.</source>
         <translation>מופחתת מציירת את חיווי ההמתנה כשלושה ריבועים נייחים במקום עיגול מסתובב. מערכת עוקבת אחר הגדרת האנימציה של שולחן העבודה.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="575"/>
-        <location filename="../qml/Settings.qml" line="582"/>
-        <location filename="../qml/Settings.qml" line="598"/>
+        <location filename="../qml/Settings.qml" line="576"/>
+        <location filename="../qml/Settings.qml" line="583"/>
+        <location filename="../qml/Settings.qml" line="599"/>
         <source>Language</source>
         <translation>שפה</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="626"/>
-        <source>System follows the language the desktop is set to. Applies at once. The translations are machine-made and have not been read by a speaker.</source>
+        <location filename="../qml/Settings.qml" line="627"/>
+        <source>System follows the language the desktop is set to. Applies at once. The translations are machine-made, and no speaker checked them.</source>
         <translation>מערכת עוקבת אחר השפה ששולחן העבודה מוגדר אליה. חל מיד. התרגומים נוצרו במכונה ולא נקראו בידי דובר.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="637"/>
+        <location filename="../qml/Settings.qml" line="639"/>
         <source>Diagnostics</source>
         <translation>אבחון</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="642"/>
-        <source>A text file of what Hearth has done: outputs opened, streams played, sinks found and paired, and every error. Pairing keys, codes and file paths are left out.</source>
+        <location filename="../qml/Settings.qml" line="644"/>
+        <source>A text file of what Hearth did: outputs, streams, sinks found and paired, and every error. It does not contain pairing keys, codes or file paths.</source>
         <translation>קובץ טקסט של מה ש-Hearth עשה: פלטים שנפתחו, זרמים שהושמעו, נגנים שנמצאו וצומדו, וכל שגיאה. מפתחות צימוד, קודים ונתיבי קבצים אינם נכללים.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="654"/>
+        <location filename="../qml/Settings.qml" line="656"/>
         <source>Save diagnostics…</source>
         <translation>שמרו אבחון…</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="655"/>
+        <location filename="../qml/Settings.qml" line="657"/>
         <source>Writes a plain-text support file where you choose. Nothing is sent anywhere.</source>
         <translation>כותב קובץ תמיכה בטקסט פשוט במקום שתבחרו. שום דבר לא נשלח לשום מקום.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="663"/>
+        <location filename="../qml/Settings.qml" line="665"/>
         <source>View live…</source>
         <translation>הציגו בזמן אמת…</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="664"/>
+        <location filename="../qml/Settings.qml" line="666"/>
         <source>Opens the same report in a window that keeps itself up to date. Nothing is sent anywhere.</source>
         <translation>פותח את אותו דוח בחלון שמתעדכן מעצמו. שום דבר לא נשלח לשום מקום.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="669"/>
+        <location filename="../qml/Settings.qml" line="671"/>
         <source>Copy diagnostics</source>
         <translation>העתיקו אבחון</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="670"/>
+        <location filename="../qml/Settings.qml" line="672"/>
         <source>Copies the same report to the clipboard. Nothing is sent anywhere.</source>
         <translation>מעתיק את אותו דוח ללוח. שום דבר לא נשלח לשום מקום.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="702"/>
+        <location filename="../qml/Settings.qml" line="704"/>
         <source>About</source>
         <translation>אודות</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="707"/>
+        <location filename="../qml/Settings.qml" line="709"/>
         <source>What this is, the version and build it came from, and the licences it carries.</source>
         <translation>מה זה, הגרסה והבנייה שממנה הגיע, והרישיונות שהוא נושא.</translation>
     </message>
     <message>
-        <location filename="../qml/Settings.qml" line="714"/>
+        <location filename="../qml/Settings.qml" line="716"/>
         <source>About Hearth…</source>
         <translation>אודות Hearth…</translation>
     </message>
@@ -5783,7 +5925,7 @@ Drop AC-3, E-AC-3, AC-4, TrueHD or MLP files (raw, MP4, Matroska or MPEG-TS) or 
     </message>
     <message>
         <location filename="../qml/Speakers.qml" line="198"/>
-        <source>%1 is sent a bitstream and renders it on its own speakers, so this setup is not applied to what is playing.</source>
+        <source>%1 gets a bitstream and renders it on its own speakers, so this setup does not apply to the current item.</source>
         <translation>%1 מקבל זרם סיביות ומעבד אותו ברמקולים שלו, ולכן ההגדרה הזו אינה חלה על מה שמושמע.</translation>
     </message>
     <message>
@@ -5844,256 +5986,256 @@ Drop AC-3, E-AC-3, AC-4, TrueHD or MLP files (raw, MP4, Matroska or MPEG-TS) or 
     </message>
     <message>
         <location filename="../qml/Speakers.qml" line="276"/>
-        <source>A name such as 7.1.4, or one token per output: a location, an angle such as 30/0, or a dash for an output with no speaker. A speaker marked small sends its bass to the LFE output below the crossover instead of reproducing it.</source>
+        <source>A name such as 7.1.4, or one token for each output. A token is a location, an angle such as 30/0, or a dash for an output with no speaker. A small speaker sends its bass below the crossover to the LFE output.</source>
         <translation>שם כגון 7.1.4, או אסימון אחד לכל פלט: מיקום, זווית כגון 30/0, או מקף לפלט בלי רמקול. רמקול המסומן קטן שולח את הבס שלו לפלט ה-LFE מתחת לתדר החיתוך במקום לשחזר אותו.</translation>
     </message>
     <message>
-        <location filename="../qml/Speakers.qml" line="288"/>
+        <location filename="../qml/Speakers.qml" line="289"/>
         <source>Heights</source>
         <extracomment>Section: the height speakers, those above ear level.</extracomment>
         <translation>גבהים</translation>
     </message>
     <message>
-        <location filename="../qml/Speakers.qml" line="292"/>
+        <location filename="../qml/Speakers.qml" line="293"/>
         <source>Height speaker realization</source>
         <translation>מימוש רמקולי הגובה</translation>
     </message>
     <message>
-        <location filename="../qml/Speakers.qml" line="296"/>
+        <location filename="../qml/Speakers.qml" line="297"/>
         <source>On the wall</source>
         <translation>על הקיר</translation>
     </message>
     <message>
-        <location filename="../qml/Speakers.qml" line="297"/>
+        <location filename="../qml/Speakers.qml" line="298"/>
         <source>In the ceiling</source>
         <translation>בתקרה</translation>
     </message>
     <message>
-        <location filename="../qml/Speakers.qml" line="298"/>
+        <location filename="../qml/Speakers.qml" line="299"/>
         <source>Up-firing</source>
         <translation>מכוון כלפי מעלה</translation>
     </message>
     <message>
-        <location filename="../qml/Speakers.qml" line="307"/>
+        <location filename="../qml/Speakers.qml" line="308"/>
         <source>Objects</source>
         <translation>אובייקטים</translation>
     </message>
     <message>
-        <location filename="../qml/Speakers.qml" line="351"/>
+        <location filename="../qml/Speakers.qml" line="352"/>
         <source>Speaker plan</source>
         <translation>תרשים רמקולים</translation>
     </message>
     <message>
-        <location filename="../qml/Speakers.qml" line="473"/>
+        <location filename="../qml/Speakers.qml" line="474"/>
         <source>speaker at ear level</source>
         <translation>רמקול בגובה האוזניים</translation>
     </message>
     <message>
-        <location filename="../qml/Speakers.qml" line="485"/>
+        <location filename="../qml/Speakers.qml" line="486"/>
         <source>height speaker</source>
         <translation>רמקול גובה</translation>
     </message>
     <message>
-        <location filename="../qml/Speakers.qml" line="495"/>
+        <location filename="../qml/Speakers.qml" line="496"/>
         <source>front</source>
         <extracomment>Direction label on the speaker plan: the front of the room.</extracomment>
         <translation>קדמי</translation>
     </message>
     <message>
-        <location filename="../qml/Speakers.qml" line="503"/>
-        <source>Directions follow ITU-R BS.2051: L and R sit 30° either side of centre, Ls and Rs 110° back (90° with rear surrounds present), and each height speaker sits above its own compass point, closer to the centre. The LFE feed has no direction, so it is listed rather than placed.</source>
+        <location filename="../qml/Speakers.qml" line="504"/>
+        <source>Directions follow ITU-R BS.2051. L and R are 30° from the centre. Ls and Rs are at 110°, or at 90° with rear surrounds. Each height speaker is above its own direction, nearer to the centre. The LFE feed has no direction, so it is only in the list.</source>
         <translation>הכיוונים עוקבים אחר ITU-R BS.2051: L ו-R נמצאים 30° משני צדי המרכז, Ls ו-Rs 110° לאחור (90° כשיש היקפיים אחוריים), וכל רמקול גובה נמצא מעל נקודת המצפן שלו, קרוב יותר למרכז. להזנת ה-LFE אין כיוון, ולכן היא מפורטת ולא ממוקמת.</translation>
     </message>
     <message>
-        <location filename="../qml/Speakers.qml" line="520"/>
+        <location filename="../qml/Speakers.qml" line="521"/>
         <source>Routing · speaker to device output</source>
         <translation>ניתוב · רמקול לפלט ההתקן</translation>
     </message>
     <message>
-        <location filename="../qml/Speakers.qml" line="605"/>
+        <location filename="../qml/Speakers.qml" line="606"/>
         <source>NONE</source>
         <translation>ללא</translation>
     </message>
     <message>
-        <location filename="../qml/Speakers.qml" line="666"/>
+        <location filename="../qml/Speakers.qml" line="667"/>
         <source>%1 to output %2</source>
         <translation>%1 לפלט %2</translation>
     </message>
     <message>
-        <location filename="../qml/Speakers.qml" line="719"/>
+        <location filename="../qml/Speakers.qml" line="720"/>
         <source>%1 to no output</source>
         <translation>%1 לאף פלט</translation>
     </message>
     <message>
-        <location filename="../qml/Speakers.qml" line="752"/>
+        <location filename="../qml/Speakers.qml" line="753"/>
         <source>Every speaker reaches an output, and no output carries two speakers. A speaker sent to no output is not heard, and an output no speaker reaches stays silent. Tab reaches the grid; arrow keys move through it, and Space or Enter sends the speaker to the focused output.</source>
         <translation>כל רמקול מגיע לפלט, ואף פלט אינו נושא שני רמקולים. רמקול שנשלח לאף פלט אינו נשמע, ופלט שאף רמקול אינו מגיע אליו נשאר שקט. Tab מגיע לרשת; מקשי החצים נעים בתוכה, ורווח או Enter שולחים את הרמקול לפלט שעליו המיקוד.</translation>
     </message>
     <message>
-        <location filename="../qml/Speakers.qml" line="766"/>
+        <location filename="../qml/Speakers.qml" line="767"/>
         <source>Use the device&apos;s order</source>
         <translation>השתמשו בסדר של ההתקן</translation>
     </message>
     <message>
-        <location filename="../qml/Speakers.qml" line="772"/>
+        <location filename="../qml/Speakers.qml" line="773"/>
         <source>Clear</source>
         <extracomment>Button: remove every speaker-to-output assignment.</extracomment>
         <translation>נקו</translation>
     </message>
     <message>
-        <location filename="../qml/Speakers.qml" line="786"/>
+        <location filename="../qml/Speakers.qml" line="787"/>
         <source>Levels and delays</source>
         <translation>רמות והשהיות</translation>
     </message>
     <message>
-        <location filename="../qml/Speakers.qml" line="812"/>
+        <location filename="../qml/Speakers.qml" line="813"/>
         <source>SPEAKER</source>
         <translation>רמקול</translation>
     </message>
     <message>
-        <location filename="../qml/Speakers.qml" line="817"/>
+        <location filename="../qml/Speakers.qml" line="818"/>
         <source>SIZE</source>
         <extracomment>Column heading: a speaker&apos;s size for bass management, Large or Small.</extracomment>
         <translation>גודל</translation>
     </message>
     <message>
-        <location filename="../qml/Speakers.qml" line="823"/>
+        <location filename="../qml/Speakers.qml" line="824"/>
         <source>TRIM</source>
         <extracomment>Column heading: a level adjustment for the speaker, in dB.</extracomment>
         <translation>כוונון</translation>
     </message>
     <message>
-        <location filename="../qml/Speakers.qml" line="829"/>
+        <location filename="../qml/Speakers.qml" line="830"/>
         <source>DELAY</source>
         <translation>השהיה</translation>
     </message>
     <message>
-        <location filename="../qml/Speakers.qml" line="835"/>
+        <location filename="../qml/Speakers.qml" line="836"/>
         <source>IDENTIFY</source>
         <extracomment>Column heading of the buttons that play pink noise on one speaker, to hear which it is.</extracomment>
         <translation>זיהוי</translation>
     </message>
     <message>
-        <location filename="../qml/Speakers.qml" line="887"/>
+        <location filename="../qml/Speakers.qml" line="888"/>
         <source>Size for %1</source>
         <translation>גודל עבור %1</translation>
     </message>
     <message>
-        <location filename="../qml/Speakers.qml" line="891"/>
+        <location filename="../qml/Speakers.qml" line="892"/>
         <source>Large</source>
         <extracomment>A speaker&apos;s size: a large speaker plays the full range.</extracomment>
         <translation>גדול</translation>
     </message>
     <message>
-        <location filename="../qml/Speakers.qml" line="893"/>
+        <location filename="../qml/Speakers.qml" line="894"/>
         <source>Small</source>
         <extracomment>A speaker&apos;s size: a small speaker&apos;s bass goes to the LFE output instead.</extracomment>
         <translation>קטן</translation>
     </message>
     <message>
-        <location filename="../qml/Speakers.qml" line="907"/>
+        <location filename="../qml/Speakers.qml" line="908"/>
         <source>dB</source>
         <translation>dB</translation>
     </message>
     <message>
-        <location filename="../qml/Speakers.qml" line="910"/>
+        <location filename="../qml/Speakers.qml" line="911"/>
         <source>Trim for %1, dB</source>
         <translation>כוונון עוצמה עבור %1, dB</translation>
     </message>
     <message>
-        <location filename="../qml/Speakers.qml" line="933"/>
+        <location filename="../qml/Speakers.qml" line="934"/>
         <source>ms</source>
         <translation>ms</translation>
     </message>
     <message>
-        <location filename="../qml/Speakers.qml" line="936"/>
+        <location filename="../qml/Speakers.qml" line="937"/>
         <source>Delay for %1, milliseconds</source>
         <translation>השהיה עבור %1, באלפיות שנייה</translation>
     </message>
     <message>
-        <location filename="../qml/Speakers.qml" line="963"/>
+        <location filename="../qml/Speakers.qml" line="964"/>
         <source>noise</source>
         <translation>רעש</translation>
     </message>
     <message>
-        <location filename="../qml/Speakers.qml" line="990"/>
+        <location filename="../qml/Speakers.qml" line="991"/>
         <source>Stop the identify tone on %1</source>
         <translation>עצרו את צליל הזיהוי ב-%1</translation>
     </message>
     <message>
-        <location filename="../qml/Speakers.qml" line="991"/>
+        <location filename="../qml/Speakers.qml" line="992"/>
         <source>Identify %1, pink noise</source>
         <translation>זהו את %1, רעש ורוד</translation>
     </message>
     <message>
-        <location filename="../qml/Speakers.qml" line="1017"/>
+        <location filename="../qml/Speakers.qml" line="1018"/>
         <source>Stop</source>
         <translation>עצרו</translation>
     </message>
     <message>
-        <location filename="../qml/Speakers.qml" line="1017"/>
-        <location filename="../qml/Speakers.qml" line="1101"/>
+        <location filename="../qml/Speakers.qml" line="1018"/>
+        <location filename="../qml/Speakers.qml" line="1102"/>
         <source>Identify</source>
         <extracomment>Button: play pink noise on this speaker&apos;s output, to hear which speaker it is.</extracomment>
         <translation>זיהוי</translation>
     </message>
     <message>
-        <location filename="../qml/Speakers.qml" line="1043"/>
+        <location filename="../qml/Speakers.qml" line="1044"/>
         <source>Bass management</source>
         <translation>ניהול בס</translation>
     </message>
     <message>
-        <location filename="../qml/Speakers.qml" line="1049"/>
+        <location filename="../qml/Speakers.qml" line="1050"/>
         <source>Crossover</source>
         <translation>תדר חיתוך</translation>
     </message>
     <message>
-        <location filename="../qml/Speakers.qml" line="1052"/>
+        <location filename="../qml/Speakers.qml" line="1053"/>
         <source>Crossover preset</source>
         <translation>הגדרה קבועה מראש של תדר החיתוך</translation>
     </message>
     <message>
-        <location filename="../qml/Speakers.qml" line="1068"/>
+        <location filename="../qml/Speakers.qml" line="1069"/>
         <source>Hz</source>
         <translation>Hz</translation>
     </message>
     <message>
-        <location filename="../qml/Speakers.qml" line="1071"/>
+        <location filename="../qml/Speakers.qml" line="1072"/>
         <source>Crossover, Hz</source>
         <translation>תדר חיתוך, Hz</translation>
     </message>
     <message>
-        <location filename="../qml/Speakers.qml" line="1090"/>
+        <location filename="../qml/Speakers.qml" line="1091"/>
         <source>Any value from 40 to 250 Hz. Only speakers marked small above are affected; with none, this has nothing to cross over.</source>
         <translation>כל ערך מ-40 עד 250 Hz. רק רמקולים המסומנים קטנים למעלה מושפעים; אם אין כאלה, אין מה לחתוך.</translation>
     </message>
     <message>
-        <location filename="../qml/Speakers.qml" line="1106"/>
+        <location filename="../qml/Speakers.qml" line="1107"/>
         <source>Pink noise on one output at a time, to hear where it comes out. An LFE output gets 30 to 80 Hz.</source>
         <translation>רעש ורוד בפלט אחד בכל פעם, כדי לשמוע מאיפה הוא יוצא. פלט LFE מקבל 30 עד 80 Hz.</translation>
     </message>
     <message>
-        <location filename="../qml/Speakers.qml" line="1116"/>
+        <location filename="../qml/Speakers.qml" line="1117"/>
         <source>Level</source>
         <translation>רמה</translation>
     </message>
     <message>
-        <location filename="../qml/Speakers.qml" line="1119"/>
+        <location filename="../qml/Speakers.qml" line="1120"/>
         <source>Identify level</source>
         <translation>רמת הזיהוי</translation>
     </message>
     <message>
-        <location filename="../qml/Speakers.qml" line="1123"/>
+        <location filename="../qml/Speakers.qml" line="1124"/>
         <source>-30 dB</source>
         <translation>-30 dB</translation>
     </message>
     <message>
-        <location filename="../qml/Speakers.qml" line="1124"/>
+        <location filename="../qml/Speakers.qml" line="1125"/>
         <source>-20 dB</source>
         <translation>-20 dB</translation>
     </message>
     <message>
-        <location filename="../qml/Speakers.qml" line="1125"/>
+        <location filename="../qml/Speakers.qml" line="1126"/>
         <source>-12 dB</source>
         <translation>-12 dB</translation>
     </message>
@@ -6160,17 +6302,17 @@ Drop AC-3, E-AC-3, AC-4, TrueHD or MLP files (raw, MP4, Matroska or MPEG-TS) or 
 <context>
     <name>iclforge::hearth::ui::HearthController</name>
     <message>
-        <location filename="../../src/hearth_controller.cpp" line="1669"/>
+        <location filename="../../src/hearth_controller.cpp" line="1729"/>
         <source>This build carries no embedded notices file (:/notices/NOTICES.txt was not compiled in); the NOTICES.txt beside the application and the repository&apos;s LICENSE say what it ships.</source>
         <translation>בנייה זו אינה נושאת קובץ הודעות מוטמע (:/notices/NOTICES.txt לא הודר לתוכה); קובץ NOTICES.txt שליד היישום וקובץ LICENSE שבמאגר אומרים מה היא כוללת.</translation>
     </message>
     <message>
-        <location filename="../../src/hearth_controller.cpp" line="2868"/>
+        <location filename="../../src/hearth_controller.cpp" line="3049"/>
         <source>saved to %1</source>
         <translation>נשמר אל %1</translation>
     </message>
     <message>
-        <location filename="../../src/hearth_controller.cpp" line="2871"/>
+        <location filename="../../src/hearth_controller.cpp" line="3052"/>
         <source>could not write %1: %2</source>
         <translation>לא ניתן היה לכתוב את %1: %2</translation>
     </message>
@@ -6178,28 +6320,43 @@ Drop AC-3, E-AC-3, AC-4, TrueHD or MLP files (raw, MP4, Matroska or MPEG-TS) or 
 <context>
     <name>iclforge::hearth::ui::MicrophoneController</name>
     <message>
-        <location filename="../../src/microphone_controller.cpp" line="414"/>
+        <location filename="../../src/microphone_controller.cpp" line="420"/>
         <source>Turn the microphone on first.</source>
         <translation>הפעילו קודם את המיקרופון.</translation>
     </message>
     <message>
-        <location filename="../../src/microphone_controller.cpp" line="701"/>
-        <source>Nothing is playing.</source>
+        <location filename="../../src/microphone_controller.cpp" line="607"/>
+        <source>The take&apos;s description cannot be read.</source>
+        <translation>אי אפשר לקרוא את תיאור ההקלטה.</translation>
+    </message>
+    <message>
+        <location filename="../../src/microphone_controller.cpp" line="616"/>
+        <source>The take does not say where in the song it begins.</source>
+        <translation>ההקלטה אינה אומרת היכן בשיר היא מתחילה.</translation>
+    </message>
+    <message>
+        <location filename="../../src/microphone_controller.cpp" line="619"/>
+        <source>The song this was sung to is not where it was.</source>
+        <translation>השיר שאליו הוקלטה השירה כבר אינו במקומו.</translation>
+    </message>
+    <message>
+        <location filename="../../src/microphone_controller.cpp" line="806"/>
+        <source>Nothing plays now.</source>
         <translation>שום דבר לא מושמע.</translation>
     </message>
     <message>
-        <location filename="../../src/microphone_controller.cpp" line="708"/>
+        <location filename="../../src/microphone_controller.cpp" line="813"/>
         <source>Reading the melody…</source>
         <translation>קורא את המנגינה…</translation>
     </message>
     <message>
-        <location filename="../../src/microphone_controller.cpp" line="789"/>
+        <location filename="../../src/microphone_controller.cpp" line="894"/>
         <source>The microphone went away. Plug it in again and turn it back on.</source>
         <translation>המיקרופון נעלם. חברו אותו שוב והפעילו אותו מחדש.</translation>
     </message>
     <message>
-        <location filename="../../src/microphone_controller.cpp" line="793"/>
-        <source>The microphone stopped delivering audio. It may have been disconnected.</source>
+        <location filename="../../src/microphone_controller.cpp" line="898"/>
+        <source>The microphone stopped delivering audio. Make sure that it is connected.</source>
         <translation>המיקרופון הפסיק לספק שמע. ייתכן שהוא נותק.</translation>
     </message>
 </context>

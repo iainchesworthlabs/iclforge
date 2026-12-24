@@ -417,7 +417,13 @@ std::expected<RestartHeader, Error> read_restart_header(BitReader& reader,
     if (verify_crc && restart_header_crc(data, start, crc_bit) != header.crc) {
         return std::unexpected(Error{ErrorKind::kBadRestartCrc, "restart header CRC"});
     }
-    if (header.min_chan > header.max_chan || header.max_chan > header.max_matrix_chan) {
+    // min_chan one above max_chan is a substream with no channel of its own, whose matrices alone
+    // make its presentation. A mono stream's second substream is one (2, 1 and max_matrix_chan 0:
+    // one output of the two channels before it), so max_chan may be above max_matrix_chan there
+    // (ERRATA.md entry 102).
+    const bool codes_no_channel = header.min_chan == header.max_chan + 1;
+    if (!codes_no_channel &&
+        (header.min_chan > header.max_chan || header.max_chan > header.max_matrix_chan)) {
         return std::unexpected(
             Error{ErrorKind::kBadParameter, "restart header channel range (TH spec §7.4)"});
     }

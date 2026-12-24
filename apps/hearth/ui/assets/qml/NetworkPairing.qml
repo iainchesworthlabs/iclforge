@@ -49,8 +49,9 @@ RowLayout {
                 // footer swallowed most of the page (its own comment there
                 // has the full story).
                 Layout.minimumWidth: 0
-                text: qsTr("%1 has not been paired with this computer. Pairing makes a key that "
-                          + "both keep; after it, the sink takes streams from Hearth without a code.")
+                text: qsTr("%1 is not paired with this computer. Pairing makes a key that both "
+                           + "keep. After that, the sink accepts streams from Hearth without a "
+                           + "code.")
                           .arg(root.sink.name ?? "")
                 color: Theme.text
                 wrapMode: Text.WordWrap

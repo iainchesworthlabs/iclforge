@@ -122,6 +122,16 @@ updates:
     rebase-strategy: "auto"
     commit-message:
       prefix: "build"
+    # One pull request for each set whose versions move together. Dependabot changes a forced
+    # version in app/build.gradle.kts and not gradle.lockfile, so a pull request that moves a locked
+    # one fails check_gradle_forced_versions.py until the lockfile is regenerated on its branch.
+    groups:
+      netty:
+        patterns: [ "io.netty:*" ]
+      protobuf:
+        patterns: [ "com.google.protobuf:*" ]
+      bouncycastle:
+        patterns: [ "org.bouncycastle:*" ]
     ignore:
       # core-ktx 1.19.x's AAR metadata requires compileSdk >= 37, and the SDK repository has
       # no API 37 platform yet (compileSdk = 36 is the ceiling; see the comment above the
@@ -152,6 +162,16 @@ updates:
     rebase-strategy: "auto"
     commit-message:
       prefix: "build"
+    # One pull request for each set whose versions move together. Dependabot changes a forced
+    # version in app/build.gradle.kts and not gradle.lockfile, so a pull request that moves a locked
+    # one fails check_gradle_forced_versions.py until the lockfile is regenerated on its branch.
+    groups:
+      netty:
+        patterns: [ "io.netty:*" ]
+      protobuf:
+        patterns: [ "com.google.protobuf:*" ]
+      bouncycastle:
+        patterns: [ "org.bouncycastle:*" ]
     ignore:
       # A move of the Android Gradle Plugin changes the Unified Test Platform tooling it resolves
       # (9.4.1 -> 9.5.0 wanted gradle-work-action 32.5.0, the lockfile holds 32.4.1), and those

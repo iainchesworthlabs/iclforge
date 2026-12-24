@@ -3,6 +3,7 @@ iclforge_add_test_binary(iclforge-audio-tests PROJECT audio SOURCES
     test_audio_backend.cpp
     test_capture_live.cpp
     test_capture_timeline.cpp
+    test_control_mapping.cpp
     test_live_positions.cpp
     test_monitor_live.cpp
     test_passthrough_live.cpp
@@ -32,6 +33,7 @@ target_link_libraries(iclforge-audio-tests PRIVATE iclforge::audio iclforge::ac3
 # ---------------------------------------------------------------------------
 if(ICLFORGE_AUDIO_BACKEND STREQUAL "alsa")
     target_sources(iclforge-audio-tests PRIVATE
+        backend/alsa/test_alsa_device_events.cpp
         backend/alsa/test_alsa_device_names.cpp
         backend/alsa/test_alsa_eld_parsing.cpp
         # Software ALSA devices (tests/support/alsa_null_device.hpp): the backend's
@@ -43,7 +45,9 @@ if(ICLFORGE_AUDIO_BACKEND STREQUAL "alsa")
     # this target only, and only in this configuration.
     target_include_directories(iclforge-audio-tests PRIVATE "${ICLFORGE_AUDIO_BACKEND_DIR}")
 elseif(ICLFORGE_AUDIO_BACKEND STREQUAL "pipewire")
-    target_sources(iclforge-audio-tests PRIVATE backend/pipewire/test_pipewire_support.cpp)
+    target_sources(iclforge-audio-tests PRIVATE
+        backend/pipewire/test_pipewire_support.cpp
+        backend/pipewire/test_tap_graph.cpp)
     target_include_directories(iclforge-audio-tests PRIVATE "${ICLFORGE_AUDIO_BACKEND_DIR}")
     # test_pipewire_support.cpp includes pipewire_support.hpp directly, which
     # in turn includes PipeWire's own headers - the same PkgConfig::PipeWire
@@ -82,4 +86,9 @@ endif()
 # Windows: iclforge_audio already carries that requirement for any static-library
 # consumer, this binary included.
 target_include_directories(iclforge-audio-tests PRIVATE "${ICLFORGE_AUDIO_NET_DIR}")
-
+# test_control_mapping.cpp tests the MIDI and game-controller maps with no device.
+target_include_directories(iclforge-audio-tests PRIVATE "${ICLFORGE_AUDIO_CONTROL_DIR}")
+if(LINUX)
+    # A FIFO stands in for a device node, so the whole path from read() to the cursor runs.
+    target_sources(iclforge-audio-tests PRIVATE test_control_nodes_linux.cpp)
+endif()

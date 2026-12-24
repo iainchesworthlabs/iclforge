@@ -401,8 +401,8 @@ TestCase {
             banner = findChild(page, "networkGroupPromptBanner");
             return banner !== null && banner.visible;
         }, 10000, "no post-pairing group prompt for a paired, ungrouped sink");
-        verify(H.textContaining(page, "isn't playing anything yet") !== null,
-               "the prompt does not say the sink isn't playing anything");
+        verify(H.textContaining(page, "plays nothing yet") !== null,
+               "the prompt does not say that the sink plays nothing");
 
         // Whichever sub-state is showing - this environment's own groups,
         // not necessarily none - get the sink into a NEW group of its own

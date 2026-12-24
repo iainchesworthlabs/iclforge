@@ -158,7 +158,7 @@ dialog::backdrop{background:#0009}
 </dl>
 <ul id="ss-servers" class="servers" aria-label="Paired servers" hidden></ul>
 <table id="ss-levels" hidden><caption>Levels over the last 100 ms</caption><thead><tr><th scope="col">Output</th><th scope="col">Peak</th><th scope="col">RMS</th></tr></thead><tbody id="ss-rows"></tbody></table>
-<p class="help">The board keeps a pairing for each server it has paired with. One server plays to it at a time: one that starts playing takes over from the last.</p>
+<p class="help">The board keeps a pairing for each paired server. One server plays to it at a time. If a second server starts to play, it replaces the first.</p>
 <div class="actions">
 <button id="ss-cancel" type="button" hidden>Cancel pairing</button>
 <button id="ss-allow" type="button">Allow pairing</button>
@@ -256,7 +256,7 @@ dialog::backdrop{background:#0009}
 <p id="zone-now" class="val"></p>
 <div id="zone-pick" class="inline" hidden><select id="zone-select" aria-describedby="zone-help"></select><select id="zone-city" aria-label="City"></select></div>
 <div class="inline"><input id="zone-input" type="text" maxlength="63" autocomplete="off" spellcheck="false" placeholder="Another zone" aria-label="Another time zone, as a POSIX string"><button type="submit" class="primary">Save</button></div>
-<p id="zone-help" class="help">Choose a region and a city (Other, then UTC, is no zone), or type a POSIX time zone for a place that is not in the list, such as AEST-10AEDT,M10.1.0,M4.1.0/3 (its offset counts hours west of UTC), and Save.</p>
+<p id="zone-help" class="help">Choose a region and a city, and Save. Other, then UTC, is no zone. If a place is not in the list, type a POSIX time zone, such as AEST-10AEDT,M10.1.0,M4.1.0/3. Its offset counts hours west of UTC.</p>
 </div>
 </form>
 <form id="ntp-form" class="row">
@@ -273,7 +273,7 @@ dialog::backdrop{background:#0009}
 <div class="panel">
 <p id="sound-note" class="note" hidden></p>
 <div class="scroll" role="region" aria-label="Levels and distances, scrolls sideways" tabindex="0"><table id="trim"><caption>Level and distance of each speaker</caption><thead><tr><th scope="col">Speaker</th><th scope="col">Level, dB</th><th scope="col">Distance, m</th><th scope="col">Delay</th><th scope="col">Tone</th></tr></thead><tbody id="trim-rows"></tbody></table></div>
-<p class="help">Distance is from where you sit: the nearer speakers are delayed so that the sound of all of them arrives together, and the farthest is not. A tone is quiet and stops by itself.</p>
+<p class="help">Distance is from where you sit. The nearer speakers have a delay, so that the sound of all of them arrives together. A tone is quiet and stops by itself.</p>
 <div class="actions"><button id="tone-all" type="button">Play each speaker</button><button id="tone-off" type="button">Stop the tone</button><button id="trim-reset" type="button" class="danger">Reset levels and distances</button></div>
 </div>
 </section>
@@ -323,7 +323,7 @@ dialog::backdrop{background:#0009}
 <div hidden><dt>Last crash</dt><dd id="fw-crash"></dd></div>
 </dl>
 <progress id="fw-sent" aria-label="Sent" hidden></progress>
-<p class="help">An update is written beside the image the board runs, and the board goes back to that image by itself if the new one does not work. <a id="fw-dump" href="firmware/coredump" download="coredump.bin" hidden>Save the core dump</a> <a href="log">Recent console output</a></p>
+<p class="help">An update goes in the other slot, not over the image the board runs. If the new image does not work, the board goes back to the old one. <a id="fw-dump" href="firmware/coredump" download="coredump.bin" hidden>Save the core dump</a> <a href="log">Recent console output</a></p>
 <div class="actions">
 <button id="fw-pick" type="button" class="primary">Update firmware…</button>
 <button id="fw-restart" type="button">Restart</button>

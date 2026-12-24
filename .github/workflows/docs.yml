@@ -6,6 +6,7 @@ on:
     paths:
       - "docs/**"
       - "mkdocs.yml"
+      - "tools/docs/**"
       - "requirements/requirements-docs.in"
       - "requirements/requirements-docs.txt"
       - ".github/workflows/docs.yml"
@@ -35,6 +36,7 @@ on:
     paths:
       - "docs/**"
       - "mkdocs.yml"
+      - "tools/docs/**"
       # What the deploy job runs to fill the sink installer.
       - "tools/hearth/installer_site.py"
       - "tools/hearth/ota.py"
@@ -119,7 +121,20 @@ jobs:
           done
           exit "$status"
 
-      - run: mkdocs build --strict
+      - name: Install Doxygen
+        run: |
+          attempt=1
+          until sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends doxygen
+          do
+            echo "::warning title=apt-get::attempt $attempt of 3 failed"
+            [ "$attempt" -lt 3 ] || exit 1
+            attempt=$((attempt + 1))
+            sleep 30
+          done
+
+      # `mkdocs build --strict` and the API reference. No older version: the deploy job adds those.
+      - name: Build the site
+        run: python3 tools/docs/build_site.py --out site
 
       # Advisory only: Material for MkDocs is in maintenance mode and its own maintainers'
       # answer to what replaces it is Zensical (github.com/zensical/zensical), not MkDocs 2.0 -
@@ -139,9 +154,9 @@ jobs:
     permissions:
       contents: write
     steps:
-      # persist-credentials: false - mkdocs gh-deploy below pushes to the
+      # persist-credentials: false - ghp-import below pushes to the
       # gh-pages branch through its own explicitly-scoped remote instead (see
-      # "Configure git for gh-deploy"), mirroring _build.yml's quality-trend
+      # "Configure git for the deployment"), mirroring _build.yml's quality-trend
       # job. Leaving actions/checkout's token persisted in this working
       # tree's git config for the whole job would just be an unused,
       # avoidable credential sitting around.
@@ -155,9 +170,9 @@ jobs:
 
       - run: pip install --require-hashes -r requirements/requirements-docs.txt
 
-      # Rebuilds both WASM demos (apps/demos/wasm, WASM browser demo and UX6) fresh and
-      # overwrites the committed docs/assets/wasm-{decode,encode}-demo/ copies
-      # before `mkdocs gh-deploy` runs its own `mkdocs build` internally - so
+      # Rebuilds the WASM demos (apps/demos/wasm) fresh and
+      # overwrites the committed docs/assets/wasm-{decode,encode}-demo/ copies (the AC-4 and TrueHD demos have none)
+      # before the site is built below - so
       # what actually gets published always reflects current source, not
       # whatever happened to be committed. The committed copies stay in the
       # tree as a working fallback for local `mkdocs build` (and this job's
@@ -167,10 +182,10 @@ jobs:
       # job's runner the way _build.yml's Linux legs can assume it (this
       # workflow never otherwise touches a C++ toolchain), so it's installed
       # explicitly here rather than trusted.
-      - name: Install Ninja
+      - name: Install Ninja and Doxygen
         run: |
           attempt=1
-          until sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ninja-build
+          until sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ninja-build doxygen
           do
             echo "::warning title=apt-get::attempt $attempt of 3 failed"
             [ "$attempt" -lt 3 ] || exit 1
@@ -178,7 +193,7 @@ jobs:
             sleep 30
           done
 
-      - uses: iainchesworthlabs/icl-common-infra/actions/setup-emscripten@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
+      - uses: iainchesworthlabs/icl-common-infra/actions/setup-emscripten@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
 
       # iclforge-wasm-decoder (WASM streaming decoder package, bindings/js/) has to be built before the
       # Emscripten rebuild below, which copies bindings/js/dist/ alongside the
@@ -203,12 +218,15 @@ jobs:
           set -euo pipefail
           cmake --preset config-wasm-emscripten
           cmake --build build/config-wasm-emscripten
-          mkdir -p build/config-wasm-emscripten/bin/wasm_decode_demo/package
-          cp -r bindings/js/dist/. build/config-wasm-emscripten/bin/wasm_decode_demo/package/
-          rm -rf docs/assets/wasm-decode-demo docs/assets/wasm-encode-demo
-          mkdir -p docs/assets/wasm-decode-demo docs/assets/wasm-encode-demo
-          cp -r build/config-wasm-emscripten/bin/wasm_decode_demo/. docs/assets/wasm-decode-demo/
-          cp -r build/config-wasm-emscripten/bin/wasm_encode_demo/. docs/assets/wasm-encode-demo/
+          for demo in decode ac4 truehd; do
+            mkdir -p "build/config-wasm-emscripten/bin/wasm_${demo}_demo/package"
+            cp -r bindings/js/dist/. "build/config-wasm-emscripten/bin/wasm_${demo}_demo/package/"
+          done
+          for demo in decode encode ac4 truehd; do
+            rm -rf "docs/assets/wasm-${demo}-demo"
+            mkdir -p "docs/assets/wasm-${demo}-demo"
+            cp -r "build/config-wasm-emscripten/bin/wasm_${demo}_demo/." "docs/assets/wasm-${demo}-demo/"
+          done
 
       # The Hearth sink installer (docs/hearth/sink-installer.md) flashes a board from
       # the browser with ESP Web Tools. The site serves its own copy rather than a CDN's, so a reader's
@@ -246,7 +264,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python3 tools/hearth/installer_site.py --release latest --out docs/assets/sink-installer
 
-      - name: Configure git for gh-deploy
+      - name: Configure git for the deployment
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -255,4 +273,29 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
 
-      - run: mkdocs gh-deploy --force --clean
+      # The deployment replaces the whole branch, so the versions that are on it are taken along. The
+      # newest release is built from its tag when it is not among them. release.yml dispatches this
+      # workflow once a release is up, which is when that happens.
+      - name: Build the site with its versions
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/previous"
+          git fetch --depth 1 origin gh-pages
+          if git cat-file -e FETCH_HEAD:versions 2>/dev/null; then
+            git archive FETCH_HEAD versions | tar -x -C "$RUNNER_TEMP/previous"
+          fi
+          tag="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=20" \
+            --jq '[.[] | select(.draft | not)][0].tag_name // empty')"
+          release=()
+          if [ -n "$tag" ]; then
+            git fetch --depth 1 origin "refs/tags/$tag:refs/tags/$tag"
+            release=(--release "$tag")
+          fi
+          python3 tools/docs/build_site.py --out site --previous "$RUNNER_TEMP/previous/versions" "${release[@]}"
+
+      # What `mkdocs gh-deploy --force` does after its own build, which has no place for the API
+      # reference and the versions. ghp-import comes with mkdocs.
+      - name: Publish to the gh-pages branch
+        run: ghp-import --no-jekyll --force --push --remote origin --branch gh-pages --message "Deploy $GITHUB_SHA" site

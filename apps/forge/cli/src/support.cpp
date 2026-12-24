@@ -34,6 +34,7 @@
 #include "code_pages.hpp"
 #include "commands/truehd.hpp"
 #include "container_input.hpp"
+#include "qc_report.hpp"
 #include "exit_codes.hpp"
 #include "iclforge/ac3/analysis/levels.hpp"
 #include "iclforge/ac3/core/eac3_tables.hpp"
@@ -156,7 +157,7 @@ bool parse_pgm_scale(std::string_view text, int& out) {
     // A leading + is how a signed decibel figure reads on a mixing desk and
     // in this option's own documentation, but from_chars (parse_double) does
     // not accept one - it is not part of the grammar C++ gives it.
-    if (text.starts_with("+")) {
+    if (text.starts_with('+')) {
         text.remove_prefix(1);
     }
     double db = 0.0;
@@ -1655,8 +1656,9 @@ bool parse_options(std::span<char*> tokens, Options& out, std::string_view comma
             out.hls_fallback_51 = true;
             continue;
         }
-        if (token == "insert") {
+        if (token == "insert" || token == "insert=next-rate") {
             out.insert_missing = true;
+            out.insert_next_rate = token != "insert";
             continue;
         }
         // decode's strict mode: a decode that lost frames or units exits 2 (DecodeLoss). Scoped to
@@ -2415,6 +2417,18 @@ bool parse_options(std::span<char*> tokens, Options& out, std::string_view comma
                 case MetadataOptionResult::kNotMetadata:
                     break;
             }
+        }
+        // The AC-3 core of a Blu-ray TrueHD track.
+        if (key == "truehd-core" && (command == "ts" || command == "remux" ||
+                                     command == "truehd-encode" || command == "truehd-atmos")) {
+            if (value.empty()) {
+                fmt::println(stderr,
+                             "error: truehd-core needs the path of an AC-3 file, or a bitrate in "
+                             "kbit/s to encode one at");
+                return false;
+            }
+            out.thd_core = std::string{value};
+            continue;
         }
         // TrueHD Atmos encoding: the bed and the LFE of the objects.
         if (command == "truehd-atmos" && key == "truehd-bed") {
@@ -3425,26 +3439,39 @@ bool parse_options(std::span<char*> tokens, Options& out, std::string_view comma
             continue;
         }
         if (key == "positions") {
-            // <scheme>:[<bind>:]<port> - see PositionSourceSpec's own
-            // comment in support.hpp for the grammar and why it is
-            // scheme-prefixed. Split on the FIRST ':' for the scheme, then
+            // <scheme>:<where> - see PositionSourceSpec's own comment in support.hpp for
+            // what each scheme takes. Split on the FIRST ':' for the scheme, then
             // (if a second ':' remains) the LAST ':' for bind vs port - an
             // IPv4 dotted-quad has no colons of its own, so this never
             // misreads one as part of the port.
             const auto scheme_end = value.find(':');
             if (scheme_end == std::string_view::npos) {
-                fmt::println(stderr, "error: positions= needs a scheme (positions=osc:<port>)");
+                fmt::println(stderr,
+                             "error: positions= needs a scheme (positions=osc:<port>, "
+                             "positions=midi:<device> or positions=gamepad:<device>)");
                 return false;
             }
             const auto scheme = value.substr(0, scheme_end);
+            const auto rest = value.substr(scheme_end + 1);
+            if (scheme == "midi" || scheme == "gamepad") {
+                if (rest.empty()) {
+                    fmt::println(stderr,
+                                 "error: positions={}: needs a device: its index in 'forge "
+                                 "devices', or part of its name",
+                                 scheme);
+                    return false;
+                }
+                out.positions = PositionSourceSpec{
+                    .scheme = std::string{scheme}, .bind = {}, .device = std::string{rest}};
+                continue;
+            }
             if (scheme != "osc") {
                 fmt::println(stderr,
-                             "error: positions= scheme must be 'osc' (got '{}'; MIDI and a "
-                             "game controller are not implemented yet)",
+                             "error: positions= scheme must be 'osc', 'midi' or 'gamepad' (got "
+                             "'{}')",
                              scheme);
                 return false;
             }
-            const auto rest = value.substr(scheme_end + 1);
             std::string_view bind_token = "local";
             std::string_view port_token = rest;
             if (const auto bind_end = rest.rfind(':'); bind_end != std::string_view::npos) {
@@ -3471,7 +3498,8 @@ bool parse_options(std::span<char*> tokens, Options& out, std::string_view comma
             }
             out.positions = PositionSourceSpec{.scheme = std::string{scheme},
                                                .bind = std::move(bind_address),
-                                               .port = static_cast<std::uint16_t>(port_value)};
+                                               .port = static_cast<std::uint16_t>(port_value),
+                                               .device = {}};
             continue;
         }
         if (key == "fmp4-window") {
@@ -3496,6 +3524,20 @@ bool parse_options(std::span<char*> tokens, Options& out, std::string_view comma
                 }
             }
             out.qc_preset = std::string{value};
+            continue;
+        }
+        if (key == "report") {
+            if (command != "qc") {
+                fmt::println(stderr, "error: report= is a 'qc' option");
+                return false;
+            }
+            if (!iclforge::apps::qc_report_format(value)) {
+                fmt::println(stderr,
+                             "error: report= takes a file name ending in .json or .html (got '{}')",
+                             value);
+                return false;
+            }
+            out.qc_reports.emplace_back(value);
             continue;
         }
         if (key == "json") {
@@ -4866,8 +4908,36 @@ std::vector<std::byte> read_all(std::string_view path) {
     return bytes;
 }
 
+void note_packed_audio(std::string_view in_path, const iclforge::apps::PackedAudio& packed) {
+    if (quiet_mode()) {
+        return;
+    }
+    fmt::println(stderr, "note: {} is HLS packed audio: set aside {} ID3v2 tag(s) ({} bytes){}",
+                 in_path, packed.tags, packed.tag_bytes,
+                 packed.first_timestamp
+                     ? fmt::format("; the first segment starts at {:.3f} s",
+                                   static_cast<double>(*packed.first_timestamp) / 90000.0)
+                     : std::string{});
+}
+
+void warn_codec_changed(std::string_view in_path, std::string_view codec) {
+    fmt::println(
+        stderr,
+        "warning: {}: the programme goes on in another codec after its {}, and only the {} "
+        "is read",
+        in_path, codec, codec);
+}
+
+void warn_language_changed(std::string_view in_path, std::string_view language) {
+    fmt::println(stderr,
+                 "warning: {}: the programme goes on in another language after its {} audio, and "
+                 "only the {} audio is read",
+                 in_path, language, language);
+}
+
 std::vector<std::byte> read_elementary_stream(std::string_view in_path, bool reads_truehd,
-                                              std::size_t* ac3_core_frames) {
+                                              std::size_t* ac3_core_frames,
+                                              iclforge::apps::CutEnds* cut) {
     auto bytes = read_all(in_path);
     if (bytes.empty()) {
         fmt::println(stderr, "error: cannot read {}", in_path);
@@ -4885,8 +4955,23 @@ std::vector<std::byte> read_elementary_stream(std::string_view in_path, bool rea
         fmt::println(stderr, "error: {} is a {}", in_path, result.error);
         return {};
     }
+    if (const auto note = iclforge::apps::cut_ends_note(result.cut); !note.empty()) {
+        fmt::println(stderr, "note: {}: {}", in_path, note);
+    }
+    if (cut != nullptr) {
+        *cut = result.cut;
+    }
     if (ac3_core_frames != nullptr) {
         *ac3_core_frames = 0;
+    }
+    if (result.container.codec_changed && result.codec.has_value()) {
+        warn_codec_changed(in_path, iclforge::apps::codec_name(*result.codec));
+    }
+    if (result.container.language_changed) {
+        warn_language_changed(in_path, result.container.language);
+    }
+    if (result.packed_audio) {
+        note_packed_audio(in_path, *result.packed_audio);
     }
     // A TrueHD track of a Blu-ray transport stream may carry an AC-3 core between its access units.
     const bool transport_truehd =
@@ -5213,266 +5298,12 @@ RecordingSink::Config take_sink_config(const Options& meta, const TakePlan& take
                                  .sample_rate = sample_rate_hz,
                                  .channels = take.rendered_channels,
                                  .fmp4_window_segments = meta.fmp4_window_segments};
-    const iclforge::ac4::Toc* toc = encoder != nullptr ? encoder->ac4_toc() : nullptr;
-    if (toc == nullptr) {
+    if (encoder == nullptr || encoder->ac4_toc() == nullptr) {
         return config;
     }
-    RecordingSink::Ac4Carriage ac4;
-    // A PES timestamp's step. The 1000/1001 rates' frames alternate in
-    // length, which a fixed step cannot follow; the encoder writes frame
-    // rate index 13 unless asked otherwise, whose frames do not.
-    ac4.samples_per_frame = iclforge::ac4::samples_per_frame(*toc).value_or(2048);
-    // IEC 61937-14's smallest burst type that carries the rate's largest
-    // frame, as run_spdif chooses it for a finished stream; no carrier where
-    // none does.
-    ac4.carrier_rate_hz = 0;
-    const int fs_index = toc->sample_rate_hz == 44100 ? 0 : 1;
-    if (const auto type = iclforge::containers::iec61937::ac4_burst_type_for(
-            encoder->ac4_max_frame_bytes(), fs_index, toc->frame_rate_index)) {
-        if (const auto timing = iclforge::containers::iec61937::ac4_burst_timing(
-                *type, fs_index, toc->frame_rate_index)) {
-            const bool hbr16 = *type == iclforge::containers::iec61937::BurstDataType::kAc4Hbr16;
-            ac4.burst_type = *type;
-            ac4.carrier_rate_hz = hbr16 ? timing->link_rate_hz / 4 : timing->link_rate_hz;
-            ac4.carrier_channels = hbr16 ? 8 : 2;
-        }
-    }
-    // TS 103 190-2 Annexes E, G and H: the 'ac-4' sample entry, Table E.1's
-    // time scale, Table H.1's brands, and the manifests' values for the
-    // presentation with the widest compatibility, as fmp4 writes them.
-    if (const auto timing = iclforge::ac4::media_timing(*toc)) {
-        ac4.fmp4.audio = iclforge::containers::mp4::AudioTrack{
-            .codec_id = std::string{iclforge::containers::mp4::kCodecAc4},
-            .sample_rate = static_cast<std::uint32_t>(toc->sample_rate_hz),
-            .channels = 2,  // TS 103 190-2 E.4.5
-            .samples_per_frame = timing->sample_delta,
-            .codec_config = iclforge::ac4::build_dac4(*toc),
-            .rfc6381 = iclforge::ac4::rfc6381_codec_string(*toc),
-            .timescale = timing->timescale};
-    }
-    ac4.fmp4.brands = {"ca4m", "ca4s"};
-    if (const std::optional<int> channels = iclforge::ac4::presentation_channel_count(*toc)) {
-        ac4.fmp4.hls.channels_attribute = fmt::format("{}", *channels);
-    }
-    if (const auto configuration = iclforge::ac4::dash_channel_configuration(*toc)) {
-        ac4.fmp4.dash.channel_configuration = iclforge::containers::mp4::Descriptor{
-            .scheme_id_uri = configuration->scheme_id_uri, .value = configuration->value};
-    }
-    for (const iclforge::ac4::ManifestDescriptor& property :
-         iclforge::ac4::dash_supplemental_properties(*toc)) {
-        ac4.fmp4.dash.supplemental_properties.push_back(iclforge::containers::mp4::Descriptor{
-            .scheme_id_uri = property.scheme_id_uri, .value = property.value});
-    }
     config.channels = 2;
-    config.ac4 = std::move(ac4);
+    config.ac4 = iclforge::apps::ac4_carriage(*encoder);
     return config;
-}
-
-std::optional<iclforge::ac3::meta::ProfileId> profile_id_of(const iclforge::ac3::meta::Profile& p) {
-    for (const auto id :
-         {iclforge::ac3::meta::ProfileId::kFilmStandard, iclforge::ac3::meta::ProfileId::kFilmLight,
-          iclforge::ac3::meta::ProfileId::kMusicStandard,
-          iclforge::ac3::meta::ProfileId::kMusicLight, iclforge::ac3::meta::ProfileId::kSpeech}) {
-        const iclforge::ac3::meta::Profile q = iclforge::ac3::meta::profile(id);
-        if (p.null_low_db == q.null_low_db && p.null_high_db == q.null_high_db &&
-            p.boost_ratio == q.boost_ratio && p.max_boost_db == q.max_boost_db &&
-            p.early_cut_ratio == q.early_cut_ratio && p.early_cut_end_db == q.early_cut_end_db &&
-            p.cut_ratio == q.cut_ratio && p.attack_ms == q.attack_ms &&
-            p.release_ms == q.release_ms) {
-            return id;
-        }
-    }
-    return std::nullopt;
-}
-
-iclforge::ac4::DrcProfile ac4_profile_of(iclforge::ac3::meta::ProfileId id) {
-    switch (id) {
-        case iclforge::ac3::meta::ProfileId::kFilmStandard:
-            return iclforge::ac4::DrcProfile::kFilmStandard;
-        case iclforge::ac3::meta::ProfileId::kFilmLight:
-            break;
-        case iclforge::ac3::meta::ProfileId::kMusicStandard:
-            return iclforge::ac4::DrcProfile::kMusicStandard;
-        case iclforge::ac3::meta::ProfileId::kMusicLight:
-            return iclforge::ac4::DrcProfile::kMusicLight;
-        case iclforge::ac3::meta::ProfileId::kSpeech:
-            return iclforge::ac4::DrcProfile::kSpeech;
-    }
-    return iclforge::ac4::DrcProfile::kFilmLight;
-}
-
-iclforge::ac4::EncoderConfig ac4_config_for(const plan::Plan& p) {
-    iclforge::ac4::EncoderConfig config;
-    config.channels = static_cast<int>(plan::coded_channels(plan::resolve(p)).size());
-    config.sample_rate_hz = static_cast<int>(iclforge::ac3::sample_rate_hz(p.sample_rate));
-    config.bitrate_kbps = static_cast<int>(p.bitrate_kbps);
-    config.dialnorm_db = -static_cast<double>(p.meta.dialnorm);
-    if (p.meta.drc.has_value()) {
-        if (const auto id = profile_id_of(*p.meta.drc)) {
-            iclforge::ac4::DrcConfig drc;
-            drc.profile = ac4_profile_of(*id);
-            config.drc = drc;
-        }
-    }
-    return config;
-}
-
-TakeEncoder::TakeEncoder() = default;
-TakeEncoder::~TakeEncoder() = default;
-TakeEncoder::TakeEncoder(TakeEncoder&&) noexcept = default;
-TakeEncoder& TakeEncoder::operator=(TakeEncoder&&) noexcept = default;
-
-namespace {
-
-// Where AC-4's encoder takes a coded channel (iclforge::ac4::EncoderConfig::channels):
-// L, R, C, the LFE, Ls, Rs.
-int ac4_input_rank(iclforge::ac3::eac3::chanmap::Location location) {
-    using L = iclforge::ac3::eac3::chanmap::Location;
-    switch (location) {
-        case L::kLeft:
-            return 0;
-        case L::kRight:
-            return 1;
-        case L::kCentre:
-            return 2;
-        case L::kLfe:
-            return 3;
-        case L::kLeftSurround:
-            return 4;
-        case L::kRightSurround:
-            return 5;
-        default:
-            return 99;
-    }
-}
-
-}  // namespace
-
-std::string TakeEncoder::open(const plan::Plan& p,
-                              const std::optional<iclforge::ac4::EncoderConfig>& ac4) {
-    ac3_.reset();
-    eac3_.reset();
-    ac4_.reset();
-    coded_channels_ = 0;
-    ac4_max_frame_bytes_ = 0;
-    switch (p.codec) {
-        case plan::Codec::kAc3:
-            // Heap-allocated: FrameEncoder carries several KB of MDCT
-            // scratch/history state (PREfast's C6262).
-            ac3_ = std::make_unique<iclforge::ac3::FrameEncoder>(plan::ac3_config(p));
-            coded_channels_ = static_cast<std::size_t>(ac3_->channel_count());
-            return {};
-        case plan::Codec::kEac3: {
-            const auto config = plan::eac3_config(p);
-            eac3_ = std::make_unique<iclforge::ac3::eac3::AccessUnitEncoder>(config);
-            coded_channels_ = static_cast<std::size_t>(eac3_->channel_count());
-            // AccessUnitEncoder refuses a configuration by building no
-            // substreams; build_silent_access_unit() makes the same checks
-            // and names the one that failed.
-            if (coded_channels_ == 0) {
-                const auto check = iclforge::ac3::eac3::build_silent_access_unit(config);
-                return fmt::format("the encoder cannot express this configuration: {}",
-                                   check.has_value() ? std::string_view{"no substreams were built"}
-                                                     : iclforge::ac3::describe(check.error()));
-            }
-            return {};
-        }
-        case plan::Codec::kAc4: {
-            const auto coded = plan::coded_channels(plan::resolve(p));
-            ac4_order_.resize(coded.size());
-            std::iota(ac4_order_.begin(), ac4_order_.end(), std::size_t{0});
-            std::ranges::stable_sort(
-                ac4_order_, {}, [&](std::size_t c) { return ac4_input_rank(coded[c].location); });
-            iclforge::ac4::EncoderConfig config = ac4.value_or(ac4_config_for(p));
-            config.channels = static_cast<int>(coded.size());
-            config.sample_rate_hz = static_cast<int>(iclforge::ac3::sample_rate_hz(p.sample_rate));
-            config.bitrate_kbps = static_cast<int>(p.bitrate_kbps);
-            auto encoder = iclforge::ac4::Encoder::create(config);
-            if (!encoder.has_value()) {
-                return fmt::format("the AC-4 encoder refuses {}",
-                                   iclforge::ac4::Encoder::refusal_reason(config));
-            }
-            ac4_ = std::make_unique<iclforge::ac4::Encoder>(std::move(*encoder));
-            ac4_views_.resize(coded.size());
-            coded_channels_ = coded.size();
-            // The largest sync frame: the rate's share of the longest frame
-            // (a frame at 29.97 fps is a sample longer every other time), its
-            // head with frame_size's escape, and its CRC.
-            const auto timing = iclforge::ac4::media_timing(ac4_->toc());
-            const double seconds = timing.has_value()
-                                       ? static_cast<double>(timing->sample_delta) /
-                                             static_cast<double>(timing->timescale)
-                                       : 2048.0 / static_cast<double>(config.sample_rate_hz);
-            ac4_max_frame_bytes_ =
-                static_cast<std::size_t>(
-                    std::ceil(static_cast<double>(p.bitrate_kbps) * 125.0 * seconds * 1.001)) +
-                9;
-            return {};
-        }
-    }
-    return "a codec outside the plan's";
-}
-
-std::vector<TakeEncoder::Unit> TakeEncoder::ac4_units(
-    const std::vector<iclforge::ac4::EncodedFrame>& frames) const {
-    std::vector<Unit> out;
-    out.reserve(frames.size());
-    for (const iclforge::ac4::EncodedFrame& frame : frames) {
-        out.push_back(Unit{.bytes = iclforge::ac4::sync_frame(frame.raw_ac4_frame, true),
-                           .sync = frame.iframe});
-    }
-    return out;
-}
-
-std::expected<std::vector<TakeEncoder::Unit>, std::string> TakeEncoder::encode(
-    std::span<const std::span<const float>> coded, std::size_t samples) {
-    std::vector<Unit> out;
-    if (ac4_) {
-        for (std::size_t k = 0; k < ac4_order_.size(); ++k) {
-            ac4_views_[k] = coded[ac4_order_[k]].first(samples);
-        }
-        auto frames = ac4_->encode(ac4_views_);
-        if (!frames.has_value()) {
-            return std::unexpected(
-                fmt::format("the AC-4 encoder: {}", iclforge::ac4::describe(frames.error())));
-        }
-        return ac4_units(*frames);
-    }
-    if (eac3_) {
-        auto unit = eac3_->encode_access_unit(coded);
-        if (!unit.has_value()) {
-            return std::unexpected(fmt::format("the encoder cannot express this configuration: {}",
-                                               iclforge::ac3::describe(unit.error())));
-        }
-        out.push_back(Unit{.bytes = std::move(unit->bytes), .sync = true});
-        return out;
-    }
-    if (ac3_) {
-        auto frame = ac3_->encode_frame(coded);
-        if (!frame.has_value()) {
-            return std::unexpected(fmt::format("the encoder cannot express this configuration: {}",
-                                               iclforge::ac3::describe(frame.error())));
-        }
-        out.push_back(Unit{.bytes = std::move(*frame), .sync = true});
-        return out;
-    }
-    return std::unexpected(std::string{"no encoder is open"});
-}
-
-std::expected<std::vector<TakeEncoder::Unit>, std::string> TakeEncoder::flush() {
-    if (!ac4_) {
-        return std::vector<Unit>{};
-    }
-    auto frames = ac4_->flush();
-    if (!frames.has_value()) {
-        return std::unexpected(
-            fmt::format("the AC-4 encoder: {}", iclforge::ac4::describe(frames.error())));
-    }
-    return ac4_units(*frames);
-}
-
-const iclforge::ac4::Toc* TakeEncoder::ac4_toc() const {
-    return ac4_ ? &ac4_->toc() : nullptr;
 }
 
 std::optional<iclforge::ac3::SampleRate> wav_sample_rate(std::uint32_t hz, std::string_view codec,

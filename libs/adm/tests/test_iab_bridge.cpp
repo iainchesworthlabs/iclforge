@@ -796,6 +796,15 @@ TEST_CASE("build_iab refuses a sixteenth channel that is not the LFE", "[adm][br
     CHECK(result.error() == iclforge::adm::BridgeError::kTooManyChannels);
 }
 
+TEST_CASE("build_iab takes a larger programme when the caller asks for one", "[adm][bridge][iab]") {
+    auto frame =
+        make_frame({make_bed(1, sixteen_channels()), make_bed(2, {make_bed_channel(0x0)})});
+    const auto result = iclforge::adm::build_iab(std::span{&frame, 1}, 16);
+    REQUIRE(result.has_value());
+    CHECK(result->object_slot_count() == 16);
+    CHECK(result->lfe_count() == 1);
+}
+
 TEST_CASE("build_iab counts neither LFE of a dual-LFE programme against the fifteen",
           "[adm][bridge][iab]") {
     // 0xD is the LFE and 0x87 the BS.2051-2 LFE2 alias, in two beds. Fifteen speaker feeds beside them.

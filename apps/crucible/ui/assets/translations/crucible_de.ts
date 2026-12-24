@@ -40,21 +40,21 @@
     </message>
     <message>
         <location filename="../qml/AboutDialog.qml" line="76"/>
-        <source>Crucible and the iclforge library are free software under the GNU General Public License, version 3 or later; the full text is LICENSE.txt in the package. Dolby, Dolby Atmos and Dolby Digital Plus are trademarks of Dolby Laboratories; this is a clean-room implementation of published standards and is not affiliated with Dolby.</source>
+        <source>Crucible and the iclforge library are free software under the GNU General Public License, version 3 or later. The full text is LICENSE.txt in the package. Dolby, Dolby Atmos and Dolby Digital Plus are trademarks of Dolby Laboratories. This is a clean-room implementation of published standards, and is not affiliated with Dolby.</source>
         <translation>Crucible und die Bibliothek iclforge sind freie Software unter der GNU General Public License, Version 3 oder später; der vollständige Text steht als LICENSE.txt im Paket. Dolby, Dolby Atmos und Dolby Digital Plus sind Marken von Dolby Laboratories; dies ist eine Clean-Room-Implementierung veröffentlichter Standards und steht in keiner Verbindung zu Dolby.</translation>
     </message>
     <message>
-        <location filename="../qml/AboutDialog.qml" line="82"/>
-        <source>What this build carries from others - Qt, the {fmt} library, the Archivo and Noto Sans typefaces, and what the silent device needs on this platform - is listed with each licence under Licences; the same text ships in the package as NOTICES.txt.</source>
+        <location filename="../qml/AboutDialog.qml" line="86"/>
+        <source>This build contains Qt, the {fmt} library, the Archivo and Noto Sans typefaces, and the parts that the silent device needs on this platform. Licences shows the licence of each one. The same text is in NOTICES.txt in the package.</source>
         <translation>Was dieser Build von anderen übernimmt - Qt, die Bibliothek {fmt}, die Schriften Archivo und Noto Sans sowie das, was das stille Gerät auf dieser Plattform benötigt - ist mit der jeweiligen Lizenz unter Lizenzen aufgeführt; derselbe Text liegt dem Paket als NOTICES.txt bei.</translation>
     </message>
     <message>
-        <location filename="../qml/AboutDialog.qml" line="93"/>
+        <location filename="../qml/AboutDialog.qml" line="100"/>
         <source>Licences…</source>
         <translation>Lizenzen…</translation>
     </message>
     <message>
-        <location filename="../qml/AboutDialog.qml" line="94"/>
+        <location filename="../qml/AboutDialog.qml" line="101"/>
         <source>Close</source>
         <translation>Schließen</translation>
     </message>
@@ -264,51 +264,51 @@
     </message>
     <message>
         <location filename="../qml/FirstRunDialog.qml" line="161"/>
-        <source>Quitting from the tray restores %1. Closing the window only hides it while &quot;Keep running in the tray&quot; is on, so applications stay on the silent device until you quit or press Restore.</source>
+        <source>If you quit from the tray, %1 is the default again. If &quot;Keep running in the tray&quot; is on, the window only hides when you close it. Applications then stay on the silent device until you quit or press Restore.</source>
         <translation>Das Beenden über den Infobereich stellt %1 wieder her. Das Schließen des Fensters blendet es nur aus, solange &quot;Im Infobereich weiterlaufen&quot; eingeschaltet ist, sodass Anwendungen auf dem stillen Gerät bleiben, bis Sie beenden oder auf Wiederherstellen drücken.</translation>
     </message>
     <message>
-        <location filename="../qml/FirstRunDialog.qml" line="162"/>
+        <location filename="../qml/FirstRunDialog.qml" line="164"/>
         <source>Closing the window quits Crucible and restores %1. There is no tray icon on this desktop, so there is nothing left running behind the window.</source>
         <translation>Das Schließen des Fensters beendet Crucible und stellt %1 wieder her. Auf diesem Desktop gibt es kein Symbol im Infobereich, also läuft hinter dem Fenster nichts weiter.</translation>
     </message>
     <message>
-        <location filename="../qml/FirstRunDialog.qml" line="167"/>
+        <location filename="../qml/FirstRunDialog.qml" line="169"/>
         <source>Installing the silent device is a separate step in Settings that asks for administrator rights, and it stays installed until you remove it.</source>
         <translation>Das Installieren des stillen Geräts ist ein eigener Schritt in den Einstellungen, der Administratorrechte verlangt, und es bleibt installiert, bis Sie es entfernen.</translation>
     </message>
     <message>
-        <location filename="../qml/FirstRunDialog.qml" line="174"/>
+        <location filename="../qml/FirstRunDialog.qml" line="176"/>
         <source>Your settings from the earlier demo were carried over.</source>
         <translation>Ihre Einstellungen aus der früheren Demo wurden übernommen.</translation>
     </message>
     <message>
-        <location filename="../qml/FirstRunDialog.qml" line="183"/>
+        <location filename="../qml/FirstRunDialog.qml" line="185"/>
         <source>Do this every time Crucible starts</source>
         <translation>Dies bei jedem Start von Crucible tun</translation>
     </message>
     <message>
-        <location filename="../qml/FirstRunDialog.qml" line="184"/>
+        <location filename="../qml/FirstRunDialog.qml" line="186"/>
         <source>Off: Crucible asks with the button on the Room page each time.</source>
         <translation>Aus: Crucible fragt jedes Mal mit der Schaltfläche auf der Seite Raum.</translation>
     </message>
     <message>
-        <location filename="../qml/FirstRunDialog.qml" line="195"/>
+        <location filename="../qml/FirstRunDialog.qml" line="197"/>
         <source>Open Settings</source>
         <translation>Einstellungen öffnen</translation>
     </message>
     <message>
-        <location filename="../qml/FirstRunDialog.qml" line="201"/>
+        <location filename="../qml/FirstRunDialog.qml" line="203"/>
         <source>Not now</source>
         <translation>Jetzt nicht</translation>
     </message>
     <message>
-        <location filename="../qml/FirstRunDialog.qml" line="212"/>
+        <location filename="../qml/FirstRunDialog.qml" line="214"/>
         <source>Send applications to %1</source>
         <translation>Anwendungen an %1 senden</translation>
     </message>
     <message>
-        <location filename="../qml/FirstRunDialog.qml" line="212"/>
+        <location filename="../qml/FirstRunDialog.qml" line="214"/>
         <source>No silent device yet</source>
         <translation>Noch kein stilles Gerät</translation>
     </message>
@@ -345,121 +345,121 @@
     </message>
     <message>
         <location filename="../qml/LyricStrip.qml" line="118"/>
-        <source>This application has not published where it is in the song (a media session). Press Start to begin by hand, or follow one that is playing:</source>
+        <source>This application does not publish its position in the song (a media session). Press Start to begin by hand, or follow a different application:</source>
         <translation>Diese Anwendung hat ihre Position im Lied nicht veröffentlicht (eine Mediensitzung). Drücken Sie Start, um von Hand zu beginnen, oder folgen Sie einer, die gerade spielt:</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="120"/>
+        <location filename="../qml/LyricStrip.qml" line="121"/>
         <source>Waiting for this application to publish where it is in the song (a media session). Press Start to begin by hand.</source>
         <translation>Wartet darauf, dass diese Anwendung ihre Position im Lied veröffentlicht (eine Mediensitzung). Drücken Sie Start, um von Hand zu beginnen.</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="123"/>
+        <location filename="../qml/LyricStrip.qml" line="124"/>
         <source>%1 does not publish where it is in the song. Press Start to begin by hand.</source>
         <translation>%1 veröffentlicht nicht, wo es im Lied ist. Drücken Sie Start, um von Hand zu beginnen.</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="126"/>
+        <location filename="../qml/LyricStrip.qml" line="127"/>
         <source>Media sessions cannot be read here: %1 Press Start to begin by hand.</source>
         <translation>Mediensitzungen können hier nicht gelesen werden: %1 Drücken Sie Start, um von Hand zu beginnen.</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="129"/>
+        <location filename="../qml/LyricStrip.qml" line="130"/>
         <source>The track changed to “%1”, so these lyrics are not followed. Import the lyrics for it, or follow it anyway.</source>
         <translation>Das Stück wechselte zu „%1“; dieser Text wird daher nicht verfolgt. Importieren Sie den Text dafür, oder folgen Sie trotzdem.</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="132"/>
+        <location filename="../qml/LyricStrip.qml" line="133"/>
         <source>The media session went away, so the words carry on by the clock from where they were.</source>
         <translation>Die Mediensitzung ist verschwunden; der Text läuft daher nach der Uhr von der bisherigen Stelle weiter.</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="175"/>
+        <location filename="../qml/LyricStrip.qml" line="176"/>
         <source>Choose the lyrics</source>
         <translation>Songtext auswählen</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="176"/>
+        <location filename="../qml/LyricStrip.qml" line="177"/>
         <source>All files (*)</source>
         <translation>Alle Dateien (*)</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="176"/>
+        <location filename="../qml/LyricStrip.qml" line="177"/>
         <source>Lyrics and CD+G (*.lrc *.srt *.ass *.kar *.txt *.cdg)</source>
         <translation>Songtexte und CD+G (*.lrc *.srt *.ass *.kar *.txt *.cdg)</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="184"/>
+        <location filename="../qml/LyricStrip.qml" line="185"/>
         <source>Select an application to give it lyrics.</source>
         <translation>Wählen Sie eine Anwendung aus, um ihr einen Songtext zu geben.</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="200"/>
+        <location filename="../qml/LyricStrip.qml" line="201"/>
         <source>Import lyrics…</source>
         <translation>Songtext importieren…</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="205"/>
+        <location filename="../qml/LyricStrip.qml" line="206"/>
         <source>Clear</source>
         <translation>Löschen</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="217"/>
+        <location filename="../qml/LyricStrip.qml" line="218"/>
         <source>%1 · %2 lines</source>
         <translation>%1 · %2 Zeilen</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="219"/>
+        <location filename="../qml/LyricStrip.qml" line="220"/>
         <source>%1 · a CD+G picture: its words are pixels, so none are read</source>
         <translation>%1 · ein CD+G-Bild: Seine Wörter sind Pixel, daher wird kein Text gelesen</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="220"/>
+        <location filename="../qml/LyricStrip.qml" line="221"/>
         <source>%1 · no times, so shown whole and not followed</source>
         <translation>%1 · ohne Zeitangaben, daher vollständig angezeigt und nicht verfolgt</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="237"/>
+        <location filename="../qml/LyricStrip.qml" line="238"/>
         <source>Start again</source>
         <translation>Neu starten</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="237"/>
+        <location filename="../qml/LyricStrip.qml" line="238"/>
         <source>Start</source>
         <translation>Start</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="242"/>
+        <location filename="../qml/LyricStrip.qml" line="243"/>
         <source>Stop</source>
         <translation>Stopp</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="249"/>
+        <location filename="../qml/LyricStrip.qml" line="250"/>
         <source>Follow the media session</source>
         <translation>Mediensitzung folgen</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="259"/>
+        <location filename="../qml/LyricStrip.qml" line="260"/>
         <source>Show the words earlier</source>
         <translation>Text früher anzeigen</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="268"/>
+        <location filename="../qml/LyricStrip.qml" line="269"/>
         <source>Words shifted by %1</source>
         <translation>Text verschoben um %1</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="273"/>
+        <location filename="../qml/LyricStrip.qml" line="274"/>
         <source>Show the words later</source>
         <translation>Text später anzeigen</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="409"/>
+        <location filename="../qml/LyricStrip.qml" line="410"/>
         <source>CD+G picture</source>
         <translation>CD+G-Bild</translation>
     </message>
     <message>
-        <location filename="../qml/LyricStrip.qml" line="134"/>
+        <location filename="../qml/LyricStrip.qml" line="135"/>
         <source>Press Start as the song begins. This application&apos;s position is not read, so a pause or a seek in it is not followed: press Start again, or nudge the words.</source>
         <translation>Drücken Sie Start, wenn das Lied beginnt. Die Position dieser Anwendung wird nicht gelesen; eine Pause oder ein Sprung darin wird also nicht verfolgt: Drücken Sie erneut Start oder verschieben Sie den Text.</translation>
     </message>
@@ -742,320 +742,320 @@
         <translation>zwei Geräte, zwei Stufen: Anwendungen spielen in das eine, das Ergebnis hören Sie auf dem anderen</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="60"/>
+        <location filename="../qml/OutputPage.qml" line="64"/>
         <source>WHAT YOU HEAR IT AS</source>
         <translation>ALS WAS SIE ES HÖREN</translation>
     </message>
     <message>
         <location filename="../qml/OutputPage.qml" line="49"/>
-        <source>Every application plays into the system default output. With the silent &quot;%1&quot; device as that default, nothing is heard from it; this app taps each application there, places it in the room, encodes the scene, and sends the result to the endpoint the pin and the hardware choose. That endpoint is the only thing you hear.</source>
+        <source>Every application plays into the system default output. When that default is the silent &quot;%1&quot; device, you hear nothing from it. This app takes each application from there, places it in the room and encodes the scene. It sends the result to the endpoint that the pin and the hardware choose. That endpoint is the only thing you hear.</source>
         <translation>Jede Anwendung spielt in die Standardausgabe des Systems. Ist das stille Gerät &quot;%1&quot; diese Standardausgabe, ist daraus nichts zu hören; diese Anwendung greift dort jede einzelne ab, platziert sie im Raum, kodiert die Szene und sendet das Ergebnis an den Endpunkt, den die Anheftung und die Hardware auswählen. Nur diesen Endpunkt hören Sie.</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="71"/>
+        <location filename="../qml/OutputPage.qml" line="75"/>
         <source>%1 · E-AC-3 JOC over HDMI</source>
         <translation>%1 · E-AC-3 JOC über HDMI</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="71"/>
+        <location filename="../qml/OutputPage.qml" line="75"/>
         <source>%1 · lossless bed in MAT over HDMI, no objects</source>
         <translation>%1 · verlustfreies Bett in MAT über HDMI, keine Objekte</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="72"/>
+        <location filename="../qml/OutputPage.qml" line="76"/>
         <source>%1 The endpoint follows the hardware: pull HDMI and it moves to the next best one below.</source>
         <translation>%1 Der Endpunkt folgt der Hardware: Ziehen Sie HDMI ab, wechselt er zum nächstbesten darunter.</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="80"/>
+        <location filename="../qml/OutputPage.qml" line="84"/>
         <source>PIN</source>
         <extracomment>Kicker over the pin control (the verb: pin the stream to this mode)</extracomment>
         <translation>FESTLEGEN</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="86"/>
+        <location filename="../qml/OutputPage.qml" line="90"/>
         <source>Pin</source>
         <translation>Anheften</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="103"/>
+        <location filename="../qml/OutputPage.qml" line="107"/>
         <source>Automatic · best the hardware can carry</source>
         <translation>Automatisch · das Beste, was die Hardware trägt</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="104"/>
+        <location filename="../qml/OutputPage.qml" line="108"/>
         <source>Atmos</source>
         <translation>Atmos</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="105"/>
+        <location filename="../qml/OutputPage.qml" line="109"/>
         <source>Dolby Digital Plus 5.1</source>
         <translation>Dolby Digital Plus 5.1</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="106"/>
+        <location filename="../qml/OutputPage.qml" line="110"/>
         <source>Dolby Digital 5.1</source>
         <translation>Dolby Digital 5.1</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="107"/>
+        <location filename="../qml/OutputPage.qml" line="111"/>
         <source>TrueHD 5.1</source>
         <translation>TrueHD 5.1</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="108"/>
+        <location filename="../qml/OutputPage.qml" line="112"/>
         <source>PCM surround</source>
         <translation>PCM-Surround</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="109"/>
+        <location filename="../qml/OutputPage.qml" line="113"/>
         <source>Headphones · spatial sound</source>
         <translation>Kopfhörer · räumlicher Klang</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="166"/>
-        <source>What the probe found on each render endpoint. &quot;Hear it here&quot; chooses one: it gets the best mode it can carry, the pin when it can, and &quot;Automatic&quot; hands the choice back (the best endpoint for the best mode, a receiver first). &quot;Send applications here&quot; is the other stage, the system default: on a real device you would hear every application directly, so the silent device is the one to send them to.</source>
+        <location filename="../qml/OutputPage.qml" line="170"/>
+        <source>What the probe found on each render endpoint. &quot;Hear it here&quot; chooses one. It gets the pinned mode if it can carry it, or its best mode. &quot;Automatic&quot; chooses the best endpoint for the best mode, a receiver first. &quot;Send applications here&quot; sets the system default. Use the silent device for that, because on a real device you hear every application directly.</source>
         <translation>Was die Prüfung an jedem Wiedergabe-Endpunkt gefunden hat. &quot;Hier hören&quot; wählt einen aus: Er bekommt den besten Modus, den er tragen kann, die Anheftung, wenn es geht, und &quot;Automatisch&quot; gibt die Wahl zurück (der beste Endpunkt für den besten Modus, ein Receiver zuerst). &quot;Anwendungen hierher senden&quot; ist die andere Stufe, die Standardausgabe des Systems: Auf einem echten Gerät würden Sie jede Anwendung direkt hören, deshalb ist das stille Gerät dasjenige, an das man sie sendet.</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="178"/>
+        <location filename="../qml/OutputPage.qml" line="187"/>
         <source>Endpoints</source>
         <translation>Endpunkte</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="193"/>
+        <location filename="../qml/OutputPage.qml" line="202"/>
         <source>TRUEHD</source>
         <translation>TRUEHD</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="215"/>
+        <location filename="../qml/OutputPage.qml" line="224"/>
         <source>no E-AC-3</source>
         <translation>kein E-AC-3</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="216"/>
+        <location filename="../qml/OutputPage.qml" line="225"/>
         <source>no AC-3</source>
         <translation>kein AC-3</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="217"/>
+        <location filename="../qml/OutputPage.qml" line="226"/>
         <source>TrueHD</source>
         <translation>TrueHD</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="217"/>
+        <location filename="../qml/OutputPage.qml" line="226"/>
         <source>no TrueHD</source>
         <translation>kein TrueHD</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="218"/>
+        <location filename="../qml/OutputPage.qml" line="227"/>
         <source>%1 PCM channels</source>
         <translation>%1 PCM-Kanäle</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="218"/>
+        <location filename="../qml/OutputPage.qml" line="227"/>
         <source>no PCM</source>
         <translation>kein PCM</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="219"/>
+        <location filename="../qml/OutputPage.qml" line="228"/>
         <source>spatial</source>
         <translation>räumlich</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="281"/>
+        <location filename="../qml/OutputPage.qml" line="290"/>
         <source>the silent device · applications play here · never heard</source>
         <translation>das stille Gerät · Anwendungen spielen hier · nie zu hören</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="282"/>
+        <location filename="../qml/OutputPage.qml" line="291"/>
         <source>the silent device · never heard</source>
         <translation>das stille Gerät · nie zu hören</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="328"/>
+        <location filename="../qml/OutputPage.qml" line="337"/>
         <source>Applications play to &lt;b&gt;%1&lt;/b&gt;, the system default output and the silent device: nothing is heard from it, and this app taps each application there.</source>
         <translation>Anwendungen spielen auf &lt;b&gt;%1&lt;/b&gt;, der Standardausgabe des Systems und dem stillen Gerät: Daraus ist nichts zu hören, und diese Anwendung greift dort jede einzelne ab.</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="110"/>
+        <location filename="../qml/OutputPage.qml" line="114"/>
         <source>Stereo</source>
         <translation>Stereo</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="139"/>
+        <location filename="../qml/OutputPage.qml" line="143"/>
         <source>A pin holds as long as some endpoint can carry it, then falls back and says why.</source>
         <translation>Eine Festlegung hält, solange ein Endpunkt sie tragen kann, fällt dann zurück und sagt, warum.</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="149"/>
+        <location filename="../qml/OutputPage.qml" line="153"/>
         <source>No headphones entry here — %1.</source>
         <translation>Hier kein Kopfhörer-Eintrag — %1.</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="160"/>
+        <location filename="../qml/OutputPage.qml" line="164"/>
         <source>ENDPOINTS · WHERE YOU CAN HEAR IT</source>
         <translation>ENDPUNKTE · WO SIE ES HÖREN KÖNNEN</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="257"/>
+        <location filename="../qml/OutputPage.qml" line="266"/>
         <source>Automatic</source>
         <translation>Automatisch</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="257"/>
+        <location filename="../qml/OutputPage.qml" line="266"/>
         <source>Hear it here</source>
         <translation>Hier hören</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="267"/>
+        <location filename="../qml/OutputPage.qml" line="276"/>
         <source>Applications play here</source>
         <translation>Anwendungen spielen hier</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="267"/>
+        <location filename="../qml/OutputPage.qml" line="276"/>
         <source>Send applications here</source>
         <translation>Anwendungen hierher senden</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="279"/>
+        <location filename="../qml/OutputPage.qml" line="288"/>
         <source>your choice, but it cannot be used: see the reason above</source>
         <translation>Ihre Wahl, aber nicht nutzbar: siehe den Grund oben</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="283"/>
+        <location filename="../qml/OutputPage.qml" line="292"/>
         <source>applications play here · a real device, so heard directly</source>
         <translation>Anwendungen spielen hier · ein echtes Gerät, also direkt hörbar</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="320"/>
+        <location filename="../qml/OutputPage.qml" line="329"/>
         <source>WHERE APPLICATIONS PLAY</source>
         <translation>WO ANWENDUNGEN SPIELEN</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="329"/>
+        <location filename="../qml/OutputPage.qml" line="341"/>
         <source>nothing</source>
         <translation>nichts</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="329"/>
-        <source>Applications play to &lt;b&gt;%1&lt;/b&gt;, the system default output, which is a real device: you hear each application directly as well as through this app, and a receiver on it cannot be opened exclusively while they do.</source>
+        <location filename="../qml/OutputPage.qml" line="338"/>
+        <source>Applications play to &lt;b&gt;%1&lt;/b&gt;, the system default output, which is a real device. You hear each application directly and also through this app. This app then cannot open a receiver on that device exclusively.</source>
         <translation>Anwendungen spielen auf &lt;b&gt;%1&lt;/b&gt;, der Standardausgabe des Systems, und das ist ein echtes Gerät: Sie hören jede Anwendung direkt und zusätzlich über diese Anwendung, und ein Receiver daran kann währenddessen nicht exklusiv geöffnet werden.</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="338"/>
+        <location filename="../qml/OutputPage.qml" line="350"/>
         <source>Restore %1</source>
         <translation>%1 wiederherstellen</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="338"/>
+        <location filename="../qml/OutputPage.qml" line="350"/>
         <source>the previous output</source>
         <translation>die vorherige Ausgabe</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="338"/>
+        <location filename="../qml/OutputPage.qml" line="350"/>
         <source>Send applications to %1</source>
         <translation>Anwendungen an %1 senden</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="162"/>
+        <location filename="../qml/OutputPage.qml" line="166"/>
         <source>re-probed on every device change</source>
         <translation>bei jeder Geräteänderung neu geprüft</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="189"/>
+        <location filename="../qml/OutputPage.qml" line="198"/>
         <source>ENDPOINT</source>
         <translation>ENDPUNKT</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="190"/>
-        <location filename="../qml/OutputPage.qml" line="215"/>
+        <location filename="../qml/OutputPage.qml" line="199"/>
+        <location filename="../qml/OutputPage.qml" line="224"/>
         <source>E-AC-3</source>
         <translation>E-AC-3</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="191"/>
-        <location filename="../qml/OutputPage.qml" line="216"/>
+        <location filename="../qml/OutputPage.qml" line="200"/>
+        <location filename="../qml/OutputPage.qml" line="225"/>
         <source>AC-3</source>
         <translation>AC-3</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="195"/>
+        <location filename="../qml/OutputPage.qml" line="204"/>
         <source>PCM CH</source>
         <translation>PCM-KAN.</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="197"/>
+        <location filename="../qml/OutputPage.qml" line="206"/>
         <source>SPATIAL</source>
         <translation>RÄUMLICH</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="198"/>
+        <location filename="../qml/OutputPage.qml" line="207"/>
         <source>NOTE</source>
         <translation>HINWEIS</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="284"/>
+        <location filename="../qml/OutputPage.qml" line="293"/>
         <source>spatial sound on · headphones fallback</source>
         <translation>räumlicher Klang an · Kopfhörer-Rückfall</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="285"/>
+        <location filename="../qml/OutputPage.qml" line="294"/>
         <source>surround PCM fallback</source>
         <translation>PCM-Surround-Rückfall</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="285"/>
+        <location filename="../qml/OutputPage.qml" line="294"/>
         <source>stereo fallback</source>
         <translation>Stereo-Rückfall</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="292"/>
+        <location filename="../qml/OutputPage.qml" line="301"/>
         <source>you hear it here · your choice · exclusive mode</source>
         <translation>Sie hören es hier · Ihre Wahl · exklusiver Modus</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="293"/>
+        <location filename="../qml/OutputPage.qml" line="302"/>
         <source>you hear it here · your choice</source>
         <translation>Sie hören es hier · Ihre Wahl</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="295"/>
+        <location filename="../qml/OutputPage.qml" line="304"/>
         <source>you hear it here · automatic · exclusive mode</source>
         <translation>Sie hören es hier · automatisch · exklusiver Modus</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="296"/>
+        <location filename="../qml/OutputPage.qml" line="305"/>
         <source>you hear it here · automatic</source>
         <translation>Sie hören es hier · automatisch</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="303"/>
+        <location filename="../qml/OutputPage.qml" line="312"/>
         <source>no render endpoints probed yet</source>
         <translation>noch keine Wiedergabe-Endpunkte geprüft</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="342"/>
+        <location filename="../qml/OutputPage.qml" line="354"/>
         <source>Open Sound settings</source>
         <translation>Sound-Einstellungen öffnen</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="343"/>
+        <location filename="../qml/OutputPage.qml" line="355"/>
         <source>Re-probe</source>
         <translation>Neu prüfen</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="354"/>
+        <location filename="../qml/OutputPage.qml" line="366"/>
         <source>CODEC PATH</source>
         <translation>CODEC-PFAD</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="359"/>
+        <location filename="../qml/OutputPage.qml" line="371"/>
         <source>Bypass the codec on headphones and PCM</source>
         <translation>Codec bei Kopfhörern und PCM umgehen</translation>
     </message>
     <message>
-        <location filename="../qml/OutputPage.qml" line="360"/>
+        <location filename="../qml/OutputPage.qml" line="372"/>
         <source>Off: headphones, PCM and stereo play a decode of the E-AC-3 stream, so what you hear went through the codec. On: headphones render the engine&apos;s own objects and PCM and stereo take its 5.1 bed, codec out of the loop.</source>
         <translation>Aus: Kopfhörer, PCM und Stereo spielen eine Dekodierung des E-AC-3-Streams, was Sie hören, ging also durch den Codec. An: Kopfhörer rendern die Objekte der Engine selbst, PCM und Stereo nehmen ihr 5.1-Bett, Codec außerhalb der Schleife.</translation>
     </message>
@@ -1155,48 +1155,48 @@
     </message>
     <message>
         <location filename="../qml/RoomKeys.qml" line="48"/>
-        <source>%1 selected. Arrow keys move it, Page Up and Page Down change its height, Home recentres it, Enter places it, Delete returns it to the bed, plus and minus change its size.</source>
+        <source>%1 selected. Arrow keys move it, Page Up and Page Down change its height, and Home puts it in the centre. Enter places it, Delete returns it to the bed, and plus and minus change its size.</source>
         <translation>%1 ausgewählt. Die Pfeiltasten bewegen es, Bild-auf und Bild-ab ändern seine Höhe, Pos1 zentriert es wieder, die Eingabetaste platziert es, Entf gibt es an das Bett zurück, Plus und Minus ändern seine Größe.</translation>
     </message>
     <message>
-        <location filename="../qml/RoomKeys.qml" line="49"/>
+        <location filename="../qml/RoomKeys.qml" line="51"/>
         <source>No application selected: choose one in the applications list.</source>
         <translation>Keine Anwendung ausgewählt: Wählen Sie eine in der Anwendungsliste.</translation>
     </message>
     <message>
-        <location filename="../qml/RoomKeys.qml" line="89"/>
+        <location filename="../qml/RoomKeys.qml" line="91"/>
         <source>%1: %2, %3</source>
         <translation>%1: %2, %3</translation>
     </message>
     <message>
-        <location filename="../qml/RoomKeys.qml" line="96"/>
-        <location filename="../qml/RoomKeys.qml" line="138"/>
+        <location filename="../qml/RoomKeys.qml" line="98"/>
+        <location filename="../qml/RoomKeys.qml" line="140"/>
         <source>No application selected</source>
         <translation>Keine Anwendung ausgewählt</translation>
     </message>
     <message>
-        <location filename="../qml/RoomKeys.qml" line="100"/>
-        <location filename="../qml/RoomKeys.qml" line="142"/>
+        <location filename="../qml/RoomKeys.qml" line="102"/>
+        <location filename="../qml/RoomKeys.qml" line="144"/>
         <source>%1 is full-screen and stays in the bed</source>
         <translation>%1 ist im Vollbild und bleibt im Bett</translation>
     </message>
     <message>
-        <location filename="../qml/RoomKeys.qml" line="108"/>
+        <location filename="../qml/RoomKeys.qml" line="110"/>
         <source>height has no effect while the stream is bed only</source>
         <translation>die Höhe hat keine Wirkung, solange der Stream nur das Bett ist</translation>
     </message>
     <message>
-        <location filename="../qml/RoomKeys.qml" line="145"/>
+        <location filename="../qml/RoomKeys.qml" line="147"/>
         <source>%1 placed in the centre of the room</source>
         <translation>%1 in der Mitte des Raums platziert</translation>
     </message>
     <message>
-        <location filename="../qml/RoomKeys.qml" line="148"/>
+        <location filename="../qml/RoomKeys.qml" line="150"/>
         <source>%1: %2</source>
         <translation>%1: %2</translation>
     </message>
     <message>
-        <location filename="../qml/RoomKeys.qml" line="157"/>
+        <location filename="../qml/RoomKeys.qml" line="159"/>
         <source>%1 returned to the bed</source>
         <translation>%1 an das Bett zurückgegeben</translation>
     </message>
@@ -1708,396 +1708,396 @@
     </message>
     <message>
         <location filename="../qml/SettingsPage.qml" line="188"/>
-        <source>No built driver package in the driver folder. No download carries the driver itself, only the scripts that install it: it is test-signed only, and shipping it waits on an EV certificate and attestation. Until then it has to be built from a source tree, with Advanced pointed at the folder holding the build.</source>
+        <source>No built driver package in the driver folder. The download has only the scripts that install the driver, not the driver. The driver has only a test signature, and a release needs an EV certificate and attestation. Until then, build it from the source and set Advanced to the folder of the build.</source>
         <translation>Kein gebautes Treiberpaket im Treiberordner. Kein Download enthält den Treiber selbst, nur die Skripte, die ihn installieren: Er ist nur testsigniert, und seine Auslieferung wartet auf ein EV-Zertifikat und eine Attestierung. Bis dahin muss er aus einem Quellbaum gebaut werden, wobei Erweitert auf den Ordner mit dem Build zeigt.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="193"/>
+        <location filename="../qml/SettingsPage.qml" line="198"/>
         <source>Create device</source>
         <translation>Gerät erstellen</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="194"/>
+        <location filename="../qml/SettingsPage.qml" line="199"/>
         <source>Check again</source>
         <translation>Erneut prüfen</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="214"/>
-        <location filename="../qml/SettingsPage.qml" line="229"/>
+        <location filename="../qml/SettingsPage.qml" line="219"/>
+        <location filename="../qml/SettingsPage.qml" line="234"/>
         <source>Advanced</source>
         <translation>Erweitert</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="215"/>
+        <location filename="../qml/SettingsPage.qml" line="220"/>
         <source>expanded</source>
         <translation>ausgeklappt</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="215"/>
+        <location filename="../qml/SettingsPage.qml" line="220"/>
         <source>collapsed</source>
         <translation>eingeklappt</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="248"/>
+        <location filename="../qml/SettingsPage.qml" line="253"/>
         <source>A built package is there.</source>
         <translation>Ein gebautes Paket liegt dort.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="248"/>
+        <location filename="../qml/SettingsPage.qml" line="253"/>
         <source>No built package is there.</source>
         <translation>Dort liegt kein gebautes Paket.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="253"/>
+        <location filename="../qml/SettingsPage.qml" line="258"/>
         <source>Remove device</source>
         <translation>Gerät entfernen</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="255"/>
+        <location filename="../qml/SettingsPage.qml" line="260"/>
         <source>Removes the device and the driver package this folder&apos;s remove.ps1 knows about; an installed copy of the application removes its own on uninstall.</source>
         <translation>Entfernt das Gerät und das Treiberpaket, das die remove.ps1 dieses Ordners kennt; eine installierte Kopie der Anwendung entfernt ihres beim Deinstallieren.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="255"/>
+        <location filename="../qml/SettingsPage.qml" line="260"/>
         <source>Removes this application&apos;s own silent device; it also goes when the application does.</source>
         <translation>Entfernt das eigene stille Gerät dieser Anwendung; es verschwindet auch, wenn die Anwendung beendet wird.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="266"/>
+        <location filename="../qml/SettingsPage.qml" line="271"/>
         <source>Any endpoint whose name contains this is treated as the silent device and is never chosen as an output.</source>
         <translation>Jeder Endpunkt, dessen Name dies enthält, gilt als stilles Gerät und wird nie als Ausgabe gewählt.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="274"/>
+        <location filename="../qml/SettingsPage.qml" line="279"/>
         <source>Objects need a signing key; without one the stream is the 5.1 bed only and placement pans within it. Only the path is remembered; the key stays in its file.</source>
         <translation>Objekte brauchen einen Signaturschlüssel; ohne ihn ist der Stream nur das 5.1-Bett und die Platzierung verteilt darin. Nur der Pfad wird gemerkt; der Schlüssel bleibt in seiner Datei.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="290"/>
+        <location filename="../qml/SettingsPage.qml" line="295"/>
         <source>no key file chosen</source>
         <translation>keine Schlüsseldatei gewählt</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="305"/>
+        <location filename="../qml/SettingsPage.qml" line="310"/>
         <source>An unsigned object container would be refused outright by a validating decoder, so without a key no objects are sent.</source>
         <translation>Ein unsignierter Objektcontainer würde von einem prüfenden Decoder rundweg abgelehnt; ohne Schlüssel werden keine Objekte gesendet.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="306"/>
+        <location filename="../qml/SettingsPage.qml" line="311"/>
         <source>With no file chosen here, the environment is honoured: ICLFORGE_SIGNING_KEY_FILE names a key file and ICLFORGE_SIGNING_KEY carries the key itself.</source>
         <translation>Ist hier keine Datei gewählt, gilt die Umgebung: ICLFORGE_SIGNING_KEY_FILE nennt eine Schlüsseldatei und ICLFORGE_SIGNING_KEY trägt den Schlüssel selbst.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="320"/>
+        <location filename="../qml/SettingsPage.qml" line="325"/>
         <source>LATENCY</source>
         <translation>LATENZ</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="322"/>
+        <location filename="../qml/SettingsPage.qml" line="327"/>
         <source>Normal · 32 ms frames</source>
         <translation>Normal · 32-ms-Frames</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="322"/>
+        <location filename="../qml/SettingsPage.qml" line="327"/>
         <source>Low · 5.3 ms frames</source>
         <translation>Niedrig · 5,3-ms-Frames</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="324"/>
+        <location filename="../qml/SettingsPage.qml" line="329"/>
         <source>Latency</source>
         <translation>Latenz</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="327"/>
+        <location filename="../qml/SettingsPage.qml" line="332"/>
         <source>Low latency shortens the E-AC-3 frame to one block and raises the bitrate to about 1.5 Mb/s so fifteen objects&apos; metadata still fits. The receiver&apos;s own decode delay does not change. Changing this restarts the stream.</source>
         <translation>Niedrige Latenz verkürzt den E-AC-3-Frame auf einen Block und hebt die Bitrate auf etwa 1,5 Mb/s, damit die Metadaten von fünfzehn Objekten noch hineinpassen. Die Dekodierverzögerung des Receivers selbst ändert sich nicht. Eine Änderung startet den Stream neu.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="328"/>
-        <source>Not applicable to TrueHD 5.1, which has no short-frame form: its encoder works in intervals of about a tenth of a second and the stream leaves in 20 ms bursts, so it adds that delay before the receiver&apos;s own. It has not been measured end to end.</source>
+        <location filename="../qml/SettingsPage.qml" line="333"/>
+        <source>Not applicable to TrueHD 5.1, which has no short frames. Its encoder works in intervals of about a tenth of a second, and the stream leaves in 20 ms bursts. This adds to the delay of the receiver. There is no measurement of the full delay.</source>
         <translation>Gilt nicht für TrueHD 5.1, das keine Kurzrahmenform hat: Sein Encoder arbeitet in Intervallen von etwa einer Zehntelsekunde, und der Strom verlässt das Gerät in Bursts von 20 ms, sodass diese Verzögerung vor der des Empfängers hinzukommt. Sie wurde nicht durchgängig gemessen.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="334"/>
+        <location filename="../qml/SettingsPage.qml" line="344"/>
         <source>CODEC</source>
         <translation>CODEC</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="336"/>
-        <location filename="../qml/SettingsPage.qml" line="342"/>
+        <location filename="../qml/SettingsPage.qml" line="346"/>
+        <location filename="../qml/SettingsPage.qml" line="352"/>
         <source>Bitrate</source>
         <translation>Bitrate</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="346"/>
+        <location filename="../qml/SettingsPage.qml" line="356"/>
         <source>automatic</source>
         <translation>automatisch</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="346"/>
+        <location filename="../qml/SettingsPage.qml" line="356"/>
         <source>256 kb/s</source>
         <translation>256 kb/s</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="346"/>
+        <location filename="../qml/SettingsPage.qml" line="356"/>
         <source>384 kb/s</source>
         <translation>384 kb/s</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="347"/>
+        <location filename="../qml/SettingsPage.qml" line="357"/>
         <source>448 kb/s</source>
         <translation>448 kb/s</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="347"/>
+        <location filename="../qml/SettingsPage.qml" line="357"/>
         <source>640 kb/s</source>
         <translation>640 kb/s</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="347"/>
+        <location filename="../qml/SettingsPage.qml" line="357"/>
         <source>1024 kb/s</source>
         <translation>1024 kb/s</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="348"/>
+        <location filename="../qml/SettingsPage.qml" line="358"/>
         <source>1536 kb/s</source>
         <translation>1536 kb/s</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="348"/>
+        <location filename="../qml/SettingsPage.qml" line="358"/>
         <source>2048 kb/s</source>
         <translation>2048 kb/s</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="373"/>
+        <location filename="../qml/SettingsPage.qml" line="383"/>
         <source>E-AC-3 · 5.1 bed + up to 15 objects · automatic is 448 kb/s, or 1536 kb/s in low latency</source>
         <translation>E-AC-3 · 5.1-Bett + bis zu 15 Objekte · automatisch ist 448 kb/s, oder 1536 kb/s bei niedriger Latenz</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="375"/>
+        <location filename="../qml/SettingsPage.qml" line="385"/>
         <source>Not applicable to TrueHD 5.1. It is lossless from the 24-bit values the mix is rounded to, and its rate follows the music, so there is no bitrate to set.</source>
         <translation>Gilt nicht für TrueHD 5.1. Es ist verlustfrei ab den 24-Bit-Werten, auf die der Mix gerundet wird, und seine Rate folgt der Musik, sodass es keine Bitrate einzustellen gibt.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="376"/>
+        <location filename="../qml/SettingsPage.qml" line="386"/>
         <source>Split stereo applications into two objects</source>
         <translation>Stereo-Anwendungen in zwei Objekte aufteilen</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="449"/>
-        <source>System follows the language the desktop is set to. The translations are machine-made and have not been read by a speaker.</source>
+        <location filename="../qml/SettingsPage.qml" line="464"/>
+        <source>System follows the language the desktop is set to. The translations are machine-made, and no speaker checked them.</source>
         <translation>System folgt der Sprache, auf die der Desktop eingestellt ist. Die Übersetzungen sind maschinell erstellt und wurden nicht von einem Muttersprachler gelesen.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="452"/>
-        <location filename="../qml/SettingsPage.qml" line="459"/>
+        <location filename="../qml/SettingsPage.qml" line="469"/>
+        <location filename="../qml/SettingsPage.qml" line="476"/>
         <source>Text size</source>
         <translation>Textgröße</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="462"/>
-        <source>Every size in the window follows this; 100% is the size it is drawn at. System takes the text size the desktop reports and counts 9 pt as 100%, so on a desktop whose base size is larger the window starts larger too.</source>
+        <location filename="../qml/SettingsPage.qml" line="479"/>
+        <source>Every size in the window follows this. 100% is the size of the design. System takes the text size of the desktop, and counts 9 pt as 100%. If that size is larger, the window is also larger.</source>
         <translation>Jede Größe im Fenster folgt diesem Wert; 100% ist die Größe, in der es gezeichnet wird. System übernimmt die Textgröße, die der Desktop meldet, und zählt 9 pt als 100%, sodass das Fenster auf einem Desktop mit größerer Grundgröße ebenfalls größer startet.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="465"/>
-        <location filename="../qml/SettingsPage.qml" line="471"/>
+        <location filename="../qml/SettingsPage.qml" line="485"/>
+        <location filename="../qml/SettingsPage.qml" line="491"/>
         <source>Motion</source>
         <translation>Bewegung</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="468"/>
+        <location filename="../qml/SettingsPage.qml" line="488"/>
         <source>Reduced</source>
         <translation>Reduziert</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="469"/>
+        <location filename="../qml/SettingsPage.qml" line="489"/>
         <source>Full</source>
         <translation>Voll</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="474"/>
+        <location filename="../qml/SettingsPage.qml" line="494"/>
         <source>Reduced stops the room&apos;s markers and level bars easing between readings: each shows the latest one at once. System follows the desktop&apos;s own setting for animation.</source>
         <translation>Reduziert lässt die Markierungen im Raum und die Pegelbalken nicht mehr zwischen zwei Messwerten gleiten: Sie zeigen sofort den neuesten Wert. System folgt der Animationseinstellung des Desktops.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="514"/>
+        <location filename="../qml/SettingsPage.qml" line="534"/>
         <source>Show applications with no audio</source>
         <translation>Anwendungen ohne Ton anzeigen</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="515"/>
+        <location filename="../qml/SettingsPage.qml" line="535"/>
         <source>Running applications with a window but no audio session, greyed until they play. Off hides them unless they are placed.</source>
         <translation>Laufende Anwendungen mit Fenster, aber ohne Audiositzung, ausgegraut bis sie spielen. Aus: ausgeblendet, sofern nicht platziert.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="521"/>
+        <location filename="../qml/SettingsPage.qml" line="541"/>
         <source>Show background processes in the room</source>
         <translation>Hintergrundprozesse im Raum anzeigen</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="522"/>
+        <location filename="../qml/SettingsPage.qml" line="542"/>
         <source>Processes with sound but no window of their own (a virtual machine&apos;s backend, the text-input host). They stay in the bed either way.</source>
         <translation>Prozesse mit Ton, aber ohne eigenes Fenster (das Backend einer virtuellen Maschine, der Texteingabe-Host). Sie bleiben ohnehin im Bett.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="534"/>
+        <location filename="../qml/SettingsPage.qml" line="554"/>
         <source>DIAGNOSTICS</source>
         <translation>DIAGNOSE</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="535"/>
-        <source>A text file for a bug report: the version and platform, the engine&apos;s counters, the endpoints the probe found, the two devices of the signal path, this app&apos;s settings and its recent messages. It does not carry the signing key, the path to it, or any environment variable&apos;s value; it does name your audio devices and running applications, so read it before you attach it.</source>
+        <location filename="../qml/SettingsPage.qml" line="555"/>
+        <source>A text file for a bug report. It has the version, the platform, the engine counters, the endpoints and the two devices of the signal path. It also has the settings and the recent messages. It does not have the signing key, its path, or the value of an environment variable. It has the names of your audio devices and applications, so read it before you attach it.</source>
         <translation>Eine Textdatei für einen Fehlerbericht: Version und Plattform, die Zähler der Engine, die Endpunkte, die die Prüfung gefunden hat, die beiden Geräte des Signalwegs, die Einstellungen dieser Anwendung und ihre jüngsten Meldungen. Sie enthält weder den Signaturschlüssel noch den Pfad dorthin noch den Wert irgendeiner Umgebungsvariablen; sie nennt aber Ihre Audiogeräte und laufenden Anwendungen, lesen Sie sie also, bevor Sie sie anhängen.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="539"/>
+        <location filename="../qml/SettingsPage.qml" line="565"/>
         <source>Save diagnostics…</source>
         <translation>Diagnose speichern…</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="550"/>
+        <location filename="../qml/SettingsPage.qml" line="576"/>
         <source>LYRIC EVENTS OUT</source>
         <translation>AUSGEHENDE SONGTEXT-EREIGNISSE</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="554"/>
+        <location filename="../qml/SettingsPage.qml" line="580"/>
         <source>Send the lyric strip&apos;s events over OSC</source>
         <translation>Ereignisse des Songtextstreifens über OSC senden</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="555"/>
+        <location filename="../qml/SettingsPage.qml" line="581"/>
         <source>The line and the word being sung, as OSC messages over UDP, for a lighting or show-control rig that follows them. Off until you turn it on.</source>
         <translation>Die gesungene Zeile und das gesungene Wort als OSC-Nachrichten über UDP, für eine Licht- oder Show-Steuerung, die ihnen folgt. Aus, bis Sie es einschalten.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="562"/>
-        <location filename="../qml/SettingsPage.qml" line="565"/>
+        <location filename="../qml/SettingsPage.qml" line="588"/>
+        <location filename="../qml/SettingsPage.qml" line="591"/>
         <source>Send to</source>
         <translation>Senden an</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="573"/>
-        <location filename="../qml/SettingsPage.qml" line="576"/>
+        <location filename="../qml/SettingsPage.qml" line="599"/>
+        <location filename="../qml/SettingsPage.qml" line="602"/>
         <source>Port</source>
         <translation>Port</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="592"/>
+        <location filename="../qml/SettingsPage.qml" line="618"/>
         <source>Lines</source>
         <translation>Zeilen</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="600"/>
+        <location filename="../qml/SettingsPage.qml" line="626"/>
         <source>Words</source>
         <translation>Wörter</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="608"/>
+        <location filename="../qml/SettingsPage.qml" line="634"/>
         <source>Position, ten times a second</source>
         <translation>Position, zehnmal pro Sekunde</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="614"/>
-        <source>Each message begins with the application&apos;s name. /crucible/lyrics/state says following, stopped or cleared; /line gives the line&apos;s number, text and times; /word the same for a word of a word-timed line; /position the song&apos;s place in milliseconds. Times are milliseconds from the start of the song.</source>
+        <location filename="../qml/SettingsPage.qml" line="640"/>
+        <source>Each message begins with the application&apos;s name. The message /crucible/lyrics/state says following, stopped or cleared. The message /line gives the number, text and times of the line. The message /word gives the same for a word, if the words have times. The message /position gives the position in the song. Times are milliseconds from the start of the song.</source>
         <translation>Jede Nachricht beginnt mit dem Namen der Anwendung. /crucible/lyrics/state meldet following, stopped oder cleared; /line gibt Nummer, Text und Zeiten der Zeile an; /word dasselbe für ein Wort einer wortgenau getakteten Zeile; /position die Stelle im Lied in Millisekunden. Zeiten sind Millisekunden ab Beginn des Lieds.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="624"/>
+        <location filename="../qml/SettingsPage.qml" line="655"/>
         <source>ABOUT</source>
         <translation>ÜBER</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="625"/>
+        <location filename="../qml/SettingsPage.qml" line="656"/>
         <source>What this is, the version and build it came from, and the licences it carries.</source>
         <translation>Worum es sich handelt, die Version und der Build, aus dem sie stammt, und die Lizenzen, die sie enthält.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="629"/>
+        <location filename="../qml/SettingsPage.qml" line="660"/>
         <source>About Crucible…</source>
         <translation>Über Crucible…</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="376"/>
-        <source>Costs two slots per application; the pair sits either side of the position you place, and an application that cannot get two free slots waits in the bed. Applies to applications the engine meets from now on; each application&apos;s row can override it.</source>
+        <location filename="../qml/SettingsPage.qml" line="386"/>
+        <source>Uses two slots for each application. The pair is on the two sides of the position that you set. If there are not two free slots, the application waits in the bed. This applies to applications that start from now on. The row of each application can override it.</source>
         <translation>Kostet zwei Plätze pro Anwendung; das Paar sitzt beiderseits der gesetzten Position, und eine Anwendung, die keine zwei freien Plätze bekommt, wartet im Bett. Gilt für Anwendungen, die die Engine ab jetzt antrifft; die Zeile jeder Anwendung kann es überschreiben.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="273"/>
+        <location filename="../qml/SettingsPage.qml" line="278"/>
         <source>SIGNING KEY</source>
         <translation>SIGNATURSCHLÜSSEL</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="297"/>
+        <location filename="../qml/SettingsPage.qml" line="302"/>
         <source>Browse…</source>
         <translation>Durchsuchen…</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="298"/>
+        <location filename="../qml/SettingsPage.qml" line="303"/>
         <source>Clear</source>
         <translation>Löschen</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="193"/>
+        <location filename="../qml/SettingsPage.qml" line="198"/>
         <source>Install driver</source>
         <translation>Treiber installieren</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="253"/>
+        <location filename="../qml/SettingsPage.qml" line="258"/>
         <source>Remove driver</source>
         <translation>Treiber entfernen</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="240"/>
-        <location filename="../qml/SettingsPage.qml" line="243"/>
+        <location filename="../qml/SettingsPage.qml" line="245"/>
+        <location filename="../qml/SettingsPage.qml" line="248"/>
         <source>Driver folder</source>
         <translation>Treiberordner</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="258"/>
-        <location filename="../qml/SettingsPage.qml" line="261"/>
+        <location filename="../qml/SettingsPage.qml" line="263"/>
+        <location filename="../qml/SettingsPage.qml" line="266"/>
         <source>Silent device</source>
         <translation>Stummes Gerät</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="382"/>
+        <location filename="../qml/SettingsPage.qml" line="397"/>
         <source>APPEARANCE</source>
         <translation>ERSCHEINUNGSBILD</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="384"/>
-        <location filename="../qml/SettingsPage.qml" line="388"/>
+        <location filename="../qml/SettingsPage.qml" line="399"/>
+        <location filename="../qml/SettingsPage.qml" line="403"/>
         <source>Theme</source>
         <translation>Thema</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="386"/>
-        <location filename="../qml/SettingsPage.qml" line="395"/>
-        <location filename="../qml/SettingsPage.qml" line="416"/>
-        <location filename="../qml/SettingsPage.qml" line="457"/>
-        <location filename="../qml/SettingsPage.qml" line="468"/>
+        <location filename="../qml/SettingsPage.qml" line="401"/>
+        <location filename="../qml/SettingsPage.qml" line="410"/>
+        <location filename="../qml/SettingsPage.qml" line="431"/>
+        <location filename="../qml/SettingsPage.qml" line="474"/>
+        <location filename="../qml/SettingsPage.qml" line="488"/>
         <source>System</source>
         <translation>System</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="386"/>
+        <location filename="../qml/SettingsPage.qml" line="401"/>
         <source>Light</source>
         <translation>Hell</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="386"/>
+        <location filename="../qml/SettingsPage.qml" line="401"/>
         <source>Dark</source>
         <translation>Dunkel</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="408"/>
-        <location filename="../qml/SettingsPage.qml" line="412"/>
+        <location filename="../qml/SettingsPage.qml" line="423"/>
+        <location filename="../qml/SettingsPage.qml" line="427"/>
         <source>Language</source>
         <translation>Sprache</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="393"/>
-        <location filename="../qml/SettingsPage.qml" line="403"/>
+        <location filename="../qml/SettingsPage.qml" line="408"/>
+        <location filename="../qml/SettingsPage.qml" line="418"/>
         <source>Palette</source>
         <translation>Palette</translation>
     </message>
@@ -2127,65 +2127,65 @@
         <translation>Ein gebautes Treiberpaket liegt im Treiberordner, bereit zur Installation.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="248"/>
+        <location filename="../qml/SettingsPage.qml" line="253"/>
         <source>Where install.ps1, remove.ps1 and the built package live: beside this app by default, or apps/crucible/windows/driver in a source tree.</source>
         <translation>Wo install.ps1, remove.ps1 und das gebaute Paket liegen: standardmäßig neben dieser App, oder apps/crucible/windows/driver in einem Quellbaum.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="397"/>
+        <location filename="../qml/SettingsPage.qml" line="412"/>
         <source>Signal</source>
         <extracomment>Palette name. A product name: leave it as it is unless the language has an established rendering of its own.</extracomment>
         <translation>Signal</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="399"/>
+        <location filename="../qml/SettingsPage.qml" line="414"/>
         <source>Ink</source>
         <extracomment>Palette name, as &quot;Signal&quot; above.</extracomment>
         <translation>Tinte</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="401"/>
+        <location filename="../qml/SettingsPage.qml" line="416"/>
         <source>Console</source>
         <extracomment>Palette name, as &quot;Signal&quot; above.</extracomment>
         <translation>Konsole</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="477"/>
+        <location filename="../qml/SettingsPage.qml" line="497"/>
         <source>3D layout</source>
         <translation>3D-Anordnung</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="479"/>
+        <location filename="../qml/SettingsPage.qml" line="499"/>
         <source>Auto</source>
         <translation>Auto</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="481"/>
+        <location filename="../qml/SettingsPage.qml" line="501"/>
         <source>3D reference layout</source>
         <translation>3D-Referenzanordnung</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="484"/>
+        <location filename="../qml/SettingsPage.qml" line="504"/>
         <source>The speakers the 3D room draws for reference. Auto shows 5.1 while the stream is bed only and 7.1.4 once objects are on.</source>
         <translation>Die Lautsprecher, die der 3D-Raum zur Orientierung zeichnet. Auto zeigt 5.1, solange der Stream nur das Bett ist, und 7.1.4, sobald Objekte an sind.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="491"/>
+        <location filename="../qml/SettingsPage.qml" line="511"/>
         <source>BEHAVIOUR</source>
         <translation>VERHALTEN</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="494"/>
+        <location filename="../qml/SettingsPage.qml" line="514"/>
         <source>Move the default output to the silent device on launch</source>
         <translation>Standardausgabe beim Start auf das stumme Gerät verschieben</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="495"/>
+        <location filename="../qml/SettingsPage.qml" line="515"/>
         <source>Restored to the previous device on quit.</source>
         <translation>Beim Beenden auf das vorherige Gerät zurückgesetzt.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPage.qml" line="502"/>
+        <location filename="../qml/SettingsPage.qml" line="522"/>
         <source>Keep running in the tray when the window is closed</source>
         <translation>Beim Schließen des Fensters im Infobereich weiterlaufen</translation>
     </message>

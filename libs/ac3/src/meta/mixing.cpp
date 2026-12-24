@@ -111,7 +111,7 @@ DownmixCoefficients stereo_downmix(Acmod acmod, double clev, double slev) {
     set(layout.left, 1.0, 0.0);
     set(layout.right, 0.0, 1.0);
     // A 1/0 source has no left or right at all: its centre becomes both, at
-    // −3 dB, which normalisation then lifts back to unity.
+    // −3 dB.
     set(layout.centre, layout.left < 0 ? level::kMinus3dB : clev,
         layout.left < 0 ? level::kMinus3dB : clev);
     // A single coded surround with no surround loudspeakers spreads across

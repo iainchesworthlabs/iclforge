@@ -13,9 +13,9 @@
 // through apps/shared/media/src/container_input.hpp. A container is told by its
 // first bytes and not by its name. A bare `.thd` or `.mlp` stream (or one with another
 // name) is not read into memory: the loader hands over a ByteSource on the file, which the
-// session indexes and reads as it plays (LoadedItem::source). A TrueHD track in a container is
-// demuxed from the file held in memory, as every other track is. A file with TrueHD first and
-// AC-3 or E-AC-3 after it plays the TrueHD, the first track Hearth can play. An MP4
+// session indexes and reads as it plays (LoadedItem::source), and so is a TrueHD track in an MP4 or
+// Matroska file. A file with TrueHD first and AC-3 or E-AC-3 after it plays the TrueHD, the first
+// track Hearth can play, unless the loader is asked for another track by its id. An MP4
 // edit list's priming and padding come back as
 // LoadedItem::skip_samples/play_samples, and what the container said about the
 // track as LoadedItem::container. A path this loader does not read -

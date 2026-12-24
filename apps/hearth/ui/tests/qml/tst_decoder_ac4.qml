@@ -294,7 +294,7 @@ TestCase {
         // AC-4's dynamic range is its own: no
         // operating mode here.
         compare(H.segment(page, "Mode", "line"), null);
-        verify(H.textItem(page, "Nothing AC-4 is playing.") !== null);
+        verify(H.textItem(page, "No AC-4 stream plays now.") !== null);
     }
 
     // Each control writes its own setting, and puts it back.
@@ -439,6 +439,13 @@ TestCase {
         heardAt("L", 1270, coded.rightSurround - 6, "Lt/Rt");
         heardAt("R", 1030, coded.leftSurround - 6, "Lt/Rt");
         heardAt("L", 800, coded.centre - 3, "Lt/Rt");
+        // Its Pro Logic II form: a surround at +1.8 dB in its own output, -3.2 dB in the other.
+        mouseClick(H.checkBox(page, "Pro Logic II"));
+        tryVerify(function() { return setting("ac4ProLogicII") === true; }, 10000);
+        heardAt("L", 1030, coded.leftSurround - 4.2, "Pro Logic II");
+        heardAt("R", 1030, coded.leftSurround - 9.2, "Pro Logic II");
+        mouseClick(H.checkBox(page, "Pro Logic II"));
+        tryVerify(function() { return setting("ac4ProLogicII") === false; }, 10000);
         // The LFE out, and back, from the page.
         mouseClick(H.checkBox(page, "Mix the LFE in"));
         tryVerify(function() { return setting("mixLfe") === false; }, 10000);

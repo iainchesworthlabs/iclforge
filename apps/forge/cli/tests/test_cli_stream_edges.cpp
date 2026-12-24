@@ -192,13 +192,14 @@ TEST_CASE("ts refuses an unknown broadcast profile and a service association the
     // bsmod 2 (visually impaired) makes this an associated service.
     REQUIRE(run_cli("metadata " + quoted(in.stereo) + " " + quoted(vi) + " bsmod=vi", log) == 0);
     const std::string head = "ts " + quoted(in.stereo) + " " + quoted(out_path);
-    check_rows({{head + " isdb", 1, "error: unknown TS profile 'isdb' (expected dvb or atsc)"},
-                {head + " dvb asvc=1", 1,
-                 "error: asvc= given but this stream's bsmod (main audio service: complete main "
-                 "(CM)) is a main service - did you mean mainid=?"},
-                {"ts " + quoted(vi) + " " + quoted(out_path) + " dvb mainid=1", 1,
-                 "error: mainid= given but this stream's bsmod"}},
-               log);
+    check_rows(
+        {{head + " isdb", 1, "error: unknown TS profile 'isdb' (expected dvb, atsc or bluray)"},
+         {head + " dvb asvc=1", 1,
+          "error: asvc= given but this stream's bsmod (main audio service: complete main "
+          "(CM)) is a main service - did you mean mainid=?"},
+         {"ts " + quoted(vi) + " " + quoted(out_path) + " dvb mainid=1", 1,
+          "error: mainid= given but this stream's bsmod"}},
+        log);
 }
 
 TEST_CASE("AC-4 input is refused where its signalling does not exist and when it stops parsing",
@@ -464,6 +465,65 @@ TEST_CASE("cut refuses a negative start, a non-positive duration and a start pas
                 {head + " 5", 1,
                  "error: start 5.000 s is past the end of " + in.stereo.string() + " (1.024 s)"}},
                log);
+}
+
+TEST_CASE("a stream cut in the middle of its first and last frames is read as its whole frames",
+          "[cli][stream-tools][decode][probe]") {
+    const auto in = inputs();
+    const auto dir = scratch_dir();
+    const auto log = dir / "cut_ends.log";
+    const auto wav = dir / "cut_ends.wav";
+
+    // One second: 32 units. The first unit loses its start and the last its end, so 30 are left.
+    // The 7.1 stream's units are an independent substream and a dependent one, and both go.
+    for (const auto& source : {in.stereo, in.wide}) {
+        CAPTURE(source.string());
+        auto bytes = read_bytes(source);
+        const std::size_t unit = bytes.size() / 32;
+        REQUIRE(bytes.size() == 32 * unit);
+        const auto write = [&](const fs::path& path, std::size_t from, std::size_t to) {
+            std::ofstream out{path, std::ios::binary};
+            out.write(reinterpret_cast<const char*>(bytes.data()) + from,
+                      static_cast<std::streamsize>(to - from));
+        };
+        const auto whole = dir / ("cut_ends_whole" + source.extension().string());
+        const auto cut = dir / ("cut_ends" + source.extension().string());
+        write(whole, unit, 31 * unit);
+        write(cut, 101, bytes.size() - 7);
+        const std::string note =
+            "note: " + cut.string() + ": The first whole frame starts at byte " +
+            std::to_string(unit - 101) + ", and the bytes before it are left out. The last " +
+            std::to_string(unit - 7) + " bytes hold no whole frame and are left out.";
+
+        // decode writes what the whole frames alone decode to, and says what it left out.
+        REQUIRE(run_cli("decode " + quoted(whole) + " " + quoted(wav), log) == 0);
+        CHECK(read_log(log).find("note:") == std::string::npos);
+        const auto expected = read_bytes(wav);
+        check_rows({{"decode " + quoted(cut) + " " + quoted(wav), 0, note}}, log);
+        CHECK(read_bytes(wav) == expected);
+
+        // The cut last frame is a loss, for a caller that asks; the start of a recording is not.
+        fs::remove(wav);
+        check_rows({{"decode " + quoted(cut) + " " + quoted(wav) + " strict", 2,
+                     "error: strict: 1 frame(s) or unit(s) lost after the first one decoded (1 cut "
+                     "off at the end of the file)"}},
+                   log);
+        CHECK(read_bytes(wav) == expected);
+        write(cut, 101, bytes.size());
+        check_rows({{"decode " + quoted(cut) + " " + quoted(wav) + " strict", 0,
+                     "The first whole frame starts at byte"}},
+                   log);
+        write(cut, 101, bytes.size() - 7);
+
+        // The stream tools write the whole frames; probe describes them, and still says the file
+        // is not whole.
+        const auto out_path = dir / ("cut_ends_out" + source.extension().string());
+        check_rows({{"cut " + quoted(cut) + " " + quoted(out_path) + " 0", 0, note}}, log);
+        CHECK(read_bytes(out_path) == read_bytes(whole));
+        check_rows({{"probe " + quoted(cut), 1, "error: stream ends mid-frame at byte "},
+                    {"probe " + quoted(cut), 1, "access units    30 ("}},
+                   log);
+    }
 }
 
 TEST_CASE("cat refuses joining a file into itself and streams whose shape differs",

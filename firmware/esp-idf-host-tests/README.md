@@ -2,7 +2,7 @@
 
 # esp-idf-host-tests
 
-The host build of the ESP-IDF component's TrueHD player over stand-ins for the part's kernel, heap and clock: the Catch2 tests, the block-path bench and the stage bench. Kept outside firmware/esp-idf, which ESP-IDF scans for components.
+The TrueHD player of the ESP-IDF component, built for a computer. It uses replacements for the kernel, the heap and the clock of the chip. It has the Catch2 tests, the block-path bench and the stage bench. It is not in firmware/esp-idf, because ESP-IDF looks for components there.
 
 A firmware.
 
@@ -16,8 +16,8 @@ A firmware.
 cmake --preset config-linux-gcc && cmake --build --preset build-linux-gcc
 ```
 
-All the projects are in the one CMake build.
+All the projects are in one CMake build.
 
-The table of projects, what each uses and the rules it is held to:
+For the table of the projects and their rules, see
 [`tools/checks/projects.json`](../../tools/checks/projects.json) and the
 [projects page](../../docs/projects.md).

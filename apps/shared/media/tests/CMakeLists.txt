@@ -27,6 +27,10 @@
 # sink_wait.hpp is header-only: 'play', 'monitor', 'identify' and 'live' wait on their sinks
 # through it, and test_sink_wait.cpp holds those waits against sinks that stop on cue. These three
 # tests were in libs/ac3/tests and libs/audio/tests until the code they test moved (C7-2).
+# truehd_play_route.hpp is header-only: how 'play' sends TrueHD to an output, held without one.
+# truehd_wav_layout.hpp is header-only: the channel order and mask of the WAV that forge decode and
+# the Forge GUI write from TrueHD.
+# qc_report.cpp writes the report files of `forge qc report=` and of the Forge GUI's QC panel.
 # source_frame.hpp is header-only too: forge encode and the Forge GUI fill every frame they hand an
 # encoder through it, so what a source supplies past its end (its last sample, held) is held here.
 # ---------------------------------------------------------------------------
@@ -35,13 +39,17 @@ iclforge_add_test_binary(iclforge-app-media-tests PROJECT app-media SOURCES
     test_associated_mix.cpp
     test_container_input.cpp
     test_container_stream.cpp
+    test_qc_report.cpp
     test_recording_sink.cpp
     test_sink_wait.cpp
     test_source_frame.cpp
     test_stream_playback.cpp
+    test_truehd_play_route.cpp
+    test_truehd_wav_layout.cpp
     "${CMAKE_CURRENT_SOURCE_DIR}/../src/fmp4_folder_writer.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../src/recording_sink.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../src/container_input.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../src/qc_report.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../src/stream_playback.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../src/associated_mix.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../src/ac4_encode_core.cpp"
@@ -57,4 +65,6 @@ target_link_libraries(iclforge-app-media-tests
         iclforge::ac3
         iclforge::audio
         iclforge::containers
-        iclforge::ac4)
+        iclforge::ac4
+        iclforge::truehd
+        iclforge::json)
