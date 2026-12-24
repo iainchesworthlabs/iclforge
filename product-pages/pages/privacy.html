@@ -1,0 +1,38 @@
+---
+title: ICL Forge privacy
+description: What Forge, Hearth, Crucible and the ICL Forge library keep on your computer and send on your network.
+---
+<div class="icl-prose">
+  <h1>ICL Forge privacy</h1>
+  <p class="icl-lead">The programs send no data to us. They have no accounts, no advertisements and no analytics.</p>
+  <p>This page is about Forge, Hearth, Crucible, the ESP32 firmware and the library.</p>
+
+  <h2 id="files">Your audio files</h2>
+  <p>The programs read and write the files that you choose, on your computer. They do not send them to us.</p>
+
+  <h2 id="settings">Settings</h2>
+  <p>The desktop programs keep their settings for your user account: in the registry on Windows, and in your configuration directory on Linux and macOS. The settings can include the names of files and directories that you used. Delete them to remove this data.</p>
+
+  <h2 id="network">Hearth and your network</h2>
+  <p>Hearth looks for speakers on your local network and tells the network its name. You can turn this off in the settings. It sends sound to the speakers that you pair with it, and it keeps a record of each pairing until you tell it to forget the speaker.</p>
+  <p>The programs do not look for updates.</p>
+
+  <h2 id="microphone">Microphone</h2>
+  <p>Hearth uses the microphone only for karaoke. It saves your voice only when you record a take. The take is a file in your documents directory, and you can delete it.</p>
+
+  <h2 id="crucible">Crucible and your applications</h2>
+  <p>Crucible captures the sound of other applications, because that is its function. It does this on your computer. It sends the mix to the output that you choose.</p>
+
+  <h2 id="diagnostics">Diagnostics files</h2>
+  <p>The programs write a diagnostics file only when you ask for it, and they do not send it. It can contain the names of your audio devices, your applications and a directory. Read it before you give it to another person.</p>
+
+  <h2 id="firmware">ESP32 firmware</h2>
+  <p>A board keeps the name and password of your Wi-Fi network, and its pairing records. A board with a clock can get the time from your router or from <code>pool.ntp.org</code>. The firmware that we release does not look for updates on the internet.</p>
+
+  <h2 id="other">GitHub and package services</h2>
+  <p>We publish the source, the downloads and the documentation on GitHub, and the Python package on PyPI. These services have their own privacy policies. If you write an issue on GitHub, it is public.</p>
+
+  <h2 id="contact">Questions</h2>
+  <p>Send an email to <a href="mailto:support@iainchesworthlabs.com">support@iainchesworthlabs.com</a>. We use your message only to answer you.</p>
+  <p>This page changed last on 24 December 2026.</p>
+</div>

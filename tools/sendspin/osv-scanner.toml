@@ -3,26 +3,6 @@
 # Remove an entry as soon as a fixed release is out and the lock has it.
 
 [[IgnoredVulns]]
-id = "GHSA-x24x-6cph-g679"
-ignoreUntil = 2027-03-31
-reason = "orjson, no fixed release (3.13.0 is the newest). aiosendspin before 14.0.0 requires it. These locks are used only by the Hearth interoperability tests, whose peers are this repository's own programs."
-
-[[IgnoredVulns]]
-id = "GHSA-8w9h-qcf8-jg86"
-ignoreUntil = 2027-03-31
-reason = "orjson, no fixed release (3.13.0 is the newest). aiosendspin before 14.0.0 requires it. These locks are used only by the Hearth interoperability tests, whose peers are this repository's own programs."
-
-[[IgnoredVulns]]
-id = "GHSA-gxwc-9pfr-x84p"
-ignoreUntil = 2027-03-31
-reason = "orjson, no fixed release (3.13.0 is the newest). aiosendspin before 14.0.0 requires it. These locks are used only by the Hearth interoperability tests, whose peers are this repository's own programs."
-
-[[IgnoredVulns]]
-id = "GHSA-xx49-6mph-j9xm"
-ignoreUntil = 2027-03-31
-reason = "orjson, no fixed release (3.13.0 is the newest). aiosendspin before 14.0.0 requires it. These locks are used only by the Hearth interoperability tests, whose peers are this repository's own programs."
-
-[[IgnoredVulns]]
 id = "GHSA-rr9w-vmjp-9cg9"
 ignoreUntil = 2027-03-31
 reason = "Pillow, no fixed release (13.0.0 is the newest). Only ImageMath's divide and modulo are affected, and nothing in this repository calls ImageMath."

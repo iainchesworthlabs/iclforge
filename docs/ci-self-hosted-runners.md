@@ -162,7 +162,7 @@ GitHub-hosted and never routed, because the CFamily analyser does not fit the fl
 at 02:00 UTC. No workflow here asks for the `big` label;
 ICL Forge does not use the big runners. A run
 that finds something new (or fails) opens or refreshes a `nightly-analysis` issue through
-`.github/actions/report-nightly-failure` - nothing reliably notifies anyone about a new
+icl-common-infra's `report-nightly-failure` action - nothing reliably notifies anyone about a new
 default-branch code-scanning alert (GitHub's documented code-scanning notifications cover
 alert assignment), so the issue is what makes the finding visible the next morning.
 
