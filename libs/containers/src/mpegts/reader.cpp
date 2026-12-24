@@ -211,6 +211,8 @@ struct ReaderState {
     // Where a later PMT says the programme's audio goes on. Taken up when the first PES packet
     // starts there: until then the old PID may still have some to come.
     std::optional<ReadStream> next_stream;
+    // A later PMT gives the PID being read to another stream, so nothing that starts there is ours.
+    bool pid_reassigned = false;
     // The CRC_32 of the PMT section acted on last, so that its repeats cost nothing.
     std::uint32_t pmt_crc = 0;
 
@@ -492,6 +494,25 @@ void emit_pes(ReaderState& s, const Reader::PayloadFn& on_payload) {
     return listed;
 }
 
+// Whether a PMT section that has already passed its CRC gives `pid` to a stream, of any type.
+[[nodiscard]] bool pmt_lists_pid(std::span<const std::byte> section, std::uint16_t pid) {
+    const auto length_at = [section](std::size_t at) {
+        return ((static_cast<std::size_t>(byte_at(section, at)) & 0x0FU) << 8U) |
+               byte_at(section, at + 1);
+    };
+    if (section.size() < 12 + 4) {
+        return false;
+    }
+    const std::size_t loop_end = section.size() - 4;
+    for (std::size_t at = 12 + length_at(10); at + 5 <= loop_end; at += 5 + length_at(at + 3)) {
+        if ((((static_cast<unsigned>(byte_at(section, at + 1)) & 0x1FU) << 8U) |
+             byte_at(section, at + 2)) == pid) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // Whether ReadOptions lets the reader take this stream: the one the caller names, or any of a codec
 // auto_select allows. One it leaves out is passed over, as if the PMT did not list it.
 [[nodiscard]] bool selectable(const ReadStream& stream, const ReadOptions& options) {
@@ -505,12 +526,34 @@ void emit_pes(ReaderState& s, const Reader::PayloadFn& on_payload) {
                          : allowed.ac3;
 }
 
-// Whether `found`, on another PID, can be `current` going on: the same codec, and not a stream that
-// names a different language.
-[[nodiscard]] bool continues(const ReadStream& found, const ReadStream& current) {
-    return same_codec(found, current) &&
-           (found.language.empty() || current.language.empty() ||
-            found.language == current.language);
+// Whether two language codes are of the same language as far as they say. Broadcasters write them
+// in either case.
+[[nodiscard]] bool same_language(std::string_view a, std::string_view b) {
+    return std::ranges::equal(a, b, [](char x, char y) { return (x | 0x20) == (y | 0x20); });
+}
+
+// Whether a stream says what language it is in. "und" is ISO 639-2's code for undetermined.
+[[nodiscard]] bool names_language(const ReadStream& stream) {
+    return !stream.language.empty() && !same_language(stream.language, "und");
+}
+
+// The stream of `listed` that `current` goes on in when its PID is no longer there: one of the same
+// codec and the same language, or failing that one where either does not say its language.
+[[nodiscard]] std::optional<ReadStream> continuation(const std::vector<ReadStream>& listed,
+                                                     const ReadStream& current) {
+    std::optional<ReadStream> unnamed;
+    for (const ReadStream& found : listed) {
+        if (!same_codec(found, current)) {
+            continue;
+        }
+        if (same_language(found.language, current.language)) {
+            return found;
+        }
+        if (!unnamed && (!names_language(found) || !names_language(current))) {
+            unnamed = found;
+        }
+    }
+    return unnamed;
 }
 
 // Acts on a complete PMT section: the first one with a usable stream selects it, and a later one of
@@ -547,20 +590,19 @@ void on_pmt_section(std::span<const std::byte> section, std::uint16_t pmt_pid, R
     const bool here = std::ranges::any_of(listed, [&s](const ReadStream& found) {
         return found.elementary_pid == s.stream.elementary_pid && same_codec(found, s.stream);
     });
+    s.pid_reassigned = !here && pmt_lists_pid(section, s.stream.elementary_pid);
     if (here) {
         s.stream.codec_changed = false;
+        s.stream.language_changed = false;
         return;
     }
-    const auto moved = std::ranges::find_if(
-        listed, [&s](const ReadStream& found) { return continues(found, s.stream); });
-    if (moved != listed.end()) {
-        s.next_stream = *moved;
-    }
-    // Another codec is another elementary stream, which cannot go on from this one.
-    s.stream.codec_changed =
-        !listed.empty() && std::ranges::none_of(listed, [&s](const ReadStream& found) {
-            return same_codec(found, s.stream);
-        });
+    s.next_stream = continuation(listed, s.stream);
+    // Another codec, or another language, is another elementary stream, which cannot go on from
+    // this one.
+    const bool codec_listed = std::ranges::any_of(
+        listed, [&s](const ReadStream& found) { return same_codec(found, s.stream); });
+    s.stream.codec_changed = !listed.empty() && !codec_listed;
+    s.stream.language_changed = codec_listed && !s.next_stream;
 }
 
 // Reads a PAT section that has already passed its CRC. Adds every programme with
@@ -721,6 +763,7 @@ std::expected<void, DemuxError> parse_packet(ReaderState& s, std::span<const std
                 return other.elementary_pid == s.stream.elementary_pid;
             });
             s.next_stream.reset();
+            s.pid_reassigned = false;
             s.audio_last = {};
         } else {
             const auto programme = std::ranges::find(s.programmes, pid, &Programme::pmt_pid);
@@ -732,6 +775,12 @@ std::expected<void, DemuxError> parse_packet(ReaderState& s, std::span<const std
             }
             return {};
         }
+    }
+
+    if (s.pid_reassigned && (unit_start || !s.pes_open)) {
+        // Another stream has the PID now. A PES left open ends where the new stream starts.
+        emit_pes(s, on_payload);
+        return {};
     }
 
     // The audio PID. transport_scrambling_control is the top two bits of the fourth header byte:

@@ -44,7 +44,8 @@
 //
 // A PROGRAMME MAP THAT CHANGES. A broadcast may send a new PMT that moves the
 // audio to another PID. The reader goes on there when its first PES packet
-// starts, as long as the codec is the same; see ReadStream::codec_changed.
+// starts, as long as the codec is the same and the map does not name another
+// language; see ReadStream::codec_changed and language_changed.
 //
 // PACKET SIZES. 188 bytes is the ISO/IEC 13818-1 packet. A Blu-ray or AVCHD
 // rip is M2TS: the same packets with a 4-byte arrival timestamp in front of
@@ -123,6 +124,10 @@ struct ReadStream {
     // another elementary stream, so read the rest by itself. A programme map that only moves the
     // stream to another PID is followed, and `elementary_pid` is then the PID it went to.
     bool codec_changed = false;
+    // A later programme map has streams of this codec and all of them name another language than
+    // this one did: another audio, so the payloads end here too. A stream with no language, or the
+    // code "und" (undetermined), is not another one.
+    bool language_changed = false;
     CodecSignalling signalling = CodecSignalling::kAtscStreamType;
     // The detected grid: 188 (TS), 192 (M2TS) or 204 (TS with RS parity).
     std::size_t packet_size = 188;

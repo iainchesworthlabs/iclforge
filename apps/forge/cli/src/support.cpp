@@ -4928,6 +4928,13 @@ void warn_codec_changed(std::string_view in_path, std::string_view codec) {
         in_path, codec, codec);
 }
 
+void warn_language_changed(std::string_view in_path, std::string_view language) {
+    fmt::println(stderr,
+                 "warning: {}: the programme goes on in another language after its {} audio, and "
+                 "only the {} audio is read",
+                 in_path, language, language);
+}
+
 std::vector<std::byte> read_elementary_stream(std::string_view in_path, bool reads_truehd,
                                               std::size_t* ac3_core_frames,
                                               iclforge::apps::CutEnds* cut) {
@@ -4959,6 +4966,9 @@ std::vector<std::byte> read_elementary_stream(std::string_view in_path, bool rea
     }
     if (result.container.codec_changed && result.codec.has_value()) {
         warn_codec_changed(in_path, iclforge::apps::codec_name(*result.codec));
+    }
+    if (result.container.language_changed) {
+        warn_language_changed(in_path, result.container.language);
     }
     if (result.packed_audio) {
         note_packed_audio(in_path, *result.packed_audio);

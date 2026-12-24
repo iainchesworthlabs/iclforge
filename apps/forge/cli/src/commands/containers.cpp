@@ -1371,6 +1371,9 @@ int run_demux(std::string_view in_path, std::string_view out_path) {
         if (reader.stream().codec_changed) {
             warn_codec_changed(in_path, codec_id);
         }
+        if (reader.stream().language_changed) {
+            warn_language_changed(in_path, reader.stream().language);
+        }
     }
     if (status != kExitOk) {
         return status;

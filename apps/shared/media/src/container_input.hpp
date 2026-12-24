@@ -162,9 +162,11 @@ struct ContainerFacts {
     std::uint8_t stream_type = 0;
     std::string signalling{};
     std::size_t packet_size = 0;
-    // MPEG-TS: a later PMT gave the programme another codec, so the bytes stop short of its end
-    // (iclforge::containers::mpegts::ReadStream::codec_changed).
+    // MPEG-TS: a later PMT gave the programme another codec, or only other languages, so the bytes
+    // stop short of its end (iclforge::containers::mpegts::ReadStream::codec_changed and
+    // language_changed).
     bool codec_changed = false;
+    bool language_changed = false;
     // MPEG-TS: the PMT's own AC-3/E-AC-3 audio descriptor, decoded (see
     // iclforge::containers::mpegts::parse_service_descriptor) rather than pulled in as
     // iclforge::containers::mpegts::ServiceInfo directly - plain values here, matching CodecBox
