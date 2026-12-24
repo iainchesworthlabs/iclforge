@@ -1,18 +1,12 @@
 # Install a Hearth sink from the browser
 
-This page puts `hearth_sink` onto an ESP32-S3, ESP32-C6 or ESP32-P4 board over its USB cable,
-from the newest release, with nothing to install on the computer. It uses
-[ESP Web Tools](https://esphome.github.io/esp-web-tools/) and the browser's Web Serial, so it
-needs Chrome or Edge on a computer, or Firefox from version 151, which added Web Serial in May
-2026. Safari cannot do it, and neither can anything on iOS.
+This page writes `hearth_sink` from the newest release to an ESP32-S3, ESP32-C6 or ESP32-P4 board, through its USB cable. You do not have to install software on the computer. The page uses [ESP Web Tools](https://esphome.github.io/esp-web-tools/) and the Web Serial function of the browser.
 
-The site copies the images from the release when it is published, and each release publishes it
-again. A browser cannot fetch a release's files from another site, so they are served from here.
-The page also asks GitHub whether a newer release has firmware, and says so if one does.
+You need Chrome, Edge, or Firefox 151 or later (May 2026) on a computer. Safari and the browsers on iOS do not have Web Serial.
 
-[The sink firmware guide](sink-firmware.md) covers the same steps with `esptool` and without a
-browser, updating a board over its network afterwards, and what to do when a board does not come
-back.
+The site copies the images from each release, because a browser cannot get the files of a release from a different site. The page also asks GitHub if a newer release has firmware, and tells you if one does.
+
+[The sink firmware guide](sink-firmware.md) tells you how to do this with `esptool`, and how to update a board through its network. It also tells you what to do when a board does not come back.
 
 <!-- Raw HTML (md_in_html), so its paths are relative to this page's built URL,
      hearth/sink-installer/ with directory URLs on: "../../assets/" is the site's
@@ -163,36 +157,29 @@ document.body.addEventListener("keydown", (event) => {
 
 ## Before you start
 
-- **Which board you have.** The four images, and how to tell boards apart, are in
-  [Which image](sink-firmware.md#which-image). The installer checks the chip before it writes
-  anything: an image for another chip is refused.
-- **A USB cable to the board's serial connector.** On an ESP32-S3 DevKitC-1 that is the
-  connector marked USB. A FireBeetle 2 ESP32-P4 has two USB-C connectors on two different USB
-  peripherals and no auto-reset circuit. Its ROM download mode answers on the one marked USB 2.0
-  OTG, once you hold BOOT, tap RST and release BOOT by hand (step 3 below), and its console is on
-  the other ([ESP32-P4](../platforms/bare-metal/esp32-p4.md#reading-the-console)).
+- **Find which board you have.** [Which image](sink-firmware.md#which-image) lists the five images and tells you how to identify a board. The installer reads the chip before it writes, and refuses an image for a different chip.
+- **Connect a USB cable to the serial connector of the board.** On an ESP32-S3 DevKitC-1, this is the connector with the label USB.
+- **On a FireBeetle 2 ESP32-P4, use the connector with the label USB 2.0 OTG.** This board has two USB-C connectors and no automatic reset circuit. Set the download mode manually (see [Installing](#installing)). The console is on the other connector ([ESP32-P4](../platforms/bare-metal/esp32-p4.md#reading-the-console)).
 
 ## Installing
 
-1. Connect the board, press the button for it above, and choose its port.
-2. **Erase, or keep the board's settings.** The installer asks.
-   - A new board: erase it.
-   - A board that already runs `hearth_sink`: don't erase it. It keeps its name, its network and
-     its pairings, and moves to the two-slot flash layout that updates over the network need.
-3. **If the installer cannot connect,** put the chip into its download mode by hand: hold BOOT,
-   press and release RESET, release BOOT, and try again. This mode is in the chip's ROM, which
-   nothing can overwrite, so it works even on a board whose firmware no longer starts.
-4. When the writing is done, press RESET once if the board was put into download mode by hand.
-5. The installer then offers to give the board its Wi-Fi network over
-   [Improv](https://www.improv-wifi.com/), which the firmware answers. The board stores the
-   network and joins it.
+1. Connect the board, click its button above, and select its port.
+2. When the installer asks, erase a new board. Do not erase a board that already has `hearth_sink`.
+3. When the installer completes, press RESET one time if you set the download mode manually.
+4. Give the board its Wi-Fi network when the installer asks for it. It uses [Improv](https://www.improv-wifi.com/).
 
-From then on the board's page is at `http://hearth-XXXXXX.local/`, where `XXXXXX` is the end of
-its MAC address. Newer releases go onto it over the network: see
-[Updating over the network](sink-firmware.md#updating-over-the-network).
+If you do not erase a board, it keeps its name, its network and its pairings. It gets the flash layout with two slots, which the updates through the network need.
+
+**If the installer cannot connect,** set the chip to its download mode manually:
+
+1. Hold BOOT.
+2. Press and release RESET.
+3. Release BOOT, and try again.
+
+This mode is in the ROM of the chip. Thus it operates also on a board whose firmware does not start.
+
+The page of the board is then at `http://hearth-XXXXXX.local/`, where `XXXXXX` is the end of its MAC address. You can install newer releases through the network ([Updating over the network](sink-firmware.md#updating-over-the-network)).
 
 ## Third-party notices
 
-The installer is [ESP Web Tools](https://github.com/esphome/esp-web-tools) 10.4.0, by the ESPHome
-project, under the Apache License 2.0. The site serves its own copy, with the licence beside it
-(`assets/sink-installer/esp-web-tools/LICENSE`), rather than loading it from a CDN.
+The installer is [ESP Web Tools](https://github.com/esphome/esp-web-tools) 10.4.0, from the ESPHome project, with the Apache License 2.0. The site has its own copy, with the licence (`assets/sink-installer/esp-web-tools/LICENSE`), and does not use a CDN.

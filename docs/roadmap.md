@@ -1,7 +1,3 @@
-The canonical version of this document lives at
-[`ROADMAP.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/ROADMAP.md) in the
-repo root; it's included here verbatim. Links inside `ROADMAP.md` must be absolute URLs: the
-file is read both on GitHub and as a snippet included into this page, and a relative link can
-only resolve from one of those two places.
+This page is a copy of [`ROADMAP.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/ROADMAP.md) in the repository. The links in that file must be full URLs, because a relative link operates only on GitHub or only on this page.
 
 --8<-- "ROADMAP.md"

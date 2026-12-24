@@ -1,82 +1,64 @@
 # Inspect objects
 
-The decode-side counterpart to [QC a stream](qc.md), and to this window's own Objects tab. Objects
-& motion (see [Objects & motion](objects-and-motion.md)) *authors* a plan still to come — where an
-object should sit, how it should move. This dialog does the opposite: it opens an
-**already-encoded** `.ec3` file and shows what Dolby Atmos object metadata (OAMD) and per-object
-audio (JOC) the decoder actually recovered from it (an AC-4 file gets [its own reading](#ac-4)),
-with no source, no plan and no encoder involved anywhere in the path — the same "distinct
-surface, reachable from the header" shape
-[QC a stream](qc.md#opening-it) already uses, for the same reason.
+This dialog opens an **encoded** `.ec3` file and shows the Dolby Atmos data that the decoder gets from it. It shows the object
+metadata (OAMD), and plays the audio of each object (JOC). It also opens [AC-4 files](#ac-4). To make objects, use the
+[Objects tab](objects-and-motion.md).
 
 ## Opening it
 
-**Inspect objects…**, in the header beside **QC a stream…** and **Settings**. It opens
-regardless of what (if anything) is loaded in the main workbench.
+Click **Inspect objects…** in the header. You can do this at any time, because the dialog does not use the source in the workbench.
 
-**Choose file…** opens a standard file picker with four filters — `*.ac3`/`*.ec3`, `*.ac4`,
-**Containers** (`*.mkv *.webm *.mp4 *.m4a *.mov *.ts *.m2ts`) and **All files**. The filters are a
-convenience for the picker only: `ObjectDecodeController` sniffs the actual bytes rather than
-trusting the extension, so a container works whatever the name says.
-Picking one starts the decode immediately, off the window's own event loop so the dialog stays
-responsive while a long file decodes. A plain AC-3 file is refused with an explanation
-— object audio is an E-AC-3/Annex E tool only, so a plain AC-3 stream has nothing here to show. An
-AC-3 core with E-AC-3 dependents (A/52 §E2.3.1.2, the 7.1 form Blu-ray uses) is read: its objects
-are in the dependent. A stream with several programmes shows the first one's objects. An
-E-AC-3 file that decodes fine but carries no OAMD at all (an ordinary bed, no Atmos) is refused the
-same way rather than shown as an empty report.
+Click **Choose file…** and select a file. The file dialog has filters for `*.ac3`/`*.ec3`, `*.ac4`, **Containers**
+(`*.mkv *.webm *.mp4 *.m4a *.mov *.ts *.m2ts`) and **All files**. Forge reads the contents of the file, and does not use its
+extension. The decode starts immediately.
+
+Forge refuses these files and tells you why:
+
+- An AC-3 file without E-AC-3 substreams, because only E-AC-3 can carry objects.
+- An E-AC-3 file without OAMD.
+
+Forge can read an AC-3 core with E-AC-3 dependent substreams (A/52 §E2.3.1.2, the 7.1 form of Blu-ray). The objects are in
+the dependent substream. If a stream has more than one programme, the dialog shows the objects of the first one.
 
 ## The report
 
-Once a file decodes, the dialog fills with:
+After the decode, the dialog shows:
 
-- **A summary line** — codec, object shape, sample rate, decoded-frame count and duration, e.g.
+- **A summary line**: the codec, the objects, the sample rate, the number of frames and the duration. For example,
   `E-AC-3 · 3 dynamic object(s) + LFE · 48000 Hz · 62 frame(s) · 1.98 s`.
-- **A scrub bar** — **Play**/**Pause** and a slider across every access unit that carried OAMD.
-  Scrubbing (or playing) moves which frame's positions the room views and the object list below
-  show. This is literal decoded data, one snapshot per frame — there is no authored-path
-  interpolation between frames the way the Objects tab's own path preview has, because nothing here
-  was ever authored.
-- **Room — plan and elevation** — the same two views, drawn in the same room-anchored coordinate
-  system (§4.2.1: `x`/`y` in `[0, 1]`, `z` in `[-1, 1]`) and the same layout language as the Objects
-  tab's own **ROOM — PLAN**/**ROOM — ELEVATION** (see [Objects & motion](objects-and-motion.md)), so
-  a reader who already knows that view reads this one for free. The one difference is interaction:
-  that view drags a marker to *place* an object; this one only ever plays back what the stream
-  *already says*, so there is nothing to drag. Each decoded object is a numbered dot; the one
-  currently being auditioned (below) is highlighted.
-- **Object list** — one row per dynamic object: its live `x`/`y`/`z` and gain (dB) at the current
-  scrub frame, and an **Audition** button.
+- **A time bar** with **Play** and **Pause**. It goes through each access unit that has OAMD. The dialog shows the decoded positions
+  of that frame, and does not calculate positions between the frames.
+- **The room, in plan and elevation**. These are the same views, with the same coordinates, as on the
+  [Objects tab](objects-and-motion.md): `x` and `y` from 0 to 1, and `z` from −1 to 1 (§4.2.1). Each object is a dot with a number. You
+  cannot move the dots.
+- **The object list**, with a row for each dynamic object. It shows `x`, `y`, `z` and the gain (dB) for the current frame, and an
+  **Audition** button.
 
 ## Audition
 
-Each object's own **Audition** button plays that object's JOC-reconstructed audio through an
-ordinary output — the same shared-mode playback path (`iclforge::audio::MonitorSink`) the Objects tab's
-own motion preview uses — so it can be judged by ear, not just by position. Only one object
-auditions at a time; **Audition** on the row already playing becomes **Stop**, and an audition that
-is not stopped plays the object to its end. This is a parametric
-reconstruction, not the original source audio recovered losslessly — see
-[Spatial audio & Dolby Atmos](../../library/spatial-and-atmos.md) for what JOC can and cannot pull
-apart.
+**Audition** plays the audio of one object on your usual output (`iclforge::audio::MonitorSink`). The object has a highlight in the
+room. The button becomes **Stop**. If you do not stop it, the object plays to its end.
+
+JOC makes this audio from parameters, so it is not the same as the original source. See
+[Spatial audio & Dolby Atmos](../../library/spatial-and-atmos.md).
 
 ## AC-4
 
-An AC-4 file, raw (`*.ac4`) or in an MP4, is recognised by its sync word and opened read-only: the
-dialog shows what `iclforge::ac4::Decoder` reports of it. Under **Presentations** it lists the table of
-contents' presentations by position, each with its channels as coded, its language and its
-`presentation_id`, and marks the one the decoder chose with no preference; below them, how many
-bed objects and dynamic objects that presentation decoded. A presentation with object audio
-fills the room view and the object list frame by frame from the decoder's Annex F properties, a
-bed object labelled with its loudspeaker; a channel-based presentation has its beds as channels
-and no objects to place.
+The dialog also opens a raw AC-4 file (`*.ac4`) or AC-4 in an MP4 file, and shows the results of `iclforge::ac4::Decoder`.
 
-This page exports nothing, and says so in its own text: an AC-4 stream's objects are exported from
-[Open stream](open-stream.md) (**Export objects…**), one WAV file a decoded object. An AC-4 file
-the encoder page wrote from its Objects tab, or `forge atmos-encode … codec=ac4` wrote, is read
-here too, each object at the place and the gain it was given.
+**Presentations** lists the presentations from the table of contents. Each one has its channels, its language and its
+`presentation_id`. A mark shows the one that the decoder selects when there is no preference. Below the list is the number of bed
+objects and dynamic objects in that presentation.
+
+- A presentation with object audio shows its objects in the room and in the list, for each frame, from the Annex F properties. A bed
+  object has the name of its speaker.
+- A presentation with channels only has no objects to show.
+
+You cannot export from this dialog. To write a WAV file for each object, use **Export objects…** in [Open stream](open-stream.md).
+
+The dialog also reads the AC-4 files that Forge makes, from the Objects tab or with `forge atmos-encode … codec=ac4`.
 
 ## What it does not do
 
-This reads a stream that already exists; it has no connection to the workbench's own encode plan
-or the Objects tab. Jumping straight into this dialog from a finished Atmos run no longer needs
-opening the file it wrote by hand, though: the run's own chip carries a **More…** menu with
-**Inspect objects**, doing exactly that — see [Open stream](open-stream.md#from-a-finished-run).
+The dialog does not use or change the encode in the workbench. To open the file of a completed run directly, use **More… > Inspect
+objects** on the run. See [Open stream](open-stream.md#from-a-finished-run).

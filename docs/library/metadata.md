@@ -1,20 +1,17 @@
 # Metadata
 
-`ac3/meta/`. Everything here is optional; leaving it out produces a stream bit-identical to
-one from before the metadata layer existed. An AV receiver reads exactly these bits to set
-level, compress dynamics and fold down to fewer speakers than the stream carries.
+The headers are in `iclforge/ac3/meta/`. All the metadata on this page is optional. Without it, the stream is the same, bit for bit, as a stream from an encoder without this layer. An AV receiver uses these bits to set the level, compress the dynamics, and fold the programme to fewer speakers.
 
-This page is the AC-3 and E-AC-3 metadata. TrueHD's dialogue normalisation, mix levels and DRC start-up gains are fields of its major sync
-(`iclforge/truehd/io/major_sync.hpp`); the library reads and writes them and nothing applies them, because a TrueHD decode is
-lossless and has no output stage, and `forge probe` does not report them. AC-4 carries the same kinds of information in syntax of
-its own: dialogue normalisation and further loudness values, DRC decoder modes, downmix values,
-dialogue enhancement and presentations. Its configuration types are in `iclforge::ac4::EncoderConfig` and
-its reading is `iclforge::ac4::Decoder::metadata()`: see [AC-4](ac4.md#what-the-decoder-reports) and
-[Encoding a stream](ac4.md#encoding-a-stream). `iclforge::ac3::meta::LoudnessMeter`, below, is what
-`forge ac4-encode loudness=` measures with as well.
+This page is about AC-3 and E-AC-3. The other codecs have their own metadata:
 
-`dialnorm` cannot be derived from the frame being encoded — BS.1770 gating is defined over the
-whole programme — so measure first and configure second:
+| Codec | Metadata | More information |
+|---|---|---|
+| TrueHD | The dialogue norm, mix level, source format and DRC start-up gains are in the major sync. The decode is lossless and does not apply them. `forge probe` shows them, and `forge metadata` changes them. | [TrueHD and MLP](truehd.md#encoding) |
+| AC-4 | Loudness values, DRC decoder modes, downmix values, dialogue enhancement and presentations. The configuration is in `iclforge::ac4::EncoderConfig`, and `iclforge::ac4::Decoder::metadata()` reads it. | [What the decoder reports](ac4.md#what-the-decoder-reports), [Encoding a stream](ac4.md#encoding-a-stream) |
+
+## Loudness and `dialnorm`
+
+You cannot calculate `dialnorm` from one frame, because the gates of BS.1770 apply to the full programme. Measure first, and then configure the encoder. `forge ac4-encode loudness=` also uses this meter.
 
 ```cpp
 // BS.1770 Annex 1's basic algorithm: weights follow its Table 3 - unity
@@ -30,13 +27,15 @@ for (int frame = 0; frame < kFrames; ++frame) {
 }
 ```
 
-A Table 5.8 acmod cannot name a layout wider than 5.1, so a rendered E-AC-3 program - 7.1, 5.1.2,
-5.1.4, 7.1.4 - has channels Table 3 has no weight for. The second constructor takes an
-`eac3::chanmap::Layout` instead and applies **ITU-R BS.1770-5 (11/2023) Annex 3**'s extended
-algorithm for advanced sound systems, whose Table 4 weights a channel by its position: 1.41
-(+1.5 dB) between 60° and 120° azimuth below 30° elevation, 1.00 everywhere else, LFE-type
-channels excluded. Everything else about the measurement - filtering, gating, true peak - is
-unchanged, which is Annex 3's own wording.
+**Layouts wider than 5.1.** An `acmod` of Table 5.8 cannot name 7.1, 5.1.2, 5.1.4 or 7.1.4. For these, the second constructor takes an `eac3::chanmap::Layout`. It uses the algorithm for advanced sound systems of **ITU-R BS.1770-5 (11/2023) Annex 3**. The position of a channel sets its weight (Table 4):
+
+| Position | Weight |
+|---|---|
+| Azimuth from 60° to 120°, and elevation below 30° | 1.41 (+1.5 dB) |
+| All other positions | 1.00 |
+| LFE channels | Not included |
+
+The filter, the gates and the true peak do not change.
 
 ```cpp
 // Straight from the decoder: decode_access_unit reports the assembled
@@ -50,11 +49,13 @@ meter.push(views);
 const auto g = iclforge::ac3::meta::position_weight(iclforge::ac3::eac3::chanmap::Location::kLrs);  // 1.0 - M+135
 ```
 
-Reasoning from channel names gets two of these wrong: a 7.1 layout's rear pair (`Lrs`/`Rrs`,
-M±135) is **not** surround-weighted, and neither is any height channel (`Vhl`, `Vhr`, `Lts`,
-`Rts`, `Vhc`, `Ts`) — Table 4's elevation row does not cover the upper layer at all. The wides
-(`Lw`/`Rw`, M±060) *are*, sitting on the inclusive 60° edge. For any layout whose full-bandwidth
-channels are all Table 5.8's own, the two constructors agree channel for channel.
+Do not use the name of a channel to find its weight:
+
+- The rear pair of 7.1 (`Lrs`/`Rrs`, M±135) does **not** have the surround weight.
+- The height channels (`Vhl`, `Vhr`, `Lts`, `Rts`, `Vhc`, `Ts`) do not have it.
+- The wide channels (`Lw`/`Rw`, M±060) *have* it, because the limit of 60° is included.
+
+For a layout with only channels from Table 5.8, the two constructors give the same weights.
 
 ```cpp
 // nullopt until at least one 400 ms block has passed the absolute gate:
@@ -64,8 +65,7 @@ const auto lkfs = meter.integrated_lkfs();
 const int dialnorm = lkfs ? iclforge::ac3::meta::dialnorm_from_lkfs(*lkfs) : 31;
 ```
 
-The same pass also gives the rest of an R128 meter, off the same K-weighted, channel-summed
-signal `integrated_lkfs()` already builds:
+The meter also gives the other values of EBU R 128, from the same signal:
 
 ```cpp
 // Momentary (400 ms) and short-term (3 s) loudness: the same un-gated block
@@ -114,27 +114,15 @@ auto encoder = std::make_unique<iclforge::ac3::FrameEncoder>(iclforge::ac3::Enco
 
 Full program: [`examples/metadata.cpp`](https://github.com/iainchesworthlabs/iclforge/blob/main/examples/metadata.cpp).
 
-Note `meta::Profile` is the curve and `meta::ProfileId` the name of one; `meta::profile(id)`
-converts. The five ids are `kFilmStandard`, `kFilmLight`, `kMusicStandard`, `kMusicLight` and
-`kSpeech`.
+**DRC profiles.** `meta::Profile` is the curve, and `meta::ProfileId` is its name. `meta::profile(id)` gives the curve for a name. The names are `kFilmStandard`, `kFilmLight`, `kMusicStandard`, `kMusicLight` and `kSpeech`.
 
-The K-weighting in `iclforge/ac3/meta/loudness.hpp` is designed analytically rather than tabulated, so
-44.1 and 32 kHz work too. Calibration: a 1 kHz tone at −20 dBFS reads −19.99 LKFS, matching
-FFmpeg's `ebur128` to 0.01 LU.
+**Accuracy.** `iclforge/ac3/meta/loudness.hpp` calculates the K-weighting filter, and does not use a table. Thus it also operates at 44.1 and 32 kHz. A tone of 1 kHz at −20 dBFS gives −19.99 LKFS, which agrees with the `ebur128` filter of FFmpeg to 0.01 LU.
 
-`iclforge/ac3/meta/mixing.hpp` holds the downmix levels — `CentreMixLevel` and `SurroundMixLevel` for
-AC-3's own bsi, `MixMetadata` for the E-AC-3 `mixmdate` group. In `MixMetadata`, an absent
-`lfemixlevcod` means LFE mixing is *disabled*, which per §E2.3.1.10 is a decision in its own
-right and not the same as sending code 31.
+**Downmix levels.** `iclforge/ac3/meta/mixing.hpp` has `CentreMixLevel` and `SurroundMixLevel` for AC-3, and `MixMetadata` for the `mixmdate` group of E-AC-3. If `MixMetadata` has no `lfemixlevcod`, the LFE is *not* in the downmix (§E2.3.1.10). This is different from code 31.
 
 ## Programme mixing (`mixmdate`, Table E1.2)
 
-The five levels at the top of `MixMetadata` say how to fold *this* programme down. Everything
-below them says how to combine it with a *second* one — the audio-description, commentary or
-alternate-language service a receiver mixes against the main programme. §E2.3.1.17's "external
-program" is that second stream: a separate bit stream or independent substream being decoded
-alongside this one. Table E1.2 gates the whole group on `strmtyp == 0x0`, so only an independent
-substream writes it; a dependent stops after the levels.
+The five levels at the start of `MixMetadata` are for the downmix of *this* programme. The other fields tell a receiver how to mix it with a *second* programme. This can be an audio description, a commentary or a different language. §E2.3.1.17 calls this second stream the "external program". It is a separate stream or independent substream. Only an independent substream (`strmtyp == 0x0`) has these fields.
 
 ```cpp
 iclforge::ac3::meta::MixMetadata mix;
@@ -156,31 +144,28 @@ mix.blkmixcfginfo = std::array<std::optional<int>, iclforge::ac3::kBlocksPerFram
 config.mixing = mix;
 ```
 
-`MixDefinition` names Table E2.6's four options: `kNone`, `kPremix` (the five-bit
-`premixcmpsel`/`drcsrc`/`premixcmpscl` triple alone), `kReserved` (twelve reserved bits carried
-verbatim) and `kExtended`. Under `kExtended`, `mixdeflen` sizes the *whole* element — sub-fields
-and the byte-alignment fill together — so the encoder measures the contents before writing the
-length, and the decoder places itself from the length rather than from where its field walk
-stopped. A stream using a sub-field this build does not model therefore still leaves the reader
-at the right offset.
+`MixDefinition` has the four options of Table E2.6:
 
-`PanInfo` is §E2.3.1.53-58's placement for a mono or 1+1 programme (`acmod < 0x2` only):
-`panmean` indexes 1.5-degree steps clockwise from the centre speaker, 0..239 covering 0..358.5
-degrees.
+| Option | Contents |
+|---|---|
+| `kNone` | Nothing |
+| `kPremix` | `premixcmpsel`, `drcsrc` and `premixcmpscl` (five bits) |
+| `kReserved` | Twelve reserved bits, which the library does not change |
+| `kExtended` | All the fields, with a length in `mixdeflen` |
+
+`mixdeflen` is the length of the full element with its fill bits. The encoder measures the contents before it writes the length. The decoder uses the length to find the next field. Thus it can read a stream with a field that this library does not know.
+
+`PanInfo` (§E2.3.1.53-58) is the position of a mono or 1+1 programme (`acmod < 0x2`). `panmean` is an angle in steps of 1.5 degrees, clockwise from the centre speaker. The values 0 to 239 are 0 to 358.5 degrees.
 
 ## Bit stream information (`iclforge/ac3/meta/bsi.hpp`)
 
-The fields a frame carries *about itself*, as opposed to the coding parameters that say how to
-decode it. None of them changes an output sample; what they decide is whether a receiver can tell
-a complete main programme from an audio-description track, whether a stereo pair is a Dolby
-Surround matrix that wants a Pro Logic decoder behind it, and what acoustic level the mix was
-judged at.
+These fields describe the programme, and do not change the samples. For example, they tell a receiver these things:
 
-`BsiInfo` is one struct both codecs fill. AC-3 spreads the group across bsi (§5.4.2); E-AC-3
-gathers the same fields into one optional `infomdat` element (Table E1.2, §E2.3.1.62 — which
-defers to §5.4.2 for every one of them bar `sourcefscod`). Which fields actually reach the wire
-depends on `acmod` and on the codec, exactly as the syntax says, so a caller may set the lot and
-let the layout decide:
+- The stream is a full main programme, or an audio description.
+- A stereo pair is a Dolby Surround matrix, for a Pro Logic decoder.
+- The mix engineer listened at this acoustic level.
+
+The two codecs use the same structure, `BsiInfo`. In AC-3, the fields are in the bsi (§5.4.2). In E-AC-3, they are in the optional `infomdat` element (Table E1.2, §E2.3.1.62). The codec and the `acmod` set which fields the stream has. Thus you can set all of them, and the encoder writes the applicable ones:
 
 ```cpp
 config.info.bsmod = iclforge::ac3::meta::BitstreamMode::kVisuallyImpaired;   // Table 5.7
@@ -197,17 +182,12 @@ config.info.timecod1 = iclforge::ac3::meta::TimeCodeCoarse{.hours = 17, .minutes
 config.info.timecod2 = iclforge::ac3::meta::TimeCodeFine{.seconds = 6, .frames = 21, .sixty_fourths = 39};
 ```
 
-The two time-code halves are two structs rather than one because Table 5.13 makes "the coarse
-half only" a legal state in its own right, not a partly filled value. `langcod` is a presence
-flag rather than a value: §5.4.2.12 makes it an 8-bit reserved value that shall be 0xFF if
-present, the language table it once indexed having been dropped in favour of the signalling
-layer's own ISO 639-2 code, so the writer always sends 0xFF.
+- The time code has two structures, because Table 5.13 permits a stream with only the coarse part.
+- `langcod` is only a flag. In §5.4.2.12, its value is reserved and is always 0xFF. The language is now in the container, as an ISO 639-2 code.
 
 ### Annex D's alternate syntax (`bsid` 6)
 
-AC-3's two 14-bit `timecod` fields have never been applied for their originally anticipated
-purpose (§D1), so Annex D reuses them. Setting `EncoderConfig::alternate_bsi` writes `bsid` 6
-and spends those same 28 bits on `xbsi1` and `xbsi2`:
+Annex D uses the 28 bits of the two `timecod` fields for other data, because these fields were never used as planned (§D1). With `EncoderConfig::alternate_bsi`, the encoder writes `bsid` 6, and puts `xbsi1` and `xbsi2` in these bits:
 
 ```cpp
 config.alternate_bsi = iclforge::ac3::meta::AlternateBsi{
@@ -230,41 +210,31 @@ config.alternate_bsi = iclforge::ac3::meta::AlternateBsi{
 };
 ```
 
-Table D2.1 pairs the four levels Lt/Rt-then-Lo/Ro where Table E1.2 pairs them
-centre-then-surround — the same five quantities in a different order on the wire, which is why
-they are written and read against Annex D's own order rather than `mixmdate`'s.
+**The sequence of the levels.** Table D2.1 has the same five values as Table E1.2, but in a different sequence. The first has Lt/Rt and then Lo/Ro. The second has the centre and then the surround. The library uses the correct sequence for each.
 
-Annex D and a time code cannot both be sent: they occupy the same 28 bits. `FrameEncoder`
-refuses the pair with `FrameError::kInvalidBsi`, and `plan::validate` catches it earlier as
-`PlanError::kTimecodeNeedsBsid8`. `kInvalidBsi` is also what refuses a value too wide for its
-field — a mixing level above 31 needs six bits where §5.4.2.14 has five, and writing it would not
-merely record the wrong level, it would push every following field one bit along and the frame
-would decode as something else entirely.
+**Errors.**
 
-§D2.3.1.11's `xbsi2` byte is reserved and encoders shall set it to zero, so the writer always
-does; the decoder reports whatever it read, for a third-party stream that does otherwise.
-`encinfo` is the one bit here reserved for the encoder's own use (§D2.3.1.12).
+| Condition | Error |
+|---|---|
+| Annex D and a time code together, because they use the same bits | `FrameError::kInvalidBsi`, or `PlanError::kTimecodeNeedsBsid8` from `plan::validate` |
+| A value that is too large for its field, for example a mixing level above 31 (§5.4.2.14) | `kInvalidBsi` |
+| `dmixmod` with the reserved code `11`, in Annex D | `FrameError::kInvalidBsi` |
+| `dmixmod` with the reserved code `11`, in `mixmdate` | `kInvalidMixLevel` |
 
-`dmixmod` has three defined codes and a reserved `11` (Table D2.2). E-AC-3's `mixmdate` carries
-the same field under the same table, since Annex E gives it no definition of its own (§E2.2);
-ETSI TS 102 366 V1.4.1 reads the same way (Table D.1.1, clause E.1.2.0). Neither standard assigns
-`11` a downmix. `DownmixMode::kReserved` names the code so that a decoded stream sending it
-reports it as sent, and `meta::describe()` calls it `"reserved"`. Both encoders refuse to write
-it (`meta::valid_downmix_mode()`), for the reason they refuse the reserved surround levels: a
-receiver may read it as "not indicated", so whatever it was meant to say would be lost. The
-Annex D path returns `FrameError::kInvalidBsi`; `mixmdate` returns `kInvalidMixLevel`.
+**Reserved fields.** The encoder sets the reserved byte of `xbsi2` to zero (§D2.3.1.11), and the decoder reports the value that it read. `encinfo` is for the encoder (§D2.3.1.12).
+
+**`dmixmod`.** Table D2.2 has three codes, and a reserved `11`. `mixmdate` in E-AC-3 uses the same table (§E2.2, and ETSI TS 102 366 V1.4.1, Table D.1.1 and clause E.1.2.0). No standard gives `11` a meaning.
+
+- If a stream has it, the decoder reports `DownmixMode::kReserved`, and `meta::describe()` gives `"reserved"`.
+- The two encoders refuse to write it (`meta::valid_downmix_mode()`), because a receiver can read it as "not indicated".
 
 ### On decode
 
-`DecodedFrame` reports `bsid`, `cmixlev`, `surmixlev`, `info` and (for `bsid` 6)
-`alternate_bsi`. `DecodedSubstream` and `DecodedAccessUnit` report `mixing` and `info`, each
-`std::nullopt` when the corresponding `mixmdate`/`infomdate` flag was clear. Fields the layout
-gives no home to keep their defaults rather than reporting bits that were never on the wire — a
-3/2 frame sends no `dsurmod`, so `info.dsurmod` stays "not indicated".
+`DecodedFrame` reports `bsid`, `cmixlev`, `surmixlev`, `info` and, for `bsid` 6, `alternate_bsi`. `DecodedSubstream` and `DecodedAccessUnit` report `mixing` and `info`. These are `std::nullopt` if the stream does not have them. A field that the layout does not have keeps its default. For example, a 3/2 frame has no `dsurmod`, and `info.dsurmod` is "not indicated".
 
-`iclforge/ac3/meta/qc.hpp` is the QC-side counterpart: named loudness/true-peak delivery
-gates a decoded stream's measurement can be checked against, mirroring `meta::Profile`/
-`meta::ProfileId`'s own shape:
+## Delivery limits for QC
+
+`iclforge/ac3/meta/qc.hpp` compares the measurements of a decoded stream with the loudness and true-peak limits of a named specification:
 
 ```cpp
 const auto preset = iclforge::ac3::meta::qc_preset(iclforge::ac3::meta::QcPresetId::kEbuR128S2);
@@ -273,9 +243,7 @@ const auto verdict = iclforge::ac3::meta::evaluate_qc_gate(preset, meter.integra
 if (!verdict.pass()) { /* ... */ }
 ```
 
-`QcPresetId` names five delivery specs, each carrying a loudness limit, a true-peak ceiling
-(dBTP, always a one-sided limit) and the document version and date it was read out of — see
-`qc_preset()`'s own comment for the exact clause cited per preset:
+`QcPresetId` has five specifications. The comment on `qc_preset()` gives the clause for each:
 
 | `QcPresetId` | CLI name | Loudness | Max true peak | Source (version, date) |
 |---|---|---|---|---|
@@ -285,20 +253,12 @@ if (!verdict.pass()) { /* ... */ }
 | `kNetflix` | `netflix` | −27.0 LKFS ±2.0 LU | −2.0 dBTP | Netflix Sound Mix Specs v1.6 / Atmos Home Mix v2.3 |
 | `kAppleMusicAtmos` | `apple-music-atmos` | ≤ −18.0 LKFS (ceiling) | −1.0 dBTP | Apple Immersive Audio Source Profile (BS.1770-4) |
 
-`QcPreset::loudness_limit` says which kind of limit the loudness figure is. Most specs state a
-target with a symmetric tolerance (`QcLoudnessLimit::kBand`); Apple's states only a level not to
-exceed (`kCeiling`), where a quieter master is compliant however quiet it is — gating that as a
-±band would fail material the specification accepts. `QcPreset::source` carries the document,
-version and date, so a report can name the edition it judged against.
+- `QcPreset::loudness_limit` is the type of limit. Most specifications have a target with a tolerance (`QcLoudnessLimit::kBand`). Apple has only a maximum (`kCeiling`), and a quieter master is correct.
+- `QcPreset::source` has the document, the version and the date, for your report.
+- `QcVerdict::loudness_delta_lu` and `true_peak_margin_dbtp` give the distance from the limits. `pass()` is true if the two are correct.
 
-`evaluate_qc_gate()` is the pure comparison:
-`QcVerdict::loudness_delta_lu`/`true_peak_margin_dbtp` report signed distance from the target/
-ceiling, and `pass()` is both halves together. `forge qc` is this same API driven end to end over
-a real, already-encoded file — see [`examples/qc_report.cpp`](https://github.com/iainchesworthlabs/iclforge/blob/main/examples/qc_report.cpp)
-for the library-only version: encode with a dialnorm that does not match the real level, decode,
-measure, and see the mismatch and the gate verdicts it produces.
+`forge qc` uses this API on an encoded file. [`examples/qc_report.cpp`](https://github.com/iainchesworthlabs/iclforge/blob/main/examples/qc_report.cpp) uses only the library. It encodes with an incorrect dialnorm, decodes, measures, and shows the difference and the results.
 
 ---
 
-See also: [Encoding AC-3](encoding-ac3.md) and [Encoding E-AC-3](encoding-eac3.md) — where
-`dialnorm`, `drc`, `heavy` and the mix-level fields are actually consumed.
+See also: [Encoding AC-3](encoding-ac3.md) and [Encoding E-AC-3](encoding-eac3.md), which use `dialnorm`, `drc`, `heavy` and the mix levels.

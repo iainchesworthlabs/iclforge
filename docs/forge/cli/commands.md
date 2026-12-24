@@ -1,10 +1,6 @@
 # Commands
 
-The command list from the usage text, reproduced rather than paraphrased — 50 commands, as
-a Windows build without `-DICLFORGE_BUILD_ADM=ON` prints them. The two ADM commands read
-`UNAVAILABLE HERE` because that flag is off; `spatial` does not, because Windows is the one
-platform with a spatial backend. Nothing in the build compares this block against the binary, so
-`forge help` on your own build is the authority wherever the two disagree:
+This list is a copy of the usage text of the program. It comes from a Windows build without `-DICLFORGE_BUILD_ADM=ON`, and thus the two ADM commands show `UNAVAILABLE HERE`. Windows is the only platform with a spatial backend, and thus `spatial` is available in this list. No build step compares this list with the program. If the two are different, use the output of `forge help` from your build.
 
 ```text
 Forge — the ICL Forge encoder tools: clean-room AC-3 / E-AC-3 (ATSC A/52) and AC-4 (ETSI TS 103 190) encoder/decoder, and a TrueHD / MLP lossless encoder/decoder
@@ -68,292 +64,335 @@ Usage:
 
 ### Synthesis — generate a stream from nothing
 
-No source file needed; useful for smoke-testing a build or a receiver without recording
-anything first.
+These commands do not need a source file. Use them for a quick test of a build or a receiver.
 
 | Command | What it writes |
 |---|---|
-| `silence` | Silent AC-3; with a `.thd` output, silent TrueHD (stereo) |
-| `sine` | A tone, one per speaker, AC-3. Append `c` to `[layout]` (e.g. `stereoc`) to turn on channel coupling. With a `.thd` output it is TrueHD, coded losslessly: the layout is mono, stereo, 51 or 71, the first channel carries `freq_hz` and each later one a quarter higher, and the bit rate and the metadata options have no meaning and are refused by name. |
-| `orbit` | AC-3 with a synthetic panned source circling the room (exercises the [spatial layer](../../library/spatial-and-atmos.md) — plain bed panning, no object metadata) |
-| `atmos` | E-AC-3 with synthetic orbiting Atmos objects — a 5.1 bed plus JOC + OAMD side data (TS 103 420) |
-| `atmos-path` | Same, but object motion comes from an authored scene file (keyframe columns or JSON) instead of the built-in orbit |
+| `silence` | Silent AC-3. With a `.thd` output, silent TrueHD (stereo). |
+| `sine` | AC-3 with a tone for each speaker. Add `c` to `[layout]` (for example, `stereoc`) for channel coupling. With a `.thd` output, the tones are lossless TrueHD. |
+| `orbit` | AC-3 with one source that moves around the room. It uses the [spatial layer](../../library/spatial-and-atmos.md) with bed panning only, and has no object metadata. |
+| `atmos` | E-AC-3 with Atmos objects that move around the room: a 5.1 bed with JOC and OAMD data (TS 103 420) |
+| `atmos-path` | The same as `atmos`, but the movement of the objects comes from a scene file (keyframe columns or JSON) |
 
-The scene file `atmos-path` reads (and `atmos-encode`'s optional `[paths.txt]`, below) comes in
-two forms, told apart by whether its first non-whitespace character is `{` — not by its suffix,
-so either works wherever the other does:
+These rules apply to `sine` with a `.thd` output:
 
-- **Keyframe columns**, the original: plain text, one keyframe per line as whitespace-separated
-  columns `object_index time_s x y z gain lfe_send`; `#` starts a comment and blank lines are
-  skipped. Unchanged, including its diagnostics. It is still what the GUI's timeline exports by
-  default — see [GUI → Objects & motion](../gui/objects-and-motion.md).
-- **An object scene in JSON**, the `iclforge::objects::oba::ObjectScene` form: named objects, a bed
-  assignment, per-segment interpolation (`hold`, `linear`, `smooth`) and a scene orientation,
-  none of which the columns have anywhere to put. Documented in
-  [Library → Spatial & Atmos](../../library/spatial-and-atmos.md#the-serialised-form); the GUI
-  writes it when you save the export under a `.json` name.
+- The layout is mono, stereo, 51 or 71.
+- The first channel has the frequency `freq_hz`. Each subsequent channel has a frequency that is one quarter higher.
+- The program refuses the bit rate and the metadata options, and gives their names, because they have no meaning for TrueHD.
 
-Positions are room-anchored per TS 103 420 §4.2.1: `x` runs 0 at the left wall to 1 at the
-right, `y` 0 at the front wall to 1 at the back, `z` -1 at the floor to +1 at the ceiling.
-Between two cues a value is interpolated (linearly, unless the JSON form says otherwise); before
-the first and after the last it *holds*, so an object sits still rather than extrapolating or
-going silent. An object index the keyframe file never mentions keeps that command's own default
-placement — room centre for `atmos-path`, that channel's fanned-out static position for
-`atmos-encode`.
+`atmos-path` reads a scene file, and `atmos-encode` can also read one (`[paths.txt]`). There are two formats. If the first character that is not a space is `{`, the file is JSON. The file name extension has no effect.
+
+- **Keyframe columns.** This is a text file with one keyframe on each line. The columns are `object_index time_s x y z gain lfe_send`, with spaces between them. A `#` starts a comment, and empty lines have no effect. The timeline of the GUI exports this format by default. See [GUI → Objects & motion](../gui/objects-and-motion.md).
+- **An object scene in JSON.** This is the format of `iclforge::objects::oba::ObjectScene`. It can also contain the names of the objects, a bed assignment and an orientation of the scene. Each segment can have its own interpolation (`hold`, `linear`, `smooth`). The GUI writes this format if you export to a `.json` file. See [Library → Spatial & Atmos](../../library/spatial-and-atmos.md#the-serialised-form).
+
+The positions are relative to the room (TS 103 420 §4.2.1):
+
+| Axis | From | To |
+|---|---|---|
+| `x` | 0 at the left wall | 1 at the right wall |
+| `y` | 0 at the front wall | 1 at the back wall |
+| `z` | −1 at the floor | +1 at the ceiling |
+
+Between two keyframes, the program interpolates the values. The interpolation is linear, unless the JSON file gives a different one. Before the first keyframe and after the last one, the object does not move. An object that is not in the file has the default position of the command. For `atmos-path`, that is the centre of the room. For `atmos-encode`, it is the fixed position of that channel.
 
 ```bash
 forge eac3-sine out.ec3 5 384 1000 50 714
 ```
 
-Five seconds at 50% amplitude, 384 kbps, one tone per coded channel — 14 of them for a 7.1.4
-layout, though only 12 reach speakers: the two bed channels the dependent substreams replace
-carry tones a full decoder never renders. (The 1000 Hz argument applies only to a one- or
-two-channel layout; anything wider gets a distinct spread of per-channel frequencies instead,
-so a misrouted channel is identifiable by ear.)
+This example writes five seconds at 50% amplitude and 384 kbps, with one tone for each coded channel. A 7.1.4 layout has 14 coded channels, but only 12 go to speakers. The dependent substreams replace two channels of the bed, and a full decoder does not render the tones of those two. The 1000 Hz argument applies only to a layout with one or two channels. A larger layout has a different frequency for each channel. Thus you can hear if a channel goes to an incorrect speaker.
 
 ### File encoding — real audio in, a stream out
 
 | Command | What it does |
 |---|---|
-| `encode` | WAV → AC-3. Without `[layout]`, follows the source: the speakers its `WAVE_FORMAT_EXTENSIBLE` header states (FL FR BC is 2/1, FL FR FC BC is 3/1, `decode` writes them from three channels up so its own output encodes back into its mode), or, for a file that states none, its channel count (1→mono, 2→stereo, 3–6→5.1); a wider source is refused, since no AC-3 coding mode is wider than 3/2 + LFE. |
-| `eac3-encode` | WAV → E-AC-3, with the Annex E `tools:` token and an optional `vbr:` token available (see [Options & grammars](metadata-options.md)). Without `[layout]`, follows the source: the speakers its `WAVE_FORMAT_EXTENSIBLE` header states, or, for a file that states none, its channel count (1→mono, 2→stereo, 3–6→5.1, 8→7.1, 10→5.1.4, 12→7.1.4). |
-| `atmos-encode` | WAV → E-AC-3 Atmos, every source channel becomes its own object; optional `[paths.txt]` drives per-object motion from an authored scene file the same way `atmos-path` does, keyed by WAV channel index — an object it doesn't mention keeps its default (fanned-out) placement. With `codec=ac4` it writes AC-4 objects instead: see [AC-4 objects from a WAV](#ac-4-objects-from-a-wav) below |
-| `atmos-cbi` | WAV already mixed into a fixed channel-based-immersive (CBI) bed layout → E-AC-3 Atmos with `program.bed != 0` and 0 dynamic objects — Dolby's `dee_ddpjoc_encoder --input-format cbi_wav` shape, not free-floating objects |
-| `truehd-encode` | WAV → lossless TrueHD: 1 to 8 channels of 16 or 24 bit PCM at 44.1 to 192 kHz, as a bare `.thd` or, for `.mkv`, `.mp4` or `.ts`, in Matroska, MP4 (`mlpa`) or a Blu-ray transport stream. A WAV's channel mask names its speakers, so a 5.1 or 7.1 file in WAV order is coded as the channels it carries. See [TrueHD and MLP](#truehd-and-mlp) below |
-| `truehd-atmos` | The channels of a WAV (2 to 16, the first the LFE, at 48, 96 or 192 kHz; 96 and 192 kHz are provisional, see [the 96/192 kHz note](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/truehd/notes/feature-truehd-atmos-96-192.md)), or an ADM master's (its LFE first, then its beds and objects, on the paths it gives them; needs `-DICLFORGE_BUILD_ADM=ON`) → a TrueHD Atmos stream: a 7.1 bed in substreams 0 to 2 (a WAV given with `truehd-bed=`, or the objects placed on 7.1 by the renderer), the channels in substream 3 and the objects' positions in the evolution frames, from an optional scene file or an even fan. Provisional: nothing outside this project reads substream 3. See [TrueHD and MLP](#truehd-and-mlp) below |
-| `ac4-encode` | WAV → AC-4: mono, stereo, 5.0, 5.1, 5.0.4 or 5.1.4 (7.0, 7.1, 7.0.4, 7.1.4 and 3.0 experimental), at 48 kHz at every frame rate of Part 1 Table 83 or at 44.1 kHz at the native one, as raw sync frames with their CRC (or without, `crc=off`) or, for `.mp4`, `.m4a` or `.mov`, an MP4 file with the `ac-4` sample entry and its `dac4`. The codec mode follows the rate: SIMPLE from 96 kbps a channel (76.8 in 5.X), the ASPX mode below, in 5.X the A-CPL modes lower still, and in the immersive layouts ASPX_ACPL_2, ASPX_SCPL and SCPL by the rate. The frame rate, the rate mode, the I-frames, the metadata, and further substreams and the presentations that play them are options: see [`ac4-encode`](#ac4-encode) below |
+| `encode` | WAV to AC-3 |
+| `eac3-encode` | WAV to E-AC-3. It also has the `tools` and `vbr` arguments (see [Options & grammars](metadata-options.md)). |
+| `atmos-encode` | WAV to E-AC-3 with Atmos objects. Each channel of the source becomes an object. The optional `[paths.txt]` moves the objects, with the channel numbers of the WAV file. With `codec=ac4`, it writes AC-4 objects (see [AC-4 objects from a WAV](#ac-4-objects-from-a-wav)). |
+| `atmos-cbi` | WAV with a fixed channel-based-immersive (CBI) bed layout to E-AC-3 Atmos. The stream has `program.bed != 0` and no dynamic objects, the same as `dee_ddpjoc_encoder --input-format cbi_wav` from Dolby. |
+| `truehd-encode` | WAV to lossless TrueHD: 1 to 8 channels of 16 or 24 bit PCM, at 44.1 to 192 kHz. See [TrueHD and MLP](#truehd-and-mlp). |
+| `truehd-atmos` | WAV or ADM master to TrueHD Atmos. **Provisional.** See [TrueHD and MLP](#truehd-and-mlp). |
+| `ac4-encode` | WAV to AC-4. See [`ac4-encode`](#ac4-encode). |
+
+If you do not give `[layout]`, `encode` and `eac3-encode` use the layout of the source. They first look for the speakers in the `WAVE_FORMAT_EXTENSIBLE` header of the file. For example, FL FR BC is 2/1, and FL FR FC BC is 3/1. `decode` writes this header for three channels or more, and thus you can encode its output again in the same mode. If the header gives no speakers, the number of channels selects the layout:
+
+| Channels | `encode` | `eac3-encode` |
+|---|---|---|
+| 1 | Mono | Mono |
+| 2 | Stereo | Stereo |
+| 3 to 6 | 5.1 | 5.1 |
+| 8 | Refused | 7.1 |
+| 10 | Refused | 5.1.4 |
+| 12 | Refused | 7.1.4 |
+
+`encode` refuses a wider source, because no AC-3 coding mode is wider than 3/2 with an LFE.
+
+`truehd-encode` writes a `.thd` stream. For a `.mkv`, `.mp4` or `.ts` output, it writes Matroska, MP4 (`mlpa`) or a Blu-ray transport stream. It uses the channel mask of the WAV file for the speakers. Thus a 5.1 or 7.1 file in WAV order gets the correct channels.
+
+`truehd-atmos` has two types of input:
+
+- The channels of a WAV file: 2 to 16 channels, with the LFE first, at 48, 96 or 192 kHz. The rates 96 and 192 kHz are provisional: see [the TrueHD errata](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/truehd/ERRATA.md).
+- An ADM master: its LFE first, and then its beds and objects with their movements. This needs `-DICLFORGE_BUILD_ADM=ON`.
+
+The 7.1 bed is in substreams 0 to 2. It comes from `truehd-bed=`, or the renderer puts the objects on 7.1. The channels are in substream 3. The positions of the objects are in the evolution frames, from an optional scene file or from default positions. No tool outside this project reads substream 3.
 
 ```bash
 forge encode in.wav out.ac3 448 couple
 ```
 
-448 kbps, channel coupling on, layout inferred from the WAV: its stated speakers, or its channel count when it states none.
+This example encodes at 448 kbps with channel coupling. The layout comes from the WAV file.
 
-`1+1` (dual mono — two independent programmes, never inferred from a channel count, so it always
-has to be named explicitly) takes its two channels either as one two-channel file or as two mono
-ones:
+`1+1` is dual mono: two independent programmes. The program never selects it from the number of channels, and thus you must give its name. Give the two channels in one file, or in two mono files:
 
 ```bash
 forge encode both.wav out.ac3 192 1+1                    # Ch1/Ch2 = channels 0/1 of both.wav
 forge encode narration_en.wav out.ac3 192 1+1 narration_fr.wav  # Ch1, Ch2 as separate files
 ```
 
-See [Options & grammars](metadata-options.md) for `dialnorm2=` — Ch2's own dialnorm, alongside
-the usual `dialnorm=`.
+`dialnorm2=` sets the dialnorm of Ch2 (see [Options & grammars](metadata-options.md)).
 
-`encode`, `eac3-encode`, `ac4-encode`, `truehd-encode`, `atmos-encode` and `atmos-cbi` all take `-` in place of
-`<in.wav>` or the output path to mean stdin or stdout (the other commands that take it are listed
-under [Conventions](index.md#conventions-shared-across-commands)), so a pipeline never has to touch
-a temporary file:
+`encode`, `eac3-encode`, `ac4-encode`, `truehd-encode`, `atmos-encode` and `atmos-cbi` accept `-` for the input or the output. It means stdin or stdout. Thus a pipeline does not need a temporary file. For the other commands that accept it, see [Conventions](index.md#conventions-shared-across-commands).
 
 ```bash
 forge encode - - 448 couple < in.wav > out.ac3
 ```
 
-The status text these commands normally print (frame count, routing, per-channel levels,
-`dialnorm=auto`'s measurement line) goes to stderr instead of stdout whenever the output side is
-`-`, so it never ends up inside the piped stream — `src=`/`map=` multi-source runs included.
+When the output is `-`, the status text of these commands goes to stderr. The status text is the number of frames, the routing, the levels of the channels and the `dialnorm=auto` line. Thus it does not go into the stream. This is also correct when you give `src=` or `map=`.
 
 ```bash
 forge atmos-cbi bed_714.wav out.ec3 448 7.1.4
 ```
 
-`bed_714.wav`'s 12 channels are read in `iclforge::objects::oba::bed_labels()`'s own Table 12 order — L, R, C,
-LFE, Ls, Rs, Lb, Rb, Tfl, Tfr, Tbl, Tbr for 7.1.4 — which is also Dolby's own `cbi_wav` channel
-order (confirmed against a real DEE-produced 5.1.4 stream; 7.1.4/9.1.6 extend it by the same
-Table 12 rule, unverified against DEE itself). `[layout]` is one of `5.1.4`, `7.1.4`, `9.1.6` and
-defaults to whichever one matches the file's channel count (10, 12 or 16) when omitted. Unlike
-`atmos-encode`, every channel is anchored to its speaker label rather than free-floating, so there
-is no `[paths.txt]` argument and `dialnorm=auto` is refused for the same reason it is on
-`atmos-adm`/`atmos-iab` below — see [Atmos & JOC](../../concepts/atmos-joc.md#oamd) and
+`atmos-cbi` reads the channels in the order of Table 12 (`iclforge::objects::oba::bed_labels()`). For 7.1.4, the order is L, R, C, LFE, Ls, Rs, Lb, Rb, Tfl, Tfr, Tbl, Tbr. The `cbi_wav` files of Dolby have the same order. We compared it with a 5.1.4 stream from DEE, but we did not compare 7.1.4 and 9.1.6.
+
+`[layout]` is `5.1.4`, `7.1.4` or `9.1.6`. The default is the layout with the same number of channels as the file (10, 12 or 16). Each channel stays at its speaker, and thus there is no `[paths.txt]` argument. The command refuses `dialnorm=auto`, for the same reason as `atmos-adm` and `atmos-iab`. See [Atmos & JOC](../../concepts/atmos-joc.md#oamd) and
 [Spatial & Atmos objects](../../library/spatial-and-atmos.md#channel-based-immersive-cbi-beds).
 
 #### `ac4-encode`
 
-A WAV file's channels are taken in the order `decode` writes them: FL FR FC LFE BL BR for 5.1, the
-surrounds in BL and BR; 5.1.4 adds the top front pair (TFL TFR) and then the top back pair (TBL
-TBR), and 5.0.4 is the same without the LFE. The layout is the channel count: 1 mono, 2 stereo, 5
-and 6 5.0 and 5.1, 9 and 10 5.0.4 and 5.1.4 (ETSI TS 103 190-2's immersive element with its back
-pair absent, which is how DEE writes 5.1.4). The experimental options below name the other layouts
-the encoder writes: 7.0 and 7.1, 7.0.4 and 7.1.4, 3.0, and 22.2 (24 channels).
+`ac4-encode` writes mono, stereo, 5.0, 5.1, 5.0.4 or 5.1.4. The layouts 3.0, 7.0, 7.1, 7.0.4, 7.1.4, 9.0.4, 9.1.4 and 22.2 are experimental. At 48 kHz, it can use all the frame rates of Part 1 Table 83. At 44.1 kHz, it uses only the native frame rate.
 
-**Codec mode.** Below 96 kbps a channel the ASPX codec mode: the spectral frontend up to a crossover
-of 7.5, 10.5 or 13.5 kHz by rate, A-SPX above it, and companding below 64 kbps a channel; in 5.X
-below 76.8 kbps a channel (384 kbps for 5.1), with DEE's 5.1 crossovers of 12 and 12.75 kHz and no
-companding; the SIMPLE mode from there. In 5.X, lower still, the A-CPL modes, which code a downmix
-and rebuild the channels from it: ASPX_ACPL_2 below 33.6 kbps a channel (168 kbps for 5.1), the
-downmixes of each side's pair and C, and ASPX_ACPL_3 below 22.4 (112 kbps for 5.1), a Lo/Ro
-downmix, as DEE's 5.1 streams are at 128 and 96 kbps; where the rate cannot hold that mode's least
-frame, the next of ASPX_ACPL_2 and ASPX that it can. The rate must hold a silent I-frame with
-every metadata element the options send: at the native frame rate from 8 kbps (9 in stereo at
-48 kHz in the ASPX mode) and, in 5.X, from 13 kbps by default (14 in ASPX_ACPL_3, 15 in ASPX), more
-at the higher frame rates and with more metadata.
+The output is raw sync frames with their CRC (or without it, `crc=off`). For `.mp4`, `.m4a` or `.mov`, it is an MP4 file with the `ac-4` sample entry and its `dac4` box.
 
-The immersive layouts choose by the rate over 5.1.4's nine full-band channels, as DEE's 5.1.4
-streams do: ASPX_ACPL_2 below 480 kbps (53.3 kbps a channel), which codes L, R and C and the sum of
-each coupled pair and rebuilds each pair by A-CPL; ASPX_SCPL below 640 kbps (71.1), which codes
-each pair's sum and difference with simple coupling and A-SPX from 12.75 kHz; and SCPL from there,
-simple coupling over the whole band. `codec-mode=` picks one whatever the rate: `auto` (the
-default), `simple`, `aspx`, `aspx-acpl-1` (with `experimental=acpl`), `aspx-acpl-2`,
-`aspx-acpl-3` (5.0 and 5.1 alone), `scpl`, `aspx-scpl` and `aspx-ajcc` (with
-`experimental=ajcc`); the last three are the immersive layouts' alone. An encode names the mode it
-used on its second summary line.
+The number of channels selects the layout. The channels are in the same order as `decode` writes them:
 
-**Experimental.** `experimental=` takes a comma-separated list of the tools no reader outside this
-project has read from the encoder yet: `aspx-balance`, `aspx-varvar`, `aspx-interleave`,
-`coding-configs` (the 5.X element's coding configurations 1 to 3 and `2ch_mode` 1), `acpl` (with
-`codec-mode=aspx-acpl-1`, ASPX_ACPL_1 in 5.X and the immersive layouts, which also codes each
-side's difference from its downmix to 3 kHz; with `aspx-acpl-1` or `aspx-acpl-2`, A-CPL in stereo),
-`ajcc` (with `codec-mode=aspx-ajcc`, the immersive layouts coded through A-JCC's 5.X core) and
-`drc-gains-0` to `drc-gains-3` (the DRC modes send gains in that `drc_gains_config` of Part 1
-Table 163); `7x-back`, `7x-wide` or `7x-top-front`, which takes seven or eight channels as 7.0 or
-7.1 in that 7.X layout, in the WAV order `decode` writes: 3/4/0's back pair in BL and BR and its
-surrounds in SL and SR, 5/2/0's wide pair last, 3/2/2's top front pair in TFL and TFR;
-`back-pair`, which takes 11 and 12 channels as 7.0.4 and 7.1.4, with Lb and Rb; `nine-x-4`, which
-takes 13 and 14 channels as 9.0.4 and 9.1.4, the immersive element with the screen pair Lscr and Rscr
-(SCPL, ASPX_SCPL and ASPX_ACPL_2 by the rate, and with `acpl` ASPX_ACPL_1; it refuses `ajcc`, dialogue
-enhancement and `height-downmix=`, and its thirteen tracks make the stream `md_compat` 7, which
-`decode` takes with `md-compat=7`); `three-zero`, which takes three channels, L R C, as 3.0, the
-dialogue of a music and effects presentation (below);
-`noise-fill`, which sends each scale factor band that quantises to zero a noise level (Part 1
-5.1.4: its own energy in 3 dB steps, from the level before it) that the decoder fills with noise,
-and so trades some SNR for a spectrum without holes at a low rate; `hfr-2` and `hfr-4`, the
-efficient high frame rate mode (Part 2 5.1.3): with `frame-rate=` 47.95 to 120 (`hfr-4` from 100)
-the encoder codes at half or a quarter of that rate (Table 18) and sends each frame as two or four
-transmission frames, which a decoder joins again; a constant rate only; `twenty-two-two`, which
-takes 24 channels as 22.2, the element of ETSI TS 103 190-2 clause 6.2.4.3 (below); and `objects`,
-which
-`objects=<scene file>` needs.
+| Channels | Layout | Order |
+|---|---|---|
+| 1 | Mono | |
+| 2 | Stereo | |
+| 5 | 5.0 | FL FR FC BL BR |
+| 6 | 5.1 | FL FR FC LFE BL BR, with the surrounds in BL and BR |
+| 9 | 5.0.4 | The same as 5.1.4, without the LFE |
+| 10 | 5.1.4 | The 5.1 channels, then the top front pair (TFL TFR), then the top back pair (TBL TBR) |
 
-**22.2.** With `experimental=twenty-two-two`, a 24-channel WAV file is written as the 22.2 channel
-element: two LFE tracks and eleven channel pairs, in the SIMPLE and ASPX codec modes
-(`codec-mode=simple` or `aspx`). The channels are taken in the order `decode` writes a 22.2 stream
-in: L R C LFE (FL FR FC LFE), Lb Rb Cb (BL BR BC), Ls Rs (SL SR), Tc Tfl Tsl Tfc Tfr Tsr Tbl Tbc Tbr
-(TC TFL TSL TFC TFR TSR TBL TBC TBR), then LFE2, Bfl, Bfr, Bfc, Lw and Rw. The default codec mode is
-ASPX below 76.8 kbps a full-band channel (1 690 kbps over the 22 of them) and SIMPLE from there. The
-A-CPL, S-CPL and A-JCC modes, the stereo and height downmix values, dialogue enhancement and DRC
-gains are refused for it. The rate must hold the element's least frame: 17 kbps in SIMPLE and 49 in
-ASPX at the native frame rate (15 and 45 at 44.1 kHz), more at the higher frame rates, and the
-encoder's refusal names a rate that cannot. A decoder takes the presentation at `md-compat=7`
-(22 tracks, Part 2 Table 55). An MP4 file carries it with a `dac4`.
+The 5.0.4 and 5.1.4 layouts use the immersive element of ETSI TS 103 190-2 without its back pair. DEE writes 5.1.4 in the same way.
 
-**Objects.** With `experimental=objects`, `objects=<scene file>` takes the WAV file's channels as the
-objects of one object substream, written as a raw stream. The scene file is text, one directive a
-line, `#` starting a comment; channels count from 0, and one the file does not name is a dynamic
-object at the room's centre. It is written in the library's terms (`iclforge::ac4::ObjectsConfig`, `iclforge::ac4::ObjectProperties`);
-reading ADM BWF, IAB and object scenes into them belongs to the applications (`atmos-encode`,
-`atmos-adm` and `atmos-iab` below write AC-4 objects from those). An object stream reads
-`frame-rate=`, `rate-mode=`, `iframe-interval=`, `crc=`, `dialnorm=` (a number, not `auto`),
-`codec-mode=simple` or `aspx` and `syntax-trace=`; the other options are not read.
+**Codec mode.** By default, the bit rate selects the codec mode. These are the modes for mono, stereo and 5.X:
+
+| Layout | Rate for each channel | Mode |
+|---|---|---|
+| Mono and stereo | 96 kbps or more | SIMPLE |
+| Mono and stereo | Below 96 kbps | ASPX, with a crossover of 7.5, 10.5 or 13.5 kHz. Below 64 kbps, also with companding. |
+| 5.X | 76.8 kbps or more (384 kbps for 5.1) | SIMPLE |
+| 5.X | Below 76.8 kbps | ASPX, with the 5.1 crossovers of DEE (12 and 12.75 kHz) and no companding |
+| 5.X | Below 33.6 kbps (168 kbps for 5.1) | ASPX_ACPL_2: a downmix of each side pair, and C |
+| 5.X | Below 22.4 kbps (112 kbps for 5.1) | ASPX_ACPL_3: a Lo/Ro downmix, the same as the 5.1 streams of DEE at 128 and 96 kbps |
+
+In the ASPX mode, the spectral frontend codes the audio up to the crossover, and A-SPX codes the audio above it. The A-CPL modes code a downmix and make the channels from it. If the rate cannot contain the smallest frame of an A-CPL mode, the encoder uses the next mode that it can contain: ASPX_ACPL_2, and then ASPX.
+
+The rate must be sufficient for a silent I-frame with all the metadata of the options. At the native frame rate, these are the minimum rates:
+
+| Layout | Minimum |
+|---|---|
+| Mono and stereo | 8 kbps, or 9 kbps for stereo at 48 kHz in the ASPX mode |
+| 5.X | 13 kbps by default, 14 kbps in ASPX_ACPL_3, or 15 kbps in ASPX |
+
+A higher frame rate or more metadata increases the minimum.
+
+For the immersive layouts, the rate is divided by the nine full-band channels of 5.1.4, as in the 5.1.4 streams of DEE:
+
+| Rate for 5.1.4 | Mode | What it codes |
+|---|---|---|
+| Below 480 kbps (53.3 for each channel) | ASPX_ACPL_2 | L, R, C and the sum of each coupled pair. A-CPL makes each pair again. |
+| Below 640 kbps (71.1 for each channel) | ASPX_SCPL | The sum and the difference of each pair, with simple coupling. A-SPX codes the audio above 12.75 kHz. |
+| 640 kbps or more | SCPL | The same with simple coupling for the full band |
+
+`codec-mode=` selects a mode for all rates:
+
+| Value | Use |
+|---|---|
+| `auto` | The default |
+| `simple`, `aspx`, `aspx-acpl-2` | See the tables above |
+| `aspx-acpl-1` | Only with `experimental=acpl` |
+| `aspx-acpl-3` | Only for 5.0 and 5.1 |
+| `scpl`, `aspx-scpl` | Only for the immersive layouts |
+| `aspx-ajcc` | Only for the immersive layouts, and with `experimental=ajcc` |
+
+The second line of the summary shows the mode that the encode used.
+
+**Experimental.** No decoder outside this project has a test with these tools of the encoder. `experimental=` has a list of them, with commas between the values:
+
+| Value | Function |
+|---|---|
+| `aspx-balance`, `aspx-varvar`, `aspx-interleave` | More functions of A-SPX |
+| `coding-configs` | The coding configurations 1 to 3 of the 5.X element, and `2ch_mode` 1 |
+| `acpl` | With `codec-mode=aspx-acpl-1`: ASPX_ACPL_1 in 5.X and the immersive layouts. This mode also codes the difference of each side from its downmix, up to 3 kHz. With `aspx-acpl-1` or `aspx-acpl-2`: A-CPL in stereo. |
+| `ajcc` | With `codec-mode=aspx-ajcc`: the immersive layouts through the 5.X core of A-JCC |
+| `drc-gains-0` to `drc-gains-3` | The DRC modes send gains in that `drc_gains_config` of Part 1 Table 163 |
+| `7x-back` | Seven or eight channels as 7.0 or 7.1 in 3/4/0. The back pair is in BL and BR, and the surrounds are in SL and SR. |
+| `7x-wide` | Seven or eight channels in 5/2/0, with the wide pair last |
+| `7x-top-front` | Seven or eight channels in 3/2/2, with the top front pair in TFL and TFR |
+| `back-pair` | 11 and 12 channels as 7.0.4 and 7.1.4, with Lb and Rb |
+| `nine-x-4` | 13 and 14 channels as 9.0.4 and 9.1.4 (see below) |
+| `three-zero` | Three channels, L R C, as 3.0: the dialogue of a music and effects presentation |
+| `noise-fill` | Sends a noise level for each scale factor band that quantises to zero (Part 1 5.1.4). The level is the energy of the band in steps of 3 dB. The decoder fills the band with noise. The SNR is lower, but the spectrum has no holes at a low rate. |
+| `hfr-2`, `hfr-4` | The efficient high frame rate mode (Part 2 5.1.3, see below) |
+| `twenty-two-two` | 24 channels as 22.2 (see below) |
+| `objects` | Necessary for `objects=<scene file>` (see below) |
+
+`nine-x-4` is the immersive element with the screen pair Lscr and Rscr. The rate selects SCPL, ASPX_SCPL or ASPX_ACPL_2, and `acpl` adds ASPX_ACPL_1. It refuses `ajcc`, dialogue enhancement and `height-downmix=`. The stream has thirteen tracks and thus `md_compat` 7. To decode it, give `md-compat=7` to `decode`.
+
+`hfr-2` operates with `frame-rate=` from 47.95 to 120, and `hfr-4` from 100. The encoder codes at one half or one quarter of that rate (Table 18). It sends each frame as two or four transmission frames, and a decoder joins them again. The bit rate must be constant.
+
+**22.2.** With `experimental=twenty-two-two`, a WAV file with 24 channels becomes the 22.2 channel element of ETSI TS 103 190-2 clause 6.2.4.3. The element has two LFE tracks and eleven channel pairs. The channels are in the order that `decode` writes for 22.2:
+
+| Channels | WAV speakers |
+|---|---|
+| L R C LFE | FL FR FC LFE |
+| Lb Rb Cb | BL BR BC |
+| Ls Rs | SL SR |
+| Tc Tfl Tsl Tfc Tfr Tsr Tbl Tbc Tbr | TC TFL TSL TFC TFR TSR TBL TBC TBR |
+| LFE2 Bfl Bfr Bfc Lw Rw | None |
+
+- The codec mode is SIMPLE or ASPX (`codec-mode=simple` or `aspx`). The default is ASPX below 76.8 kbps for each full-band channel (1 690 kbps for the 22 channels), and SIMPLE from there.
+- The encoder refuses the A-CPL, S-CPL and A-JCC modes, the stereo and height downmix values, dialogue enhancement and DRC gains.
+- At the native frame rate, the minimum is 17 kbps in SIMPLE and 49 kbps in ASPX. At 44.1 kHz, it is 15 and 45 kbps. A higher frame rate needs more. The encoder tells you if the rate is too low.
+- A decoder accepts the presentation at `md-compat=7` (22 tracks, Part 2 Table 55).
+- An MP4 file can carry the stream with a `dac4` box.
+
+**Objects.** With `experimental=objects`, `objects=<scene file>` makes the channels of the WAV file the objects of one object substream. The output is a raw stream.
+
+The scene file is a text file with one directive on each line. A `#` starts a comment. The first channel is 0. A channel that is not in the file is a dynamic object at the centre of the room.
+
+The directives use the terms of the library (`iclforge::ac4::ObjectsConfig`, `iclforge::ac4::ObjectProperties`). To make AC-4 objects from ADM BWF, IAB or an object scene, use `atmos-adm`, `atmos-iab` or `atmos-encode`.
+
+An object stream uses these options and no others: `frame-rate=`, `rate-mode=`, `iframe-interval=`, `crc=`, `dialnorm=` (a number, not `auto`), `codec-mode=simple` or `aspx`, and `syntax-trace=`.
 
 | Directive | What it sets |
 |---|---|
 | `coding ajoc` or `coding direct` | An A-JOC substream (the default) or direct-coded object substreams |
-| `downmix computed`, `5.0` or `5.1` | A-JOC's downmix: computed signals, or a static bed |
-| `downmix-signals <n>` | The computed downmix's signals |
-| `decorrelation on` or `decorrelation off` | A-JOC's decorrelators |
-| `object <channel> dynamic <x> <y> <z> [<gain dB>]` | A dynamic object where it starts: X, Y 0 to 1, Z -1 to 1 |
+| `downmix computed`, `5.0` or `5.1` | The downmix of A-JOC: calculated signals, or a static bed |
+| `downmix-signals <n>` | The number of signals in the calculated downmix |
+| `decorrelation on` or `decorrelation off` | The decorrelators of A-JOC |
+| `object <channel> dynamic <x> <y> <z> [<gain dB>]` | A dynamic object and its start position: X and Y from 0 to 1, Z from −1 to 1 |
 | `object <channel> bed <L\|R\|C\|Ls\|Rs\|Lb\|Rb\|Tfl\|Tfr\|Tsl\|Tsr\|Tbl\|Tbr\|Lw\|Rw> [<gain dB>]` | A bed object on that loudspeaker |
 | `object <channel> lfe` | The LFE |
-| `update <channel> <sample> <ramp> <x> <y> <z> [<gain dB>]` | The object moves there from that input sample over `<ramp>` samples (0 to 2 048) |
+| `update <channel> <sample> <ramp> <x> <y> <z> [<gain dB>]` | The object moves to that position, from that input sample, during `<ramp>` samples (0 to 2 048) |
 
-**Frame rate and rate mode.** `frame-rate=` is one of Table 83's rates, `23.976`, `24`, `25`,
-`29.97`, `30`, `47.95`, `48`, `50`, `59.94`, `60`, `100`, `119.88` or `120`, or `native`, the
-default: 2 048-sample frames, the only ones at 44.1 kHz. Away from the native frame rate the
-input is converted to the frame's internal rate, and each frame decodes to the samples Part 2
-clause 5.11 gives it: at 29.97 fps 1 601 and 1 602 in turn. `rate-mode=constant`, the default,
-gives every frame the rate's share; `average` lets frames lend each other bytes within the
-decoder's input buffer (Part 1 clause 6.2.4), with `wait_frames` telling a decoder how long to
-wait; `variable` lends up to two seconds' share.
+**Frame rate and rate mode.** `frame-rate=` is one of the rates of Table 83: `23.976`, `24`, `25`, `29.97`, `30`, `47.95`, `48`, `50`, `59.94`, `60`, `100`, `119.88` or `120`. The default is `native`, with frames of 2 048 samples. At 44.1 kHz, only `native` is permitted.
 
-**I-frames.** `iframe-interval=<frames>` (default 24) makes every so many frames an I-frame,
-`iframes=<n,...>` names frames, from 0, that are I-frames besides, and `fragment=<seconds>` makes
-the first frame of each fragment of that length one, for a packager that cuts there. An MP4 file
-lists the I-frames as its sync samples, and counts 29.97, 59.94 and 119.88 fps in a time scale of
-240 000 (Part 2 Table E.1); `mp4` does the same for an AC-4 stream it is given.
+For the other frame rates, the encoder converts the input to the internal rate of the frame. Each frame decodes to the number of samples that Part 2 clause 5.11 gives. For example, at 29.97 fps, the frames have 1 601 and 1 602 samples alternately.
 
-**Loudness and DRC.** `dialnorm=` is the dialogue level in dB below full scale, 0 to 31.75 in
-steps of 0.25, or `auto` to measure it. `loudness=<practice>`, one of `atsc-a85`, `ebu-r128`,
-`arib-tr-b32`, `freetv-op59`, `manual`, `consumer-leveller` and `not-indicated`, measures the
-programme with the BS.1770 meter and sends its integrated loudness, loudness range, true peak and
-highest momentary and short-term loudness with that practice, and sets dialnorm from it where
-`dialnorm=` is not given. `drc=<profile>`, one of `film-standard`, `film-light`,
-`music-standard`, `music-light`, `speech` and `none`, sends Table 161's four DRC decoder modes on
-that profile; `drc-home-theatre=`, `drc-flat-panel-tv=`, `drc-portable-speakers=` and
-`drc-portable-headphones=` give one mode a profile of its own, sent as its curve or as a repeat
-of an earlier mode on the same profile.
+| `rate-mode=` | Function |
+|---|---|
+| `constant` (default) | Each frame has the same part of the bit rate |
+| `average` | Frames can use bytes from other frames, in the limits of the input buffer of the decoder (Part 1 clause 6.2.4). `wait_frames` tells a decoder how long to wait. |
+| `variable` | Frames can use bytes from a maximum of two seconds |
 
-**Downmix, 5.X, 7.X and the immersive layouts.** `cmixlev=` or `lorocmixlev=` is the Lo/Ro
-downmix's centre gain, +3, +1.5, 0, -1.5, -3, -4.5 or -6 dB or `off`; `surmixlev=` or
-`lorosurmixlev=` its surround gain, 0, -1.5, -3, -4.5 or -6 dB or `off`; `ltrtcmixlev=` and
-`ltrtsurmixlev=` Lt/Rt's where they differ. `lfemix=` is the LFE's gain into the downmix, +5.5 to
--25.5 dB in steps of 1 dB, and `dmixmod=` the preferred downmix, `loro`, `ltrt`, `pl2` (Lt/Rt for
-Pro Logic II) or `none`. `loro-correction=` and `ltrt-correction=` are each downmix's loudness
-correction, -7.5 to +7.5 dB in steps of 0.5. A layout with fewer than five channels has no such
-downmix, and the encoder refuses these options for it. The immersive layouts (5.0.4, 5.1.4, 7.0.4,
-7.1.4) take them for their stereo downmix and add a second downmix, to 5.X, which they send as TS
-103 190-2's custom downmix data in the I-frames, as DEE does: `height-downmix=front` puts both top
-pairs into L and R, `surround` both into Ls and Rs, and `front-and-surround` the top front pair
-into L and R and the top back pair into Ls and Rs. `height-gain=` is the gain the top channels go
-in at, `0`, `-1.5`, `-3` (the default), `-4.5`, `-6`, `-9` or `-12` dB, or `off`, and needs
-`height-downmix=`.
+**I-frames.** Three options set the I-frames:
 
-**Dialogue enhancement.** `dialogue-channels=` marks which of `l`, `r` and `c` carry dialogue
-alone, whose parameters are then 1 in every band; `dialogue-stem=<wav>` gives the dialogue, in the
-programme's channels and sample for sample, and each band's parameter is its share of the channel.
-`dialogue-method=independent`, the default, raises each channel; `mid` raises the Mid of L and R;
-`cross`, with a stem over two or three channels, raises a mix of the channels that follows the
-dialogue and pans it back as the dialogue is panned. `dialogue-max-gain=` caps what a decoder may
-add: 3, 6, 9 (the default) or 12 dB. `dialogue-hybrid=<0..1>` makes the method a hybrid one: a
-dialogue enhancement substream carries the dialogue itself as a waveform, that share of the
-enhancement, and the parameters raise it by the rest (Part 1 clause 5.7.8.9); `substreamN-enhances=`
-below names that substream.
+- `iframe-interval=<frames>` makes one I-frame in each group of that number of frames. The default is 24.
+- `iframes=<n,...>` makes more I-frames at these frame numbers. The first frame is 0.
+- `fragment=<seconds>` makes the first frame of each fragment an I-frame, for a packager that cuts there.
 
-**Substreams.** Without the options below the output is one substream in one presentation, with
-`presentation_id` 0 and the `md_compat` level its layout needs. The input is substream 1, and
-`substream2=<wav>` up to `substream32=` add more, each an input of its own layout at the input's
-rate and length. `substreamN-<option>=` sets substream N's own values:
+An MP4 file lists the I-frames as its sync samples. For 29.97, 59.94 and 119.88 fps, its time scale is 240 000 (Part 2 Table E.1). The `mp4` command does the same for an AC-4 stream.
+
+**Loudness and DRC.** `dialnorm=` is the dialogue level in dB below full scale, from 0 to 31.75 in steps of 0.25. `auto` measures it.
+
+`loudness=<practice>` measures the programme with the BS.1770 meter. It sends the integrated loudness, the loudness range, the true peak, and the highest momentary and short-term loudness, with the name of the practice. If you do not give `dialnorm=`, it also sets the dialnorm. The practices are `atsc-a85`, `ebu-r128`, `arib-tr-b32`, `freetv-op59`, `manual`, `consumer-leveller` and `not-indicated`.
+
+`drc=<profile>` sends the four DRC decoder modes of Table 161 with that profile: `film-standard`, `film-light`, `music-standard`, `music-light`, `speech` or `none`. To set the profile of one mode, use `drc-home-theatre=`, `drc-flat-panel-tv=`, `drc-portable-speakers=` or `drc-portable-headphones=`. The stream carries the curve of the profile. If an earlier mode has the same profile, the stream refers to that mode.
+
+**Downmix, 5.X, 7.X and the immersive layouts.** These options set the stereo downmix:
+
+| Option | Function | Values |
+|---|---|---|
+| `cmixlev=` or `lorocmixlev=` | Centre gain of Lo/Ro | +3, +1.5, 0, −1.5, −3, −4.5 or −6 dB, or `off` |
+| `surmixlev=` or `lorosurmixlev=` | Surround gain of Lo/Ro | 0, −1.5, −3, −4.5 or −6 dB, or `off` |
+| `ltrtcmixlev=`, `ltrtsurmixlev=` | The gains of Lt/Rt, if they are different | The same |
+| `lfemix=` | Gain of the LFE in the downmix | +5.5 to −25.5 dB in steps of 1 dB |
+| `dmixmod=` | Preferred downmix | `loro`, `ltrt`, `pl2` (Lt/Rt for Pro Logic II) or `none` |
+| `loro-correction=`, `ltrt-correction=` | Loudness correction of each downmix | −7.5 to +7.5 dB in steps of 0.5 |
+
+The encoder refuses these options for a layout with fewer than five channels.
+
+The immersive layouts (5.0.4, 5.1.4, 7.0.4 and 7.1.4) also have a downmix to 5.X. The encoder sends it as the custom downmix data of TS 103 190-2 in the I-frames, the same as DEE. `height-downmix=` selects where the top channels go:
+
+| Value | Top front pair | Top back pair |
+|---|---|---|
+| `front` | L and R | L and R |
+| `surround` | Ls and Rs | Ls and Rs |
+| `front-and-surround` | L and R | Ls and Rs |
+
+`height-gain=` is the gain of the top channels: `0`, `-1.5`, `-3` (the default), `-4.5`, `-6`, `-9` or `-12` dB, or `off`. It needs `height-downmix=`.
+
+**Dialogue enhancement.** These options tell the encoder where the dialogue is and how a decoder can raise it:
+
+| Option | Function |
+|---|---|
+| `dialogue-channels=` | The channels (`l`, `r`, `c`) that contain dialogue only. Their parameters are 1 in each band. |
+| `dialogue-stem=<wav>` | A file with the dialogue only, with the same channels and the same samples as the programme. The parameter of each band is the part of the channel that is dialogue. |
+| `dialogue-method=independent` | The default. It raises each channel. |
+| `dialogue-method=mid` | It raises the Mid of L and R. |
+| `dialogue-method=cross` | It needs a stem for two or three channels. It raises a mix of the channels that contains the dialogue, and pans it to the position of the dialogue. |
+| `dialogue-max-gain=` | The maximum that a decoder can add: 3, 6, 9 (the default) or 12 dB |
+| `dialogue-hybrid=<0..1>` | A hybrid method. A dialogue enhancement substream carries this part of the enhancement as a waveform, and the parameters do the remaining part (Part 1 clause 5.7.8.9). `substreamN-enhances=` gives that substream. |
+
+**Substreams.** By default, the output has one substream in one presentation. The presentation has `presentation_id` 0 and the `md_compat` level that its layout needs. The input is substream 1. `substream2=<wav>` to `substream32=` add more substreams. Each one has its own layout, but must have the sample rate and the length of the input.
+
+`substreamN-<option>=` sets a value for substream N:
 
 | Option | What it sets |
 |---|---|
-| `substreamN-bitrate=<kbps>` | Its share of the rate; the substreams without one share the rest by their full-band channels |
-| `substreamN-codec-mode=` | Its codec mode, as `codec-mode=` (which is substream 1's) |
-| `substreamN-content=` | Part 1 Table 91's content classifier: `main`, `music-and-effects`, `visually-impaired`, `hearing-impaired`, `dialogue`, `commentary`, `emergency` or `voice-over` |
-| `substreamN-language=<tag>` | Its BCP 47 language tag, with a classifier to carry it |
-| `substreamN-dialogue-...=` | Its dialogue enhancement, as the `dialogue-` options above (which are substream 1's) |
-| `substreamN-max-dialogue-gain=` | A dialogue substream's cap on how far a listener may raise it, 3, 6, 9 or 12 dB |
-| `substreamN-pan=<degrees>[,<degrees>]` | Where a mono dialogue's channel sits, or each of a stereo one's two, clockwise from the front: 330 is L, 30 R |
-| `substreamN-emdf=<id>:<hex>` | An EMDF payload its metadata carries in every frame, repeated for more; the id from 1 |
-| `substreamN-enhances=<M>` | In place of an input: this substream carries the waveform of substream M's hybrid dialogue enhancement |
+| `substreamN-bitrate=<kbps>` | Its part of the bit rate. The substreams without this option divide the remaining rate by their full-band channels. |
+| `substreamN-codec-mode=` | Its codec mode. `codec-mode=` is for substream 1. |
+| `substreamN-content=` | The content classifier of Part 1 Table 91: `main`, `music-and-effects`, `visually-impaired`, `hearing-impaired`, `dialogue`, `commentary`, `emergency` or `voice-over` |
+| `substreamN-language=<tag>` | Its BCP 47 language tag. It needs a content classifier. |
+| `substreamN-dialogue-...=` | Its dialogue enhancement. The `dialogue-` options above are for substream 1. |
+| `substreamN-max-dialogue-gain=` | The maximum that a listener can raise a dialogue substream: 3, 6, 9 or 12 dB |
+| `substreamN-pan=<degrees>[,<degrees>]` | The position of a mono dialogue channel, or of the two channels of a stereo one. The angle is clockwise from the front: 330 is L, and 30 is R. |
+| `substreamN-emdf=<id>:<hex>` | An EMDF payload in its metadata, in each frame. The minimum id is 1. Give the option again for more payloads. |
+| `substreamN-enhances=<M>` | Replaces an input. This substream carries the waveform for the hybrid dialogue enhancement of substream M. |
 
-**Presentations.** Several substreams need presentations to play them. `presentationN=<substreams>`,
-N from 1 to 64, lists the substreams a presentation plays, from 1, in the order of Part 2 Table 53's
-positions, and `presentationN-<option>=` sets its own values:
+**Presentations.** If there is more than one substream, you must give the presentations that play them. `presentationN=<substreams>` lists the substreams of presentation N (1 to 64). The first substream is 1. Use the sequence of the positions in Part 2 Table 53. `presentationN-<option>=` sets a value for presentation N:
 
 | Option | What it sets |
 |---|---|
-| `presentationN-config=` | Table 53's configuration: 0 music and effects with dialogue, 1 main with dialogue enhancement, 2 main with associated audio, 3 music and effects with dialogue and associated audio, 4 main with dialogue enhancement and associated audio, 5 roles by each substream's classifier, 6 EMDF payloads alone, which plays no substream; unset for one substream |
-| `presentationN-id=` | Its `presentation_id`, unset for the least no other presentation takes |
-| `presentationN-md-compat=` | Its level, 0 to 3 or 7 (Table 55), not below what its tracks need |
+| `presentationN-config=` | The configuration of Table 53 (see the next table). Do not set it for one substream. |
+| `presentationN-id=` | Its `presentation_id`. The default is the smallest number that is free. |
+| `presentationN-md-compat=` | Its level, 0 to 3 or 7 (Table 55). It cannot be less than its tracks need. |
 | `presentationN-enabled=`, `-pre-virtualized=` | `on` or `off` |
-| `presentationN-name=` | An alternative presentation of this name, up to 31 bytes |
-| `presentationN-dialnorm=` | Its own dialogue level, as `dialnorm=` |
-| `presentationN-gains=<dB>,...` | Each substream's group gain, 0 to -15.5 dB in steps of 0.25, or `off` |
-| `presentationN-main-gain=`, `-main-centre-gain=`, `-main-front-gain=` | The main audio's scaling beside associated audio, 0 to -76.2 dB in steps of 0.3, or `off` |
-| `presentationN-associated-pan=` | Where mono associated audio sits, in degrees |
-| `presentationN-emdf=<id>:<hex>` | An EMDF payload in an EMDF payloads substream the presentation names |
+| `presentationN-name=` | An alternative presentation with this name, 31 bytes maximum |
+| `presentationN-dialnorm=` | Its own dialogue level, the same as `dialnorm=` |
+| `presentationN-gains=<dB>,...` | The group gain of each substream, 0 to −15.5 dB in steps of 0.25, or `off` |
+| `presentationN-main-gain=`, `-main-centre-gain=`, `-main-front-gain=` | The gain of the main audio when there is associated audio, 0 to −76.2 dB in steps of 0.3, or `off` |
+| `presentationN-associated-pan=` | The position of mono associated audio, in degrees |
+| `presentationN-emdf=<id>:<hex>` | An EMDF payload in an EMDF payloads substream of the presentation |
 
-The bare options set every presentation's values: the loudness, DRC and downmix values, the last
-going to the presentations of 5.X and 7.X. `dialnorm=auto` and `loudness=` measure one programme,
-so they take one substream. The encoder refuses what does not go together, naming the rule. An MP4
-file's `dac4` describes every presentation (Part 2 Annex E.10); a presentation of configuration 6
-has no field for the `presentation_id` a CMAF track asks of each, so `fmp4` refuses a stream that
-has one.
+| Configuration | Content |
+|---|---|
+| 0 | Music and effects, with dialogue |
+| 1 | Main, with dialogue enhancement |
+| 2 | Main, with associated audio |
+| 3 | Music and effects, with dialogue and associated audio |
+| 4 | Main, with dialogue enhancement and associated audio |
+| 5 | The classifier of each substream gives its function |
+| 6 | EMDF payloads only. This presentation plays no substream. |
 
-**Output.** A raw stream's sync frames carry Part 2 Annex G's CRC unless `crc=off`; an MP4
-sample is the raw frame alone. `syntax-trace=<file>` writes every syntax element the encoder writes,
-one per line. The summary names the codec mode, the frame rate and the rate mode, and how far the
-decoder's output lags the input, to the nearest sample away from the native frame rate.
+The options without a number set the loudness, DRC and downmix values of all the presentations. The downmix values apply only to presentations of 5.X and 7.X. `dialnorm=auto` and `loudness=` measure one programme, and thus permit one substream only. If the options do not agree, the encoder refuses them and names the rule.
+
+The `dac4` box of an MP4 file describes all the presentations (Part 2 Annex E.10). `fmp4` refuses a stream that has a presentation of configuration 6. A CMAF track needs a `presentation_id` for each presentation, and configuration 6 has no field for it.
+
+**Output.** The sync frames of a raw stream have the CRC of Part 2 Annex G, unless you give `crc=off`. An MP4 sample contains only the raw frame. `syntax-trace=<file>` writes each syntax element, one on each line. The summary shows the codec mode, the frame rate, the rate mode and the delay of the decoder output. If the frame rate is not native, the delay is to the nearest sample.
 
 ```bash
 forge ac4-encode in.wav out.mp4 128 frame-rate=29.97 rate-mode=average iframe-interval=15
@@ -363,35 +402,47 @@ forge ac4-encode me_51.wav out.mp4 448 substream1-content=music-and-effects \
     substream3=german.wav substream3-content=dialogue substream3-language=de \
     presentation1=1,2 presentation1-config=0 presentation2=1,3 presentation2-config=0
 ```
+
 ### Lyrics beside the stream: `lyrics=`
 
-`lyrics=<file>` on `encode`, `eac3-encode` and `ac4-encode` puts a lyrics file beside the stream as
-its own, so that what Forge makes is a stream and its words. The file may be an `.lrc`, a SubRip
-`.srt`, an Advanced SubStation Alpha `.ass` or a MIDI karaoke `.kar`, in UTF-8 or UTF-16. What is
-written is `<stream>.lrc` (the stream's name with the extension replaced), the one format
-[Hearth](../../hearth/index.md) finds by name and sends to every sink: UTF-8, with a duet's `V1:`
-and `V2:` markers and the singers' names, word times where the file has them (an ASS script's
-karaoke syllables, a MIDI file's), and a time with no text where a cue ends before the next one
-begins, so that the gap is not shown as the line going on. Styling and positions are not carried.
+`lyrics=<file>` puts a lyrics file adjacent to the stream. `encode`, `eac3-encode` and `ac4-encode` have this option. The input can be one of these, in UTF-8 or UTF-16:
 
-The file is read before the encode, so a file that is not lyrics is refused first, with exit code
-2. A file in a code page (Latin-1, Windows-1251, Shift-JIS and the like) is not guessed at either:
-it is refused until you say which page it is in with `lyrics-encoding=<page>`, and then it is read
-in that page and written as UTF-8. A `.lrc` of that name already beside the stream is left as it
-was, and the run says so. `-` as the output has no name to put a file beside and is refused (exit
-code 1).
+- LRC (`.lrc`)
+- SubRip (`.srt`)
+- Advanced SubStation Alpha (`.ass`)
+- MIDI karaoke (`.kar`).
 
-`lyrics-encoding=` takes the name of the page: `windows-1252` (Western European), `iso-8859-1`,
-`iso-8859-15`, `cp850`, `cp437`, `windows-1250` and `iso-8859-2` (Central European),
-`windows-1251`, `koi8-r` and `koi8-u` (Cyrillic), `windows-1253` (Greek), `windows-1254` (Turkish),
-`windows-1255` (Hebrew), `windows-1256` (Arabic), `windows-1257` (Baltic), `windows-1258`
-(Vietnamese), `windows-874` (Thai), `shift-jis` and `euc-jp` (Japanese), `gbk` and `gb18030`
-(Simplified Chinese), `big5` (Traditional Chinese) and `euc-kr` (Korean). The common spellings of
-each are read as well (`cp1252`, `latin1`, `Shift_JIS`, `sjis`, `gb2312`), in any case. The
-conversion is the operating system's own (Windows' code pages, `iconv` elsewhere), so Forge carries
-no table of any page. A file that is UTF-8 or UTF-16 is read as it is whatever page is named, and
-bytes the named page does not have refuse the file (exit code 2) and are not replaced by a mark. It
-goes with `lyrics=`, and is a usage error (exit code 1) without it.
+The output is `<stream>.lrc`: the name of the stream with a different extension. [Hearth](../../hearth/index.md) finds this file by its name and sends it to each sink. The file contains:
+
+- UTF-8 text
+- the `V1:` and `V2:` markers and the names of the singers, for a duet
+- the time of each word, if the input has them (the karaoke syllables of an ASS file, or a MIDI file)
+- a time without text where a line ends before the next line starts, so that a player can clear the line.
+
+The output does not contain styles or positions.
+
+The program reads the lyrics before the encode. If the file is not a lyrics file, the program refuses it (exit code 2). If there is already a `.lrc` file with the output name, the program does not change it, and tells you. If the output is `-`, there is no name for the lyrics file, and the program refuses the option (exit code 1).
+
+If the file is not UTF-8 or UTF-16, the program does not guess its code page. It refuses the file until you give the page with `lyrics-encoding=<page>`:
+
+| Language | Code pages |
+|---|---|
+| Western European | `windows-1252`, `iso-8859-1`, `iso-8859-15`, `cp850`, `cp437` |
+| Central European | `windows-1250`, `iso-8859-2` |
+| Cyrillic | `windows-1251`, `koi8-r`, `koi8-u` |
+| Greek | `windows-1253` |
+| Turkish | `windows-1254` |
+| Hebrew | `windows-1255` |
+| Arabic | `windows-1256` |
+| Baltic | `windows-1257` |
+| Vietnamese | `windows-1258` |
+| Thai | `windows-874` |
+| Japanese | `shift-jis`, `euc-jp` |
+| Simplified Chinese | `gbk`, `gb18030` |
+| Traditional Chinese | `big5` |
+| Korean | `euc-kr` |
+
+You can also use the common names (`cp1252`, `latin1`, `Shift_JIS`, `sjis`, `gb2312`), in capital or small letters. The operating system does the conversion: Windows with its code pages, and other systems with `iconv`. A UTF-8 or UTF-16 file is read correctly with each value of this option. If the file has bytes that are not in the page, the program refuses it (exit code 2). `lyrics-encoding=` without `lyrics=` is a usage error (exit code 1).
 
 ```bash
 forge encode backing.wav sing-along.ac3 384 L,C,R,Cs lyrics=words-jp.lrc lyrics-encoding=shift-jis
@@ -405,19 +456,14 @@ forge encode backing.wav sing-along.ac3 384 L,C,R,Cs src=melody.wav src=lead.wav
 
 ### A lyrics file as UTF-8 LRC: `lyrics-to-lrc`
 
-`forge lyrics-to-lrc <in> <out.lrc>` is the conversion `lyrics=` does, with no stream and no encode,
-to a path you choose. Use it where the stream already exists and its lyrics file is the problem: a
-karaoke `.kar` or an `.lrc` in a code page that Hearth or Crucible refuses by name, an `.srt` or
-`.ass` you want as the one format every player reads. What is written is UTF-8 LRC with a duet's
-`V1:`/`V2:` markers and names, word times where the file has them, and a time with no text where a
-cue ends before the next begins; styling and positions are not carried.
+`forge lyrics-to-lrc <in> <out.lrc>` does the same conversion as `lyrics=`, but without a stream. Use it when you already have the stream:
 
-`lyrics-encoding=<page>` names the code page of an input that is not UTF-8 or UTF-16, from the same
-list `lyrics=` takes (see above), and without it such a file is refused with the exit code 2 and
-the page to name. The file read is never the file written, even with `overwrite=1`, so a code-page
-`song.lrc` is converted to another name and then moved over it when you are satisfied; a file that
-is already at the output is left as it was (exit code 3) unless `overwrite=1` is given. Standard
-input and output are refused (exit code 1): there is no name to read or write.
+- if Hearth or Crucible refuses a `.kar` or `.lrc` file because of its code page
+- if you want an `.srt` or `.ass` file in the format that all players read.
+
+The output has the same content as the output of `lyrics=`. `lyrics-encoding=<page>` uses the list above. Without it, the command refuses a file that is not UTF-8 or UTF-16 (exit code 2) and tells you to give the page.
+
+The output cannot be the same file as the input, also with `overwrite=1`. To replace `song.lrc`, convert it to a different name, examine the result, and then move the file. If the output file is already there, the command does not change it (exit code 3), unless you give `overwrite=1`. The command refuses stdin and stdout (exit code 1).
 
 ```bash
 forge lyrics-to-lrc song.lrc song.utf8.lrc lyrics-encoding=windows-1251
@@ -426,40 +472,29 @@ forge lyrics-to-lrc duet.kar duet.lrc lyrics-encoding=shift-jis
 
 ### ADM ingest — professional master files (opt-in)
 
-**Only *runnable* in a build with `-DICLFORGE_BUILD_ADM=ON`** — but always *listed*, the same
-"a command a build cannot run is shown, not hidden" treatment the live-audio commands below get
-(see that section's own note): a default build's usage block at the top of this page shows this
-row as `UNAVAILABLE HERE` instead of the description below, and running it prints a clear reason
-(`forge atmos-adm ...` → `error: 'atmos-adm' is unavailable on this platform: this build was not
-configured with -DICLFORGE_BUILD_ADM=ON ...`) rather than "unknown command". Three things in the
-tool need `iclforge::adm`, this project's sole opt-in, Boost-requiring module
-(default **off** — see [ADM / BW64 reading](../../library/adm.md#why-opt-in)): this command,
-`atmos-iab` below, and `decode`'s optional `adm_out` argument. Everything else builds and works
-identically whether that flag is on or off. What the row looks like in a build configured
-with the flag on (the usage block at the top of this page is from a *default* build, where
-this row instead reads `UNAVAILABLE HERE`):
+**This command operates only in a build with `-DICLFORGE_BUILD_ADM=ON`.** That option is off by default. It adds `iclforge::adm`, the only module of this project that needs Boost (see [ADM / BW64 reading](../../library/adm.md#why-opt-in)). Three functions use the module: `atmos-adm`, `atmos-iab`, and the `adm_out` argument of `decode`. The option has no effect on the other commands.
+
+A build without the option shows the command as `UNAVAILABLE HERE`. If you run it there, it prints the reason: `error: 'atmos-adm' is unavailable on this platform: this build was not configured with -DICLFORGE_BUILD_ADM=ON ...`. In a build with the option, the usage text is:
 
 ```text
   forge atmos-adm    <in.adm.wav> <out.ec3|out.ac4> [bitrate_kbps] [programme_id] (a real ADM BWF master (BS.2076-2 ADM XML + BW64/RF64, ADM BWF reader) straight to DD+ JOC E-AC-3 (default) or, with codec=ac4, to an AC-4 A-JOC or direct-coded object substream (coding=ajoc, the default, or coding=direct); every bed/object channel the resolved audioProgramme names becomes a dynamic object, driven by the file's own authored automation - no scene file needed. Only in builds with -DICLFORGE_BUILD_ADM=ON)
 ```
 
-| Command | What it does |
-|---|---|
-| `atmos-adm` | A real ADM BWF master (professional delivery format Netflix's and Apple's own Atmos ingest pipelines require) straight to DD+ JOC E-AC-3 — no WAV, no hand-authored keyframe file: [`iclforge::adm::build`](../../library/adm-bridge.md) classifies every channel as a bed speaker feed or a dynamic object and builds its own `iclforge::objects::oba::ObjectPath` straight from the file's authored BS.2076-2 §10.3 position/gain automation, driven frame by frame the same way `atmos-encode` drives an authored `[paths.txt]`. With `codec=ac4`, every bed/object channel becomes an AC-4 dynamic object instead (A-JOC by default, `coding=direct` for direct-coded object substreams), its position sampled once a frame (frame_rate_index 13 is the object substream's only rate) |
+`atmos-adm` encodes an ADM BWF master to DD+ JOC E-AC-3. The Atmos ingest pipelines of Netflix and Apple need this type of master. You do not need a WAV file or a scene file. [`iclforge::adm::build`](../../library/adm-bridge.md) finds which channels are bed speaker feeds and which are dynamic objects. It makes an `iclforge::objects::oba::ObjectPath` for each object from the position and gain automation in the file (BS.2076-2 §10.3).
+
+With `codec=ac4`, each bed or object channel becomes an AC-4 dynamic object. The coding is A-JOC by default, or direct with `coding=direct`. The encoder reads the position of each object one time in each frame. Object substreams have only one frame rate (frame_rate_index 13).
 
 ```bash
 forge atmos-adm master.wav out.ec3 448
 ```
 
-448 kbps, the file's lowest-ID `audioProgramme` (BS.2076-2 §5.8's own default-selection rule).
-Pass a fourth argument to pick a different one by ID:
+This example encodes at 448 kbps. It uses the `audioProgramme` with the lowest ID, which is the default of BS.2076-2 §5.8. To select a different one, give its ID as the fourth argument:
 
 ```bash
 forge atmos-adm master.wav out.ec3 448 APR_1002
 ```
 
-`codec=ac4` writes AC-4 instead of E-AC-3, its objects A-JOC-coded unless `coding=direct` asks for
-direct-coded object substreams:
+These examples write AC-4, with A-JOC and with direct coding:
 
 ```bash
 forge atmos-adm master.wav out.ac4 256 codec=ac4
@@ -467,26 +502,17 @@ forge atmos-adm master.wav out.ac4 256 codec=ac4 coding=direct
 forge decode out.ac4 out.wav objects_dir adm_out.wav
 ```
 
-That `decode` line closes the round trip: `objects_dir` writes each object's own PCM, and
-`adm_out.wav` (needs `-DICLFORGE_BUILD_ADM=ON`) writes a fresh ADM BWF master back out, its
-objects' positions, gains and timing read from what the AC-4 stream's own Annex F metadata says.
+The last line decodes the stream again. `objects_dir` gets the PCM of each object. `adm_out.wav` is a new ADM BWF master, with the positions, gains and times from the Annex F metadata of the AC-4 stream. It also needs `-DICLFORGE_BUILD_ADM=ON`.
 
-**The LFE.** `atmos-adm` and `atmos-iab` do not make the master's LFE bed channel an object: the
-stream has an LFE of its own (E-AC-3's, AC-4's LFE object), and the channel feeds it at the level it
-was mixed. So the LFE does not take one of the fifteen object slots either: a 9.1.6 master, fifteen
-speaker feeds and an LFE, fits, and the status line counts it once (`15 bed speaker feed(s) + 0
-dynamic object(s) + the bed's LFE = 16 objects`). A stream has one LFE, so a master with two (LFE and
-LFE2) has them added together, with a warning; a master of nothing but its LFE is refused, since an
-Atmos stream needs a speaker feed or an object beside it.
+**The LFE.** `atmos-adm` and `atmos-iab` do not make an object from the LFE of the master. The stream has its own LFE, and the LFE of the master goes to it with no change of level. Thus the LFE does not use one of the fifteen object slots.
+
+A 9.1.6 master has fifteen speaker feeds and an LFE, and thus it fits. The status line counts the LFE one time (`15 bed speaker feed(s) + 0 dynamic object(s) + the bed's LFE = 16 objects`).
+
+A stream has only one LFE. If a master has two (LFE and LFE2), the command adds them together and gives a warning. The command refuses a master that contains only an LFE, because an Atmos stream needs a speaker feed or an object.
 
 #### AC-4 objects from a WAV
 
-`atmos-encode` takes `codec=ac4` too, and writes the objects it makes of a
-WAV file's channels, or of `src=`, `map=` and `offset=`, as AC-4 objects: A-JOC-coded unless
-`coding=direct` asks for direct-coded object substreams, a raw stream (with Part 2 Annex G's CRC
-unless `crc=off`) or, for an `.mp4`, `.m4a` or `.mov` output name, an MP4 file.
-[GUI → Objects & motion](../gui/objects-and-motion.md#ac-4-objects) echoes this command, and the
-two write the same bytes.
+`atmos-encode` with `codec=ac4` writes AC-4 objects from the channels of a WAV file, or from `src=`, `map=` and `offset=`. The coding is A-JOC by default, or direct with `coding=direct`. The output is a raw stream with the CRC of Part 2 Annex G (or without it, `crc=off`). For an `.mp4`, `.m4a` or `.mov` output, it is an MP4 file. [GUI → Objects & motion](../gui/objects-and-motion.md#ac-4-objects) shows this command, and the two write the same bytes.
 
 ```bash
 forge atmos-encode stems.wav out.ac4 256 codec=ac4
@@ -494,66 +520,48 @@ forge atmos-encode stems.wav out.mp4 256 0 scene.json src=vo.wav \
     map=0.0:obj,0.1:obj@-3,1.0:L,1.1:LFE offset=1:0.02 codec=ac4 coding=direct dialnorm=27
 ```
 
-- **Which channels are objects** follows `src=`/`map=` as it does for E-AC-3: each `obj` row its
-  own object, an `objm` range folded to one, in that order. A channel mapped to a speaker is a
-  dynamic object held at the speaker's place on the ring of radius 0.5 about the room's centre
-  at its azimuth, the place ADM's polar coordinates give a bed channel, at unity; one mapped to
-  an LFE is the stream's LFE object. These follow the `obj`/`objm` objects in `map=` order, the
-  speakers' in source-then-channel order, the LFE last. `[objects]` is the E-AC-3 command's count
-  of channels and stays 0 with `map=`.
-- **Motion** comes from the scene file (`[paths.txt]`), addressed by the dynamic objects' order
-  above; an object it does not mention keeps the default placement `atmos-encode` gives it for
-  E-AC-3. The stream takes one position update per object per frame, evaluated at the frame's
-  end, at 2 048 samples a frame (frame_rate_index 13, the only rate an object substream is
-  written at). A key's gain must be 0 or lie from +15 to -49 dB, and its place inside the room.
-- **The limits** are E9's writer's: 64 objects at most, one of them an LFE object, at 48 or
-  44.1 kHz, and at least one object that is not the LFE. A source shorter than the longest
-  is silent past its end, where `atmos-encode`'s E-AC-3 runs with `src=` hold each short
-  source's last sample.
-- **Options.** `dialnorm=1..31` sets the stream's dialnorm; `dialnorm=auto` and `sign-objects`
-  are refused (an object stream has no bed to measure and no EMDF container to sign), and
-  `coding=` and `crc=` without `codec=ac4` are refused rather than dropped.
+**Which channels are objects.** This is the same as for E-AC-3:
 
-`dialnorm=` works the same as every other encoding command (see
-[Options & grammars](metadata-options.md)); `dialnorm=auto` does not — an ADM document's bed/object
-channels have no single fixed layout to measure loudness against the way `atmos-encode`'s WAV
-input does, so `atmos-adm` refuses it with a clear error rather than silently keeping the default.
+- Each `obj` row is an object, and an `objm` range is one object, in the sequence of the map.
+- A channel that you map to a speaker is a dynamic object that does not move. Its position is on a circle of radius 0.5 around the centre of the room, at the azimuth of the speaker. ADM gives a bed channel the same position. The gain is 1.
+- A channel that you map to an LFE is the LFE object of the stream.
+- The speaker objects come after the `obj` and `objm` objects, in the sequence of source and channel. The LFE is last.
 
-Every failure — a container/XML parse error (`iclforge::adm::AdmError`) or a graph-resolution error
-(`iclforge::adm::BridgeError`, e.g. no `audioProgramme`, an unresolved reference, an unsupported
-pack type) — prints a real diagnosis via that error's own `describe()`, never an opaque crash or a
-bare non-zero exit.
+The `[objects]` argument is the number of channels, as for E-AC-3. With `map=`, it must be 0.
 
-See [ADM / BW64 reading](../../library/adm.md) and [ADM → Atmos bridging](../../library/adm-bridge.md)
-for the parser and the mapping layer this command drives, and
-[`examples/encode_adm.cpp`](https://github.com/iainchesworthlabs/iclforge/blob/main/examples/encode_adm.cpp)
-for the same pipeline as a minimal, standalone, self-fixturing program.
+**Movement.** The scene file (`[paths.txt]`) moves the dynamic objects. It uses the numbers of the sequence above. An object that is not in the file has the same default position as for E-AC-3. Each object gets one position update in each frame of 2 048 samples, for the end of the frame.
+
+The gain of a keyframe must be 0, or from −49 to +15 dB. The position must be in the room.
+
+**Limits.** A stream has a maximum of 64 objects, and one of them can be an LFE object. It must have one object or more that is not the LFE. The sample rate is 48 or 44.1 kHz. A source that is shorter than the longest one is silent after its end. For E-AC-3 with `src=`, a short source keeps the value of its last sample.
+
+**Options.** `dialnorm=1..31` sets the dialnorm of the stream. The command refuses these:
+
+- `dialnorm=auto`, because an object stream has no bed to measure
+- `sign-objects`, because it has no EMDF container to sign
+- `coding=` and `crc=` without `codec=ac4`.
+
+`atmos-adm` uses `dialnorm=` in the same way as the other encode commands (see [Options & grammars](metadata-options.md)), but it refuses `dialnorm=auto`. The channels of an ADM document have no one fixed layout to measure, and the channels of a WAV file do.
+
+If there is an error, the command prints the cause. The cause can be a container or XML error (`iclforge::adm::AdmError`). It can also be an error in the references of the document (`iclforge::adm::BridgeError`), such as no `audioProgramme`, or a pack type that is not supported.
+
+For the parser and the conversion, see [ADM / BW64 reading](../../library/adm.md) and [ADM → Atmos bridging](../../library/adm-bridge.md). For a small example program that does the same, see [`examples/encode_adm.cpp`](https://github.com/iainchesworthlabs/iclforge/blob/main/examples/encode_adm.cpp).
 
 ### IAB ingest — Dolby Atmos cinema/IMF masters (opt-in)
 
-**Only *runnable* in a build with `-DICLFORGE_BUILD_ADM=ON`** — the identical gate and the same
-`UNAVAILABLE HERE`/clear-error treatment `atmos-adm` above gets, and for the same underlying
-reason even though `iclforge::iab` itself is on by default: this command needs
-[`iclforge::adm`'s own IAB mapping](../../library/adm-bridge.md#bridging-iab)
-(`build_iab()`), and that whole module rides `ICLFORGE_BUILD_ADM` (see
-[ADM / BW64 reading](../../library/adm.md#why-opt-in)) since it PUBLIC-links `iclforge::adm`
-alongside `iclforge::iab`. What the row looks like in a build configured with the flag on (the
-usage block at the top of this page is from a *default* build, where this row instead reads
-`UNAVAILABLE HERE`):
+**This command operates only in a build with `-DICLFORGE_BUILD_ADM=ON`,** the same as `atmos-adm`. The reader, `iclforge::iab`, is on by default. The [IAB conversion](../../library/adm-bridge.md#bridging-iab) (`build_iab()`) is in the `iclforge::adm` module, and thus needs the option. In a build with the option, the usage text is:
 
 ```text
   forge atmos-iab     <in.iab|in.mxf> <out.ec3|out.ac4> [bitrate_kbps] (a real Dolby Atmos cinema/IMF master (SMPTE ST 2098-2 Immersive Audio Bitstream, a bare elementary .iab file or a real MXF Track File alike - IAB reader) straight to DD+ JOC E-AC-3 (default) or, with codec=ac4, to an AC-4 A-JOC or direct-coded object substream (coding=ajoc, the default, or coding=direct); every Bed channel/Object the file names becomes a dynamic object, driven by the file's own authored panning - no scene file needed. Only in builds with -DICLFORGE_BUILD_ADM=ON)
 ```
 
-| Command | What it does |
-|---|---|
-| `atmos-iab` | A real Immersive Audio Bitstream (SMPTE ST 2098-2) master — a bare elementary `.iab` file or a real MXF Track File alike, sniffed automatically by its first byte — straight to DD+ JOC E-AC-3: [`iclforge::adm::build_iab`](../../library/adm-bridge.md#bridging-iab) classifies every Bed channel/Object and builds its own `iclforge::objects::oba::ObjectPath` from the file's own per-frame panning, driven frame by frame the same way `atmos-adm` drives an ADM master. `codec=ac4`/`coding=` work exactly as `atmos-adm`'s own do |
+`atmos-iab` encodes an Immersive Audio Bitstream master (SMPTE ST 2098-2) to DD+ JOC E-AC-3. The input is an elementary `.iab` file or an MXF Track File, and the command finds the type from the first byte. [`iclforge::adm::build_iab`](../../library/adm-bridge.md#bridging-iab) finds the bed channels and the objects. It makes an `iclforge::objects::oba::ObjectPath` for each one from the panning in each frame of the file. `codec=ac4` and `coding=` are the same as for `atmos-adm`.
 
 ```bash
 forge atmos-iab master.iab out.ec3 448
 ```
 
-The same command reads a real MXF Track File too, no different invocation:
+The command is the same for an MXF Track File:
 
 ```bash
 forge atmos-iab master.mxf out.ec3 448
@@ -563,27 +571,15 @@ forge atmos-iab master.mxf out.ec3 448
 forge atmos-iab master.iab out.ac4 256 codec=ac4 coding=direct
 ```
 
-`dialnorm=` works the same as every other encoding command (see
-[Options & grammars](metadata-options.md)); `dialnorm=auto` does not — an IAB file's Bed/Object
-channels have no single fixed layout to measure loudness against the way `atmos-encode`'s WAV
-input does, so `atmos-iab` refuses it with a clear error rather than silently keeping the default.
+`dialnorm=` is the same as for the other encode commands (see [Options & grammars](metadata-options.md)). The command refuses `dialnorm=auto`, for the same reason as `atmos-adm`.
 
-Every failure — a bitstream/MXF parse error (`iclforge::iab::IabError`) or a graph-resolution error
-(`iclforge::adm::BridgeError`, e.g. a Table 19 `ChannelID` that is Reserved, or
-essence that never resolved) — prints a real diagnosis via that error's own `describe()`, never an
-opaque crash or a bare non-zero exit.
+If there is an error, the command prints the cause. The cause can be a bit stream or MXF error (`iclforge::iab::IabError`). It can also be an error in the conversion (`iclforge::adm::BridgeError`), such as a reserved `ChannelID` of Table 19, or missing audio essence.
 
-See [IAB reading](../../library/iab.md) and
-[ADM → Atmos bridging](../../library/adm-bridge.md#bridging-iab) for the parser
-and the mapping layer this command drives, and
-[`examples/encode_iab.cpp`](https://github.com/iainchesworthlabs/iclforge/blob/main/examples/encode_iab.cpp)
-for the same pipeline as a minimal, standalone, self-fixturing program.
+For the parser and the conversion, see [IAB reading](../../library/iab.md) and [ADM → Atmos bridging](../../library/adm-bridge.md#bridging-iab). For a small example program that does the same, see [`examples/encode_iab.cpp`](https://github.com/iainchesworthlabs/iclforge/blob/main/examples/encode_iab.cpp).
 
 ### Object-layer strip
 
-| Command | What it does |
-|---|---|
-| `strip-objects` | Takes the JOC/OAMD object layer **out** of a Dolby Digital Plus stream without decoding it, leaving a plain DD+ 5.1 stream whose bed audio is bit-identical |
+`strip-objects` removes the JOC and OAMD object layer from a Dolby Digital Plus stream, and does not decode it. The result is a plain DD+ 5.1 stream, and the audio of its bed has the same bits.
 
 ```bash
 forge strip-objects atmos.ec3 bed51.ec3
@@ -594,61 +590,76 @@ stripped 63 of 63 frame(s) in atmos.ec3 -> bed51.ec3 (7032 bytes removed, 105864
   3/2 + LFE at 48000 Hz, no object metadata remains
 ```
 
-JOC's bed is the full mix — every object is already panned into it, which is what makes an
-Atmos DD+ stream play on an Atmos-unaware decoder at all. So the 5.1 rendition of a JOC stream
-needs no re-encode, only the object layer removed: the EMDF container in the per-block skip
-fields and TS 103 420 §8.3.1's `addbsi` marker come out, `frmsiz` and `crc2` are re-derived
-around what is left, and every exponent and mantissa is copied bit for bit. Decoding the result
-gives sample-identical PCM. See [Object-layer strip](../../library/decoding.md#object-layer-strip)
-for what it does and does not touch.
+The bed of a JOC stream is the full mix, because it already contains each object. Thus a decoder without Atmos can play the stream, and the 5.1 version does not need a new encode. The command makes these changes:
 
-The container is removed, not emptied — an empty container would still tell every downstream
-signalling path (`dec3`'s Atmos extension, an HLS `CHANNELS="<N>/JOC"` attribute) that objects
-are present. The same goes for the `addbsi` marker on its own: a stream that signals objects it
-does not carry gets that signalling removed too. A stream with no object layer at all is copied
-through unchanged; an AC-3 stream is refused, since Annex E is where skip fields and substreams
-live.
+- It removes the EMDF container from the skip fields of each block.
+- It removes the `addbsi` marker of TS 103 420 §8.3.1.
+- It calculates `frmsiz` and `crc2` again.
 
-Rewritten frames are sized to their real content, so the output is smaller than the input and a
-constant-rate input does not stay constant-rate — the encoder's rate-filling auxdata padding
-goes along with the container. The reported byte count says how much.
+It copies each exponent and mantissa, and thus the decoded PCM is the same. See [Object-layer strip](../../library/decoding.md#object-layer-strip).
 
-This is what `fmp4 … fallback-51` uses to write the paired 5.1 rendition Apple's HLS authoring
-requirements ask for beside an Atmos one.
+The command does not keep an empty container. An empty container would tell other tools that there are objects, for example through the Atmos extension of `dec3` or the HLS attribute `CHANNELS="<N>/JOC"`. If a stream has only the `addbsi` marker and no objects, the command removes the marker. If a stream has no object layer, the output is the same as the input. The command refuses an AC-3 stream, because AC-3 has no such layer.
+
+The output is smaller than the input, because each frame has only the size of its content. Thus a stream with a constant rate does not keep a constant rate. The status line shows how many bytes the command removed.
+
+`fmp4 … fallback-51` uses this function to write the 5.1 version that the HLS authoring rules of Apple need with an Atmos version.
 
 ### Decoding & inspection
 
 | Command | What it does |
 |---|---|
-| `decode` | AC-3, E-AC-3 or AC-4 → WAV (an AC-3 or E-AC-3 stream of three channels or more is written with its speaker mask, so `encode` reads the file back as the coding mode it came from); the stream decides which decoder runs (for AC-4, mono, stereo, 3.0, 5.X and 7.X in the SIMPLE, ASPX and A-CPL codec modes, and 7.0.4 and 7.1.4 in every immersive codec mode, in [full or core decoding and to the layout `speakers=` names](#ac-4-immersive-speakers-and-decoding), written in WAV speaker order, and of a stream of several presentations the one [`presentation=`, `language=` and `associated=`](#ac-4-presentations-presentation-language-associated) choose, its substreams mixed; a presentation with A-JOC or direct-coded objects renders them to the output's speakers as coded, 7.1.4 by default). The input may be a Matroska/MP4/MPEG-TS container as well as a bare elementary stream, sniffed by content rather than by name — the same three readers `demux` uses. For an Atmos E-AC-3 stream or an AC-4 stream with objects, reports the object count found and, with `objects_dir`, exports each decoded object as its own `object_NN.wav` there — JOC-reconstructed for E-AC-3, D10's own decoded objects for AC-4. With `adm_out` (needs `-DICLFORGE_BUILD_ADM=ON`), also writes a Dolby Atmos Master ADM Profile BW64 there: for E-AC-3, the bed's LFE plus every JOC-reconstructed channel (a channel-based-immersive bed's channels pinned to their speakers, a dynamic object positioned by its own decoded OAMD automation); for AC-4, every bed and dynamic object with its own decoded Annex F properties |
-| `probe` | What a stream *declares*, without rendering its audio: bsid, sample rate, layout, substream map, counts, duration, bit rate, metadata ranges, EMDF/OAMD/JOC, authenticity, per-frame CRC and coding-tool usage. Human table by default, or the `iclforge.probe/1` JSON document with `json=1`. An AC-4 stream gets its table of contents, frame rate, bit rate, I-frames and splices, and each presentation with the metadata the decoder reads of it. The input may be a Matroska, MP4 or MPEG-TS container, sniffed by content: the report then also says what the container declares of the track (codec ID, sample entry or descriptor, time scale, language), in the JSON document as `container`, which is `null` for a bare stream |
-| `levels` | Per-channel peak/RMS report — takes a WAV, a bare encoded stream, or a Matroska/MP4/MPEG-TS container carrying one; of an AC-4 stream, the presentation [`presentation=` and the rest](#ac-4-presentations-presentation-language-associated) choose, as coded |
-| `loudness` | BS.1770-4 gated loudness, reported as the `dialnorm` it implies: of a WAV; of an AC-3 or E-AC-3 stream's first programme, beside the `dialnorm` it carries; or of an AC-4 presentation as coded, in AC-4's steps of 0.25 dB, beside the stream's own. Bare or inside a container |
-| `qc` | Bitstream-aware loudness QC: decodes an already-encoded AC-3, E-AC-3, AC-4 or [TrueHD or MLP](#qc-of-a-truehd-or-mlp-stream) stream — bare, or inside a Matroska/MP4/MPEG-TS container — measures it with the real BS.1770-4/EBU Tech 3342 meter — the Table 5.8 bed by default, the whole rendered program with `layout=rendered`, or a dynamic-object-only programme's objects re-rendered onto a named layout with `objects=<layout>` (BS.1770-5 Annex 4) — and compares the result against the stream's own embedded `dialnorm`/`compr` and, optionally, a named delivery-spec gate. An AC-4 presentation is measured as coded (no output level, so no DRC) against its `dialnorm` and the loudness it states; `layout=` takes it too, and `objects=` does not (see below). One that decodes at 96 or 192 kHz is refused by name: the meter's K-weighting is made for 44.1 and 48 kHz. `report=<file>` also writes the measurement and its verdicts to a file, `.json` for a script and `.html` for a person; give it twice for both. A gate that fails still writes it |
+| `decode` | AC-3, E-AC-3, AC-4, TrueHD or MLP to WAV |
+| `probe` | Shows what a stream *declares*, and does not render its audio. See [`probe`](#probe-what-the-stream-says-about-itself). |
+| `levels` | Shows the peak and the RMS of each channel of a WAV file or a stream |
+| `loudness` | Shows the BS.1770-4 gated loudness of a WAV file or a stream, and the `dialnorm` for that loudness |
+| `qc` | Measures the loudness of a stream and compares it with the metadata of the stream and with a delivery specification |
+
+The input of these commands can be an elementary stream, or a Matroska, MP4 or MPEG-TS container. The program finds the type from the content and not from the name. `demux` uses the same readers.
+
+**`decode`.** The stream selects the decoder. If an AC-3 or E-AC-3 stream has three channels or more, the WAV file has its speaker mask. Thus `encode` can read the file and use the same coding mode again. For AC-4, `decode` can read these layouts:
+
+| Layout | Codec modes |
+|---|---|
+| Mono, stereo, 3.0, 5.X and 7.X | SIMPLE, ASPX and A-CPL |
+| 7.0.4 and 7.1.4 | All the immersive modes, in [full or core decoding, to the layout of `speakers=`](#ac-4-immersive-speakers-and-decoding) |
+| Objects (A-JOC or direct-coded) | The objects are rendered to speakers. The default is 7.1.4. |
+
+If an AC-4 stream has more than one presentation, [`presentation=`, `language=` and `associated=`](#ac-4-presentations-presentation-language-associated) select one, and `decode` mixes its substreams.
+
+For a stream with objects, `decode` shows the number of objects. It can also write them:
+
+- `objects_dir` gets each decoded object as `object_NN.wav`.
+- `adm_out` is a BW64 file with the Dolby Atmos Master ADM Profile. It needs `-DICLFORGE_BUILD_ADM=ON`. For E-AC-3, the file contains the LFE of the bed and each channel that JOC makes. For AC-4, it contains each bed object and dynamic object with its Annex F properties.
+
+**`levels` and `loudness`.** For an AC-4 stream, they measure the presentation that the same options select, at the coded level. `loudness` measures the first programme of an AC-3 or E-AC-3 stream, and also shows the `dialnorm` in the stream. For AC-4, the `dialnorm` is in steps of 0.25 dB.
+
+**`qc`.** The meter is a BS.1770-4 and EBU Tech 3342 meter. By default, it measures the bed of Table 5.8. `layout=rendered` measures the full programme, and `objects=<layout>` measures the objects on a layout (BS.1770-5 Annex 4). `qc` compares the result with the `dialnorm` and `compr` of the stream. With `preset=`, it also compares it with a delivery specification.
+
+These rules apply to `qc` of AC-4:
+
+- It measures the presentation at the coded level, without an output level or DRC. It compares the result with the `dialnorm` and the loudness values of the stream.
+- It accepts `layout=`, but not `objects=`.
+- It refuses a presentation that decodes at 96 or 192 kHz, because the K-weighting of the meter is for 44.1 and 48 kHz.
+
+`report=<file>` also writes the measurement and the results to a file. Use `.json` for a script and `.html` for a person. For the two files, give the option two times. If a gate fails, `qc` writes the file too.
+
+For TrueHD and MLP, see [`qc` of a TrueHD or MLP stream](#qc-of-a-truehd-or-mlp-stream).
 
 ```bash
 forge decode out.ec3 out.wav
 ```
 
-`decode` takes `-` for either path too, the same convention the encoding commands above (and the
-five stream tools below) use:
+`decode` also accepts `-` for the input and the output:
 
 ```bash
 forge decode - - < out.ac3 > out.wav
 ```
 
-It decodes on the fast (FFT) inverse-transform path by default; `mode=reference` or
-`fast-imdct=off` selects the spec's direct evaluation instead — see
-[Validation → Performance and reference modes](../../verification.md#performance-and-reference-modes)
-for what each mode is for, and [Options & grammars](metadata-options.md) for the token rules.
+By default, `decode` uses the fast inverse transform (FFT). `mode=reference` or `fast-imdct=off` uses the direct calculation of the specification. For when to use each mode, see [Performance and reference modes](../../verification.md#performance-and-reference-modes). For the options, see [Options & grammars](metadata-options.md).
 
-A stream carrying more than one programme (a second independent substream — a second language,
-an audio description) is handled one programme at a time: `decode`, `levels`, `qc`, `monitor`,
-`spatial`, `play`, `transcode` and `spdif` all take `programme=<0..7>`, and without it take the
-first the stream carries while saying what else was there. See [Options & grammars](metadata-options.md) for
-the token, and `eac3-encode`'s `programme2=` for authoring such a stream. `decode` and `monitor`
-can also mix an associated service (a description, a commentary) into the programme they decode,
-with `associated=` — see
+A stream can have more than one programme, for example a second language or an audio description. `decode`, `levels`, `qc`, `monitor`, `spatial`, `play`, `transcode` and `spdif` use one programme. `programme=<0..7>` selects it. Without the option, they use the first programme and show which others there are.
+
+To make such a stream, use `programme2=` with `eac3-encode`. `decode` and `monitor` can also mix an associated service into the programme with `associated=`. See
 [Options & grammars](metadata-options.md#programme-options-decode-qc-levels-programme).
 
 ```bash
@@ -656,39 +667,38 @@ forge decode out.ec3 commentary.wav programme=1
 forge monitor broadcast.ec3 associated=audio-description   # the main with its description mixed in
 ```
 
-For an Atmos stream, add `objects_dir` to also export each object's reconstructed audio:
+For an Atmos stream, `objects_dir` also writes the audio of each object:
 
 ```bash
 forge decode atmos.ec3 bed.wav objects/
 ```
 
-Or add a fourth argument (`objects_dir` empty or not) to write an ADM BWF master instead —
-positions come from the stream's own decoded OAMD, so `master.wav` round-trips through
-`forge atmos-adm` (needs `-DICLFORGE_BUILD_ADM=ON`; without that flag an `adm_out`
-on an E-AC-3 input is refused before the decode starts, exit `2`, naming the flag):
+A fourth argument writes an ADM BWF master. `objects_dir` can be empty. The positions come from the OAMD of the stream, and thus `forge atmos-adm` can encode `master.wav` again. This needs `-DICLFORGE_BUILD_ADM=ON`. In a build without it, `decode` refuses the argument for an E-AC-3 input before it starts (exit `2`), and names the option.
 
 ```bash
 forge decode atmos.ec3 bed.wav "" master.wav
 ```
 
-The object export works for a bed programme too, which is what channel-based-immersive
-third-party content is: a 7.1.4 bed carried in a 5.1 downmix exports its eleven non-LFE channels
-(§6.3.2.2 never makes the LFE a JOC output), and the status report names them (`bed [L R C LFE Ls
-Rs Lb Rb Tfl Tfr Tbl Tbr] + 0 dynamic objects`) rather than just counting them. The ADM master
-holds a bed programme as well: each bed channel is a `DirectSpeakers` channel named by its Table 12
-label and pinned at that label's position, beside the dynamic objects' own timelines, and the LFE
-(which JOC bypasses) comes from the decoded bed. A programme with ISF objects, a second bed
-instance, a Table 13 bed assignment or an LFE2 has no label for some channel, so it gets a warning
-saying so and no master file written, while the WAV and `objects_dir` outputs of the same run are
-unaffected. The report also names an OAMD trim element when one rides along, any `oa_element`
-skipped because its id is unrecognised, and how many metadata update blocks a frame carries when
-it carries more than one.
+You can also export the objects of a bed programme, which is what channel-based-immersive content has. A 7.1.4 bed in a 5.1 downmix gives eleven channels. The LFE is not one of them, because §6.3.2.2 does not make it a JOC output. The status report shows the names of the channels (`bed [L R C LFE Ls Rs Lb Rb Tfl Tfr Tbl Tbr] + 0 dynamic objects`).
+
+The ADM master can also contain a bed programme. Each bed channel is a `DirectSpeakers` channel with its Table 12 label and the position of that label. The LFE comes from the decoded bed. Some programmes have a channel without a label:
+
+- a programme with ISF objects
+- a second bed instance
+- a Table 13 bed assignment
+- an LFE2.
+
+For these, `decode` gives a warning and does not write the master file. It writes the WAV file and the `objects_dir` files as usual.
+
+The report also shows:
+
+- an OAMD trim element, if there is one
+- an `oa_element` with an id that the decoder does not know, and thus ignores
+- the number of metadata update blocks in a frame, if there is more than one.
 
 ### The output stage: `channels=`, `downmix=`, `drcmode=`
 
-By default `decode` writes the channels the stream codes, at the level it codes them — which is
-what a verification tool should do, and not what a listener wants. `channels=` turns on the §7.8
-output stage:
+By default, `decode` writes the coded channels at the coded level. This is correct for a verification tool, but not for a listener. `channels=` starts the output stage of §7.8:
 
 ```bash
 forge decode surround.ac3 stereo.wav channels=2
@@ -696,54 +706,62 @@ forge decode surround.ac3 stereo.wav downmix=ltrt      # implies channels=2
 forge decode surround.ac3 mono.wav   channels=1
 ```
 
-`channels=2` produces §7.8.1's Lo/Ro fold, `downmix=ltrt` §7.8.2's Dolby Surround compatible
-Lt/Rt (whose surround sum really is phase shifted 90°, costing 63 samples of output delay;
-`ltrt-phase=off` takes the sign-only matrix instead), and `channels=1` §7.8's mono branch. The
-matrix comes from the stream's own `cmixlev`/`surmixlev` or `mixmdate` levels, and §7.8.1's
-normalisation means the fold can never be louder than the loudest coded sample. `mix-lfe` folds
-the LFE in as well — §7.8 makes that optional and this decoder drops it by default.
+| Option | Output |
+|---|---|
+| `channels=2` | The Lo/Ro fold of §7.8.1 |
+| `downmix=ltrt` | The Lt/Rt fold of §7.8.2, compatible with Dolby Surround. It moves the phase of the surround sum by 90°, which adds 63 samples of delay. `ltrt-phase=off` changes only the sign, without the delay. |
+| `channels=1` | The mono fold of §7.8 |
+| `mix-lfe` | Also folds the LFE. §7.8 makes this optional, and by default the decoder does not use the LFE. |
 
-`karaoke` (or `karaoke=on`) decodes an AC-3 or E-AC-3 **karaoke** stream - `bsmod` 7 with an `acmod` above
-1/0 (Annex C, informative) - the way a karaoke-aware decoder with three outputs does. Such a
-stream carries L and R (the music), a guide melody M where a centre would be, and one or two
-vocal channels V1 and V2 where the surrounds would be (3/0 is L M R, 2/1 is L R V1, 3/1 is
-L M R V1, 2/2 is L R V1 V2, 3/2 is L M R V1 V2). The output is L, C, R and then the LFE when there
-is one: M at unity in the centre, a single V1 added to the centre, and a pair V1 and V2 added to
-the left and the right, each vocal at the stream's own surround level (`surmixlev`, §5.4.2.5 -
-under the programme provider's control, as Annex C intends) and the whole scaled down by the
-largest output's sum, §7.8.1's way (Table C.2.2's 3/0 columns). A 3/0 stream is already that,
-and a 2/0 one has nothing but L and R, so both decode as coded. At `channels=2` or `channels=1`
-the stereo or mono fold *is* Annex C's 2/0 reproduction - "any AC-3 decoder will produce the
-appropriate output if it is set to perform an Lo, Ro 2-channel downmix" - so `karaoke` changes
-nothing there, and `downmix=ltrt` is refused, since Annex C has no Lt/Rt. A stream that is not
-karaoke is decoded as coded and the report says so; an AC-4 stream warns and ignores the option.
-`monitor` takes it too and plays the same reproduction on the output (see below).
+The gains come from the stream: `cmixlev` and `surmixlev`, or the levels of `mixmdate`. The normalisation of §7.8.1 makes sure that the fold is not louder than the loudest coded sample.
 
-An **E-AC-3** karaoke stream is reproduced the same way. A/52 carries its signalling field for
-field - `bsmod` in `infomdate` (Table E1.2), read as Table 5.7 reads it - and defines no
-reproduction for it; Dolby's decoder applies Annex C's to an E-AC-3 stream as it does to an AC-3
-one, and this decoder does what it does, for a programme that is **one independent substream**
-with no object layer. The vocals sit at the stream's Lo/Ro surround level, `lorosurmixlev` of
-`mixmdate` (an E-AC-3 `bsi` has no `surmixlev`), and the melody at `lorocmixlev` in the 2/0 form;
-where the stream sends no `mixmdate` both are -3 dB, which is what Dolby's decoder used. A
-programme with a dependent substream (Annex E gives a dependent's channel map no vocal), or with
-an object layer, is decoded as coded and the report says why. `eac3-encode` with `bsmod=7` above
-1/0 writes that `mixmdate` group whether or not `mixmeta` is given, its `lorocmixlev` and
-`lorosurmixlev` taken from `cmixlev=` and `surmixlev=` (-4.5 and -6 dB by default, the level an
-AC-3 karaoke stream is made at), so a player is told the level the author set and not left to
-its own default; `bsmod=7` on mono is Table 5.7's voice-over and on `1+1` a service Annex A and
-Annex G prohibit, and both encoders write them as asked with a warning. This reproduction is this
-project's by analogy with Annex C and by that decoder; a player built on FFmpeg flags the stream
-as karaoke and plays the vocals from the surround channels, as it does an AC-3 one.
+#### Karaoke streams
 
-`karaoke=none|v1|v2|v1+v2` is the karaoke-*capable* decoder (C.2.3.2, Table C.2.3): the same
-reproduction with the listener choosing which vocals are heard rather than the stream's own
-`surmixlev`. At the default layout it is L, C, R again - `none` leaves M alone in the centre, `v1`
-or `v2` adds that vocal to the centre, `v1+v2` puts V1 into the left and V2 into the right at unity -
-and at `channels=2` or `channels=1` it is the 2/0 reproduction: M at the stream's `cmixlev`, a single
-vocal at 0.7 in both channels, a pair left and right at unity, with mono the two summed. Every
-coefficient is scaled down together when an output's sum exceeds 1. `karaoke=off` (the default),
-`karaoke=on` and `karaoke=aware` are the spellings of no reproduction and of the bare option.
+A **karaoke** stream is an AC-3 or E-AC-3 stream with `bsmod` 7 and an `acmod` above 1/0 (Annex C, informative). L and R contain the music. M is a guide melody in the position of the centre. V1 and V2 are vocal channels in the positions of the surrounds:
+
+| Mode | Channels |
+|---|---|
+| 3/0 | L M R |
+| 2/1 | L R V1 |
+| 3/1 | L M R V1 |
+| 2/2 | L R V1 V2 |
+| 3/2 | L M R V1 V2 |
+
+**`karaoke`** (or `karaoke=on`, `karaoke=aware`) decodes the stream as a karaoke-aware decoder with three outputs. The output is L, C, R, and the LFE if there is one:
+
+- M is in the centre, with a gain of 1.
+- If there is one vocal, V1 goes to the centre.
+- If there are two vocals, V1 goes to the left and V2 to the right.
+- The level of the vocals is the surround level of the stream (`surmixlev`, §5.4.2.5), which the programme provider controls.
+- The gains are divided by the sum of the loudest output, as in §7.8.1 (the 3/0 columns of Table C.2.2).
+
+A 3/0 or 2/0 stream decodes as coded, because it already has this form. With `channels=2` or `channels=1`, `karaoke` changes nothing. Annex C says that the usual Lo/Ro downmix is its 2/0 reproduction. The command refuses `downmix=ltrt`, because Annex C has no Lt/Rt.
+
+If a stream is not karaoke, it decodes as coded, and the report tells you. With an AC-4 stream, `decode` gives a warning and ignores the option.
+
+**E-AC-3.** An E-AC-3 stream has the same signalling (`bsmod` in `infomdate`, Table E1.2), but A/52 does not specify how to reproduce it. The decoder of Dolby applies Annex C to it, and this decoder does the same. The programme must be **one independent substream** with no object layer. The levels are different from AC-3:
+
+- The level of the vocals is `lorosurmixlev` of `mixmdate`.
+- The level of the melody in the 2/0 form is `lorocmixlev`.
+- If the stream has no `mixmdate`, the two levels are −3 dB, the same as in the decoder of Dolby.
+
+If the programme has a dependent substream or an object layer, it decodes as coded, and the report gives the reason.
+
+`eac3-encode` with `bsmod=7` above 1/0 always writes the `mixmdate` group, also without `mixmeta`. Its levels come from `cmixlev=` and `surmixlev=`. The defaults are −4.5 and −6 dB, the same as for an AC-3 karaoke stream. Thus a player gets the level that the author set.
+
+With mono, `bsmod=7` is a voice-over (Table 5.7). With `1+1`, Annex A and Annex G do not permit it. The two encoders write it as you ask, and give a warning.
+
+Other players can be different. A player that uses FFmpeg marks the stream as karaoke and plays the vocals from the surround channels.
+
+**`karaoke=none|v1|v2|v1+v2`** decodes the stream as a karaoke-*capable* decoder (C.2.3.2, Table C.2.3). The listener selects the vocals, and `surmixlev` has no effect:
+
+| Value | Default layout (L, C, R) | `channels=2` |
+|---|---|---|
+| `none` | M in the centre | M at `cmixlev` |
+| `v1` or `v2` | M and that vocal in the centre | M, and the vocal at 0.7 in the two channels |
+| `v1+v2` | V1 in the left and V2 in the right, with a gain of 1 | M, V1 in the left and V2 in the right, with a gain of 1 |
+
+`channels=1` is the sum of the two channels. If the gains of an output have a sum above 1, all the gains decrease together. `karaoke=off` is the default.
 
 ```bash
 forge decode sing-along.ac3 karaoke.wav karaoke       # L C R: melody centre, vocals at surmixlev
@@ -753,14 +771,9 @@ forge decode sing-along.ac3 duet.wav karaoke=v1+v2    # V1 left, V2 right, melod
 forge decode sing-along.ac3 lead.wav channels=2 karaoke=v1   # stereo with V1 in the middle
 ```
 
-`karaoke-melody=<dB>`, `karaoke-v1=<dB>` and `karaoke-v2=<dB>` are Annex C.2.3's "additional
-flexibility": the listener moves the level of each part of the capable decoder's reproduction against
-Table C.2.3. 0 dB is the table as it stands (bit for bit), up to 12 dB louder, and `-24` or `off`, the
-bottom, mutes the part. They are the span, the units and the defaults of Hearth's sliders and of the
-wire's `karaoke_*_db` keys. A part raised far enough lowers the others, because every output's
-coefficients are scaled down together when their sum would pass 1 (§7.8.1's way). They are the
-capable decoder's alone, so a level with `karaoke` bare, `karaoke=off` or no `karaoke` at all is
-refused rather than quietly dropped, and a value outside the span is refused rather than clamped.
+`karaoke-melody=<dB>`, `karaoke-v1=<dB>` and `karaoke-v2=<dB>` change the level of each part. Annex C.2.3 calls this "additional flexibility". 0 dB is the value of Table C.2.3. The maximum is 12 dB, and `-24` or `off` makes the part silent. The sliders of Hearth and the `karaoke_*_db` keys of its protocol have the same range and defaults.
+
+If one part becomes much louder, the other parts become quieter, because the sum of the gains cannot be above 1 (§7.8.1). These options need `karaoke=none`, `v1`, `v2` or `v1+v2`. The command refuses them without it, and also refuses a value out of the range.
 
 ```bash
 forge decode sing-along.ac3 sing.wav karaoke=none karaoke-melody=-6     # the guide melody 6 dB down
@@ -768,22 +781,15 @@ forge decode sing-along.ac3 lead.wav karaoke=v1 karaoke-v1=-12          # V1 a q
 forge decode sing-along.ac3 duet.wav karaoke=v1+v2 karaoke-v2=off       # V1 only, on the left
 ```
 
-`monitor` reproduces a karaoke stream the same way, and plays it: `forge monitor sing-along.ac3
-karaoke=none` plays L, C and R (and the LFE) with the vocals out. The channels are laid out as the
-3/0 mode they are, not as the 3/2 layout the stream codes, and on an output narrower than the
-stream (a stereo endpoint, which `monitor` folds to unasked) the 2/0 reproduction is what plays.
-The report says which. `downmix=ltrt` is refused with `karaoke` here as it is by `decode`.
+The other commands use `karaoke` as follows:
 
-`play` applies the choice where it decodes, which is its PCM fallback for an output that takes no
-bitstream. Its bitstream legs, and `spdif`, hand the coded stream on without decoding it, so a
-receiver reproduces it (as coded unless it is karaoke-capable): they accept `karaoke` and say, on
-stderr, that it is not applied. `spatial` places an E-AC-3 stream's objects, has no karaoke bed to
-reproduce, and says so.
+- `monitor` plays the same reproduction. For example, `forge monitor sing-along.ac3 karaoke=none` plays L, C, R and the LFE without the vocals. If the output has only two channels, it plays the 2/0 reproduction. The report shows which one it plays. `monitor` also refuses `downmix=ltrt`.
+- `play` applies it only when it decodes to PCM. If it sends the coded stream, the receiver makes the reproduction. `play` then tells you on stderr that it does not apply `karaoke`. `spdif` does the same.
+- `spatial` plays the objects of a stream, which has no karaoke bed, and tells you.
 
-`downmix=auto` lets the stream choose between the two stereo folds, the third option A/52
-§D3.1.1 describes. The stream's preference is its `dmixmod` (Table D2.2): in AC-3's Annex D
-`xbsi1`, or in E-AC-3's `mixmdate`. It is read once, from the first `dmixmod` the programme's
-independent substream sends, and the choice is printed:
+#### `downmix=auto`
+
+With `downmix=auto`, the stream selects the stereo fold (A/52 §D3.1.1). The preference is the `dmixmod` of the stream (Table D2.2), from `xbsi1` in AC-3 or from `mixmdate` in E-AC-3. The decoder reads it one time, from the first `dmixmod` of the independent substream, and prints the selection:
 
 ```bash
 forge decode surround.ec3 stereo.wav downmix=auto
@@ -793,35 +799,37 @@ forge decode surround.ec3 stereo.wav downmix=auto
   downmix=auto: dmixmod 3 (reserved) -> Lo/Ro stereo (§D3.1.1)
 ```
 
-A stream that prefers Lt/Rt gets Lt/Rt. Everything else gets Lo/Ro: a stated Lo/Ro preference,
-a stream that states none (`00`, or no `dmixmod` at all), and the reserved code `11`. A/52:2018
-Table D2.2 and ETSI TS 102 366 V1.4.1 Table D.1.1 both list `11` as reserved, and Annex E gives
-E-AC-3's field the same table, so neither standard defines a further downmix for it; §D2.3.1.2
-allows a decoder to read it as "not indicated". A later `downmix=`, `channels=1` or
-`channels=as-coded` on the same command line replaces `auto`.
+If the stream prefers Lt/Rt, the output is Lt/Rt. In all other conditions, it is Lo/Ro:
 
-`drcmode=` selects §7.7's two named consumer modes, each of which sets dialnorm normalisation
-*and* which of `dynrng`/`compr` applies — unlike `drc=` and `heavy`, which are the individual
-switches:
+- a preference for Lo/Ro
+- no preference (`00`, or no `dmixmod`)
+- the reserved code `11`.
+
+A/52:2018 Table D2.2 and ETSI TS 102 366 V1.4.1 Table D.1.1 reserve the code `11`. §D2.3.1.2 permits a decoder to read it as "not indicated". A subsequent `downmix=`, `channels=1` or `channels=as-coded` on the same command line replaces `auto`.
+
+#### `drcmode=` for AC-3 and E-AC-3
+
+`drcmode=` selects one of the two modes of §7.7. Each mode sets the normalisation of the dialnorm, and selects `dynrng` or `compr`. `drc=` and `heavy` are the separate options.
 
 ```bash
 forge decode programme.ec3 out.wav channels=2 drcmode=line   # §7.7.1
 forge decode programme.ec3 out.wav channels=2 drcmode=rf     # §7.7.2, overload-protected
 ```
 
-`drcmode=line` puts dialogue at −31 dBFS. `drcmode=rf` applies each `compr` word with 11 dB on
-top, which puts dialogue at −20 dBFS, and plays any syncframe without a `compr` word at line
-mode's level — the same as the Dolby Reference Player's RF mode (see
-[RF mode's level](../../library/decoding.md#rf-modes-level)).
+- `drcmode=line` puts the dialogue at −31 dBFS.
+- `drcmode=rf` applies each `compr` word and adds 11 dB, which puts the dialogue at −20 dBFS. A syncframe without a `compr` word plays at the level of line mode. The RF mode of the Dolby Reference Player does the same (see [RF mode's level](../../library/decoding.md#rf-modes-level)).
 
-AC-4 has a different model (ETSI TS 103 190-1 clauses 5.7.8 and 5.7.9): the decoder takes the stream's
-dialnorm to an output level the system supplies, cutting or boosting by
-2^((output level − dialnorm) / 6), and compresses in one of the DRC decoder modes the stream
-configures. `output-level=<dBFS>` sets that level; without it `decode` writes the coded level.
-At an output level, `drcmode=` names the mode: `default` (the default) takes the one Table 161
-gives the level (home theatre from −31 to −27 dBFS, flat panel TV from −26 to −17, portable
-speakers from −16 to 0), `home-theatre`, `flat-panel-tv`, `portable-speakers` and
-`portable-headphones` name one, and `off` applies the level alone:
+#### The output stage of AC-4
+
+AC-4 has a different model (ETSI TS 103 190-1 clauses 5.7.8 and 5.7.9). The system gives an output level, and the decoder moves the dialnorm of the stream to it. The gain is 2^((output level − dialnorm) / 6). The decoder then compresses with one of the DRC decoder modes of the stream.
+
+`output-level=<dBFS>` sets the level. Without it, `decode` writes the coded level. With it, `drcmode=` selects the DRC mode:
+
+| `drcmode=` | Mode |
+|---|---|
+| `default` | The mode of Table 161 for the level. Home theatre is −31 to −27 dBFS, flat panel TV is −26 to −17, and portable speakers is −16 to 0. |
+| `home-theatre`, `flat-panel-tv`, `portable-speakers`, `portable-headphones` | That mode |
+| `off` | The level only, without compression |
 
 ```bash
 forge decode stream.ac4 out.wav output-level=-31                  # home theatre
@@ -829,48 +837,43 @@ forge decode stream.ac4 out.wav output-level=-14 drcmode=portable-headphones
 forge decode stream.ac4 out.wav output-level=-24 drcmode=off      # the level, no compression
 ```
 
-`headphones` says the listener is on headphones: at an output level in the portable range,
-`drcmode=default` takes portable headphones rather than portable speakers, and of a stream's
-presentations one rendered for headphones before it was encoded comes first.
+`headphones` tells the decoder that the listener uses headphones. At a portable output level, `drcmode=default` then selects portable headphones. A presentation that was rendered for headphones before the encode gets priority.
 
-`dialogue-enhancement=<dB>` raises the dialogue where the stream sends dialogue enhancement
-parameters (clause 5.7.8), from 0 (the default, which leaves the output alone) to 12 dB, and never
-beyond the cap the stream sets, 3, 6, 9 or 12 dB.
+`dialogue-enhancement=<dB>` raises the dialogue if the stream has dialogue enhancement parameters (clause 5.7.8). The range is 0 (the default, no change) to 12 dB. The stream sets a maximum of 3, 6, 9 or 12 dB.
 
-`channels=` and `downmix=` fold AC-4 by clause 6.2.17's matrices with the stream's own mix gains:
-`downmix=loro`, `ltrt` and `mono` as named, and `downmix=auto`, or `channels=2` alone, the method
-the stream's `preferred_dmx_method` names (Lo/Ro where it names none). Lt/Rt takes its Pro Logic
-II form where the stream prefers that; there is no 90-degree phase shift, which in AC-4 describes
-processing before encoding. The LFE goes into the fold at the stream's `lfe_mixgain`, which
-`mix-lfe=off` leaves out, and a 7.X stream folds to 5.X on the way. `channels=5.1` stops there: a
-7.X stream's extra pair folded into its 5.X channels by Table 219, and any other stream as coded.
+`channels=` and `downmix=` fold AC-4 with the matrices of clause 6.2.17 and the gains of the stream:
+
+- `downmix=loro`, `ltrt` and `mono` select that fold.
+- `downmix=auto`, or `channels=2` alone, uses the `preferred_dmx_method` of the stream, or Lo/Ro if there is none.
+- Lt/Rt uses its Pro Logic II form if the stream prefers it. There is no 90-degree phase change.
+- The LFE goes into the fold at the `lfe_mixgain` of the stream. `mix-lfe=off` removes it.
+- `channels=5.1` folds the last pair of a 7.X stream into its 5.X channels (Table 219). It does not change other streams.
 
 ```bash
 forge decode stream.ac4 out.wav channels=2 mix-lfe=off   # Lo/Ro or Lt/Rt without the LFE
 forge decode stream_71.ac4 out.wav channels=5.1
 ```
 
-`monitor` takes all of the same tokens, and additionally folds on its own initiative when the
-output device renders fewer channels than the programme: playing 5.1 on a stereo endpoint
-otherwise means whatever the platform's shared-mode mixer averages together, with none of the
-stream's levels and none of §7.8.1's normalisation. An explicit `channels=`/`downmix=` always
-wins, and a backend that cannot report its endpoint width leaves the audio alone.
+`monitor` has the same options. It also folds automatically if the output device has fewer channels than the programme. Without this, the mixer of the platform would fold the audio, without the levels of the stream and without the normalisation of §7.8.1. If you give `channels=` or `downmix=`, `monitor` uses your value. If the backend does not show the number of channels of the device, `monitor` does not fold.
 
 ### AC-4 presentations: `presentation=`, `language=`, `associated=`
 
-An AC-4 stream can carry several presentations of its substreams: music and effects with the
-dialogue in one language or another, the main audio with audio description, and so on (ETSI TS 103
-190-2 clause 4.8). `decode` decodes one of them, and `monitor`, `play`, `qc`, `levels`, `loudness`
-and `transcode` choose theirs the same way, with the same options. `presentation=<n>` names it by
-its position in the
-table of contents and `presentation-id=<id>` by its `presentation_id`, which stays with the
-presentation as the table of contents changes over time; otherwise `language=<BCP 47 tag>` and
-`associated=<service>` say
-what the listener wants, and `decode` takes the presentation that best meets them, the language
-first, then the associated audio. With neither it takes the first presentation without associated
-audio. A presentation the decoder cannot decode, one the stream disables, and one above the
-decoder's compatibility level (`md_compat`) are never chosen, and the status output names the
-presentation decoded:
+An AC-4 stream can have more than one presentation of its substreams (ETSI TS 103 190-2 clause 4.8). For example, one presentation has the music and effects with dialogue in one language, and a different one has audio description. `decode`, `monitor`, `play`, `qc`, `levels`, `loudness` and `transcode` select one presentation with the same options:
+
+| Option | Selection |
+|---|---|
+| `presentation=<n>` | The position in the table of contents |
+| `presentation-id=<id>` | The `presentation_id`, which stays the same when the table of contents changes |
+| `language=<BCP 47 tag>` | The language that the listener wants |
+| `associated=<service>` | The associated audio that the listener wants |
+
+With `language=` and `associated=`, the decoder selects the nearest presentation. The language has priority over the associated audio. Without these options, it selects the first presentation that has no associated audio. It does not select these presentations:
+
+- a presentation that it cannot decode
+- a presentation that the stream disables
+- a presentation above the compatibility level of the decoder (`md_compat`).
+
+The status output shows the selected presentation:
 
 ```bash
 forge decode broadcast.ac4 out.wav language=de
@@ -878,19 +881,14 @@ forge decode broadcast.ac4 out.wav associated=audio-description
 forge decode broadcast.ac4 out.wav presentation-id=3
 ```
 
-`associated=` takes `visually-impaired`, `hearing-impaired` and `commentary` (ETSI TS 103 190-1
-Table 91's associated audio), and Table 92's services: `audio-description`,
-`audio-description-subtitles`, `spoken-subtitles` and `emergency-information`.
+`associated=` accepts `visually-impaired`, `hearing-impaired` and `commentary` from ETSI TS 103 190-1 Table 91. From Table 92, it accepts `audio-description`, `audio-description-subtitles`, `spoken-subtitles` and `emergency-information`.
 
-`md-compat=<0..7>` sets the compatibility level the decoder claims, 7 by default: a presentation
-whose `md_compat` is above it is not chosen (ETSI TS 103 190-2 Table 55). `md-compat=3` chooses as a
-receiver of DVB's and ATSC's floor level would.
+`md-compat=<0..7>` sets the compatibility level of the decoder. The default is 7. With `md-compat=3`, the selection is the same as in a receiver with the minimum level of DVB and ATSC (ETSI TS 103 190-2 Table 55).
 
-A presentation of several substreams is mixed as ETSI TS 103 190-1 clause 6.2.16 gives, with the
-stream's own gains and pans. `dialogue-gain=<dB>` sets the dialogue against the music and effects,
-up to the maximum the stream allows (0 dB where it allows none, and at most 12), and
-`associated-gain=<dB>`, 0 or less, the associated audio, except where the stream says that audio
-was mixed in before encoding:
+The decoder mixes the substreams of a presentation as ETSI TS 103 190-1 clause 6.2.16 specifies, with the gains and pans of the stream. You can change two levels:
+
+- `dialogue-gain=<dB>` is the level of the dialogue against the music and effects. The maximum comes from the stream, and is not more than 12 dB. It is 0 dB if the stream gives no maximum.
+- `associated-gain=<dB>` is the level of the associated audio, 0 dB or less. It has no effect if the audio was mixed before the encode.
 
 ```bash
 forge decode broadcast.ac4 out.wav language=en dialogue-gain=6
@@ -899,13 +897,11 @@ forge decode broadcast.ac4 out.wav associated=audio-description associated-gain=
 
 ### AC-4 immersive: `speakers=` and `decoding=`
 
-An AC-4 stream in 7.0.4 or 7.1.4 carries its channels in the immersive channel element, and says
-which of them its source had: DEE's 5.1.4 streams are 7.1.4 streams whose back channels are
-silent. `decode` writes the source's layout, 5.1.4 for those, and `speakers=` renders the element
-to another by the channel renderer of ETSI TS 103 190-2 clause 5.10.2, with the stream's custom
-downmix gains and its loudness correction for that layout: `5.1`, `5.1.2`, `5.1.4`, `7.1`, `7.1.2`
-or `7.1.4`, the LFE where the stream has one. `channels=2`, `channels=1` and `downmix=` go by the
-renderer's 5.1 to the stereo fold above, and win over `speakers=`:
+An AC-4 stream in 7.0.4 or 7.1.4 has an immersive channel element, which also tells you which channels the source had. For example, the 5.1.4 streams of DEE are 7.1.4 streams with silent back channels. `decode` writes the layout of the source, which is 5.1.4 for those streams.
+
+`speakers=` renders the element to a different layout: `5.1`, `5.1.2`, `5.1.4`, `7.1`, `7.1.2` or `7.1.4`. The LFE is there if the stream has one. The renderer is the channel renderer of ETSI TS 103 190-2 clause 5.10.2. It uses the custom downmix gains of the stream and its loudness correction for that layout.
+
+`channels=2`, `channels=1` and `downmix=` first render to 5.1, and then do the stereo fold. They have priority over `speakers=`.
 
 ```bash
 forge decode film_514.ac4 out.wav                     # 5.1.4, the source's layout
@@ -913,20 +909,11 @@ forge decode film_514.ac4 out.wav speakers=5.1        # the heights into the fro
 forge decode film_514.ac4 out.wav speakers=7.1.4      # the silent backs as well
 ```
 
-`decoding=core` decodes the element's core instead, 5.1.2, as a low-complexity decoder does (clause
-4.7): the back channels folded into the sides and each top pair into one top channel, with less of
-A-CPL's and A-JCC's work. Core decoding renders to 5.1.2 and 5.1 alone, so `speakers=` with top
-channels gives 5.1.2 and without them 5.1. The other channel elements decode alike in both modes.
+`decoding=core` decodes the 5.1.2 core of the element, as a low-complexity decoder does (clause 4.7). The back channels are in the sides, and each top pair is one top channel. The work for A-CPL and A-JCC is smaller. Core decoding can render only to 5.1.2 and 5.1. Thus a `speakers=` layout with top channels gives 5.1.2, and one without them gives 5.1. For the other channel elements, the two modes are the same.
 
 ### AC-4 objects
 
-An AC-4 presentation of object audio, A-JOC or direct-coded objects, decodes to objects, each
-with the position and gain its metadata sets. `decode` renders them to speakers through the layout
-renderer Hearth plays E-AC-3's objects with: each object panned from its position and moving as its
-metadata moves it, to the layout `speakers=`, `channels=` or `downmix=` names, and to 7.1.4 without
-one. `decoding=core` decodes an A-JOC substream's core instead, its downmix signals as the objects.
-An intermediate spatial format is rendered by the decoder itself (ETSI TS 103 190-2 clause 5.10.3),
-to the same layouts.
+A presentation with A-JOC or direct-coded objects decodes to objects. Each object has a position and a gain from its metadata. `decode` renders the objects to speakers with the same layout renderer that Hearth uses for E-AC-3 objects. The layout comes from `speakers=`, `channels=` or `downmix=`, and the default is 7.1.4. For an A-JOC substream, `decoding=core` uses the downmix signals as the objects. The decoder renders an intermediate spatial format itself (ETSI TS 103 190-2 clause 5.10.3), to the same layouts.
 
 ```bash
 forge decode ajoc.ac4 out.wav                   # 7.1.4
@@ -935,24 +922,21 @@ forge decode ajoc.ac4 out.wav channels=2        # two channels
 forge decode ajoc.ac4 out.wav decoding=core     # the downmix's signals as the objects
 ```
 
-`decode`'s objects directory and ADM output take an AC-4 stream's objects as they take E-AC-3's,
-beside the rendered file: `objects_dir` gets each object's own decoded PCM as `object_NN.wav`, and
-`adm_out` (needs `-DICLFORGE_BUILD_ADM=ON`, as for E-AC-3) an ADM BWF master of every bed and
-dynamic object with the properties (Annex F) it decoded, its bed and LFE objects on their
-speakers and the dynamic ones on their own timelines. The status output says how many objects it
-wrote. A presentation without objects writes no `object_NN.wav`, and an `adm_out` on it draws a
-warning.
+`decode` can also write the objects of an AC-4 stream, in addition to the rendered file:
 
-Each format's decode reads options the other's does not. Given an AC-4 stream, `decode` names
-the AC-3 and E-AC-3 ones it was given (`drc=`, `heavy`, `ltrt-phase=`, `fast-imdct`, `mode=`,
-`programme=`, `bed-only`, `joc-domain=`) in a warning and ignores them, and given an AC-3 or
-E-AC-3 stream it does the same with AC-4's (`output-level=`, `dialogue-enhancement=`,
-`presentation=`, `presentation-id=`, `language=`, `dialogue-gain=`, `headphones`,
-`md-compat=` and AC-4's `drcmode=` names). `associated=` and `associated-gain=` are read by
-both: an AC-4 stream's choose a presentation and its mix, an E-AC-3 stream's [mix a second
-programme into the first](metadata-options.md#programme-options-decode-qc-levels-programme). The options that
-promise what the other format cannot give stop the run: `bap-census=`, `verify-objects` and
-`gate-objects` for AC-4, and `channels=5.1` and `syntax-trace=` for AC-3 and E-AC-3.
+- `objects_dir` gets the decoded PCM of each object as `object_NN.wav`.
+- `adm_out` is an ADM BWF master with the Annex F properties of each object. The bed and LFE objects are on their speakers, and the dynamic objects have their movements. This needs `-DICLFORGE_BUILD_ADM=ON`.
+
+The status output shows the number of objects. If the presentation has no objects, there is no `object_NN.wav`, and `adm_out` gives a warning.
+
+Some options are for one codec family only:
+
+| Stream | `decode` names these in a warning and ignores them | `decode` refuses these |
+|---|---|---|
+| AC-4 | `drc=`, `heavy`, `ltrt-phase=`, `fast-imdct`, `mode=`, `programme=`, `bed-only`, `joc-domain=` | `bap-census=`, `verify-objects`, `gate-objects` |
+| AC-3 and E-AC-3 | `output-level=`, `dialogue-enhancement=`, `presentation=`, `presentation-id=`, `language=`, `dialogue-gain=`, `headphones`, `md-compat=` and the AC-4 names of `drcmode=` | `channels=5.1`, `syntax-trace=` |
+
+`associated=` and `associated-gain=` are for the two. With AC-4, they select a presentation and its mix. With E-AC-3, they [mix a second programme into the first](metadata-options.md#programme-options-decode-qc-levels-programme).
 
 ```text
 warning: stream.ac4 is AC-4: heavy is AC-3's and E-AC-3's, and ignored
@@ -960,211 +944,299 @@ warning: stream.ac4 is AC-4: heavy is AC-3's and E-AC-3's, and ignored
 
 ### TrueHD and MLP
 
-`decode`, `probe`, `levels` and `loudness` read a TrueHD or MLP elementary stream (`.thd`, `.mlp`), from a file or from `-`, by
-the major sync that follows its first access unit's header. `decode` writes a 24-bit PCM WAV with the channels in the order the stream carries them, and a channel
-mask when that order is the WAV's own (5.1's is; a 7.1's is not, and the status line names the channels). A failed check
-(check nibble, CRC, parity, lossless check) or a byte the reader skipped stops the decode with exit status 2;
-`truehd-check=lenient` counts them (the status lines say how many) and goes on. `truehd-presentation=` picks the substreams read:
-`best` (the default, substreams 0 to 2), `2ch`, `6ch`, `8ch` or `all`; `decode`, `levels` and `loudness` take both options. `decode` alone takes `truehd-reading=` for scoring a provisional reading (`seed-shr7-32`, `zero-histories`, `shift-by-position` or `fold-by-position`: the other reading of a point the specification leaves open, `libs/truehd/ERRATA.md` question 101); given, the decode is expected to differ from the source or to fail its lossless check wherever the stream depends on the reading. `probe` describes the stream (`json=1` adds a `truehd`
-member) and exits 1 if a unit's header, directory, parity or CRC fails. [TrueHD and MLP](../../library/truehd.md).
+These commands read a TrueHD or MLP elementary stream (`.thd`, `.mlp`), from a file or from `-`. They find it from the major sync after the header of the first access unit. For the library, see [TrueHD and MLP](../../library/truehd.md).
 
-`probe` also shows the stream's channel meaning (TH spec section 14.1), of a TrueHD stream (an MLP stream's bytes at that place are not
-described): a `channel meaning` line and, under it, one line each for the 2, 6 and 8 channel presentation (control-enabled bit, dialogue
-norm as the number and as -n dBFS, mix level and, for 6 and 8 channels, source format; a presentation the stream has no substream for
-says so) and one for the two DRC start-up gains; with `json=1` a `channel_meaning` object under `truehd` (`null` for MLP) with
-`provisional`, `question`, `distinct_in_stream`, `heavy_drc_start_up_gain`, `drc_start_up_gain` and `presentations`, an object keyed
-`2ch`, `6ch` and `8ch` whose members are `in_stream`, `control_enabled`, `dialogue_norm`, `dialogue_norm_dbfs`, `mix_level` and (not for
-`2ch`) `source_format`. The first major sync's values are shown, and `distinct_in_stream` (and a `note` line) says when the stream's major
-syncs carry different ones. **Provisional, no oracle until the DEE set:** FFmpeg's streams hold zeros, so the numbers are the fields as
-written and no unit is applied beyond the specification's -n dBFS for a dialogue norm (`libs/truehd/ERRATA.md`, questions 51 to 55).
+| Command | Function for TrueHD and MLP |
+|---|---|
+| [`decode`](#decode-levels-and-loudness) | Writes a 24-bit PCM WAV file |
+| [`levels`](#decode-levels-and-loudness), [`loudness`](#decode-levels-and-loudness) | Measure the 24-bit samples |
+| [`probe`](#probe-of-a-truehd-or-mlp-stream) | Describes the stream |
+| [`qc`](#qc-of-a-truehd-or-mlp-stream) | Does the integrity and loudness checks |
+| [`mkv`, `mp4`, `ts`, `spdif`, `unspdif`, `demux`, `remux`](#containers-cut-cat-and-record) | Put the stream into a container, or remove it from one |
+| [`cut`, `cat`](#containers-cut-cat-and-record) | Cut or join streams at access units |
+| [`record`](#containers-cut-cat-and-record) | Records a lossless stream, with `codec=truehd` |
+| [`monitor`](#playback-and-transcode) | Plays the decoded stream |
+| [`transcode`](#playback-and-transcode) | Writes AC-3 or E-AC-3 |
+| [`truehd-encode`](#truehd-encode) | Encodes PCM |
+| [`truehd-atmos`](#truehd-atmos) | Encodes objects (provisional) |
+| [`metadata`, `normalize`](#metadata-and-normalize-of-truehd) | Change the channel meaning fields |
 
-When access units carry extra data, `probe` adds an `evolution` line (and an `evolution` object under `truehd` with `json=1`): how
-many units carry it; how many pass the check nibble, the framing and the parity; how many read as an evolution frame under each of
-the two readings of TH spec v3.6 section 15.4 (the EMDF container of E-AC-3, and the section to the letter) and how many of those
-are clean (a payload, and only zero bits after the protection field); which payload ids the frames hold; for payload id 11, the
-object audio metadata read by `iclforge::objects`: the object count, the bed channels, the number of dynamic objects and of update
-blocks; how many units apart the frames come; and the first four bytes of the first frame (the container's version, key id and
-the start of its first payload id). It prints metadata only. The protection bytes and any signature are not verified, and the report says so. The reading is
-provisional: no stream the project holds carries an evolution frame (`libs/truehd/ERRATA.md`, "Atmos, spec v3.6", question 22), and
-this report is the check to run on a real Atmos track.
+`live` does not encode TrueHD. `fmp4` and `play` do not read it, and tell you so (exit status 1).
 
-`probe` of a TrueHD or MLP stream also reports, from the headers alone: the duration; the average bit rate and the largest unit's rate
-against the peak rate the major sync declares, with the count of units that start before the unit ahead of them has arrived at that rate, by their own `input_timing` (TH spec
-section 18; `libs/truehd/ERRATA.md` entry 99; `rate_model` under `truehd`); the presentations, with the speakers of each named (`presentations`);
-the word length (MLP sends two; a TrueHD decode delivers 24-bit words and the stream does not say the source's depth); and the
+Many parts of the TrueHD support are **provisional**, because no other tool can show that they are correct. [`libs/truehd/ERRATA.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/truehd/ERRATA.md) lists the open questions with their numbers. The numbers on this page refer to that file.
 
-restart spacing, the distance in units between one major sync and the next (`restart_spacing`). `detail=checks` decodes the stream,
+#### `decode`, `levels` and `loudness`
 
-the samples discarded, for the lossless check of every restart interval (`lossless` under `truehd`, with `lossless.terminators`, the stream's ending as `qc` judges it; null otherwise) and exits 1
+`decode` writes the channels in the order of the stream. If that order is also the WAV order, the file has a channel mask. This is so for 5.1, but not for 7.1. The status line shows the names of the channels.
 
-when an interval fails: that is the cost of a decode, and the plain report stays a read of the headers. The `truehd` member keeps
+| Option | Function |
+|---|---|
+| `truehd-presentation=` | The substreams to read: `best` (the default, substreams 0 to 2), `2ch`, `6ch`, `8ch` or `all` |
+| `truehd-check=strict` | The default. The decode stops with exit status 2 at the first failed check (check nibble, CRC, parity or lossless check). It also stops at a byte that the reader does not know. |
+| `truehd-check=lenient` | The decode counts the failed checks and continues. The status lines show the count. |
+| `truehd-reading=` | For `decode` only, to compare the two possible readings of an open point (question 101): `seed-shr7-32`, `zero-histories`, `shift-by-position` or `fold-by-position`. With this option, a stream that depends on the reading gives different samples or fails its lossless check. |
+| `channels=2` | For `decode` only. It writes the 2 channel presentation of the stream, the same as `truehd-presentation=2ch`. The decoder does not make a fold. |
+| `channels=as-coded` | For `decode` only. This is the default. |
 
-its keys and gains these (owner question 8). The report is `apps/shared/media/src/probe_truehd.cpp`, which Hearth and the window can call.
+`loudness` shows the integrated loudness and the true peak, with the weights of BS.1770-5 Annex 3 for the speakers of the stream. For TrueHD, it also shows the dialnorm for that loudness (ATSC A/85 section 8) and the dialnorm that the stream has for that presentation.
 
+#### `probe` of a TrueHD or MLP stream
 
+`probe` describes the stream from its headers, and prints metadata only. With `json=1`, the same data is in a `truehd` member. The exit status is 1 if the header, the directory, the parity or the CRC of an access unit fails. The report contains:
 
-`detail=evolution`, `detail=structure`, `detail=format` (both), `detail=matrix` and `detail=rate` are for the owner's check of a disc's stream and describe TrueHD and MLP
-streams only (any other stream is refused, exit status 1). `detail=evolution` lists the first frames one by one (the extra data's check
-nibble, framing and parity; the container's version, key id, each payload's id, size and configuration flags, the protection length
-codes), groups all the frames by shape (the payload ids, the protection codes and the reading) with how many frames and how large, and for a
-payload that is not the object audio metadata walks it as a Thrift Binary struct, printing field ids, types and lengths and never a value.
-`detail=structure` prints the distinct major syncs (with the size of the channel meaning's extension), each substream's restart headers (the
-sync, the 16 bits that end the fixed part as a histogram, the field ranges), and the result of decoding the whole stream, lenient, with
-the samples discarded: the lossless checks, the units that failed, the matrices that bypass LSBs, and what follows the last block of each
-substream's segments (terminators and the end marker). Nothing derived from the audio, no payload byte and no digest, certificate,
-signature or protection byte is printed. `libs/truehd/ERRATA.md` ("Atmos, spec v3.6", section H) says which field answers which open
-question.
+| Data | JSON member |
+|---|---|
+| The duration, the average bit rate, and the rate of the largest access unit against the declared peak rate | `rate_model` |
+| The number of access units that start before the previous unit is complete. This is from their own `input_timing` (TH spec section 18, entry 99). | `rate_model` |
+| The presentations, with their speakers | `presentations` |
+| The word length. MLP sends two values. A TrueHD decode gives 24-bit words, and the stream does not show the bit depth of the source. | |
+| The number of access units between one major sync and the next | `restart_spacing` |
+| The channel meaning (see below) | `channel_meaning` |
+| The evolution frames (see below) | `evolution` |
 
-`detail=matrix` (TrueHD and MLP) decodes the stream, lenient, and lists every block header that sends matrices or `output_shift`, in all four substreams and with no cap on the count, so a substream with none reads as none and never as cut off. It opens with a `matrix` line (the headers listed) and one line per substream (matrix sets, matrices, `output_shift` headers and how many of those hold a shift other than 0). Each header then prints its place (`unit`, `sub`, `block` in its segment, `sample` before it in the unit and whether it carries a restart header). An `output_shift` line gives the shift of each matrix channel with the output channel the restart header's `ch_assign` sends it to (`m3->out5:-1`); the decoder applies the values as sent. A `matrix_set` line gives the section (matrix channels, count, and for the object audio matrices whether it has the extension, sends coefficients and sends deltas), and a `matrix` line each matrix: `out`, `frac_bits`, `f_shift` (the real coefficient is the raw value over 2 to the `scale`, shown as `2^-N`), `lsb_bypass`, `noise_shift`, the reserved `field_2b` and `field_m4`, the extension's `ext_width` and `ext_field2`, the coefficients as sent (`m<channel>:raw`, `n0` and `n1` for the two noise channels) and the extension's slopes (the per-unit change of each coefficient, `-` when the matrix has none). `json=1` adds a `matrix` member with the same figures. Counts and header fields only, never audio.
+**Channel meaning.** For a TrueHD stream, `probe` shows the fields of TH spec section 14.1. For MLP, `channel_meaning` is `null`, because the specification does not describe those bytes. There is one line for each presentation (2, 6 and 8 channels), and one line for the two DRC start-up gains. In JSON, the object has these members:
 
-`detail=rate` (TrueHD and MLP) runs the arrival model of TH spec §3.4 and §18 over the stream's access units and prints, for each restart
-interval, its bitrate (kbit/s), the rate of its largest access unit, the least headroom any unit has before it would arrive more than 75 ms
-after its slot (milliseconds, three decimals; negative means late) and how many units were late, after a summary line for the whole stream.
-The model runs at the rate the first major sync declares, or at `truehd-bitrate=KBPS`. `json=1` adds a `rate` member with the same figures
-in bits per second and microseconds. Integers only, so the output is the same on every run; counts and rates, never audio. The model is the
-encoder's reading of the specification and is provisional (`libs/truehd/ERRATA.md`, entry 71).
+- `provisional`, `question`, `distinct_in_stream`, `heavy_drc_start_up_gain` and `drc_start_up_gain`
+- `presentations`, with the keys `2ch`, `6ch` and `8ch`. Each has `in_stream`, `control_enabled`, `dialogue_norm`, `dialogue_norm_dbfs`, `mix_level` and `source_format`. `2ch` has no `source_format`.
 
-A TrueHD or MLP stream, bare or in a container, is also read by `probe` (the container's own description of the track beside
-the stream's), `levels` (peak and RMS per channel of the 24-bit samples), `loudness` (integrated loudness and true peak, with
-BS.1770-5 Annex 3's weights taken from the speakers the stream names), `mkv`, `mp4`, `ts`, `spdif`, `unspdif`, `demux` and
-`remux`. `mkv` writes `A_TRUEHD`, `mp4` an `mlpa` entry with its `dmlp` box and an edit list that drops the padding samples of
-the last unit, and `ts` a Blu-ray transport stream (`stream_type` `0x83` under the `HDMV` registration): its third argument is
-`bluray` or nothing, and `dvb` or `atsc` is a usage error, as `bluray` is for every other codec; `remux` to a `.ts` without a
-profile writes that Blu-ray one for TrueHD and MLP, as it writes DVB's for AC-3, E-AC-3 and AC-4. `spdif` packs MAT 1.0 (24
-access units to a 61,440-byte burst of IEC 61937 data type 22) into an eight-channel PCM16 WAV at four times the stream's
-48 or 44.1 kHz family when the output ends in `.wav`, and as raw bursts, FFmpeg's `spdif` muxer's form, otherwise; `unspdif`
-reads either back. `decode ... channels=2` writes the stream's own 2 channel presentation (the substream a stereo player reads, not a fold the decoder makes), as `truehd-presentation=2ch` does, and `channels=as-coded` is what a decode does; no other count or fold is taken. `loudness` of a TrueHD stream says the dialnorm the loudness implies (ATSC A/85 section 8) beside the one the stream stores for the presentation decoded. `metadata` and `normalize` set the channel meaning of a TrueHD stream, and `qc` checks one (below). `cut` and `cat`
-move whole access units and never change a byte: `cut in.thd out.thd [start] [duration]` starts at the first access unit that carries a
-major sync (the start of a restart interval, one in 128 by default) at or after the time asked, says which time it used, and ends on the
-unit boundary that covers the duration; `cat` joins streams of one shape (stream type, rate, substreams, channels, channel assignment) and
-refuses an input that does not open with a major sync at byte 0, one that differs in shape (the difference is named), or a damaged one
-(`cut` refuses a damaged stream too: `forge probe` it first). They take bare `.thd` and `.mlp` streams (`demux` a container first) and
-no options. FFmpeg's strict decode of a cut is the same slice of the whole decode, and of a join the two decodes in order; `forge`'s own
-strict decode stops at a join (`truehd-check=lenient` goes on; [`libs/truehd/ERRATA.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/truehd/ERRATA.md)
-question 20 and entry 80). `record <out.thd> <seconds> <bitrate> <device> codec=truehd` takes a lossless stream of what the device hears (one to eight channels at 44.1, 48, 88.2, 96, 176.4 or 192 kHz, held as PCM for the take and coded when it ends, written as a bare `.thd`); `live` does not code TrueHD. `monitor` plays the decode of the presentation `truehd-presentation=` names (with none named, the largest that the output has channels for: a stereo output gets the stream's own 2 channel presentation, and `best` plays the largest on any output), asking the output for the stream's own channel count and rate (a shared-mode device that does not take eight channels or 192 kHz says so, exit status 4). `transcode` reads a bare TrueHD or MLP stream (or a file with TrueHD alone) and writes AC-3 or E-AC-3: the decode of the presentation `truehd-presentation=` names, encoded as `encode` encodes a WAV, so the layout, the bitrate and the metadata mean what they mean there; the dialogue norm the stream stores for the presentation decoded is carried as the dialnorm (the 6 and 8 channel fields as they are, the 2 channel field less 6; a stream that stores 0, as FFmpeg's do, keeps the encoder's default), and `dialnorm=` or `dialnorm=auto` overrides it; AC-4 takes the same source, and for an 8 channel presentation, which it has no coding for here, the 6 channel one the stream carries beside it; nothing transcodes to TrueHD. `play` sends the stream in MAT bursts to an output that opens the eight-channel link; on any other it plays the decode, or AC-3 made from it where the output takes AC-3 and its PCM is stereo ([Following the sink](#following-the-sink)). `fmp4` does not read TrueHD and says so by name (exit status 1). In a file with
-several audio tracks the commands that read TrueHD take the first, and `transcode`, `qc`, `fmp4`, `monitor` and `play` take the
-first of another codec, so a Blu-ray remux with its TrueHD track first is read as its AC-3 or E-AC-3 track; a file with TrueHD
-alone is read by `transcode`, `qc`, `monitor` and `play` and refused by `fmp4`. The layouts
-are FFmpeg's, a single oracle in each direction, and nothing has been played into a receiver or a disc player
-([`libs/containers/ERRATA.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/containers/ERRATA.md)).
+The values are from the first major sync. If the other major syncs have different values, `distinct_in_stream` and a `note` line show it. The values are provisional until we have the DEE set, because the streams of FFmpeg contain zeros. `probe` shows the numbers as they are in the stream. The only unit is −n dBFS for a dialogue norm (questions 51 to 55).
 
-`truehd-encode <in.wav> <out.thd|out.mkv|out.mp4|out.ts>` codes the PCM losslessly (`libs/truehd`'s `Encoder`): what any
-TrueHD decoder gives back is the samples that went in, bit for bit, which FFmpeg's strict decode and `forge decode` are both held
-to. A WAV states its speakers in its channel mask (FL FR FC LFE SL SR is L R C LFE Ls Rs; a back pair is the surround pair
-unless the file also has side speakers, in which case it is Lrs Rrs; a speaker TrueHD has no channel for is refused); a file
-with no mask is taken in the order `decode` writes (L R C LFE Ls Rs Lrs Rrs). The input is read as 24-bit integers (16 and 24 bit
-files exactly, anything wider rounded), and the encoder sends the low bits a 16-bit source leaves clear as an output shift. The
-options, each only here:
+**Evolution frames.** If access units carry extra data, the report has an `evolution` line. It shows:
+
+- how many units have the data, and how many pass the check nibble, the framing and the parity
+- how many are an evolution frame in each of the two readings of TH spec v3.6 section 15.4, and how many of those are clean. A clean frame has a payload, and only zero bits after the protection field.
+- the payload ids. For id 11, the object audio metadata, also the number of objects, bed channels, dynamic objects and update blocks.
+- the number of units between the frames
+- the first four bytes of the first frame.
+
+`probe` does not verify the protection bytes or a signature, and the report tells you. This reading is provisional, because no stream in this project has an evolution frame ("Atmos, spec v3.6", question 22). Use this report to examine a real Atmos track.
+
+`detail=` adds more data. The values in this table are only for TrueHD and MLP, and `probe` refuses them for other streams (exit status 1):
+
+| `detail=` | What it adds |
+|---|---|
+| `checks` | Decodes the stream and does the lossless check of each restart interval. The result is `lossless`, with the end of the stream in `lossless.terminators`. The exit status is 1 if an interval fails. |
+| `evolution` | A list of the first evolution frames, and groups of all the frames with the same structure. For a payload that is not object audio metadata, it shows the field ids, types and lengths of the Thrift Binary structure, but no values. |
+| `structure` | The different major syncs, the restart headers of each substream, and the result of a lenient decode. The result shows the lossless checks, the failed units, the matrices that bypass LSBs, and the data after the last block of each substream. |
+| `format` | `evolution` and `structure` together |
+| `matrix` | Each block header that sends matrices or `output_shift`, for all the substreams |
+| `rate` | The arrival model for each restart interval |
+
+`evolution` and `structure` do not print audio data, payload bytes, digests, certificates, signatures or protection bytes. Section H of "Atmos, spec v3.6" in the errata file shows which field answers which question.
+
+`detail=matrix` first prints a `matrix` line with the number of headers, and one line for each substream with its counts. It then prints these lines for each header:
+
+| Line | Content |
+|---|---|
+| Header | Its position: `unit`, `sub`, `block` in the segment, `sample` in the unit, and if there is a restart header |
+| `output_shift` | The shift of each matrix channel, with the output channel from `ch_assign` (`m3->out5:-1`) |
+| `matrix_set` | The matrix channels and the number of matrices. For object audio matrices, also if there are an extension, coefficients and deltas. |
+| `matrix` | `out`, `frac_bits`, `f_shift`, `lsb_bypass`, `noise_shift`, `field_2b`, `field_m4`, `ext_width` and `ext_field2`. Then the coefficients as sent (`m<channel>:raw`, with `n0` and `n1` for the noise channels), and the change of each coefficient in each unit. |
+
+The real value of a coefficient is the raw value divided by 2 to the power of `scale` (shown as `2^-N`). With `json=1`, a `matrix` member has the same data.
+
+`detail=rate` uses the arrival model of TH spec §3.4 and §18. It prints one summary line, and then these values for each restart interval:
+
+- the bit rate, and the rate of the largest access unit
+- the smallest margin before a unit arrives more than 75 ms after its slot, in milliseconds. A negative value is late.
+- the number of late units.
+
+The model uses the declared rate of the first major sync, or `truehd-bitrate=KBPS`. With `json=1`, a `rate` member has the same data in bits per second and microseconds. The calculation uses integers, and thus the output is always the same. The model is provisional (entry 71).
+
+#### Containers, `cut`, `cat` and `record`
+
+| Command | Output for TrueHD and MLP |
+|---|---|
+| `mkv` | `A_TRUEHD` |
+| `mp4` | An `mlpa` entry with its `dmlp` box, and an edit list that removes the padding samples of the last unit |
+| `ts` | A Blu-ray transport stream (`stream_type` `0x83`, `HDMV` registration). The third argument is `bluray` or nothing. `dvb` and `atsc` are usage errors. For the other codecs, `bluray` is a usage error. |
+| `remux` to `.ts` | The Blu-ray profile, if you do not give a profile |
+| `spdif` | MAT 1.0 bursts of 61,440 bytes (IEC 61937 data type 22). For a `.wav` output, the file is PCM16 with eight channels, at four times 48 or 44.1 kHz. For other names, it is raw bursts, the same as the `spdif` muxer of FFmpeg. |
+| `unspdif` | Reads the two forms of `spdif` |
+
+These container formats agree with FFmpeg, which is the only tool that we compared them with. There is no recorded test with a receiver or a disc player ([`libs/containers/ERRATA.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/containers/ERRATA.md)).
+
+If a file has more than one audio track, the commands that read TrueHD use the first TrueHD track. `transcode`, `qc`, `fmp4`, `monitor` and `play` use the first track of a different codec. Thus they read the AC-3 or E-AC-3 track of a Blu-ray remux. If a file has only TrueHD, `transcode`, `qc`, `monitor` and `play` read it, and `fmp4` refuses it.
+
+`cut` and `cat` move full access units and do not change a byte. They read only elementary `.thd` and `.mlp` streams, and thus you must use `demux` first for a container. They have no options.
+
+- `cut in.thd out.thd [start] [duration]` starts at the first access unit with a major sync at or after the start time. By default, one unit in 128 has a major sync. The command shows the time that it used. It ends at the end of the unit that contains the end time.
+- `cat` joins streams with the same stream type, rate, substreams, channels and channel assignment. It refuses a stream that is different, and shows the difference. It also refuses a stream that does not start with a major sync.
+- The two commands refuse a damaged stream. Use `forge probe` first to examine it.
+
+In FFmpeg, the strict decode of a cut gives the same samples as that part of the full decode. For joined streams, it gives the two decodes in sequence. The strict decode of `forge` stops at a join, and `truehd-check=lenient` continues (question 20 and entry 80).
+
+`record <out.thd> <seconds> <bitrate> <device> codec=truehd` records a lossless stream from a device. It accepts one to eight channels at 44.1, 48, 88.2, 96, 176.4 or 192 kHz. The program keeps the PCM in memory, and encodes it at the end of the take. The output is always a bare `.thd` stream.
+
+#### Playback and transcode
+
+`monitor` plays the presentation of `truehd-presentation=`. Without the option, it plays the largest one that the output has channels for. Thus a stereo output gets the 2 channel presentation of the stream. `best` plays the largest on each output. `monitor` asks the output for the number of channels and the sample rate of the stream. If a shared-mode device does not accept eight channels or 192 kHz, `monitor` tells you (exit status 4).
+
+`play` sends a TrueHD stream as MAT bursts to an output that opens the link with eight channels. On a different output, it plays the decode. If that output accepts AC-3 and its PCM is stereo, `play` makes AC-3 from the decode ([Following the sink](#following-the-sink)). There is no recorded run of `play` that sends TrueHD to a receiver.
+
+`transcode` reads a bare TrueHD or MLP stream, or a file with TrueHD only. It decodes the presentation of `truehd-presentation=` and writes AC-3, E-AC-3 or AC-4. The layout, the bit rate and the metadata have the same meaning as for `encode` with a WAV file. The dialogue norm of the presentation becomes the dialnorm:
+
+- The 6 and 8 channel fields do not change.
+- The 2 channel field decreases by 6.
+- If the field is 0, as in the streams of FFmpeg, the encoder uses its default.
+- `dialnorm=` or `dialnorm=auto` replaces the value.
+
+`transcode` cannot write AC-4 with eight channels. For an 8 channel presentation, it uses the 6 channel presentation of the stream. No command transcodes to TrueHD. `fmp4` does not read TrueHD, and tells you so (exit status 1).
+
+#### `truehd-encode`
+
+`truehd-encode <in.wav> <out.thd|out.mkv|out.mp4|out.ts>` encodes PCM with no loss. A TrueHD decoder gives back the same samples, bit for bit. The tests compare them with the strict decode of FFmpeg and with `forge decode`.
+
+The channel mask of the WAV file gives the speakers:
+
+- FL FR FC LFE SL SR becomes L R C LFE Ls Rs.
+- A back pair becomes the surround pair. If the file also has side speakers, the back pair becomes Lrs Rrs.
+- The encoder refuses a speaker that TrueHD does not have.
+- A file without a mask must have the order that `decode` writes: L R C LFE Ls Rs Lrs Rrs.
+
+The encoder reads the input as 24-bit integers. Files with 16 and 24 bits are exact, and a file with more bits is rounded. For a 16-bit source, the low bits are zero, and the encoder sends them as an output shift. The status line shows the access units, the restart intervals, the bytes, the percentage of the PCM and the substreams.
+
+`truehd-encode` has these options. `truehd-atmos` also has them, except the options for more than one source:
 
 | Option | What it sets |
 |---|---|
-| `truehd-downmix=none\|standard` | `none` (the default) puts the first two channels in substream 0 as they are, as FFmpeg's encoder does; `standard` makes the 2 and 6 channel presentations downmixes that the later substreams undo exactly, so `truehd-presentation=2ch` of the result is a stereo mix |
-| `truehd-downmix-gains=C,S,LFE,R` | the four gains folded in, in dB from 0 to -60 or `off`: C into L and R, Ls and Rs, LFE, and Lrs and Rrs into the surrounds (default `-3,-3,off,-3`) |
-| `truehd-restart=N` | access units between restart headers, 1 or 8 to 4096 (default 128, 107 ms at 48 kHz): a longer interval is smaller, a shorter one seeks quicker |
-| `truehd-fir-order=N`, `truehd-matrix=on\|off` | the largest prediction order tried, 0 to 8, and whether channel pairs are decorrelated with a primitive matrix |
-| `truehd-stereo-mode=stereo\|ltrt\|headphone` | the 2 channel mode the stream declares |
-| `truehd-peak-rate=KBPS`, `truehd-rate-check=strict\|lenient` | the rate the stream is declared not to exceed (default 18000, Blu-ray's; at least 1000) and whether a stream that cannot be sent within it and TH spec §18's 75 ms is refused (exit 1) or written and counted |
-| `truehd-bitrate=KBPS` | hold the stream to this bitrate over any 75 ms (1000 to 100000; the arrival model of TH spec §3.4 and §18 run at it, as well as at the declared peak rate). Default: the declared peak rate. On `probe detail=rate` it is the rate the model runs at |
-| `truehd-rate-mode=strict\|shape`, `truehd-shape-bits=N` | `truehd-atmos` only. `strict` (the default) refuses a stream that does not fit; `shape` lets the object channels of substream 3 give up low bits, one at a time, in the restart intervals that do not fit, up to N (0 to 16, default 8). The 7.1 bed is never touched; the objects of a shaped interval are the input's rounded to a multiple of 2^k, so the encode is lossy for them there. Provisional |
-| `truehd-major-sync=N` | access units between major syncs: 0 (the default; one at every restart header) or a multiple of `truehd-restart=`. The restarts between two major syncs have a restart header in every substream and no major sync |
-| `truehd-evo-frames=all\|every:N\|first\|none` | `truehd-atmos` only. Which of the metadata frames (one every 1536 samples) get an evolution frame in the stream: all (the default), every N-th, the first, or none. The stream carries no per-frame tag, so a licensed decoder that checks it reports "Consecutive Evo frames fail security check" when two frames in a row fail; the stream's Atmos flag is set whenever it has object channels (TH spec §4.1.1) |
-| `sign-objects`, `signing-key=PATH` | `truehd-atmos`: sign every evolution frame with the operator's key (`signing-key=`, or `ICLFORGE_SIGNING_KEY[_FILE]`), as E-AC-3's `sign-objects` does; ICL Forge's own scheme (`docs/concepts/object-signing.md`), not a Dolby tag, so a licensed decoder may still reject it. Without a key the stream is written unsigned |
-| `verify` | decode every access unit with the library's decoder as it is coded and compare it with the input |
-| `truehd-dialnorm-2ch=`, `-6ch=`, `-8ch=` | the dialogue norm of the 2, 6 and 8 channel presentation (TH spec section 12.5): 0 to 63 for 2 channels, 0 to 31 for the others |
-| `truehd-mix-level-2ch=`, `-6ch=`, `-8ch=` | the mix level of each presentation, 0 to 63 (the specification gives no unit, so the number is written as it is) |
-| `truehd-source-format-6ch=`, `-8ch=` | the source format of the 6 channel (0 to 31) and 8 channel (0 to 63) presentation; the 2 channel one has none |
-| `truehd-control-2ch=`, `-6ch=`, `-8ch=` | `on` or `off`, the presentation's control-enabled bit |
-| `truehd-heavy-drc-start-up-gain=`, `truehd-drc-start-up-gain=` | the two DRC start-up gains, signed: -32 to 31 and -64 to 63 (TH spec section 12.3) |
+| `truehd-downmix=none\|standard` | `none` (the default) puts the first two channels into substream 0 with no change, the same as FFmpeg. `standard` makes the 2 and 6 channel presentations downmixes. The later substreams undo them exactly. Thus `truehd-presentation=2ch` is then a stereo mix. |
+| `truehd-downmix-gains=C,S,LFE,R` | The four gains of the downmix, 0 to −60 dB or `off`: C into L and R, then Ls and Rs, then LFE, then Lrs and Rrs into the surrounds. The default is `-3,-3,off,-3`. |
+| `truehd-restart=N` | The access units between restart headers: 1, or 8 to 4096. The default is 128 (107 ms at 48 kHz). A longer interval makes a smaller file, and a shorter one makes a seek faster. |
+| `truehd-fir-order=N` | The largest prediction order, 0 to 8 |
+| `truehd-matrix=on\|off` | If the encoder uses a primitive matrix to decorrelate channel pairs |
+| `truehd-stereo-mode=stereo\|ltrt\|headphone` | The 2 channel mode that the stream declares |
+| `truehd-peak-rate=KBPS` | The declared maximum rate. The default is 18000, the Blu-ray value. The minimum is 1000. |
+| `truehd-rate-check=strict\|lenient` | `strict` refuses a stream that is above that rate or the 75 ms of TH spec §18 (exit 1). `lenient` writes the stream and shows the count. |
+| `truehd-bitrate=KBPS` | A limit for the bit rate in each 75 ms, 1000 to 100000. The default is the declared peak rate. |
+| `truehd-major-sync=N` | The access units between major syncs. 0 (the default) puts one at each restart header. Other values must be a multiple of `truehd-restart=`. A restart header between two major syncs has no major sync. |
+| `verify` | Decodes each access unit after the encode and compares it with the input |
+| `truehd-dialnorm-2ch=`, `-6ch=`, `-8ch=` | The dialogue norm of each presentation (TH spec section 12.5): 0 to 63 for 2 channels, and 0 to 31 for the others |
+| `truehd-mix-level-2ch=`, `-6ch=`, `-8ch=` | The mix level of each presentation, 0 to 63. The specification gives no unit. |
+| `truehd-source-format-6ch=`, `-8ch=` | The source format of the 6 channel (0 to 31) and 8 channel (0 to 63) presentation. The 2 channel one has none. |
+| `truehd-control-2ch=`, `-6ch=`, `-8ch=` | `on` or `off`: the control-enabled bit of the presentation |
+| `truehd-heavy-drc-start-up-gain=` | A DRC start-up gain, −32 to 31 (TH spec section 12.3) |
+| `truehd-drc-start-up-gain=` | A DRC start-up gain, −64 to 63 |
+| `src=`, `map=`, `offset=` | More than one source (see below) |
 
-`src=`, `map=` and `offset=` take the channels of several WAVs, with the grammar of the other encoders and TrueHD's channel names for the places: `map=<source>.<channel>:<place>,...`, source 0 the positional input and each `src=` the next, channels
-counted from 0, the place one of `L R C LFE Ls Rs Lvh Rvh Lc Rc Lrs Rrs Cs Ts Lsd Rsd Lw Rw Cvh LFE2` in any case. `map=0.0:L,0.1:R,1.0:C,2.0:LFE,2.1:Ls,2.2:Rs` puts the
-two channels of the input and the first channel of each of two `src=` files into 5.1. The places named have to make one channel assignment (TH spec section 13.1: the pairs
-L R, Ls Rs, Lvh Rvh, Lc Rc, Lrs Rrs, Lsd Rsd, Lw Rw, and the singles C, LFE, Cs, Ts, Cvh, LFE2), and the stream's channels are in that assignment's order whatever the order of the map;
-a set that is not one is refused with the sets nearest to it (`map=0.0:L,0.1:R,0.2:C,0.3:LFE,0.4:Ls` is "Ls needs Rs. The nearest sets are L R C LFE Ls Rs or L R C LFE"). A place named
-twice, a source or channel that is not there, a source with no channel in the map, sources of two sample rates, `src=` with no `map=`, and an `offset=` that names a source not given
-are refused (exit 1) and nothing is written. `map=` on a single WAV names its places over its channel mask. `offset=<source>:<seconds>` puts that much silence ahead of that source (without
-`map=`, ahead of the one file), and a shorter source is padded with silence to the longest, not held at its last sample. `layout=` is not read. A project file's `assignments` and
-sources' `offsetSeconds` become these options.
+These options are for `truehd-atmos` only:
 
-The status line gives the access units, restart intervals, bytes, the percentage of the PCM, and the substreams.
+| Option | What it sets |
+|---|---|
+| `truehd-rate-mode=strict\|shape`, `truehd-shape-bits=N` | `strict` (the default) refuses a stream that does not fit. In the restart intervals that do not fit, `shape` removes low bits from the object channels of substream 3. The maximum is N bits (0 to 16, default 8). The encode of the objects is then not lossless in those intervals. The 7.1 bed does not change. Provisional. |
+| `truehd-evo-frames=all\|every:N\|first\|none` | Which metadata frames (one in each 1536 samples) become an evolution frame. The default is `all`. |
+| `sign-objects`, `signing-key=PATH` | Signs each evolution frame with your key (`signing-key=` or `ICLFORGE_SIGNING_KEY[_FILE]`). Without a key, the stream has no signature. |
 
-**The channel meaning options are provisional, with no oracle until the DEE set.** TH spec section 14.1 puts a dialogue norm, a mix
-level, a source format and a control-enabled bit for each of the three presentations, and two DRC start-up gains, in the major sync, which
-repeats at every restart; the options write them into every one, each refused by name outside its field's width, and a field left out is
-0 (a control bit off), so a run that names none writes the stream it always wrote. FFmpeg's encoder writes zeros, so nothing outside this
-library reads them. The specification gives a unit for the 6 and 8 channel dialogue norms only (n is -n dBFS), gives none for the mix level,
-no table for the source format, no word on what a control-enabled bit gates, and does not say which presentation's value applies when;
-`forge` writes and shows the numbers as they are and converts none of them
-([`libs/truehd/ERRATA.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/truehd/ERRATA.md), questions 51 to 55). No decoder
-here applies them.
+The stream carries no tag for each frame unless you sign it. A licensed decoder that does a check of the frames shows "Consecutive Evo frames fail security check" when two frames in sequence fail. The signature of `sign-objects` is a scheme of this project and not a Dolby tag, and thus a licensed decoder can also refuse it. The stream always has its Atmos flag when it has object channels (TH spec §4.1.1).
 
-**TrueHD Atmos** (provisional; [`libs/truehd/ERRATA.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/truehd/ERRATA.md)
-entries 60 to 64). `decode ... truehd-presentation=all` writes the channels of substream 3 (12 to 16, in the order the stream carries them,
-with no channel mask). With an `objects_dir` it also writes each channel as `object_NN.wav`, and with an `adm_out` (needs
-`-DICLFORGE_BUILD_ADM=ON`) an ADM master with the beds as DirectSpeakers and the dynamic objects positioned by the update blocks of the
-object audio metadata in the stream's evolution frames; channel i is object i (a dynamic-object-only programme with an LFE has the LFE
-first). `adm_out` with another presentation is that presentation's bed alone. `truehd-render=<layout>` (a name such as `7.1` or `7.1.4`,
-or a list such as `L,R,C,LFE,Ls,Rs,Lrs,Rrs`) places the objects on a speaker layout with `iclforge::render` and writes the speaker feeds
-as the output WAV instead of the channels; an object keeps its last position until the next update, which each speaker's gain reaches
-over the update's ramp. `truehd-atmos <objects.wav> <out> [paths.txt]` writes the stream: the WAV's first channel is the LFE
-(`truehd-objects-lfe=off` makes every channel an object), `paths.txt` is `atmos-path`'s scene file for the objects after it (the
-others stand in an even fan; an ADM master gives its own paths and takes no scene file), `truehd-bed=<7.1 WAV>` gives the bed (L R C LFE Ls Rs Lrs Rrs, the objects' length and rate; without it the
-bed is the objects placed on 7.1 by the same renderer from the metadata the stream carries, so a decoder that plays the bed and one that
-renders the objects play the same programme), and the other `truehd-` options are `truehd-encode`'s. The metadata is one evolution frame
-every 1536 samples. Its status line says so, and that the stream is provisional and unsigned.
+**More than one source.** `src=`, `map=` and `offset=` have the same grammar as for the other encoders, with the channel names of TrueHD. An entry is `<source>.<channel>:<place>`. Source 0 is the positional input. The first channel is 0. The places are `L R C LFE Ls Rs Lvh Rvh Lc Rc Lrs Rrs Cs Ts Lsd Rsd Lw Rw Cvh LFE2`, in capital or small letters.
 
-`metadata <in.thd> <out.thd>` sets the same fields in a finished stream, with the same `truehd-` options, without re-encoding it: it
-finds every major sync (they repeat at each restart, 128 access units by default), changes the named fields of each, and re-stamps each
-one's CRC-16. No other check covers the major sync, so every other byte is copied as it is and the audio decodes to the same samples
-(`tools/checks/verify_truehd_interop.py` holds FFmpeg's strict decode of the result to the original's); bytes the reader does not take for
-an access unit are left alone. Fields not named keep the stream's values, a stream whose major syncs differ gets the change in each, and the
-output may be the input or `-`. The status lines say how many major syncs were rewritten and show each field that changed as before and
-after. It refuses by name, with exit status 1 and no output, an option of E-AC-3's `metadata` (`dialnorm=`, `compr=`, `bsmod=`, `insert`
-and the rest), a call that names no field, a value outside its field's width, an MLP stream (its bytes at that place are not described),
-and, for an AC-3 or E-AC-3 stream, any `truehd-` option. The same provisional marks apply as for `truehd-encode`.
+For example, `map=0.0:L,0.1:R,1.0:C,2.0:LFE,2.1:Ls,2.2:Rs` makes 5.1 from three files. These rules apply:
 
-`normalize <in.thd> <out.thd>` is the measurement-driven case: it decodes each presentation the stream has (2 channels for one substream, 6
-for two, 8 for three), measures its integrated loudness with the BS.1770-5 Annex 3 weights `loudness` uses (from the speakers the major sync
-names), maps it to a dialogue norm as E-AC-3's `normalize` maps it (ATSC A/85 section 8: the loudness negated and rounded, from 1 to 31, the
-range the 5 bit fields hold, so a quiet programme is 31 and no field is written as 0), and writes it into that presentation's field of every
-major sync, as `metadata` does, except that the 2 channel field gets the norm plus 6 and its control-enabled bit is set, as DEE writes
-them (ERRATA question 51 and 54). **No gain is applied to the audio: the stream is lossless, so only the fields change**, and the mix level,
-source format, the 6 and 8 channel control-enabled bits and DRC start-up gains are left as they were (E-AC-3's `normalize` leaves its mixing metadata alone
-too). The status lines give each presentation's loudness and its dialogue norm before and after, and say for each whose control-enabled bit
-is off that a decoder may not apply the field (`metadata ... truehd-control-6ch=on` sets it; whether any decoder reads the bit that way is
-open). A stream with nothing above the -70 LKFS gate in some presentation is exit status 5 and writes nothing, a damaged stream is exit
-status 2 (the measurement is strict), and `normalize` takes no option but `quiet` and `verbose`, refusing any other by name. Provisional,
-with no oracle until the DEE set (`libs/truehd/ERRATA.md`, question 51).
+- The places must make one channel assignment (TH spec section 13.1). The pairs are L R, Ls Rs, Lvh Rvh, Lc Rc, Lrs Rrs, Lsd Rsd and Lw Rw. The single channels are C, LFE, Cs, Ts, Cvh and LFE2.
+- The channels of the stream are in the order of the assignment, not of the map.
+- If the places do not make an assignment, the encoder refuses them and shows the nearest sets. For `map=0.0:L,0.1:R,0.2:C,0.3:LFE,0.4:Ls`, it shows "Ls needs Rs. The nearest sets are L R C LFE Ls Rs or L R C LFE".
+- With one WAV file, `map=` replaces the channel mask.
+- `offset=<source>:<seconds>` puts silence before that source. Without `map=`, it applies to the one file.
+- A source that is shorter than the longest one is silent after its end.
 
-**Options a TrueHD or MLP run does not apply are refused, not dropped.** `decode` of a TrueHD or MLP stream takes
-`truehd-presentation=`, `truehd-check=`, `truehd-reading=` and the object-signing options `verify-objects`, `gate-objects` and
-`signing-key=` (see below), and refuses every other option by name with exit status 1 and no output: the
-output stage (`channels=`, `downmix=`, `mix-lfe`), `drc=` and `drcmode=`, `programme=`, the object outputs (`objects_dir`,
-`adm_out`, `bed-only`), `sign-objects` and the verification flags (`verify-content`, `check-content`, `syntax-trace=`),
-which never succeed without checking something. `levels` and `loudness` take the same two options, `truehd-encode` its own
-and `verify` (the metadata, layout and multi-source options of the other encoders, such as `dialnorm=`, `layout=`, `src=` and
-`map=`, are refused), `probe` takes `json=` and `detail=evolution`, `structure` and `format` (`detail=frames` and `blocks` have no TrueHD form), and `mkv`, `mp4`, `ts`, `spdif` and `remux` take
-none (`mainid=`, `asvc=` and `programme=` describe a service of the AC-3 family). `quiet` and `verbose` apply everywhere. The
-transform choices `fast-mdct`, `fast-imdct` and `mode=` change nothing for a codec with no transform, and are warned about.
+The encoder refuses these and writes no file (exit 1):
 
-**TrueHD object signing: `sign-objects`, `verify-objects`, `gate-objects`.** The evolution frame that carries a TrueHD stream's object
-metadata has a protection field, and `iclforge::truehd::signing` writes and checks a keyed tag in it with the operator's own key
-(`signing-key=<path>`, or `ICLFORGE_SIGNING_KEY[_FILE]`). `metadata <in> <out> sign-objects signing-key=<path>` signs every evolution
-frame (alone, or together with the channel-meaning edits; no length changes). `decode <in> <out> verify-objects signing-key=<path>`
-refuses the stream on a mismatch, and takes several `signing-key=` for a keyring. `gate-objects` is the permissive policy: a unit whose
-tag verifies is kept, any other has its object layer removed and plays as the bed, and `truehd-presentation=all` is refused when
-anything was gated. `probe` says without a key how many evolution frames carry a tag
-(`truehd.evolution.protection.tagged_frames`). This is iclforge's own scheme, not a Dolby tag: a licensed decoder holds other keys and
-will not accept these tags as Dolby-authentic. See [Object signing](../../concepts/object-signing.md#sibling-truehd-evolution).
+- a place that you give two times
+- a source or a channel that is not there
+- a source with no channel in the map
+- sources with different sample rates
+- `src=` without `map=`
+- an `offset=` for a source that is not there.
+
+In a project file, `assignments` and the `offsetSeconds` of the sources become these options.
+
+**The channel meaning options are provisional.** TH spec section 14.1 puts these fields into the major sync, which occurs again at each restart, and the encoder writes them into each one. It refuses a value that is too large for its field. A field that you do not give is 0. FFmpeg writes zeros, and thus no tool outside this library reads the fields.
+
+The specification does not give all the meanings. It gives a unit only for the 6 and 8 channel dialogue norms (n is −n dBFS). There is no unit for the mix level, no table for the source format, and no function for the control-enabled bit. It does not tell when each presentation applies. `forge` writes and shows the numbers with no conversion (questions 51 to 55). No decoder in this project applies them.
+
+#### `truehd-atmos`
+
+TrueHD Atmos is provisional (entries 60 to 64).
+
+**To write it,** use `truehd-atmos <objects.wav> <out> [paths.txt]`:
+
+- The first channel of the WAV file is the LFE. With `truehd-objects-lfe=off`, each channel is an object.
+- `paths.txt` is the scene file of `atmos-path`, for the objects after the LFE. An object that is not in the file has a default position. An ADM master has its own movements and does not use a scene file.
+- `truehd-bed=<7.1 WAV>` gives the bed (L R C LFE Ls Rs Lrs Rrs), with the length and the rate of the objects. Without it, the renderer puts the objects on 7.1, with the metadata of the stream. Thus a decoder that plays the bed and a decoder that renders the objects play the same programme.
+- The metadata is one evolution frame in each 1536 samples. The status line shows this, and tells you that the stream is provisional and not signed.
+
+**To decode it,** use `decode ... truehd-presentation=all`. It writes the 12 to 16 channels of substream 3 in the order of the stream, with no channel mask. These arguments add more output:
+
+| Argument | Output |
+|---|---|
+| `objects_dir` | Each channel as `object_NN.wav` |
+| `adm_out` | An ADM master. The beds are DirectSpeakers, and the dynamic objects have the positions from the evolution frames. Channel i is object i. If the programme has only dynamic objects and an LFE, the LFE is first. This needs `-DICLFORGE_BUILD_ADM=ON`. With a different presentation, it contains only the bed. |
+| `truehd-render=<layout>` | The speaker feeds for a layout, and not the channels. The layout is a name such as `7.1` or `7.1.4`, or a list such as `L,R,C,LFE,Ls,Rs,Lrs,Rrs`. An object keeps its last position until the next update. The gain of each speaker then changes during the ramp of the update. |
+
+#### `metadata` and `normalize` of TrueHD
+
+`metadata <in.thd> <out.thd>` changes the channel meaning fields of a completed stream, with the same `truehd-` options. It does not encode the audio again. It changes the fields in each major sync and calculates the CRC-16 again. No other check includes the major sync, and thus all the other bytes stay the same. `tools/checks/verify_truehd_interop.py` compares the strict decode of FFmpeg before and after.
+
+- A field that you do not give keeps its value.
+- The output can be the same file as the input, or `-`.
+- The status lines show the number of major syncs, and the old and new value of each field.
+
+`metadata` refuses these, with exit status 1 and no output:
+
+- the options of E-AC-3 (`dialnorm=`, `compr=`, `bsmod=`, `insert` and the others)
+- a command without a field
+- a value that is too large for its field
+- an MLP stream, because the specification does not describe those bytes
+- a `truehd-` option with an AC-3 or E-AC-3 stream.
+
+`normalize <in.thd> <out.thd>` measures the loudness and sets the dialogue norm from it. **It does not change the audio.** For each presentation of the stream (2, 6 and 8 channels), it does these steps:
+
+1. It decodes the presentation and measures its integrated loudness, with the BS.1770-5 Annex 3 weights.
+2. It calculates the dialogue norm (ATSC A/85 section 8). This is the loudness with the opposite sign, rounded, from 1 to 31.
+3. It writes the value into the field of that presentation in each major sync.
+
+For the 2 channel field, it adds 6 and sets the control-enabled bit, the same as DEE (questions 51 and 54). It does not change the mix level, the source format, the DRC start-up gains or the control-enabled bits of 6 and 8 channels.
+
+The status lines show the loudness, and the old and new dialogue norm. If the control-enabled bit is off, they tell you that a decoder possibly does not apply the field. `metadata ... truehd-control-6ch=on` sets the bit, but its function is an open question.
+
+`normalize` writes no output for a presentation with nothing above the −70 LKFS gate (exit status 5) or for a damaged stream (exit status 2). Its only options are `quiet` and `verbose`. It is provisional until we have the DEE set (question 51).
+
+#### Options that a TrueHD or MLP run refuses
+
+A command refuses each option that it does not apply to TrueHD or MLP. It gives the name of the option, with exit status 1 and no output. These are the options that each command accepts:
+
+| Command | Options |
+|---|---|
+| `decode` | `truehd-presentation=`, `truehd-check=`, `truehd-reading=`, `truehd-render=`, `channels=2`, `channels=as-coded`, `strict`, `verify-objects`, `gate-objects` and `signing-key=` |
+| `levels`, `loudness` | `truehd-presentation=` and `truehd-check=` |
+| `truehd-encode` | The options above. It refuses the metadata and layout options of the other encoders, such as `dialnorm=` and `layout=`. |
+| `transcode` | `truehd-presentation=`, `truehd-check=`, `dialnorm=`, `codec=` and `drc=` |
+| `probe` | `json=`, `truehd-bitrate=` and `detail=` with `frames` or one of the values above |
+| `play` | `follow=` |
+| `qc` | `preset=`, `report=` and `truehd-presentation=` |
+| `mkv`, `mp4`, `ts`, `spdif`, `remux`, `cut`, `cat` | None |
+
+All of them accept `quiet` and `verbose`. `fast-mdct`, `fast-imdct` and `mode=` give a warning only, because TrueHD has no transform.
+
+#### TrueHD object signing: `sign-objects`, `verify-objects`, `gate-objects`
+
+The evolution frame of a TrueHD stream has a protection field. `iclforge::truehd::signing` writes a tag into it with your key, and does a check of the tag. The key comes from `signing-key=<path>` or `ICLFORGE_SIGNING_KEY[_FILE]`.
+
+| Command | Function |
+|---|---|
+| `metadata <in> <out> sign-objects signing-key=<path>` | Signs each evolution frame. You can also change the channel meaning fields in the same run. No length changes. |
+| `decode <in> <out> verify-objects signing-key=<path>` | Refuses the stream if a tag is not correct. You can give more than one `signing-key=`. |
+| `decode <in> <out> gate-objects signing-key=<path>` | Keeps the units with a correct tag. It removes the object layer of the others, which then play as the bed. If it removed an object layer, it refuses `truehd-presentation=all`. |
+| `probe` | Shows how many evolution frames have a tag, without a key (`truehd.evolution.protection.tagged_frames`) |
+
+This is a scheme of ICL Forge and not a Dolby tag. A licensed decoder has other keys, and does not accept these tags as Dolby tags. See [Object signing](../../concepts/object-signing.md#sibling-truehd-evolution).
 
 ### AC-4 content signing: `ac4-sign`, `ac4-verify`
 
-An AC-4 stream can carry one signature over the whole stream, made with the operator's own P-256 key
-and certificate chain and written after the last sync frame, so a signed file plays as the unsigned
-one. Nothing signs or checks unless it is asked to, the key and chain are yours (nothing of any
-issuer's ships), and a signature that checks out against a chain nothing you trust vouches for is
-reported as `chain unanchored`, never as valid. The API and the checks are in
-[Signing](../../library/signing.md#ac-4-content-signing).
+An AC-4 stream can carry one signature for the full stream. You make it with your own P-256 key and certificate chain. The signature is after the last sync frame, and thus the signed file plays the same as the original. No command signs a stream, or examines a signature, unless you ask for it. ICL Forge does not include a key or a chain.
+
+If a signature is correct but no certificate that you trust is in its chain, the result is `chain unanchored`, and not valid. For the API and the checks, see [Signing](../../library/signing.md#ac-4-content-signing).
 
 ```bash
 forge ac4-sign in.ac4 signed.ac4 content-key=signer.key content-chain=chain.pem publisher-uuid=<your publisher UUID>
@@ -1178,82 +1250,86 @@ forge ac4-encode in.wav out.ac4 192 sign-content content-key=signer.key content-
 forge decode signed.ac4 out.wav verify-content trust-anchor=root.pem   # refuses before it decodes
 ```
 
-`sign-content` (on `ac4-encode`, and on `atmos-encode`, `atmos-adm` and `atmos-iab` with `codec=ac4`)
-signs the file after it is written. The key and chain are checked first, with a throwaway digest, so a
-key that does not belong to its chain or a `signed-date=` outside the certificates' validity fails
-before the encode and writes nothing. It is refused for `-` (a pipe), for E-AC-3 output and for an
-MP4: signing an MP4 is out of scope in CS spec v2.6 (§8.3.2), which names no box that carries a
-signature, so `ac4-sign` and `sign-content` exit 1 saying so and ask for the raw `.ac4` stream
-instead. `verify-content` on `decode` stops (exit 2) unless the signature, the chain and an anchor
-all check, before anything is decoded; `check-content` prints the checks and plays on. The exit code
-of `ac4-verify` is 0 for valid and anchored, 6 for anything else; the reason is the `result:` line
-it prints under the verdict: `valid`, `untrusted` (it checks out, nothing you trust vouches for the
-signer), `no-signature`, `unreadable`, `chain-rejected`, `signature-invalid`, `content-altered`,
-`metadata-altered` or `refused-by-policy`. A signature made with your own key does not chain to
-Dolby's or PACE's trust root; see [Object signing](../../concepts/object-signing.md#sibling-ac-4).
+**To sign.** `ac4-sign` signs a stream. `sign-content` signs the output of an encode, after the file is complete. `ac4-encode` has this option, and `atmos-encode`, `atmos-adm` and `atmos-iab` have it with `codec=ac4`. The program examines the key and the chain before the encode. It writes no file if the key does not agree with the chain, or if `signed-date=` is not in the validity of the certificates.
 
-**Who signed.** A signature names its publisher, product and platform (CS spec v2.6 §5.3). `ac4-sign`
-and `sign-content` take them as `publisher-uuid=` (the UUID of your PACE publisher account),
-`publisher-name=`, `product-id=`, `product-name=`, `wrapper-name=`, `os-name=`, `os-version=` and
-`os-description=`; the signing application, its version and its commit are written for you, as are a
-fresh 128-byte nonce and the time of signing. A `publisher-uuid=` that is not a UUID is
-refused. The UUID is the PACE publisher account's, carried out of band; it is not in the signing
-certificate (§5.3 as of v2.6), so it is not compared with the certificate. Without `publisher-uuid=`
-the signature is made and a warning says why a strict verifier will refuse it. `signed-date=` writes another date than now, which §5.3 does not allow
-("the actual signing time"); it is for credentials whose certificates have expired, and warns when it
-is more than five minutes from the clock. `ac4-verify` prints what the signature says about its
-publisher, product, platform and application, and two findings, `signer nonce` and `publisher UUID`,
-which do not change the verdict. `verify-content` makes them count: a nonce that is not 128 bytes, or
-a publisher UUID that is missing or malformed, makes the signature INVALID. `expect-publisher-uuid=`
-(repeat it for more) names the publisher accounts you accept: a signature naming another is a note
-in `ac4-verify` and makes the signature INVALID with `verify-content`. Without it the UUID is
-reported and compared with nothing, and is never refused for being absent from the certificate.
+`sign-content` refuses a pipe (`-`), an E-AC-3 output and an MP4 output. CS spec v2.6 (§8.3.2) does not specify a signature for an MP4 file. Thus `ac4-sign` and `sign-content` exit with 1, and tell you to use the raw `.ac4` stream.
 
-`verify-time=` says when every certificate must be valid: `now`, `signed` (the date the signer wrote,
-which is only as good as the signer), `ignore`, or an instant `YYYY-MM-DDTHH:MM:SS` in UTC. Left out,
-`ac4-verify` and `verify-content` judge at `now`, which is the specification's (§6.1 steps 3 and 4),
-and `check-content`, which reports and carries on, judges at the signed date. The report names the
-time it used and why. The leaf must carry the title
-`Code/Content Signer` unless `leaf-title=` says otherwise (`any` checks none). `pin=` takes a
-certificate's SHA-1 (40 hex digits) or SHA-256 (64) fingerprint and trusts that certificate wherever it
-appears in the chain; `trust-anchor=` takes a certificate file; `trust-key=` takes the signer's P-256
-public key (a PEM "PUBLIC KEY" block or DER, which `openssl pkey -in signer.key -pubout` writes) and
-trusts a chain whose signing certificate carries it. All three repeat. The options are listed in
-[options and grammars](metadata-options.md); an option that says how to
-sign or check, without the command that signs or checks, is refused rather than dropped.
+**To verify.** Three commands examine a signature:
 
-`probe` shows a signature without a key and without checking it: a `content sig` line in the table
-and a `stream.content_signature` member in the JSON (`null` without one; otherwise `verified: false`,
-`readable`, `size_bytes`, `problem`, `signer`, `signer_serial`, `signed_date`, `signing_method`,
-`certificates`, `publisher`, `application`). The trailer is not a parse error.
+| Command | Function |
+|---|---|
+| `ac4-verify` | Shows the result. The exit code is 0 for valid and anchored, and 6 for all other results. |
+| `decode ... verify-content` | Stops before the decode (exit 2) unless the signature, the chain and an anchor are correct |
+| `decode ... check-content` | Prints the checks and continues |
+
+The `result:` line of `ac4-verify` is `valid`, `untrusted`, `no-signature`, `unreadable`, `chain-rejected`, `signature-invalid`, `content-altered`, `metadata-altered` or `refused-by-policy`. `untrusted` is a correct signature with no certificate that you trust. A signature with your own key has no link to the trust root of Dolby or PACE. See [Object signing](../../concepts/object-signing.md#sibling-ac-4).
+
+**Who signed.** A signature names its publisher, product and platform (CS spec v2.6 §5.3). You give these values to `ac4-sign` and `sign-content`:
+
+| Option | Value |
+|---|---|
+| `publisher-uuid=` | The UUID of your PACE publisher account |
+| `publisher-name=` | The name of the publisher |
+| `product-id=`, `product-name=` | The product |
+| `wrapper-name=` | The wrapper, if there is one |
+| `os-name=`, `os-version=`, `os-description=` | The operating system |
+
+The program adds the signing application with its version and commit, a new nonce of 128 bytes, and the time.
+
+The program refuses a `publisher-uuid=` that is not a UUID. The UUID is not in the signing certificate (§5.3 of v2.6), and thus the program does not compare the two. Without `publisher-uuid=`, the program signs the stream and gives a warning that a strict verifier will refuse it.
+
+`signed-date=` writes a different date. §5.3 does not permit this, because it asks for "the actual signing time". Use it only for certificates that are out of date. The program gives a warning if the date is more than five minutes from the clock.
+
+`ac4-verify` shows the publisher, the product, the platform and the application. It also shows two findings, `signer nonce` and `publisher UUID`, which do not change the result. With `verify-content`, they do: the signature is INVALID if the nonce is not 128 bytes, or if the publisher UUID is missing or incorrect.
+
+`expect-publisher-uuid=` gives a publisher account that you accept. Give it again for more accounts. If the signature has a different UUID, `ac4-verify` shows a note, and `verify-content` makes the signature INVALID. Without this option, the program only shows the UUID.
+
+**When the certificates must be valid.** `verify-time=` sets this time:
+
+| Value | Time |
+|---|---|
+| `now` | The time of the check, as the specification says (§6.1 steps 3 and 4). It is the default of `ac4-verify` and `verify-content`. |
+| `signed` | The date in the signature. You must trust the signer for this date. It is the default of `check-content`. |
+| `ignore` | No check of the time |
+| `YYYY-MM-DDTHH:MM:SS` | That time, in UTC |
+
+The report shows the time that it used, and why.
+
+**What to trust.** You can give each of these options more than once, except `leaf-title=`:
+
+| Option | Function |
+|---|---|
+| `leaf-title=` | The title of the signing certificate. The default is `Code/Content Signer`. `any` does no check. |
+| `pin=` | The SHA-1 (40 hex digits) or SHA-256 (64) fingerprint of a certificate. The program trusts that certificate at each position in the chain. |
+| `trust-anchor=` | A certificate file |
+| `trust-key=` | The P-256 public key of the signer, as a PEM "PUBLIC KEY" block or DER. Make it with `openssl pkey -in signer.key -pubout`. The program trusts a chain if its signing certificate has this key. |
+
+[Options and grammars](metadata-options.md) lists all the options. The program refuses an option for a signature without a command that signs or verifies.
+
+`probe` shows a signature without a key, and does no check of it. The table has a `content sig` line. The JSON has a `stream.content_signature` member, which is `null` if there is no signature. If there is one, `verified` is `false`, and the other members are `readable`, `size_bytes`, `problem`, `signer`, `signer_serial`, `signed_date`, `signing_method`, `certificates`, `publisher` and `application`. The signature is not a parse error.
 
 ### Damaged frames: `conceal=`
 
-`decode`, `monitor` and `spatial` stop on a frame that will not decode. `conceal=` substitutes
-audio for it instead, reconstructed from the previous block's overlap so there is no discontinuity
-at either join:
+`decode`, `monitor` and `spatial` stop at a frame that does not decode. With `conceal=`, they replace the frame with other audio. They make it from the overlap of the previous block, and thus there is no click at the start or the end.
 
 ```bash
 forge decode recovered.ac3 out.wav conceal=repeat   # repeat-and-fade
 forge decode recovered.ac3 out.wav conceal=mute     # window-ramped silence
 ```
 
-Either way the run reports how many frames or access units were concealed. Off by default: a
-decode that hides a damaged frame looks exactly like one that had nothing to hide. See
-[Decoding → Concealing it instead](../../library/decoding.md#concealing-it-instead-decoderconfigconcealment).
+The run shows how many frames or access units it concealed. The option is off by default, so that you can see a damaged frame. See [Decoding → Concealing it instead](../../library/decoding.md#concealing-it-instead-decoderconfigconcealment).
 
-`decode` takes `conceal=` for AC-4 too. A concealed AC-4 frame is the last good frame's spectrum
-again, faded 20 dB for each 32 ms lost as the AC-3 and E-AC-3 decoders fade, or silence, through
-the decoder's own transform and output stages; the QMF-domain tools pass it through. The frames
-that wait for an I-frame after a change of source, which otherwise write nothing, are concealed
-the same way. A frame that fails before any frame has decoded still stops the run.
+`decode` also has `conceal=` for AC-4. With `repeat`, a concealed frame has the spectrum of the last good frame. Its level decreases by 20 dB for each 32 ms, the same as in the AC-3 and E-AC-3 decoders. With `mute`, it is silent. The frames that wait for an I-frame after a change of source are also concealed. If a frame fails before the first good frame, the run stops.
 
 ### Lost frames: `strict`
 
-A decode that loses frames or units keeps going and exits 0, and says so where it always has: an AC-4 stream's frames that wait for an
-I-frame ("N frames waiting for an I-frame produced no output, of T in the stream; the output holds the other M"), the `concealed N of T`
-line under `conceal=`, TrueHD's counters of the units a lenient decode waited on or skipped. A script reads that from stderr. `strict`
-makes it the exit status:
+By default, a decode that loses frames continues and exits with 0. It shows the loss on stderr:
+
+- For AC-4, the frames that wait for an I-frame: "N frames waiting for an I-frame produced no output, of T in the stream; the output holds the other M"
+- With `conceal=`, the line `concealed N of T`
+- For TrueHD, the number of units that a lenient decode did not use.
+
+`strict` makes this an exit status:
 
 ```bash
 forge decode programme.ac4 out.wav strict            # exit 2 if any frame was lost after the first one decoded
@@ -1261,22 +1337,19 @@ forge decode damaged.ec3 out.wav conceal=repeat strict
 forge decode disc.thd out.wav truehd-check=lenient strict
 ```
 
-With `strict`, once everything that could be decoded has been written (the WAV is the same as without it), the run exits **2**, an input
-fault, when any of these happened **after the first frame or unit decoded**: an AC-4 frame waited for an I-frame (the decoder dropped state,
-which is a fault in the stream or the decoder), a frame or unit was concealed (AC-3, E-AC-3 or AC-4 under `conceal=`), or a TrueHD decode
-under `truehd-check=lenient` skipped bytes the reader could not take for a unit, could not read a unit, or had units wait for a restart
-header. The message gives the count and what it was made of. **The frames that wait before the first one decodes do not count**: a stream
-cut in the middle of a group of pictures has leading frames that wait for the first I-frame by design, and `strict` leaves it alone. Without
-`strict` nothing changes: the exit status, the output and the warning are what they were. A TrueHD decode that stops at a failed check
-(the default, `truehd-check=strict`) already exits 2; `strict` matters for the lenient one. `strict` is `decode`'s alone, and another
-command given it refuses it as an unknown option.
+With `strict`, the program first writes all the audio that it could decode. The WAV file is the same as without the option. It then exits with **2** if one of these occurred **after the first good frame or unit**:
+
+- An AC-4 frame waited for an I-frame.
+- A frame or unit was concealed (AC-3, E-AC-3 or AC-4).
+- A TrueHD decode with `truehd-check=lenient` ignored bytes, could not read a unit, or had units that waited for a restart header.
+
+The message shows the count and the cause. **Frames that wait before the first good frame are not a loss.** A stream that was cut between two I-frames always starts with such frames.
+
+A TrueHD decode with the default `truehd-check=strict` already exits with 2 at a failed check. Only `decode` has the `strict` option, and the other commands refuse it.
 
 #### `probe` — what the stream says about itself
 
-Every other inspection here goes through the audio: `levels` and `qc` decode the whole
-programme to measure it, and `decode` reports an object count on its way past. `probe` asks
-the other question — what the bitstream *declares* — and answers it without reconstructing a
-single sample:
+`levels`, `qc` and `decode` use the audio of a stream. `probe` shows what the bit stream *declares*, and does not render a sample:
 
 ```bash
 forge probe programme.ec3
@@ -1312,38 +1385,26 @@ tools           378 block(s) parsed
   exponents     reuse 1890, D15 378, D25 0, D45 0
 ```
 
-It reads a stream in two tiers, and the distinction is the point. The **header tier** —
-syncinfo plus the whole of bsi — answers for every syncframe whether or not its audio is
-readable, so a stream this decoder refuses is still described in full. The **parse tier** runs
-the real decoder with the inverse transform switched off, which is where the `dynrng` words,
-the EMDF payload ids, the object layer and the per-block tool usage come from. A syncframe the
-parse tier declines is counted and reported (`parse errors` in the table, `parse_failures` in the
-JSON); the header tier's answers for it stand. On a stream the decoder reads throughout, such as
-`testdata/external-baseline/eac3-51-256/dee.ec3`, the parse tier accepts every syncframe and
-the tool lines show what the encoder used: coupling, spectral extension and AHT there.
+`probe` reads an AC-3 or E-AC-3 stream in two parts:
 
-**Exit code** is 0 only when every syncframe passed its CRC *and* the parser accepted it, so
-`probe` works as a pipeline gate without anything having to read its output:
+- **The header part** reads the syncinfo and the full `bsi` of each syncframe. It operates also if the decoder cannot read the audio.
+- **The parse part** uses the decoder without the inverse transform. It finds the `dynrng` words, the EMDF payload ids, the object layer and the tools of each block. If it cannot read a syncframe, it counts the frame (`parse errors` in the table, `parse_failures` in the JSON).
+
+For example, in `testdata/external-baseline/eac3-51-256/dee.ec3`, the parse part reads each syncframe. The tool lines show the tools of the encoder: coupling, spectral extension and AHT.
+
+**Exit code.** The exit code is 0 only when each syncframe passes its CRC *and* the parser can read it. Thus you can use `probe` as a gate in a pipeline:
 
 ```bash
 forge probe delivery.ec3 || echo "stream is not clean"
 ```
 
-Every failure exits `1`, an unreadable file or bytes that are no stream among them; the `2` that
-[Exit codes](#exit-codes) gives an input problem is not what `probe` returns.
+All the failures exit with `1`, also for a file that `probe` cannot read. `probe` does not use the code `2` of [Exit codes](#exit-codes).
 
-Memory is flat in the length of a bare AC-3 or E-AC-3 stream: input is pulled through a fixed
-window rather than loaded, and the per-frame dump is written as the walk produces it. Probing a
-two-hour file costs what probing a two-second one does. `-` in place of the path reads the stream
-from stdin, so `probe` sits in a pipe. An AC-4 stream and a container are read whole before they
-are walked, so their memory grows with the file.
+For an elementary AC-3 or E-AC-3 stream, the memory does not increase with the length of the file. `probe` reads the input in a window, and writes the dump at the same time. `-` reads the stream from stdin. For an AC-4 stream or a container, `probe` reads the full file into memory first.
 
 ##### Per-frame and per-block detail
 
-`detail=frames` adds one entry per access unit — byte offset, size, timestamp, and each
-syncframe's own header, CRC state and object layer. `detail=blocks` adds every block's coding
-tools and exponent strategies underneath: the C++ counterpart of `tools/references/eac3_parse.py`,
-and what a codec bug report actually needs.
+`detail=frames` adds one entry for each access unit: its byte offset, size and time, and the header, CRC result and object layer of each syncframe. `detail=blocks` also adds the coding tools and the exponent strategies of each block. Use it for a report of a codec defect. `tools/references/eac3_parse.py` shows the same data.
 
 ```bash
 forge probe programme.ec3 detail=blocks
@@ -1359,119 +1420,131 @@ access unit 0 @ 0 (768 bytes, t=0.0000s)
 
 ##### JSON output (`json=1`)
 
-`json=1` emits the same walk as a JSON document instead. The schema is a **stable contract** —
-sibling tooling is built on it (an HLS/DASH manifest check comparing a `dec3` box against the
-real substream map is the natural next consumer), so the rules below are commitments, not
-description.
+`json=1` writes the same data as a JSON document. The schema is a **stable contract**, because other tools use it.
 
 ```bash
 forge probe programme.ec3 json=1
 ```
 
-The switch is the `json=1` token. There is no `--json`: a bare token the command line does not
-recognise as an option is taken for a positional argument and never read, so
-`forge probe programme.ec3 --json` exits 0 and prints the table.
+There is no `--json` option. The program reads an unknown word as a positional argument and ignores it. Thus `forge probe programme.ec3 --json` exits with 0 and prints the table.
 
-**Versioning.** The top-level `schema` member names the contract: `"iclforge.probe/1"`. Within
-one version, members are only ever *added*; an existing member never changes its type, its units
-or its meaning, and never disappears. A member that does not apply to a given stream is present
-and `null` (or `false`/`[]`), never omitted — a consumer must not have to tell "no such key"
-apart from "no such thing". A change that would break any of that changes the version.
+**Versions.** The top-level `schema` member is `"iclforge.probe/1"`. In one version, these rules apply:
 
-**Ordering.** `access_units` is written *before* `stream`, because the summary is only complete
-once every unit has been walked and the per-frame dump has to stream. JSON member order carries
-no meaning, so this costs a consumer nothing — but do not build anything that depends on the
-opposite order.
+- We can only *add* members.
+- A member does not change its type, its unit or its meaning, and is not removed.
+- A member that does not apply to a stream is there with the value `null`, `false` or `[]`.
 
-**Units.** `dialnorm_db`/`dialnorm2_db` are reported in **dB** (negative), not as the
-transmitted 1..31 code — the field means −1..−31 dB LKFS and that is what a delivery spec is
-written in. `compr`, `compr2`, `dynrng` and `dynrng2` are the raw 8-bit words, because their
-meaning is a non-linear gain curve (§7.7) and a *range* of gains is not a well-defined thing to
-report. `bitrate_kbps` is measured over the whole stream; `nominal_bitrate_kbps` is AC-3's
-declared Table 5.18 rate and is `null` for E-AC-3, which has no such field.
+A change that breaks one of these rules gets a new version.
 
-Top level:
+**Order.** `access_units` comes *before* `stream`, because the summary is complete only after the last unit. The order of JSON members has no meaning, and your code must not use it.
+
+**Units.**
+
+| Member | Unit |
+|---|---|
+| `dialnorm_db`, `dialnorm2_db` | dB (negative), and not the code from 1 to 31 |
+| `compr`, `compr2`, `dynrng`, `dynrng2` | The raw 8-bit words, because their gain curve is not linear (§7.7) |
+| `bitrate_kbps` | The measured rate of the full stream |
+| `nominal_bitrate_kbps` | The declared rate of AC-3 (Table 5.18). It is `null` for E-AC-3, which has no such field. |
+
+**Top level:**
 
 | Member | Type | Meaning |
 |---|---|---|
 | `schema` | string | `"iclforge.probe/1"` |
-| `generator` | string | The `forge` version that wrote it |
-| `file` | string | The input path as given |
-| `container` | object or `null` | What a Matroska, MP4 or MPEG-TS input says of its audio track; `null` for a bare stream |
-| `access_units` | array | Present only with `detail=` — see below |
+| `generator` | string | The `forge` version that wrote the document |
+| `file` | string | The input path as you gave it |
+| `container` | object or `null` | What a Matroska, MP4 or MPEG-TS input says about its audio track. `null` for an elementary stream. |
+| `access_units` | array | Only with `detail=` (see below) |
 | `stream` | object | The summary |
 
-`container`, for a container input: `format` (`"matroska"`, `"mp4"` or `"mpegts"`), `codec_id` (the
-Matroska CodecID or MP4 sample entry, such as `"A_EAC3"`, `"ec-3"` or `"ac-4"`; `null` for
-MPEG-TS), `track`, `language`, `samples`, `sample_rate_hz` and `channels` (each `null` where the
-container does not state it, as MPEG-TS does not), `other_tracks` (an array of the tracks the
-file declares and the command reads none of, in file order and up to 64: `track`, `kind` of
-`"audio"`, `"video"`, `"text"` or `"other"`, `codec_id` as the container names it, such as
-`"avc1"`, `"tx3g"` or `"S_TEXT/UTF8"`, `language`, and `protection`: `null` for a track that is not protected, and for an MP4 track whose sample entry is `enca` or `encv` (Common Encryption, which this build does not decrypt) an object of `entry_type`, `scheme` (`"cenc"`, `"cbc1"`, `"cens"`, `"cbcs"`, or `null` if the entry states none), `original_format` (such as `"ec-3"`, or `null`), `default_kid` (8-4-4-4-12 hex, or `null` without a `tenc`), `default_iv_size`, `crypt_byte_block`, `skip_byte_block` and `has_clear_entry`; empty for a file with no other track and for MPEG-TS),
-and two members of which the one for another format is `null`. `mp4`: `timescale`, `movie_timescale`, `edits` and `codec_box`, the sample
-entry's `dac3`, `dec3` or `dac4` as `type`, `bytes`, `fscod`, `bsid`, `bsmod`, `bsmod_label`,
-`acmod`, `lfeon`, `bit_rate_code`, `data_rate_kbps`, `independent_substreams`, `num_dep_sub`,
-`chan_loc`, `asvc`, `asvc_label` and `complexity_index` (a `dac4` reads as zero in the fields that
-are AC-3's and E-AC-3's, and `null` for the complexity index where the box sends none).
-`mpegts`: `program_number`, `pmt_pid`, `stream_type`, `signalling`, `packet_size` and `service`,
-the decoded AC-3 or E-AC-3 descriptor (`bsmod`, `bsmod_present`, `full_service`, `bsid`, `mainid`,
-`priority`, `asvc`, `mix_metadata`), `null` where the stream has none. Hearth's media
-information writes the same `codec_box` members.
+**`container`:**
 
-`stream`:
+| Member | Meaning |
+|---|---|
+| `format` | `"matroska"`, `"mp4"` or `"mpegts"` |
+| `codec_id` | The Matroska CodecID or the MP4 sample entry, such as `"A_EAC3"`, `"ec-3"` or `"ac-4"`. `null` for MPEG-TS. |
+| `track`, `language`, `samples`, `sample_rate_hz`, `channels` | The values of the track. Each is `null` if the container does not give it. MPEG-TS does not. |
+| `other_tracks` | The other tracks of the file, in the order of the file, 64 maximum. It is empty for MPEG-TS. |
+| `mp4` | The MP4 data. `null` for the other formats. |
+| `mpegts` | The MPEG-TS data. `null` for the other formats. |
+
+An entry of `other_tracks` has `track`, `kind` (`"audio"`, `"video"`, `"text"` or `"other"`), `codec_id` (such as `"avc1"`, `"tx3g"` or `"S_TEXT/UTF8"`), `language` and `protection`. `protection` is `null` for a track that is not protected. An MP4 track with an `enca` or `encv` sample entry uses Common Encryption, which this build does not decrypt. For that track, `protection` has these members:
+
+- `entry_type`
+- `scheme`: `"cenc"`, `"cbc1"`, `"cens"`, `"cbcs"`, or `null` if the entry gives none
+- `original_format`: for example `"ec-3"`, or `null`
+- `default_kid`: hexadecimal digits in groups of 8-4-4-4-12, or `null` without a `tenc`
+- `default_iv_size`, `crypt_byte_block`, `skip_byte_block` and `has_clear_entry`.
+
+`mp4` has `timescale`, `movie_timescale`, `edits` and `codec_box`. `codec_box` is the `dac3`, `dec3` or `dac4` box of the sample entry. The media information of Hearth has the same members. They are:
+
+- `type`, `bytes`, `fscod`, `bsid`, `bsmod`, `bsmod_label`, `acmod`, `lfeon`, `bit_rate_code`, `data_rate_kbps`
+- `independent_substreams`, `num_dep_sub`, `chan_loc`, `asvc`, `asvc_label`, `complexity_index`.
+
+For a `dac4` box, the fields of AC-3 and E-AC-3 are zero. `complexity_index` is `null` if the box does not have it.
+
+`mpegts` has `program_number`, `pmt_pid`, `stream_type`, `signalling`, `packet_size` and `service`. `service` is the AC-3 or E-AC-3 descriptor, or `null` if there is none. Its members are `bsmod`, `bsmod_present`, `full_service`, `bsid`, `mainid`, `priority`, `asvc` and `mix_metadata`.
+
+**`stream`:**
 
 | Member | Type | Meaning |
 |---|---|---|
-| `codec` | `"ac3"`, `"eac3"` or `"ac4"` | Which codec: from `bsid` for the first two, from the sync word for AC-4, whose `stream` has its own shape ([below](#ac-4)) |
-| `bsid`, `bsmod` | int | §5.4.1.3 / §5.4.2.1 as transmitted; `bsmod_label` names it (Table 5.7) |
-| `sample_rate_hz` | int | 48000/44100/32000, or Annex E's 24000/22050/16000 |
-| `reduced_rate` | bool | The rate came from `fscod2` (§E2.3.1.3) |
-| `acmod`, `lfeon` | int, bool | As transmitted; `layout_label` names the pair |
-| `numblkscod`, `blocks_per_syncframe` | int | §E2.3.1.4; always 6 for AC-3 |
-| `coded_channels` | int | What the independent substream itself codes |
-| `rendered_channels` | int | What the program renders, every dependent's `chanmap` unioned in (§E3.8.2) |
-| `layout` | array of string | Table E2.5 locations, in order. Empty for 1+1 dual mono, which has no layout |
-| `substreams` | array | One entry per `(stream_type, substream_id)` identity, with its own `bsid`/`bsmod`/`acmod`/`lfeon`/`numblkscod`/`chanmap` and the `syncframes` that carried it |
-| `substreams_per_access_unit` | int | Substreams in the first access unit |
-| `access_units`, `syncframes`, `bytes` | int | Extent |
-| `duration_seconds` | float | From the coded block counts, not a container timestamp |
-| `bitrate_kbps` | float | Measured over the whole stream |
-| `nominal_bitrate_kbps` | int or null | AC-3's declared rate; `null` for E-AC-3 |
-| `variable_bitrate` | bool | Access units differ in size |
-| `access_unit_bytes` | `{min, max}` | The spread behind that flag |
-| `metadata` | object | `dialnorm_db`, `dialnorm2_db`, `compr`, `compr2`, `dynrng`, `dynrng2`, each `{present, min, max}` with `min`/`max` `null` when `present` is false; and `dmixmod`, `{present, code, label}`: the first Table D2.2 preferred downmix the lead programme's independent substream sends, as its 0–3 code and its name (`"not indicated"`, `"Lt/Rt"`, `"Lo/Ro"` or `"reserved"`), with `code`/`label` `null` when no syncframe sent one |
-| `objects` | object | `complexity_index` (TS 103 420 §8.3.2.2, from `addbsi`), `oamd`, `joc`, `emdf_payload_ids`, and the program the first OAMD payload described: `total`, `dynamic`, `bed`, `bed_mask`, `lfe`, plus the `frames` that carried one |
-| `authenticity` | `{present, tagged_syncframes}` | Whether frames carry an authenticity tag. Answered **without a key** — where the tag lives is fixed by the container, and only whether it *matches* needs the key (that is `decode ... verify-objects`) |
+| `codec` | `"ac3"`, `"eac3"` or `"ac4"` | The codec, from `bsid` or from the sync word of AC-4. For AC-4, `stream` has a different structure ([see below](#ac-4)). |
+| `bsid`, `bsmod` | int | As transmitted (§5.4.1.3, §5.4.2.1). `bsmod_label` gives the name (Table 5.7). |
+| `sample_rate_hz` | int | 48000, 44100 or 32000, or the Annex E rates 24000, 22050 and 16000 |
+| `reduced_rate` | bool | The rate comes from `fscod2` (§E2.3.1.3) |
+| `acmod`, `lfeon` | int, bool | As transmitted. `layout_label` gives the name of the pair. |
+| `numblkscod`, `blocks_per_syncframe` | int | §E2.3.1.4. Always 6 blocks for AC-3. |
+| `coded_channels` | int | The channels that the independent substream codes |
+| `rendered_channels` | int | The channels that the programme renders, with the `chanmap` of each dependent substream (§E3.8.2) |
+| `layout` | array of string | The locations of Table E2.5, in order. It is empty for 1+1 dual mono, which has no layout. |
+| `substreams` | array | One entry for each pair of `stream_type` and `substream_id`. It has `bsid`, `bsmod`, `acmod`, `lfeon`, `numblkscod`, `chanmap` and the number of `syncframes`. |
+| `substreams_per_access_unit` | int | The substreams in the first access unit |
+| `access_units`, `syncframes`, `bytes` | int | The size of the stream |
+| `duration_seconds` | float | From the number of coded blocks, and not from the time in a container |
+| `bitrate_kbps` | float | The measured rate of the full stream |
+| `nominal_bitrate_kbps` | int or null | The declared rate of AC-3. `null` for E-AC-3. |
+| `variable_bitrate` | bool | The access units have different sizes |
+| `access_unit_bytes` | `{min, max}` | The smallest and the largest access unit |
+| `metadata` | object | See the next table |
+| `objects` | object | See the next table |
+| `authenticity` | `{present, tagged_syncframes}` | If frames have an authenticity tag. This does not need a key. To do a check of the tag, use `decode ... verify-objects`. |
 | `integrity` | object | `crc_valid`, `crc_failures`, `parse_failures`, `first_parse_error` |
-| `tools` | object | `blocks` parsed, then how many of them used `coupling`, `enhanced_coupling`, `spectral_extension`, `block_switch`, `dither`, `rematrixing`, `delta_bit_alloc`, `skip_field`; `aht_syncframes` and `transient_prenoise_syncframes` are counted in frames, since Table E1.3 decides them per frame; `exponent_strategy` totals `reuse`/`D15`/`D25`/`D45` over every coded stream of every block |
+| `tools` | object | See the next table |
 
-`access_units[]` (with `detail=`): `index`, `byte_offset`, `bytes`, `start_seconds`, and
-`syncframes[]` — each with its own `byte_offset`, `bytes`, `stream_type`, `substream_id`,
-`bsid`, `bsmod`, `acmod`, `lfeon`, `numblkscod`, `dialnorm_db`, `compr`, `dmixmod`, `chanmap`, `crc_valid`,
-`authenticity_tag`, `parse_error` and `objects`. With `detail=blocks` each syncframe also carries
-`frame_tools` (Table E1.3's frame-level gates, `aht_streams`, `snroffststr`,
-`per_block_exp_strategy`) and `blocks[]` — per block: `parsed`, `coupling`,
-`enhanced_coupling`, `spectral_extension`, `block_switch` and `dither` (per-channel bit masks),
-`rematrixing`, `delta_bit_alloc`, `skip_field`, `skip_bytes`, `exponent_strategy` (one entry per
-coded channel, LFE last) and `coupling_exponent_strategy`.
+| Object | Members |
+|---|---|
+| `metadata` | `dialnorm_db`, `dialnorm2_db`, `compr`, `compr2`, `dynrng` and `dynrng2`. Each is `{present, min, max}`, and `min` and `max` are `null` when `present` is false. |
+| `metadata.dmixmod` | `{present, code, label}`, from the first `dmixmod` of the independent substream (Table D2.2). `code` is 0 to 3. `label` is `"not indicated"`, `"Lt/Rt"`, `"Lo/Ro"` or `"reserved"`. The two are `null` if no syncframe has the field. |
+| `objects` | `complexity_index` (TS 103 420 §8.3.2.2, from `addbsi`), `oamd`, `joc` and `emdf_payload_ids`. From the first OAMD payload: `total`, `dynamic`, `bed`, `bed_mask` and `lfe`. Also the number of `frames` that had one. |
+| `tools` | `blocks`, and then the number of blocks with `coupling`, `enhanced_coupling`, `spectral_extension`, `block_switch`, `dither`, `rematrixing`, `delta_bit_alloc` and `skip_field` |
+| `tools`, in frames | `aht_syncframes` and `transient_prenoise_syncframes`, because Table E1.3 sets them for each frame |
+| `tools.exponent_strategy` | The totals of `reuse`, `D15`, `D25` and `D45` for each coded stream of each block |
+
+**`access_units[]`** (with `detail=`) has `index`, `byte_offset`, `bytes`, `start_seconds` and `syncframes[]`. Each syncframe has these members:
+
+- `byte_offset`, `bytes`, `stream_type`, `substream_id`, `bsid`, `bsmod`, `acmod`, `lfeon`, `numblkscod`
+- `dialnorm_db`, `compr`, `dmixmod`, `chanmap`, `crc_valid`, `authenticity_tag`, `parse_error`, `objects`.
+
+With `detail=blocks`, each syncframe also has:
+
+- `frame_tools`: the frame flags of Table E1.3, `aht_streams`, `snroffststr` and `per_block_exp_strategy`
+- `blocks[]`: `parsed`, `coupling`, `enhanced_coupling`, `spectral_extension`, `block_switch`, `dither`, `rematrixing`, `delta_bit_alloc`, `skip_field`, `skip_bytes`, `exponent_strategy` and `coupling_exponent_strategy`.
+
+`block_switch` and `dither` are bit masks with one bit for each channel. `exponent_strategy` has one entry for each coded channel, with the LFE last.
 
 ##### AC-4
 
-`probe` auto-detects AC-4 (`iclforge::ac4`) by its first byte — `0xAC` rather than AC-3/
-E-AC-3's `0x0B` — so `forge probe stream.ac4` needs no extra flag, and works on `-` (stdin) the
-same way. It reads the sync frame, table of contents, presentation and substream-group framing —
-channel-coded, A-JOC-coded, direct-coded-object and OAMD substream groups alike — and has every
-frame read by the decoder (`iclforge::ac4`) without decoding its audio, for what only the
-substreams carry: each presentation as the decoder sees it, and the metadata of the one it would
-decode. There is no `detail=frames`/`detail=blocks` equivalent (see
-[Verification](../../verification.md#ac-4) for what the inspector's reading does and does not
-cover, including the narrower evidence behind the A-JOC/object/OAMD path).
+`probe` finds AC-4 from its first byte, `0xAC`. The first byte of AC-3 and E-AC-3 is `0x0B`. Thus you do not need an option, also for `-`.
+
+`probe` reads the sync frame, the table of contents, the presentations and the substream groups. The groups can be channel-coded, A-JOC, direct-coded objects or OAMD. The decoder (`iclforge::ac4`) also reads each frame, without the audio, for the data that only the substreams have. There is no `detail=frames` or `detail=blocks` for AC-4. For what this reading includes, see [Verification](../../verification.md#ac-4).
 
 ```bash
 forge probe testdata/external-baseline/ac4-51-film-96/dee.ac4
 ```
 
-That is a stream DEE encoded, committed with the tests:
+DEE encoded this stream, and it is in the test data:
 
 ```text
 file            testdata/external-baseline/ac4-51-film-96/dee.ac4
@@ -1495,82 +1568,78 @@ dialogue enh.   method 0, C up to 9 dB
 downmix         Lo/Ro centre -3 dB, surround -3 dB; Lt/Rt centre -3 dB, surround -3 dB
 ```
 
-`frame rate` is Part 1 Tables 83 and 84's, with the frame length and the rate a frame is coded
-at; `I-frames` counts the frames whose substreams need nothing from an earlier one, and the
-spacing between them; `splices` counts the frames whose `sequence_counter` does not continue the
-stream, where a decoder forgets what it held.
+| Line | Meaning |
+|---|---|
+| `frame rate` | From Part 1 Tables 83 and 84, with the frame length and the internal rate |
+| `I-frames` | The frames whose substreams do not need an earlier frame, and the distance between them |
+| `splices` | The frames whose `sequence_counter` does not continue the stream. A decoder removes its history there. |
 
-`json=1` writes `stream.codec == "ac4"` and a dedicated `stream.ac4` object — deliberately not
-the AC-3/E-AC-3 `stream` shape above with its acmod/bsmod/numblkscod/etc. fields nulled out one
-by one. Those fields belong to a different codec family and do not apply; `stream.ac4` is
-additive to the schema, and a consumer branches on `stream.codec` first the way any
-discriminated-union JSON shape is read. `stream.ac4`: `bitstream_version`, `sample_rate_hz`,
-`frame_rate_index`, `n_presentations`, `substream_groups[]`, and `presentations_v0[]` for the
-legacy `bitstream_version <= 1` path (empty for every stream observed so far — see the
-Verification link above). Each `presentations_v0[]` entry carries `presentation_version` and
-`substreams[]`, whose entries are a `chan` substream's members (below) with its `role` beside
-them. Each `substream_groups[]` entry carries `b_substreams_present`,
-`b_channel_coded`, `oamd` (null unless the group is object-coded and carries an OAMD substream:
-`b_oamd_ndot`, `substream_index` and `oamd_common_data`, below), and `substreams[]`. Each
-`presentations_v0[]` entry also carries
-`decoded`, the decoder's reading of it, with the members of a `presentations_v1[]` entry (below).
-Each substream entry is a tagged union —
-`kind` (`"chan"`, `"ajoc"` or `"obj"`) says which one of `chan`/`ajoc`/`obj` is non-null, the
-other two `null`:
-- `chan`: `channel_mode`, `channel_mode_name`, `ch_mode`, `bitrate_kbps`, `substream_index`,
-  `original_content` (`b_4_back_channels_present`/`b_centre_present`/`top_channels_present` —
-  whether channels `channel_mode` implies exist are real content or encoded silence, e.g. a 5.1.4
-  source carried in a 7.1.4-coded substream).
-- `ajoc`: `b_lfe`, `b_static_dmx`, `n_fullband_dmx_signals`, `static_objects[]`,
-  `oamd_common_data` (below), `n_fullband_upmix_signals`, `upmix_objects[]`, `sf_multiplier`,
-  `bitrate_kbps`, `substream_index`.
-- `obj`: `objects[]`, `b_dynamic_objects`, `sf_multiplier`, `bitrate_kbps`, `substream_index`.
-- Every object list entry (`static_objects`/`upmix_objects`/`objects`) is `{kind: "bed"|"dyn"|
-  "isf", lfe, ajoc_coded}`.
+With `json=1`, `stream.codec` is `"ac4"`, and the data is in `stream.ac4`. The members of the AC-3 and E-AC-3 `stream` are not there, because they do not apply. Read `stream.codec` first, and then use the structure for that codec.
 
-The decoder's reading adds, after those:
+`stream.ac4` has `bitstream_version`, `sample_rate_hz`, `frame_rate_index`, `n_presentations`, `substream_groups[]` and `presentations_v0[]`. `presentations_v0[]` is for `bitstream_version` 0 and 1, and is empty in all the streams that we found.
 
-- `frame_rate`: `fps`, `frame_length` and `internal_sample_rate_hz`; `bitrate_kbps`, over the
-  whole stream; `iframes` and `iframe_interval_frames` (`min` and `max`, null for fewer than two
-  I-frames); `splices`.
-- `presentations_v1[]`, one per presentation of the last frame's table of contents: `index`,
-  `presentation_id`, `presentation_version`, `presentation_config`, `md_compat`, `enabled`,
-  `alternative`, `pre_virtualized`, `name`, `language`, `channels` (the speakers it decodes to,
-  `L`, `R`, `C`, `LFE`, `Ls`, `Rs` and so on), `substream_groups`, `decodable`, `selectable`, and
-  `members[]`: `substream`, `role` (`main`, `music_and_effects`, `dialogue`,
-  `dialogue_enhancement` or `associated`), `group`, `content_classifier`, `language`, `channels`.
-- `selected_presentation`: the index of the presentation the decoder would decode by default, null
-  where it would decode none.
-- `metadata`, that presentation's as the stream sent it up to its last frame: `presentation` (its
-  index), `loudness` (`dialnorm_dbfs` and
-  Part 1 clause 4.3.12.3's further values, each null where the stream sends none), `drc`
-  (`eac3_profile`, `modes[]` with each decoder mode's output level range and how it compresses,
-  `applied_mode`), `dialogue_enhancement` (`method`, `left`, `right`, `centre`, `max_gain_db`) and
-  `downmix` (the Lo/Ro and Lt/Rt centre and surround gains, `lfe_db`, `preferred`, the loudness
-  corrections), each null where the stream sends none.
+| Entry | Members |
+|---|---|
+| `presentations_v0[]` | `presentation_version`, `substreams[]` (the members of `chan` below, with a `role`) and `decoded` (the members of `presentations_v1[]` below) |
+| `substream_groups[]` | `b_substreams_present`, `b_channel_coded`, `oamd` and `substreams[]` |
+| `oamd` | `b_oamd_ndot`, `substream_index` and `oamd_common_data`. It is `null` if the group has no OAMD substream. |
 
-An A-JOC substream's `oamd_common_data()` (§6.2.8.1), present when its
-`b_oamd_common_data_present` flag is set, is read as part of the table of contents, and `probe`
-reports it as `oamd_common_data` on the substream's entry. A group's own OAMD substream
-(`oamd_substream()`, §6.2.2.4, which an object group can have, direct-coded or A-JOC) carries a
-second `oamd_common_data()`: the decoder reads it from the frame, and `probe` reports
-the first one the substream sends as `oamd_common_data` on the group's `oamd` member. Both are the
-same object: `b_default_screen_size_ratio`, `master_screen_size_ratio_code` (null with the default
-ratio), `b_bed_object_chan_distribute`, and a flag for each of the optional `trim()`,
-`bed_render_info()` and `headphone()` of its `add_data`, `trim_present`, `bed_render_info_present`
-and `headphone_present`, without their own fields. Either is null where the stream sends none. The
-rest of an OAMD substream's payload, its timing and each object's metadata, is not reported.
+Each substream entry of a group has a `kind`: `"chan"`, `"ajoc"` or `"obj"`. The member with that name has the data, and the other two are `null`:
 
-`stream.integrity` has the same four members as the AC-3/E-AC-3 shape: `crc_valid`,
-`crc_failures`, `parse_failures` and `first_parse_error`. Two of them hold something different
-here. `crc_valid` is a boolean, true when no sync frame failed its CRC, where AC-3/E-AC-3 give the
-number of syncframes that passed. `parse_failures` is 0 or 1, because the walk keeps only the
-first error; `first_parse_error` names that error (`truncated`, `lost_sync` or
-`unsupported_bitstream_version`) and is `null` when there was none. **Exit code** follows the same
-rule as AC-3/E-AC-3: 0 only when every sync frame's CRC passed and every frame parsed. A content
-signature after the last sync frame is not an error here (`stream.content_signature` describes it).
+| Member | Content |
+|---|---|
+| `chan` | `channel_mode`, `channel_mode_name`, `ch_mode`, `bitrate_kbps`, `substream_index` and `original_content` |
+| `ajoc` | `b_lfe`, `b_static_dmx`, `n_fullband_dmx_signals`, `static_objects[]`, `oamd_common_data`, `n_fullband_upmix_signals`, `upmix_objects[]`, `sf_multiplier`, `bitrate_kbps` and `substream_index` |
+| `obj` | `objects[]`, `b_dynamic_objects`, `sf_multiplier`, `bitrate_kbps` and `substream_index` |
 
-`qc` is `loudness`'s bitstream-aware counterpart: `loudness` measures a *source* WAV before encoding, `qc` measures what a stream actually *delivers* after encoding and decoding it back, and checks that against what the stream's own metadata claims:
+`original_content` has `b_4_back_channels_present`, `b_centre_present` and `top_channels_present`. They show if the channels of `channel_mode` contain audio or silence. For example, a 5.1.4 source can be in a 7.1.4 substream. Each entry of an object list is `{kind: "bed"|"dyn"|"isf", lfe, ajoc_coded}`.
+
+The decoder adds these members:
+
+| Member | Content |
+|---|---|
+| `frame_rate` | `fps`, `frame_length` and `internal_sample_rate_hz` |
+| `bitrate_kbps` | The rate of the full stream |
+| `iframes`, `iframe_interval_frames` | The number of I-frames, and the `min` and `max` distance. The distance is `null` for fewer than two I-frames. |
+| `splices` | The number of splices |
+| `presentations_v1[]` | One entry for each presentation in the last table of contents (see below) |
+| `selected_presentation` | The index of the presentation that the decoder selects by default, or `null` |
+| `metadata` | The metadata of that presentation, up to the last frame (see below) |
+
+An entry of `presentations_v1[]` has these members:
+
+- `index`, `presentation_id`, `presentation_version`, `presentation_config`, `md_compat`, `enabled`, `alternative`, `pre_virtualized`
+- `name`, `language`, `substream_groups`, `decodable`, `selectable`
+- `channels`: the speakers of the decoded presentation (`L`, `R`, `C`, `LFE`, `Ls`, `Rs` and others)
+- `members[]`: `substream`, `role`, `group`, `content_classifier`, `language` and `channels`. The `role` is `main`, `music_and_effects`, `dialogue`, `dialogue_enhancement` or `associated`.
+
+`metadata` has these members. Each is `null` if the stream does not have it:
+
+- `presentation`: the index of the presentation
+- `loudness`: `dialnorm_dbfs` and the other values of Part 1 clause 4.3.12.3
+- `drc`: `eac3_profile`, `modes[]` (the output level range and the compression of each decoder mode) and `applied_mode`
+- `dialogue_enhancement`: `method`, `left`, `right`, `centre` and `max_gain_db`
+- `downmix`: the centre and surround gains of Lo/Ro and Lt/Rt, `lfe_db`, `preferred` and the loudness corrections.
+
+**`oamd_common_data`.** An A-JOC substream can have this structure in the table of contents (§6.2.8.1). A substream group can also have an OAMD substream with a second one (`oamd_substream()`, §6.2.2.4). `probe` shows the first on the substream, and the second on the `oamd` member of the group. The members are:
+
+- `b_default_screen_size_ratio`
+- `master_screen_size_ratio_code`, which is `null` with the default ratio
+- `b_bed_object_chan_distribute`
+- `trim_present`, `bed_render_info_present` and `headphone_present`, which show if `add_data` has those parts.
+
+`probe` does not show the other data of an OAMD substream, such as its times and the metadata of each object.
+
+**`stream.integrity`** has the same four members as for AC-3 and E-AC-3, but two are different:
+
+- `crc_valid` is a boolean. It is true when no sync frame failed its CRC. For AC-3 and E-AC-3, it is a number of syncframes.
+- `parse_failures` is 0 or 1, because `probe` keeps only the first error. `first_parse_error` gives its name (`truncated`, `lost_sync` or `unsupported_bitstream_version`), or `null`.
+
+The exit code is 0 only when each sync frame passes its CRC and `probe` can read each frame. A content signature after the last sync frame is not an error (see `stream.content_signature`).
+
+#### `qc` of an AC-3, E-AC-3 or AC-4 stream
+
+`loudness` measures a *source* before the encode. `qc` decodes a stream, measures what it *delivers*, and compares that with its metadata:
 
 ```bash
 forge qc programme.ec3
@@ -1592,9 +1661,9 @@ dialnorm check:
   measurement-derived dialnorm would be 23, not 24
 ```
 
-Add `preset=<name>` (or `preset=all`) to gate that same measurement against a named delivery spec instead of just reporting it — see [Options & grammars](metadata-options.md#qc-options-qc-preset-layout-objects) for the exact preset numbers and the primary source cited for each, and this page's own exit-code note below. The presets are `ebu-r128-s2`, `atsc-a85`, `atsc-a85-streaming`, `netflix` and `apple-music-atmos`; each verdict prints the document version and date it was judged against.
+**A delivery specification.** `preset=<name>` or `preset=all` compares the measurement with the limits of a specification. The presets are `ebu-r128-s2`, `atsc-a85`, `atsc-a85-streaming`, `netflix` and `apple-music-atmos`. The result shows the version and the date of the document. For the limits, see [Options & grammars](metadata-options.md#qc-options-qc-preset-layout-objects).
 
-`layout=` chooses which soundfield is metered. The default, `layout=bed`, measures the independent substream's own Table 5.8 bed through BS.1770 Annex 1's basic algorithm — which is all `qc` has ever measured, and on an Atmos or 7.1.4 stream that leaves every dependent substream's height, wide and rear channel out. It now says so rather than reporting the bed as though it were the whole programme. `layout=rendered` measures the assembled program instead, through BS.1770-5 (11/2023) Annex 3's extended algorithm, which weights each channel by its position and so has a weight for every Table E2.5 location:
+**The channels.** `layout=bed`, the default, measures the bed of Table 5.8. It does not include the height, wide and rear channels of the dependent substreams, and the report tells you. `layout=rendered` measures the full programme, with a weight for the position of each channel (BS.1770-5 Annex 3):
 
 ```bash
 forge qc atmos.ec3 layout=rendered preset=apple-music-atmos
@@ -1605,9 +1674,9 @@ qc: atmos.ec3 (E-AC-3, L C R Ls Rs Lrs Rrs Vhl Vhr Lts Rts LFE, 48000 Hz, 62 acc
   layout=rendered  (BS.1770-5 Annex 3, weighted by channel position)
 ```
 
-For a plain 5.1 stream both settings give the same number, by construction — see [Options & grammars](metadata-options.md#layoutbed-default-and-layoutrendered) for the weighting table and the one Table 5.8 layout where the two algorithms disagree.
+For a 5.1 stream, the two give the same number. See [Options & grammars](metadata-options.md#layoutbed-default-and-layoutrendered) for the weights.
 
-Neither `layout=` setting sees a dynamic object's own *position* — both meter channels, and this project's own encoder folds every object onto the flat 5.1 ring at encode time regardless of where it was authored. `objects=<layout>` re-renders a dynamic-object-only programme's objects by their own OAMD position instead, onto a chosen layout, per ITU-R BS.1770-5 Annex 4:
+**The objects.** `layout=` does not use the *position* of an object, because the encoder of this project folds each object onto the 5.1 ring. `objects=<layout>` renders the objects at their OAMD positions onto a layout, and measures that (BS.1770-5 Annex 4):
 
 ```bash
 forge qc atmos.ec3 objects=514
@@ -1621,9 +1690,9 @@ qc: atmos.ec3 (E-AC-3, 3/2 + LFE, 48000 Hz, 62 access unit(s), 1.98 s)
   position, via iclforge::spatial's direction panner, then Annex 3)
 ```
 
-See [Options & grammars](metadata-options.md#objectslayout) for why this needs a dynamic-object-only programme and what a bed-and-objects one gets instead. It reads an E-AC-3 stream's JOC objects: `qc` given `objects=` with an AC-4 stream refuses the run (exit `1`), and an AC-3 stream is refused too (exit `2`). `layout=` and `preset=` work on AC-4 as on the other two.
+`objects=` is for the JOC objects of an E-AC-3 stream with dynamic objects only (see [Options & grammars](metadata-options.md#objectslayout)). `qc` refuses it for an AC-4 stream (exit `1`) and for an AC-3 stream (exit `2`). `layout=` and `preset=` operate with all three codecs.
 
-`qc`'s exit code is 0 only when the file decodes cleanly **and** (if a preset was given) every requested gate passes, which is what makes it usable as an actual CI/pipeline QC step: `forge qc out.ec3 preset=ebu-r128-s2 || echo "loudness QC failed"`. With no `preset=` at all it only ever measures and reports (no verdict to fail), so a plain `forge qc <file>` is non-zero solely on an input error. The two non-zero halves are now distinct: `6` means a gate failed (a result), `2` means the stream could not be read (a fault) — see [Exit codes](#exit-codes) below, so a pipeline can react differently to each:
+**Exit code.** The exit code is 0 only when the file decodes with no errors **and** each gate passes. Without `preset=`, there is no gate. `6` tells you that a gate failed, and `2` that `qc` could not read the stream (see [Exit codes](#exit-codes)):
 
 ```bash
 forge qc out.ec3 preset=ebu-r128-s2
@@ -1636,8 +1705,7 @@ esac
 
 #### `qc` of a TrueHD or MLP stream
 
-A TrueHD or MLP stream has an integrity gate where the other codecs have a clean decode, and the same preset gates on the
-loudness. The stream is decoded leniently so that every failure is counted and reported, not only the first:
+For a TrueHD or MLP stream, `qc` has an integrity gate and the same loudness presets. It decodes the stream in the lenient mode, and thus counts all the failures:
 
 ```text
 integrity (TH spec 6.2 parity and CRC, 7.3 lossless check, 18 data rate):
@@ -1649,38 +1717,47 @@ integrity (TH spec 6.2 parity and CRC, 7.3 lossless check, 18 data rate):
   integrity verdict: PASS
 ```
 
-It fails on a unit or a byte the reader does not take for an access unit, on any failed check of any substream, on a restart interval
-whose lossless check fails (two streams joined end to end fail at the join: `libs/truehd/ERRATA.md`, question 20), and on a stream that
-cannot be sent within the peak rate it declares and TH spec section 18's 75 ms, by the model the encoder keeps itself to. The declared
-rate is the peak-rate field in bits per second, `(raw x sample rate + 8) >> 4` (TH spec v3.9 section 4.4, ERRATA question 12); **the rate
-check is provisional** all the same, since the model is the encoder's own and no player has been asked. It also fails on a stream's ending
-that a player refuses (TH spec section 16.5; the DEE findings report spec-answers-2026-11-04, D10, which holds each rule as verified against a licensed
-player): a terminator word (terminatorA with its `zero_samples` count, or `0xD234D234`) in an access unit that is not the last, anything but zero bits
-after the last block of the last unit that is not one of those words, and a `zero_samples` of 4096 or more. A stream with no word at its end is as
-good as one with it. The decoder is as lenient as it was and takes all of these; `qc` only counts them. A word in the last unit that begins `0xD234`
-and is neither form is the 'illegal word' of the line; a word right after the last block, with zeros after it, counts as a word, and the object
-substream's `0x1234` is not looked at. Then, for each presentation the stream has (2, 6 and 8 channels for one,
-two and three substreams), the integrated loudness, loudness range and true peak with the BS.1770-5 Annex 3 weights `loudness` uses, and
-the dialogue norm the stream carries beside the measurement (as E-AC-3's `qc` does: the claim, the difference, and the norm the
-measurement implies, noting a presentation whose control-enabled bit is off). `preset=` judges the largest presentation, or the one
-`truehd-presentation=2ch|6ch|8ch` names; the others are reported and not gated. The comparison of the dialogue norm with the measurement
-is a report and not a gate, as it is for E-AC-3, and it is provisional with no oracle until the DEE set (`libs/truehd/ERRATA.md`,
-questions 51 to 55). The exit status is 6 when the integrity gate or a preset gate fails, 2 when nothing reads as a TrueHD stream, and 0
-otherwise. `layout=`, `objects=`, `programme=` and the rest are refused by name. An MLP stream is checked and measured too; its bytes
-at the channel meaning's place are not described, and the report says so.
+**The integrity gate** fails for each of these:
+
+- an access unit or a byte that the reader cannot use
+- a failed check in a substream
+- a restart interval that fails its lossless check. Two joined streams fail at the join (question 20).
+- a stream that cannot be sent in the declared peak rate and the 75 ms of TH spec section 18
+- an incorrect end of the stream (see below).
+
+The declared rate in bits per second is `(raw x sample rate + 8) >> 4` (TH spec v3.9 section 4.4, question 12). **The rate check is provisional**, because the model is the one of our encoder, and there is no recorded test with a player.
+
+These are the incorrect ends of a stream (TH spec section 16.5). The DEE findings report spec-answers-2026-11-04, D10, says that a licensed player refuses them:
+
+- a terminator word in an access unit that is not the last. The words are `terminatorA` with its `zero_samples` count, and `0xD234D234`.
+- data that is not zero after the last block of the last unit, if it is not one of those words
+- a `zero_samples` value of 4096 or more.
+
+A stream without a terminator word is correct. The decoder accepts all of these, and only `qc` counts them. The 'illegal word' of the report is a word in the last unit that starts with `0xD234` and is not one of the two. `qc` does not examine the `0x1234` word of the object substream.
+
+**The loudness.** For each presentation of the stream, `qc` shows the integrated loudness, the loudness range and the true peak, with the BS.1770-5 Annex 3 weights. It also compares the dialogue norm of the stream with the measurement, and shows if the control-enabled bit is off. This comparison is not a gate. It is provisional until we have the DEE set (questions 51 to 55).
+
+`preset=` applies to the largest presentation, or to the one of `truehd-presentation=2ch|6ch|8ch`. For an MLP stream, the report tells you that the bytes of the channel meaning are not described.
+
+| Exit status | Meaning |
+|---|---|
+| `0` | All the gates pass |
+| `6` | The integrity gate or a preset gate failed |
+| `2` | The input is not a TrueHD or MLP stream |
+
+`qc` refuses `layout=`, `objects=`, `programme=` and the other options, and gives their names.
 
 ### Stream tools — an encoded stream in, an encoded stream out
 
-Everything above takes PCM. These five take an already-encoded AC-3/E-AC-3 elementary stream
-(`transcode` AC-4 too), and four of them never touch a coded coefficient at all.
+These five commands read an encoded AC-3 or E-AC-3 elementary stream. `transcode` also reads AC-4. Only `transcode` changes the coded audio.
 
 | Command | What it does |
 |---|---|
-| `transcode` | Decode and re-encode. The only one here that re-encodes, because DD+ and DD are different codecs and nothing else bridges them — the route to an optical link or an AC-3-only HDMI sink, which had no route at all before. It also goes between AC-4 and AC-3 or E-AC-3, either way, and from TrueHD or MLP to any of the three — see [below](#transcode-and-ac-4) |
-| `metadata` | Rewrite `dialnorm`, `compr`, `bsmod`, `dsurmod` on an existing stream and re-stamp its CRCs (a TrueHD stream takes the `truehd-` options of its [channel meaning](#truehd-and-mlp) instead). The audio bytes are copied through untouched. A field the stream does not transmit is refused, naming `insert`; with `insert` an E-AC-3 stream gets the field added to every independent substream, and each syncframe that gains one grows by a word or two (the rate rises by about 16 bits a frame at most). An AC-3 stream cannot take it, nor can a frame with block start information or auxiliary data |
-| `normalize` | The measurement-driven case of the above: decode to measure BS.1770-4 integrated loudness, write the `dialnorm` ATSC A/85 §8 implies, change nothing else (for a TrueHD stream, [see below](#truehd-and-mlp)) |
-| `cut` | Extract on access-unit boundaries (a TrueHD or MLP stream: from the first major sync at or after the start) |
-| `cat` | Join streams end to end (TrueHD or MLP: each input must open with a major sync and match in shape) |
+| `transcode` | Decodes and encodes again. Use it to change between DD+ and DD, for example for an optical link or for an HDMI device that accepts only AC-3. It also changes between AC-4 and AC-3 or E-AC-3 (see [below](#transcode-and-ac-4)). |
+| `metadata` | Writes `dialnorm`, `compr`, `bsmod` or `dsurmod` into a stream and calculates its CRCs again. For TrueHD, see [`metadata` and `normalize` of TrueHD](#metadata-and-normalize-of-truehd). |
+| `normalize` | Measures the BS.1770-4 integrated loudness and writes the `dialnorm` of ATSC A/85 §8. It changes no other data. For TrueHD, see the same section. |
+| `cut` | Copies a part of a stream, in full access units |
+| `cat` | Joins streams |
 
 ```bash
 forge transcode programme.ec3 programme.ac3 448
@@ -1690,81 +1767,61 @@ forge transcode programme.ec3 programme.ac3 448
 forge metadata programme.ac3 delivered.ac3 dialnorm=24 bsmod=2
 ```
 
-`transcode` carries the source's metadata across rather than resetting it:
+`transcode` keeps the metadata of the source:
 
-- **`dialnorm`** verbatim. §5.4.2.8 says it "shall affect the sound reproduction level", so a
-  transcode that reset it to 31 would play a programme up to 30 dB loud on a levelled system.
-  `dialnorm=<n>` or `dialnorm=auto` overrides it. `<n>` is written verbatim; `auto` measures the
-  source with the same BS.1770 pass `normalize` makes, not the routed or folded output. The
-  encoders do not write the value 0, which §5.4.2.8 reserves, so a source carrying it in
-  `dialnorm` or `dialnorm2` stops with an error until `dialnorm=` or `dialnorm2=` names a value.
-- **`compr`** verbatim — the source's own 8-bit word is stamped back onto each encoded frame
-  rather than re-derived. §7.7.2's ceiling describes the *programme*, not this generation's
-  coding. Passing `heavy` asks for a freshly derived one instead.
-- **The mix metadata**, converted: AC-3 carries two coarse levels in `bsi` and E-AC-3 carries the
-  richer `mixmdate` group, so crossing between them maps the Lo/Ro pair (or the Lt/Rt pair, when
-  `dmixmod` says that is the intended downmix) onto the nearest level the target format has, by
-  linear coefficient rather than by table position. `dmixmod` and the LFE mix level carry across
-  as they are.
-- **`dynrng`** does not carry. It is a per-*block* word derived from the signal, with no `bsi`
-  field to stamp it into the way `compr` has, so a re-encode has to produce its own — pass
-  `drc=<profile>` for that. The command reports what the source carried, so the difference is
-  visible rather than discovered.
+| Data | What `transcode` does |
+|---|---|
+| `dialnorm` | Keeps the value. If it changed to 31, a system that uses the level could play the programme up to 30 dB too loud (§5.4.2.8). |
+| `compr` | Keeps the 8-bit word of the source, because the ceiling of §7.7.2 describes the *programme*. With `heavy`, the encoder calculates a new word. |
+| Mix metadata | Converts it. AC-3 has two levels in `bsi`, and E-AC-3 has the `mixmdate` group. The Lo/Ro pair goes to the nearest linear value of the target. If `dmixmod` prefers Lt/Rt, that pair is used. |
+| `dmixmod`, LFE mix level | Keeps them |
+| `dynrng` | Does not keep it, because it is a value for each *block* of the audio. To make a new one, give `drc=<profile>`. The command shows what the source had. |
 
-A layout AC-3 cannot code (7.1, 5.1.4, 7.1.4) folds down to 5.1 per §7.8 using the mix levels
-just carried across, and says so on stderr — it is a real change to what the listener hears, not
-a detail. The output codec comes from the output name's suffix (`.ac3`/`.ec3`/`.ac4`);
-`codec=ac3|eac3|ac4` covers stdout and any name the suffix cannot speak for. The input may be a
-Matroska, MP4 or MPEG-TS container, as for `decode`.
+`dialnorm=<n>` writes that value. `dialnorm=auto` measures the source with the meter of `normalize`, before the routing and the fold.
+
+§5.4.2.8 reserves the value 0, and the encoders do not write it. If the source has 0 in `dialnorm` or `dialnorm2`, the command stops with an error. Then give `dialnorm=` or `dialnorm2=`.
+
+AC-3 cannot code 7.1, 5.1.4 or 7.1.4. `transcode` folds these layouts to 5.1 as §7.8 specifies, with the mix levels of the source, and tells you on stderr. The extension of the output name selects the codec (`.ac3`, `.ec3`, `.ac4`). For stdout or a different name, give `codec=ac3|eac3|ac4`. The input can be a Matroska, MP4 or MPEG-TS container.
 
 #### `transcode` and AC-4
 
-An AC-4 source becomes one programme: the presentation `presentation=`, `presentation-id=`,
-`language=` and `associated=` choose, as [`decode`](#ac-4-presentations-presentation-language-associated)
-chooses one, its substreams mixed at `dialogue-gain=` and `associated-gain=`. It is decoded as
-coded, with no output level and so no DRC, because ETSI TS 103 190-1 clause 5.7.9.4 asks a
-transcoder to apply none and to hand the AC-3 or E-AC-3 encoder the DRC profile the stream names
-for it instead (`drc_eac3_profile`; `libs/ac4/ERRATA.md` records why that is the field the
-clause means). What carries:
+**From AC-4.** The output has one programme. `presentation=`, `presentation-id=`, `language=` and `associated=` select the presentation, the same as for [`decode`](#ac-4-presentations-presentation-language-associated). `dialogue-gain=` and `associated-gain=` set the mix.
 
-- **`dialnorm`**, to the dB: AC-4 sends it in steps of 0.25 dB, AC-3 and E-AC-3 in whole dB, so
-  -23.5 dBFS becomes 24. `dialnorm=<n>` and `dialnorm=auto` override it, `auto` measuring the
-  presentation as coded.
-- **The DRC profile.** `drc_eac3_profile`'s film standard, film light, music standard, music
-  light or speech becomes the re-encode's `drc=`, which computes its `dynrng`; its "None" and the
-  reserved values mean none. `drc=<profile>` overrides it.
-- **The downmix values.** The Lo/Ro and Lt/Rt centre and surround gains become E-AC-3's mixing
-  metadata (a surround gain of 0 dB, which E-AC-3's table reserves, goes to -1.5 dB), or AC-3's
-  two `bsi` levels from the pair the stream prefers; Lt/Rt for Pro Logic II, which A/52 has no
-  code for, goes as Lt/Rt; and the LFE's gain, in AC-4's half-dB steps, goes half a dB up to
-  E-AC-3's whole dB.
+`transcode` decodes the presentation at the coded level, without DRC. This is the rule of ETSI TS 103 190-1 clause 5.7.9.4. The AC-3 or E-AC-3 encoder then gets the DRC profile of the stream. The profile is in `drc_eac3_profile` (`libs/ac4/ERRATA.md` tells you why). These data go to the output:
 
-A 7.X presentation keeps its last pair in E-AC-3, at the Table E2.5 locations AC-4's speakers
-have: the back pair as `Lrs`/`Rrs`, the wides as `Lw`/`Rw` and the top front pair as `Vhl`/`Vhr`.
-AC-3 has none of them, so for AC-3 the element folds to 5.X as AC-4 folds it (TS 103 190-1 Table
-219), and `channels=5.1` asks for that fold for E-AC-3 too. A `[layout]` argument is routed from
-the decoded channels as it is from a WAV file.
+- **`dialnorm`.** AC-4 has steps of 0.25 dB, and AC-3 and E-AC-3 have steps of 1 dB. Thus −23.5 dBFS becomes 24. `dialnorm=<n>` or `dialnorm=auto` replaces the value. `auto` measures the presentation at the coded level.
+- **The DRC profile.** The profile (film standard, film light, music standard, music light or speech) becomes `drc=` of the new encode. "None" and the reserved values give no DRC. `drc=<profile>` replaces it.
+- **The downmix values.** The Lo/Ro and Lt/Rt gains become the mixing metadata of E-AC-3. For AC-3, the preferred pair becomes the two `bsi` levels. A surround gain of 0 dB becomes −1.5 dB, because E-AC-3 reserves that code. Lt/Rt for Pro Logic II becomes Lt/Rt. The LFE gain increases by 0.5 dB to a full dB.
 
-The other way, an AC-3 or E-AC-3 source's `dialnorm` goes to AC-4 in whole dB, and its downmix
-values to AC-4's (Part 2 clause 6.2.9's custom downmix data) where the output is 5.X: E-AC-3's
-mixing metadata and AC-3's Annex D levels are the same values AC-4's tables hold, AC-3's two
-`bsi` levels become the Lo/Ro pair, `dmixmod` the preferred downmix, and the LFE's whole dB goes
-half a dB down to AC-4's steps, so the two directions undo each other. The source's `dynrng` and
-`compr` words name no profile, so the AC-4 stream sends DRC only when `drc=<profile>` names one.
-AC-4's encoder takes mono, stereo, 5.0 and 5.1 at 48 or 44.1 kHz: a source of 3/0 to 3/2 without
-an LFE becomes 5.0, a wider one folds to 5.1 per §7.8, and 1+1 (two programmes AC-4 would need two
-presentations for), 32 kHz, and the AC-3 and E-AC-3 options with no AC-4 counterpart (`heavy`,
-`drc2=`, `dialnorm2=`, `mixmeta`, `infomdat`, `annexd`) are refused. The bitrate defaults to 192
-kbps for AC-4 and 448 for AC-3 and E-AC-3.
+In E-AC-3, a 7.X presentation keeps its last pair at the locations of Table E2.5:
+
+| AC-4 pair | E-AC-3 locations |
+|---|---|
+| Back | `Lrs` / `Rrs` |
+| Wide | `Lw` / `Rw` |
+| Top front | `Vhl` / `Vhr` |
+
+AC-3 does not have these locations. For AC-3, the 7.X presentation folds to 5.X (TS 103 190-1 Table 219). `channels=5.1` does the same fold for E-AC-3. If you give `[layout]`, the program routes the decoded channels the same as from a WAV file.
+
+**To AC-4.** The encoder accepts mono, stereo, 5.0 and 5.1 at 48 or 44.1 kHz:
+
+- A source from 3/0 to 3/2 without an LFE becomes 5.0. A wider source folds to 5.1 as §7.8 specifies.
+- `dialnorm` goes to AC-4 in full dB.
+- If the output is 5.X, the downmix values become the custom downmix data of AC-4 (Part 2 clause 6.2.9). The two `bsi` levels of AC-3 become the Lo/Ro pair, and `dmixmod` becomes the preferred downmix. The LFE gain decreases by 0.5 dB. Thus a transcode in the two directions gives the initial values.
+- The `dynrng` and `compr` words do not name a profile. Thus the AC-4 stream has DRC only if you give `drc=<profile>`.
+
+`transcode` to AC-4 refuses 1+1, because AC-4 needs two presentations for two programmes. It also refuses 32 kHz and the options that AC-4 does not have (`heavy`, `drc2=`, `dialnorm2=`, `mixmeta`, `infomdat`, `annexd`).
+
+The default bit rate is 192 kbps for AC-4, and 448 kbps for AC-3 and E-AC-3.
 
 ```bash
 forge transcode broadcast.ac4 optical.ac3 448 language=en
 forge transcode programme.ec3 programme.ac4 256 drc=film-light
 ```
 
-`cut` and `cat` move whole access units — an E-AC-3 access unit being an independent substream
-*plus its dependents*, never one syncframe. A start time inside a unit names that whole unit; a
-cut is never a split. That makes the round trip exact:
+#### `cut` and `cat`
+
+`cut` and `cat` move full access units. An access unit of E-AC-3 is an independent substream *and its dependent substreams*. If the start time is in a unit, the cut starts with that full unit. Thus you can cut a stream and join the parts again with the same bytes:
 
 ```bash
 forge cut programme.ac3 head.ac3 0 0.512
@@ -1773,78 +1830,164 @@ forge cat rejoined.ac3 head.ac3 tail.ac3
 cmp programme.ac3 rejoined.ac3   # identical
 ```
 
-`cat` takes its **output first**, unlike every other command here, because the input list is
-variadic. It refuses inputs whose codec, sample rate, coding mode, LFE presence, rendered
-channel count or substream-per-unit count differ from the first — a decoder walking the join has
-no way to be told the format changed.
+`cat` has its **output first**, because the number of inputs can change. A decoder cannot know that the format changed at a join. Thus all the inputs must have the same:
 
-**`strmtyp 2`, a convertible substream** (§E2.3.1.1, "previously coded in AC-3"), is an
-independent substream like any other to all five: `metadata` and `normalize` rewrite its fields
-and keep the `blkid` and `frmsizecod` it carries, `cut` and `cat` move its access units whole, and
-`probe` names the AC-3 frame size code it was converted from. What is not here is the conversion
-to or from AC-3 that gives the type its name: the standard specifies the signalling and no process,
-and nothing in this project produces or consumes a type 2 stream.
+- codec and sample rate
+- coding mode and LFE
+- number of rendered channels
+- number of substreams in each unit.
 
-**AC-4 and the four that copy.** `metadata`, `normalize`, `cut` and `cat` frame AC-3 and E-AC-3
-syncframes and do not read AC-4: given an AC-4 stream they stop with exit `2` (`lost sync:
-expected 0x0B77`). `strip-objects` refuses an AC-4 stream the way it refuses AC-3 (exit `2`, only
-Annex E frames can carry an object layer).
+`cat` refuses an input that is different from the first.
 
-**What `metadata` cannot do:** only fields already on the wire can change. `compr` lives behind
-`compre` and E-AC-3's `bsmod`/`dsurmod` behind `infomdate`; a stream that did not transmit one
-has no bits to overwrite, and inserting them would re-frame the syncframe, which is a re-encode
-by another name. Such a request is refused with a reason rather than half-applied. This
-project's own E-AC-3 encoder never sets `infomdate`, so `bsmod`/`dsurmod` are AC-3-only in
-practice; `dsurmod` additionally exists only for coding mode 2/0 (§5.4.2.7).
+**Convertible substreams (`strmtyp 2`).** A substream of this type was AC-3 before (§E2.3.1.1). The five commands use it as an independent substream. `metadata` and `normalize` keep its `blkid` and `frmsizecod`, and `probe` shows the AC-3 frame size code. No command converts to or from AC-3 with this type, because the standard does not specify the process.
+
+**AC-4.** `metadata`, `normalize`, `cut` and `cat` do not read AC-4. They stop with exit `2` (`lost sync: expected 0x0B77`). `strip-objects` refuses AC-4 and AC-3 (exit `2`), because only Annex E frames can have an object layer.
+
+#### Fields that `metadata` can change
+
+`metadata` changes only the fields that are in the stream. The flag `compre` controls `compr`, and `infomdate` controls `bsmod` and `dsurmod` of E-AC-3. If the stream does not have a field, `metadata` refuses the change and tells you about `insert`.
+
+With `insert`, an E-AC-3 stream gets the field in each independent substream. Each changed syncframe becomes one or two words longer, and thus the bit rate increases by a maximum of 16 bits for each frame. `insert` does not operate with these:
+
+- an AC-3 stream
+- a frame with block start information
+- a frame with auxiliary data.
+
+`dsurmod` is only for coding mode 2/0 (§5.4.2.7). To write `bsmod` and `dsurmod` during an E-AC-3 encode, use `infomdat` (see [Options & grammars](metadata-options.md#bit-stream-information-annexd-infomdat-and-the-service-fields)).
 
 ### Projects — a Forge project file, run
 
+`project` encodes a Forge project file (`.forgeproj`, see [the format](../gui/projects.md)). The file contains the sources, the channel plan, the assignments and the encode settings. `project` runs the commands for them.
+
 | Command | What it does |
 |---|---|
-| `project` | Encodes what a Forge project file (`.forgeproj`, [the format](../gui/projects.md)) says: the sources, the channel plan, the assignments and the encode settings, by running the commands they stand for. `forge project song.forgeproj` writes the stream (or the container's file) beside the project, named for it; `forge project song.forgeproj out.ac3` says where, and `print` shows the commands it would run and runs none of them. A project of codec `truehd` runs `forge truehd-encode` (and `mkv`, `mp4`, `ts` or `spdif` for a container) |
+| `forge project song.forgeproj` | Writes the output adjacent to the project, with the name of the project |
+| `forge project song.forgeproj out.ac3` | Writes the output that you give |
+| `forge project song.forgeproj print` | Shows the commands, and does not run them |
 
 ```bash
 forge project examples/karaoke/auld-lang-syne/auld-lang-syne.forgeproj out.ac3
 forge project examples/karaoke/auld-lang-syne/auld-lang-syne.forgeproj print
 ```
 
-It is the line the [Forge GUI](../gui/index.md)'s command bar shows for the same settings, so the
-commands are the ones that already exist and nothing is done differently: the same parsing, the
-same refusals, the same bytes. The project's `encode` settings are the command line's own words
-(`dialnorm=`, `drc=`, `bsmod=`, ...), its `tools` and `vbr` are the tokens `eac3-encode` takes,
-and a key `forge` knows that the window has no control for is passed through as it was written.
-A project says what to encode, not where: its paths are relative to its own folder.
+The commands are the same as in the command bar of the [Forge GUI](../gui/index.md) for the same settings. Thus the errors and the output bytes are also the same. The project uses the words of the command line:
 
-AC-4 is `ac4-encode` with the project's own words (`frame-rate=`, `codec-mode=`, `dialnorm=`, ...),
-and into an MP4 file it is the one command, which writes the file itself, as the window's line does.
-An AC-4 object session is `atmos-encode ... codec=ac4` with its scene, `src=`, `map=` and offsets.
+- The `encode` settings are options such as `dialnorm=`, `drc=` and `bsmod=`.
+- `tools` and `vbr` are the arguments of `eac3-encode`.
+- If the GUI has no control for an option that `forge` knows, `project` uses the option as it is.
 
-With more than one source the project says where each channel goes (`bed` and `assignments`, which
-the window writes when it saves), because the commands refuse a channel nobody placed. A karaoke
-project that names its sources' `part`s (`backing`, `melody`, `vocal1`, `vocal2`) and says nothing
-else of the layout does not have to: the parts are laid out where Annex C's Table C.2.1 puts them,
-with the service set to `bsmod` 7 unless it names one, which is what the window's Karaoke flow
-does for the same parts. A file that is not a project, or is a newer version than this `forge`
-reads, is refused with its reason and exit code 2; a project with nothing to encode, or something
-`forge` cannot run, exits 1.
+The paths in a project are relative to its folder. A project does not contain the output path.
+
+| Codec | Commands |
+|---|---|
+| `truehd` | `truehd-encode`, and `mkv`, `mp4`, `ts` or `spdif` for a container |
+| AC-4 | `ac4-encode` with the options of the project. It also writes the MP4 file. |
+| AC-4 with objects | `atmos-encode ... codec=ac4`, with the scene, `src=`, `map=` and the offsets |
+
+If there is more than one source, the project must give the position of each channel (`bed` and `assignments`). The GUI writes them when you save the project.
+
+A karaoke project can give only the `part` of each source (`backing`, `melody`, `vocal1`, `vocal2`). `project` then uses the positions of Annex C Table C.2.1, and sets `bsmod` 7 if the project gives no service. The karaoke flow of the GUI does the same.
+
+If the file is not a project, or is from a newer version, `project` refuses it with the reason (exit code 2). If there is nothing to encode, or `forge` cannot run a setting, the exit code is 1.
 
 ### Containers
 
 | Command | What it does |
 |---|---|
-| `spdif` | Wraps AC-3, E-AC-3 or AC-4 as IEC 61937 bursts inside a playable PCM16 WAV — the stream's `bsid`, or its AC-4 sync word, decides which, and the E-AC-3 carrier runs at four times the content sample rate. An AC-3 core with E-AC-3 dependents (A/52 §E2.3.1.2, the 7.1 form Blu-ray uses) goes as E-AC-3, each access unit whole in one burst. AC-4 goes in IEC 61937-14's bursts, the smallest of AC-4, AC-4 HBR4 and AC-4 HBR16 that holds the stream's largest frame, on the link its frame rate gives (HBR16's as eight channels at a quarter of the link rate). An E-AC-3 stream with a second independent substream (a second language, an audio description) goes in as **one** programme, as `play` sends it: `programme=<0..7>`, or the first the stream carries (said as `programme 0 of 2 (0, 1)`), cut out and renumbered as substream 0 when it is not 0 already — never both programmes' bursts one after the other, which a receiver would lock onto as the main at half speed. For feeding a receiver through an ordinary audio path |
-| `unspdif` | The inverse of `spdif`: reads IEC 61937 bursts back and writes the AC-3, E-AC-3 or AC-4 elementary stream inside them. Takes the WAV `spdif` writes, a capture of an S/PDIF or HDMI input, or a bare dump of carrier bytes with no RIFF header at all — the data type in `Pc` decides AC-3, E-AC-3 or AC-4, and both 16-bit word orders are read. Nothing is re-encoded: the output is what the source sent, byte for byte. `-` works on either end — a capture tool piped straight in, the stream piped straight out — with the report going to stderr, same convention as `encode`/`decode` |
-| `mkv` | Wraps AC-3 or E-AC-3 as Matroska, reading format/packet boundaries/sample rate/channel count from the bitstream itself so the container can't be told the wrong ones. The input may itself be a container — Matroska/MP4/MPEG-TS are sniffed by content, not by name — which is what makes `mkv`/`mp4`/`ts` container-to-container remuxers as well as encode targets. AC-4 is refused: Matroska's codec specification registers no codec ID for it, and a file under one of this project's invention would be one no other reader could name. So is an AC-3 core with E-AC-3 dependents (A/52 §E2.3.1.2): `A_AC3` covers `bsid` 10 and below and `A_EAC3` 11 to 16, and neither names a stream that is both. A stream with several programmes keeps its first, with a warning — the muxer writes one track — and `programme=<0..7>` picks another, renumbered as substream 0 |
-| `mp4` | Wraps AC-3, E-AC-3 **or AC-4** as a single-file MP4/ISOBMFF (an AC-4 input takes TS 103 190-2 Annex E's `ac-4`/`dac4` path, with the Annex E.13 codecs string reported), writing a spec-correct `dac3`/`dec3` sample-entry box (fscod/bsid/bsmod/acmod/lfeon, plus the Atmos complexity-index extension for JOC content) read straight off the bitstream — never off whatever a container INPUT declared, which is the dec3-repair case: a source with a broken or missing Atmos `dec3` flag gets a correct one on the way out. A stream with several programmes (§E2.3.1.2's independent substreams) keeps every one: an E-AC-3 sample is the syncframes of every substream present (TS 102 366 F.2), the `dec3` carries one block for each, and `data_rate` is their sum; `programme=<0..7>` writes that programme alone, renumbered as substream 0, for a player that takes only the first. An AC-3 core with E-AC-3 dependents is an `ec-3` entry whose `dec3` carries the core's `bsid`, and `chan_loc` is filled in from the dependents' `chanmap` (Table F.6.1) |
-| `ts` | Wraps AC-3, E-AC-3 **or AC-4** (DVB profile only — EN 300 468 Annex D.7; `atsc` is refused for AC-4) as an MPEG-2 Transport Stream (PAT + PMT + one PES-wrapped audio PID), identified per whichever broadcast profile the optional third argument names — `dvb` (the default) or `atsc`. Every programme of a multi-programme stream rides in each PES payload (A/52 Annex G §3.3), which is what the descriptor's `substream1`-`substream3` fields describe; `programme=<0..7>` writes one alone. See below |
-| `demux` | The inverse of `mkv`: reads a container and writes the bare AC-3/E-AC-3 elementary stream inside it (an AC-4 track as sync frames), which is what every other command here takes as input. The container is identified by its **own magic bytes**, never by the file name — a rip called `title00.mkv` that is really something else, or one with no extension at all, is the normal case. Unlike the wrapping commands it streams: the reader is fed in 64 KiB chunks and each access unit is written as it comes out, so peak memory is a chunk plus a frame whatever the file's duration. Matroska/WebM, MP4 (plain and fragmented) and MPEG-2 Transport Stream (188/192/204-byte packet grids; DVB, ATSC and registration-descriptor codec signalling all read). An MP4 whose `moov` follows its `mdat` is read from a file path by walking the boxes and jumping over `mdat`, then reading each sample where the sample table says, in the same bounded memory; from a pipe it is refused with an explanation rather than read wrong, since a pipe cannot go back for the table. An MP4 whose audio track is protected with Common Encryption (an `enca` sample entry) is refused, exit `2`, and nothing is written: the error names the track, its scheme, its original format and its default KID (`track 2 is protected (cenc, original format ec-3, default KID a1b2c3d4-e5f6-0718-293a-4b5c6d7e8f90); decryption is not supported`), and a track that holds a clear sample entry beside a protected one (a clear lead-in) is refused whole. `probe`, `decode`, `qc` and the other commands that open an MP4 say the same. A Matroska audio track that declares `ContentEncryption`, and an MPEG-TS audio PID whose packets have `transport_scrambling_control` set, are refused the same way (exit `2`). For MPEG-TS the destination gets the concatenated PES payloads rather than a guaranteed one-access-unit-per-payload split, since PES makes no such promise — the status line omits sample rate/channels for it, since a transport stream's PMT names the codec but not those |
-| `remux` | Container-to-container in one step: `mkv`/`mp4`/`ts` under the hood, picked by `out_path`'s **extension** (`.mkv`/`.webm`, `.mp4`/`.m4a`/`.mov`, `.ts`/`.m2ts`) since a file that doesn't exist yet has no bytes to sniff. The input is still identified by its own magic bytes, exactly as `demux`'s. `[dvb\|atsc\|bluray]` is passed through when the target is a Transport Stream and ignored otherwise; without it a `.ts` is DVB for AC-3, E-AC-3 and AC-4 and Blu-ray for TrueHD and MLP, which only `bluray` carries |
-| `fmp4` | Writes fragmented MP4/CMAF — an init segment plus one media segment per fragment — alongside an HLS media+master playlist pair and a DASH MPD, all pointing at the same segments, ready for a real HLS/DASH origin or packager. `[frames_per_fragment]` defaults to 48 access units per fragment, about 1.5 s at 48 kHz. Atmos content signals itself automatically and completely: `CHANNELS="<N>/JOC"` in the HLS playlists, the two `EC3_ExtensionType`/`EC3_ExtensionComplexityIndex` supplemental descriptors ETSI TS 103 420 clause D.2 defines in the MPD, and the `ceao` compatibility brand its Annex E requires on the segments. Every representation also states its channel configuration, on the Dolby scheme TS 102 366 clause I.1.2.1 defines. `fallback-51` additionally writes the paired 5.1 rendition. AC-4, bare or in MP4, is fragmented as ETSI TS 103 190-2 Annex H has a CMAF track: each fragment starts at an I-frame, the first once it holds `frames_per_fragment` frames; each sample that is not an I-frame is listed with its flags; the track counts in Table E.1's time scale (240 000 at 29.97, 59.94 and 119.88 fps); its brands are `ca4m` and `ca4s`; and the manifests carry the codecs parameter, the channel configuration (Annex G's Table G.1, or the Dolby 2015 scheme) and the frame rate of the presentation with the widest compatibility. A stream Annex H.1.2 does not allow in a CMAF track is refused, naming the rule |
+| [`spdif`](#spdif-and-unspdif) | Puts AC-3, E-AC-3 or AC-4 into a PCM16 WAV file as IEC 61937 bursts |
+| [`unspdif`](#spdif-and-unspdif) | Gets the elementary stream back from IEC 61937 bursts |
+| [`mkv`](#mkv-mp4-and-remux) | Writes AC-3 or E-AC-3 to Matroska |
+| [`mp4`](#mkv-mp4-and-remux) | Writes AC-3, E-AC-3 or AC-4 to MP4 |
+| [`ts`](#ts-broadcast-profiles) | Writes AC-3, E-AC-3 or AC-4 to an MPEG-2 Transport Stream |
+| [`remux`](#mkv-mp4-and-remux) | Changes one container to a different one |
+| [`demux`](#demux) | Writes the elementary stream of a container |
+| [`fmp4`](#fmp4) | Writes fragmented MP4/CMAF with HLS and DASH manifests |
+
+The input of `mkv`, `mp4` and `ts` can also be a container. The commands find the type from the content and not from the name. They read the format, the packet limits, the sample rate and the number of channels from the bit stream.
+
+For a stream with more than one programme, `programme=<0..7>` writes one programme with the substream number 0. Without it:
+
+| Command | Programmes in the output |
+|---|---|
+| `spdif` | The first programme. The command tells you which one (`programme 0 of 2 (0, 1)`). |
+| `mkv` | The first programme, with a warning, because the command writes one track |
+| `mp4`, `fmp4` | All the programmes (TS 102 366 F.2) |
+| `ts` | All the programmes, in each PES payload (A/52 Annex G §3.3). The `substream1` to `substream3` fields of the descriptor describe them. |
+
+#### `spdif` and `unspdif`
+
+`spdif` finds the codec from the `bsid` of the stream, or from the sync word of AC-4. Use its output to send a stream to a receiver through an ordinary audio path.
+
+- The E-AC-3 carrier has four times the sample rate of the content.
+- An AC-3 core with E-AC-3 dependent substreams (A/52 §E2.3.1.2, the 7.1 form of Blu-ray) goes as E-AC-3, with each full access unit in one burst.
+- AC-4 uses the bursts of IEC 61937-14: the smallest of AC-4, AC-4 HBR4 and AC-4 HBR16 that can contain the largest frame. The frame rate sets the link rate. HBR16 has eight channels at one quarter of the link rate.
+- For more than one programme, `spdif` writes only one, the same as `play`. A receiver would play two sets of bursts as one programme at half speed.
+
+`unspdif` reads the bursts and writes the elementary stream, byte for byte. Its input can be the output of `spdif`, a capture of an S/PDIF or HDMI input, or raw carrier bytes without a RIFF header. The data type in `Pc` gives the codec. The command reads the two orders of the 16-bit words. `-` is permitted for the input and the output, and the report then goes to stderr.
+
+#### `mkv`, `mp4` and `remux`
+
+`mkv` refuses these streams:
+
+- AC-4, because Matroska has no codec ID for it. No other reader could read a file with an ID of this project.
+- An AC-3 core with E-AC-3 dependent substreams (A/52 §E2.3.1.2). `A_AC3` is for `bsid` 10 and below, and `A_EAC3` is for 11 to 16. No ID is for the two together.
+
+`mp4` writes the `dac3` or `dec3` box from the bit stream, and not from the container of the input. Thus it corrects a file with an incorrect Atmos flag in its `dec3` box. These are the properties of the output:
+
+| Stream | Sample entry |
+|---|---|
+| E-AC-3 with Atmos | `dec3` with the complexity index extension |
+| E-AC-3 with more than one programme | A sample has the syncframes of all the substreams. `dec3` has one block for each programme, and `data_rate` is their sum. |
+| An AC-3 core with E-AC-3 dependents | `ec-3`. `dec3` has the `bsid` of the core, and `chan_loc` comes from the `chanmap` of the dependents (Table F.6.1). |
+| AC-4 | `ac-4` with `dac4` (TS 103 190-2 Annex E). The report shows the codecs string of Annex E.13. |
+
+`remux` uses `mkv`, `mp4` or `ts`. The extension of the output selects the command: `.mkv` or `.webm`, `.mp4`, `.m4a` or `.mov`, and `.ts` or `.m2ts`. `[dvb|atsc|bluray]` applies only to a Transport Stream. The default is DVB for AC-3, E-AC-3 and AC-4, and Blu-ray for TrueHD and MLP.
+
+#### `demux`
+
+`demux` reads a container and writes the elementary stream. An AC-4 track becomes sync frames. It finds the type of the container from **its first bytes**, and never from the name. It reads these containers:
+
+- Matroska and WebM
+- MP4, plain and fragmented
+- MPEG-2 Transport Stream, with packets of 188, 192 or 204 bytes and the DVB, ATSC or registration-descriptor signalling.
+
+The command reads the input in parts of 64 KiB and writes each access unit immediately. Thus it uses the same memory for a file of any length. In some MP4 files, the `moov` box comes after `mdat`. `demux` can read such a file from a path, but refuses it from a pipe, because it cannot go back in a pipe.
+
+`demux` refuses protected audio (exit `2`) and writes no file:
+
+- An MP4 track with Common Encryption (an `enca` sample entry). The error gives the track, the scheme, the initial format and the default KID, and says `decryption is not supported`. This is also so for a track that has a clear part and a protected part.
+- A Matroska track with `ContentEncryption`.
+- An MPEG-TS PID with `transport_scrambling_control` set.
+
+`probe`, `decode`, `qc` and the other commands that open a container do the same.
+
+For MPEG-TS, the output is the PES payloads in sequence. A payload is not always one access unit. The status line does not show the sample rate or the channels, because the PMT does not have them.
+
+#### `fmp4`
+
+`fmp4` writes an init segment and one media segment for each fragment. It also writes an HLS media playlist, an HLS master playlist and a DASH MPD for the same segments. `[frames_per_fragment]` is 48 access units by default, which is 1.5 s at 48 kHz.
+
+For Atmos, the command writes all the signals automatically:
+
+- `CHANNELS="<N>/JOC"` in the HLS playlists
+- the `EC3_ExtensionType` and `EC3_ExtensionComplexityIndex` descriptors in the MPD (ETSI TS 103 420 clause D.2)
+- the `ceao` brand on the segments (Annex E).
+
+Each representation also gives its channel configuration with the Dolby scheme of TS 102 366 clause I.1.2.1. `fallback-51` also writes the 5.1 version.
+
+An AC-4 stream, elementary or in MP4, becomes a CMAF track as ETSI TS 103 190-2 Annex H specifies:
+
+- Each fragment starts at an I-frame. A fragment ends at the first I-frame after `frames_per_fragment` frames.
+- The flags of each sample that is not an I-frame are in the list of samples.
+- The time scale is from Table E.1 (240 000 at 29.97, 59.94 and 119.88 fps).
+- The brands are `ca4m` and `ca4s`.
+- The manifests have the codecs parameter, the channel configuration (Table G.1 of Annex G, or the Dolby 2015 scheme) and the frame rate. These are for the presentation with the widest compatibility.
+
+If Annex H.1.2 does not permit the stream in a CMAF track, `fmp4` refuses it and names the rule.
 
 #### `ts` broadcast profiles
 
-ATSC and DVB both register AC-3/E-AC-3 for MPEG-TS carriage, with different, non-interoperable
-signalling — so a stream satisfies one of them, never a bit of each:
+ATSC and DVB have different signals for AC-3 and E-AC-3 in MPEG-TS, and the two are not compatible. The output has a PAT, a PMT and one audio PID with PES packets. The third argument selects the profile. AC-4 has the DVB profile only (EN 300 468 Annex D.7), and `ts` refuses `atsc` for it.
 
 ```bash
 forge ts programme.ec3 programme.ts atsc
@@ -1857,98 +2000,104 @@ forge ts programme.ec3 programme.ts atsc
 | AC-3 descriptor | `AC3_descriptor`, tag `0x6A` (ETSI EN 300 468 Table D.6) | `AC-3_audio_stream_descriptor`, tag `0x81` (A/52 Table A4.1) |
 | E-AC-3 descriptor | `enhanced_AC-3_descriptor`, tag `0x7A` (Table D.7) | `E-AC-3_audio_descriptor`, tag `0xCC` (A/52 Table G.1) |
 
-Either way the descriptor's identification fields are read off the bitstream, not guessed: the
-service type (`bsmod`), the channel mode and rendered channel count, the surround mode
-(`dsurmod`), `bsid`, whether mixing metadata is present, and which independent substreams the
-stream uses. Two values are not in any bitstream, because they describe how services in a
-multiplex *relate* rather than what one stream contains, so they are omitted unless given —
-and checked against the stream's own `bsmod` either way: `asvc=` on what Table 5.7 calls a main
-service, or `mainid=` on what it calls an associated one, is a usage error rather than a
-descriptor that quietly says the wrong thing.
+These fields of the descriptor come from the bit stream:
 
-| Option | What it says |
+- the service type (`bsmod`) and `bsid`
+- the channel mode and the number of rendered channels
+- the surround mode (`dsurmod`)
+- the mixing metadata and the independent substreams.
+
+Two values are not in a bit stream, because they describe the *relation* between the services of a multiplex. They are only in the output if you give them:
+
+| Option | Meaning |
 |---|---|
-| `mainid=<0-7>` | The main-service number this service is (only valid on a **main** service) |
-| `asvc=<mask>` | Which main services an **associated** service may be reproduced with, one bit each — decimal, `0xNN`, or a comma-separated list of main-service numbers (`asvc=0,2`) |
+| `mainid=<0-7>` | The number of this **main** service |
+| `asvc=<mask>` | The main services that this **associated** service can play with. Give a decimal mask, a `0xNN` mask, or a list of numbers (`asvc=0,2`). |
+
+`ts` compares them with the `bsmod` of the stream (Table 5.7). `asvc=` for a main service, or `mainid=` for an associated service, is a usage error.
 
 ```bash
 forge ts commentary.ac3 commentary.ts atsc asvc=0,2
 ```
 
-Reading a `.ts` back out (`iclforge::containers::mpegts::demux`/`Reader`) decodes the same descriptor into
-`ReadStream::service` — see [muxing-and-sinks.md](../../library/muxing-and-sinks.md#demuxing-iclforgecontainersmpegtsdemux-iclforgecontainersmpegtsreader)
-for what does and does not survive the round trip.
+When you read a `.ts` file (`iclforge::containers::mpegts::demux` or `Reader`), the same descriptor goes into `ReadStream::service`. For the data that you get back, see [Muxing and sinks](../../library/muxing-and-sinks.md#demuxing-iclforgecontainersmpegtsdemux-iclforgecontainersmpegtsreader).
 
 ### Live & hardware
 
-Needs the platform's capture, passthrough, monitor or spatial backend — see the per-OS Platform
-notes pages ([Windows](../../platforms/windows.md), [Linux](../../platforms/linux.md),
-[Raspberry Pi](../../platforms/raspberry-pi.md), [macOS](../../platforms/macos.md),
-[Android](../../platforms/android.md)) for what's actually confirmed against real hardware on
-each OS.
+These commands need the capture, passthrough, monitor or spatial backend of the platform. For what has a test on real hardware, see [Windows](../../platforms/windows.md), [Linux](../../platforms/linux.md), [Raspberry Pi](../../platforms/raspberry-pi.md), [macOS](../../platforms/macos.md) and [Android](../../platforms/android.md).
 
 | Command | What it does |
 |---|---|
-| `devices` | Lists capture endpoints (microphones, playback-device loopbacks), and, when there are any, the MIDI inputs and game controllers `live positions=` takes |
-| `outputs` | Lists render endpoints and whether each supports AC-3/E-AC-3 passthrough |
-| `identify` | Walks the identify tone across an output's speakers: pink noise on one rendered channel at a time, placed by the routing patch, so which speaker each channel reaches can be heard rather than assumed. The stream is opened at the device's own channel count and each rendered channel placed by the patch — see [`identify`](#identify-hearing-which-speaker-a-channel-reaches) below |
-| `record` | Captures from a device straight to a file, metering live. `layout=`/`codec=` choose the shape (any layout up to 7.1.4, AC-3 or E-AC-3; with `codec=ac4`, AC-4 in mono, stereo, 5.0 or 5.1), `container=` the wrapper (`raw`, `mkv`, `ts`, `spdif`, `fmp4`), `watchdog=` how long a silent device is tolerated. If the endpoint turns out to be bitstreaming IEC 61937 rather than delivering PCM (an HDMI/S/PDIF capture card, or a loopback of a player set to bitstream), `record` recognises that within about a quarter of a second and writes the **elementary stream** instead of encoding the bursts as if they were audio — see [passthrough capture](#passthrough-capture) below |
-| `play` | Exclusive-mode IEC 61937 passthrough of an existing file, bare or inside a container — `bsid` decides AC-3 vs. E-AC-3. An AC-3 core with E-AC-3 dependents (A/52 §E2.3.1.2) plays as E-AC-3. When a `device_index` is named, `play` follows the sink: a source format it rejects gets transcoded to AC-3 or decoded to PCM automatically instead of refused — see [Following the sink](#following-the-sink) below. AC-4, which no receiver found takes over IEC 61937, is decoded and played as PCM, as `monitor` plays it (`follow=off`, which asks for passthrough alone, refuses it with exit `4`) |
-| `monitor` | Decodes an existing file, bare or inside a container, and plays it on an ordinary, non-bitstreamed output — the shared-mode preview path. For an Atmos-mode stream, this plays the 5.1 **bed** and reports the object count found: the decoder reads TS 103 420's object layer (OAMD/JOC) but this path does not render or export objects, so this is what a legacy decoder hears, not unmixed objects — use `decode` with `objects_dir` for the object audio itself. An AC-4 stream plays the presentation `presentation=` and the rest choose, with `decode`'s output level, DRC, dialogue enhancement and downmix options; on an endpoint with fewer channels than the presentation it folds by the stream's own downmix. It plays the channels a presentation decodes to: the layout renderer that puts a presentation's objects on speakers belongs to `decode` (and to Hearth), not to `monitor` or `play`. An E-AC-3 stream with a second independent substream (a second language, an audio description) plays one programme, as `decode` does: `programme=<0..7>`, or the first the stream carries, said as `programme 0 of 2 (0, 1)`. `play` sends a receiver that programme alone, cut out and renumbered as substream 0 when it is not already. |
-| `spatial` | Decodes an E-AC-3 stream's object layer and hands the objects to the platform's spatial renderer, each at its own OAMD position — the one playback path that renders objects as objects rather than as a bed. Windows only today; see [`spatial`](#spatial-objects-on-the-platform-renderer) below |
-| `live` | Capture → encode → optional live monitor and/or IEC 61937 passthrough, running continuously, still writing the file `record` always has. Everything `record` takes, plus a second clock-conformed capture device (`capture2=`), an object-slot budget and `map=` binding (`objects=`, `mode=atmos`), and a parallel 5.1 AC-3 leg for an AC-3-only receiver (`downmix=`) |
+| `devices` | Lists the capture devices: microphones, and the loopback of playback devices. If there are MIDI inputs or game controllers for `live positions=`, it lists them too. |
+| `outputs` | Lists the output devices, and shows which of them accept AC-3 or E-AC-3 passthrough |
+| `identify` | Plays noise on one speaker at a time (see [`identify`](#identify-hearing-which-speaker-a-channel-reaches)) |
+| `record` | Captures from a device to a file and shows the levels |
+| `play` | Sends a file to a receiver as IEC 61937 in exclusive mode |
+| `monitor` | Decodes a file and plays it on an ordinary output |
+| `spatial` | Plays the objects of an E-AC-3 stream through the spatial renderer of the platform. Windows only (see [`spatial`](#spatial-objects-on-the-platform-renderer)). |
+| `live` | Captures, encodes and writes a file. At the same time, it can monitor the audio and send it to a receiver. |
 
-`live`'s device arguments: `monitor_device`/`passthrough_device` take `-2` (default, leaves that
-leg off), `-1` (the default render endpoint), or an index from `outputs`. Either or both legs may
-run alongside the file `live` always writes.
+`play` and `monitor` read an elementary stream or a container.
 
-`live mode` (also shared with `atmos`): `channels` (default) encodes the captured channels onto
-`layout=` — stereo by default, anything up to 7.1.4 — placing them by direction the way `encode`
-places a file's; `atmos` pans capture channels into a 5.1 bed as objects, moving each one every
-frame the same way `atmos`'s synthetic orbit does, unless `positions=` names a real live position
-source instead — see **Live object positions** below. `layout=`/`codec=` describe a
-channel session only; `mode=atmos` always encodes the TS 103 420 shape and refuses either.
+#### `record`
 
-**Take shape and durability.** `record` and `live` both take `layout=`, `codec=`,
-`container=raw|mkv|ts|spdif|fmp4` (`cmaf` is an accepted alias for the last) and
-`watchdog=<seconds>` (see
-[Options & grammars](metadata-options.md#recordlive-options-record-live-container-layout-codec-watchdog)).
-`codec=ac4` encodes AC-4 (ETSI TS 103 190) in mono, stereo, 5.0 (`layout=L,C,R,Ls,Rs`) or 5.1 at
-48 or 44.1 kHz, with `dialnorm=` and `drc=`'s profile, an I-frame every 24 frames. `raw` writes its
-sync frames with their CRC, `ts` the DVB signalling `ts` writes, `spdif` IEC 61937-14's bursts,
-and `fmp4` a CMAF track fragmented at I-frames as `fmp4` fragments one; `mkv` is refused, as the
-`mkv` command refuses AC-4. `live`'s monitor decodes the AC-4, and its passthrough receiver gets
-the parallel 5.1 AC-3 leg below, since no receiver found takes AC-4 over IEC 61937.
-All five containers are written **incrementally, as the take runs**, through the same
-`RecordingSink` the GUI's own takes go through — so a take costs one frame of memory rather than
-the whole session, and a crash an hour in leaves an hour of playable file. A capture device that
-stops delivering audio ends the session as a failure (exit `5`) rather than leaving it looking
-healthy with nothing coming in; whatever was already written stays on disk.
+`layout=` and `codec=` set the output: a layout up to 7.1.4 in AC-3 or E-AC-3, or mono, stereo, 5.0 or 5.1 in AC-4. `container=` sets the container, and `watchdog=` sets how long a device can be silent.
 
-**Objects on a live session.** `live mode=atmos` allocates its object slots once, at session
-start — `objects=<N>` sets the budget, `map=` binds capture channels to slots with the same
-`obj`/`objm`/`none` grammar the Format tab's assignment table uses (see
-[Options & grammars](metadata-options.md#objects-and-map-modeatmos)). A slot with nothing bound to
-it is carried silent rather than changing the object count a decoder read from the first access
-unit.
+If the device supplies IEC 61937 bursts and not PCM, `record` writes the **elementary stream**. It finds this in a quarter of a second. See [Passthrough capture](#passthrough-capture).
 
-**Live object positions.** `positions=<source>` (`mode=atmos` only — refused with `mode=channels`,
-since there are no objects to place) swaps the built-in synthetic orbit for a real position source:
+#### `play` and `monitor`
+
+`play` finds AC-3 or E-AC-3 from `bsid`. An AC-3 core with E-AC-3 dependent substreams plays as E-AC-3. If you give a `device_index`, it changes the format when the device does not accept it (see [Following the sink](#following-the-sink)). We did not find a receiver that accepts AC-4 over IEC 61937. Thus `play` decodes AC-4 and plays it as PCM, the same as `monitor`. With `follow=off`, it refuses AC-4 (exit `4`).
+
+`monitor` plays these parts of a stream:
+
+- **An Atmos stream:** the 5.1 **bed**, with the number of objects in the report. This is what a decoder without Atmos plays. For the audio of the objects, use `decode` with `objects_dir`.
+- **An AC-4 stream:** the presentation that `presentation=` and the other options select. The options for the output level, DRC, dialogue enhancement and downmix are the same as for `decode`. If the device has fewer channels, `monitor` folds with the downmix of the stream. `monitor` and `play` do not render the objects of AC-4. `decode` and Hearth do.
+- **An E-AC-3 stream with more than one programme:** one programme, from `programme=<0..7>` or the first. `play` sends the same programme to a receiver, with the substream number 0.
+
+#### `live`
+
+`live` has all the options of `record`. It also has a second capture device (`capture2=`), object slots (`objects=`, `map=`) and a 5.1 AC-3 stream for a receiver that accepts only AC-3 (`downmix=`).
+
+`monitor_device` and `passthrough_device` accept these values. You can use none, one or the two:
+
+| Value | Meaning |
+|---|---|
+| `-2` | Off (the default) |
+| `-1` | The default output device |
+| 0 or more | A number from `outputs` |
+
+The mode has two values:
+
+- `channels` (the default) encodes the captured channels onto `layout=`. The default is stereo, and the maximum is 7.1.4. It uses the direction of each channel, the same as `encode`.
+- `atmos` makes each captured channel an object and pans it into a 5.1 bed. The objects move in each frame, the same as with the `atmos` command. With `positions=`, they get their positions from a live source. This mode always encodes the structure of TS 103 420, and refuses `layout=` and `codec=`.
+
+**Containers.** `record` and `live` write each container **while the capture runs**. They use the memory of one frame, or of one fragment for `fmp4`. If a device stops, the session ends with exit `5`, and the captured audio stays on the disk. For all the rules, and for `codec=ac4`, see
+[Options & grammars](metadata-options.md#recordlive-options-record-live-container-layout-codec-watchdog).
+
+**Objects.** The number of object slots is set at the start of the session. `objects=<N>` sets the number, and `map=` connects the capture channels to the slots. A slot without a channel is silent. See [Options & grammars](metadata-options.md#objects-and-map-modeatmos).
+
+**A receiver that accepts only AC-3.** If the session makes E-AC-3 or AC-4, `live` sends a parallel 5.1 AC-3 encode to the receiver. The file and the monitor get the full stream. `downmix=off` stops this.
+
+**Live object positions.** `positions=<source>` gets the positions of the objects from an external source. It is only for `mode=atmos`:
 
 | `positions=` | Source |
 |---|---|
-| `osc:[<bind>:]<port>` | OSC 1.0 over UDP: a show-control rig, a DAW, or any other sender |
+| `osc:[<bind>:]<port>` | OSC 1.0 over UDP: a show-control system, a DAW or a different sender |
 | `midi:<device>` | [Control changes from a MIDI input](#positions-from-midi) |
 | `gamepad:<device>` | [A game controller](#positions-from-a-game-controller), one object at a time |
 
-`<device>` is an index or part of a name from `forge devices`. On Linux it may also be the path of
-a device node (`/dev/snd/midiC1D0`, `/dev/input/js0`).
+`<device>` is a number or a part of a name from `forge devices`. On Linux, it can also be the path of a device node (`/dev/snd/midiC1D0`, `/dev/input/js0`).
 
-**OSC.** `<bind>` is `local` (the default — binds `127.0.0.1`, loopback only), `any` (binds `0.0.0.0`,
-every interface — a real security-relevant choice, not just a technical one: it opens the port to
-whatever else can already reach this machine, not just this process), or a dotted-quad IPv4
-literal. Never a hostname — there is no DNS resolution, so starting a session never blocks waiting
-for one to resolve. `<port>` is 1-65535.
+**OSC.** `<bind>` selects the network interface:
+
+| `<bind>` | Address |
+|---|---|
+| `local` | `127.0.0.1`, this computer only (the default) |
+| `any` | `0.0.0.0`, all the network interfaces. Each computer that can connect to this one can then send positions. |
+| An IPv4 address | That address |
+
+A host name is not permitted, because the program does no DNS lookup. `<port>` is 1 to 65535.
 
 ```text
 positions=osc:9000                 # loopback, port 9000 (the default bind)
@@ -1956,36 +2105,23 @@ positions=osc:any:9000             # every interface
 positions=osc:192.168.1.50:9000    # bind to one specific local address
 ```
 
-Once bound, the listener understands one address space, `<n>` 0-based and matching scene order:
+These are the OSC addresses. `<n>` is the number of the object, and the first object is 0:
 
 | Address | OSC type tag | Arguments |
 |---|---|---|
-| `/object/<n>/xyz` | `,fff` | x, y, z (float32) — the same room-anchored axes `atmos-path`'s own scene grammar uses (see [x/y/z above](#synthesis-generate-a-stream-from-nothing) and [Library → Spatial & Atmos](../../library/spatial-and-atmos.md)) |
-| `/object/<n>/gain` | `,f` | linear gain (float32), not dB |
-| `/object/<n>/lfe` | `,f` | linear `lfe_send` (float32) |
-| `/object/<n>/release` | `,` | no arguments — hands the object back to the orbit's own starting point |
+| `/object/<n>/xyz` | `,fff` | x, y, z (float32), with the same axes as [the scene file](#synthesis-generate-a-stream-from-nothing) (see also [Library → Spatial & Atmos](../../library/spatial-and-atmos.md)) |
+| `/object/<n>/gain` | `,f` | A linear gain (float32), not dB |
+| `/object/<n>/lfe` | `,f` | A linear `lfe_send` (float32) |
+| `/object/<n>/release` | `,` | None. The object goes back to its start position. |
 
-Any other address, or a message with the wrong argument count or type, is silently dropped and
-counted rather than treated as fatal to the session — a show-control rig sends plenty of traffic
-this listener has no use for, and none of it should end a take. A `/gain` or `/lfe` message that
-arrives before that object's first `/xyz` is held pending rather than applied or dropped, and takes
-effect the moment a position follows it.
+These rules apply:
 
-A bind failure — most often the port already in use — refuses the whole session (exit `4`,
-`kExitUnavailable`) rather than silently falling back to the orbit. That is deliberate, and
-different from `monitor=`/`passthrough=`: those are output legs whose absence still leaves a
-correct file behind, but `positions=` is an *input* — a silent fallback would put a different
-scene in the recorded file than the one asked for, discoverable only at playback.
+- The program ignores and counts a message with a different address, or with incorrect arguments. The session continues.
+- If `/gain` or `/lfe` comes before the first `/xyz` of an object, it applies when the position comes.
+- If the port is not available, the program refuses the session (exit `4`). It does not use the usual movement, because the file would then have an incorrect scene. This is different from the monitor and the passthrough, which have no effect on the file.
+- An object without a message stays at its start position, with the usual gain (`0.7 / sqrt(N)`). The start positions are apart from each other, because JOC cannot separate objects in the same direction.
 
-An object nothing has addressed yet holds exactly where the orbit's own formula would have started
-it at t=0 — still spread apart from its siblings (objects sharing a direction are exactly what JOC
-cannot separate, which is why the orbit spreads them at all) — at this session's own gain law
-(`0.7 / sqrt(N)`, the same one the orbit itself uses). A session with `positions=` on but nothing
-yet addressing some of its objects therefore degrades gracefully: those objects sit still and
-audible, never silent, never snapped to room centre.
-
-Status lines at session start and end report what actually happened (the text is in
-`apps/forge/cli/src/commands/live_audio.cpp`, searchable as `"positions:"`):
+The status lines at the start and the end show what occurred:
 
 ```text
 positions: OSC on 127.0.0.1:9000, objects 0-3 (/object/<n>/xyz|gain|lfe|release)
@@ -1993,8 +2129,7 @@ positions: OSC on 127.0.0.1:9000, objects 0-3 (/object/<n>/xyz|gain|lfe|release)
 positions: 812 datagrams, 796 updates applied, 12 dropped
 ```
 
-**Testing it.** Any OSC 1.0 sender works — TouchOSC, a DAW's OSC output, or a few dependency-free
-lines of Python:
+**To test it,** use an OSC 1.0 sender such as TouchOSC or a DAW, or this Python code:
 
 ```python
 import socket, struct
@@ -2013,64 +2148,57 @@ sock.sendto(osc_xyz(0, 0.8, 0.2, 0.0), ("127.0.0.1", 9000))
 forge live out.ec3 0 60 192 -2 -2 atmos positions=osc:9000
 ```
 
-That starts a 60-second object session listening on loopback port 9000; the Python snippet above
-moves object 0 to `x=0.8, y=0.2, z=0.0` — front-right of the room, at listener height — while it
-runs.
+The command starts a session of 60 seconds that listens on port 9000. The Python code moves object 0 to `x=0.8, y=0.2, z=0.0`, which is at the front right, at the height of the listener.
 
 #### Positions from MIDI
 
-MIDI channel 1 is object 0, channel 2 object 1, and so on. Each control change moves one axis:
+MIDI channel 1 is object 0, channel 2 is object 1, and so on. Each control change moves one axis:
 
-| Controller | Moves |
+| Controller | Function |
 |---|---|
-| 16, 17, 18 (General Purpose 1 to 3) | x, y, z, over the same ranges as OSC's; 64 is the middle of the room |
-| 48, 49, 50 | the least significant halves of those three, for a sender with 14-bit controls |
-| 7 (Channel Volume) | the gain, 0 to 1 |
-| 19 (General Purpose 4) | the LFE send, 0 to 1 |
-| 121 (Reset All Controllers) | hands the object back to its starting point |
+| 16, 17, 18 (General Purpose 1 to 3) | x, y and z, with the same ranges as OSC. 64 is the middle of the room. |
+| 48, 49, 50 | The least significant halves of those three, for a sender with 14-bit controls |
+| 7 (Channel Volume) | The gain, 0 to 1 |
+| 19 (General Purpose 4) | The LFE send, 0 to 1 |
+| 121 (Reset All Controllers) | The object goes back to its start position |
 
-Any other controller, and a channel with no object, is counted as dropped. An axis that no message
-has moved stays where the object started.
+The program ignores and counts all other controllers, and a channel without an object. An axis without a message stays at its start position.
 
 ```bash
-forge devices                                  # MIDI inputs (live mode=atmos positions=midi:<idx>)
+forge devices                                              # MIDI inputs (live mode=atmos positions=midi:<idx>)
 forge live out.ec3 0 60 384 -2 -2 atmos positions=midi:0
 forge live out.ec3 0 60 384 -2 -2 atmos positions=midi:nanokontrol
 ```
 
-On Linux the source reads the kernel's raw MIDI node, so it needs no ALSA library and one program
-at a time can have the port. A DAW that has only a sequencer port reaches it through the
-`snd-virmidi` module. On Windows it is a WinMM input, and on macOS a CoreMIDI source.
+- **Linux:** the program reads the raw MIDI node of the kernel. It does not need the ALSA library. Only one program at a time can use the port. If a DAW has only a sequencer port, use the `snd-virmidi` module.
+- **Windows:** the input is a WinMM input.
+- **macOS:** the input is a CoreMIDI source.
 
 #### Positions from a game controller
 
-The left stick moves one object across the room: up is toward the front. The right stick moves it up
-and down. A stick sets a speed, two seconds from wall to wall when hard over, so the object stays
-where you leave it. The shoulder buttons choose the next or the previous object, and the right-hand
-face button (B, or circle) hands the object back. The status line names the object that is chosen.
+| Control | Function |
+|---|---|
+| Left stick | Moves the object across the room. Up is to the front. |
+| Right stick | Moves the object up and down |
+| Shoulder buttons | Select the next or the previous object |
+| B (circle), the button on the right | The object goes back to its start position |
 
-Linux reads the joystick interface (`/dev/input/js*`). Windows reads XInput, so a controller that
-does not present itself as an Xbox one needs a driver that does. macOS reads the controller as a HID
-device.
+A stick sets a speed. At its limit, the object goes from wall to wall in two seconds. When you release the stick, the object stays at its position. The status line shows the selected object.
 
-When a MIDI port or a controller is unplugged, the session goes on: every object keeps its last
-position, a status line says that the device has gone, and the source opens it again when it is back.
-A device that is not there at the start refuses the session, as an OSC port in use does. Neither
-source has been used with a physical device by this project: the tests write to a stand-in for the
-device node on Linux, and the Windows and macOS layers are compiled only.
+- **Linux:** the program reads the joystick interface (`/dev/input/js*`).
+- **Windows:** the program reads XInput. A controller that is not an Xbox type needs a driver for this.
+- **macOS:** the program reads the controller as a HID device.
 
-**An AC-3-only receiver.** When the session's stream needs E-AC-3 but the chosen
-`passthrough_device` only bitstreams plain AC-3, `live` sends it a parallel 5.1 AC-3 encode of the
-bed the main plan already computed, while the file and the monitor still carry the full stream.
-An AC-4 session's receiver always gets that leg. `downmix=off` restores the plain refusal.
+These rules apply to MIDI and game controllers:
+
+- If the device disconnects, the session continues, and each object keeps its last position. A status line tells you, and the program opens the device again when it is back.
+- If the device is not there at the start, the program refuses the session, the same as for an OSC port in use.
+
+There is no recorded test with a MIDI device or a game controller. The tests write to a stand-in for the device node on Linux. For Windows and macOS, CI only compiles the code.
 
 ### `identify` — hearing which speaker a channel reaches
 
-Every other playback command hands audio to an output and trusts that the channels arrive where
-they are meant to. `identify` is the one that checks. It plays pink noise on one rendered channel
-at a time — the level an AVR's own test tone uses, and band-limited to 30–80 Hz for an LFE feed so
-a subwoofer is not asked for midrange — and prints which channel and which output each burst went
-to:
+`identify` tests if each channel goes to the correct speaker. It plays pink noise on one channel at a time, at the level of the test tone of an AVR. For the LFE, the noise is from 30 to 80 Hz. The command prints the channel and the output of each burst:
 
 ```bash
 forge identify                       # the default endpoint, its own speakers, 2 s each
@@ -2079,168 +2207,81 @@ forge identify 0 - 2 1,0,2,3,4,5     # the same, with the front pair swapped
 forge identify 0 5.1 2 - -30         # quieter: -30 dB RMS instead of -20
 ```
 
-The stream is opened at the **device's own** channel count rather than the programme's, and each
-rendered channel is placed at the output a routing patch names
-(`iclforge::audio::PcmOutput`, `iclforge::render::Routing`). That is what makes the check meaningful: an
-eight-channel HDMI endpoint is driven as eight outputs, not as six channels for a mixer to
-spread, and a channel with nowhere to go is reported as `not patched` instead of vanishing
-silently.
+The command opens the stream with the number of channels of the **device**, and not of the programme. A routing patch gives the output of each channel (`iclforge::audio::PcmOutput`, `iclforge::render::Routing`). Thus an HDMI device with eight channels gets eight outputs, and no mixer changes them. If a channel has no output, the report shows `not patched`.
 
-The patch is built from the endpoint's speaker mask where the backend reports one, so a 5.1
-programme on a 7.1 device lands on its front, centre, LFE and **side** pair and leaves the rear
-pair silent — which is what the mask says those outputs are, and not what counting outputs from
-zero would give. `layout` of `-` walks the device's own speakers; a named layout walks that
-instead, which is how a narrower device shows what it cannot place.
+If the backend gives the speaker mask of the device, the command makes the patch from it. For example, a 5.1 programme on a 7.1 device goes to the front, centre, LFE and **side** outputs, and the rear pair is silent. `layout` with the value `-` uses the speakers of the device. A named layout shows which channels the device cannot play.
 
-A tone heard from a speaker other than the one the line names means the room is wired
-differently from the patch. Pass a patch of your own to match it: one token per rendered channel,
-each an output index or `-`.
+If you hear a tone from a different speaker than the line shows, the room does not agree with the patch. Give your own patch, with one value for each channel: the number of an output, or `-`.
 
 ### `spatial` — objects on the platform renderer
 
-`spatial` decodes an E-AC-3 stream's object layer and submits each reconstructed
-object to the operating system's own spatial renderer at the position its OAMD carries, instead
-of folding the objects into a bed first. On Windows that renderer is
-`ISpatialAudioObjectRenderStream`, reached through `iclforge::audio::SpatialObjectSink`; no other
-backend in the tree implements one, so on Linux, macOS and Android the command is listed and
-reports itself unavailable — the same treatment the capture and passthrough commands get where
-their backends are missing (`Needs::kSpatial` in `apps/forge/cli/src/main.cpp`, answered by
-`libs/audio/src/backend/<os>/audio_backend.cpp`).
+`spatial` decodes the object layer of an E-AC-3 stream. It sends each object with its OAMD position to the spatial renderer of the operating system. On Windows, this is `ISpatialAudioObjectRenderStream`, through `iclforge::audio::SpatialObjectSink`. Linux, macOS and Android have no such backend, and there the command shows that it is not available.
 
 ```bash
 forge spatial programme.ec3       # the default endpoint
 forge spatial programme.ec3 2     # an index from 'forge outputs'
 ```
 
-Two refusals come before anything is decoded. A plain AC-3 input is rejected because only E-AC-3
-carries the object layer, with the error naming `monitor` as the command that plays an AC-3 bed;
-an AC-4 input gets the same refusal (exit `2`), since `spatial` reads E-AC-3's object layer alone
-and does not take AC-4's objects.
-An endpoint with no spatial format enabled on it — `GetMaxDynamicObjectCount` reading zero — is
-rejected with exit `4`, rather than quietly falling back to an ordinary render path: that
-fallback would make `spatial` indistinguishable from `monitor` while claiming to be something
-else.
+The command refuses these before it decodes:
 
-Every dynamic object goes out at its own position, converted from TS 103 420 §4.2.1's
-room-anchored cube to the renderer's listener-relative metres; the bed's LFE goes out as a static
-object, which is the only shape it can take (§6.3.2.2 never makes the LFE a JOC output, so it is
-only ever a coded channel). The axis correspondence is exact. The metre scale is not: OAMD's cube
-carries no absolute size, so the room half-extents in `apps/forge/cli/src/commands/live_audio.cpp` — 2 m to
-each side wall, 2 m front and back, 1 m to ceiling and floor — are a plausible small room rather
-than a measured one. Moving an object moves it in the right direction by the right proportion, at
-an approximate absolute distance. The session prints its object count and endpoint at the start,
-and the access units played, active dynamic objects and underruns at the end.
+- An AC-3 input, because only E-AC-3 has the object layer. The error tells you to use `monitor`.
+- An AC-4 input (exit `2`), because `spatial` does not read the objects of AC-4.
+- A device without a spatial format (`GetMaxDynamicObjectCount` is zero, exit `4`). The command does not change to an ordinary output, because that is the function of `monitor`.
 
-`spatial` builds its `iclforge::ac3::DecoderConfig` from the same options `decode` and `monitor` do, so the
-decode-side tokens above (`drc=`, `heavy`, `conceal=`, `fast-imdct=off`) reach it, and
-`verify-objects` checks each frame's object signature here as it does there, and `gate-objects`
-renders the objects of the frames that verify and the bed of the rest. Two do not reach it:
-`run_spatial` leaves `fast-mdct=off` and `joc-domain=` out of the config it builds, so the JOC
-reconstruction on this path always takes the defaults — the fast forward MDCT, in the QMF domain.
+**The positions.** Each dynamic object has its own position, which the command converts from the room of TS 103 420 §4.2.1 to metres from the listener. The LFE of the bed is a static object, because §6.3.2.2 does not make it a JOC output.
 
-The §7.8 output-stage tokens (`channels=`, `downmix=`) have no purpose here, since what reaches
-the renderer is the objects rather than a fold — and they are not safe to assume harmless either:
-`run_spatial` takes the bed's LFE from the decoded channel list's last entry, and a fold replaces
-that list with its own output. What such a run actually submits has not been checked, so leave
-both tokens off this command.
+The directions are exact. The distances are not, because OAMD gives no size for the room. The command uses a small room: 2 m to each wall, and 1 m to the ceiling and the floor.
 
-What is confirmed against hardware and what is not is set out on the
-[Windows](../../platforms/windows.md#audio-backend-wasapi) page: the sink has activated and rendered
-this project's own Atmos stream against an endpoint with Windows Sonic enabled, and the
-no-spatial-format refusal was confirmed against two endpoints. Nobody has yet listened and
-confirmed that the objects arrive from where their positions say they should.
+At the start, the session shows the number of objects and the device. At the end, it shows the access units, the active dynamic objects and the underruns.
+
+**The options.** `spatial` has the decode options of `decode` and `monitor`, such as `drc=`, `heavy`, `conceal=`, `fast-imdct=off`, `verify-objects` and `gate-objects`. With `gate-objects`, a frame that does not verify plays as the bed. Two options have no effect: `fast-mdct=off` and `joc-domain=`. The JOC reconstruction always uses the defaults.
+
+Do not use `channels=` and `downmix=` with this command. They have no function for objects. The command gets the LFE from the last decoded channel, and a fold changes that channel. There is no recorded test of the result.
+
+**Tests.** The [Windows](../../platforms/windows.md#audio-backend-wasapi) page shows what has a test on hardware. The command played an Atmos stream of this project on a device with Windows Sonic. The refusal of a device without a spatial format has a test on two devices. There is no recorded listening test of the positions.
 
 ### Following the sink
 
-When `play` is given a `device_index`, it first asks what that sink actually
-accepts before committing to a format — its own EDID/ELD-carried CEA-861 Short Audio
-Descriptors where a backend can read them (real today only on ALSA — see
-[Linux](../../platforms/linux.md)), the same live probe `outputs` uses everywhere else, noted on
-stderr when that fallback happens. A source format the sink rejects then gets an automatic
-fallback instead of a plain refusal:
+When you give a `device_index` to `play`, it finds out which formats the device accepts. Where the backend can read them, it uses the CEA-861 Short Audio Descriptors in the EDID or ELD of the device. At this time, only ALSA supplies them (see [Linux](../../platforms/linux.md)). For the other backends, it uses the live probe of `outputs`, and tells you on stderr.
 
-- **E-AC-3 on an AC-3-only sink** is transcoded to AC-3 first (`transcode`, run
-  against a temporary file and cleaned up afterwards — dialnorm, `compr` and the mix metadata
-  carry across exactly as a direct `forge transcode` call would), then that AC-3 plays the way
-  a plain AC-3 source file always has. This is the "no 5.1 PCM over optical" case: an optical
-  link can carry compressed AC-3 up to 640 kbit/s but never multichannel PCM, so a 5.1 E-AC-3
-  source has no other way through — what used to take `forge transcode in.ec3 tmp.ac3 448`
-  followed by `forge play tmp.ac3 <device_index>` is now one command.
-- **A sink that bitstreams neither AC-3 nor E-AC-3** falls back to decoded PCM instead —
-  `forge monitor`'s own path, which folds a wide programme down to the endpoint's real channel
-  count per §7.8 rather than handing it to a shared-mode mixer to average down however it sees
-  fit.
-- **A sink that accepts neither a bitstream fallback nor PCM** gets the plain refusal `play` has
-  always given.
+If the device does not accept the source format, `play` changes it:
 
-`follow=off` disables all of the above and restores that plain refusal unconditionally — the
-escape hatch for a script that wants a hard failure rather than an automatic re-encode. The
-default endpoint (no `device_index` given) is unaffected either way: its capabilities were
-never probed before this either, and it is taken at its word exactly as before.
+- **E-AC-3 on a device that accepts only AC-3.** `play` transcodes the stream to AC-3 in a temporary file, and plays that. The result is the same as with `forge transcode`, and thus keeps the dialnorm, `compr` and the mix metadata. An optical link can carry AC-3 up to 640 kbit/s, but not PCM with more than two channels.
+- **A device that accepts neither AC-3 nor E-AC-3.** `play` decodes the stream to PCM, the same as `monitor`. It folds the programme to the number of channels of the device, as §7.8 specifies.
+- **A device that also does not accept PCM.** `play` refuses the stream.
 
-AC-4 takes none of these paths. No receiver found takes it over IEC 61937, so `play` decodes an
-AC-4 stream to PCM on an ordinary output whatever the sink accepts, and with `follow=off`, which
-asks for passthrough alone, it refuses the stream (exit `4`).
+`follow=off` stops these changes, and `play` refuses the stream. Use it for a script that must get an error. Without a `device_index`, `play` does not examine the default device, and `follow=` has no effect.
+
+**TrueHD.** If the device does not accept MAT, `play` plays the decode, or AC-3 for a device whose PCM is stereo. `follow=off` refuses the stream.
+
+AC-4 does not use these rules. `play` always decodes it to PCM on an ordinary output, and refuses it with `follow=off` (exit `4`).
 
 ```bash
 forge play programme.ec3 2 follow=off   # refuse instead of adapting
 ```
 
-`live container=fmp4`: the output path names a **folder**, written as the session runs rather than
-at the end — `init.mp4` first, then a `segment*.m4s` for each fragment as it closes, with
-`audio.m3u8`/`master.m3u8`/`manifest.mpd` rewritten each time. While the session is running those
-manifests are live-shaped (no `#EXT-X-ENDLIST`, a `type="dynamic"` MPD with an
-`availabilityStartTime`), so the folder is a servable origin mid-session; a clean stop flushes the
-trailing partial fragment and closes both to their VOD/static forms. `fmp4-window=<n>` lists only
-the last *n* segments, for an origin that deletes segments behind itself. Nothing is held in
-memory beyond one fragment, unlike `container=mkv`/`raw`, which still accumulate the take. See
-[Options & grammars](metadata-options.md#container) for the full
-grammar.
-
-`live capture2=<index>`: the `capture_device` positional stays the session's clock master, paced
-exactly as it always has been; `capture2=` adds a second, independently-clocked device (see
-[Options & grammars](metadata-options.md#capture2) for the full grammar) whose
-stream is resampled to track the master, with the measured drift printed at session end.
-
 ### Passthrough capture
 
-A capture endpoint fed IEC 61937 hands the bursts over as ordinary PCM. Nothing in any capture
-API says "this is Dolby Digital", so a recorder that takes the samples at face value encodes
-noise. `record` and `live` both look for the burst framing — a `Pa`/`Pb` preamble every
-repetition period with a `0x0B77` syncframe behind it — over roughly the first quarter-second of
-each session, and act on what they find:
+If a device receives IEC 61937, it supplies the bursts as ordinary PCM. No capture API shows that the data is Dolby Digital. An encode of these samples would give noise. Thus `record` and `live` look for the bursts in the first quarter of a second. A burst has a `Pa` and `Pb` preamble in each period, with a `0x0B77` syncframe after it.
 
-- **`record`** switches to writing the elementary stream. Nothing is re-encoded, the `bitrate`
-  argument stops applying, and the output is bit-identical to what the source sent. The carrier
-  already gone past is kept, so the recording starts at the first burst rather than a
-  quarter-second into it. A device running at a rate AC-3 cannot encode at — 192 kHz is exactly
-  the E-AC-3 carrier's 4× — is no longer refused outright: that rate is now checked only once
-  the bitstream question has been answered no.
-- **`live`** stops with an error naming `record` and `unspdif`. A live session mixes, resamples
-  a second device into lockstep, meters, monitors and can pan objects, none of which mean
-  anything applied to burst data; switching modes mid-session would produce a file whose first
-  quarter-second is a different thing from the rest.
+- **`record`** then writes the elementary stream, with the same bits as the source. The `bitrate` argument has no effect. The recording starts at the first burst. The capture can have a sample rate that AC-3 cannot encode, such as 192 kHz, which is the E-AC-3 carrier rate for 48 kHz.
+- **`live`** stops with an error that names `record` and `unspdif`. A live session mixes, resamples and pans the audio, and you cannot do that with burst data.
 
-For a capture already saved to disk, `unspdif` does the same job offline.
+For a capture that is already in a file, use `unspdif`.
 
-None of this has been confirmed against a real HDMI or S/PDIF capture device — see
-[Windows](../../platforms/windows.md#audio-backend-wasapi) for exactly what is and is not verified
-against hardware. What is verified is the framing itself, both ways, against FFmpeg's `spdif`
-muxer as an independent oracle.
+There is no recorded test with an HDMI or S/PDIF capture device (see [Windows](../../platforms/windows.md#audio-backend-wasapi)). The burst format has a test in the two directions against the `spdif` muxer of FFmpeg.
 
 ### Self-description & scripting
 
 | Command | What it does |
 |---|---|
-| `help` | With no argument, the whole usage listing. With a command name, just that command's row and the option grammars it actually uses — not the ~130 lines of prose an argument error used to print. `help exit-codes` prints the exit-code table below. |
-| `man` | A section-1 groff man page on stdout, generated from the same command table. `cmake --build` writes it to `forge.1` and `cmake --install` puts it under `share/man/man1`. |
-| `completions` | A completion script for `bash`, `zsh`, `fish` or `powershell` on stdout, generated from the same table plus the option list. Installed under the conventional per-shell directories; the Homebrew formula places the bash and fish halves through Homebrew's own helpers. |
+| `help` | Shows all the usage text. With the name of a command, it shows that command and its options only. `help exit-codes` shows the exit codes. |
+| `man` | Writes a man page (section 1) to stdout. `cmake --build` writes it to `forge.1`, and `cmake --install` puts it into `share/man/man1`. |
+| `completions` | Writes a completion script for `bash`, `zsh`, `fish` or `powershell` to stdout. The install puts the scripts into the usual directory of each shell. The Homebrew formula installs the bash and fish scripts. |
 
-`forge <command> --help` (or `-h`) is `forge help <command>` spelled the other way round, and
-works even when the rest of the command line would not have satisfied that command.
+All three come from the same table of commands. `forge <command> --help` (or `-h`) is the same as `forge help <command>`. It operates also if the other arguments are not correct.
 
-Every command also takes `quiet` (no status output at all — errors and, for a `-` output, the
-payload) and `verbose` (the stderr progress line whatever the run's length). See
+Each command also has `quiet` (no status output) and `verbose` (always shows the progress line on stderr). See
 [Options & grammars](metadata-options.md#common-options-every-command-quiet-verbose).
 
 ### Exit codes
@@ -2248,20 +2289,16 @@ payload) and `verbose` (the stderr progress line whatever the run's length). See
 | Code | Meaning |
 |---|---|
 | `0` | Success |
-| `1` | Usage — a bad or missing argument, an unknown command or option, or a configuration the encoder cannot express |
-| `2` | Input — unreadable, absent, or not a valid stream |
-| `3` | Output — the destination could not be created, written or finalized |
-| `4` | Unavailable here — this build or machine cannot run the command at all |
-| `5` | Runtime — the run started and then failed (a capture dropout, an output device that went away, a measurement with nothing to measure) |
+| `1` | Usage: an incorrect or missing argument, an unknown command or option, or a configuration that the encoder cannot make |
+| `2` | Input: a missing file, a file that the program cannot read, or a stream that is not valid |
+| `3` | Output: the program could not make, write or complete the file |
+| `4` | Not available: this build or this computer cannot do the command |
+| `5` | Runtime: the run started and then failed. Examples are a device that stopped, or a measurement with no audio to measure. |
 | `6` | A QC gate failed |
-| `7` | Internal — an exception escaped a command |
+| `7` | Internal: an exception came out of a command |
 
-`forge help exit-codes` prints the same table with a sentence on each; see
-[Options & grammars](metadata-options.md#exit-codes) for the full descriptions and a worked
-`qc` example.
+`forge help exit-codes` prints this table. For full descriptions and an example with `qc`, see [Options & grammars](metadata-options.md#exit-codes).
 
 ## Next
 
-[Options & grammars](metadata-options.md) — the options encoding commands take after their
-positional arguments (and which commands ignore which), plus the full `layout`, `tools` and
-`vbr` grammars.
+[Options & grammars](metadata-options.md): the options of the commands, and the `layout`, `tools` and `vbr` arguments.

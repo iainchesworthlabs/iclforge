@@ -1,256 +1,136 @@
 # Keyboard, text size and diagnostics
 
-This page is what forge-gui offers a person who is not using a mouse, or who needs the window larger,
-or who is writing a bug report. It also says what is still missing, because most of this landed in
-one pass on 2026-09-06 and the window is large.
+This page explains how to use Forge without a mouse, how to make the text larger, and how to save data for a bug report. It also lists what is not complete.
 
-Crucible's equivalent page is [Keyboard and screen readers](../../crucible/accessibility.md). The two
-windows share `Theme.qml`, `SegmentedControl.qml` and `FocusRing.qml`, so the type scale, the
-palettes and the focus ring are the same thing in both; the rest of this page is forge-gui's own.
+Crucible has a similar page, [Keyboard and screen readers](../../crucible/accessibility.md). The two windows use the same `Theme.qml`, `SegmentedControl.qml` and `FocusRing.qml`,
+so the text sizes, the palettes and the focus ring are the same.
 
 ## Text size
 
-**Settings → Appearance → Text size** is 100%, 125%, 150%, 175% or System, the same five choices
-Crucible offers and stored under the same name, so a person who has set one is not surprised by the
-other.
+**Settings > Appearance > Text size** is 100%, 125%, 150%, 175% or System.
 
-100% is the default and is the size the window is drawn at. System reads the point size the
-platform's theme reports and counts 9 pt as 100%: 9 pt is the base size on Windows, and the
-desktop's own Text size setting scales it, which is how that setting reaches forge-gui. Several Linux
-desktops report 10 or 11 pt with nothing about text size touched, so System starts the window 11 to
-22% larger there — pick a percentage if that is not what you want.
+100% is the default. System uses the point size of the platform theme, where 9 pt is 100%. On Windows, 9 pt is the base size, and the Text size setting of Windows changes it.
+Many Linux desktops use 10 or 11 pt, so System makes the window 11 to 22% larger there. If you do not want this, select a percentage.
 
-Every size in the window follows it. That is worth stating plainly because it was claimed before it
-was true: `Theme.qml` said "a literal `pixelSize` in a view is a size that cannot follow the
-person's text-size setting, so there are none", which was true of Crucible and had never been true
-of forge-gui — on 2026-09-06 its QML held 377 literal type sizes (376 `font.pixelSize` values and
-one `SegmentedControl.fontSize`) and there was no text-size setting at all, so the theme's
-`fontScale` sat at 1.0 for the life of the process. All 377 now read from the scale.
+All the text sizes in the window change with this setting. The heights of these controls also change:
 
-Type size is only half of it. A control whose **height** is a fixed number grows its label inside a
-box that does not move, and at 175% that clips. These grow with the setting instead — most by
-taking their height from their own label, the two fixed lanes by multiplying the lane by the
-scale:
+- the bed and low-frequency buttons on the Format tab
+- the tab bar and the run strip
+- the command line and the Encode button
+- all the standard controls: buttons, checkboxes, lists and number boxes.
 
-- the bed and low-frequency chips on the Format tab;
-- the tab bar and the runs strip (both are fixed lanes by design — the runs lane's cap is what
-  stops a layout feedback loop — so their heights scale with the text rather than following a
-  label);
-- the command-line chip and the Encode button;
-- every standard control (buttons, checkboxes, combo boxes, spin boxes), which size themselves.
+These areas have some fixed heights, so large text can be cut off:
 
-These do not, and can clip at the larger sizes: the Guided wizard (twenty-one fixed heights), the
-Objects and Live session tabs, the assignment table, the channel meters, and the QC, Inspect
-objects, Stream player and About dialogs. Settings holds one. They are on the list.
+- Guided
+- the Objects and Live session tabs
+- the assignment table and the channel meters
+- the QC, Inspect objects, Open stream, About and Settings dialogs.
 
 ## What can be done without a mouse
 
-The controls a person cannot avoid on the way to an encode are reachable with `Tab` and pressed
-with `Space` or `Return`:
+Use `Tab` to go to a control, and `Space` or `Return` to press it:
 
-| Where | What Tab reaches |
+| Area | What you can reach with `Tab` |
 | --- | --- |
-| Header | The Guided / Advanced / Expert switch, and the QC, Inspect, Open stream, Settings and About buttons. |
-| Input rail | The File / Live capture switch, Choose WAV, Assign, and per source its own Remove and Start offset. |
-| Format tab | The presets, the codec, rate and container controls, the bed chips, the low-frequency chips and the extras. |
-| The tab bar | Format, AC-4, Objects, Live session, Coding tools, Metadata — whichever the current tier and codec show. |
-| Command bar | The `forge` chip (which opens its popover, `Esc` closes it) and the Encode button. |
-| Runs strip | Each run's own chip, which opens that run's details, and its Cancel, Play, Show in folder, Details and More… buttons. |
+| Header | The tier switch, and the QC, Inspect, Open stream, Settings and About buttons. |
+| Input rail | The File / Live capture switch, Choose WAV, Assign, and the Remove button and Start offset of each source. |
+| Format tab | The presets, the codec, rate and container controls, the bed buttons, the low-frequency buttons and the extras. |
+| Tab bar | Format, AC-4, Objects, Live session, Coding tools and Metadata, if the tier and the codec show them. |
+| Command bar | The `forge` command line (`Esc` closes its window) and the Encode button. |
+| Run strip | Each run, and its Cancel, Play, Show in folder, Details and More… buttons. |
 
-Inside a segmented control — the tier switch, the File / Live capture switch, the meters' Coded /
-Rendered switch, and Settings' Theme, Text size and Meters switches — `Left`, `Right`, `Home`
-and `End` choose, and `Left` from the first wraps to the last. That behaviour is
-`SegmentedControl.qml`'s and predates this pass.
+In a segmented control, use `Left`, `Right`, `Home` and `End`. `Left` on the first item goes to the last item. These controls are segmented: the tier switch, File / Live capture,
+Coded / Rendered, and Theme, Text size and Meters in Settings.
 
-Whatever has the keyboard draws a two-pixel ring just outside its own border. Clicking a chip does
-not move the keyboard to it, so a mouse user sees no rings.
-
-A control that cannot be pressed is not a tab stop either: object mode locks the bed and the
-low-frequency count, and while it does, `Tab` steps over them rather than landing on something that
-ignores the press.
+The control that has the focus has a two-pixel ring around it. When you click a button, the focus does not go to it. `Tab` skips a control that is locked. For example, object mode locks
+the bed and the low-frequency buttons.
 
 ## What a screen reader is told
 
-Each control carries a role and a name. Where a control repeats — one Remove per source, one Cancel
-or Play per run — the name says **which**: "Remove stems.wav", "Play run 4 to the receiver". A
-column of a dozen identical "Remove"s tells a reader nothing, and that is what these were.
+Each control has a role and a name. If there is more than one of the same control, the name tells you which one it is: "Remove stems.wav", "Play run 4 to the receiver".
 
-Where a control has a visible label to borrow, its name comes from the same data that label reads
-rather than from a second copy typed beside it — every per-source and per-run control, the extras
-checkboxes, the bed chips and the Guided wizard's four room questions. Two of those are held by a
-test: `tst_keyboard.qml` reads the model row the first two extras checkboxes draw, and the choice
-list a bed chip draws, and compares the accessible name against that rather than against a literal
-typed into the test. That catches a name that has drifted from the data; it would not catch a
-second copy that still happens to match it. The per-source controls, the per-run controls and the
-wizard's four room questions are written the same way and checked by reading the code — a name
-typed a second time in one of those would fail no test. A few controls have no visible label of
-their own — the File / Live capture switch, the meters' Coded / Rendered switch — and carry a
-short written name instead, which is the one case where the two can be edited apart.
-
-Two kinds of control were silently unnamed before this pass and are not now. The extras
-checkboxes, whose labels are Texts beside the box rather than the box's own `text`, take their
-name and their channel tokens from the same model row the visible label reads. And eight of the
-window's fourteen segmented control groups had no name at all — a reader announced an unnamed
-group of radio buttons, with the segments named and the question they answer not. All fourteen
-carry one now: the tier switch, the File / Live capture switch, the meters' Coded / Rendered
-switch and the object-motion switch were named in this pass, and the Guided wizard's four room
-questions bind theirs to the label in the column beside them, which costs no second copy of the
-text. `tst_keyboard.qml` asserts that the six reachable from the window itself are named and that
-no two share a name.
+The name of a control usually comes from the same data as its label, so the two agree. This applies to the controls for each source and each run, the extras, the bed buttons, and the room
+questions in Guided. Controls without a label have a short name of their own: File / Live capture, and Coded / Rendered.
 
 ## Saving a diagnostics file
 
-**Settings → Diagnostics → Save diagnostics…** writes a plain-text file wherever you choose.
-Nothing is sent anywhere; the file is yours to read before you attach it to anything.
+**Settings > Diagnostics > Save diagnostics…** writes a text file. Forge does not send it. Read it before you attach it to an issue.
 
-It carries the versions, this machine's platform and Qt build, what is loaded, the encode plan, the
-settings in force, the run history and the last errors, followed by the recent messages the window
-logged.
+The file contains:
 
-It does not carry:
+- the versions
+- the platform: the operating system, the kernel, the CPU, Qt, the QPA plugin and the locale
+- the number of capture and output devices, but not their names
+- the names of the sources, without their folders, and the encode plan
+- the settings (twenty-two `workbench/` keys)
+- the runs: the number, the file name, the status, the rate, the duration and the error
+- the last errors and the last messages of the window.
 
-- the signing key, in any form. The report says whether `ICLFORGE_SIGNING_KEY_FILE` and
-  `ICLFORGE_SIGNING_KEY` are set and never what they hold, and any setting under `signing/` is
-  written as `<withheld>` whatever value reached the renderer;
-- the value of any other environment variable — the environment is never enumerated;
-- one sample of audio, or any part of a file you loaded.
+The file does not contain:
 
-It does name your machine and the folder you write into. The platform section carries the OS name
-and version, the kernel, the CPU architecture, the Qt version, the QPA plugin and the system
-locale, and how many capture and output devices this machine offers — counts, not device names.
-The settings section carries twenty-two `workbench/` keys as they stand, and two of them hold text
-of your own rather than a choice from a fixed list: `outputFolder`, the folder runs are written
-into, printed as the `file:///…` URL the folder picker returned, which on most machines contains
-your account name (a store that has never held that key reads `(default)` instead); and
-`namePattern`, the naming rule saves follow. The plan carries the output file's base name; each
-run in the history is listed by number, base name and status, with its rate, duration and any
-failure text; and the recent messages are the window's own status lines. Read the file before you
-attach it to an issue.
+- the signing key. The file tells if `ICLFORGE_SIGNING_KEY_FILE` and `ICLFORGE_SIGNING_KEY` are set, but not their values. A setting below `signing/` is `<withheld>`.
+- the value of any other environment variable
+- audio, or a part of a file that you loaded.
 
-Sources are named the way the input rail names them, by base name and shape rather than by the
-folder they were opened from. The status messages the log carries name files the same way today —
-"Could not read stems.wav: …", "Wrote 212 frames … to take.ec3" — but nothing enforces that for a
-message somebody adds later, which is the other reason the file is written where you choose,
-yours to read, rather than sent.
+!!! note "The file can contain your account name"
+    The `outputFolder` setting is the full `file:///…` address of a folder, which frequently contains your account name. The `namePattern` setting is your own text. A new message in a later
+    version could also contain a folder.
 
-The rule lives in `apps/forge/gui/src/gui_diagnostics.hpp` and is held in two places: structurally, because
-the report is composed from named fields and there is no field for a key or for sample data; and by
-a final pass that replaces every spelling of the two signing values with `<withheld>`.
-`apps/forge/gui/tests/test_gui_diagnostics.cpp` holds it on every CI leg, including the ones that build no
-window, and `tst_diagnostics.qml` holds the other half — that the controller fills those fields
-from what the window is actually showing.
+For developers: the rule is in `apps/forge/gui/src/gui_diagnostics.hpp`. The fields of the report are fixed, and none of them is for a key or for audio. A last step replaces each form of the two signing
+values with `<withheld>`. `apps/forge/gui/tests/test_gui_diagnostics.cpp` examines this in each CI job. `tst_diagnostics.qml` makes sure that the fields agree with the window.
 
 ## Motion
 
-**Preferences → Appearance → Motion** is System, Reduced or Full, the same three choices Crucible
-and Hearth offer. System follows the operating system's own request to cut back animation;
-Reduced and Full are the person's answer and win over it. Unlike Crucible's and Hearth's, the
-choice is kept with this window's other appearance settings (`workbench/motion`, beside
-`workbench/theme`, `workbench/palette` and `workbench/textScale`), and it applies when Preferences
-is saved.
+**Settings > Appearance > Motion** is System, Reduced or Full. System uses the setting of the operating system. Reduced and Full ignore it. Forge keeps your selection in `workbench/motion`, and applies it
+when you click **Save**.
 
-Under Reduced:
+With Reduced:
 
-- the busy mark beside a file in the QC, Object inspector and Stream player dialogs, and beside
-  an export, is three still squares instead of a turning spinner;
-- the Guided wizard's movement preview, which loops the authored paths for as long as the step is
-  open, stops, with each object at the start of its path. The sentence under it still says the
-  paths loop; it is describing the paths, and the preview is still.
+- Three squares that do not move replace the spinner in the QC, Inspect objects and Open stream dialogs.
+- The movement preview in Guided stops, with each object at the start of its path. The text below it does not change.
 
-The style's own scroll-bar fade (200 ms of opacity after a pause) is the style's and is not
-changed; it is a fade, not movement. The encode progress bars, the meters and the object
-positions move because the signal does and are not touched. How each platform's setting is read is
-on [Crucible's page](../../crucible/accessibility.md#motion).
+The progress bars, the meters and the positions of the objects follow the signal, so they do not change. The scroll bars continue to fade. The
+[page of Crucible](../../crucible/accessibility.md#motion) tells you how each platform gives its setting.
 
 ## Colour and contrast
 
-The palettes are `Theme.qml`'s, shared with Crucible and checked by the test suite rather than by
-eye. The measured numbers, including the fill and label of a primary button, are on
-[Crucible's page](../../crucible/accessibility.md#colour-and-contrast); they apply here unchanged
-because they are the same tokens.
+Forge and Crucible have the same palettes (`Theme.qml`), and the tests measure their contrast. The [page of Crucible](../../crucible/accessibility.md#colour-and-contrast) gives the values.
 
-Two places in this window are not the shared controls and take the pair directly: the first-run
-screen's primary card, the Guided and Karaoke steps' current dot, the tab badge and the channel
-meter's CLIP box are filled with `Theme.accentFill` and lettered in `Theme.accentText`, and the
-window's selection colour (a highlighted item, selected text, the style's progress fill) is the
-same pair.
+These items use `Theme.accentFill` with `Theme.accentText`:
+
+- the primary card of the first-run screen
+- the dot of the current step in Guided and Karaoke
+- the number on a tab, the CLIP box and the selection colour.
 
 ## What is still mouse-only
 
-Reachable by mouse, and not yet by keyboard:
+You cannot reach these with `Tab`:
 
-- **the Guided wizard's hand-drawn press targets** — the step dots, the source cards, the rate
-  cards and the destination cards, none of which is a tab stop. Its Back and Next buttons, its
-  four room questions and the standard controls between them are reachable, so a person can walk
-  the steps; the cards they would choose with on the way are the gap;
-- **the object list rows** on the Objects tab and in a live session, and the room plan, elevation
-  and motion timeline beside them;
-- **the per-device Remove** in the Live capture branch of the input rail;
-- **the CLIP box** on a channel meter, which clears that channel's clip latch;
-- **the first-run screen's** three cards;
-- **the "Coding tools and broadcast metadata →" link** that switches to Expert, below the
-  loudness block on the Format tab in Advanced.
+- **In Guided:** the step dots, and the cards for the source, the rate and the destination. You can reach Back, Next, the four room questions and the standard controls.
+- **On the Objects tab and in a live session:** the rows of the object list, the room views and the timeline.
+- **In Live capture:** the **Remove** button of each device.
+- **On a meter:** the CLIP box, which clears the CLIP mark.
+- **On the first-run screen:** the three cards.
+- **On the Format tab in Advanced:** the link "Coding tools and broadcast metadata →".
 
-Everything in that list already reports a role and a name, so a screen reader describes it
-correctly; what is missing is the tab stop and the key handling. Adding them is the same four lines
-per control that the bed chips got, and the next pass should take the Guided wizard first — it is
-the tier the window opens in.
+Each of these has a role and a name, so a screen reader can describe it.
 
 ## What has not been checked
 
-Most of what this page describes is checked by reading the code. The Qt Quick suites hold a named,
-countable part of it, and that part is a good deal smaller than **What can be done without a mouse**
-and **What a screen reader is told** above. They are built where the window is built with
-`ICLFORGE_BUILD_TESTS` on, one ctest entry per `tst_*.qml` (`apps/forge/gui/tests/qml.cmake`), and
-they run under the offscreen platform, which has no accessibility bridge, so they read the
-properties a bridge would read and leave what a screen reader does with them untested.
+**There is no manual test with a screen reader.** NVDA on Windows and Orca on Linux still need a test. There is also no test of the full window with only the keyboard at 175%. Until then, the text about
+screen readers on this page is the design, and not a test result.
 
-What they hold, in full:
+The Qt Quick tests examine only part of this page. They run on the offscreen platform, which has no accessibility bridge:
 
-- `tst_keyboard.qml` takes six controls — the `3/2` and `1+1` bed chips, the 0 and 1 low-frequency
-  chips, the Format tab and the command-line chip — and asserts of each that it is in the tab
-  chain, that it carries `FocusRing.qml`'s ring, and that its accessible name is not empty. It also
-  asserts that the bed and low-frequency chips leave the tab chain while object mode locks them;
-  that the first two extras checkboxes take their name and their channel tokens from the model row;
-  that a bed chip's name follows the choice it draws, and that it reports the Button role and is
-  checkable; and that six segmented groups — the tier switch, the File / Live capture switch and
-  the Guided wizard's four room questions — are named, with no two names alike.
-- `tst_accessibility.qml` works on four controls built on their own rather than in the window: the
-  channel meter (its name follows the channel, its description follows the live reading, and the
-  CLIP box reports checked), the QC gate meter (the description says within or outside limit, and
-  `n/a` where there is no value), a segmented control the test names itself (that name reaches
-  `Accessible.name`, and which segment reports checked follows `currentValue`), and the card (its
-  name follows the title).
-- `tst_main_shell.qml` asserts that the three tier segments are named and that the first of them
-  reports the RadioButton role, and `tst_qc_panel.qml` asserts the gate meter's pass and fail
-  wording.
-- `tst_localisation_pipeline.qml` runs with `ICLFORGE_GUI_LOCALE=xx`, the pseudo-locale that decorates
-  every string `lupdate` found, and asserts that the Guided segment's accessible name carries that
-  decoration — so that name is the translated label rather than an English copy typed beside it.
-  `tst_e2e_settings.qml` makes the same point from the other side: it picks another language in
-  Settings and asserts that the same segment's accessible name changes at once and comes back
-  when English is chosen again.
-- `tst_e2e_inspect.qml` asserts that the accessible description of the first object row in the
-  Inspect objects list begins with that object's decoded `x`, `y` and `z`.
+| Test | What it examines |
+| --- | --- |
+| `tst_keyboard.qml` | Six controls: two bed buttons, two low-frequency buttons, the Format tab and the command line. Each one must have a tab stop, a focus ring and a name. Object mode must lock the bed and low-frequency buttons. The names of two extras and a bed button must agree with their data. Six segmented controls must have different names |
+| `tst_accessibility.qml` | The channel meter, the QC meter, a segmented control and a card, outside the window: their names, descriptions and conditions |
+| `tst_main_shell.qml` | The names of the three tier items, and the role of the first one |
+| `tst_qc_panel.qml` | The pass and fail text of the QC meter |
+| `tst_localisation_pipeline.qml`, `tst_e2e_settings.qml` | The name of the Guided item changes with the language |
+| `tst_e2e_inspect.qml` | The description of the first object starts with its `x`, `y` and `z` |
 
-Six suites — `tst_e2e_encode.qml`, `tst_e2e_ac4.qml`, `tst_e2e_ac4_objects.qml`,
-`tst_ac4_encode.qml`, `tst_ac4_objects.qml` and `tst_e2e_settings.qml` — also look the Codec,
-Container, Channel coupling begin band and DRC profile controls and the per-object LFE send up by
-their accessible name to drive them, so renaming one of those controls fails a suite. None of the
-six asserts a role, a description or a tab stop.
+Some end-to-end tests also find controls by their names: Codec, Container, Channel coupling begin band, DRC profile and the LFE send. If you rename one of these controls, a test fails.
 
-That is the whole of it. Nothing asserts the tab chain for the rest of the table under **What can be
-done without a mouse** — the header buttons, the input rail, the presets, the codec, rate and
-container controls, the other tabs, the Encode button and the runs strip are in that table by
-reading, not by assertion. Nothing asserts the accessible name of a per-source or per-run control.
-And `tst_diagnostics.qml` covers the diagnostics file rather than the window's controls: it asserts
-nothing about a name, a role or a tab stop.
-
-**No manual screen-reader pass has been run.** Neither NVDA on Windows nor Orca on Linux has been
-through this window. That check is still to do, and until it is, treat the screen-reader behaviour
-described here as designed rather than as observed.
-
-Nor has the window been driven end to end by keyboard alone at 175% on a desktop. The suites assert
-that those six controls are in the tab chain and that the type sizes follow the scale; they do not
-assert that the resulting window is comfortable to use, and the fixed-height panels listed under
-**Text size** above are the reason to expect it is not, yet.
+No test examines the tab stops of the other controls in the table above, or the names of the controls for each source and run.
