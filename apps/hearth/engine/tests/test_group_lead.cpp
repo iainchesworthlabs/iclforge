@@ -1,4 +1,5 @@
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <algorithm>
 #include <chrono>
@@ -65,7 +66,7 @@ class Player final : public ss::PlayerListener {
     Player(std::string name, std::int32_t required_lead_ms, std::int32_t min_buffer_ms) {
         std::optional<ss::noise::KeyPair> identity = ss::noise::KeyPair::generate();
         REQUIRE(identity.has_value());
-        ss::PlayerConfig config;
+        ss::PlayerConfig& config = config_;
         config.identity = *identity;
         config.name = std::move(name);
         config.player_support = {.supported_formats = {kPcm}, .buffer_capacity = 4U << 20U};
@@ -82,12 +83,13 @@ class Player final : public ss::PlayerListener {
                   .supported_commands = std::vector<m::PlayerCommand>{},
                   .format = std::nullopt};
         config.player_state = state_;
-        session_ = std::make_unique<ss::PlayerSession>(std::move(config), keys_, pairing_, *this,
-                                                       clock_);
         ss::transport::websocket::ListenerOptions options;
         options.address = "127.0.0.1";
         listener_ = ss::transport::websocket::Listener::start(
             options, [this](std::unique_ptr<ss::transport::Connection> connection) {
+                // A connection after a lost one is a new session.
+                drop();
+                session_ = std::make_unique<ss::PlayerSession>(config_, keys_, pairing_, *this, clock_);
                 auto driver = std::make_unique<ss::SessionDriver>(
                     std::move(connection),
                     ss::DrivenSession{
@@ -104,10 +106,7 @@ class Player final : public ss::PlayerListener {
 
     ~Player() override {
         listener_.reset();
-        if (driver_) {
-            driver_->close();
-            driver_->join();
-        }
+        drop();
     }
     Player(const Player&) = delete;
     Player& operator=(const Player&) = delete;
@@ -116,6 +115,19 @@ class Player final : public ss::PlayerListener {
 
     [[nodiscard]] std::string url() const {
         return "ws://127.0.0.1:" + std::to_string(listener_->port()) + "/sendspin";
+    }
+
+    // Loses the connection, with no goodbye.
+    void drop() {
+        std::unique_ptr<ss::SessionDriver> driver;
+        {
+            const std::lock_guard lock(mutex_);
+            driver = std::move(driver_);
+        }
+        if (driver) {
+            driver->close();
+            driver->join();
+        }
     }
 
     // Reports a new minimum buffer, as a player does that has measured its network.
@@ -159,6 +171,7 @@ class Player final : public ss::PlayerListener {
     NoKeys keys_;
     flow::ClientPairingState pairing_;
     m::PlayerState state_;
+    ss::PlayerConfig config_;
     mutable std::mutex mutex_;
     std::vector<Chunk> chunks_;
     std::unique_ptr<ss::PlayerSession> session_;
@@ -175,7 +188,13 @@ class Events final : public ss::ServerHostEvents {
         }
         changed_.notify_all();
     }
-    void on_client_gone(const std::string& /*client_id*/) override {}
+    void on_client_gone(const std::string& client_id) override {
+        {
+            const std::lock_guard lock(mutex_);
+            clients_.erase(client_id);
+        }
+        changed_.notify_all();
+    }
     void on_pairing_code_wanted(const std::string& /*client_id*/) override {}
     void on_paired(const std::string& /*client_id*/) override {}
     void on_pairing_ended(
@@ -200,6 +219,14 @@ class Events final : public ss::ServerHostEvents {
         });
         REQUIRE(found);
         return id;
+    }
+
+    // Waits until the client of that name has gone.
+    void gone(const std::string& name) {
+        std::unique_lock lock(mutex_);
+        REQUIRE(changed_.wait_for(lock, 20s, [&] {
+            return std::ranges::none_of(clients_, [&](const auto& entry) { return entry.second.name == name; });
+        }));
     }
 
     // The client of that name once it has said hello, waited for.
@@ -411,4 +438,48 @@ TEST_CASE("group: the end of a programme that fills no whole chunk is sent befor
     rig.group->stop();
     std::this_thread::sleep_for(200ms);
     CHECK(only.chunks().size() == 3);
+}
+
+// A connection can be lost while a programme plays: a send to a player that has stopped reading runs
+// out of time, or the network goes. The player connects again and is sent the rest of the programme.
+TEST_CASE("group: a member that loses its connection plays on once it is back",
+          "[hearth][group][websocket]") {
+    Player stays("Stays", 0, 200);
+    Player drops("Drops", 0, 200);
+    Rig rig;
+    const bool alone = GENERATE(true, false);
+    const bool pushed_meanwhile = GENERATE(true, false);
+    const bool buffered = GENERATE(true, false);
+    CAPTURE(alone, pushed_meanwhile, buffered);
+    if (!alone) {
+        rig.group->add(rig.connect(stays, "Stays"));
+    }
+    rig.group->add(rig.connect(drops, "Drops"));
+    REQUIRE(rig.group->start({.pcm = kPcm, .bursts = std::nullopt, .buffered = buffered}));
+    rig.play(300ms);
+    REQUIRE_FALSE(drops.chunks().empty());
+
+    drops.drop();
+    rig.events.gone("Drops");
+    if (pushed_meanwhile) {
+        rig.play(1000ms);
+    }
+    const std::size_t before = drops.chunks().size();
+    if (pushed_meanwhile) {
+        rig.host->dial(drops.url());
+    } else {
+        rig.connect(drops, "Drops");
+    }
+    rig.play(1500ms);
+    const std::vector<Player::Chunk> chunks = drops.chunks();
+    std::size_t late = 0;
+    for (std::size_t i = before; i < chunks.size(); ++i) {
+        late += chunks[i].plays <= chunks[i].arrived ? 1U : 0U;
+    }
+    CHECK(chunks.size() > before + 20);
+    // A live programme nobody pushed for a time is late for every member that played on.
+    if (alone || pushed_meanwhile || buffered) {
+        CHECK(late == 0);
+    }
+    rig.group->stop();
 }
