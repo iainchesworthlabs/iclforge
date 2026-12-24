@@ -38,6 +38,7 @@ iclforge_add_test_binary(iclforge-ac3-tests PROJECT ac3 SOURCES
     decoder/test_eac3_programmes.cpp
     decoder/test_eac3_store_reuse.cpp
     decoder/test_lanes.cpp
+    decoder/test_tool_levels.cpp
     decoder/test_eac3_transient_prenoise.cpp
     io/test_elementary.cpp
     io/test_stream_accumulator.cpp
