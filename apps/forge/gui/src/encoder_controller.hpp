@@ -2,6 +2,7 @@
 
 #include <QElapsedTimer>
 #include <QHash>
+#include <QFileInfo>
 #include <QObject>
 #include <QString>
 #include <QStringList>
@@ -39,6 +40,7 @@
 #include "recording_sink.hpp"
 #include "ac4_encode_settings.hpp"
 #include "ac4_objects_core.hpp"
+#include "content_signer.hpp"
 #include "background_jobs.hpp"
 #include "gui_diagnostics.hpp"
 
@@ -346,6 +348,37 @@ class EncoderController : public QObject {
     // tokens of the `forge atmos-encode ... codec=ac4` line instead (without
     // the codec=ac4): coding=direct, a dialnorm off 31, crc=off.
     Q_PROPERTY(QString ac4Tokens READ ac4Tokens NOTIFY planChanged)
+    // The same as a list, unquoted, without the further sources' files and the signing: what a
+    // project keeps.
+    Q_PROPERTY(QStringList ac4OptionTokens READ ac4OptionTokens NOTIFY planChanged)
+    // The layouts forge takes under experimental= names (3.0, 7.X, 7.X.4, 9.X.4 and 22.2), and
+    // which additional pair a 7.X source holds.
+    Q_PROPERTY(bool ac4ExperimentalLayouts READ ac4ExperimentalLayouts WRITE
+                   setAc4ExperimentalLayouts NOTIFY planChanged)
+    Q_PROPERTY(int ac4SevenXIndex READ ac4SevenXIndex WRITE setAc4SevenXIndex NOTIFY planChanged)
+    Q_PROPERTY(QStringList ac4SevenXNames READ ac4SevenXNames CONSTANT)
+    Q_PROPERTY(bool ac4SevenXAvailable READ ac4SevenXAvailable NOTIFY sourceChanged)
+    Q_PROPERTY(int ac4HeightDownmixIndex READ ac4HeightDownmixIndex WRITE setAc4HeightDownmixIndex
+                   NOTIFY planChanged)
+    Q_PROPERTY(QStringList ac4HeightDownmixNames READ ac4HeightDownmixNames CONSTANT)
+    Q_PROPERTY(int ac4HeightGainIndex READ ac4HeightGainIndex WRITE setAc4HeightGainIndex NOTIFY
+                   planChanged)
+    Q_PROPERTY(QStringList ac4HeightGainNames READ ac4HeightGainNames CONSTANT)
+    Q_PROPERTY(bool ac4HeightAvailable READ ac4HeightAvailable NOTIFY sourceChanged)
+    // Each source as a substream: {number, name, layout, contentIndex, language, bitrateKbps}.
+    // The rows are the sources', so a reader follows sourceModel too.
+    Q_PROPERTY(QVariantList ac4Substreams READ ac4Substreams NOTIFY planChanged)
+    Q_PROPERTY(QStringList ac4ContentNames READ ac4ContentNames CONSTANT)
+    // {number, substreams ("1,2"), configIndex, name}.
+    Q_PROPERTY(QVariantList ac4Presentations READ ac4Presentations NOTIFY planChanged)
+    Q_PROPERTY(QStringList ac4PresentationConfigNames READ ac4PresentationConfigNames CONSTANT)
+    // An AC-4 content signature with the operator's own key and certificates, which are read for
+    // each encode, never kept in a project or the settings.
+    Q_PROPERTY(bool ac4Sign READ ac4Sign WRITE setAc4Sign NOTIFY planChanged)
+    Q_PROPERTY(QString ac4SignKeyName READ ac4SignKeyName NOTIFY planChanged)
+    Q_PROPERTY(QString ac4SignChainName READ ac4SignChainName NOTIFY planChanged)
+    Q_PROPERTY(QString ac4SignPublisher READ ac4SignPublisher WRITE setAc4SignPublisher NOTIFY
+                   planChanged)
     // The same for a take: `forge live`'s codec=ac4, layout=, dialnorm= and drc=.
     Q_PROPERTY(QString ac4TakeTokens READ ac4TakeTokens NOTIFY planChanged)
     // The layout of a live session's AC-3 receiver leg: the bed's own.
@@ -845,6 +878,44 @@ public:
     [[nodiscard]] bool ac4Crc() const { return ac4_.crc; }
     [[nodiscard]] QString ac4Tokens() const;
     [[nodiscard]] QString ac4TakeTokens() const;
+    [[nodiscard]] QStringList ac4OptionTokens() const;
+    [[nodiscard]] bool ac4ExperimentalLayouts() const { return ac4_.experimental_layouts; }
+    [[nodiscard]] int ac4SevenXIndex() const { return static_cast<int>(ac4_.seven_x); }
+    [[nodiscard]] QStringList ac4SevenXNames() const;
+    [[nodiscard]] bool ac4SevenXAvailable() const;
+    [[nodiscard]] int ac4HeightDownmixIndex() const { return optional_index(ac4_.height_downmix); }
+    [[nodiscard]] QStringList ac4HeightDownmixNames() const;
+    [[nodiscard]] int ac4HeightGainIndex() const { return optional_index(ac4_.height_gain); }
+    [[nodiscard]] QStringList ac4HeightGainNames() const;
+    [[nodiscard]] bool ac4HeightAvailable() const;
+    [[nodiscard]] QStringList ac4ContentNames() const;
+    [[nodiscard]] QStringList ac4PresentationConfigNames() const;
+    [[nodiscard]] QVariantList ac4Substreams() const;
+    [[nodiscard]] QVariantList ac4Presentations() const;
+    [[nodiscard]] bool ac4Sign() const { return ac4_sign_; }
+    [[nodiscard]] QString ac4SignKeyName() const { return QFileInfo(ac4_sign_key_).fileName(); }
+    [[nodiscard]] QString ac4SignChainName() const {
+        return QFileInfo(ac4_sign_chain_).fileName();
+    }
+    [[nodiscard]] QString ac4SignPublisher() const { return ac4_sign_publisher_; }
+    void setAc4ExperimentalLayouts(bool on);
+    void setAc4SevenXIndex(int index);
+    void setAc4HeightDownmixIndex(int index);
+    void setAc4HeightGainIndex(int index);
+    void setAc4Sign(bool on);
+    void setAc4SignPublisher(const QString& uuid);
+    Q_INVOKABLE void setAc4SignKey(const QUrl& file);
+    Q_INVOKABLE void setAc4SignChain(const QUrl& file);
+    // Of ac4Substreams' and ac4Presentations' rows. The two that take text answer whether it
+    // was one the command takes, and leave the setting where it was not.
+    Q_INVOKABLE void setAc4SubstreamContent(int row, int index);
+    Q_INVOKABLE bool setAc4SubstreamLanguage(int row, const QString& language);
+    Q_INVOKABLE void setAc4SubstreamBitrate(int row, int kbps);
+    Q_INVOKABLE void addAc4Presentation();
+    Q_INVOKABLE void removeAc4Presentation(int row);
+    Q_INVOKABLE bool setAc4PresentationSubstreams(int row, const QString& substreams);
+    Q_INVOKABLE void setAc4PresentationConfig(int row, int index);
+    Q_INVOKABLE void setAc4PresentationName(int row, const QString& name);
     [[nodiscard]] QString liveLegShapeName() const;
     [[nodiscard]] bool ac4Objects() const {
         return atmos_enabled_ && codec_ == iclforge::ac3::plan::Codec::kAc4;
@@ -1584,8 +1655,17 @@ private:
     // AC-4: the source's own channels through iclforge::ac4::Encoder, the steps
     // `forge ac4-encode` takes (apps/shared/media/src/ac4_encode_core.hpp), so the
     // command line the page echoes writes these bytes.
-    void encodeAc4(const QString& path, std::vector<std::vector<float>> planes,
-                   std::uint32_t sample_rate);
+    void encodeAc4(const QString& path);
+    // Every loaded source, the substreams' order.
+    [[nodiscard]] std::vector<forge_gui::Ac4SourceShape> ac4SourceShapes() const;
+    // The settings of source `row`, or presentation `row`; null where there is none, or while
+    // an encode runs.
+    [[nodiscard]] forge_gui::Ac4SubstreamSettings* ac4SubstreamAt(int row);
+    [[nodiscard]] forge_gui::Ac4PresentationSettings* ac4PresentationAt(int row);
+    // The operator's credentials where signing is on, and why they cannot sign; empty where
+    // they can, or it is off. Reads the files.
+    [[nodiscard]] std::optional<iclforge::apps::ContentSigner> ac4Signer() const;
+    [[nodiscard]] QString ac4SignRefusal() const;
     // Why an AC-4 encode of the current source is refused before it starts;
     // empty where it is not.
     [[nodiscard]] QString ac4Refusal() const;
@@ -1920,6 +2000,10 @@ private:
 
     iclforge::ac3::plan::Codec codec_ = iclforge::ac3::plan::Codec::kAc3;
     forge_gui::Ac4EncodeSettings ac4_{};
+    bool ac4_sign_ = false;
+    QString ac4_sign_key_;
+    QString ac4_sign_chain_;
+    QString ac4_sign_publisher_;
     // Tier 1: the bed and its independent LFE. Defaults to stereo, matching
     // what a freshly opened window always used to call itself; loading a
     // source or picking a preset moves it.

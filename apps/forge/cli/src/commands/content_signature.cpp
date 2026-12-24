@@ -1,8 +1,6 @@
 #include "content_signature.hpp"
 
 #include <fmt/base.h>
-#include <array>
-#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -21,27 +19,23 @@
 #include "../exit_codes.hpp"
 #include "../support.hpp"
 #include "ac4_encode_core.hpp"
+#include "content_signer.hpp"
 #include "iclforge/ac4/io/content_signature.hpp"
 #include "iclforge/base/crypto/chain.hpp"
 #include "iclforge/base/crypto/content_signature.hpp"
 #include "iclforge/base/crypto/credentials.hpp"
 #include "iclforge/base/crypto/ecdsa_p256.hpp"
 #include "iclforge/base/crypto/x509.hpp"
-#include "iclforge/base/version.hpp"
 
 namespace forge_cli::commands {
 namespace {
 
 namespace crypto = iclforge::base::crypto;
+using iclforge::apps::now_epoch;
+using iclforge::apps::SigningMaterial;
 
 // signed-date= within this of the clock is taken for the time of signing and not warned about.
 constexpr std::int64_t kSignedDateToleranceSeconds = 300;
-
-std::int64_t now_epoch() {
-    return std::chrono::duration_cast<std::chrono::seconds>(
-               std::chrono::system_clock::now().time_since_epoch())
-        .count();
-}
 
 // The leaf title policy: unset is the spec's ("Code/Content Signer", CS spec v2.3 §6.1 step 4),
 // "any" checks none.
@@ -81,60 +75,18 @@ std::optional<std::vector<std::byte>> hex_to_bytes(std::string_view text) {
     return out;
 }
 
-struct SigningMaterial {
-    crypto::SigningCredentials credentials;
-    crypto::SignOptions options;
-};
-
 // The operator's key and chain, or why not. `option` names what asked, for the message. A missing
 // key or chain is a usage error, and anything wrong with one that was named is an input error.
 std::expected<SigningMaterial, int> load_signing_material(const Options& meta,
                                                           std::string_view option) {
-    auto key = crypto::load_content_key(meta.content_key);
-    if (!key.has_value()) {
-        if (key.error().kind == crypto::CredentialErrorKind::kAbsent) {
-            fmt::println(stderr,
-                         "error: {} needs a private key: pass content-key=<path>, or set "
-                         "ICLFORGE_CONTENT_KEY_FILE / ICLFORGE_CONTENT_KEY",
-                         option);
-            return std::unexpected(kExitUsage);
-        }
-        fmt::println(stderr, "error: {}", key.error().message);
-        return std::unexpected(kExitInput);
-    }
-    auto certificates = crypto::load_content_chain(meta.content_chains);
-    if (!certificates.has_value()) {
-        if (certificates.error().kind == crypto::CredentialErrorKind::kAbsent) {
-            fmt::println(stderr,
-                         "error: {} needs the certificates that vouch for the key: pass "
-                         "content-chain=<path> (a bundle, or repeat it), or set "
-                         "ICLFORGE_CONTENT_CHAIN_FILE",
-                         option);
-            return std::unexpected(kExitUsage);
-        }
-        fmt::println(stderr, "error: {}", certificates.error().message);
-        return std::unexpected(kExitInput);
-    }
-    auto credentials = crypto::make_credentials(std::move(*key), std::move(*certificates));
-    if (!credentials.has_value()) {
-        fmt::println(stderr, "error: {}", credentials.error().message);
-        return std::unexpected(kExitInput);
-    }
-    SigningMaterial material;
-    material.credentials = std::move(*credentials);
-    material.options.signed_date =
-        meta.signed_date.value_or(crypto::format_iso8601_utc(now_epoch()));
-    // The chain must be valid on the day it signs, and the leaf must be allowed to.
-    material.options.chain_policy.valid_at =
-        crypto::parse_iso8601_utc(material.options.signed_date);
-    material.options.chain_policy.required_leaf_title = required_title(meta);
-
-    // The signer information of CS spec v2.6 section 5.3. The application is this program, named
-    // and numbered as it is built; the publisher, product and platform are the operator's to give.
-    crypto::SignerMetadata& info = material.options.metadata;
+    iclforge::apps::ContentSigner signer;
+    signer.key_path = meta.content_key;
+    signer.chain_paths = meta.content_chains;
+    signer.signed_date = meta.signed_date;
+    signer.leaf_title = required_title(meta);
+    // The application is this program; the publisher, product and platform are the operator's.
+    crypto::SignerMetadata& info = signer.metadata;
     info.application_name = "ICL Forge forge";
-    info.application_version = std::string(iclforge::base::version_string);
-    info.build_hash = std::string(iclforge::base::git_commit);
     info.publisher_uuid = meta.publisher_uuid;
     info.publisher_name = meta.publisher_name;
     info.product_id = meta.product_id.value_or(0);
@@ -143,7 +95,29 @@ std::expected<SigningMaterial, int> load_signing_material(const Options& meta,
     info.os_name = meta.os_name;
     info.os_version = meta.os_version;
     info.os_description = meta.os_description;
-    return material;
+    auto material = iclforge::apps::load_signing_material(signer);
+    if (material.has_value()) {
+        return std::move(*material);
+    }
+    switch (material.error().kind) {
+        case iclforge::apps::SigningProblem::Kind::kNoKey:
+            fmt::println(stderr,
+                         "error: {} needs a private key: pass content-key=<path>, or set "
+                         "ICLFORGE_CONTENT_KEY_FILE / ICLFORGE_CONTENT_KEY",
+                         option);
+            return std::unexpected(kExitUsage);
+        case iclforge::apps::SigningProblem::Kind::kNoChain:
+            fmt::println(stderr,
+                         "error: {} needs the certificates that vouch for the key: pass "
+                         "content-chain=<path> (a bundle, or repeat it), or set "
+                         "ICLFORGE_CONTENT_CHAIN_FILE",
+                         option);
+            return std::unexpected(kExitUsage);
+        case iclforge::apps::SigningProblem::Kind::kBad:
+            break;
+    }
+    fmt::println(stderr, "error: {}", material.error().message);
+    return std::unexpected(kExitInput);
 }
 
 // What the operator should know before a signature is made, said once and not refused: the
@@ -476,14 +450,8 @@ int check_sign_content_request(std::string_view out_path, const Options& meta, b
         return material.error();
     }
     warn_about_signer_information(meta, "sign-content", material->options.signed_date);
-    // Sign a throwaway digest, so that a key that does not belong to its chain, or a signed-date
-    // outside the certificates' validity, is found now and not after the encode has run.
-    const std::array<std::byte, 32> trial_digest{};
-    const auto trial =
-        crypto::sign_content_digest(trial_digest, material->credentials, material->options);
-    if (!trial.has_value()) {
-        fmt::println(stderr, "error: sign-content: {}: {}", crypto::to_string(trial.error().code),
-                     trial.error().message);
+    if (const std::string why = iclforge::apps::signing_refusal(*material); !why.empty()) {
+        fmt::println(stderr, "error: sign-content: {}", why);
         return kExitInput;
     }
     return kExitOk;

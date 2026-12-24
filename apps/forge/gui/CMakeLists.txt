@@ -63,6 +63,8 @@ qt_add_executable(forge-gui
     ../../shared/media/src/fmp4_folder_writer.hpp
     ../../shared/media/src/recording_sink.cpp
     ../../shared/media/src/recording_sink.hpp
+    ../../shared/media/src/content_signer.cpp
+    ../../shared/media/src/content_signer.hpp
     ../../shared/media/src/take_encoder.cpp
     ../../shared/media/src/take_encoder.hpp
     ../../shared/media/src/qc_report.cpp

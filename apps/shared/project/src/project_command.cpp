@@ -423,7 +423,8 @@ std::expected<CommandPlan, Message> command_plan(const Json& project, const Requ
     // Several sources are routed by name or not at all: the commands refuse a second source with
     // no map=, since a channel nobody placed is a mistake and not a default. (The window says the
     // same of them: "unassigned".) A karaoke project's parts are named, so they are placed above.
-    if (sources.size() > 1 && !atmos && map.empty()) {
+    // AC-4's sources are substreams, each in its own layout, and have no such routing.
+    if (sources.size() > 1 && !atmos && codec != "ac4" && map.empty()) {
         return std::unexpected(Message{"no-assignments", {std::to_string(sources.size())}});
     }
     for (std::size_t i = 0; i < offsets.size(); ++i) {
@@ -533,6 +534,10 @@ std::expected<CommandPlan, Message> command_plan(const Json& project, const Requ
         first.argv.insert(first.argv.end(), options.begin(), options.end());
     } else {
         first.argv = {"ac4-encode", sources.front(), utf8(stream), rate};
+        // Each further source is a substream, numbered as the options number them.
+        for (std::size_t i = 1; i < sources.size(); ++i) {
+            first.argv.push_back("substream" + std::to_string(i + 1) + "=" + sources[i]);
+        }
         first.argv.insert(first.argv.end(), options.begin(), options.end());
     }
     out.steps.push_back(std::move(first));

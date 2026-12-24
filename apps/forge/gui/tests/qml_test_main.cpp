@@ -26,6 +26,8 @@
 #include "../../../shared/preferences/src/language_manager.hpp"
 #include "iclforge/ac3/io/wav.hpp"
 #include "iclforge/ac3/version.hpp"
+#include "iclforge/base/crypto/pem.hpp"
+#include "test_pki.hpp"
 
 // Standard Qt Quick Test entry point: discovers and runs every tst_*.qml
 // file under QUICK_TEST_SOURCE_DIR (set in CMakeLists.txt), exercising the
@@ -162,6 +164,47 @@ public:
             return {};
         }
         return QUrl::fromLocalFile(path);
+    }
+
+    // A 32-bit float WAV of `channels` channels, each a tone of its own, for the layouts past
+    // writeTones' two.
+    [[nodiscard]] Q_INVOKABLE QUrl writeLayout(const QString& name, int channels,
+                                               double seconds) const {
+        const auto frames = static_cast<std::size_t>(seconds * 48000.0);
+        std::vector<std::vector<float>> planes(static_cast<std::size_t>(channels),
+                                               std::vector<float>(frames));
+        for (std::size_t c = 0; c < planes.size(); ++c) {
+            // The fourth channel is the LFE of the layouts that have one.
+            const double hz = c == 3 ? 50.0 : 200.0 + 90.0 * static_cast<double>(c);
+            for (std::size_t f = 0; f < frames; ++f) {
+                planes[c][f] = static_cast<float>(
+                    0.05 * std::sin(2.0 * std::numbers::pi * hz * static_cast<double>(f) /
+                                    48000.0));
+            }
+        }
+        const QString path = QDir(folder_).filePath(name);
+        return iclforge::ac3::io::write_wav_f32(path.toStdString(), planes, 48000).has_value()
+                   ? QUrl::fromLocalFile(path)
+                   : QUrl();
+    }
+
+    // The test certificate chain as an operator holds one, valid today: signer.key,
+    // chain.pem, and root.pem to check a signature against.
+    [[nodiscard]] Q_INVOKABLE bool writeSigningFiles() const {
+        const auto chain = iclforge::test::pki::make_chain("2045-01-01T00:00:00");
+        const auto write = [this](const char* name, const auto& bytes) {
+            QFile file(QDir(folder_).filePath(QLatin1String(name)));
+            const auto size = static_cast<qint64>(bytes.size());
+            return file.open(QIODevice::WriteOnly | QIODevice::Truncate) &&
+                   file.write(reinterpret_cast<const char*>(bytes.data()), size) == size;
+        };
+        std::string bundle;
+        for (const auto& certificate : chain.certificates) {
+            bundle += iclforge::base::crypto::pem_encode("CERTIFICATE", certificate);
+        }
+        return write("signer.key", chain.leaf_key.scalar()) && write("chain.pem", bundle) &&
+               write("root.pem", iclforge::base::crypto::pem_encode("CERTIFICATE",
+                                                                    chain.certificates[0]));
     }
 
     // The same tones as the raw 32-bit float file the software capture device replays

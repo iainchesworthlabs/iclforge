@@ -473,8 +473,8 @@ ApplicationWindow {
         const tabs = [{ key: "format", label: qsTr("Format"), badge: "" }];
         if (ac4Selected && tier !== "guided") {
             tabs.push({ key: "ac4", label: qsTr("AC-4"),
-                        badge: EncoderController.ac4Tokens.length > 0
-                               ? String(EncoderController.ac4Tokens.split(" ").length) : "" });
+                        badge: EncoderController.ac4OptionTokens.length > 0
+                               ? String(EncoderController.ac4OptionTokens.length) : "" });
         } else if (tier === "expert") {
             const toolsOn = (EncoderController.coupling ? 1 : 0)
                           + (EncoderController.spx ? 1 : 0)

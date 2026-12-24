@@ -1,5 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <span>
@@ -382,4 +383,112 @@ TEST_CASE("a take in AC-4 refuses each page choice it has no option for", "[gui]
     CHECK(refused([](auto& s) { s.dialogue_left = true; }));
     CHECK(refused([](auto& s) { s.crc = false; }));
     CHECK_FALSE(refused([](auto& s) { s.dialnorm_db = 1.0; }));
+}
+
+TEST_CASE("AC-4 layouts name the experimental tool each needs", "[gui]") {
+    Ac4EncodeSettings s;
+    for (const std::size_t channels : {1U, 2U, 5U, 6U, 9U, 10U}) {
+        CAPTURE(channels);
+        CHECK(forge_gui::ac4_source_speakers(s, channels).size() == channels);
+        CHECK_FALSE(forge_gui::ac4_settings_refusal(s, channels, 48000).has_value());
+    }
+    struct Row {
+        std::size_t channels;
+        const char* token;
+    };
+    s.seven_x = 2;
+    for (const Row row : {Row{3, "experimental=three-zero"}, Row{7, "experimental=7x-top-front"},
+                          Row{8, "experimental=7x-top-front"}, Row{12, "experimental=back-pair"},
+                          Row{14, "experimental=nine-x-4"},
+                          Row{24, "experimental=twenty-two-two"}}) {
+        CAPTURE(row.channels);
+        const std::vector<forge_gui::Ac4SourceShape> source{
+            {.name = "a.wav", .channels = row.channels}};
+        s.experimental_layouts = false;
+        CHECK(forge_gui::ac4_settings_refusal(s, row.channels, 48000).has_value());
+        CHECK(forge_gui::ac4_source_tokens(s, source).empty());
+        s.experimental_layouts = true;
+        CHECK_FALSE(forge_gui::ac4_settings_refusal(s, row.channels, 48000).has_value());
+        CHECK(joined(forge_gui::ac4_source_tokens(s, source)) == row.token);
+    }
+    CHECK(forge_gui::ac4_settings_refusal(s, 4, 48000).has_value());
+}
+
+TEST_CASE("AC-4 substreams and presentations read back from their tokens", "[gui]") {
+    Ac4EncodeSettings s;
+    s.experimental_layouts = true;
+    s.seven_x = 1;
+    s.substreams = {{.content = 1, .language = "", .bitrate_kbps = 0},
+                    {.content = 4, .language = "en-AU", .bitrate_kbps = 64}};
+    s.presentations.push_back(
+        {.substreams = {1, 2}, .config = 1, .name = "", .dialnorm_db = 24.25});
+    s.presentations.push_back(
+        {.substreams = {1}, .config = 0, .name = "Music only", .dialnorm_db = std::nullopt});
+    const std::vector<forge_gui::Ac4SourceShape> sources{{.name = "me.wav", .channels = 8},
+                                                         {.name = "talk.wav", .channels = 1}};
+    const auto tokens = forge_gui::ac4_source_tokens(s, sources);
+    CHECK(joined(tokens) ==
+          "experimental=7x-wide substream1-content=music-and-effects substream2=talk.wav "
+          "substream2-content=dialogue substream2-language=en-AU substream2-bitrate=64 "
+          "presentation1=1,2 presentation1-config=0 presentation1-dialnorm=24.25 "
+          "presentation2=1 presentation2-name=Music only");
+
+    // What a project keeps, applied to fresh settings, is the same settings.
+    Ac4EncodeSettings back;
+    const auto kept = forge_gui::ac4_source_tokens(s, sources, false);
+    for (const std::string& token : kept) {
+        CAPTURE(token);
+        const std::size_t equals = token.find('=');
+        CHECK(forge_gui::ac4_apply_option(back, token.substr(0, equals),
+                                          token.substr(equals + 1)) ==
+              forge_gui::Ac4OptionResult::kApplied);
+    }
+    CHECK(forge_gui::ac4_source_tokens(back, sources) == tokens);
+
+    const std::array<std::size_t, 2> channels{8, 1};
+    const auto config = forge_gui::ac4_encoder_config(s, channels, 48000, 512);
+    REQUIRE(config.substreams.size() == 2);
+    CHECK(config.experimental.seven_x == iclforge::ac4::AdditionalPair::kWide);
+    CHECK(config.substreams[1].channels == 1);
+    CHECK(config.substreams[1].bitrate_kbps == 64);
+    CHECK(config.substreams[1].language == "en-AU");
+    REQUIRE(config.presentations.size() == 2);
+    CHECK(config.presentations[0].substreams == std::vector<int>{0, 1});
+    CHECK(config.presentations[0].config == 0);
+    CHECK(config.presentations[0].dialnorm_db == -24.25);
+    CHECK_FALSE(config.presentations[1].config.has_value());
+
+    using forge_gui::Ac4OptionResult;
+    const auto apply = [](std::string_view key, std::string_view value) {
+        Ac4EncodeSettings scratch;
+        return forge_gui::ac4_apply_option(scratch, key, value);
+    };
+    CHECK(apply("substream2-content", "speech") == Ac4OptionResult::kBadValue);
+    CHECK(apply("substream2-language", "en_AU") == Ac4OptionResult::kBadValue);
+    CHECK(apply("substream2-bitrate", "0") == Ac4OptionResult::kBadValue);
+    CHECK(apply("substream2-pan", "30") == Ac4OptionResult::kNotHeld);
+    CHECK(apply("substream2", "talk.wav") == Ac4OptionResult::kNotHeld);
+    CHECK(apply("substream0-content", "main") == Ac4OptionResult::kNotHeld);
+    CHECK(apply("presentation1", "1,,2") == Ac4OptionResult::kBadValue);
+    CHECK(apply("presentation1", "0") == Ac4OptionResult::kBadValue);
+    CHECK(apply("presentation1-config", "4") == Ac4OptionResult::kNotHeld);
+    CHECK(apply("presentation1-config", "8") == Ac4OptionResult::kBadValue);
+    CHECK(apply("presentation1-gains", "0,-2") == Ac4OptionResult::kNotHeld);
+    CHECK(apply("experimental", "back-pair,acpl") == Ac4OptionResult::kNotHeld);
+}
+
+TEST_CASE("AC-4 sources are refused for what several substreams cannot say", "[gui]") {
+    const std::array<std::size_t, 2> channels{6, 1};
+    Ac4EncodeSettings s;
+    const auto why = [&] {
+        return forge_gui::ac4_settings_refusal(s, channels, 48000).value_or("");
+    };
+    CHECK(why().find("need a presentation") != std::string::npos);
+    s.presentations.push_back(
+        {.substreams = {1, 3}, .config = 1, .name = "", .dialnorm_db = std::nullopt});
+    CHECK(why().find("names substream 3") != std::string::npos);
+    s.presentations[0].substreams = {1, 2};
+    CHECK(why().empty());
+    s.measure_dialnorm = true;
+    CHECK(why().find("one programme") != std::string::npos);
 }

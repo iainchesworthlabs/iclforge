@@ -61,6 +61,8 @@ qt_add_executable(forge_gui_qmltests
     ../../shared/media/src/fmp4_folder_writer.hpp
     ../../shared/media/src/recording_sink.cpp
     ../../shared/media/src/recording_sink.hpp
+    ../../shared/media/src/content_signer.cpp
+    ../../shared/media/src/content_signer.hpp
     ../../shared/media/src/take_encoder.cpp
     ../../shared/media/src/take_encoder.hpp
     ../../shared/media/src/qc_report.cpp
@@ -98,6 +100,8 @@ iclforge_add_system_motion(forge_gui_qmltests)
 # iclforge::apps::elementary_stream_from_bytes too, so it needs the same
 # definition forge-gui's own target links.
 target_include_directories(forge_gui_qmltests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src"
+    # test_pki.hpp, the test certificate chain.
+    "${CMAKE_SOURCE_DIR}/tests/support"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../shared/cdg-picture/src"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../shared/media/src"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../shared/preferences/src"
