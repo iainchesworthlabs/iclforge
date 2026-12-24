@@ -34,7 +34,8 @@ enum class CaptureError : std::uint8_t {
     // Android backends refuse with kNoBackend instead, having no capture
     // backend to refuse from.
     kProcessLoopbackUnavailable,
-    // start_process_loopback() only: no process has that id. Checked here
+    // start_process_loopback() only: no process has that id, or, on PipeWire,
+    // the process is playing nothing. Checked here
     // because the OS does not: a tap on an id nobody owns activates, starts,
     // and delivers zeros forever.
     kProcessNotFound,
@@ -91,6 +92,11 @@ enum class ProcessLoopbackMode : std::uint8_t {
 // true there. See docs/platforms/macos.md, and
 // libs/audio/src/backend/macos/capture.cpp's own header comment, for the rest
 // of that platform's narrower contract.
+//
+// PipeWire takes 1, 2, 4, 6 or 8 channels in WAVEFORMATEXTENSIBLE's order, and
+// refuses another count with kFormatUnsupported. Its tap is the process alone,
+// not its children - each process with a stream is an application of its own
+// there - and covers every stream it has, including one opened later.
 struct ProcessLoopbackFormat {
     std::uint32_t sample_rate = 48000;
     std::uint16_t channels = 2;

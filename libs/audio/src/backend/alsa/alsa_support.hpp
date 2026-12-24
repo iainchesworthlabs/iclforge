@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <fmt/format.h>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <utility>
@@ -106,12 +107,24 @@ private:
 // is a failure the caller wanted, and alsa-lib's line is more specific about
 // the device name than any error code can be.
 //
-// The handler is process-global, so this is only sound while one thread is
-// enumerating - which is the only way enumeration is ever called.
+// The handler is process-global, and two threads do walk the cards: the device
+// watcher's, and whichever one is enumerating. So the scopes are counted, and
+// the caller's handler goes back when the last of them ends.
 class QuietErrors {
 public:
-    QuietErrors() : saved_(snd_lib_error) { snd_lib_error_set_handler(&silent); }
-    ~QuietErrors() { snd_lib_error_set_handler(saved_); }
+    QuietErrors() {
+        const std::lock_guard lock(mutex_);
+        if (depth_++ == 0) {
+            saved_ = snd_lib_error;
+            snd_lib_error_set_handler(&silent);
+        }
+    }
+    ~QuietErrors() {
+        const std::lock_guard lock(mutex_);
+        if (--depth_ == 0) {
+            snd_lib_error_set_handler(saved_);
+        }
+    }
     QuietErrors(const QuietErrors&) = delete;
     QuietErrors& operator=(const QuietErrors&) = delete;
 
@@ -119,7 +132,9 @@ private:
     // Discards every argument: this IS the silence QuietErrors installs.
     static void silent(const char*, int, const char*, int, const char*, ...) {}
 
-    snd_lib_error_handler_t saved_;
+    static inline std::mutex mutex_;
+    static inline int depth_ = 0;
+    static inline snd_lib_error_handler_t saved_ = nullptr;
 };
 
 // ---------------------------------------------------------------------------

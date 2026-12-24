@@ -198,7 +198,7 @@ The package does not install this library. You can use these headers only in the
 | `iclforge/audio/passthrough.hpp` | `PassthroughSink`: sends a coded stream to a receiver, with WASAPI, ALSA, PipeWire, Core Audio, or `AudioTrack` on Android |
 | `iclforge/audio/monitor.hpp` | `MonitorSink`: plays PCM as an ordinary application, with WASAPI, ALSA, PipeWire, Core Audio or AAudio. `forge monitor` and `live` use it. |
 | `iclforge/audio/capture.hpp`, `ring_buffer.hpp` | Capture from an input or a loopback, with WASAPI, ALSA, PipeWire, or Core Audio (inputs only), and its ring buffer. `Capture::start_process_loopback` captures one process on Windows 10 build 20348 and later, and on PipeWire. On macOS, this function is off by default ([macOS](../platforms/macos.md#per-application-capture-the-core-audio-process-tap)). `process_loopback_available()` tells you if this computer has it. |
-| `iclforge/audio/device_watcher.hpp` | `DeviceWatcher`: tells you when a device appears, goes away or becomes the default, on Windows, PipeWire and macOS. Only Windows has `kStateChanged`. The other backends give `kNoBackend`. |
+| `iclforge/audio/device_watcher.hpp` | `DeviceWatcher`: tells you when a device appears, goes away or becomes the default, on Windows, PipeWire, ALSA and macOS. Only Windows has `kStateChanged`. The other backends give `kNoBackend`. |
 | `iclforge/audio/resampler.hpp` | `DriftResampler` and `ClockDriftEstimator`: correct the clock difference between two live devices |
 | `iclforge/audio/watchdog.hpp` | `SilenceWatchdog`: detects a capture device that stopped |
 

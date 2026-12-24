@@ -125,6 +125,16 @@ The automatic tests check the device names, the channel status, the codec list a
 
 As a result, Crucible cannot use the `iec958` device names of ALSA. Its passthrough depends on the `iec958.codecs` property, which the session manager sets. See [the plan](../crucible/design/promotion.md#alsa-or-pipewire).
 
+### What a tap follows
+
+A tap takes every output stream of the application's process, and the streams that it opens
+later. The tap makes its own links. It does not ask the session manager for a target, because
+WirePlumber connects a capture stream whose target has closed to the default source, which is
+usually a microphone. While the application has no stream, the tap delivers silence.
+
+This was run against PipeWire 1.0.5 and WirePlumber 0.4.17 with software devices. It has not been
+run on a desktop with a sound card.
+
 ## Reading a sink's own EDID/ELD
 
 If you give `forge play` a `device_index`, it reads which formats the sink accepts before it selects a format ([Following the sink](../forge/cli/commands.md#following-the-sink)). `iclforge::audio::read_sink_capabilities()` does this:

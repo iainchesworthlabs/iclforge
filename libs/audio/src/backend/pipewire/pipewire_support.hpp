@@ -64,6 +64,18 @@ struct StreamDeleter {
 };
 using Stream = std::unique_ptr<pw_stream, StreamDeleter>;
 
+// Destroys a stream whose realtime process() callback reads this same
+// pointer. unique_ptr::reset() clears the pointer first and destroys second,
+// and stopping the thread loop does not stop the realtime thread, so a
+// callback in between dequeued from a null stream. pw_stream_destroy() returns
+// once that thread is done with the stream; only then is the pointer cleared.
+inline void destroy_live(Stream& stream) {
+    if (stream) {
+        pw_stream_destroy(stream.get());
+        (void)stream.release();
+    }
+}
+
 // pw_init()/pw_deinit() are process-wide, not per-object: repeated init/
 // deinit cycles within one process are not a documented, relied-upon PipeWire
 // usage pattern the way opening and closing an ALSA PCM repeatedly is, so

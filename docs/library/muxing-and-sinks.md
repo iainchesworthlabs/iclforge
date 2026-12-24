@@ -572,7 +572,7 @@ If its device goes away, it stops itself, as `PassthroughSink` does (hidden test
 | Platform | Method | Limits |
 |---|---|---|
 | Windows 10 build 20348 or later | Process loopback | Also the child processes. A muted application gives silence. After the process ends, there are zeros. |
-| Linux with PipeWire | A stream that is linked to one application | Only this process |
+| Linux with PipeWire | A stream that is linked to each output stream of one process, by channel name | Only this process, with 1, 2, 4, 6 or 8 channels. Streams that the process opens later are included. If the process has no stream, the samples are silence. |
 | macOS 14.2 or later | A Core Audio process tap | Only this process, mono or stereo, at its own rate. Off by default. |
 
 - **The format.** You select it, because there is no device that has one. The default is 48 kHz float stereo. On Windows, you can also use eight channels.
@@ -585,7 +585,8 @@ If its device goes away, it stops itself, as `PassthroughSink` does (hidden test
 - **Windows** uses `IMMNotificationClient`, with one event for each change. Only Windows has `kStateChanged`.
 - **PipeWire** uses its registry and the keys `default.audio.sink` and `default.audio.source`.
 - **macOS** uses property listeners, and compares the list of devices.
-- **ALSA, posix and Android** do not have it, and `start()` returns `kNoBackend`.
+- **ALSA** uses inotify on `/dev/snd`, and then examines the cards. A display or receiver that you connect to an HDMI output gives no event, because the card does not change. `RenderDeviceWatch` also reads the list of devices at intervals, and finds it.
+- **posix and Android** do not have it, and `start()` returns `kNoBackend`.
 
 Your function runs on a thread of the platform. Do only a small quantity of work there, and never stop the watcher from it. After `stop()` returns, there are no more calls.
 

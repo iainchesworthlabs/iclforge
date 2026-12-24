@@ -33,6 +33,7 @@ target_link_libraries(iclforge-audio-tests PRIVATE iclforge::audio iclforge::ac3
 # ---------------------------------------------------------------------------
 if(ICLFORGE_AUDIO_BACKEND STREQUAL "alsa")
     target_sources(iclforge-audio-tests PRIVATE
+        backend/alsa/test_alsa_device_events.cpp
         backend/alsa/test_alsa_device_names.cpp
         backend/alsa/test_alsa_eld_parsing.cpp
         # Software ALSA devices (tests/support/alsa_null_device.hpp): the backend's
@@ -44,7 +45,9 @@ if(ICLFORGE_AUDIO_BACKEND STREQUAL "alsa")
     # this target only, and only in this configuration.
     target_include_directories(iclforge-audio-tests PRIVATE "${ICLFORGE_AUDIO_BACKEND_DIR}")
 elseif(ICLFORGE_AUDIO_BACKEND STREQUAL "pipewire")
-    target_sources(iclforge-audio-tests PRIVATE backend/pipewire/test_pipewire_support.cpp)
+    target_sources(iclforge-audio-tests PRIVATE
+        backend/pipewire/test_pipewire_support.cpp
+        backend/pipewire/test_tap_graph.cpp)
     target_include_directories(iclforge-audio-tests PRIVATE "${ICLFORGE_AUDIO_BACKEND_DIR}")
     # test_pipewire_support.cpp includes pipewire_support.hpp directly, which
     # in turn includes PipeWire's own headers - the same PkgConfig::PipeWire

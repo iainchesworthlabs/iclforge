@@ -75,26 +75,37 @@ Before `v1.0.0`, each `0.x` version can make an incompatible change, and some di
 Each export header has a macro for a symbol that we will remove, for example `ICLFORGE_DEPRECATED` or `ICLFORGE_ADM_DEPRECATED`. `DEFINE_NO_DEPRECATED` turns it off, because there is no stable symbol yet. This is the policy:
 
 - **Before `v1.0.0`,** `DEFINE_NO_DEPRECATED` stays. `CHANGELOG.md` describes an incompatible change as it does all others.
-- **From `v1.0.0`,** we remove `DEFINE_NO_DEPRECATED` from `cmake/IclforgeLibrary.cmake`, which makes all the libraries. `iclforge::ac3_minimal` can keep it, because it has no `SOVERSION`.
+- **From `v1.0.0`,** `cmake/IclforgeLibrary.cmake`, which makes all the libraries, does not use `DEFINE_NO_DEPRECATED`. It examines the major version. `iclforge::ac3_minimal` keeps it, because it has no `SOVERSION`.
 - **To remove a symbol,** we first release its replacement, and mark the old symbol in the same minor release. The old symbol stays for one more minor release or longer. Only a major release removes it.
 
 ## SOVERSION
 
-The `SOVERSION` of each library is now the full `PROJECT_VERSION`. Before `v1.0.0`, two releases have no compatible ABI, and thus this is correct.
+The `SOVERSION` of each library follows the version, and `cmake/IclforgeLibrary.cmake` has the rule. While the major version is 0, it is the full `PROJECT_VERSION`, because two releases have no compatible ABI.
 
-From `v1.0.0`, it will be only the major version (`SOVERSION "${PROJECT_VERSION_MAJOR}"`). This is a promise: a program that you linked with 1.0.0 also operates with `libiclforge_ac3.so.1` from 1.3.0. CI must first enforce the ABI check (`abidiff` and `check_abi_symbols.py`), which now only gives a report. If not, an incompatible change can go into a release between the two steps.
+From `v1.0.0`, it is only the major version. This is a promise: a program that you linked with 1.0.0 also operates with `libiclforge_ac3.so.1` from 1.3.0. CI must first enforce the ABI check (`abidiff` and `check_abi_symbols.py`), which now only gives a report. If not, an incompatible change can go into a release between the two steps.
 
 The sequence is:
 
 1. This page divides the headers into tiers. This step is complete.
 2. We make the release candidate of `v1.0.0` with only the Public tier, and the `abi-gate` job becomes mandatory.
-3. One PR changes `SOVERSION` to the major version and `ABI_ENFORCE` to `'true'`.
+3. The pull request that prepares `v1.0.0` runs `tools/release/freeze_abi.py`, which also changes `ABI_ENFORCE` to `'true'`.
 
-## Inline namespace for future ABI tagging
+## Inline namespace for ABI tagging
 
-An inline namespace (`namespace iclforge::ac3 { inline namespace v1 { ... } }`) lets two major versions of a library operate in one process. The linker then sees `iclforge::ac3::v1::FrameEncoder`, and your code continues to use `iclforge::ac3::FrameEncoder`.
+An inline namespace (`namespace iclforge { inline namespace v1 { ... } }`) lets two major versions of a library operate in one process. The linker then sees `iclforge::v1::ac3::FrameEncoder`, and your code continues to use `iclforge::ac3::FrameEncoder`.
 
-We do not have one now. There is no second version, and thus we cannot test it, but it changes all the symbols. We will add `inline namespace v1` in the release that changes `SOVERSION`, because the two have the same purpose.
+We do not have one before the release, because it changes the names of all the exported C++ symbols. `tools/release/freeze_abi.py` adds it for `v1.0.0`. In one run, the script:
+
+1. puts each `namespace iclforge` block in the inline namespace, also in the programs, the firmware and the generators. If it did not change a block, the name would be ambiguous.
+2. changes the mangled names in build files and scripts.
+3. changes the symbol allowlists in `tools/ci/abi-allowlist/`.
+4. sets `ABI_ENFORCE` to `'true'` in `_ci-core.yml`, which makes the ABI gate mandatory.
+
+Without options, the script shows what it would change. Use `--apply` in the pull request that prepares `v1.0.0`. In the same pull request, change the package name `libiclforge0` to `libiclforge1` (`cmake/Packaging.cmake` and `notices/forge/notices.cmake`). The script does not do that.
+
+**The test of 2026-12-24.** We used a copy of the source with version `1.0.0`, shared libraries and Clang 22 on Linux x64. The codec libraries, the C API, `forge`, the examples and their tests built, and all 4,355 tests passed. Each library had a `SONAME` with `.so.1` at the end, and all the exported `iclforge` symbols were in `v1`. We did not build Hearth, Crucible, the Qt programs, the ADM module, the Python package, the files for Windows, macOS and Android, or the firmware.
+
+Six of the ten allowlists are not up to date, and the script does not cause this. For example, `libiclforge_ac3.so.txt` contains `build_codec_config_box`, which is not in the source now. Before the gate becomes mandatory, make them again with `tools/ci/check_abi_symbols.py --update` from the CI build.
 
 ## C API compile-time version
 
@@ -132,9 +143,14 @@ An installed module that is on by default can be outside the promise of `v1.0.0`
 We release `v1.0.0` when these are true:
 
 1. Each header has a tier, and each new header in `ac3/` got its tier in the review. CI cannot do this check.
-2. The `abi-gate` job is mandatory, and `SOVERSION` and the inline namespace changed together ([SOVERSION](#soversion)).
+2. The `abi-gate` job is mandatory, and the inline namespace is there. `tools/release/freeze_abi.py` does the two ([Inline namespace](#inline-namespace-for-abi-tagging)).
 3. The `### Known gaps` in `CHANGELOG.md` do not include an incomplete Public interface. A gap in the tests on real hardware is acceptable, for example for exclusive passthrough on one platform. The maintainer makes this decision for the release.
 4. The C API and the Python bindings are complete, or this page or the known gaps show what is missing.
+
+The npm package `iclforge-wasm-decoder` goes out for the first time with `v1.0.0`, after the release is complete ([Publishing to npm](../releasing.md#publishing-to-npm)).
+
+The npm package `iclforge-wasm-decoder` is published for the first time with `v1.0.0`, after the
+release is complete ([Publishing to npm](../releasing.md#publishing-to-npm)).
 
 ## Cadence and governance
 

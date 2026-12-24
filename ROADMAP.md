@@ -80,9 +80,11 @@ The licence of Dolby Encoding Engine ended on 2026-11-06, and there is no renewa
 
 The rules for versions are in [`docs/library/api-stability.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/library/api-stability.md), with the conditions for the release. These steps wait for v1.0.0:
 
-- Change `SOVERSION` to the major version only.
-- Add `inline namespace v1`.
-- Make the ABI gate mandatory (`ABI_ENFORCE` in `_ci-core.yml`). It only gives a notice today.
+- Run `tools/release/freeze_abi.py`. It adds `inline namespace v1`, changes the symbol allowlists and makes the ABI gate mandatory (`ABI_ENFORCE` in `_ci-core.yml`). The gate only gives a notice today.
+- Change the name of the `libiclforge0` packages to `libiclforge1`.
+- Publish the npm package for the first time, after the release is complete.
+
+`SOVERSION` and the deprecation macros follow the major version automatically.
 
 ### Library — TrueHD module (was IM5, Partial)
 
@@ -123,7 +125,8 @@ The code is in `libs/audio/src/backend/macos/process_tap.mm`, and CI compiles it
 | Backend | State |
 |---|---|
 | Linux, ALSA passthrough | **Confirmed**, from a Raspberry Pi to an AV receiver |
-| Linux, PipeWire | **Confirmed** on a Raspberry Pi, also with the live path of Crucible |
+| Linux, PipeWire | **Confirmed** on a Raspberry Pi, also with the live path of Crucible. The capture that follows an application was tested with PipeWire 1.0.5 and software devices, and not on the Raspberry Pi |
+| Linux, ALSA device events | **Not confirmed** with a real card. The test uses a replacement for `/dev/snd` |
 | Windows, WASAPI exclusive mode | **Confirmed** with an Onkyo TX-RZ740 |
 | macOS, the Core Audio tap and the desktop programs | **Not confirmed** on a real Mac |
 | Raspberry Pi 5, and a second Android TV | **Not tested** |

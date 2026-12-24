@@ -67,6 +67,7 @@ If the build cannot find a tag, the version is `0.0.0-dev`. This is usual for CI
 4. Make sure that the commit is on `main`. `resolve-version` refuses other commits, but a dry run is permitted.
 5. Select the tag.
 6. Put the changelog together, before you tag (see below).
+7. For `v1.0.0` only: do the steps of [Publishing to npm](#publishing-to-npm) that come before the tag, and run the script in [API stability](library/api-stability.md#inline-namespace-for-abi-tagging).
 
 **The code-scanning alerts.** This command lists the open alerts:
 
@@ -120,6 +121,7 @@ A dry run builds and packages all the platforms. It makes no tag, no signature a
 2. Make sure that the [browser installer](hearth/sink-installer.md) shows the new version. The release publishes the documentation again, with the new sink firmware.
 3. Examine and merge the pull request of `manifest-bump.yml`.
 4. Test the formula and the cask on a Mac. Then merge the pull request on the Homebrew tap.
+5. For `v1.0.0` only: publish the first npm version manually ([Publishing to npm](#publishing-to-npm)). Then correct the pages that say that the package is not on npm (`docs/platforms/index.md`, `docs/platforms/wasm.md` and this page).
 
 **The release notes** come from `CHANGELOG.md` (`tools/release/render_release_notes.py`), with a link to the full comparison. To add text, use `gh release edit vX.Y.Z --notes-file notes.md`. Write the changelog as in [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), with a **bold** start for each item.
 
@@ -230,19 +232,37 @@ The setup is complete. A maintainer did these steps one time:
 
 The package for browsers is `iclforge-wasm-decoder` (`bindings/js/`, see [WebAssembly](platforms/wasm.md)). It contains the compiled modules, which `npm run embed-wasm` copies into it. `npm publish` first runs `check-package`, which refuses a package without them. `bindings/js/package.json` has the version `0.0.0-dev`, and the `publish` job of `npm.yml` sets the real version from the tag.
 
-**We do not publish to npm at this time.** The setup below is not complete, and the `publish` job accepts only a manual start. A tag builds and tests the package, and then stops. The job uses [trusted publishing](https://docs.npmjs.com/trusted-publishers), without a token.
+**The first version on npm will be `1.0.0`.** The package goes out with the `v1.0.0` release, and not before. The `publish` job accepts only a manual start. A tag builds and tests the package, and then stops. The job uses [trusted publishing](https://docs.npmjs.com/trusted-publishers), without a token.
 
 **Never make a permanent npm token, and never give one to an agent or to a GitHub secret.**
 
-A maintainer must do these steps one time:
+A maintainer does these steps, and an agent does not. npm sets the sequence: a trusted publisher needs a package that exists, and a new one expires if it does not publish in two days.
 
-1. Publish the first version manually, because npm needs an existing package. First build the package with its modules ([Install](https://github.com/iainchesworthlabs/iclforge/blob/main/bindings/js/README.md#install)). Set the version with `npm version <version> --no-git-tag-version`, and then run `npm publish` in `bindings/js`. Use a temporary token with small permissions, and delete it immediately after.
-2. On npmjs.com, add a trusted publisher in the settings of the package. Use GitHub Actions, the organisation `iainchesworthlabs`, the repository `iclforge`, the workflow **`npm.yml`** and the environment `npm`.
-3. On GitHub, make an environment with the name `npm`. It needs no secrets.
-4. Start the job manually on a tag, and make sure that it publishes.
-5. Remove the condition `github.event_name == 'workflow_dispatch'` from the `publish` job in `npm.yml`. After this, each tag `v*` publishes the package.
+**Before the `v1.0.0` tag:**
 
-The job builds the modules, and copies them into the package. It stops if npm is older than 11.5.1, which trusted publishing needs. npm adds the provenance automatically.
+1. Get an npmjs.com account with two-factor authentication, and install Node 24.
+2. On GitHub, make an environment with the name `npm`. It needs no secrets. Add a reviewer if a person must approve each publication.
+
+Do not test with `npm stage publish`. For a new name, it immediately makes a public version, `0.0.0-stage`.
+
+**When the `v1.0.0` release is complete,** and the `npm.yml` run of the tag passed, publish the first version manually. Check out the tag `v1.0.0`, and build the package with its modules ([Install](https://github.com/iainchesworthlabs/iclforge/blob/main/bindings/js/README.md#install)). Then run these commands in `bindings/js`:
+
+```bash
+npm version 1.0.0 --no-git-tag-version --allow-same-version
+npm test
+npm publish --dry-run     # read the file list
+npm login
+npm publish
+npm logout
+```
+
+**Before the next release after `1.0.0`,** on the day of that release:
+
+1. On npmjs.com, add a trusted publisher in the settings of the package. Use GitHub Actions, the organisation `iainchesworthlabs`, the repository `iclforge`, the workflow **`npm.yml`** and the environment `npm`. Permit direct `npm publish`, because a new publisher permits only `npm stage publish`.
+2. After the tag, start the job manually on it, and make sure that it publishes.
+3. Remove the condition `github.event_name == 'workflow_dispatch'` from the `publish` job in `npm.yml`. After this, each tag `v*` publishes the package.
+
+The job builds the modules, and copies them into the package. It stops if npm is older than 11.5.1, which trusted publishing needs. npm adds the provenance automatically. Version `1.0.0` has none, because a person publishes it.
 
 ## Homebrew formula and cask
 

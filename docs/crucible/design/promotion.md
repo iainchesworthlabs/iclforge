@@ -205,7 +205,7 @@ became false and is corrected as part of this work whatever else lands.
 | `monitor` | yes | yes | yes | yes | yes | no |
 | `spatial` | yes | **no, and no plan** | no | **no, and no plan** | no | no |
 | `process_loopback` | yes | **Phase 3** | no, no per-app concept | **Phase 5, then refused** | no | no |
-| `device_watch` | yes | **Phase 3** | no, would be a udev listener | **Phase 5** | no | no |
+| `device_watch` | yes | **Phase 3** | yes, since 2026-12-24 | **Phase 5** | no | no |
 
 The macOS `process_loopback` cell says two things because two things happened. It was written in
 Phase 5, and since 2026-09-06 it reports **not available**: the first machine ever to run the
