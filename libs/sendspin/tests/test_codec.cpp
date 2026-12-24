@@ -146,7 +146,7 @@ TEST_CASE("codec: Opus packets of 20 ms, the look-ahead, and a faithful decode",
     CHECK(delay < 960);
 
     const std::vector<codec::Unit> units = encode_all(*encoder, input, 2);
-    REQUIRE(units.size() == 50);
+    REQUIRE(units.size() == 51);  // 50 of input, and one that brings out the look-ahead
     const std::unique_ptr<codec::Decoder> decoder = codec::make_decoder({.format = format, .codec_header = {}});
     REQUIRE(decoder != nullptr);
     CHECK(decoder->bit_depth() == 16);
@@ -163,13 +163,39 @@ TEST_CASE("codec: Opus packets of 20 ms, the look-ahead, and a faithful decode",
     double signal_power = 0.0;
     double error_power = 0.0;
     const auto shift = static_cast<std::size_t>(delay) * 2U;
-    for (std::size_t i = 0; i + shift < output.size(); ++i) {
+    for (std::size_t i = 0; i < input.size() && i + shift < output.size(); ++i) {
         const auto wanted = static_cast<double>(input[i]);
         const double difference = static_cast<double>(output[i + shift]) - wanted;
         signal_power += wanted * wanted;
         error_power += difference * difference;
     }
     CHECK(10.0 * std::log10(signal_power / error_power) > 12.0);
+
+    // The end of the input is there too: decoded, it is as loud as the input's.
+    const std::size_t tail = static_cast<std::size_t>(delay) * 2U;
+    double input_tail = 0.0;
+    double output_tail = 0.0;
+    REQUIRE(output.size() >= input.size() + shift);
+    for (std::size_t i = input.size() - tail; i < input.size(); ++i) {
+        input_tail += static_cast<double>(input[i]) * static_cast<double>(input[i]);
+        output_tail += static_cast<double>(output[i + shift]) * static_cast<double>(output[i + shift]);
+    }
+    CHECK(output_tail > 0.5 * input_tail);
+
+    // A last packet whose padding covers the look-ahead needs no other, and an encoder that was
+    // given nothing ends with nothing.
+    const auto frames_of = [&](std::int32_t frames) {
+        const std::unique_ptr<codec::Encoder> each = codec::make_encoder(format);
+        REQUIRE(each != nullptr);
+        return encode_all(*each, signal(2, 48000, 16, frames), 2).size();
+    };
+    CHECK(frames_of(960 + 960 - delay) == 2);
+    CHECK(frames_of(960 + 960 - delay + 1) == 3);
+    const std::unique_ptr<codec::Encoder> idle = codec::make_encoder(format);
+    REQUIRE(idle != nullptr);
+    const std::optional<std::vector<codec::Unit>> nothing = idle->finish();
+    REQUIRE(nothing.has_value());
+    CHECK(nothing->empty());
 
     // Rates Opus does not code, and more channels than a plain Opus stream carries.
     CHECK(codec::make_encoder({.codec = m::Codec::kOpus, .channels = 2, .sample_rate = 44100, .bit_depth = 16}) == nullptr);

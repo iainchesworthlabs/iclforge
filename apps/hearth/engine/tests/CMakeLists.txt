@@ -190,6 +190,7 @@ if(NOT ICLFORGE_SENDSPIN_CORE_ONLY)
         test_aiosendspin.cpp
         test_aiosendspin_group.cpp
         test_group.cpp
+        test_group_lead.cpp
         test_testsink.cpp
         test_testsink_edges.cpp
         test_hearth_player.cpp)

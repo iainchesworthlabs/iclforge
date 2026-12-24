@@ -1,0 +1,1 @@
+**A Hearth group gives a sink the time it asks for when the sink joins, or changes its timing, during playback.** The group fixed its lead when playback started, so a sink that needed more received its audio later than it asked. A buffered programme now reads further ahead, with no gap. A live programme moves later once, for every sink together.
