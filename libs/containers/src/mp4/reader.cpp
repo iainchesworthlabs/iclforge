@@ -884,7 +884,7 @@ void take_codec_config(std::uint32_t type, std::span<const std::byte> payload,
         if (rate >= 1.0 && rate <= 4'000'000.0) {
             track.sample_rate = static_cast<std::uint32_t>(rate);
         }
-        track.channels = static_cast<int>(std::min(get_u32(body, child + 12), 0xFFFFU));
+        track.channels = static_cast<int>(std::min<std::uint32_t>(get_u32(body, child + 12), 0xFFFF));
         child += kQuickTimeV2Bytes;
     }
 
