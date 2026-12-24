@@ -2725,7 +2725,9 @@ TEST_CASE("monitor reads a TrueHD stream: it plays it, or says why the output ca
     const fs::path log = tone.dir / "monitor.log";
     const std::string in = cli_arg(tone.thd);
     SECTION("the stream is read, not refused") {
-        const int code = run_cli("monitor " + in, log);
+        // By default a stereo output gets the stream's own 2 channel presentation; best asks for
+        // all of the channels on any output.
+        const int code = run_cli("monitor " + in + "truehd-presentation=best", log);
         const std::string text = read_text(log);
         CHECK(code != kExitUsage);
         CHECK(text.find("does not read") == std::string::npos);
@@ -2734,6 +2736,17 @@ TEST_CASE("monitor reads a TrueHD stream: it plays it, or says why the output ca
             CHECK(text.find("(TrueHD, 6 channels (L R C LFE Ls Rs), 48000 Hz)") !=
                   std::string::npos);
             CHECK(text.find("played ") != std::string::npos);
+        }
+    }
+    SECTION("with no presentation asked for, a stereo output gets the 2 channel one") {
+        const int code = run_cli("monitor " + in, log);
+        const std::string text = read_text(log);
+        CHECK(code != kExitUsage);
+        if (code == 0) {
+            const bool stereo = text.find("the output renders 2 channels: playing the stream's "
+                                          "2ch presentation") != std::string::npos;
+            CHECK((text.find("(TrueHD, 2 channels (L R), 48000 Hz)") != std::string::npos) ==
+                  stereo);
         }
     }
     SECTION("the presentation is chosen as decode chooses it, and what monitor does not apply is refused") {
@@ -2958,7 +2971,7 @@ TEST_CASE("monitor takes eight channels and the high rates, or names the one the
         const int encoded = run_cli("truehd-encode " + cli_arg(wav) + cli_arg(stream) + "truehd-rate-check=lenient", log);
         INFO(read_text(log));
         REQUIRE(encoded == 0);
-        const int code = run_cli("monitor " + cli_arg(stream), log);
+        const int code = run_cli("monitor " + cli_arg(stream) + "truehd-presentation=best", log);
         const std::string text = read_text(log);
         INFO("rate " << rate << ": " << text);
         CHECK(code != kExitUsage);
