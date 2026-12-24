@@ -1,290 +1,214 @@
 # Window layout
 
-`forge-gui` is Forge's graphical interface. It uses a two-pane workbench for sources, codec
-settings, objects, metadata, and results. The equivalent [`forge`](../cli/index.md) command is
-shown at the bottom of the window.
+`forge-gui` is the graphical interface of Forge. The bottom of the window shows the equivalent [`forge`](../cli/index.md) command.
 
-The screenshots use the current workbench in the default Signal light theme. Theme and text-size
-settings are covered under [Settings](#settings). See [Install Forge](../index.md#installing)
-for packages and source-build instructions.
+The screenshots use the default theme, Signal light. To change the theme or the text size, see [Settings](#settings). To install Forge, see
+[Install Forge](../index.md#installing).
 
 ## First run
 
-Until a source has ever been chosen, the window shows a first-run screen instead of the workbench
-— three ways in (a WAV file, a capture device, or a bundled 5.1 test signal the app synthesises
-on the spot) and a one-sentence tour of the window:
+When you open Forge for the first time, you see this screen:
 
 ![The first-run screen](screenshots/firstrun.png)
 
-Any of those, plus dragging a file onto the window or launching `forge-gui path/to/file` from a
-shell, works from the first-run screen or the workbench alike — a WAV becomes a source, an
-already-encoded `.ac3`/`.ec3` opens in the [stream player](open-stream.md) instead, and a
-`.forgeproj` opens as a [project](projects.md). An `.ac4` file
-is not recognised there: dropped or named on the command line it is read as a source and refused,
-so open one with **Open stream…**, whose file picker has an AC-4 filter. A `.thd` or `.mlp` file opens the
-stream player, dropped or named on the command line: the window opens, plays and checks TrueHD and MLP
-(a window at a time, [Open stream](open-stream.md); [QC](qc.md)), and **Encode TrueHD…** codes a WAV as TrueHD ([Encode TrueHD](truehd-encode.md)); `forge`
-does the rest ([TrueHD and MLP](../cli/commands.md#truehd-and-mlp)). `forge-gui` claims no file
-type with the desktop, so a double-click in the file manager does not reach it:
+You can start with a WAV file, a capture device, or a 5.1 test signal that Forge makes.
 
-- On Linux `com.iainchesworthlabs.forge-gui.desktop` has no `MimeType=` line, and the `forge-gui-mime.xml` fragment the package
-  installs only declares the `audio/ac3` and `audio/eac3` types with their `*.ac3` and `*.ec3`
-  globs.
-- On macOS `Info.plist` carries no document types.
-- The Windows installer points `.ac3` and `.ec3` at [Hearth](../../hearth/index.md), the desktop
-  player, and at `forge-gui.exe` only in a package built without Hearth (the one case where a
-  double-click does start `forge-gui`).
-- Hearth is the registered opener for `.ac3` and `.ec3` on all three; no platform registers `.ac4`.
+You can also drag a file onto the window, or start `forge-gui path/to/file` from a shell. The result depends on the extension of the file:
+
+| File | What Forge does |
+|---|---|
+| `.wav` | uses it as a source |
+| `.ac3`, `.ec3`, `.thd`, `.mlp` | opens it in the [stream player](open-stream.md) |
+| `.forgeproj` | opens it as a [project](projects.md) |
+| `.ac4` | refuses it. Use **Open stream…**, which has an AC-4 filter |
+
+For TrueHD and MLP, Forge can play a stream, [check it](qc.md), and [encode a WAV file](truehd-encode.md). For the other operations, use the
+[command line](../cli/commands.md#truehd-and-mlp).
+
+If you double-click an encoded file on the desktop, Forge does not open it. [Hearth](../../hearth/index.md) opens `.ac3` and `.ec3` files on the
+three platforms, and no program opens `.ac4` files. These are the details:
+
+- **Linux:** `com.iainchesworthlabs.forge-gui.desktop` has no `MimeType=` line. The package installs `forge-gui-mime.xml`, which only declares the
+  types `audio/ac3` and `audio/eac3`.
+- **macOS:** `Info.plist` has no document types.
+- **Windows:** the installer connects `.ac3` and `.ec3` to Hearth. It connects them to `forge-gui.exe` only if the package does not contain Hearth.
 
 See [Loading a source](loading-a-source.md#01-input).
 
 ## The window
 
-Minimum size 1280×900. Forge opens where you left it: the size, the position and whether the window
-was maximised are kept with the other preferences (`window/geometry` and `window/maximised`, under
-the organisation `iclforge` and the application `forge-gui`) and restored on the next start. A
-remembered position that is on no connected screen any more, such as a monitor that has been
-unplugged, is ignored, and the window opens at its remembered size wherever the system puts it. A
-remembered size below the minimum is raised to it. The very first start opens at 1280×900. Two
-panes, divided by a vertical rule:
+The minimum size is 1280×900, which is also the size at the first start. Forge keeps the size and the position of the window
+(`window/geometry` and `window/maximised`, for the organisation `iclforge` and the application `forge-gui`). It uses them at the next start. If
+that position is on a screen that is not connected, the system selects a new position.
 
 ![The workbench: a 5.1 source loaded, Advanced tier](screenshots/overview-default.png)
 
-- **Header** (top): the `iclforge` wordmark and subtitle, a **Guided / Advanced / Expert /
-  Karaoke** segmented control, a **QC a stream…** button (a separate dialog that measures an
-  already-encoded file — see [QC a stream](qc.md)), an **Inspect objects…** button (its decode-side
-  counterpart for Dolby Atmos object metadata/audio — see [Inspect objects](inspect-objects.md)),
-  an **Open stream…** button (plays an already-encoded file and exports its decode — see
-  [Open stream](open-stream.md)), a **Settings** button, and an **About** button (the version,
-  the licence, the repository, and **Licences…**, which lists what this build carries from others).
-  The title strip above the header ends in a **Project…** menu (**Open
-  project…** and **Save project…**, which keep what is set up in a file — see
-  [Projects](projects.md)).
-- **Left rail — "the signal"** (always visible, never scrolled away, and never affected by which
-  tier is selected): three numbered blocks — **01 Input** (one input, with a **File / Live
-  capture** selector, the loaded source list and its totals), **02 Levels** (the channel meters),
-  and **03 Soundfield** (the plan views). This is what's coming *in* — see
-  [Loading a source](loading-a-source.md).
-- **Right panel — "the stream"**: a plan strip showing the derived output headline
-  (`<codec> · <shape> · <bitrate> kbps · .<suffix>`, or `quality <n>` in VBR mode, or
-  `5.1 bed + <n> objects` in E-AC-3's object mode, `<n> objects` in AC-4's), a sub-line counting
-  speakers, coded channels and dependent substreams, and the Annex E tools token on a chip.
-  Beneath it, a tab bar (hidden in Guided, which fills the panel with its own steps) — tabs carry
-  a badge counting their non-default settings, so a collapsed panel still declares itself.
-- **Run strip** (bottom): past and in-flight runs — file encodes, recordings, and live sessions
-  alike — each a compact **`forge` command-line chip**, beside the primary Encode button.
-    - Encode runs in-process, so the command line is reference material: click a chip to open a
-      popover with the complete live-generated line (wrapped, with Copy). It's present in every
-      tier, including Guided, since a codec developer should always be one click from the
-      equivalent command.
-    - The line is complete: extra sources ride as `src=`, the assignment as `map=`, non-default
-      metadata in `print_meta_usage`'s own grammar, AC-3's bare `couple`, quoting where names
-      carry spaces. A live source renders as the single `live` subcommand, even with Matroska
-      selected (`container=mkv`) — see [Live capture & session](live-session.md). A *file*
-      encode's Matroska container is *two* commands instead (`… && forge mkv …`), since pasting
-      one command would write a raw elementary stream into a file named `.mkv`.
-    - Finished chips carry **Show in folder** and **Play** — the latter sends the run's own
-      output to a receiver over the same IEC 61937 passthrough path Format's own Passthrough
-      section uses (see [Format & channels](format-and-channels.md#loudness-and-passthrough)),
-      greyed out when nothing here can bitstream what that run actually produced. A run from
-      Guided's **Play it on my receiver** destination (step 5) carries its auto-picked device
-      along, so Play needs no fresh pick. Play is an AC-3 and E-AC-3 action: no receiver takes
-      AC-4 over IEC 61937 and the GUI has no path for it, so on a finished AC-4 run the button is
-      enabled by the device's AC-3 support and pressing it ends in an error status, the file being
-      no AC-3 or E-AC-3 stream.
-    - Clicking a chip's summary text (the text is the click target, not the status square or
-      padding) opens that run's details popover: status, rate, duration, size, frame count, the
-      failure text if it failed, and the exact `forge` command line as it stood *when that run
-      started* — snapshotted, not read live, so an old chip's popover stays accurate even after
-      the command bar above has moved on.
-    - Failed and cancelled chips say which they are in the chip text itself, with a frame count
-      and a distinct square. A failure's banner names the cause first and offers **Choose another
-      device** / **Retry as file**; a refusal that never opened a run (an incomplete assignment,
-      the sixteen-object cap) lands in the same banner rather than only a status line.
-    - The last thirty finished runs persist across a restart, restored alongside the "reopen the
-      last session's sources" setting below.
+The window has these areas:
+
+- **The title strip** has the **Project…** menu, with **Open project…** and **Save project…**. See [Projects](projects.md).
+- **The header** has the tier control and the buttons.
+- **The left rail, "the signal"**, shows the audio that comes in. It has the blocks **01 Input**, **02 Levels** and **03 Soundfield**, and it is the
+  same in each tier. See [Loading a source](loading-a-source.md).
+- **The right panel, "the stream"**, shows the output.
+- **The run strip**, at the bottom, shows the runs and the Encode button.
+
+### The header
+
+| Control | What it does |
+|---|---|
+| **Guided / Advanced / Expert / Karaoke** | selects the [tier](#guided-advanced-expert) |
+| **QC a stream…** | measures an encoded file ([QC a stream](qc.md)) |
+| **Inspect objects…** | shows the Atmos objects of an encoded file ([Inspect objects](inspect-objects.md)) |
+| **Open stream…** | plays an encoded file and exports its decode ([Open stream](open-stream.md)) |
+| **Settings** | opens the [settings](#settings) |
+| **About** | shows the version, the licence and the repository. **Licences…** lists the other software in the build |
+
+### The right panel
+
+The strip at the top gives the output in one line: `<codec> · <shape> · <bitrate> kbps · .<suffix>`. In VBR mode, it shows `quality <n>`. In object
+mode, it shows `5.1 bed + <n> objects` for E-AC-3, and `<n> objects` for AC-4. The next line gives the number of speakers, coded channels and
+dependent substreams. A label shows the Annex E tools.
+
+Below the strip are the tabs. The number on a tab is the number of settings that are different from the default. Guided has steps and no tabs.
+
+### The run strip
+
+Each run has an item in this strip: an encode, a recording or a live session. The strip also shows the **`forge` command line** for the current setup.
+
+- Click the command line to see all of it and to copy it. It is a reference, because Forge does the encode in its own process.
+- The command line is complete. It has the other sources (`src=`), the assignment (`map=`), the metadata and the quotation marks.
+- A live source uses the `live` command, also for Matroska (`container=mkv`). See [Live capture & session](live-session.md). For a file and Matroska,
+  there are two commands: `… && forge mkv …`.
+
+A completed run has these controls:
+
+- **Show in folder** opens the folder of the file.
+- **Play** sends the file to a receiver as a bitstream (IEC 61937). It is grey if no output can carry the file. See
+  [Format & channels](format-and-channels.md#loudness-and-passthrough). It is for AC-3 and E-AC-3 only. On an AC-4 run, the button is available if the
+  device accepts AC-3, but it gives an error.
+- **More…** opens the file in QC or in Inspect objects.
+- Click the text of the run to see its details. They include the status, the rate, the size, the error, and the `forge` command line at its start.
+
+If a run fails or you cancel it, the item tells you and shows the frame count. A message gives the cause, with **Choose another device** or **Retry as
+file**. Forge also uses this message when it refuses to start, for example if an assignment is not complete.
+
+Forge keeps the last thirty completed runs for the next start.
 
 ## Guided, Advanced, Expert
 
-- **Guided** (the default for a new session) replaces the tabbed right panel with a five-step
-  sequence — **Audio**, **Speakers**, **Quality**, **Movement**, **Where it goes** — that reads
-  and writes the exact same state Advanced and Expert do. There is no separate "wizard draft":
-  switch tiers mid-session and whatever guided set is exactly what Advanced or Expert already
-  show for the same field, and vice versa. The step bar and the assistant/Back/**Next** footer
-  stay pinned; only the step content scrolls between them, and each new step opens at its own
-  top — the way forward is never below the fold.
+Each tier changes the same data. You can change the tier at any time, and you lose nothing.
 
-  ![Guided step 1 — Audio, with "What each sound does"](screenshots/guided-wizard-source.png)
+### Guided
 
-  Guided is not a dead end and not a reduced feature set — every step edits the same state
-  Advanced and Expert show, just in plain language:
-    - **Step 1 (Audio)** carries its own **What each sound does** list — the same per-channel
-      destination dropdowns as the [full assignment table](source-assignment.md), in plain
-      language — with a jump to that table and a lossless **Back to guided** return.
-    - **Step 2 (Speakers)**'s cards can open a **room picker** sub-screen: say what's *in the
-      room* and the channel layout falls out of the parts.
-    - **Step 3 (Quality)**'s **Good / Better / Best** cards set a fixed CBR bit rate (192 / 448 /
-      768 kbps) normally, or — when a VBR default ([Settings](#settings)) or an
-      already-selected Variable rate mode applies — a VBR quality target instead (40 / 75 / 90),
-      since a fixed bit rate isn't what either of those is asking for.
-    - **Step 4 (Movement)**'s cards drive [object mode](objects-and-motion.md), with trajectory
-      presets that author real keyframes. Once objects are on, two more cards ask **what should
-      move**: *Everything moves* rewrites every loaded channel's assignment to an object (no bed
-      left underneath), while *Keep the bed, add movers* leaves an existing mix alone and only
-      turns still-unassigned channels (a file added since) into objects. Both edit the same
-      [assignment table](source-assignment.md) step 1 shows, so a later hand edit there always
-      sticks.
-    - **Step 5 (Where it goes)**'s **Play it on my receiver** destination auto-picks the first
-      output device that can actually bitstream what's about to be encoded (the same "AC-3 +
-      E-AC-3 ready" capability labelling Format's own passthrough picker uses — see [Format &
-      channels](format-and-channels.md#loudness-and-passthrough)), with a **Choose a different
-      device →** link to override it and a stated reason when nothing qualifies. Encoding writes
-      straight to the planned filename (no save dialog, since the destination is the receiver),
-      and the finished run's own **Play** action reuses that same device.
+This is the default. It has five steps, and explains each selection in simple language:
 
-  Constraints are explained rather than hidden throughout — turning movement on says it fixed the
-  bed at 5.1, rather than silently locking controls elsewhere.
-- **Advanced** shows a tabbed right panel — [Format](format-and-channels.md) (presets, the
-  channel picker, routing, the assignment table, a Loudness section) and
-  [Objects](objects-and-motion.md).
-- **Expert** adds the [Coding tools](coding-tools.md) and [Metadata](metadata.md) tabs (Metadata
-  absorbs the Loudness section, so it appears exactly once). With AC-4 chosen as the codec, an
-  [AC-4](format-and-channels.md#ac-4) tab takes their place, in Advanced as well as Expert; Guided
-  has no AC-4 tab. [Live session](live-session.md)
-  joins the tab bar in Advanced and Expert whenever the live source is selected in the rail —
-  sessions running or not — and carries a `live` badge while one runs.
+![Guided step 1 — Audio, with "What each sound does"](screenshots/guided-wizard-source.png)
 
-- **Karaoke** is a fourth surface, like Guided's, for one kind of programme: four steps —
-  **Parts**, **Levels**, **Hear** and **Save** — that build a karaoke AC-3 (ETSI TS 102 366 Annex
-  C), or if you choose it E-AC-3, from a backing, an optional melody guide and one or two vocals,
-  over the same draft the other
-  tiers edit, and play the encoded stream back as a singer's player decodes it. See
-  [Karaoke](karaoke.md).
+1. **Audio.** **What each sound does** gives each channel a destination, as the [assignment table](source-assignment.md) does.
+2. **Speakers.** Select a speaker layout. You can also open the **room picker** and select the speakers that you have.
+3. **Quality.** **Good / Better / Best** sets a bit rate of 192, 448 or 768 kbps. If the rate mode is variable, it sets a VBR quality of 40, 75 or 90.
+4. **Movement.** Set [object mode](objects-and-motion.md) to on and select a movement. *Everything moves* makes each channel an object. *Keep the bed, add
+   movers* makes objects only from the channels without an assignment.
+5. **Where it goes.** Select a file or **Play it on my receiver**. Forge then selects the first output that can carry the stream as a bitstream. To use a
+   different one, click **Choose a different device →**. There is no save dialog, and **Play** on the completed run uses the same device.
 
-Switching tiers never discards anything already set — it only changes what's visible (and, for
-Guided, how it's presented: one question at a time instead of a page of controls). Leaving Expert
-while a tab only it shows is current falls back to Format rather than showing an empty panel.
+If a selection changes a different setting, Guided tells you. For example, movement sets the bed to 5.1.
+
+### Advanced
+
+This tier shows the [Format](format-and-channels.md) and [Objects](objects-and-motion.md) tabs. If the codec is AC-4, there is also an
+[AC-4](format-and-channels.md#ac-4) tab. If the source is live, there is a [Live session](live-session.md) tab, which shows `live` during a session.
+
+### Expert
+
+This tier adds the [Coding tools](coding-tools.md) and [Metadata](metadata.md) tabs to Advanced. The loudness controls move to the Metadata tab. If the
+codec is AC-4, the AC-4 tab replaces these two.
+
+### Karaoke
+
+This tier has four steps: **Parts**, **Levels**, **Hear** and **Save**. It makes a karaoke file from a backing track, an optional melody guide, and one or
+two vocals. The file is AC-3 (ETSI TS 102 366 Annex C), or E-AC-3 if you select it. You can hear the result as a karaoke player decodes it. See
+[Karaoke](karaoke.md).
 
 ## The loudness contract
 
-The app's own defaults are spec-neutral — dialnorm 31, no DRC, no measurement — the same values a
-plan carries if nothing here ever touched it. Guided, while it is driving, layers a stronger
-default on top: measured loudness and film-standard DRC, applied automatically once the flow
-reaches its "What you are about to make" summary, so the summary already tells the truth before
-Encode is ever pressed. This never overwrites an actual edit — the moment Loudness/Metadata is set
-by hand (in Guided itself, or in Advanced/Expert during the same session), the contract steps aside
-for good, this session, and dialnorm/DRC stay exactly what was set.
+The defaults of Forge are neutral: dialnorm 31, no DRC, and no measurement. Guided uses better defaults: it measures the loudness and sets the DRC profile
+to `film-standard`. It does this when you get to the "What you are about to make" summary.
 
-Dual mono (`1+1`) gets the same contract, applied to each of its two programmes independently —
-see [Dual mono](format-and-channels.md#dual-mono) for why nothing is shared between them.
+Guided does not change a value that you set. If you change a loudness or metadata field in any tier, Guided does not change these fields again in that
+session.
+
+For dual mono (`1+1`), Guided does this separately for each programme. See [Dual mono](format-and-channels.md#dual-mono).
 
 ## Settings
 
-A real dialog, persisted across sessions (QSettings), opened from the header's **Settings**
-button. It is called Settings, as Crucible's and Hearth's pages are. Three columns:
+Click **Settings** in the header. Forge keeps these settings for the next start (QSettings). The dialog has three columns.
 
-- **Appearance**
-    - Theme (Light / Dark / System) and **Text size** (100% / 125% / 150% / 175% / System, the
-      same five Crucible offers — every size in the window is a multiple of it; see [Keyboard &
-      text size](accessibility.md#text-size) for which panels still hold a fixed height).
-    - The **palette** (Signal / Ink / Console / System — the last follows the desktop's accent
-      colour where the platform exposes one).
-    - **Motion** (System / Reduced / Full): whether the window cuts back its animation. System
-      follows the desktop's own request; see [Motion](accessibility.md#motion).
-    - **Language** (System / English / Français / Deutsch / Español / العربية / עברית / יידיש),
-      switching live with no restart. Arabic, Hebrew and Yiddish also mirror the whole window
-      right-to-left and switch to a bundled Noto Sans face, since Archivo has no glyph coverage
-      for either script — see [Localisation](localisation.md) for what's translated today.
-    - Which meter rows to show by default ([Coded / Rendered](loading-a-source.md#02-levels)).
-    - **Explanations** — show the plain-language notes beside controls, and optionally warn
-      before a choice changes the codec (the codec follows the channels either way; the warning
-      only makes the moment deliberate).
-- **When ICL Forge opens**
-    - The Controls tier (including "whatever I used last"); reopen the last session's sources
-      and assignments (saved as one unit on close, restored on open — a file gone missing fails
-      its load with the usual message rather than aborting the rest); optionally start on the
-      last screen.
-    - **Files and runs** — the output folder ("beside the first source" by default), the
-      `{source}.{ext}` naming pattern every save dialog and auto-named take follows, and
-      keep-partial-output: a failed or cancelled run's frames land beside the intended output as
-      `<name>.partial.<ext>`, named and kept, never silently discarded.
-- **Defaults for a new encode**
-    - Container, rate mode, bit rate, VBR quality, DRC profile, measure loudness. The codec is
-      deliberately **not** a default — it follows the channels (see [Format &
-      channels](format-and-channels.md)), and a stale default would contradict that.
-    - Clicking **Save** applies a changed default to whichever of these fields nothing has
-      explicitly touched *this session* yet — the same contract [the loudness
-      contract](#the-loudness-contract) already gives DRC profile and measure loudness,
-      generalised to container/rate mode/bit rate/VBR quality too. An edit made before Save is
-      never clobbered: touch a field once (Guided, Advanced or Expert, any of them count) and
-      Settings stops overwriting it for the rest of the session.
-    - **Capture** — start monitoring as soon as a device is chosen, and whether Record asks for a
-      filename or writes straight to the output folder under a timestamped take name.
-    - **Command line** — keep the `forge` line visible.
-    - **Diagnostics** — **Save diagnostics…** writes a plain-text file for a bug report: the
-      versions, the platform, what is loaded, the settings in force and the last messages the
-      window logged. It carries no audio, no part of any file you loaded and no signing key,
-      it's written where you choose, and nothing is sent anywhere — see [Saving a diagnostics
-      file](accessibility.md#saving-a-diagnostics-file).
-- **At the foot of the dialog**
-    - **About Forge…** opens About over the dialog. About says what this is, the version and the
-      build it came from, the licence and the repository, and its **Licences…** button opens the
-      third-party notices: the text of the `NOTICES.txt` the package installs, embedded in the
-      program. It acts at once and leaves what you have changed in the dialog as it was, so
-      **Cancel** still cancels it. About is also the header's **About** button; Crucible and
-      Hearth reach theirs from their Settings too.
-    - **Cancel** and **Save**: [why the dialog keeps both](#why-settings-has-save-and-cancel).
+**Appearance:**
 
-Application icons are generated from a single procedural source; see
-[`apps/shared/theme/assets/icons/README.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/apps/shared/theme/assets/icons/README.md).
-Headless QML coverage is tracked in
-[`apps/forge/gui/tests/FEATURE_COVERAGE.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/apps/forge/gui/tests/FEATURE_COVERAGE.md).
+- **Theme** is Light, Dark or System.
+- **Text size** is 100%, 125%, 150%, 175% or System. See [Text size](accessibility.md#text-size).
+- **Palette** is Signal, Ink, Console or System. System uses the accent colour of the desktop, if the platform gives it.
+- **Motion** is System, Reduced or Full. See [Motion](accessibility.md#motion).
+- **Language** is System, English, Français, Deutsch, Español, العربية, עברית or יידיש. The change applies immediately. Arabic, Hebrew and Yiddish also mirror
+  the window from right to left. See [Localisation](localisation.md).
+- The meters to show: [Coded or Rendered](loading-a-source.md#02-levels).
+- **Explanations** shows the notes adjacent to the controls. It can also show a warning before a selection changes the codec.
+
+**When ICL Forge opens:**
+
+- The tier at the start, or the last one that you used.
+- Open the sources and the assignments of the last session again. If a file is not there, Forge tells you and loads the others.
+- Start on the last screen.
+- **Files and runs:** the output folder, the pattern for file names (`{source}.{ext}`), and an option to keep partial output. The default folder is that of the
+  first source. With this option, a run that fails or stops leaves `<name>.partial.<ext>`.
+
+**Defaults for a new encode:**
+
+- The container, rate mode, bit rate, VBR quality, DRC profile and loudness measurement. There is no default codec, because the codec comes from the channels
+  ([Format & channels](format-and-channels.md)).
+- **Capture:** start to monitor when you select a device, and ask for a file name when you record.
+- **Command line:** show the `forge` command line.
+- **Diagnostics:** **Save diagnostics…** writes a text file for a bug report. It contains no audio and no signing key, and Forge does not send it. See
+  [Saving a diagnostics file](accessibility.md#saving-a-diagnostics-file).
+
+When you click **Save**, a new default also applies to the current encode. It does not change the fields that you changed in this session.
+
+At the bottom of the dialog are **About Forge…**, **Cancel** and **Save**. **About Forge…** opens the same window as **About** in the header, and does not change
+your settings. Its **Licences…** button shows the `NOTICES.txt` of the package.
+
+For developers: one source file makes all the application icons
+([`apps/shared/theme/assets/icons/README.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/apps/shared/theme/assets/icons/README.md)). The list of the QML
+tests is in [`apps/forge/gui/tests/FEATURE_COVERAGE.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/apps/forge/gui/tests/FEATURE_COVERAGE.md).
 
 ### Why Settings has Save and Cancel
 
-Crucible's and Hearth's Settings apply each choice as it is made; this one has **Save** and
-**Cancel**, and keeps them. What holds it that way, in the code and the tests:
+In Crucible and Hearth, each setting applies immediately. In Forge, you must click **Save**. There are three reasons:
 
-- **Cancel is a contract.** The dialog edits a working copy of the values and writes it back on
-  Save, so Cancel and Esc leave every one of them as it was
+- **Cancel must change nothing.** The dialog changes a copy of the values. **Cancel** and Esc discard the copy
   (`TiersAndFlows::test_preferencesDialogSavesOnSaveAndDiscardsOnCancel`).
-- **Save does more than store.** It offers each changed default to the encode in hand, once, and
-  only for a field nothing has touched this session (the contract above, and
-  `test_preferencesDefaultsApplyOnSaveOnlyToUntouchedFields`). A control that wrote as it was
-  changed would make that offer at every step of the VBR-quality slider and every key typed into
-  the naming pattern, a pattern being meaningful only whole, with no moment at which the
-  person has finished.
-- **What already acts at once is an act, not a setting.** **Language** swaps the whole window's
-  text and layout direction and the language manager persists it itself, so there is nothing
-  left to cancel; **Save diagnostics…** and **About Forge…** do something and keep nothing.
+- **Save also changes the current encode.** It applies each new default one time, to the fields that you did not change
+  (`test_preferencesDefaultsApplyOnSaveOnlyToUntouchedFields`). Without **Save**, this would occur at each step of a slider and at each key press.
+- **Only some controls act immediately.** **Language** changes the full window and keeps its own setting. **Save diagnostics…** and **About Forge…** do not
+  change a setting.
 
 ## Next
 
-The rest of the guide, in reading order:
+Read the guide in this order:
 
-1. [Loading a source](loading-a-source.md) — pick a WAV (or several), or capture live; watch the
-   channel meters
-2. [Format & channels](format-and-channels.md) — layout, dual mono, VBR, bit rate, container —
-   and the assignment table everything else derives from
-3. [Objects & motion](objects-and-motion.md) — Dolby Atmos objects
-4. [Live capture & session](live-session.md) — capture → encode → monitor/passthrough, live
-5. [Multi-source & assignment](source-assignment.md) — several sources at once, each channel
-   individually assigned to a bed position, an object, or a dual-mono programme
-6. [Coding tools](coding-tools.md) — Annex E tools (Expert; the tools apply to E-AC-3 only, and
-   under AC-3 the tab shows an explainer instead)
-7. [Metadata](metadata.md) — loudness, downmix, heavy compression (Expert)
-8. [QC a stream](qc.md) — measure an already-encoded file against its own metadata, from the
-   header's own dialog
-9. [Inspect objects](inspect-objects.md) — see the Dolby Atmos object positions and audio a decoder
-   actually recovers from an already-encoded file, from the header's own dialog
-10. [Open stream](open-stream.md) — play an already-encoded file and export its decode, from the
-    header's own dialog or a finished run's own **More…** menu
-11. [Projects](projects.md) — save what is set up to a file and open it again, and the format's
-    rules for being added to
-12. [Localisation](localisation.md) — what's translated today, the pseudo-locale QA fixture, and
-    how to update or add a language
-13. [Keyboard & text size](accessibility.md) — what can be done without a mouse, what a screen
-    reader is told, the text-size setting, the diagnostics file, and what is still mouse-only
+1. [Loading a source](loading-a-source.md): WAV files, live capture and the meters
+2. [Format & channels](format-and-channels.md): the layout, dual mono, bit rate, container and assignments
+3. [Objects & motion](objects-and-motion.md): Dolby Atmos objects
+4. [Live capture & session](live-session.md): capture, encode, and play to a receiver
+5. [Multi-source & assignment](source-assignment.md): more than one source, with a destination for each channel
+6. [Coding tools](coding-tools.md): the Annex E tools (Expert, E-AC-3 only)
+7. [Metadata](metadata.md): loudness, downmix and heavy compression (Expert)
+8. [QC a stream](qc.md): measure an encoded file
+9. [Inspect objects](inspect-objects.md): see and hear the objects of an encoded file
+10. [Open stream](open-stream.md): play an encoded file and export its decode
+11. [Encode TrueHD](truehd-encode.md): encode a WAV file without loss
+12. [Projects](projects.md): save the setup to a file, and the format of that file
+13. [Localisation](localisation.md): the languages, and how to add one
+14. [Keyboard & text size](accessibility.md): the keyboard, screen readers and the diagnostics file
 
-Or start with [Concepts](../../concepts/index.md) if terms like "dependent substream" or "JOC" are
-unfamiliar — the GUI uses the same vocabulary as the standards it implements.
+If you do not know a term, for example "dependent substream" or "JOC", start with [Concepts](../../concepts/index.md).
