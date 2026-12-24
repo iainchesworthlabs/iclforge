@@ -91,6 +91,10 @@ FORMAT = 1
 LOG_REPLY_BYTES = 4096
 MAX_LOG_PAGES = 64
 
+# The states of GET /status with nothing playing. A board keeps "finished" or "failed" after a play
+# from a URL, also one an interrupted run left behind.
+IDLE_STATES = ("stopped", "finished", "failed")
+
 # The fields of GET /status the suite reads, by name. The network object is never one.
 STATUS_FIELDS = (
     "state",
@@ -115,7 +119,7 @@ CHECKLIST = (
     "  - read every lock file (python tools/hearth/bench.py status)",
     "  - ListAgents: is a peer building or testing near this board?",
     "  - no idf.py, esptool, ota.py or capture of this board is running",
-    "  - the board's /status is stopped (the suite checks that one)",
+    "  - the board's /status shows no play (the suite checks that one)",
 )
 
 # The booking is the bench's (bench.py): the suite and the flash tool take the same lines.
@@ -181,8 +185,24 @@ class Board:
         self.host = host
         self.port = port
         self.timeout = timeout
+        self.closed = 0  # GETs the board closed with no answer, each asked again once
 
     def _request(
+        self, method: str, path: str, body: bytes | None = None
+    ) -> tuple[int, dict[str, str], bytes]:
+        """One request. A GET whose connection the board closes with no answer is asked again once,
+        and said: a GET changes nothing, and one of them must not end a suite of an hour. A second
+        one in a row, and any other request, is an error."""
+        try:
+            return self._request_once(method, path, body)
+        except SuiteError as error:
+            if method != "GET" or not isinstance(error.__cause__, ConnectionResetError):
+                raise
+            self.closed += 1
+            print(f"{error}: asked again (closed connections so far: {self.closed})")
+            return self._request_once(method, path, body)
+
+    def _request_once(
         self, method: str, path: str, body: bytes | None = None
     ) -> tuple[int, dict[str, str], bytes]:
         connection = http.client.HTTPConnection(self.host, self.port, timeout=self.timeout)
@@ -1290,8 +1310,8 @@ def cmd_run(args: argparse.Namespace) -> int:
                     boots.append(boot_budget_wait(board))
         hardware = check_identity(board, args.profile, args.profiles)
         before = board.status()
-        if before.get("state") != "stopped":
-            raise SuiteError(f"the board's /status is {before.get('state')!r}, not 'stopped'")
+        if before.get("state") not in IDLE_STATES:
+            raise SuiteError(f"the board's /status is {before.get('state')!r}: it is not idle")
         # What the board says it can carry: a row on a layout it cannot is its refusal, not a play.
         layouts = board.layout_options() if any(row.get("layout") for row in rows) else None
         if any(row.get("layout") for row in rows):

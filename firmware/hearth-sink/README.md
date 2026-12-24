@@ -280,7 +280,7 @@ These routes set the output:
 
 | Route | Function |
 | --- | --- |
-| `GET /layout`, `PUT /layout` | The output layout: a name (`5.1.4`) or a list (`L,R,C,LFE,Ls,Rs`). It applies to the next play. A layout with more slots than the sink gives `409`. |
+| `GET /layout`, `PUT /layout` | The output layout: a name (`5.1.4`) or a list (`L,R,C,LFE,Ls,Rs`). A stream from a server takes it at once, and `POST /play` takes it at the next play. A layout with more slots than the sink gives `409`. |
 | `GET /layout-options` | The layouts `1.0` to `9.1.6`, each `supported`, `limits` or `unavailable`, with the reason. See [Choosing the speaker layout](../../docs/hearth/sink-layouts.md). |
 | `GET /slot-width`, `PUT /slot-width` | `16` or `32` bits. It applies to the next play. A line has 128 bits in a frame on the S3 and the C6, so this also changes the maximum number of slots. |
 | `GET /wiring`, `PUT /wiring` | `1` if a second I2S line is connected, or `0`. The ESP32-C6, `i2s_wide`, `capture` and `null` have no second line. |
@@ -545,7 +545,7 @@ CI builds this configuration, but it cannot run it, because `idf.py qemu` does n
 |---|---|
 | Arrival times of clock answers from an lwIP hook (`iclforge/tcp_arrivals.hpp`) | The C6 has one core. A decode of 45 ms delays the server task, and the clock then moved by 13 ms to 31 ms. |
 | QIO flash (`sdkconfig.c6`) | A burst takes 20.7 ms, and not 22.4 ms. If the bootloader cannot set this mode, the board uses DIO. |
-| A Sendspin ring of 48 KB (`sdkconfig.sendspin-c6`) | The Wi-Fi link sometimes stops for almost one second. A ring of 32 KB lost more chunks. A ring of 64 KB left too little memory for Wi-Fi. |
+| A Sendspin ring of 64 KB, a TCP mailbox of 32 and a TCP window of 11,520 bytes (`sdkconfig.sendspin-c6`) | The Wi-Fi link sometimes stops, and PCM has only the time that the ring holds. See [PCM from a server](../../docs/platforms/bare-metal/esp32-c6.md#pcm-from-a-server). |
 | A maximum of 2 coded channels (`CONFIG_ICLFORGE_EXAMPLE_SENDSPIN_MAX_CODED_CHANNELS`) | AC-3 and E-AC-3 5.1 did not fit in the memory on 2026-09-22, and the board restarted. |
 
 The player reads the number of channels in the header of each syncframe. If it is more than the maximum, the player refuses the syncframe and prints the reason one time. It counts these bursts as invalid.

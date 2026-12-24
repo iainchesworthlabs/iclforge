@@ -470,7 +470,7 @@ struct Control::Impl {
             "POST /stop\n"
             "POST /volume        body: 0.0 to 1.0\n"
             "GET  /layout        the output layout\n"
-            "PUT  /layout        body: a name (5.1.4) or a speaker list; next play\n"
+            "PUT  /layout        body: a name (5.1.4) or a speaker list; now, or next POST /play\n"
             "GET  /layout-options  the layouts to choose from, each supported, with limits or "
             "unavailable on this board and why, as JSON\n"
             "GET  /name          this board's name; PUT one to change it\n"
@@ -788,11 +788,13 @@ struct Control::Impl {
             return send_text(req, "409 Conflict", (answer.message + '\n').c_str());
         }
         if (answer.message.empty()) {
-            return send_text(req, "200 OK", "ok; takes effect at the next play\n");
+            return send_text(req, "200 OK", "ok; a server's stream takes it now, POST /play at the next play\n");
         }
         // Taken, with a limit on it: said, so that a person is not told "ok" about a layout that plays narrower.
         return send_text(req, "200 OK",
-                         ("ok; takes effect at the next play. Note: " + answer.message + '\n').c_str());
+                         ("ok; a server's stream takes it now, POST /play at the next play. Note: " +
+                          answer.message + '\n')
+                             .c_str());
     }
 
     // GET /layout-options: every layout the chooser lists, each judged against this board's capabilities
@@ -1743,6 +1745,10 @@ bool Control::start(const ControlHandlers& handlers, std::uint16_t port, std::si
     config.max_uri_handlers = static_cast<decltype(config.max_uri_handlers)>(std::size(routes));
     config.max_open_sockets = 3;
     config.lru_purge_enable = true;
+    // A connection counts as used when it opens. esp_http_server gives a new one the count of the last one it
+    // answered, and of two equal ones it closes the one in the lower slot, which can be the new one: its first
+    // request is then lost to a connection reset.
+    config.open_fn = &httpd_sess_update_lru_counter;
     // The owner's callbacks run on this task too: see kDefaultStackBytes.
     config.stack_size = stack_bytes;
     if (httpd_start(&impl_->server, &config) != ESP_OK) {

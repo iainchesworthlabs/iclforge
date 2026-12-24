@@ -708,7 +708,7 @@
   // GET /layout-options).
   function setLayout(layout) {
     $('layout-input').value = layout;
-    act('Output layout ' + layout, 'PUT', 'layout', layout, () => say('Output layout ' + layout + ' from the next play.'),
+    act('Output layout ' + layout, 'PUT', 'layout', layout, () => say('Output layout ' + layout + ' set.'),
       { after: true, key: 'layout' });
   }
 

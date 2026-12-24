@@ -46,7 +46,7 @@ In PowerShell, write the first line as `$env:SDKCONFIG_DEFAULTS = "..."`. `PORT`
 
 The published image has all of these files since 2026-10-29. The bootloader sets the QIO mode. Thus a board gets it from a USB flash that includes the bootloader (`idf.py flash` does), but not from a network update. If the bootloader cannot set the quad-enable bit of the flash chip, the mode stays DIO.
 
-**Memory with all the files.** The board starts with 75 KB of free internal RAM (110 KB without the 64 KB data cache). At the end of a test, an E-AC-3 stream left 44 KB. An E-AC-3 JOC play at 7.1.4, 9.1.6 or 5.1.4 left 60 KB.
+**Memory with all the files.** The board starts with 75 KB of free internal RAM (110 KB without the 64 KB data cache). At the end of a test, an E-AC-3 stream left 44 KB. An E-AC-3 JOC play at 7.1.4, 9.1.6 or 5.1.4 left 60 KB. An E-AC-3 2.0 play from a server at 5.1.2 with 16-bit slots left 16.5 KB (2026-12-24), because the DMA queue is 49,152 bytes there and 24,576 at 2.0.
 
 **Decode time with all the files,** as a part of the duration of a frame (less than 1.00 is real time):
 

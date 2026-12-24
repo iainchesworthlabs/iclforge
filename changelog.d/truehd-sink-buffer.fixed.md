@@ -1,0 +1,1 @@
+**An ESP32-P4 or ESP32-S3 sink has a larger buffer for streams from a server.** It is 1 MB in place of 256 KB. For TrueHD 5.1 it holds about 1.5 s in place of 0.4 s, so that a short gap in the network does not break the sound. On the P4 board with a screen, 8 of 8 TrueHD 5.1 plays had late audio before, and none of 16 after.

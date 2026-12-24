@@ -301,11 +301,9 @@ TEST_CASE("an ESP32-P4 below v3.0 offers up to 7.1 at 32-bit slots and every lay
     for (const auto& option : layout_options(caps)) {
         INFO(option.name << ": " << option.reason);
         CHECK(accepted(caps, option.name) == (option.slots <= 8));
-        if (option.slots <= 2) {
+        if (option.slots <= 8) {
             CHECK(option.verdict == LayoutVerdict::supported);
-        } else if (option.slots <= 8) {
-            // Taken, and said to be unmeasured until a board has played it.
-            CHECK(option.verdict == LayoutVerdict::with_limits);
+            CHECK(option.verified);
         } else {
             CHECK(option.verdict == LayoutVerdict::unavailable);
             CHECK(option.fix == LayoutFix::slot_width);
@@ -316,7 +314,7 @@ TEST_CASE("an ESP32-P4 below v3.0 offers up to 7.1 at 32-bit slots and every lay
     caps.sink.slot_bits = 16;
     for (const auto& option : layout_options(caps)) {
         INFO(option.name << ": " << option.reason);
-        CHECK(option.accepted());
+        CHECK(option.verdict == LayoutVerdict::supported);
     }
 }
 

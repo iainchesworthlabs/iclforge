@@ -30,7 +30,7 @@ The P4 has two silicon generations. **You cannot use the firmware image of one o
 | Image | `hearth-sink-esp32p4-rev1` | `hearth-sink-esp32p4-rev3` |
 | Example board | DFRobot FireBeetle 2 (v1.3) | ESP32-P4X-Function-EV-Board, 7-inch panel |
 | CPU | 360 MHz (at 400 MHz, its boot stops with an assert) | 400 MHz |
-| I2S clock source | APLL, 125 MHz maximum: TDM at 8 × 32 or 16 × 16 bits. There is no recorded test on a board | The 160 MHz PLL: TDM at the full 16 × 32 bits |
+| I2S clock source | APLL, 125 MHz maximum: TDM at 8 × 32 or 16 × 16 bits | The 160 MHz PLL: TDM at the full 16 × 32 bits |
 | Screen | None | The 7-inch panel of 1024 by 600, with touch |
 | Tests | On a board | On a v3.2 kit, 2026-10-20: the screen, the touch, TDM with 16 slots in real time, a karaoke play with lyrics, and AC-4 5.1. **There is no measurement of the clocks on the TDM pins.** |
 
@@ -67,13 +67,13 @@ idf.py -DIDF_TARGET=esp32p4 "-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.h
 | `sdkconfig.panel` | The LVGL heap in PSRAM, TrueType fonts and right-to-left text |
 | `sdkconfig.panel-null` / `sdkconfig.panel-dsi` | The frame buffer with no panel, or the 7-inch MIPI DSI panel |
 
-The released images of the two revisions decode AC-3, E-AC-3 and AC-4 (`p4-rev3` since 2026-10-29). In the v3.x image, the stack of the decode task for an HTTP play is in PSRAM. The screen leaves only 74 KB of internal RAM at the start of a play. An AC-4 5.1 play then leaves a minimum of 8 to 10 KB ([ESP32-P4 platform page](../platforms/bare-metal/esp32-p4.md#ac-4)).
+The released images of the two revisions decode AC-3, E-AC-3 and AC-4 (`p4-rev3` since 2026-10-29). In the v3.x image, the stacks of the two decode tasks (an HTTP play and a Sendspin stream) are in PSRAM. The screen leaves only 74 KB of internal RAM at the start of a play. An AC-4 5.1 play then leaves a minimum of 8 to 10 KB ([ESP32-P4 platform page](../platforms/bare-metal/esp32-p4.md#ac-4)).
 
 ## On the v1.x board
 
 This board plays AC-3 and E-AC-3 at 2.0 in a paired Sendspin session. It decodes AC-4 to 5.1 in real time ([ESP32-P4](../platforms/bare-metal/esp32-p4.md)).
 
-Its TDM frame has 256 bits: eight 32-bit slots or sixteen 16-bit slots (`PUT /slot-width`). Before v3, the controller has no PLL clock source and uses the audio PLL. The audio PLL has a maximum of 125 MHz, but the 512-bit frame of a v3.x chip needs about 147 MHz at 48 kHz. `GET /hardware` tells you so. Set a TDM DAC on this board for the 256-bit frame. There is no recorded test of this frame on a board.
+Its TDM frame has 256 bits: eight 32-bit slots or sixteen 16-bit slots (`PUT /slot-width`). Before v3, the controller has no PLL clock source and uses the audio PLL. The audio PLL has a maximum of 125 MHz, but the 512-bit frame of a v3.x chip needs about 147 MHz at 48 kHz. `GET /hardware` tells you so. Set a TDM DAC on this board for the 256-bit frame. On a v1.3 board (2026-12-24), AC-3 5.1 and E-AC-3 2.0 played at 5.1 and 7.1 with 32-bit slots, and at 7.1.4 and 9.1.6 with 16-bit slots. Each played three times without an underrun. There is no measurement of the clocks on the pins.
 
 ### Karaoke on the v1.x board
 
@@ -835,7 +835,7 @@ These measurements do not include the reads of PSRAM by the DSI engine (74 MB/s 
 
 The scan-out adds 2.4 ms to a burst at 60 Hz, which is 0.04 ms for each hertz. No AXI priority setting changes this. The minimum free internal heap is 11 to 15 KB (27.7 KB on the v1.3 board). Before PR #1607, the TDM DMA queue used 124 KB more at 5.1.
 
-**The TDM DMA queue contains only the channels of the layout.** The sink always clocks sixteen slots. Before PR #1607, its queue of 64 ms had all of them. It used 196,608 bytes of internal RAM for each layout of three channels or more (24,576 at 2.0). Now it uses 4 bytes a frame for each channel, which is 73,728 bytes at 5.1. The minimum internal heap in a 5.1 karaoke play was 46,139 bytes, and is now 171,151 bytes.
+**The TDM DMA queue contains only the channels of the layout.** The sink always clocks sixteen slots. Before PR #1607, its queue of 64 ms had all of them. It used 196,608 bytes of internal RAM for each layout of three channels or more (24,576 at 2.0). Now it uses 4 bytes a frame for each channel, which is 73,728 bytes at 5.1. The minimum internal heap in a 5.1 karaoke play was 46,139 bytes, and is now 171,151 bytes. At 9.1.6 with 32-bit slots on the kit, an E-AC-3 2.0 play from a server had 20 to 23 KB free, and 8.9 KB for a moment in its first four seconds (2026-12-24). With 16-bit slots, the queue is half as large.
 
 ## Developing the screen without a panel
 

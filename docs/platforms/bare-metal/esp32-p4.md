@@ -464,7 +464,7 @@ For this reason, `sdkconfig.p4` has a queue of 64 ms: 12 descriptors of 256 fram
 
 There is no recorded new run with the current decoder, which decodes all of these streams in real time.
 
-The wide TDM sink, for 5.1 and wider layouts, did not start on chip revision v1.x in these runs. It now opens a 256-bit frame there, with no recorded test on a board. It opens a 512-bit frame on v3.x ([An ESP32-P4 sink](../../hearth/sink-esp32-p4.md#what-changes-for-the-audio)). A 512-bit frame has 64 bytes, so a 64 ms queue needs 196 KB of internal RAM.
+The wide TDM sink, for 5.1 and wider layouts, did not start on chip revision v1.x in these runs. It now opens a 256-bit frame there, and a v1.3 board played 5.1 to 9.1.6 with it ([On the v1.x board](../../hearth/sink-esp32-p4.md#on-the-v1x-board)). It opens a 512-bit frame on v3.x ([An ESP32-P4 sink](../../hearth/sink-esp32-p4.md#what-changes-for-the-audio)). A 512-bit frame has 64 bytes, so a 64 ms queue needs 196 KB of internal RAM.
 
 ### The frame-rate converter
 

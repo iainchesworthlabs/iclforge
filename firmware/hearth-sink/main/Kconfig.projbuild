@@ -480,7 +480,8 @@ config ICLFORGE_EXAMPLE_LAYOUT
         I2S sink reconfigures itself to whatever a layout needs, up to its
         ceiling from ICLFORGE_EXAMPLE_I2S_SLOT_BITS and ICLFORGE_EXAMPLE_I2S_
         SECOND_LINE; the capture sink is capped at ICLFORGE_EXAMPLE_TDM_SLOTS.
-        PUT /layout on the control surface changes it for the next play.
+        PUT /layout on the control surface changes it, for a server's stream at once and for POST /play
+        at the next play.
 
 config ICLFORGE_EXAMPLE_DRC_MODE
     int "Operating mode: line (0), RF (1), or as coded with no normalisation and no DRC (2)"

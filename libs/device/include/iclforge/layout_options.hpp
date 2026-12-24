@@ -112,14 +112,15 @@ struct LayoutEvidence {
 
 // The measured baselines (the 2.0 rows on every profile; p4-rev3's
 // ac3-5.1-tdm16 row: AC-3 5.1 rendered onto 9.1.6, sixteen 32-bit TDM slots, 142 permille of a frame,
-// no underruns, on the kit, 2026-10-20), and the S3 playing a 7.1.4 Atmos stream
+// no underruns, on the kit, 2026-10-20), a P4 v1.3 playing AC-3 5.1 and E-AC-3 2.0 at 5.1 and 7.1 in 32-bit
+// slots and at 7.1.4 and 9.1.6 in 16-bit ones (three plays each, no underruns, 2026-12-24), and the S3 playing a 7.1.4 Atmos stream
 // "at the line", 1.08 of real time with Wi-Fi up. No S3 or C6
 // profile has a play wider than stereo in its suite, so theirs stop at 2.
 inline constexpr std::array<LayoutEvidence, 5> kLayoutEvidence{{
     {"s3-n16r8", 2, 12, "a 7.1.4 Atmos stream took 1.08 of real time on this board with Wi-Fi up"},
     {"c6-16mb", 2, 0, {}},
     {"c6-4mb", 2, 0, {}},
-    {"p4-rev1", 2, 0, {}},
+    {"p4-rev1", 16, 0, {}},
     {"p4-rev3", 16, 0, {}},
 }};
 
