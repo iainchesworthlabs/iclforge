@@ -2,10 +2,12 @@
 #include <catch2/generators/catch_generators.hpp>
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <cstddef>
 #include <cstdint>
+#include <expected>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -19,6 +21,7 @@
 
 #include "iclforge/sendspin/crypto.hpp"
 #include "iclforge/sendspin/handshake.hpp"
+#include "iclforge/sendspin/iclforge_player.hpp"
 #include "iclforge/sendspin/messages.hpp"
 #include "iclforge/sendspin/noise.hpp"
 #include "iclforge/sendspin/pairing_flow.hpp"
@@ -27,6 +30,7 @@
 #include "iclforge/sendspin/server_host.hpp"
 #include "iclforge/sendspin/server_store.hpp"
 #include "iclforge/sendspin/session_driver.hpp"
+#include "iclforge/sendspin/transport.hpp"
 #include "iclforge/sendspin/websocket.hpp"
 
 // A group's lead follows what its members need while a programme plays (roles/player/v1.md, Server
@@ -46,13 +50,25 @@ const m::AudioFormat kPcm{
     .codec = m::Codec::kPcm, .channels = 2, .sample_rate = 48000, .bit_depth = 16};
 constexpr std::size_t kUnitFrames = 960;  // 20 ms, a PCM chunk
 
-class NoKeys final : public ss::handshake::ClientKeyring {
+constexpr std::size_t kBurstFrames = 1536;  // 32 ms, an AC-3 frame
+constexpr std::size_t kBurstBytes = 2000;
+
+// A player's pairing record, if it has one.
+class Keys final : public ss::handshake::ClientKeyring {
    public:
-    [[nodiscard]] std::optional<ss::handshake::PskCandidate> find(
-        const ss::crypto::Digest32& /*id*/, ss::handshake::PskCategory /*category*/) const override {
-        return std::nullopt;
+    void hold(const ss::crypto::Key32& psk, const ss::crypto::Key32& server_key) {
+        record_ = {.psk = psk, .category = ss::handshake::PskCategory::kLongTerm, .server_key = server_key};
     }
-    [[nodiscard]] bool holds_record() const override { return false; }
+    [[nodiscard]] std::optional<ss::handshake::PskCandidate> find(
+        const ss::crypto::Digest32& id, ss::handshake::PskCategory category) const override {
+        return record_ && category == record_->category && ss::handshake::psk_id(record_->psk) == id
+                   ? record_
+                   : std::nullopt;
+    }
+    [[nodiscard]] bool holds_record() const override { return record_.has_value(); }
+
+   private:
+    std::optional<ss::handshake::PskCandidate> record_;
 };
 
 class Player final : public ss::PlayerListener {
@@ -63,7 +79,8 @@ class Player final : public ss::PlayerListener {
         std::size_t frames = 0;
     };
 
-    Player(std::string name, std::int32_t required_lead_ms, std::int32_t min_buffer_ms) {
+    // With `coded`, it lists _iclforge_player@v1 for AC-3 too, which a host then plays to it.
+    Player(std::string name, std::int32_t required_lead_ms, std::int32_t min_buffer_ms, bool coded = false) {
         std::optional<ss::noise::KeyPair> identity = ss::noise::KeyPair::generate();
         REQUIRE(identity.has_value());
         ss::PlayerConfig& config = config_;
@@ -83,6 +100,15 @@ class Player final : public ss::PlayerListener {
                   .supported_commands = std::vector<m::PlayerCommand>{},
                   .format = std::nullopt};
         config.player_state = state_;
+        if (coded) {
+            config.supported_roles = {std::string(ss::player::kRole), std::string(m::kPlayerRole)};
+            ss::player::Support& support = config.iclforge_support.emplace();
+            support.data_types = {ss::player::DataType::kAc3};
+            support.sample_rates = {48000};
+            support.buffer_capacity = 4U << 20U;
+            config.iclforge_state.min_buffer_ms = min_buffer_ms;
+            config.iclforge_state.required_lead_time_ms = required_lead_ms;
+        }
         ss::transport::websocket::ListenerOptions options;
         options.address = "127.0.0.1";
         listener_ = ss::transport::websocket::Listener::start(
@@ -115,6 +141,14 @@ class Player final : public ss::PlayerListener {
 
     [[nodiscard]] std::string url() const {
         return "ws://127.0.0.1:" + std::to_string(listener_->port()) + "/sendspin";
+    }
+
+    // Pairs with the host of `store` and `server_key`, before it connects.
+    void pair(ss::ServerStore& store, const ss::crypto::Key32& server_key) {
+        ss::crypto::Key32 psk{};
+        REQUIRE(ss::crypto::random_bytes(psk));
+        keys_.hold(psk, server_key);
+        REQUIRE(store.store_record(config_.identity.public_key(), psk));
     }
 
     // Loses the connection, with no goodbye.
@@ -156,6 +190,11 @@ class Player final : public ss::PlayerListener {
         const auto frame_bytes = static_cast<std::size_t>(kPcm.channels * (kPcm.bit_depth / 8));
         chunks_.push_back({.arrived = now, .plays = local_time, .frames = frame.size() / frame_bytes});
     }
+    void on_burst(const ss::BurstChunk& /*chunk*/, std::int64_t local_time) override {
+        const std::int64_t now = clock_.now_us();
+        const std::lock_guard lock(mutex_);
+        chunks_.push_back({.arrived = now, .plays = local_time, .frames = kBurstFrames});
+    }
     void on_command(const m::PlayerCommandMessage& /*command*/) override {}
     void on_group(const m::GroupUpdate& /*update*/) override {}
     void on_unpaired(const ss::crypto::Key32& /*server_key*/) override {}
@@ -168,7 +207,7 @@ class Player final : public ss::PlayerListener {
 
    private:
     ss::SteadyClock clock_;
-    NoKeys keys_;
+    Keys keys_;
     flow::ClientPairingState pairing_;
     m::PlayerState state_;
     ss::PlayerConfig config_;
@@ -210,7 +249,7 @@ class Events final : public ss::ServerHostEvents {
             return std::ranges::any_of(clients_, [&](const auto& entry) {
                 const ss::ClientView& client = entry.second;
                 if (client.name != name || !client.playing || !client.available ||
-                    !client.player_state) {
+                    (!client.player_state && !client.iclforge_state)) {
                     return false;
                 }
                 id = client.client_id;
@@ -260,8 +299,42 @@ std::int64_t median_lead_ms(const std::vector<Player::Chunk>& chunks, std::size_
     return leads[leads.size() / 2] / 1000;
 }
 
+// The bytes a second a slow link carries now; 0 for no limit.
+using LinkRate = std::atomic<std::int64_t>;
+
+// A connection that takes what is sent no faster than its link's rate.
+class SlowConnection final : public ss::transport::Connection {
+   public:
+    SlowConnection(std::unique_ptr<ss::transport::Connection> inner, const LinkRate& rate)
+        : inner_(std::move(inner)), rate_(rate) {}
+
+    [[nodiscard]] std::optional<ss::transport::Frame> receive() override { return inner_->receive(); }
+    bool send_text(std::string_view text) override { return carry(text.size()) && inner_->send_text(text); }
+    bool send_binary(std::span<const std::uint8_t> bytes) override {
+        return carry(bytes.size()) && inner_->send_binary(bytes);
+    }
+    void close() override { inner_->close(); }
+    [[nodiscard]] std::string peer() const override { return inner_->peer(); }
+
+   private:
+    // The driver's one writer thread sends, so the link's time needs no lock.
+    bool carry(std::size_t bytes) {
+        if (const std::int64_t rate = rate_.load(); rate > 0) {
+            free_at_ = std::max(free_at_, std::chrono::steady_clock::now() - 20ms) +
+                       std::chrono::microseconds(static_cast<std::int64_t>(bytes) * 1'000'000 / rate);
+            std::this_thread::sleep_until(free_at_);
+        }
+        return true;
+    }
+
+    std::unique_ptr<ss::transport::Connection> inner_;
+    const LinkRate& rate_;
+    std::chrono::steady_clock::time_point free_at_{};
+};
+
 struct Rig {
-    Rig() {
+    // `slow_rate`, when given, is the link to the first player that connects.
+    explicit Rig(const LinkRate* slow_rate = nullptr) {
         std::optional<ss::noise::KeyPair> identity = ss::noise::KeyPair::generate();
         REQUIRE(identity.has_value());
         host = ss::ServerHost::start({.identity = *identity,
@@ -271,9 +344,19 @@ struct Rig {
                                       .port = std::nullopt,
                                       .advertise = false,
                                       .browse = false,
-                                      .mdns_interfaces = {}},
+                                      .mdns_interfaces = {},
+                                      .connect = [this, slow_rate](const std::string& url)
+                                          -> std::expected<std::unique_ptr<ss::transport::Connection>,
+                                                           ss::transport::websocket::ConnectError> {
+                                          auto dialled = ss::transport::websocket::connect(url);
+                                          if (dialled && slow_rate != nullptr && !slowed.exchange(true)) {
+                                              return std::make_unique<SlowConnection>(std::move(*dialled), *slow_rate);
+                                          }
+                                          return dialled;
+                                      }},
                                      store, events)
                    .value();
+        server_key = identity->public_key();
         group = host->make_group("Lead");
     }
 
@@ -296,6 +379,28 @@ struct Rig {
         }
     }
 
+    // The same with AC-3 bursts, of which the players here look at no more than the syncword.
+    void play_bursts(std::chrono::milliseconds length) {
+        std::vector<std::uint8_t> payload(kBurstBytes, 0);
+        payload[0] = 0x0B;
+        payload[1] = 0x77;
+        const auto until = std::chrono::steady_clock::now() + length;
+        while (std::chrono::steady_clock::now() < until) {
+            if (group->push_burst({.pc = 1,
+                                   .pd = static_cast<std::uint16_t>(kBurstBytes * 8),
+                                   .payload = payload,
+                                   .frame = burst_frame,
+                                   .frames = kBurstFrames})) {
+                burst_frame += static_cast<std::int64_t>(kBurstFrames);
+            } else {
+                std::this_thread::sleep_for(1ms);
+            }
+        }
+    }
+
+    ss::crypto::Key32 server_key{};
+    std::int64_t burst_frame = 0;
+    std::atomic<bool> slowed = false;
     ss::MemoryServerStore store;
     Events events;
     std::unique_ptr<ss::ServerHost> host;
@@ -481,5 +586,71 @@ TEST_CASE("group: a member that loses its connection plays on once it is back",
     if (alone || pushed_meanwhile || buffered) {
         CHECK(late == 0);
     }
+    rig.group->stop();
+}
+
+// A link can be slower than the programme for some seconds. What was sent into it then waits, and
+// all of it comes late once the wait is longer than the group's lead. The member must be back in
+// step soon after the link is, even if the link is then only a little faster than the programme;
+// the other member must notice nothing.
+TEST_CASE("group: a member whose link was slow for a time catches up, and the others play on",
+          "[hearth][group][websocket]") {
+    const bool coded = GENERATE(false, true);
+    CAPTURE(coded);
+    const std::int64_t programme_rate =
+        coded ? static_cast<std::int64_t>(kBurstBytes * 48000 / kBurstFrames) : 48000 * 4;
+    LinkRate rate = 0;
+    Player slow("Slow", 0, 0, coded);
+    Player steady("Steady", 0, 0, coded);
+    Rig rig(&rate);
+    if (coded) {
+        // Bursts go to paired players only.
+        slow.pair(rig.store, rig.server_key);
+        steady.pair(rig.store, rig.server_key);
+    }
+    rig.group->add(rig.connect(slow, "Slow"));
+    rig.group->add(rig.connect(steady, "Steady"));
+    REQUIRE(rig.group->start(
+        coded ? ss::Group::Programme{.pcm = std::nullopt,
+                                     .bursts = ss::player::StreamStart{.data_type = ss::player::DataType::kAc3,
+                                                                       .sample_rate = 48000},
+                                     .buffered = true}
+              : ss::Group::Programme{.pcm = kPcm, .bursts = std::nullopt, .buffered = true}));
+    const auto play = [&](std::chrono::milliseconds length) {
+        if (coded) {
+            rig.play_bursts(length);
+        } else {
+            rig.play(length);
+        }
+    };
+    const auto late = [](const std::vector<Player::Chunk>& chunks, std::size_t first) {
+        return std::count_if(chunks.begin() + static_cast<std::ptrdiff_t>(first), chunks.end(),
+                             [](const Player::Chunk& chunk) { return chunk.plays <= chunk.arrived; });
+    };
+
+    play(500ms);
+    REQUIRE_FALSE(slow.chunks().empty());
+    CHECK(late(slow.chunks(), 0) == 0);
+    rate = programme_rate / 20;
+    play(2500ms);
+    rate = programme_rate * 5 / 4;
+    play(2000ms);
+    const std::size_t before = slow.chunks().size();
+    play(1500ms);
+
+    const std::vector<Player::Chunk> after = slow.chunks();
+    CHECK(after.size() > before + 20);
+    CHECK(late(after, before) == 0);
+
+    const std::vector<Player::Chunk> others = steady.chunks();
+    CHECK(late(others, 0) == 0);
+    std::size_t breaks = 0;
+    for (std::size_t i = 1; i < others.size(); ++i) {
+        const auto length = static_cast<std::int64_t>(others[i - 1].frames * 1'000'000 / 48000);
+        breaks += std::abs(others[i].plays - others[i - 1].plays - length) < 5'000 ? 0U : 1U;
+    }
+    CHECK(breaks == 0);
+    // Both are at the same place in the programme.
+    CHECK(std::abs(after.back().plays - others.back().plays) < 200'000);
     rig.group->stop();
 }

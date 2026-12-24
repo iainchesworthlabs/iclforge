@@ -57,6 +57,7 @@ void SessionDriver::deliver(SessionOutput out, const std::unique_lock<std::mutex
     }
     for (transport::Frame& frame : out.frames) {
         queued_bytes_ += frame.bytes.size();
+        ++frames_queued_;
         queue_.push_back(std::move(frame));
     }
     closing_ = out.close;
@@ -105,6 +106,16 @@ std::size_t SessionDriver::queued_bytes() const {
     return queued_bytes_;
 }
 
+std::uint64_t SessionDriver::frames_queued() const {
+    const std::lock_guard lock(*mutex_);
+    return frames_queued_;
+}
+
+std::uint64_t SessionDriver::frames_sent() const {
+    const std::lock_guard lock(*mutex_);
+    return frames_sent_;
+}
+
 void SessionDriver::read_loop() {
     while (true) {
         std::optional<transport::Frame> frame = connection_->receive();
@@ -135,7 +146,9 @@ void SessionDriver::write_loop() {
                 const bool sent = frame.kind == transport::FrameKind::kText ? connection_->send_text(frame.text())
                                                                              : connection_->send_binary(frame.bytes);
                 lock.lock();
-                if (!sent) {
+                if (sent) {
+                    ++frames_sent_;
+                } else {
                     end_locked();
                 }
                 continue;

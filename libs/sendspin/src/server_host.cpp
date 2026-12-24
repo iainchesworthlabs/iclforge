@@ -693,7 +693,8 @@ void ServerHost::State::accept(std::unique_ptr<transport::Connection> transport,
 }
 
 void ServerHost::State::dial(const std::string& url) {
-    std::expected<std::unique_ptr<transport::Connection>, websocket::ConnectError> dialled = websocket::connect(url);
+    std::expected<std::unique_ptr<transport::Connection>, websocket::ConnectError> dialled =
+        options.connect ? options.connect(url) : websocket::connect(url);
     if (!dialled) {
         log("could not dial " + url);
         {
@@ -1114,10 +1115,19 @@ struct Group::State {
         bool finished = false;
         std::int64_t joined_frame = 0;
         std::uint64_t capacity = 0;
-        // Each chunk sent and not yet played: when it has played, and its bytes.
+        // Each chunk sent and not yet played: when it has played, and its bytes. Those skipped
+        // count as sent, so that the group keeps its pace and the member can go on with it.
         std::deque<std::pair<std::int64_t, std::size_t>> queued;
         std::size_t queued_bytes = 0;
+        // Each chunk its connection has not taken yet: when it plays, and the driver's
+        // frames_queued() with it.
+        std::deque<std::pair<std::int64_t, std::uint64_t>> unsent;
+        // Sent nothing until `unsent` is empty: a chunk was still there when it was due.
+        bool skipping = false;
         std::int64_t lead = 0;
+        // The part of `lead` that is the player's output delay: a chunk is due that much before it
+        // plays.
+        std::int64_t output_delay = 0;
         // The other roles: the version of each state last sent, the controller state last sent,
         // the artwork channels the images went to, and the visualizer stream started.
         std::uint64_t metadata_sent = 0;
@@ -1347,6 +1357,7 @@ struct Group::State {
         }
         if (member.started) {
             member.lead = lead_of(client, member.bursts).value_or(member.lead);
+            member.output_delay = output_delay_of(client, member.bursts);
         }
         connection->tell_group(playing() ? m::PlaybackState::kPlaying : m::PlaybackState::kStopped, id, name);
         const auto active = [&](std::string_view role) { return contains(client.active_roles, role); };
@@ -1506,6 +1517,13 @@ struct Group::State {
         return std::nullopt;
     }
 
+    [[nodiscard]] static std::int64_t output_delay_of(const ClientView& client, bool plays_bursts) {
+        if (plays_bursts) {
+            return client.iclforge_state ? std::int64_t{client.iclforge_state->output_delay_ms} * 1000 : 0;
+        }
+        return client.player_state ? std::int64_t{client.player_state->output_delay_ms} * 1000 : 0;
+    }
+
     // Brings the group's lead to the most its playing members need now, as members join, leave and
     // change their timing (roles/player/v1.md, Server audio send constraints). A buffered source is
     // read that far ahead and the timeline stays where it is. A live one has no more to send yet,
@@ -1575,6 +1593,7 @@ struct Group::State {
                 return;
             }
             member.lead = lead_of(client, true).value_or(0);
+            member.output_delay = output_delay_of(client, true);
             member.capacity = client.iclforge_support->buffer_capacity;
         } else {
             if (!pcm || !client.player_support || !client.player_state) {
@@ -1668,6 +1687,7 @@ struct Group::State {
                 return;
             }
             member.lead = lead_of(client, false).value_or(0);
+            member.output_delay = output_delay_of(client, false);
             member.format = *chosen;
             member.variant = chosen_variant;
             member.encoder = std::move(encoder);
@@ -1786,15 +1806,46 @@ struct Group::State {
         return true;
     }
 
+    // Whether `member` is sent the next chunk. A connection slower than the programme leaves chunks
+    // waiting in its driver, sealed in order and so past taking back. Once one is still there when
+    // it is due, all that follow it would come late too, for as long as the wait is not made up. So
+    // the member skips chunks until its connection has taken every one it was given, and the next
+    // it gets is then as far ahead of its play time as any member's.
+    [[nodiscard]] bool keeps_up(Member& member, HostConnection& connection, std::int64_t now) {
+        const std::uint64_t sent = connection.driver().frames_sent();
+        while (!member.unsent.empty() && member.unsent.front().second <= sent) {
+            member.unsent.pop_front();
+        }
+        if (member.skipping ? member.unsent.empty()
+                            : !member.unsent.empty() && member.unsent.front().first - member.output_delay <= now) {
+            member.skipping = !member.skipping;
+            host->log(connection.view().name + (member.skipping ? " has fallen behind group " : " has caught up with group ") +
+                      name);
+        }
+        return !member.skipping;
+    }
+
+    // Gives `member` a chunk of `bytes` bytes that plays from `timestamp` until `played`, by
+    // `send`, or skips it while the member is behind.
+    template <class Send>
+    void send_chunk(Member& member, HostConnection& connection, std::int64_t timestamp, std::int64_t played,
+                    std::size_t bytes, Send&& send) {
+        if (keeps_up(member, connection, host->clock.now_us())) {
+            if (!connection.driver().call(std::forward<Send>(send))) {
+                return;
+            }
+            member.unsent.emplace_back(timestamp, connection.driver().frames_queued());
+        }
+        member.queued.emplace_back(played, bytes);
+        member.queued_bytes += bytes;
+    }
+
     // Sends `units` from `member`'s encoder, each at its first frame's time on the group's timeline,
     // earlier by its codec's look-ahead.
     void send_units(Member& member, HostConnection& connection, const std::vector<codec::Unit>& units) {
         for (const codec::Unit& unit : units) {
             const std::int64_t timestamp =
                 time_of(member.joined_frame + unit.first_frame - member.encoder->delay_frames());
-            if (!connection.driver().call([&] { return connection.session().send_audio(timestamp, unit.bytes); })) {
-                continue;
-            }
             // The sink holds a unit until its samples have played. A PCM unit lasts what its
             // bytes make; another codec's is counted at the longest a unit lasts. Counting a
             // PCM unit as kLongestUnit, as every codec's once was, filled a small sink's
@@ -1810,9 +1861,8 @@ struct Group::State {
                               member.format->sample_rate;
                 }
             }
-            const std::size_t bytes = kAudioChunkHeaderBytes + unit.bytes.size();
-            member.queued.emplace_back(timestamp + held_us, bytes);
-            member.queued_bytes += bytes;
+            send_chunk(member, connection, timestamp, timestamp + held_us, kAudioChunkHeaderBytes + unit.bytes.size(),
+                       [&] { return connection.session().send_audio(timestamp, unit.bytes); });
         }
     }
 
@@ -1851,6 +1901,8 @@ struct Group::State {
         member.finished = false;
         member.queued.clear();
         member.queued_bytes = 0;
+        member.unsent.clear();
+        member.skipping = false;
     }
 };
 
@@ -2243,12 +2295,9 @@ bool Group::push_burst(const Burst& burst) {
             State::forget(member);
             continue;
         }
-        if (connection->driver().call([&] {
-                return connection->session().send_burst(timestamp, burst.pc, burst.pd, burst.payload);
-            })) {
-            member.queued.emplace_back(played, bytes);
-            member.queued_bytes += bytes;
-        }
+        state.send_chunk(member, *connection, timestamp, played, bytes, [&] {
+            return connection->session().send_burst(timestamp, burst.pc, burst.pd, burst.payload);
+        });
     }
     return true;
 }

@@ -36,7 +36,10 @@
 // Groups play one programme to several clients: a member playing player@v1 gets the programme's
 // PCM in the first of its formats the group can produce from it (PCM or FLAC at any depth, Opus at
 // 48 kHz), and a member playing _iclforge_player@v1 gets the coded stream's bursts, all on one
-// timeline started far enough ahead for the member that needs the most lead.
+// timeline started far enough ahead for the member that needs the most lead. A member whose
+// connection is slower than the programme for so long that a chunk still waits here at its play time
+// is sent no more until what waits has gone, and then goes on with the others: it loses that part of
+// the programme, not the rest of it, and the others are not held up.
 //
 // The other roles are activated by policy:
 // controller@v1, metadata@v1 and color@v1 for any client that lists them, artwork@v1 and
@@ -65,6 +68,11 @@ struct ServerHostOptions {
     bool browse = true;
     // The IPv4 interfaces to advertise and browse on; empty for every one.
     std::vector<std::string> mdns_interfaces;
+    // How a client's URL is dialled: over a WebSocket when empty. A test gives its own, for a
+    // connection that is slow or that fails.
+    std::function<std::expected<std::unique_ptr<transport::Connection>, transport::websocket::ConnectError>(
+        const std::string& url)>
+        connect{};
 };
 
 // What the host knows of one connected client.

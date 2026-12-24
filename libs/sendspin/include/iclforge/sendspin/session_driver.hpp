@@ -23,7 +23,9 @@
 //
 // Sending happens outside the session's lock, so a slow peer holds up only its own writer. What
 // waits to be sent is bounded: a peer that stops reading until more than max_queued_bytes are
-// waiting is disconnected, and an owner that paces audio reads queued_bytes() first.
+// waiting is disconnected. A frame cannot be taken back, since the session has sealed it in order, so
+// an owner that sends audio notes frames_queued() after each chunk and watches frames_sent(), and
+// gives a peer that has fallen behind no more until its chunks have gone.
 //
 // A session's listener callbacks run inside the driver's calls, on the driver's threads with
 // the session's lock held. They must not call call() on the same driver, which would deadlock:
@@ -97,6 +99,9 @@ class SessionDriver {
 
     [[nodiscard]] bool ended() const;
     [[nodiscard]] std::size_t queued_bytes() const;
+    // The frames queued since start(), and how many of them the connection has taken, in order.
+    [[nodiscard]] std::uint64_t frames_queued() const;
+    [[nodiscard]] std::uint64_t frames_sent() const;
     [[nodiscard]] std::string peer() const { return connection_->peer(); }
 
    private:
@@ -123,6 +128,8 @@ class SessionDriver {
     std::condition_variable wake_;
     std::deque<transport::Frame> queue_;
     std::size_t queued_bytes_ = 0;
+    std::uint64_t frames_queued_ = 0;
+    std::uint64_t frames_sent_ = 0;
     // The session asked to close once its frames are sent.
     bool closing_ = false;
     // Set by the reader when the connection ends, or by close(); the writer then stops.
