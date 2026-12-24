@@ -109,11 +109,11 @@ Dialog {
 
             Kicker { text: qsTr("WHAT IT DOES") }
             Body {
-                text: qsTr("Plays AC-3, E-AC-3 and E-AC-3 JOC to a device on this computer, as a "
-                            + "bitstream to a receiver, or to Hearth sinks and Sendspin players on the "
-                            + "network, and shows what the decoder did with each stream. Part of the "
-                            + "ICL Forge project: the decoder, the renderer and the Sendspin "
-                            + "implementation are the library's.")
+                text: qsTr("Plays AC-3, E-AC-3 and E-AC-3 JOC to a device on this computer, or "
+                           + "as a bitstream to a receiver. It also plays to Hearth sinks and "
+                           + "Sendspin players on the network. It shows what the decoder did with "
+                           + "each stream. Hearth is part of the ICL Forge project, and uses its "
+                           + "decoder, its renderer and its Sendspin code.")
             }
 
             Kicker { text: qsTr("VERSION") }
@@ -125,10 +125,11 @@ Dialog {
             Kicker { text: qsTr("LICENCES") }
             Body {
                 text: qsTr("Hearth and the iclforge library are free software under the GNU "
-                            + "General Public License, version 3 or later; the full text is LICENSE.txt "
-                            + "in the package. Dolby, Dolby Atmos and Dolby Digital Plus are trademarks "
-                            + "of Dolby Laboratories; this is a clean-room implementation of published "
-                            + "standards and is not affiliated with Dolby.")
+                           + "General Public License, version 3 or later. The full text is "
+                           + "LICENSE.txt in the package. Dolby, Dolby Atmos and Dolby Digital "
+                           + "Plus are trademarks of Dolby Laboratories. This is a clean-room "
+                           + "implementation of published standards, and is not affiliated with "
+                           + "Dolby.")
             }
             // No component is named here: what this build carries from others
             // differs by platform and by build, and the notices file generated

@@ -132,7 +132,7 @@ Status:
 | 98 | Decoder | AC-4 device list (the DRC decoder mode) | none | UI | DecoderAc4::test_eachControlWritesItsSetting (all six by keyboard; each mode's compression is held against the decoder's own by the [hearth][ac4] cases) |
 | 99 | Decoder | AC-4 output level slider and dialogue normalisation checkbox | none | UI | DecoderAc4::test_eachControlWritesItsSetting, DecoderAc4::test_levelAndEnhancement... (2^((Lout - dialnorm) / 6) at -31 and -17 dBFS) |
 | 100 | Decoder | AC-4 downmix, LFE in the fold, and the stream's preferred downmix | none | UI | DecoderAc4::test_downmixIsHeardWithTheStreamsGains (Lo/Ro, Lt/Rt and the LFE at the stream's gains, each tone against its coded level) |
-| 101 | Decoder | AC-4 page readouts (dB values beside the sliders, <!-- ste-off -->"Nothing AC-4 is playing."<!-- ste-on -->) | none | UI | DecoderAc4::test_aTheBannerIsGoneAndEveryCardIsLive, DecoderAc4::test_eachControlWritesItsSetting |
+| 101 | Decoder | AC-4 page readouts (dB values beside the sliders, "No AC-4 stream plays now.") | none | UI | DecoderAc4::test_aTheBannerIsGoneAndEveryCardIsLive, DecoderAc4::test_eachControlWritesItsSetting |
 | 102 | Media | AC-4 item: Stream, Presentations and Metadata cards, and it plays | none | UI | MediaPage::test_ac4ItemIsDescribedAndPlays |
 | 103 | Play | Signal-path hint when a sink is paired but no group is chosen as the output (with or without a group existing yet) | none | UI | NetworkPairing::test_playPageHintsAboutAPairedSinkNotInThePlayingGroup |
 | 104 | Network | Post-pairing group prompt: make a group (with the name of the sink) or add to a group. The prompt goes away when the sink is a member, or with "Not now". | none | UI | NetworkPairing::test_networkPageOffersToGroupAJustPairedSink |

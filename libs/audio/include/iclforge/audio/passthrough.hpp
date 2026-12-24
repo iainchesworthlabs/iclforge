@@ -35,9 +35,9 @@
 // 8 channels of 16 bits at 192 kHz for content in the 48 kHz family and 176.4 kHz
 // for the 44.1 kHz family, 3,840 link frames to a burst (link_rate() and
 // carrier_channels() have the figures). That carrier is arithmetic on the burst
-// size and an assumption (libs/containers/ERRATA.md, question 7), and no backend
-// has been run against a receiver; apps/hearth/engine/src/mat_status.hpp keeps
-// the list of what has and has not been run.
+// size and an assumption (libs/containers/ERRATA.md, question 7). ALSA, PipeWire and
+// Android have a recorded run against a receiver; apps/hearth/engine/src/mat_status.hpp
+// keeps the list of what has and has not been run.
 //
 // Exclusive mode is mandatory. In shared mode the Windows audio engine would
 // treat the bursts as ordinary PCM and mix, resample or volume-scale them;

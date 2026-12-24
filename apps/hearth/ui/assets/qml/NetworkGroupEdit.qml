@@ -282,8 +282,8 @@ RowLayout {
             Text {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
-                text: qsTr("✓ Every member has synchronised its clock with this computer. A member "
-                          + "reports itself ready only once it has.")
+                text: qsTr("✓ The clock of every member agrees with this computer. A member is "
+                           + "ready only after this.")
                 color: Theme.textMuted
                 font.pixelSize: Theme.fontSmall
                 wrapMode: Text.WordWrap

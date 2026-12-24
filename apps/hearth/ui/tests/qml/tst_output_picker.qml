@@ -270,7 +270,7 @@ TestCase {
         // The note under the section says what choosing a row does.
         const note = findChild(win, "passthroughNote");
         verify(note !== null);
-        verify(note.text.indexOf("sent to it untouched") >= 0, "the note does not say what a row does: " + note.text);
+        verify(note.text.indexOf("with no change") >= 0, "the note does not say what a row does: " + note.text);
         verify(note.text.indexOf("no effect") < 0);
         mouseClick(findChild(win, "outputPickerCancel"));
         tryVerify(function() { return !picker.visible; }, 5000);

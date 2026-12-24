@@ -25,7 +25,7 @@
     </message>
     <message>
         <location filename="../qml/AboutDialog.qml" line="112"/>
-        <source>Plays AC-3, E-AC-3 and E-AC-3 JOC to a device on this computer, as a bitstream to a receiver, or to Hearth sinks and Sendspin players on the network, and shows what the decoder did with each stream. Part of the ICL Forge project: the decoder, the renderer and the Sendspin implementation are the library&apos;s.</source>
+        <source>Plays AC-3, E-AC-3 and E-AC-3 JOC to a device on this computer, or as a bitstream to a receiver. It also plays to Hearth sinks and Sendspin players on the network. It shows what the decoder did with each stream. Hearth is part of the ICL Forge project, and uses its decoder, its renderer and its Sendspin code.</source>
         <translation>Lit l&apos;AC-3, l&apos;E-AC-3 et l&apos;E-AC-3 JOC sur un périphérique de cet ordinateur, sous forme de bitstream vers un récepteur, ou vers des lecteurs Hearth et des lecteurs Sendspin du réseau, et montre ce que le décodeur a fait de chaque flux. Fait partie du projet ICL Forge&#xa0;: le décodeur, le moteur de rendu et l&apos;implémentation de Sendspin sont ceux de la bibliothèque.</translation>
     </message>
     <message>
@@ -40,7 +40,7 @@
     </message>
     <message>
         <location filename="../qml/AboutDialog.qml" line="127"/>
-        <source>Hearth and the iclforge library are free software under the GNU General Public License, version 3 or later; the full text is LICENSE.txt in the package. Dolby, Dolby Atmos and Dolby Digital Plus are trademarks of Dolby Laboratories; this is a clean-room implementation of published standards and is not affiliated with Dolby.</source>
+        <source>Hearth and the iclforge library are free software under the GNU General Public License, version 3 or later. The full text is LICENSE.txt in the package. Dolby, Dolby Atmos and Dolby Digital Plus are trademarks of Dolby Laboratories. This is a clean-room implementation of published standards, and is not affiliated with Dolby.</source>
         <translation>Hearth et la bibliothèque iclforge sont des logiciels libres sous licence GNU General Public License, version 3 ou ultérieure&#xa0;; le texte complet est LICENSE.txt dans le paquet. Dolby, Dolby Atmos et Dolby Digital Plus sont des marques de Dolby Laboratories&#xa0;; ceci est une implémentation clean-room de normes publiées, sans affiliation avec Dolby.</translation>
     </message>
     <message>
@@ -182,7 +182,7 @@
     </message>
     <message>
         <location filename="../qml/DecoderAc4.qml" line="189"/>
-        <source>Nothing AC-4 is playing.</source>
+        <source>No AC-4 stream plays now.</source>
         <translation>Aucun contenu AC-4 n&apos;est en cours de lecture.</translation>
     </message>
     <message>
@@ -240,7 +240,7 @@
     </message>
     <message>
         <location filename="../qml/DecoderAc4.qml" line="277"/>
-        <source>This stream allows up to %1 dB.</source>
+        <source>This stream permits up to %1 dB.</source>
         <translation>Ce flux autorise jusqu&apos;à&#xa0;%1 dB.</translation>
     </message>
     <message>
@@ -255,7 +255,7 @@
     </message>
     <message>
         <location filename="../qml/DecoderAc4.qml" line="309"/>
-        <source>The dialogue against the music and effects, where a presentation carries them apart, up to the most the stream allows.</source>
+        <source>The dialogue against the music and effects, where a presentation carries them separately, up to the maximum of the stream.</source>
         <translation>Les dialogues par rapport à la musique et aux effets, lorsqu&apos;une présentation les porte séparément, jusqu&apos;au maximum que le flux autorise.</translation>
     </message>
     <message>
@@ -433,7 +433,7 @@
     </message>
     <message>
         <location filename="../qml/DecoderAc4.qml" line="588"/>
-        <source>What the immersive element&apos;s own renderer folds down to, when the speaker layout does not itself ask for a stereo or mono fold (the &quot;Stereo and mono&quot; card above, which takes priority when it applies).</source>
+        <source>The output layout of the renderer for the immersive element. If the speaker layout is stereo or mono, the &quot;Stereo and mono&quot; card above applies instead.</source>
         <translation>Ce vers quoi le rendu propre de l&apos;élément immersif se replie, lorsque la disposition des haut-parleurs ne demande pas elle-même un repli stéréo ou mono (la carte «&#xa0;Stéréo et mono&#xa0;» ci-dessus, qui est prioritaire quand elle s&apos;applique).</translation>
     </message>
     <message>
@@ -854,7 +854,7 @@
     </message>
     <message>
         <location filename="../qml/DecoderEac3.qml" line="547"/>
-        <source>QMF is the domain TS 103 420 specifies. MDCT band costs less, and its objects lag the bed by 256 samples rather than 576.</source>
+        <source>QMF is the domain TS 103 420 specifies. MDCT band costs less, and its objects are 256 samples after the bed, not 576.</source>
         <translation>QMF est le domaine que spécifie la TS 103 420. La bande MDCT coûte moins, et ses objets sont en retard sur le lit de 256 échantillons au lieu de 576.</translation>
     </message>
     <message>
@@ -1056,7 +1056,7 @@
     </message>
     <message>
         <location filename="../qml/DecoderTruehd.qml" line="167"/>
-        <source>Nothing TrueHD is playing.</source>
+        <source>No TrueHD stream plays now.</source>
         <translation>Aucun contenu TrueHD n&apos;est en cours de lecture.</translation>
     </message>
     <message numerus="yes">
@@ -1193,7 +1193,7 @@
     </message>
     <message>
         <location filename="../qml/KaraokePage.qml" line="327"/>
-        <source>Nothing is playing</source>
+        <source>Nothing plays now</source>
         <translation>Rien n&apos;est en cours de lecture</translation>
     </message>
     <message>
@@ -1305,7 +1305,7 @@
     </message>
     <message>
         <location filename="../qml/KaraokePage.qml" line="533"/>
-        <source>These controls do not apply to the stream that is playing.</source>
+        <source>These controls do not apply to the current stream.</source>
         <translation>Ces commandes ne s&apos;appliquent pas au flux en cours de lecture.</translation>
     </message>
     <message>
@@ -1315,7 +1315,7 @@
     </message>
     <message>
         <location filename="../qml/KaraokePage.qml" line="569"/>
-        <source>This is going to a network group. A sink that takes the karaoke settings decodes the stream itself and reproduces it as chosen here; one that does not is sent PCM with the reproduction applied, so the group plays one reproduction. The Network page says which each sink was sent.</source>
+        <source>The output is a network group. A sink that accepts the karaoke settings decodes the stream and applies your choice. A different sink gets PCM that already has your choice. Thus all the group plays the same. The Network page shows what each sink gets.</source>
         <translation>Ceci est envoyé à un groupe réseau. Un lecteur qui accepte les réglages karaoké décode lui-même le flux et le reproduit comme choisi ici&#xa0;; celui qui ne les accepte pas reçoit du PCM avec la reproduction déjà appliquée, de sorte que le groupe joue une seule reproduction. La page Réseau indique ce qui a été envoyé à chacun.</translation>
     </message>
     <message>
@@ -1498,7 +1498,7 @@
     </message>
     <message>
         <location filename="../qml/KaraokePage.qml" line="883"/>
-        <source>Nothing karaoke is playing.</source>
+        <source>No karaoke stream plays now.</source>
         <translation>Aucun karaoké n&apos;est en cours de lecture.</translation>
     </message>
     <message>
@@ -1538,7 +1538,7 @@
     </message>
     <message>
         <location filename="../qml/KaraokePage.qml" line="924"/>
-        <source>Nothing is playing.</source>
+        <source>Nothing plays now.</source>
         <translation>Rien n&apos;est en cours de lecture.</translation>
     </message>
     <message>
@@ -1757,7 +1757,7 @@
     </message>
     <message>
         <location filename="../qml/LyricTimingDialog.qml" line="299"/>
-        <source>Choose a text file with one line of the words to a line (an .lrc file with no times will do), saved as UTF-8 or UTF-16.</source>
+        <source>Choose a text file in UTF-8 or UTF-16, with one line of the song on each line. You can also use an .lrc file with no times.</source>
         <translation>Choisissez un fichier texte avec une ligne de paroles par ligne (un fichier .lrc sans temps convient), enregistré en UTF-8 ou UTF-16.</translation>
     </message>
     <message>
@@ -1797,7 +1797,7 @@
     </message>
     <message>
         <location filename="../qml/LyricTimingDialog.qml" line="358"/>
-        <source>To put one word right, choose it: the item is cued just before it. Press Space as it starts, or stamp it again, or nudge it 10 ms at a time.</source>
+        <source>To correct one word, choose it. The item goes to a position before the word. Press Space when the word starts, stamp it again, or move it in steps of 10 ms.</source>
         <translation>Pour corriger un seul mot, choisissez-le&#xa0;: l&apos;élément est placé juste avant lui. Appuyez sur Espace au moment où il commence, ou horodatez-le de nouveau, ou décalez-le de 10 ms en 10 ms.</translation>
     </message>
     <message>
@@ -1965,7 +1965,7 @@
     </message>
     <message>
         <location filename="../qml/LyricView.qml" line="493"/>
-        <source>Nothing is playing.</source>
+        <source>Nothing plays now.</source>
         <translation>Rien n&apos;est en cours de lecture.</translation>
     </message>
     <message>
@@ -2975,7 +2975,7 @@
     </message>
     <message>
         <location filename="../qml/MicrophoneCard.qml" line="197"/>
-        <source>Through open speakers the microphone hears the backing as well as you, and the score can read as nearly perfect for no singing. The score is shown only when you say you are wearing headphones.</source>
+        <source>With open speakers, the microphone also hears the backing. Then the score can be almost perfect when you do not sing. Thus the score is visible only when you say that you use headphones.</source>
         <translation>Avec des haut-parleurs ouverts, le microphone entend l&apos;accompagnement autant que vous, et le score peut paraître presque parfait sans que vous chantiez. Le score n&apos;est affiché que si vous indiquez porter un casque.</translation>
     </message>
     <message>
@@ -3088,7 +3088,7 @@
     </message>
     <message>
         <location filename="../qml/MicrophoneCard.qml" line="525"/>
-        <source>No sound from the microphone. It may be muted, or the wrong input is chosen.</source>
+        <source>No sound from the microphone. Make sure that it is not muted, and that the input is correct.</source>
         <translation>Aucun son du microphone. Il est peut-être coupé, ou la mauvaise entrée est choisie.</translation>
     </message>
     <message>
@@ -3118,7 +3118,7 @@
     </message>
     <message>
         <location filename="../qml/MicrophoneCard.qml" line="586"/>
-        <source>Say you are wearing headphones to see a score.</source>
+        <source>To see a score, say that you use headphones.</source>
         <translation>Indiquez que vous portez un casque pour voir un score.</translation>
     </message>
     <message>
@@ -3169,7 +3169,7 @@
     </message>
     <message>
         <location filename="../qml/MicrophoneCard.qml" line="654"/>
-        <source>If you sing the whole song a little sharp or flat of the tune, judge the shape of your melody instead: your own key is taken from your first sung notes and allowed for. It is off each time Hearth starts, and the card says when it is in use.</source>
+        <source>If you sing all the song a little sharp or flat, this scores the shape of your melody. Hearth finds your key from your first notes and corrects for it. It is off each time Hearth starts, and the card shows when it is on.</source>
         <translation>Si vous chantez tout le morceau un peu plus haut ou un peu plus bas que la mélodie, jugez plutôt la forme de votre mélodie&#xa0;: votre propre tonalité est déduite de vos premières notes chantées et prise en compte. Elle est désactivée à chaque démarrage de Hearth, et la carte indique quand elle est utilisée.</translation>
     </message>
     <message>
@@ -3180,7 +3180,7 @@
     </message>
     <message>
         <location filename="../qml/MicrophoneCard.qml" line="668"/>
-        <source>Scored against your key: you are about %1 cents %2 the tune&apos;s, and that is allowed for.</source>
+        <source>The score uses your key. You are about %1 cents %2 the tune, and the score corrects for that.</source>
         <translation>Noté selon votre tonalité&#xa0;: vous êtes environ&#xa0;%1 cents&#xa0;%2 celle de la mélodie, et cela est pris en compte.</translation>
     </message>
     <message>
@@ -3284,12 +3284,12 @@
     </message>
     <message>
         <location filename="../qml/Network.qml" line="159"/>
-        <source>JUST PAIRED</source>
+        <source>NEW PAIR</source>
         <translation>VIENT D&apos;ÊTRE APPAIRÉ</translation>
     </message>
     <message>
         <location filename="../qml/Network.qml" line="168"/>
-        <source>%1 isn&apos;t playing anything yet</source>
+        <source>%1 plays nothing yet</source>
         <translation>%1 ne joue encore rien</translation>
     </message>
     <message>
@@ -3440,7 +3440,7 @@
     </message>
     <message>
         <location filename="../qml/NetworkGroupEdit.qml" line="286"/>
-        <source>✓ Every member has synchronised its clock with this computer. A member reports itself ready only once it has.</source>
+        <source>✓ The clock of every member agrees with this computer. A member is ready only after this.</source>
         <translation>✓ Chaque membre a synchronisé son horloge avec cet ordinateur. Un membre ne se déclare prêt qu&apos;après l&apos;avoir fait.</translation>
     </message>
     <message>
@@ -3511,7 +3511,7 @@
     </message>
     <message>
         <location filename="../qml/NetworkPairing.qml" line="51"/>
-        <source>%1 has not been paired with this computer. Pairing makes a key that both keep; after it, the sink takes streams from Hearth without a code.</source>
+        <source>%1 is not paired with this computer. Pairing makes a key that both keep. After that, the sink accepts streams from Hearth without a code.</source>
         <translation>%1 n&apos;a pas été appairé avec cet ordinateur. L&apos;appairage crée une clé que les deux conservent&#xa0;; ensuite, le lecteur reçoit les flux de Hearth sans code.</translation>
     </message>
     <message>
@@ -3552,12 +3552,12 @@
     </message>
     <message>
         <location filename="../qml/NetworkPairing.qml" line="156"/>
-        <source>The sink shows a new six-digit code for each attempt, on its own page (%1) and on its serial console.</source>
+        <source>The sink shows a new six-digit code each time, on its own page (%1) and on its serial console.</source>
         <translation>Le lecteur affiche un nouveau code à six chiffres à chaque tentative, sur sa propre page (%1) et sur sa console série.</translation>
     </message>
     <message>
         <location filename="../qml/NetworkPairing.qml" line="158"/>
-        <source>The sink shows a new six-digit code for each attempt, on its own page and on its serial console.</source>
+        <source>The sink shows a new six-digit code each time, on its own page and on its serial console.</source>
         <translation>Le lecteur affiche un nouveau code à six chiffres à chaque tentative, sur sa propre page et sur sa console série.</translation>
     </message>
     <message>
@@ -3823,7 +3823,7 @@
     </message>
     <message>
         <location filename="../qml/NetworkSinkFirmware.qml" line="193"/>
-        <source>An update stops what the sink plays. The sink checks the image before it writes it, restarts on it, and keeps it only once it has held healthy through its trial; otherwise it goes back to the image before by itself.</source>
+        <source>An update stops what the sink plays. The sink checks the image, writes it and restarts. It keeps the new image only if a trial shows that it operates correctly. If not, it goes back to the old image automatically.</source>
         <translation>Une mise à jour interrompt ce que joue le lecteur. Le lecteur vérifie l&apos;image avant de l&apos;écrire, redémarre dessus, et ne la conserve qu&apos;une fois qu&apos;elle a tenu bon pendant son essai&#xa0;; sinon il revient de lui-même à l&apos;image précédente.</translation>
     </message>
     <message>
@@ -4485,7 +4485,7 @@
     </message>
     <message>
         <location filename="../qml/OutputPicker.qml" line="413"/>
-        <source>Read by asking each endpoint whether it accepts AC-3 and E-AC-3 over IEC 61937 in exclusive mode. An item the receiver takes is sent to it untouched, and the receiver decodes and renders it: the decoder settings, the speaker setup and the volume here do not apply, and the meters show a decode made here. Anything else is decoded and played to the same output as PCM.</source>
+        <source>Read by asking each endpoint whether it accepts AC-3 and E-AC-3 over IEC 61937 in exclusive mode. If the receiver accepts an item, it gets the item with no change, and decodes and renders it. The decoder settings, the speaker setup and the volume here then do not apply. The meters show a decode on this computer. This computer decodes all other items, and plays them to the same output as PCM.</source>
         <translation>Déterminé en demandant à chaque point de sortie s&apos;il accepte l&apos;AC-3 et l&apos;E-AC-3 via IEC 61937 en mode exclusif. Un élément que le récepteur accepte lui est envoyé intact, et le récepteur le décode et le rend&#xa0;: les réglages du décodeur, la configuration des haut-parleurs et le volume d&apos;ici ne s&apos;appliquent pas, et les indicateurs montrent un décodage fait ici. Tout le reste est décodé et joué sur la même sortie en PCM.</translation>
     </message>
     <message>
@@ -5058,10 +5058,10 @@ Déposez ici des fichiers AC-3, E-AC-3, AC-4, TrueHD ou MLP (bruts, MP4, Matrosk
     </message>
     <message numerus="yes">
         <location filename="../qml/PlaySignalPathCard.qml" line="84"/>
-        <source>Substream %1, %n channels. Dialogue normalisation and dynamic range are read and not applied. Passthrough of TrueHD is not available, so it is decoded here.</source>
+        <source>Substream %1, %n channels. Dialogue normalisation and dynamic range are read and not applied.</source>
         <translation>
-            <numerusform>Sous-flux %1, %n canal. La normalisation des dialogues et la plage dynamique sont lues et non appliquées. La transmission directe du TrueHD n&apos;est pas disponible&#xa0;; il est donc décodé ici.</numerusform>
-            <numerusform>Sous-flux %1, %n canaux. La normalisation des dialogues et la plage dynamique sont lues et non appliquées. La transmission directe du TrueHD n&apos;est pas disponible&#xa0;; il est donc décodé ici.</numerusform>
+            <numerusform>Sous-flux %1, %n canal. La normalisation des dialogues et la plage dynamique sont lues et non appliquées.</numerusform>
+            <numerusform>Sous-flux %1, %n canaux. La normalisation des dialogues et la plage dynamique sont lues et non appliquées.</numerusform>
         </translation>
     </message>
     <message>
@@ -5164,7 +5164,7 @@ Déposez ici des fichiers AC-3, E-AC-3, AC-4, TrueHD ou MLP (bruts, MP4, Matrosk
     </message>
     <message>
         <location filename="../qml/PlaySignalPathCard.qml" line="249"/>
-        <source>A paired network sink isn&apos;t playing: no group is chosen as the output. Choose one above, or make one on the Network page.</source>
+        <source>A paired network sink plays nothing, because no group is the output. Choose one above, or make one on the Network page.</source>
         <translation>Un lecteur réseau appairé ne joue pas&#xa0;: aucun groupe n&apos;est choisi comme sortie. Choisissez-en un ci-dessus, ou créez-en un dans la page Réseau.</translation>
     </message>
 </context>
@@ -5402,7 +5402,7 @@ Déposez ici des fichiers AC-3, E-AC-3, AC-4, TrueHD ou MLP (bruts, MP4, Matrosk
     </message>
     <message>
         <location filename="../qml/Settings.qml" line="322"/>
-        <source>No sink or player has paired with this computer yet.</source>
+        <source>There is no sink or player that is paired with this computer.</source>
         <translation>Aucun lecteur ne s&apos;est encore appairé avec cet ordinateur.</translation>
     </message>
     <message>
@@ -5532,7 +5532,7 @@ Déposez ici des fichiers AC-3, E-AC-3, AC-4, TrueHD ou MLP (bruts, MP4, Matrosk
     </message>
     <message>
         <location filename="../qml/Settings.qml" line="626"/>
-        <source>System follows the language the desktop is set to. Applies at once. The translations are machine-made and have not been read by a speaker.</source>
+        <source>System follows the language the desktop is set to. Applies at once. The translations are machine-made, and no speaker checked them.</source>
         <translation>Système suit la langue configurée sur le bureau. S&apos;applique immédiatement. Les traductions sont faites par machine et n&apos;ont pas été relues par un locuteur.</translation>
     </message>
     <message>
@@ -5542,7 +5542,7 @@ Déposez ici des fichiers AC-3, E-AC-3, AC-4, TrueHD ou MLP (bruts, MP4, Matrosk
     </message>
     <message>
         <location filename="../qml/Settings.qml" line="642"/>
-        <source>A text file of what Hearth has done: outputs opened, streams played, sinks found and paired, and every error. Pairing keys, codes and file paths are left out.</source>
+        <source>A text file of what Hearth did: outputs, streams, sinks found and paired, and every error. It does not contain pairing keys, codes or file paths.</source>
         <translation>Un fichier texte de ce que Hearth a fait&#xa0;: sorties ouvertes, flux lus, lecteurs trouvés et appairés, et chaque erreur. Les clés d&apos;appairage, les codes et les chemins de fichiers en sont exclus.</translation>
     </message>
     <message>
@@ -5764,7 +5764,7 @@ Déposez ici des fichiers AC-3, E-AC-3, AC-4, TrueHD ou MLP (bruts, MP4, Matrosk
     </message>
     <message>
         <location filename="../qml/Speakers.qml" line="198"/>
-        <source>%1 is sent a bitstream and renders it on its own speakers, so this setup is not applied to what is playing.</source>
+        <source>%1 gets a bitstream and renders it on its own speakers, so this setup does not apply to the current item.</source>
         <translation>%1 reçoit un bitstream et le rend sur ses propres haut-parleurs&#xa0;; cette configuration ne s&apos;applique donc pas à ce qui est lu.</translation>
     </message>
     <message>
@@ -5825,7 +5825,7 @@ Déposez ici des fichiers AC-3, E-AC-3, AC-4, TrueHD ou MLP (bruts, MP4, Matrosk
     </message>
     <message>
         <location filename="../qml/Speakers.qml" line="276"/>
-        <source>A name such as 7.1.4, or one token per output: a location, an angle such as 30/0, or a dash for an output with no speaker. A speaker marked small sends its bass to the LFE output below the crossover instead of reproducing it.</source>
+        <source>A name such as 7.1.4, or one token for each output. A token is a location, an angle such as 30/0, or a dash for an output with no speaker. A small speaker sends its bass below the crossover to the LFE output.</source>
         <translation>Un nom tel que 7.1.4, ou un élément par sortie&#xa0;: une position, un angle tel que 30/0, ou un tiret pour une sortie sans haut-parleur. Un haut-parleur marqué petit envoie ses basses vers la sortie LFE sous la fréquence de coupure au lieu de les reproduire.</translation>
     </message>
     <message>
@@ -5882,7 +5882,7 @@ Déposez ici des fichiers AC-3, E-AC-3, AC-4, TrueHD ou MLP (bruts, MP4, Matrosk
     </message>
     <message>
         <location filename="../qml/Speakers.qml" line="503"/>
-        <source>Directions follow ITU-R BS.2051: L and R sit 30° either side of centre, Ls and Rs 110° back (90° with rear surrounds present), and each height speaker sits above its own compass point, closer to the centre. The LFE feed has no direction, so it is listed rather than placed.</source>
+        <source>Directions follow ITU-R BS.2051. L and R are 30° from the centre. Ls and Rs are at 110°, or at 90° with rear surrounds. Each height speaker is above its own direction, nearer to the centre. The LFE feed has no direction, so it is only in the list.</source>
         <translation>Les directions suivent l&apos;ITU-R BS.2051&#xa0;: L et R se trouvent à 30° de part et d&apos;autre du centre, Ls et Rs à 110° en arrière (90° avec des surrounds arrière présents), et chaque haut-parleur de hauteur se trouve au-dessus de son propre point cardinal, plus près du centre. L&apos;alimentation LFE n&apos;a pas de direction&#xa0;; elle est donc listée plutôt que placée.</translation>
     </message>
     <message>
@@ -6165,7 +6165,7 @@ Déposez ici des fichiers AC-3, E-AC-3, AC-4, TrueHD ou MLP (bruts, MP4, Matrosk
     </message>
     <message>
         <location filename="../../src/microphone_controller.cpp" line="701"/>
-        <source>Nothing is playing.</source>
+        <source>Nothing plays now.</source>
         <translation>Rien n&apos;est en cours de lecture.</translation>
     </message>
     <message>
@@ -6180,7 +6180,7 @@ Déposez ici des fichiers AC-3, E-AC-3, AC-4, TrueHD ou MLP (bruts, MP4, Matrosk
     </message>
     <message>
         <location filename="../../src/microphone_controller.cpp" line="793"/>
-        <source>The microphone stopped delivering audio. It may have been disconnected.</source>
+        <source>The microphone stopped delivering audio. Make sure that it is connected.</source>
         <translation>Le microphone a cessé de fournir de l&apos;audio. Il a peut-être été débranché.</translation>
     </message>
 </context>

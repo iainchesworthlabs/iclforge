@@ -112,10 +112,10 @@
     <name>PlaySignalPathCard</name>
     <message numerus="yes">
         <location filename="../qml/PlaySignalPathCard.qml" line="84"/>
-        <source>Substream %1, %n channels. Dialogue normalisation and dynamic range are read and not applied. Passthrough of TrueHD is not available, so it is decoded here.</source>
+        <source>Substream %1, %n channels. Dialogue normalisation and dynamic range are read and not applied.</source>
         <translation>
-            <numerusform>Substream %1, %n channel. Dialogue normalisation and dynamic range are read and not applied. Passthrough of TrueHD is not available, so it is decoded here.</numerusform>
-            <numerusform>Substream %1, %n channels. Dialogue normalisation and dynamic range are read and not applied. Passthrough of TrueHD is not available, so it is decoded here.</numerusform>
+            <numerusform>Substream %1, %n channel. Dialogue normalisation and dynamic range are read and not applied.</numerusform>
+            <numerusform>Substream %1, %n channels. Dialogue normalisation and dynamic range are read and not applied.</numerusform>
         </translation>
     </message>
     <message numerus="yes">

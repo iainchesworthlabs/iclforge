@@ -131,12 +131,12 @@
             <translation>[Làyõûts ~~~]</translation>
         </message>
         <message>
-            <source>Allow experimental layouts</source>
-            <translation>[Àllõw éxpérîméntàl làyõûts ~~~~~~~~~~]</translation>
+            <source>Use experimental layouts</source>
+            <translation>[Ûsé éxpérîméntàl làyõûts ~~~~~~~~~~]</translation>
         </message>
         <message>
-            <source>Mono, stereo, 5.0, 5.1, 5.0.4 and 5.1.4 need no permission. 3.0, 7.0, 7.1, 7.0.4, 7.1.4, 9.0.4, 9.1.4 and 22.2 do: no other decoder has checked those streams.</source>
-            <translation>[Mõnõ, stéréõ, 5.0, 5.1, 5.0.4 ànd 5.1.4 nééd nõ pérmîssîõn. 3.0, 7.0, 7.1, 7.0.4, 7.1.4, 9.0.4, 9.1.4 ànd 22.2 dõ: nõ õthér décõdér hàs chéckéd thõsé stréàms. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+            <source>Mono, stereo, 5.0, 5.1, 5.0.4 and 5.1.4 do not need this. 3.0, 7.0, 7.1, 7.0.4, 7.1.4, 9.0.4, 9.1.4 and 22.2 need it, because no other decoder checked those streams.</source>
+            <translation>[Mõnõ, stéréõ, 5.0, 5.1, 5.0.4 ànd 5.1.4 dõ nõt nééd thîs. 3.0, 7.0, 7.1, 7.0.4, 7.1.4, 9.0.4, 9.1.4 ànd 22.2 nééd ît, bécàûsé nõ õthér décõdér chéckéd thõsé stréàms. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
             <source>Channels 7 and 8 are</source>
@@ -491,8 +491,8 @@
             <translation>[Thé stréàm îs bûîlt õn thé rîght ~~~~~~~~~~~~~]</translation>
         </message>
         <message>
-            <source>Format, coding tools, metadata and objects, in four panels rather than one 1,950 px column.</source>
-            <translation>[Fõrmàt, cõdîng tõõls, métàdàtà ànd õbjécts, în fõûr pànéls ràthér thàn õné 1,950 px cõlûmn. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+            <source>Format, coding tools, metadata and objects, in four panels and not in one 1,950 px column.</source>
+            <translation>[Fõrmàt, cõdîng tõõls, métàdàtà ànd õbjécts, în fõûr pànéls ànd nõt în õné 1,950 px cõlûmn. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
             <source>Encoding is a run, not a moment</source>
@@ -526,8 +526,8 @@
             <translation>[Spéàkérs ~~~]</translation>
         </message>
         <message>
-            <source>Tell me what you are playing it back on. I will set the channels to match.</source>
-            <translation>[Téll mé whàt yõû àré plàyîng ît bàck õn. Î wîll sét thé chànnéls tõ màtch. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+            <source>Tell me which system plays it. I will set the channels to match.</source>
+            <translation>[Téll mé whîch systém plàys ît. Î wîll sét thé chànnéls tõ màtch. ~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
             <source>Next — quality</source>
@@ -574,8 +574,8 @@
             <translation>[Whéré îs thé àûdîõ cõmîng frõm? ~~~~~~~~~~~~]</translation>
         </message>
         <message>
-            <source>A file you already have, or whatever is playing on this machine right now. You can listen before committing to anything.</source>
-            <translation>[À fîlé yõû àlréàdy hàvé, õr whàtévér îs plàyîng õn thîs màchîné rîght nõw. Yõû càn lîstén béfõré cõmmîttîng tõ ànythîng. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+            <source>A file that you have, or the current sound of this machine. You can listen before you decide.</source>
+            <translation>[À fîlé thàt yõû hàvé, õr thé cûrrént sõûnd õf thîs màchîné. Yõû càn lîstén béfõré yõû décîdé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
             <source>Files on this computer</source>
@@ -598,8 +598,8 @@
             <translation>[chõõsé… ~~~]</translation>
         </message>
         <message>
-            <source>Whatever is playing right now</source>
-            <translation>[Whàtévér îs plàyîng rîght nõw ~~~~~~~~~~~~]</translation>
+            <source>The current sound of this machine</source>
+            <translation>[Thé cûrrént sõûnd õf thîs màchîné ~~~~~~~~~~~~~]</translation>
         </message>
         <message>
             <source>Captures this machine's own output. Nothing is recorded until you say so.</source>
@@ -626,8 +626,8 @@
             <translation>[Whàt àré yõû plàyîng ît bàck õn? ~~~~~~~~~~~~~]</translation>
         </message>
         <message>
-            <source>Pick the room you actually have. This sets the channels — you never have to name them yourself.</source>
-            <translation>[Pîck thé rõõm yõû àctûàlly hàvé. Thîs séts thé chànnéls — yõû névér hàvé tõ nàmé thém yõûrsélf. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+            <source>Pick the room that you have. This sets the channels — you never have to name them yourself.</source>
+            <translation>[Pîck thé rõõm thàt yõû hàvé. Thîs séts thé chànnéls — yõû névér hàvé tõ nàmé thém yõûrsélf. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
             <source>A TV or soundbar</source>
@@ -750,8 +750,8 @@
             <translation>[Twõ sûbs ~~~]</translation>
         </message>
         <message>
-            <source>Two subs means two independent low-frequency channels carrying different signal — and, like everything below, it needs Dolby Digital Plus, which the codec follows on its own.</source>
-            <translation>[Twõ sûbs méàns twõ îndépéndént lõw-fréqûéncy chànnéls càrryîng dîfférént sîgnàl — ànd, lîké évérythîng bélõw, ît nééds Dõlby Dîgîtàl Plûs, whîch thé cõdéc fõllõws õn îts õwn. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+            <source>Two subs means two independent low-frequency channels with different signals. This and all the layouts below need Dolby Digital Plus, which the codec selects automatically.</source>
+            <translation>[Twõ sûbs méàns twõ îndépéndént lõw-fréqûéncy chànnéls wîth dîfférént sîgnàls. Thîs ànd àll thé làyõûts bélõw nééd Dõlby Dîgîtàl Plûs, whîch thé cõdéc sélécts àûtõmàtîcàlly. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
             <source>Anything overhead or extra</source>
@@ -798,8 +798,8 @@
             <translation>[Dûàl mõnõ hàs nõ rõõm tõ pîck — ît îs twõ prõgràmmés, nõt à sõûndstàgé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
-            <source>How good should it sound?</source>
-            <translation>[Hõw gõõd shõûld ît sõûnd? ~~~~~~~~~~]</translation>
+            <source>Which quality do you want?</source>
+            <translation>[Whîch qûàlîty dõ yõû wànt? ~~~~~~~~~~]</translation>
         </message>
         <message>
             <source>All three make a real Dolby stream any receiver will play. The difference is file size and how much detail survives.</source>
@@ -854,8 +854,8 @@
             <translation>[À wîdé rõõm àsks mõré õf Gõõd thàn 192 kbps càn gîvé ît — thé éncõdér wîll réfûsé õûtrîght lõng béfõré ît sõûnds rîght. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
-            <source>Should anything move?</source>
-            <translation>[Shõûld ànythîng mõvé? ~~~~~~~~]</translation>
+            <source>Do you want movement?</source>
+            <translation>[Dõ yõû wànt mõvémént? ~~~~~~~~]</translation>
         </message>
         <message>
             <source>Sounds can sit in fixed speakers, or travel through the room as objects. Pick a movement and watch it in the room below.</source>
@@ -882,8 +882,8 @@
             <translation>[Àddîng õbjécts àûtõ-séléctéd thé 5.1 béd ànd É-ÀC-3 — thàt îs thé fõrmàt õbjécts rîdé în, nõt à préféréncé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
-            <source>WHAT SHOULD MOVE</source>
-            <translation>[WHÀT SHÕÛLD MÕVÉ ~~~~~~]</translation>
+            <source>WHAT MOVES</source>
+            <translation>[WHÀT MÕVÉS ~~~~]</translation>
         </message>
         <message>
             <source>Everything moves</source>
@@ -962,8 +962,8 @@
             <translation>[%1 õbjécts õn théîr pàths àcrõss thé prõgràmmé — thé rõõm õn thé léft métérs thé sàmé éncõdé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
-            <source>Where should it go?</source>
-            <translation>[Whéré shõûld ît gõ? ~~~~~~~~]</translation>
+            <source>Where does it go?</source>
+            <translation>[Whéré dõés ît gõ? ~~~~~~~]</translation>
         </message>
         <message>
             <source>Save it as a file, or send it straight to a receiver and listen on the real thing.</source>
@@ -1054,16 +1054,16 @@
             <translation>[⚠ %1 ~~]</translation>
         </message>
         <message>
-            <source>Movement is on, so the speaker layout is fixed at 5.1 and the format at Dolby Digital Plus — objects carry the height instead of ceiling speakers. Turn movement off in step 4 to choose your own layout again.</source>
-            <translation>[Mõvémént îs õn, sõ thé spéàkér làyõût îs fîxéd àt 5.1 ànd thé fõrmàt àt Dõlby Dîgîtàl Plûs — õbjécts càrry thé héîght înstéàd õf céîlîng spéàkérs. Tûrn mõvémént õff în stép 4 tõ chõõsé yõûr õwn làyõût àgàîn. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+            <source>Movement is on, so the speaker layout is 5.1 and the format is Dolby Digital Plus. Objects carry the height, not ceiling speakers. Turn movement off in step 4 to choose your own layout again.</source>
+            <translation>[Mõvémént îs õn, sõ thé spéàkér làyõût îs 5.1 ànd thé fõrmàt îs Dõlby Dîgîtàl Plûs. Õbjécts càrry thé héîght, nõt céîlîng spéàkérs. Tûrn mõvémént õff în stép 4 tõ chõõsé yõûr õwn làyõût àgàîn. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
-            <source>Your receiver leg tops out at what it can bitstream — the extra speakers you picked may be folded into the five on the way out. Save a file instead to keep them separate.</source>
-            <translation>[Yõûr récéîvér lég tõps õût àt whàt ît càn bîtstréàm — thé éxtrà spéàkérs yõû pîckéd mày bé fõldéd întõ thé fîvé õn thé wày õût. Sàvé à fîlé înstéàd tõ kéép thém sépàràté. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+            <source>Your receiver accepts only some formats. If it does not accept yours, the app mixes the extra speakers into the five. To keep them separate, save a file.</source>
+            <translation>[Yõûr récéîvér àccépts õnly sõmé fõrmàts. Îf ît dõés nõt àccépt yõûrs, thé àpp mîxés thé éxtrà spéàkérs întõ thé fîvé. Tõ kéép thém sépàràté, sàvé à fîlé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
-            <source>Speakers beyond the basic five need Dolby Digital Plus, so this saves as .ec3 rather than .ac3. Every modern receiver reads it; a DVD player will not.</source>
-            <translation>[Spéàkérs béyõnd thé bàsîc fîvé nééd Dõlby Dîgîtàl Plûs, sõ thîs sàvés às .éc3 ràthér thàn .àc3. Évéry mõdérn récéîvér réàds ît; à DVD plàyér wîll nõt. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+            <source>Speakers beyond the basic five need Dolby Digital Plus, so this saves as .ec3, not .ac3. Every modern receiver reads it; a DVD player will not.</source>
+            <translation>[Spéàkérs béyõnd thé bàsîc fîvé nééd Dõlby Dîgîtàl Plûs, sõ thîs sàvés às .éc3, nõt .àc3. Évéry mõdérn récéîvér réàds ît; à DVD plàyér wîll nõt. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
             <source>Back</source>
@@ -1297,8 +1297,8 @@
             <translation>[Whîch récõrdîngs màké thé sõng? ~~~~~~~~~~~~]</translation>
         </message>
         <message>
-            <source>Give each part its own file. The stream is built from what you supply: a melody guide and one or two vocals go in the places a centre and surrounds would be, and the backing stays left and right.</source>
-            <translation>[Gîvé éàch pàrt îts õwn fîlé. Thé stréàm îs bûîlt frõm whàt yõû sûpply: à mélõdy gûîdé ànd õné õr twõ võcàls gõ în thé plàcés à céntré ànd sûrrõûnds wõûld bé, ànd thé bàckîng stàys léft ànd rîght. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+            <source>Give each part its own file. The stream has only the parts that you supply. A melody guide goes in the centre, and one or two vocals go in the surrounds. The backing stays left and right.</source>
+            <translation>[Gîvé éàch pàrt îts õwn fîlé. Thé stréàm hàs õnly thé pàrts thàt yõû sûpply. À mélõdy gûîdé gõés în thé céntré, ànd õné õr twõ võcàls gõ în thé sûrrõûnds. Thé bàckîng stàys léft ànd rîght. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
             <source>Where the parts come from</source>
@@ -1425,8 +1425,8 @@
             <translation>[nõt yét ~~~]</translation>
         </message>
         <message>
-            <source>A WAV whose speakers are already named L C R Ls Rs (or L R S, L C R S, L R Ls Rs), with an LFE if it has one.</source>
-            <translation>[À WÀV whõsé spéàkérs àré àlréàdy nàméd L C R Ls Rs (õr L R S, L C R S, L R Ls Rs), wîth àn LFÉ îf ît hàs õné. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+            <source>A WAV that has the speaker names L C R Ls Rs, L R S, L C R S or L R Ls Rs. It can also have an LFE.</source>
+            <translation>[À WÀV thàt hàs thé spéàkér nàmés L C R Ls Rs, L R S, L C R S õr L R Ls Rs. Ît càn àlsõ hàvé àn LFÉ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
             <source>The lyrics file could not be read, so none was put beside the stream: %1</source>
@@ -1441,8 +1441,8 @@
             <translation>[Hõw lõûd dõ thé mélõdy ànd thé võcàls sît? ~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
-            <source>These are the two levels Annex C reads from the stream. A karaoke-aware decoder mixes the melody guide and the vocals with them; a karaoke-capable one lets the singer choose the vocals but still folds with them.</source>
-            <translation>[Thésé àré thé twõ lévéls Ànnéx C réàds frõm thé stréàm. À kàràõké-àwàré décõdér mîxés thé mélõdy gûîdé ànd thé võcàls wîth thém; à kàràõké-càpàblé õné léts thé sîngér chõõsé thé võcàls bût stîll fõlds wîth thém. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+            <source>These are the two levels Annex C reads from the stream. A karaoke-aware decoder uses them to mix the melody guide and the vocals. With a karaoke-capable decoder, the singer selects the vocals, but the mix uses the same levels.</source>
+            <translation>[Thésé àré thé twõ lévéls Ànnéx C réàds frõm thé stréàm. À kàràõké-àwàré décõdér ûsés thém tõ mîx thé mélõdy gûîdé ànd thé võcàls. Wîth à kàràõké-càpàblé décõdér, thé sîngér sélécts thé võcàls, bût thé mîx ûsés thé sàmé lévéls. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
             <source>Centre level (melody)</source>
@@ -1481,8 +1481,8 @@
             <translation>[Héàr ît thé wày à sîngér wîll ~~~~~~~~~~~~]</translation>
         </message>
         <message>
-            <source>This plays the stream you just built, decoded the way a karaoke player decodes it: not your source files. Try each choice a singer has.</source>
-            <translation>[Thîs plàys thé stréàm yõû jûst bûîlt, décõdéd thé wày à kàràõké plàyér décõdés ît: nõt yõûr sõûrcé fîlés. Try éàch chõîcé à sîngér hàs. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+            <source>This plays the new stream as a karaoke player decodes it, not your source files. Try each choice a singer has.</source>
+            <translation>[Thîs plàys thé néw stréàm às à kàràõké plàyér décõdés ît, nõt yõûr sõûrcé fîlés. Try éàch chõîcé à sîngér hàs. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
             <source>Building the stream…</source>
@@ -1889,8 +1889,8 @@
             <translation>[Thîs mõvés thé stréàm tõ Dõlby Dîgîtàl Plûs ~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
-            <source>Anything past a bed and its LFE needs Dolby Digital Plus, so the codec follows the channels — the file becomes .ec3 rather than .ac3. Every modern receiver reads it; a DVD player will not.</source>
-            <translation>[Ànythîng pàst à béd ànd îts LFÉ nééds Dõlby Dîgîtàl Plûs, sõ thé cõdéc fõllõws thé chànnéls — thé fîlé bécõmés .éc3 ràthér thàn .àc3. Évéry mõdérn récéîvér réàds ît; à DVD plàyér wîll nõt. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+            <source>Anything past a bed and its LFE needs Dolby Digital Plus, so the codec follows the channels — the file becomes .ec3, not .ac3. Every modern receiver reads it; a DVD player will not.</source>
+            <translation>[Ànythîng pàst à béd ànd îts LFÉ nééds Dõlby Dîgîtàl Plûs, sõ thé cõdéc fõllõws thé chànnéls — thé fîlé bécõmés .éc3, nõt .àc3. Évéry mõdérn récéîvér réàds ît; à DVD plàyér wîll nõt. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
             <source>Cancel</source>
@@ -2121,8 +2121,8 @@
             <translation>[Thé chànnél làyõût "%1" îs nõt õné thîs Fõrgé knõws. Ît wàs léft às ît wàs. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
-            <source>An encode is running. Open the project when it has finished.</source>
-            <translation>[Àn éncõdé îs rûnnîng. Õpén thé prõjéct whén ît hàs fînîshéd. ~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+            <source>An encode is in progress. Open the project after it.</source>
+            <translation>[Àn éncõdé îs în prõgréss. Õpén thé prõjéct àftér ît. ~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
             <source>The project was not opened</source>
@@ -2425,8 +2425,8 @@
             <translation>[Twõ · LFÉ + LFÉ2 ~~~~~~]</translation>
         </message>
         <message>
-            <source>Two means two independent low-frequency channels carrying different signal — not one signal sent to two subwoofers. This is what makes a 7.2.4 rather than a 7.1.4.</source>
-            <translation>[Twõ méàns twõ îndépéndént lõw-fréqûéncy chànnéls càrryîng dîfférént sîgnàl — nõt õné sîgnàl sént tõ twõ sûbwõõférs. Thîs îs whàt màkés à 7.2.4 ràthér thàn à 7.1.4. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+            <source>Two means two independent low-frequency channels with different signals, not one signal to two subwoofers. This is the difference between 7.2.4 and 7.1.4.</source>
+            <translation>[Twõ méàns twõ îndépéndént lõw-fréqûéncy chànnéls wîth dîfférént sîgnàls, nõt õné sîgnàl tõ twõ sûbwõõférs. Thîs îs thé dîfféréncé bétwéén 7.2.4 ànd 7.1.4. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
             <source>Extras — added to the bed</source>
@@ -2461,8 +2461,8 @@
             <translation>[Õbjéct mõdé fîxés thé béd àt 5.1. Thé põsîtîõns àbõvé déscrîbé thé béd, nõt thé õbjécts. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
-            <source>Anything past a bed and its LFE needs Dolby Digital Plus, so the codec has followed the channels — up to sixteen rendered locations, including a second, independent LFE.</source>
-            <translation>[Ànythîng pàst à béd ànd îts LFÉ nééds Dõlby Dîgîtàl Plûs, sõ thé cõdéc hàs fõllõwéd thé chànnéls — ûp tõ sîxtéén réndéréd lõcàtîõns, înclûdîng à sécõnd, îndépéndént LFÉ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+            <source>More channels than a bed and its LFE need Dolby Digital Plus, so the codec follows the channels. The maximum is sixteen locations, with a second, independent LFE.</source>
+            <translation>[Mõré chànnéls thàn à béd ànd îts LFÉ nééd Dõlby Dîgîtàl Plûs, sõ thé cõdéc fõllõws thé chànnéls. Thé màxîmûm îs sîxtéén lõcàtîõns, wîth à sécõnd, îndépéndént LFÉ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
             <source>A bed with or without an LFE is Dolby Digital, capped at 5.1. Adding any extra — rear, ceiling or a second LFE — moves the stream to Dolby Digital Plus.</source>
@@ -2541,16 +2541,16 @@
             <translation>[Plày ~~]</translation>
         </message>
         <message>
-            <source>Sends the encoded stream as IEC 61937 bursts in exclusive mode, so the receiver decodes it. AC-3 rides data-type-1 bursts and E-AC-3 data-type-21 bursts at four-times rate — each endpoint's label says which it accepts, and Play stays greyed for a stream the selected endpoint cannot take. Only S/PDIF and HDMI endpoints can bitstream at all.</source>
-            <translation>[Sénds thé éncõdéd stréàm às ÎÉC 61937 bûrsts în éxclûsîvé mõdé, sõ thé récéîvér décõdés ît. ÀC-3 rîdés dàtà-typé-1 bûrsts ànd É-ÀC-3 dàtà-typé-21 bûrsts àt fõûr-tîmés ràté — éàch éndpõînt's làbél sàys whîch ît àccépts, ànd Plày stàys gréyéd fõr à stréàm thé séléctéd éndpõînt cànnõt tàké. Õnly S/PDÎF ànd HDMÎ éndpõînts càn bîtstréàm àt àll. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+            <source>Sends the encoded stream as IEC 61937 bursts in exclusive mode, so the receiver decodes it. AC-3 uses data-type-1 bursts, and E-AC-3 uses data-type-21 bursts at four times the rate. The label of each endpoint shows which it accepts. If the endpoint does not accept the stream, you cannot press Play. Only S/PDIF and HDMI endpoints accept a bitstream.</source>
+            <translation>[Sénds thé éncõdéd stréàm às ÎÉC 61937 bûrsts în éxclûsîvé mõdé, sõ thé récéîvér décõdés ît. ÀC-3 ûsés dàtà-typé-1 bûrsts, ànd É-ÀC-3 ûsés dàtà-typé-21 bûrsts àt fõûr tîmés thé ràté. Thé làbél õf éàch éndpõînt shõws whîch ît àccépts. Îf thé éndpõînt dõés nõt àccépt thé stréàm, yõû cànnõt préss Plày. Õnly S/PDÎF ànd HDMÎ éndpõînts àccépt à bîtstréàm. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
             <source>Annex E coding tools</source>
             <translation>[Ànnéx É cõdîng tõõls ~~~~~~~~]</translation>
         </message>
         <message>
-            <source>Object mode is on — the Annex E tools don't apply here. The JOC bed is coded with the encoder's own fixed tool choices; turn object mode off on the Objects tab to hand-drive coupling, SPX or AHT.</source>
-            <translation>[Õbjéct mõdé îs õn — thé Ànnéx É tõõls dõn't àpply héré. Thé JÕC béd îs cõdéd wîth thé éncõdér's õwn fîxéd tõõl chõîcés; tûrn õbjéct mõdé õff õn thé Õbjécts tàb tõ hànd-drîvé cõûplîng, SPX õr ÀHT. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+            <source>Object mode is on — the Annex E tools do not apply here. The encoder uses fixed tools for the JOC bed. To set coupling, SPX or AHT, turn object mode off on the Objects tab.</source>
+            <translation>[Õbjéct mõdé îs õn — thé Ànnéx É tõõls dõ nõt àpply héré. Thé éncõdér ûsés fîxéd tõõls fõr thé JÕC béd. Tõ sét cõûplîng, SPX õr ÀHT, tûrn õbjéct mõdé õff õn thé Õbjécts tàb. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
             <source>AC-3 has no Annex E tools — coupling bands, spectral extension and AHT exist in the E-AC-3 syntax only. Switch the codec to Dolby Digital Plus on the Format tab and they appear here.</source>
@@ -2641,8 +2641,8 @@
             <translation>[Héàvy cõmpréssîõn dîàlõgûé lévél ~~~~~~~~~~~~~]</translation>
         </message>
         <message>
-            <source>Heavy compression (§7.7.2) is a peak ceiling in the mono downmix at syncframe resolution — an assurance for links that overmodulate, not the subjectively pleasing reduction dynrng provides.</source>
-            <translation>[Héàvy cõmpréssîõn (§7.7.2) îs à péàk céîlîng în thé mõnõ dõwnmîx àt syncfràmé résõlûtîõn — àn àssûràncé fõr lînks thàt õvérmõdûlàté, nõt thé sûbjéctîvély pléàsîng rédûctîõn dynrng prõvîdés. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+            <source>Heavy compression (§7.7.2) is a peak ceiling in the mono downmix, set for each syncframe. It protects links that overmodulate. It does not sound as good as the reduction of dynrng.</source>
+            <translation>[Héàvy cõmpréssîõn (§7.7.2) îs à péàk céîlîng în thé mõnõ dõwnmîx, sét fõr éàch syncfràmé. Ît prõtécts lînks thàt õvérmõdûlàté. Ît dõés nõt sõûnd às gõõd às thé rédûctîõn õf dynrng. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
             <source>Heavy compression — programme 2</source>
@@ -2657,8 +2657,8 @@
             <translation>[Héàvy cõmpréssîõn dîàlõgûé lévél, prõgràmmé 2 ~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
-            <source>Ch2's own peak ceiling (§7.7.2.2) - dual mono has no downmix to bound, so this is measured on programme 2's own signal, independently of the card above.</source>
-            <translation>[Ch2's õwn péàk céîlîng (§7.7.2.2) - dûàl mõnõ hàs nõ dõwnmîx tõ bõûnd, sõ thîs îs méàsûréd õn prõgràmmé 2's õwn sîgnàl, îndépéndéntly õf thé càrd àbõvé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+            <source>The peak ceiling of Ch2 (§7.7.2.2). Dual mono has no downmix, so this uses only the signal of programme 2. It is independent of the card above.</source>
+            <translation>[Thé péàk céîlîng õf Ch2 (§7.7.2.2). Dûàl mõnõ hàs nõ dõwnmîx, sõ thîs ûsés õnly thé sîgnàl õf prõgràmmé 2. Ît îs îndépéndént õf thé càrd àbõvé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
             <source>Mixing metadata</source>
@@ -2677,8 +2677,8 @@
             <translation>[õff ~]</translation>
         </message>
         <message>
-            <source>E-AC-3 dropped bsi's two coarse levels and carries a richer group inside mixmdate instead (Table E1.2), including an LFE mix level AC-3 has no way to express. "Off" is a decision in its own right: LFE mixing disabled, not merely turned down.</source>
-            <translation>[É-ÀC-3 drõppéd bsî's twõ cõàrsé lévéls ànd càrrîés à rîchér grõûp însîdé mîxmdàté înstéàd (Tàblé É1.2), înclûdîng àn LFÉ mîx lévél ÀC-3 hàs nõ wày tõ éxpréss. "Õff" îs à décîsîõn în îts õwn rîght: LFÉ mîxîng dîsàbléd, nõt mérély tûrnéd dõwn. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+            <source>E-AC-3 does not have the two levels of bsi. It has a larger group in mixmdate (Table E1.2), with an LFE mix level that AC-3 does not have. "Off" means that there is no LFE mix, not a low level.</source>
+            <translation>[É-ÀC-3 dõés nõt hàvé thé twõ lévéls õf bsî. Ît hàs à làrgér grõûp în mîxmdàté (Tàblé É1.2), wîth àn LFÉ mîx lévél thàt ÀC-3 dõés nõt hàvé. "Õff" méàns thàt théré îs nõ LFÉ mîx, nõt à lõw lévél. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
             <source>Service &amp; production</source>
@@ -2729,8 +2729,8 @@
             <translation>[Ànnéx D (bsîd 6) ~~~~~~]</translation>
         </message>
         <message>
-            <source>What the stream says about itself, not about how to decode it: which service this is (ATSC A/53 and DVB key associated-service handling off it), how the mix was monitored, and the Dolby Surround / Headphone / Surround EX flags. AC-3 carries the last three only under Annex D, which reuses the two time code fields §D1 says were never applied for their original purpose; E-AC-3 gathers the whole group into infomdat, which naming any of these turns on.</source>
-            <translation>[Whàt thé stréàm sàys àbõût îtsélf, nõt àbõût hõw tõ décõdé ît: whîch sérvîcé thîs îs (ÀTSC À/53 ànd DVB kéy àssõcîàtéd-sérvîcé hàndlîng õff ît), hõw thé mîx wàs mõnîtõréd, ànd thé Dõlby Sûrrõûnd / Héàdphõné / Sûrrõûnd ÉX flàgs. ÀC-3 càrrîés thé làst thréé õnly ûndér Ànnéx D, whîch réûsés thé twõ tîmé cõdé fîélds §D1 sàys wéré névér àpplîéd fõr théîr õrîgînàl pûrpõsé; É-ÀC-3 gàthérs thé whõlé grõûp întõ înfõmdàt, whîch nàmîng àny õf thésé tûrns õn. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+            <source>Information about the stream that does not change how it decodes. It has the type of service, which ATSC A/53 and DVB use for associated services. It also has the monitor level of the mix, and the Dolby Surround, Headphone and Surround EX flags. AC-3 carries the last three only under Annex D, in the two time code fields that had no use before (§D1). E-AC-3 puts all of them into infomdat. If you set one of these, infomdat is on.</source>
+            <translation>[Înfõrmàtîõn àbõût thé stréàm thàt dõés nõt chàngé hõw ît décõdés. Ît hàs thé typé õf sérvîcé, whîch ÀTSC À/53 ànd DVB ûsé fõr àssõcîàtéd sérvîcés. Ît àlsõ hàs thé mõnîtõr lévél õf thé mîx, ànd thé Dõlby Sûrrõûnd, Héàdphõné ànd Sûrrõûnd ÉX flàgs. ÀC-3 càrrîés thé làst thréé õnly ûndér Ànnéx D, în thé twõ tîmé cõdé fîélds thàt hàd nõ ûsé béfõré (§D1). É-ÀC-3 pûts àll õf thém întõ înfõmdàt. Îf yõû sét õné õf thésé, înfõmdàt îs õn. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
             <source>Encode as Dolby Atmos objects</source>
@@ -2753,8 +2753,8 @@
             <translation>[Sét ît ~~]</translation>
         </message>
         <message>
-            <source>AC-4 objects are written at 2 048 samples a frame with one position update per object a frame, %1 objects at most, the LFE one of them, to a raw stream or an MP4 file. Encoding also writes %2 beside the stream, the scene the command below reads. The coding and the dialnorm are on the AC-4 tab, the codec on the Format tab.</source>
-            <translation>[ÀC-4 õbjécts àré wrîttén àt 2 048 sàmplés à fràmé wîth õné põsîtîõn ûpdàté pér õbjéct à fràmé, %1 õbjécts àt mõst, thé LFÉ õné õf thém, tõ à ràw stréàm õr àn MP4 fîlé. Éncõdîng àlsõ wrîtés %2 bésîdé thé stréàm, thé scéné thé cõmmànd bélõw réàds. Thé cõdîng ànd thé dîàlnõrm àré õn thé ÀC-4 tàb, thé cõdéc õn thé Fõrmàt tàb. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+            <source>AC-4 objects use 2 048 samples a frame, with one position update for each object in a frame. The maximum is %1 objects, and the LFE is one of them. The output is a raw stream or an MP4 file. The encode also writes %2 beside the stream. This is the scene that the command below reads. The coding and the dialnorm are on the AC-4 tab, the codec on the Format tab.</source>
+            <translation>[ÀC-4 õbjécts ûsé 2 048 sàmplés à fràmé, wîth õné põsîtîõn ûpdàté fõr éàch õbjéct în à fràmé. Thé màxîmûm îs %1 õbjécts, ànd thé LFÉ îs õné õf thém. Thé õûtpût îs à ràw stréàm õr àn MP4 fîlé. Thé éncõdé àlsõ wrîtés %2 bésîdé thé stréàm. Thîs îs thé scéné thàt thé cõmmànd bélõw réàds. Thé cõdîng ànd thé dîàlnõrm àré õn thé ÀC-4 tàb, thé cõdéc õn thé Fõrmàt tàb. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
             <source>SOUNDS AVAILABLE</source>
@@ -2833,8 +2833,8 @@
             <translation>[dràg: dépth + héîght ~~~~~~~~]</translation>
         </message>
         <message>
-            <source>Looking at the room from the side: front↔rear is horizontal, floor↔ceiling is vertical — not just up/down.</source>
-            <translation>[Lõõkîng àt thé rõõm frõm thé sîdé: frõnt↔réàr îs hõrîzõntàl, flõõr↔céîlîng îs vértîcàl — nõt jûst ûp/dõwn. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+            <source>Looking at the room from the side: front↔rear is horizontal, floor↔ceiling is vertical — not only up/down.</source>
+            <translation>[Lõõkîng àt thé rõõm frõm thé sîdé: frõnt↔réàr îs hõrîzõntàl, flõõr↔céîlîng îs vértîcàl — nõt õnly ûp/dõwn. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
             <source>Room elevation, side-on</source>
@@ -3045,8 +3045,8 @@
             <translation>[àny întérfàcé ~~~~~]</translation>
         </message>
         <message>
-            <source>Objects an OSC message addresses (/object/&lt;n&gt;/xyz, 0-based) move live; anything it never addresses stays where you left it. "any interface" opens the port beyond this machine — leave it off unless you mean to.</source>
-            <translation>[Õbjécts àn ÕSC méssàgé àddréssés (/õbjéct/&lt;n&gt;/xyz, 0-bàséd) mõvé lîvé; ànythîng ît névér àddréssés stàys whéré yõû léft ît. "àny întérfàcé" õpéns thé põrt béyõnd thîs màchîné — léàvé ît õff ûnléss yõû méàn tõ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+            <source>OSC messages (/object/&lt;n&gt;/xyz, from 0) move their objects live. All other objects stay where you put them. "any interface" opens the port to other machines — keep it off if you do not need that.</source>
+            <translation>[ÕSC méssàgés (/õbjéct/&lt;n&gt;/xyz, frõm 0) mõvé théîr õbjécts lîvé. Àll õthér õbjécts stày whéré yõû pût thém. "àny întérfàcé" õpéns thé põrt tõ õthér màchînés — kéép ît õff îf yõû dõ nõt nééd thàt. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
             <source>Stop session</source>
@@ -3109,12 +3109,12 @@
             <translation>[éxclûsîvé · ÀC-3 bûrsts (dàtà typé 1) ~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
-            <source>The encode is a 5.1 bed with %1 objects; the receiver leg is a Dolby Digital 5.1 downmix of that bed. Every object move is visible on the meters and the soundfield, but %2 can only bitstream Dolby Digital — the amplifier plays the downmix, not the motion.</source>
-            <translation>[Thé éncõdé îs à 5.1 béd wîth %1 õbjécts; thé récéîvér lég îs à Dõlby Dîgîtàl 5.1 dõwnmîx õf thàt béd. Évéry õbjéct mõvé îs vîsîblé õn thé métérs ànd thé sõûndfîéld, bût %2 càn õnly bîtstréàm Dõlby Dîgîtàl — thé àmplîfîér plàys thé dõwnmîx, nõt thé mõtîõn. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+            <source>The encode is a 5.1 bed with %1 objects. The receiver gets a Dolby Digital 5.1 downmix of that bed. The meters and the soundfield show each move of an object. But %2 accepts only Dolby Digital — the amplifier plays the downmix, not the motion.</source>
+            <translation>[Thé éncõdé îs à 5.1 béd wîth %1 õbjécts. Thé récéîvér géts à Dõlby Dîgîtàl 5.1 dõwnmîx õf thàt béd. Thé métérs ànd thé sõûndfîéld shõw éàch mõvé õf àn õbjéct. Bût %2 àccépts õnly Dõlby Dîgîtàl — thé àmplîfîér plàys thé dõwnmîx, nõt thé mõtîõn. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
-            <source>The encode is a 5.1 bed with %1 objects; the receiver leg is that Dolby Digital Plus 5.1 bed. Every object move is visible on the meters and the soundfield, but a consumer decoder gates object decoding — the amplifier plays the bed, not the motion.</source>
-            <translation>[Thé éncõdé îs à 5.1 béd wîth %1 õbjécts; thé récéîvér lég îs thàt Dõlby Dîgîtàl Plûs 5.1 béd. Évéry õbjéct mõvé îs vîsîblé õn thé métérs ànd thé sõûndfîéld, bût à cõnsûmér décõdér gàtés õbjéct décõdîng — thé àmplîfîér plàys thé béd, nõt thé mõtîõn. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+            <source>The encode is a 5.1 bed with %1 objects. The receiver gets that Dolby Digital Plus 5.1 bed. The meters and the soundfield show each move of an object. But a consumer decoder does not decode these objects — the amplifier plays the bed, not the motion.</source>
+            <translation>[Thé éncõdé îs à 5.1 béd wîth %1 õbjécts. Thé récéîvér géts thàt Dõlby Dîgîtàl Plûs 5.1 béd. Thé métérs ànd thé sõûndfîéld shõw éàch mõvé õf àn õbjéct. Bût à cõnsûmér décõdér dõés nõt décõdé thésé õbjécts — thé àmplîfîér plàys thé béd, nõt thé mõtîõn. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
             <source>No passthrough opened — %1 The session still encodes, meters and monitors; only the receiver leg is missing.</source>
@@ -3141,8 +3141,8 @@
             <translation>[õbj %1 · %2 · dràggîng ~~~~~~~~~]</translation>
         </message>
         <message>
-            <source>An encode is running. The runs strip shows its progress.</source>
-            <translation>[Àn éncõdé îs rûnnîng. Thé rûns strîp shõws îts prõgréss. ~~~~~~~~~~~~~~~~~~~~~~]</translation>
+            <source>An encode is in progress. The runs strip shows how far it is.</source>
+            <translation>[Àn éncõdé îs în prõgréss. Thé rûns strîp shõws hõw fàr ît îs. ~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
             <source>Encodes the loaded sources into the output folder set in Settings. The runs strip reports the result.</source>
@@ -3209,8 +3209,8 @@
             <translation>[õbjéct %1, %2 ûpdàtés ~~~~~~~~]</translation>
         </message>
         <message>
-            <source>The encode is %1; the receiver leg is a Dolby Digital %2 downmix — everything past it is visible on the meters, not audible on the amplifier.</source>
-            <translation>[Thé éncõdé îs %1; thé récéîvér lég îs à Dõlby Dîgîtàl %2 dõwnmîx — évérythîng pàst ît îs vîsîblé õn thé métérs, nõt àûdîblé õn thé àmplîfîér. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+            <source>The encode is %1. The receiver gets a Dolby Digital %2 downmix — the meters show the other channels, but the amplifier does not play them.</source>
+            <translation>[Thé éncõdé îs %1. Thé récéîvér géts à Dõlby Dîgîtàl %2 dõwnmîx — thé métérs shõw thé õthér chànnéls, bût thé àmplîfîér dõés nõt plày thém. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
             <source>Live object channel</source>
@@ -3273,8 +3273,8 @@
             <translation>[%1 tàkés Dõlby Dîgîtàl Plûs — évéry làyõût héré bîtstréàms às éncõdéd. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
-            <source>The take is being written to disk, so the layout is fixed for this run — a restart would clobber the first half of the file.</source>
-            <translation>[Thé tàké îs béîng wrîttén tõ dîsk, sõ thé làyõût îs fîxéd fõr thîs rûn — à réstàrt wõûld clõbbér thé fîrst hàlf õf thé fîlé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+            <source>The app writes the take to disk, so you cannot change the layout during this run. A restart would erase the first part of the file.</source>
+            <translation>[Thé àpp wrîtés thé tàké tõ dîsk, sõ yõû cànnõt chàngé thé làyõût dûrîng thîs rûn. À réstàrt wõûld éràsé thé fîrst pàrt õf thé fîlé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
             <source>A layout change is a deliberate act, not a silent one: the stream stops, the receiver renegotiates, and about a second of audio is lost. The receiver's own display changes with it.</source>
@@ -3456,8 +3456,8 @@
             <translation>[Clõsé ~~]</translation>
         </message>
         <message>
-            <source>Decodes an already-encoded E-AC-3 file and shows the Dolby Atmos object metadata (OAMD) and per-object audio (JOC) actually recovered from it — not what a source or a plan says, what the bitstream itself carries.</source>
-            <translation>[Décõdés àn àlréàdy-éncõdéd É-ÀC-3 fîlé ànd shõws thé Dõlby Àtmõs õbjéct métàdàtà (ÕÀMD) ànd pér-õbjéct àûdîõ (JÕC) àctûàlly récõvéréd frõm ît — nõt whàt à sõûrcé õr à plàn sàys, whàt thé bîtstréàm îtsélf càrrîés. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+            <source>Decodes an already-encoded E-AC-3 file and shows its Dolby Atmos object metadata (OAMD) and the audio of each object (JOC). All of this comes from the bitstream, not from a source or a plan.</source>
+            <translation>[Décõdés àn àlréàdy-éncõdéd É-ÀC-3 fîlé ànd shõws îts Dõlby Àtmõs õbjéct métàdàtà (ÕÀMD) ànd thé àûdîõ õf éàch õbjéct (JÕC). Àll õf thîs cõmés frõm thé bîtstréàm, nõt frõm à sõûrcé õr à plàn. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
             <source>Choose file…</source>
@@ -3596,8 +3596,8 @@
             <translation>[Àûdîtîõn %1 ~~~~]</translation>
         </message>
         <message>
-            <source>Positions, gain, extent and channel lock are OAMD, read straight off this frame's own metadata. A named row is a bed channel, drawn at the nominal room position of the speaker its label names rather than at a transmitted one. Audition plays JOC's reconstructed audio for that one object — a parametric estimate, not the original source (see docs/library/spatial-and-atmos.md).</source>
-            <translation>[Põsîtîõns, gàîn, éxtént ànd chànnél lõck àré ÕÀMD, réàd stràîght õff thîs fràmé's õwn métàdàtà. À nàméd rõw îs à béd chànnél, dràwn àt thé nõmînàl rõõm põsîtîõn õf thé spéàkér îts làbél nàmés ràthér thàn àt à trànsmîttéd õné. Àûdîtîõn plàys JÕC's récõnstrûctéd àûdîõ fõr thàt õné õbjéct — à pàràmétrîc éstîmàté, nõt thé õrîgînàl sõûrcé (séé dõcs/lîbràry/spàtîàl-ànd-àtmõs.md). ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+            <source>Positions, gain, extent and channel lock are OAMD, read straight off this frame's own metadata. A named row is a bed channel, at the usual room position of its speaker, not at a position from the stream. Audition plays JOC's reconstructed audio for that one object — a parametric estimate, not the original source (see docs/library/spatial-and-atmos.md).</source>
+            <translation>[Põsîtîõns, gàîn, éxtént ànd chànnél lõck àré ÕÀMD, réàd stràîght õff thîs fràmé's õwn métàdàtà. À nàméd rõw îs à béd chànnél, àt thé ûsûàl rõõm põsîtîõn õf îts spéàkér, nõt àt à põsîtîõn frõm thé stréàm. Àûdîtîõn plàys JÕC's récõnstrûctéd àûdîõ fõr thàt õné õbjéct — à pàràmétrîc éstîmàté, nõt thé õrîgînàl sõûrcé (séé dõcs/lîbràry/spàtîàl-ànd-àtmõs.md). ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
     </context>
     <context>
@@ -3651,8 +3651,8 @@
             <translation>[Téxt sîzé ~~~~]</translation>
         </message>
         <message>
-            <source>Every size in the window follows this; 100% is the size it is drawn at. System takes the text size the desktop reports and counts 9 pt as 100%, so on a desktop whose base size is larger the window starts larger too. Some panels still hold their controls at a fixed height and can clip the largest sizes — docs/forge/gui/accessibility.md says which.</source>
-            <translation>[Évéry sîzé în thé wîndõw fõllõws thîs; 100% îs thé sîzé ît îs dràwn àt. Systém tàkés thé téxt sîzé thé désktõp répõrts ànd cõûnts 9 pt às 100%, sõ õn à désktõp whõsé bàsé sîzé îs làrgér thé wîndõw stàrts làrgér tõõ. Sõmé pànéls stîll hõld théîr cõntrõls àt à fîxéd héîght ànd càn clîp thé làrgést sîzés — dõcs/fõrgé/gûî/àccéssîbîlîty.md sàys whîch. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+            <source>Every size in the window follows this. 100% is the size of the design. System takes the text size of the desktop, and counts 9 pt as 100%. If that size is larger, the window is also larger. Some panels have a fixed height and can clip the largest sizes — docs/forge/gui/accessibility.md lists them.</source>
+            <translation>[Évéry sîzé în thé wîndõw fõllõws thîs. 100% îs thé sîzé õf thé désîgn. Systém tàkés thé téxt sîzé õf thé désktõp, ànd cõûnts 9 pt às 100%. Îf thàt sîzé îs làrgér, thé wîndõw îs àlsõ làrgér. Sõmé pànéls hàvé à fîxéd héîght ànd càn clîp thé làrgést sîzés — dõcs/fõrgé/gûî/àccéssîbîlîty.md lîsts thém. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
             <source>Motion</source>
@@ -3691,8 +3691,8 @@
             <translation>[Systém — thé désktõp's àccént cõlõûr ~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
-            <source>System follows the accent colour the desktop exposes — Windows, macOS and KDE provide one natively; elsewhere it falls back to the highlight colour. Changing it in the OS Settings lands here live.</source>
-            <translation>[Systém fõllõws thé àccént cõlõûr thé désktõp éxpõsés — Wîndõws, màcÕS ànd KDÉ prõvîdé õné nàtîvély; élséwhéré ît fàlls bàck tõ thé hîghlîght cõlõûr. Chàngîng ît în thé ÕS Séttîngs lànds héré lîvé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+            <source>System follows the accent colour of the desktop. Windows, macOS and KDE have one. On other desktops, it uses the highlight colour. If you change it in the OS Settings, it changes here immediately.</source>
+            <translation>[Systém fõllõws thé àccént cõlõûr õf thé désktõp. Wîndõws, màcÕS ànd KDÉ hàvé õné. Õn õthér désktõps, ît ûsés thé hîghlîght cõlõûr. Îf yõû chàngé ît în thé ÕS Séttîngs, ît chàngés héré îmmédîàtély. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
             <source>Language</source>
@@ -3703,8 +3703,8 @@
             <translation>[Swîtchés thé àpp's õwn téxt; Àràbîc, Hébréw ànd Yîddîsh àlsõ mîrrõr thé whõlé wîndõw rîght-tõ-léft. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
-            <source>System follows the language the desktop is set to. The translations are machine-made and have not been read by a speaker.</source>
-            <translation>[Systém fõllõws thé làngûàgé thé désktõp îs sét tõ. Thé trànslàtîõns àré màchîné-màdé ànd hàvé nõt béén réàd by à spéàkér. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+            <source>System follows the language the desktop is set to. The translations are machine-made, and no speaker checked them.</source>
+            <translation>[Systém fõllõws thé làngûàgé thé désktõp îs sét tõ. Thé trànslàtîõns àré màchîné-màdé, ànd nõ spéàkér chéckéd thém. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
             <source>Meters — show</source>
@@ -3883,8 +3883,8 @@
             <translation>[DÎÀGNÕSTÎCS ~~~~]</translation>
         </message>
         <message>
-            <source>A plain-text file to attach to a bug report: the versions, this machine's platform, what is loaded, the settings in force and the last messages the window logged. It carries no audio, no part of any file you loaded, no signing key and no value of any environment variable — only whether the two signing variables are set at all.</source>
-            <translation>[À plàîn-téxt fîlé tõ àttàch tõ à bûg répõrt: thé vérsîõns, thîs màchîné's plàtfõrm, whàt îs lõàdéd, thé séttîngs în fõrcé ànd thé làst méssàgés thé wîndõw lõggéd. Ît càrrîés nõ àûdîõ, nõ pàrt õf àny fîlé yõû lõàdéd, nõ sîgnîng kéy ànd nõ vàlûé õf àny énvîrõnmént vàrîàblé — õnly whéthér thé twõ sîgnîng vàrîàblés àré sét àt àll. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+            <source>A plain-text file for a bug report. It has the versions, the platform, the loaded files, the settings and the last messages of the window. It has no audio, no part of your files, no signing key and no value of an environment variable. It only says if the two signing variables have a value.</source>
+            <translation>[À plàîn-téxt fîlé fõr à bûg répõrt. Ît hàs thé vérsîõns, thé plàtfõrm, thé lõàdéd fîlés, thé séttîngs ànd thé làst méssàgés õf thé wîndõw. Ît hàs nõ àûdîõ, nõ pàrt õf yõûr fîlés, nõ sîgnîng kéy ànd nõ vàlûé õf àn énvîrõnmént vàrîàblé. Ît õnly sàys îf thé twõ sîgnîng vàrîàblés hàvé à vàlûé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
             <source>Save diagnostics…</source>
@@ -3958,8 +3958,8 @@
             <translation>[Clõsé ~~]</translation>
         </message>
         <message>
-            <source>Decodes an already-encoded file and measures it the same way “forge qc” does — the stream's own claims, checked against what is actually in it, not the source that made it.</source>
-            <translation>[Décõdés àn àlréàdy-éncõdéd fîlé ànd méàsûrés ît thé sàmé wày “fõrgé qc” dõés — thé stréàm's õwn clàîms, chéckéd àgàînst whàt îs àctûàlly în ît, nõt thé sõûrcé thàt màdé ît. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+            <source>Decodes an encoded file and measures it in the same way as “forge qc”. It compares the values that the stream gives with its real contents, not with the source.</source>
+            <translation>[Décõdés àn éncõdéd fîlé ànd méàsûrés ît în thé sàmé wày às “fõrgé qc”. Ît cõmpàrés thé vàlûés thàt thé stréàm gîvés wîth îts réàl cõnténts, nõt wîth thé sõûrcé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
             <source>Choose file…</source>
@@ -4231,8 +4231,8 @@
             <translation>[Clõsé ~~]</translation>
         </message>
         <message>
-            <source>Decodes an already-encoded AC-3, E-AC-3, AC-4 or TrueHD file and plays its decoded bed through an ordinary output — like every other decode in this window, an Atmos stream plays its 5.1 bed here, not unmixed objects (see Inspect objects for those). Export writes the decode to a WAV, and for an Atmos stream one WAV per object.</source>
-            <translation>[Décõdés àn àlréàdy-éncõdéd ÀC-3, É-ÀC-3, ÀC-4 õr TrûéHD fîlé ànd plàys îts décõdéd béd thrõûgh àn õrdînàry õûtpût — lîké évéry õthér décõdé în thîs wîndõw, àn Àtmõs stréàm plàys îts 5.1 béd héré, nõt ûnmîxéd õbjécts (séé Înspéct õbjécts fõr thõsé). Éxpõrt wrîtés thé décõdé tõ à WÀV, ànd fõr àn Àtmõs stréàm õné WÀV pér õbjéct. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+            <source>Decodes an encoded AC-3, E-AC-3, AC-4 or TrueHD file and plays its bed through an ordinary output. An Atmos stream plays its 5.1 bed here, not its objects. For the objects, use Inspect objects. Export writes the decode to a WAV, and for an Atmos stream one WAV for each object.</source>
+            <translation>[Décõdés àn éncõdéd ÀC-3, É-ÀC-3, ÀC-4 õr TrûéHD fîlé ànd plàys îts béd thrõûgh àn õrdînàry õûtpût. Àn Àtmõs stréàm plàys îts 5.1 béd héré, nõt îts õbjécts. Fõr thé õbjécts, ûsé Înspéct õbjécts. Éxpõrt wrîtés thé décõdé tõ à WÀV, ànd fõr àn Àtmõs stréàm õné WÀV fõr éàch õbjéct. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
             <source>Choose file…</source>
@@ -4613,8 +4613,8 @@
             <translation>[nõ céîlîng ~~~~]</translation>
         </message>
         <message>
-            <source>Quality is encoder-relative, not a fixed target — bit cost rises steeply above roughly half the range, so a high quality with no maximum will often refuse real programme material outright. Bit rate above still feeds the coupling/spectral-extension frequency defaults, not a target rate.</source>
-            <translation>[Qûàlîty îs éncõdér-rélàtîvé, nõt à fîxéd tàrgét — bît cõst rîsés stééply àbõvé rõûghly hàlf thé ràngé, sõ à hîgh qûàlîty wîth nõ màxîmûm wîll õftén réfûsé réàl prõgràmmé màtérîàl õûtrîght. Bît ràté àbõvé stîll fééds thé cõûplîng/spéctràl-éxténsîõn fréqûéncy défàûlts, nõt à tàrgét ràté. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
+            <source>The quality is relative to the encoder, not a fixed target. Above about half the range, it needs many more bits. A high quality with no maximum often refuses real audio. The bit rate above is not a target here. It only sets the default frequencies of coupling and spectral extension.</source>
+            <translation>[Thé qûàlîty îs rélàtîvé tõ thé éncõdér, nõt à fîxéd tàrgét. Àbõvé àbõût hàlf thé ràngé, ît nééds màny mõré bîts. À hîgh qûàlîty wîth nõ màxîmûm õftén réfûsés réàl àûdîõ. Thé bît ràté àbõvé îs nõt à tàrgét héré. Ît õnly séts thé défàûlt fréqûéncîés õf cõûplîng ànd spéctràl éxténsîõn. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]</translation>
         </message>
         <message>
             <source>forge vbr token:  %1</source>

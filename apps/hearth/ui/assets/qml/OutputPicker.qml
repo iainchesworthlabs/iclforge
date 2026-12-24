@@ -409,12 +409,13 @@ Dialog {
                 Text {
                     objectName: "passthroughNote"
                     Layout.fillWidth: true
-                    text: qsTr("Read by asking each endpoint whether it accepts AC-3 and E-AC-3 over "
-                              + "IEC 61937 in exclusive mode. An item the receiver takes is sent to it "
-                              + "untouched, and the receiver decodes and renders it: the decoder "
-                              + "settings, the speaker setup and the volume here do not apply, and the "
-                              + "meters show a decode made here. Anything else is decoded and played "
-                              + "to the same output as PCM.")
+                    text: qsTr("Read by asking each endpoint whether it accepts AC-3 and E-AC-3 "
+                               + "over IEC 61937 in exclusive mode. If the receiver accepts an "
+                               + "item, it gets the item with no change, and decodes and renders "
+                               + "it. The decoder settings, the speaker setup and the volume here "
+                               + "then do not apply. The meters show a decode on this computer. "
+                               + "This computer decodes all other items, and plays them to the "
+                               + "same output as PCM.")
                     color: Theme.textMuted
                     font.pixelSize: Theme.fontSmall
                     wrapMode: Text.WordWrap

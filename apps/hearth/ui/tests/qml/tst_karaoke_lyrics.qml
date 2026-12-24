@@ -344,7 +344,7 @@ TestCase {
         verify(message.text.indexOf("no_such_song.lrc") >= 0, message.text);
         // Nothing playing is its own sentence.
         KaraokeController.load("", 0);
-        compare(message.text, qsTr("Nothing is playing."));
+        compare(message.text, qsTr("Nothing plays now."));
     }
 
     function test_aFileWithNoTimesIsShownWholeAndNotFollowed() {

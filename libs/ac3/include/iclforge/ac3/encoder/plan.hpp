@@ -434,15 +434,8 @@ struct Tools {
 };
 
 inline constexpr std::string_view kToolsSyntax =
-    "none | auto | cpl | spx | aht | tpn | nofastmdct | nodither | numblkscod:N | all (auto picks "
-    "the tool set from the per-channel rate and ignores the on/off tokens, which is what a stream "
-    "should normally use; cpl:N / spx:N pin a band edge, aht:N the "
-    "gain mode, ecpl selects enhanced coupling instead of standard, tpn selects transient "
-    "pre-noise processing, nofastmdct forces the direct-form forward MDCT instead of the "
-    "default §7.9.4 fast path, nodither pins dithflag at 0 instead of deciding it from content - "
-    "neither is a coding tool, so 'none'/'all' leave them alone and the older opt-in spelling "
-    "'fastmdct' is accepted as a no-op; numblkscod:N (0-3, default 3) shortens the syncframe to "
-    "1/2/3/6 blocks and forces AHT off, and 'none'/'all' leave it alone too)";
+    "none | auto | cpl | ecpl | spx | aht | tpn | noatten | nofastmdct | nodither | nodelta | "
+    "numblkscod:N | all";
 
 // The '+'-joined token: "none", "cpl", "cpl+spx", "all", "cpl:4+spx:5",
 // "aht:0", "spx+noatten", "atten:12". Returns false on anything unrecognised
@@ -459,7 +452,7 @@ inline constexpr std::string_view kToolsSyntax =
 
 inline constexpr std::string_view kVbrSyntax =
     "off | q:0..1[,min:kbps][,max:kbps] | avg:kbps[,win:frames][,min:kbps][,max:kbps]"
-    " - E-AC-3 only";
+    " (E-AC-3 only)";
 
 // "off" or empty clears `out` (CBR). Otherwise one of two rate controls,
 // named by the LEADING token:

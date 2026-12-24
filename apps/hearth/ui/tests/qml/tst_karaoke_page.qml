@@ -156,7 +156,7 @@ TestCase {
 
     function test_nothingPlayingSaysSoAndTheChoiceIsOpen() {
         const win = openPage();
-        compare(text(win, "karaokeStreamName"), qsTr("Nothing is playing"));
+        compare(text(win, "karaokeStreamName"), qsTr("Nothing plays now"));
         compare(named(win, "reproductionChoice").enabled, true);
         compare(named(win, "notApplicableNotice").visible, false);
         // Aware is the default, and the vocals are only a choice for capable.

@@ -267,4 +267,4 @@ The worker loads the `glueUrl` and runs it as JavaScript. The `.wasm` file comes
 
 ## License
 
-The licence is GPL-3.0-only.
+The licence is GPL-3.0-or-later.

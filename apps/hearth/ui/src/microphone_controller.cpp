@@ -698,7 +698,7 @@ void MicrophoneController::load(const QString& itemPath, const QString& prefer) 
     state_data_->set_notes({});
     if (itemPath.isEmpty()) {
         reference_status_ = QStringLiteral("none");
-        reference_text_ = tr("Nothing is playing.");
+        reference_text_ = tr("Nothing plays now.");
         emit referenceChanged();
         publish(true);
         return;
@@ -790,7 +790,7 @@ void MicrophoneController::tick() {
         return;
     }
     if (health == Health::kStalled) {
-        fail(tr("The microphone stopped delivering audio. It may have been disconnected."));
+        fail(tr("The microphone stopped delivering audio. Make sure that it is connected."));
         return;
     }
     if (++ticks_ >= kPublishEvery) {

@@ -158,7 +158,9 @@ Dialog {
             // and telling a person otherwise on their first screen is the
             // worst place to be wrong.
             body: CrucibleController.trayAvailable
-                ? qsTr("Quitting from the tray restores %1. Closing the window only hides it while \"Keep running in the tray\" is on, so applications stay on the silent device until you quit or press Restore.").arg(root.previousOutput)
+                ? qsTr("If you quit from the tray, %1 is the default again. If \"Keep running in "
+                       + "the tray\" is on, the window only hides when you close it. Applications "
+                       + "then stay on the silent device until you quit or press Restore.").arg(root.previousOutput)
                 : qsTr("Closing the window quits Crucible and restores %1. There is no tray icon on this desktop, so there is nothing left running behind the window.").arg(root.previousOutput)
             // Only where the silent device is an installed package that
             // outlives the application.

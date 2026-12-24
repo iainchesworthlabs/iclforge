@@ -294,7 +294,7 @@ TestCase {
         // AC-4's dynamic range is its own: no
         // operating mode here.
         compare(H.segment(page, "Mode", "line"), null);
-        verify(H.textItem(page, "Nothing AC-4 is playing.") !== null);
+        verify(H.textItem(page, "No AC-4 stream plays now.") !== null);
     }
 
     // Each control writes its own setting, and puts it back.

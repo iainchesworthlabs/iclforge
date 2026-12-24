@@ -299,14 +299,16 @@ ColumnLayout {
                 CheckBox {
                     objectName: "ac4ExperimentalLayouts"
                     Layout.fillWidth: true
-                    text: qsTr("Allow experimental layouts")
+                    text: qsTr("Use experimental layouts")
                     enabled: panel.idle
                     checked: EncoderController.ac4ExperimentalLayouts
                     onToggled: EncoderController.ac4ExperimentalLayouts = checked
                 }
                 Text {
                     Layout.fillWidth: true
-                    text: qsTr("Mono, stereo, 5.0, 5.1, 5.0.4 and 5.1.4 need no permission. 3.0, 7.0, 7.1, 7.0.4, 7.1.4, 9.0.4, 9.1.4 and 22.2 do: no other decoder has checked those streams.")
+                    text: qsTr("Mono, stereo, 5.0, 5.1, 5.0.4 and 5.1.4 do not need this. 3.0, "
+                               + "7.0, 7.1, 7.0.4, 7.1.4, 9.0.4, 9.1.4 and 22.2 need it, because "
+                               + "no other decoder checked those streams.")
                     color: Theme.textMuted
                     font.pixelSize: Theme.fontSmall
                     wrapMode: Text.WordWrap

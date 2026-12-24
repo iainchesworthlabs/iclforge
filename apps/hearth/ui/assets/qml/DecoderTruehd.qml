@@ -164,7 +164,7 @@ ScrollView {
             title: qsTr("This stream")
             framed: true
             flat: true
-            summary: root.truehd === undefined ? qsTr("Nothing TrueHD is playing.") : ""
+            summary: root.truehd === undefined ? qsTr("No TrueHD stream plays now.") : ""
 
             Text {
                 Layout.fillWidth: true
