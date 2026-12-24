@@ -319,6 +319,10 @@ Before you upgrade: Hearth and its sinks need aiosendspin 14.0.0 or later, so up
 
 - **The Windows programs start on a computer without the Visual C++ runtime.** The packages had the installer of the runtime, and nothing started it. Now each package has the DLLs of the runtime beside its programs.
 
+- **Hearth no longer crashes now and then when an item starts or stops.** Qt could free parts of the window that were still in use, if it cleaned its memory while it made the window. With Qt 6.10.2, which the Linux packages use on Ubuntu 26.04, the next start or stop could close Hearth. With Qt 6.12.0, the lyrics could stop until the next start of Hearth. Hearth now tells Qt to clean its memory in one step.
+
+- **The Forge window and Crucible no longer lose parts of the window that are in use.** They use Qt as Hearth does, and Qt could free such parts if it cleaned its memory while it made the window. Both programs now tell Qt to clean its memory in one step.
+
 ### Security
 
 - **A damaged IAMF file can no longer make the reader ask for gigabytes of memory.** A file of a few kilobytes could state billions of samples in its sample table or in a movie fragment, and `read_isobmff()` made room for all of them. The samples of a track must now fit in the file.

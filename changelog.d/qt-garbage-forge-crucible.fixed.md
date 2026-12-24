@@ -1,1 +1,0 @@
-**The Forge window and Crucible no longer lose parts of the window that are in use.** They use Qt as Hearth does, and Qt could free such parts if it cleaned its memory while it made the window. Both programs now tell Qt to clean its memory in one step.
