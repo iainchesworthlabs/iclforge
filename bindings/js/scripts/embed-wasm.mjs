@@ -46,7 +46,7 @@ const notices = [
 writeFileSync(
   join(root, "THIRD-PARTY-NOTICES.txt"),
   [
-    "iclforge-wasm-decoder is licensed under GPL-3.0-only (LICENSE). The compiled modules in wasm/",
+    "iclforge-wasm-decoder is licensed under GPL-3.0-or-later (LICENSE). The compiled modules in wasm/",
     "also contain the components below, each under its own licence.",
     ...notices.map(([what, file]) => `\n${"=".repeat(78)}\n${what}\n${"=".repeat(78)}\n\n${readFileSync(file, "utf8").trim()}`),
     "",

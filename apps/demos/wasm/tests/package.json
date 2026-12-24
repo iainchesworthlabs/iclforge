@@ -4,7 +4,7 @@
   "description": "Headless Playwright coverage for the WASM decode demo (WASM Playwright coverage)",
   "private": true,
   "type": "commonjs",
-  "license": "GPL-3.0-only",
+  "license": "GPL-3.0-or-later",
   "scripts": {
     "test": "playwright test",
     "test:device-ui": "playwright test --config device-ui.config.js --project host",

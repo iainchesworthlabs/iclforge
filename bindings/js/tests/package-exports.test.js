@@ -12,8 +12,16 @@ import { fileURLToPath } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 
+// Files served as they are, so they have no declarations. The compiled modules under ./wasm/ come from
+// `npm run embed-wasm`, not the build: scripts/check-package.mjs checks that they are there and load.
+const plainFiles = { "./wasm/*": "./wasm/*", "./package.json": "./package.json" };
+
 test("every entry of exports names a file the build wrote, with types before default", () => {
   for (const [entry, conditions] of Object.entries(pkg.exports)) {
+    if (entry in plainFiles) {
+      assert.equal(conditions, plainFiles[entry]);
+      continue;
+    }
     assert.deepEqual(Object.keys(conditions), ["types", "default"], `${entry}: types must come first`);
     for (const [condition, path] of Object.entries(conditions)) {
       assert.ok(existsSync(join(root, path)), `${entry} ${condition}: ${path} is missing`);
