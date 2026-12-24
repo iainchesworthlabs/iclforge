@@ -224,7 +224,7 @@ std::vector<TextTrack> read_text_tracks(const ReadAt& read, std::uint64_t file_s
     }
 
     const Bytes mvhd = child(moov, fourcc("mvhd"));
-    const std::uint32_t movie_scale = std::max(u32(mvhd, version(mvhd) == 1 ? 20 : 12), 1U);
+    const std::uint32_t movie_scale = std::max<std::uint32_t>(u32(mvhd, version(mvhd) == 1 ? 20 : 12), 1);
     std::size_t cues = 0;
     std::size_t total = 0;
     std::size_t from = 0;
@@ -249,7 +249,7 @@ std::vector<TextTrack> read_text_tracks(const ReadAt& read, std::uint64_t file_s
         track.id = u32(tkhd, version(tkhd) == 1 ? 20 : 12);
         const Bytes mdhd = child(mdia, fourcc("mdhd"));
         const bool wide = version(mdhd) == 1;
-        track.timescale = std::max(u32(mdhd, wide ? 20 : 12), 1U);
+        track.timescale = std::max<std::uint32_t>(u32(mdhd, wide ? 20 : 12), 1);
         track.language =
             language_of(static_cast<std::uint32_t>(field(mdhd, wide ? 32 : 20, 2)));
         const double shift = edit_shift_ms(child(child(*trak, fourcc("edts")), fourcc("elst")),
