@@ -1458,6 +1458,9 @@ std::expected<DecodedFrame, DecodeError> FrameDecoder::decode_frame_core(
                 delta[static_cast<std::size_t>(ch)] = {};
             }
         }
+        if (syntax != nullptr) {
+            syntax->skip_bit = static_cast<std::uint32_t>(r.bit_position());
+        }
         if (r.read(1) != 0) {  // skiple
             const auto skipl = r.read(9);
             if (syntax != nullptr) {
@@ -1854,6 +1857,9 @@ std::expected<DecodedFrame, DecodeError> FrameDecoder::decode_frame_core(
         }
         if (r.overflowed()) {
             return std::unexpected(DecodeError::kTruncated);
+        }
+        if (syntax != nullptr) {
+            syntax->end_bit = static_cast<std::uint32_t>(r.bit_position());
         }
     }
     if (retain_last_block) {

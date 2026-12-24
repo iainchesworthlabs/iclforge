@@ -73,6 +73,18 @@ struct BlockSyntax {
     // §5.4.3.55: a skip field was present, and how many bytes it declared.
     bool skip_field = false;
     std::uint16_t skip_bytes = 0;
+    // Where that field starts, as a bit offset from the syncframe's first bit:
+    // the position of skiple itself, so the field is skiple, the 9-bit skipl
+    // and `skip_bytes` bytes. In E-AC-3 a frame with skipflde clear sends no
+    // skiple, and this is then where one would have been.
+    std::uint32_t skip_bit = 0;
+    // The first bit after this block's mantissas. Zero until the block has
+    // been read to its end; for the last block, where §5.4.4's auxbits begin.
+    // These two are what a caller that MOVES bits needs and a dump does not:
+    // finding either takes the whole parse, bit allocation included, and
+    // io::strip_objects and io::insert_frame_metadata take them from here
+    // rather than from a parser of their own.
+    std::uint32_t end_bit = 0;
     // The exponent strategy each stream carried, indexed as described above -
     // full-bandwidth channels, then the LFE, then kCouplingSyntaxStream. A
     // stream this block does not code (the coupling slot with cplinu clear,
@@ -124,6 +136,12 @@ struct FrameSyntax {
     // individually rather than hoisted into Table E2.10's frame codes. Always
     // true for AC-3 and for any syncframe shorter than six blocks.
     bool per_block_exp_strategy = true;
+    // §E2.3.2.27: blkstrtinfo, the offsets of the blocks after the first: the
+    // position of the blkstrtinfoe flag, and the width of the element behind it
+    // (zero where the flag is clear). A six-block frame has no such flag, and
+    // reports zero for both. E-AC-3 only.
+    std::uint32_t block_start_info_bit = 0;
+    std::uint32_t block_start_info_bits = 0;
 
     std::array<BlockSyntax, kBlocksPerFrame> blocks{};
 

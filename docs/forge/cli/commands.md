@@ -18,7 +18,7 @@ Usage:
   forge atmos-iab     <in.iab|in.mxf> <out.ec3|out.ac4> [bitrate_kbps] (UNAVAILABLE HERE)
   forge atmos-cbi     <in.wav> <out.ec3> [bitrate_kbps] [layout] (Encodes a channel-based immersive bed to E-AC-3 with JOC, with no dynamic objects (program.bed != 0). This is the shape of --input-format cbi_wav of Dolby's dee_ddpjoc_encoder. The layout is 5.1.4, 7.1.4 or 9.1.6 (default: from the number of channels in the file).)
   forge lyrics-to-lrc <in.lrc|in.srt|in.ass|in.kar> <out.lrc> (Writes a lyrics file as UTF-8 LRC, which each player can read. It keeps the singers of a duet, the word times and the gaps between cues. lyrics-encoding=<page> reads a file in a code page (windows-1252, shift-jis, gbk, ...). It never replaces the file that it reads, and it replaces a different file only with overwrite=1.)
-  forge strip-objects <in.ec3> <out.ec3>                      (removes the JOC and OAMD object data from an E-AC-3 stream, and keeps a bit-identical 5.1 bed)
+  forge strip-objects <in.ec3> <out.ec3>                      (removes the JOC and OAMD object data from an E-AC-3 stream, and keeps a bit-identical bed)
   forge record        <out.ac3|out.ec3|out.ac4> [seconds] [bitrate_kbps] [device_index] (Captures audio directly to a file. layout=, codec= and container= set its shape, and codec=ac4 encodes AC-4.)
   forge live          <out.ac3|out.ec3|out.ac4> <capture_device> [seconds] [bitrate_kbps] [monitor_device] [passthrough_device] [mode] (Captures, encodes, and plays the result on a monitor device, a passthrough device or the two. codec=ac4 encodes AC-4. Its monitor decodes that stream, and a receiver gets a 5.1 AC-3 version.)
   forge encode        <in.wav> <out.ac3> [bitrate_kbps] [layout] [in2.wav] (in2.wav: the Ch2 of layout 1+1, if Ch1 is a different mono file. For more than one source, you can also use src= and map=.)
@@ -581,7 +581,9 @@ For the parser and the conversion, see [IAB reading](../../library/iab.md) and [
 
 ### Object-layer strip
 
-`strip-objects` removes the JOC and OAMD object layer from a Dolby Digital Plus stream, and does not decode it. The result is a plain DD+ 5.1 stream, and the audio of its bed has the same bits.
+`strip-objects` removes the JOC and OAMD object layer from a Dolby Digital Plus stream, and does not decode it. The result is a plain DD+ stream, and the audio of its bed has the same bits.
+
+The bed can have any layout, and a frame can have any number of blocks. In a Blu-ray 7.1 stream, each access unit starts with an AC-3 frame. The command copies that frame, and removes the objects from the E-AC-3 frames after it.
 
 ```bash
 forge strip-objects atmos.ec3 bed51.ec3
@@ -1843,17 +1845,15 @@ cmp programme.ac3 rejoined.ac3   # identical
 
 **Convertible substreams (`strmtyp 2`).** A substream of this type was AC-3 before (§E2.3.1.1). The five commands use it as an independent substream. `metadata` and `normalize` keep its `blkid` and `frmsizecod`, and `probe` shows the AC-3 frame size code. No command converts to or from AC-3 with this type, because the standard does not specify the process.
 
-**AC-4.** `metadata`, `normalize`, `cut` and `cat` do not read AC-4. They stop with exit `2` (`lost sync: expected 0x0B77`). `strip-objects` refuses AC-4 and AC-3 (exit `2`), because only Annex E frames can have an object layer.
+**AC-4.** `metadata`, `normalize`, `cut` and `cat` do not read AC-4. They stop with exit `2` (`lost sync: expected 0x0B77`). `strip-objects` also refuses AC-4, and a stream of only AC-3 frames (exit `2`), because only Annex E frames can have an object layer.
 
 #### Fields that `metadata` can change
 
 `metadata` changes only the fields that are in the stream. The flag `compre` controls `compr`, and `infomdate` controls `bsmod` and `dsurmod` of E-AC-3. If the stream does not have a field, `metadata` refuses the change and tells you about `insert`.
 
-With `insert`, an E-AC-3 stream gets the field in each independent substream. Each changed syncframe becomes one or two words longer, and thus the bit rate increases by a maximum of 16 bits for each frame. `insert` does not operate with these:
+With `insert`, an E-AC-3 stream gets the field in each independent substream. Each changed syncframe becomes one or two words longer, and thus the bit rate increases by a maximum of 16 bits for each frame. `insert` refuses an E-AC-3 frame with block start information or auxiliary data.
 
-- an AC-3 stream
-- a frame with block start information
-- a frame with auxiliary data.
+An AC-3 frame has a fixed size. With `insert`, it uses a byte of its own padding for `compr=` or `compr2=`. AC-3 always has the other fields. In most AC-3 streams, some frames have no byte that is free, and the command refuses the stream. For these, use `insert=next-rate`. It moves each frame up one bit rate, for example from 448 to 512 kbit/s, and the audio keeps the same bits. A stream at 640 kbit/s has no higher rate.
 
 `dsurmod` is only for coding mode 2/0 (§5.4.2.7). To write `bsmod` and `dsurmod` during an E-AC-3 encode, use `infomdat` (see [Options & grammars](metadata-options.md#bit-stream-information-annexd-infomdat-and-the-service-fields)).
 

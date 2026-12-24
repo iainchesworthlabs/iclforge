@@ -1656,8 +1656,9 @@ bool parse_options(std::span<char*> tokens, Options& out, std::string_view comma
             out.hls_fallback_51 = true;
             continue;
         }
-        if (token == "insert") {
+        if (token == "insert" || token == "insert=next-rate") {
             out.insert_missing = true;
+            out.insert_next_rate = token != "insert";
             continue;
         }
         // decode's strict mode: a decode that lost frames or units exits 2 (DecodeLoss). Scoped to

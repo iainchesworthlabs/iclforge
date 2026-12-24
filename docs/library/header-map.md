@@ -101,9 +101,9 @@ Some of these types also have a name in `iclforge::ac3`. They are the same types
 |---|---|
 | `iclforge/ac3/io/elementary.hpp` | `scan`, `ScannedStream`, and the time of each access unit (`access_unit_timing`, `access_unit_at_seconds`) |
 | `iclforge/ac3/io/stream_accumulator.hpp` | `AccessUnitAccumulator`: finds the access units in a stream that arrives in pieces. It uses your buffer and does not allocate ([Decoding](decoding.md#a-stream-that-arrives-in-pieces-iclforgeac3ioaccessunitaccumulator)). |
-| `iclforge/ac3/io/metadata_edit.hpp` | `edit_frame_metadata`, `edit_stream_metadata`: change `dialnorm`, `compr`, `bsmod` and `dsurmod` without a new encode, with correct CRCs. The `insert_` functions add a field to an E-AC-3 frame, which then becomes longer. |
+| `iclforge/ac3/io/metadata_edit.hpp` | `edit_frame_metadata`, `edit_stream_metadata`: change `dialnorm`, `compr`, `bsmod` and `dsurmod` without a new encode, with correct CRCs. The `insert_` functions add a missing field. An E-AC-3 frame then becomes longer, and an AC-3 frame uses its padding or moves to the next bit rate. |
 | `iclforge/ac3/io/probe.hpp` | `probe`, `Prober`, `ProbeReport`, `AccessUnitReader`: a description of a stream. `forge probe` uses it. |
-| `iclforge/ac3/io/object_strip.hpp` | `strip_objects`: removes the objects from a DD+ JOC stream. The 5.1 that stays decodes to the same samples ([Spatial & Atmos objects](spatial-and-atmos.md)). |
+| `iclforge/ac3/io/object_strip.hpp` | `strip_objects`: removes the objects from a DD+ JOC stream. It reads each E-AC-3 frame that the decoder can read, and copies an AC-3 core. The bed that stays decodes to the same samples ([Spatial & Atmos objects](spatial-and-atmos.md)). |
 | `iclforge/ac3/io/dec3.hpp` | `build_codec_config_box`: the `dac3` or `dec3` box for MP4 (TS 102 366 Annex F), with the Atmos extension |
 | `iclforge/ac3/io/wav.hpp` | `ac3_layout_for`, `wav_channel_order`: the channel sequence of WAV and of Table 5.8 |
 | `iclforge/ac3/meta/bsi.hpp`, `drc.hpp`, `loudness.hpp`, `mixing.hpp`, `qc.hpp` | The metadata: `dynrng`, `compr`, BS.1770, the downmix levels, the informational fields, the syntax of Annex D, and the named delivery limits for QC |

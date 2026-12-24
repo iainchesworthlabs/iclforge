@@ -493,6 +493,10 @@ struct AudFrm {
     std::array<bool, kMaxSubstreamChannels> chintransproc{};
     std::array<int, kMaxSubstreamChannels> transprocloc{};
     std::array<int, kMaxSubstreamChannels> transproclen{};
+    // §E2.3.2.27: where blkstrtinfoe was, and how wide the element behind it.
+    // Read only to report it (FrameSyntax::block_start_info_bit).
+    std::uint32_t blkstrtinfoe_bit = 0;
+    std::uint32_t blkstrtinfo_bits = 0;
 };
 
 std::expected<AudFrm, DecodeError> parse_audfrm(BitReader& r, const Bsi& bsi, int nblks) {
@@ -679,8 +683,13 @@ std::expected<AudFrm, DecodeError> parse_audfrm(BitReader& r, const Bsi& bsi, in
             }
         }
     }
-    if (bsi.numblkscod != 0x0 && r.read(1) != 0) {  // blkstrtinfoe
-        r.skip(static_cast<std::size_t>(eac3::block_start_info_bits(nblks, bsi.words)));
+    if (bsi.numblkscod != 0x0) {
+        frm.blkstrtinfoe_bit = static_cast<std::uint32_t>(r.bit_position());
+        if (r.read(1) != 0) {  // blkstrtinfoe
+            frm.blkstrtinfo_bits =
+                static_cast<std::uint32_t>(eac3::block_start_info_bits(nblks, bsi.words));
+            r.skip(frm.blkstrtinfo_bits);
+        }
     }
     return frm;
 }
@@ -1939,6 +1948,8 @@ std::expected<std::optional<DecodedSubstream>, DecodeError> Eac3Decoder::decode_
             std::ranges::any_of(frm->spxattencod, [](int code) { return code >= 0; });
         syn.snroffststr = frm->snroffststr;
         syn.per_block_exp_strategy = frm->expstre;
+        syn.block_start_info_bit = frm->blkstrtinfoe_bit;
+        syn.block_start_info_bits = frm->blkstrtinfo_bits;
         for (int stream = 0; stream < kMaxSubstreamStreams; ++stream) {
             const int slot = stream == kCplStream ? kCouplingSyntaxStream : stream;
             syn.aht_stream[static_cast<std::size_t>(slot)] =
@@ -3108,6 +3119,9 @@ std::expected<std::optional<DecodedSubstream>, DecodeError> Eac3Decoder::decode_
                 syntax->delta_bit_alloc = delta[static_cast<std::size_t>(ch)].deltnseg > 0;
             }
         }
+        if (syntax != nullptr) {
+            syntax->skip_bit = static_cast<std::uint32_t>(r.bit_position());
+        }
         if (frm->skipflde && r.read(1) != 0) {  // skiple
             const auto skipl = r.read(9);
             if (syntax != nullptr) {
@@ -3873,6 +3887,9 @@ std::expected<std::optional<DecodedSubstream>, DecodeError> Eac3Decoder::decode_
 
         if (r.overflowed()) {
             return std::unexpected(DecodeError::kTruncated);
+        }
+        if (syntax != nullptr) {
+            syntax->end_bit = static_cast<std::uint32_t>(r.bit_position());
         }
     }
 

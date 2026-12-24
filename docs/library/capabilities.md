@@ -160,7 +160,7 @@ In Python, use `ac3.verify.trace_to_csv` or `trace_to_json_lines`. For Parquet, 
 |---|---|
 | `iclforge::ac3::io::scan` | Finds the access units of a stream and describes it, for each programme. `iclforge::ac3::io::read_frame_header` does this for one syncframe. |
 | `iclforge::ac3::io::probe` | The description of the stream (`forge probe`), as a table or as JSON. |
-| `iclforge::ac3::io::strip_objects` | Removes the JOC and OAMD data without a decode. The audio of the bed stays the same, bit for bit. Use it for the 5.1 version of an Atmos stream (`forge strip-objects`). |
+| `iclforge::ac3::io::strip_objects` | Removes the JOC and OAMD data without a decode. The audio of the bed stays the same, bit for bit. It reads each E-AC-3 frame that the decoder can read, and also Blu-ray 7.1 streams with an AC-3 core. Use it for the 5.1 version of an Atmos stream (`forge strip-objects`). |
 | `iclforge::ac3::analysis` | Peak and RMS meters, and the energy vector of Gerzon on the ring of BS.775. |
 | `iclforge::ac3::meta::qc` | Loudness QC (`forge qc`). It decodes a stream and measures it with BS.1770-4 and EBU Tech 3342. Then it compares the result with the `dialnorm` and `compr` of the stream. It can also compare with a specification: EBU R 128 s2, ATSC A/85, Netflix or Apple Music Atmos. |
 

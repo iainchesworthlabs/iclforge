@@ -314,7 +314,7 @@ We wrote this library from the TrueHD (MLP) Reference Specification, which is no
 | | IEC 61937-14 AC-4 burst pack + unpack | 🟢 | Medium | Important | The four burst types at each frame rate, from the tables of the standard. No device that we have accepts AC-4 |
 | **Edit** | In-place metadata rewrite | 🟢 | Medium | Optional | `dialnorm`, `dialnorm2`, `compr`, `compr2`, `bsmod` and `dsurmod`, if the stream has the field. The audio does not change |
 | | Metadata insert (E-AC-3) | 🟢 | Medium | Optional | Adds `compr`, `compr2`, `bsmod` and `dsurmod` to each independent substream. The frame becomes a little larger. FFmpeg 8.0.1 gives the same samples. Refused for a stream with block start information or auxiliary data |
-| | Metadata insert (AC-3) | 🔴🔵 | Medium | Optional | Use `encode` or `transcode` with the field on. Accepted: the bit rate sets the size of an AC-3 frame, and thus there is no space for more bits |
+| | Metadata insert (AC-3) | 🟢 | Medium | Optional | Adds `compr` and `compr2` (AC-3 always has the other fields). The bit rate sets the size of a frame, and thus each byte comes from its padding. If a frame has none, the stream is refused, unless `insert=next-rate` moves each frame up one bit rate. FFmpeg 6.1.1 gives the same samples for the two forms |
 | | Loudness QC vs delivery specs | 🟢 | Medium | Important | BS.1770-4 with dialnorm, EBU R 128, A/85, Netflix and Apple Music Atmos |
 | | Elementary scan / probe / split | 🟢 | High | Essential | For each programme |
 

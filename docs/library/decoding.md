@@ -94,20 +94,29 @@ const auto summary = iclforge::ac3::io::edit_stream_metadata(stream, {.dialnorm 
 
 `read_frame_metadata` gives the metadata of one syncframe, and tells you which of these fields it has. This includes the `mixmdate` group of E-AC-3 and the two downmix levels of AC-3.
 
-**A field that is not in the stream.** `edit_stream_metadata` only replaces a value. For a missing field, it returns `kFieldAbsent`. `compr` is there only if `compre` is set, and `bsmod` and `dsurmod` of E-AC-3 only with `infomdate`. `insert_stream_metadata` adds such a field to E-AC-3:
+**A field that is not in the stream.** `edit_stream_metadata` only replaces a value. For a missing field, it returns `kFieldAbsent`. `compr` is there only if `compre` is set, and `bsmod` and `dsurmod` of E-AC-3 only with `infomdate`. `insert_stream_metadata` adds such a field:
 
 ```cpp
 const auto grown = iclforge::ac3::io::insert_stream_metadata(stream, {.compr = 0x40, .bsmod = 2});
 // grown->bytes is a new stream; grown->grown syncframes got longer, by grown->added_bytes
 ```
 
-The frames then become one or two words longer (`frmsiz`). The library copies the audio blocks bit for bit and calculates a new CRC. Thus the decoded samples are the same. It refuses (`kCannotInsert`) a frame with one of these:
+The E-AC-3 frames then become one or two words longer (`frmsiz`). The library copies the audio blocks bit for bit and calculates a new CRC. Thus the decoded samples are the same. It refuses (`kCannotInsert`) a frame with one of these:
 
 - block start information (`blkstrtinfo`), because each position would be incorrect
 - auxiliary data, because a decoder finds it from the end of the frame
 - a substream that is not independent.
 
-You cannot add a field to AC-3, because `frmsizecod` sets the size of the frame. Encode the stream again with the field. In the E-AC-3 encoder of this project, `eac3::FrameConfig::info` writes `infomdate`.
+**AC-3.** `frmsizecod` sets the size of an AC-3 frame, and thus the frame cannot become longer. `compr` and `compr2` use one byte each of its padding: the zero bytes of a skip field, or the `auxbits` after the last block. AC-3 always has `bsmod` and `dsurmod`. About one frame in ten has less than one free byte, and the error is then `kNoSpareBits`. The library changes all of a stream or nothing, and thus it refuses most streams. For these, use the third argument:
+
+```cpp
+const auto moved = iclforge::ac3::io::insert_stream_metadata(
+    stream, {.compr = 0x40}, iclforge::ac3::io::Ac3InsertSize::kNextBitRate);
+```
+
+This moves each AC-3 frame to the next bit rate of Table 5.18, for example from 448 to 512 kbit/s, and fills the new space with padding. The audio is the same, bit for bit. The library refuses a stream at 640 kbit/s, which has no next rate. Blocks 0 and 1 always stay in the first 5/8 of the frame (A/52 §5.3). A frame with an incorrect CRC gives `kCannotInsert`.
+
+As an alternative, encode the stream again with the field. In the E-AC-3 encoder of this project, `eac3::FrameConfig::info` writes `infomdate`.
 
 **The CRCs.** `crc2` is a usual CRC at the end. `crc1` of AC-3 is **before** the data that it protects (A/52 §7.10.1). `iclforge::ac3::solve_leading_crc` (`iclforge/ac3/core/crc16.hpp`) calculates it, also for the encoder. If you change the metadata with your own code, use `restamp_crc`.
 
@@ -128,7 +137,7 @@ const auto stripped = iclforge::ac3::io::strip_objects(joc_stream);
 if (!stripped) {
     // describe(stripped.error()) says why
 }
-// stripped->bytes is a plain DD+ 5.1 stream; the bed decodes identically.
+// stripped->bytes is a plain DD+ stream; the bed decodes identically.
 ```
 
 A DD+ JOC stream is a 5.1 E-AC-3 stream with an EMDF container in the skip fields of its blocks. The bed has the **full mix**, with all the objects. Thus you get the 5.1 version if you remove the container:
@@ -137,16 +146,18 @@ A DD+ JOC stream is a 5.1 E-AC-3 stream with an EMDF container in the skip field
 - It removes the skip fields, and also the object marker in `addbsi` (TS 103 420 §8.3.1). Thus a `dec3` box or an HLS playlist does not announce objects.
 - It calculates `frmsiz`, the padding and `crc2` again. E-AC-3 has no `crc1`.
 
+**The frames that it reads.** It reads each E-AC-3 frame that the decoder can read: all channel modes, one, two or three blocks in a frame, and dependent substreams. In a Blu-ray 7.1 stream, the first substream is an AC-3 frame. The library copies it, and removes the objects from the E-AC-3 dependents after it. A frame with fewer than six blocks can have block start information (`blkstrtinfo`). Its positions are not correct after the change, and thus the library removes it too.
+
 **The size.** Each frame gets the size of its contents (§E2.3.1.3). Thus the output is smaller, and its bit rate is not constant. The library copies a frame that has nothing to remove.
 
 **No empty container.** The library removes the full container, because an empty one also announces objects ([Atmos & JOC](../concepts/atmos-joc.md)).
 
 **Refused streams:**
 
-- If a frame has object data but a structure that the library cannot read (`iclforge/ac3/emdf/frame_layout.hpp`), the error is `kUnsupportedFrame`. If it copied the frame, the objects would stay.
-- For AC-3, the error is `kNotEac3`.
+- If a frame has object data but the decoder cannot read it, the error is `kUnsupportedFrame`. If its CRC is incorrect, the error is `kDamagedFrame`. If the library copied the frame, the objects would stay.
+- For a stream of only AC-3 frames, the error is `kNotEac3`.
 
-This needs no key. `iclforge::ac3::signing` uses the same function to read a frame (`iclforge::ac3::emdf::walk_frame`). In the CLI, use `forge strip-objects in.ec3 out.ec3`. `forge fmp4 … fallback-51` uses it for the 5.1 version of an Atmos stream.
+This needs no key. For the 5.1 frame of the Atmos encoder of this project, `iclforge::ac3::signing` uses the same function to read a frame (`iclforge::ac3::emdf::walk_frame`). For all other frames, the strip gets the positions from the decoder (`FrameSyntax`, `iclforge/ac3/decoder/syntax_trace.hpp`), and you cannot sign them. In the CLI, use `forge strip-objects in.ec3 out.ec3`. `forge fmp4 … fallback-51` uses it for the 5.1 version of an Atmos stream.
 
 ## Decoding
 

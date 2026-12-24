@@ -316,8 +316,7 @@ constexpr std::array<Command, 50> kCommands{{
      Needs::kNothing,
      [](const Args& x) { return run_lyrics_convert(x.str(1), x.str(2), x.meta); }},
     {"strip-objects", 3, "<in.ec3> <out.ec3>",
-     "removes the JOC and OAMD object data from an E-AC-3 stream, and keeps a bit-identical 5.1 "
-     "bed",
+     "removes the JOC and OAMD object data from an E-AC-3 stream, and keeps a bit-identical bed",
      topic::kStdio | topic::kMeta,
      Needs::kNothing,
      [](const Args& x) { return run_strip_objects(x.str(1), x.str(2), x.meta); }},

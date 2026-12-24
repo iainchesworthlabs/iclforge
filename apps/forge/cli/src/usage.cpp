@@ -41,7 +41,7 @@ struct OptionToken {
     std::string_view summary;
 };
 
-constexpr std::array<OptionToken, 167> kOptionTokens{{
+constexpr std::array<OptionToken, 168> kOptionTokens{{
     {"couple", "use channel coupling in each encode of this command"},
     {"heavy", "§7.7.2 heavy compression"},
     {"heavy2", "Ch2's own heavy compression (layout 1+1)"},
@@ -351,8 +351,11 @@ constexpr std::array<OptionToken, 167> kOptionTokens{{
     {"fallback-51", "fmp4: also write the 5.1 version without objects"},
     {"insert",
      "metadata: add a field that is not in the stream (compr=, compr2=, bsmod=, dsurmod=), and "
-     "do not refuse it. This is for E-AC-3 independent substreams only. Each syncframe with a "
-     "new field becomes longer by a word or two."},
+     "do not refuse it. An E-AC-3 syncframe with a new field becomes longer by a word or two. An "
+     "AC-3 syncframe uses its own padding, and the command refuses it if there is none."},
+    {"insert=next-rate",
+     "metadata: the same as insert, but each AC-3 syncframe moves up one bit rate to make the "
+     "room. The audio does not change."},
     {"mainid=", "ts: the A/52 Annex A main service number of this service"},
     {"asvc=",
      "ts: the main services that this one goes with (A/52 Annex A). Give a mask of 0-255 or "
@@ -1144,7 +1147,9 @@ void print_stream_tools_topic() {
     fmt::println("infomdate is 0. For E-AC-3, 'insert' adds the field to each independent");
     fmt::println("substream. Each syncframe then becomes longer by a word or two. The command");
     fmt::println("refuses a frame with block start information or auxiliary data, because it cannot");
-    fmt::println("become longer.");
+    fmt::println("become longer. An AC-3 syncframe has a fixed size, and thus 'insert' puts compr in");
+    fmt::println("its padding. If a syncframe has no padding, use insert=next-rate, which moves the");
+    fmt::println("stream up one bit rate.");
 }
 
 void print_objects_topic() {
