@@ -9,6 +9,8 @@
 #include <utility>
 #include <vector>
 
+#include "iclforge/containers/timed_text.hpp"
+
 namespace iclforge::containers::mp4 {
 
 namespace {

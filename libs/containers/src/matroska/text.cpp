@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "ebml_detail.hpp"
+#include "iclforge/containers/timed_text.hpp"
 
 namespace iclforge::containers::matroska {
 

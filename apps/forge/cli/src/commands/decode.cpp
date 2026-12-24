@@ -51,6 +51,7 @@
 #include "associated_mix.hpp"
 #include "truehd.hpp"
 #include "truehd_signing.hpp"
+#include "container_input.hpp"
 #include "content_signature.hpp"
 #include "stream_playback.hpp"
 

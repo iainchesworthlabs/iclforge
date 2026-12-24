@@ -1413,6 +1413,7 @@ int run_live(std::string_view out_path, int capture_device, std::uint32_t second
         }
         // Where a MIDI control or a stick starts from, since it moves one axis at a time.
         std::vector<iclforge::objects::oba::Position> initial;
+        initial.reserve(objects.size());
         for (const auto& object : objects) {
             initial.push_back(object.automation.front().position);
         }
