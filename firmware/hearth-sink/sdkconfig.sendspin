@@ -1,6 +1,6 @@
 # A board as a Sendspin sink:
 #
-#   SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.hw;sdkconfig.psram;sdkconfig.psram-4k;sdkconfig.sendspin;sdkconfig.ac4;sdkconfig.s3-fast;sdkconfig.s3-dcache" idf.py build
+#   SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.hw;sdkconfig.psram;sdkconfig.psram-4k;sdkconfig.sendspin;sdkconfig.ac4;sdkconfig.truehd;sdkconfig.s3-fast;sdkconfig.s3-dcache" idf.py build
 #
 #   (sdkconfig.ac4 is the AC-4 decoder, sdkconfig.s3-fast the S3 board's flash and cache setting and sdkconfig.s3-dcache its 64 KB
 #   data cache; the C6 and the P4 build without the last two.)

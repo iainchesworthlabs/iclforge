@@ -1116,7 +1116,7 @@ three tables in 196 KB of flash.
 
 ```bash
 idf.py -DIDF_TARGET=esp32p4 \
-  "-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.hw;sdkconfig.p4;sdkconfig.sendspin;sdkconfig.ac4" \
+  "-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.hw;sdkconfig.p4;sdkconfig.sendspin;sdkconfig.ac4;sdkconfig.truehd" \
   -DICLFORGE_STAGE_TIMERS=ON build
 ```
 

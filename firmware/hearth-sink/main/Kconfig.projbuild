@@ -951,7 +951,7 @@ config ICLFORGE_EXAMPLE_SENDSPIN_AC4_MAX_FRAME_RATE
 
 config ICLFORGE_EXAMPLE_SENDSPIN_TRUEHD
     int "List TrueHD among the Sendspin data types (1) or not (0)"
-    default 1 if IDF_TARGET_ESP32P4 && ICLFORGE_TRUEHD
+    default 1 if (IDF_TARGET_ESP32P4 || IDF_TARGET_ESP32S3) && ICLFORGE_TRUEHD
     default 0
     range 0 1
     help
@@ -972,8 +972,8 @@ config ICLFORGE_EXAMPLE_SENDSPIN_TRUEHD
         the ESP32-C6 0.367 and 0.809. A play through the sink on an S3, beside
         Wi-Fi (11 November 2026, one play of each, a measurement build): a 20 ms chunk of 5.1 at
         24 bit took 23.9 ms (1.20, it does not keep up), 20.3 ms of it in the decoder; at 16 bit
-        20.1 ms (1.01); a 2.0 chunk 11.0 ms (0.55, it plays). The P4 lists it by default; the S3 played 2.0 with a burst of 0.83 of the chunk,
-        over the 0.7 the plan asks for, so it does not unless set by hand, and the C6 cannot: it
+        20.1 ms (1.01); a 2.0 chunk 11.0 ms (0.55, it plays). The P4 and the S3 list it by default, the S3 at 2.0 alone (its
+        latest play had a burst of 0.59 of the chunk). The C6 cannot: it
         has 53 KB of internal RAM free after start-up and no PSRAM, against a decoder of 158 KB
         (185,244 bytes on the C6 with the unit-cost change) and a 72 KiB stack.
 

@@ -1858,8 +1858,8 @@ not in the tables.
 
 ## TrueHD
 
-The TrueHD decoder of `libs/truehd` is behind `CONFIG_ICLFORGE_TRUEHD` in the component. It is not in the released
-S3 image. The measurements are those of `firmware/truehd-probe`, which decodes eight fixtures on a board and checks
+The TrueHD decoder of `libs/truehd` is behind `CONFIG_ICLFORGE_TRUEHD` in the component. The Hearth
+sink's S3 image has it, for 2.0. The measurements are those of `firmware/truehd-probe`, which decodes eight fixtures on a board and checks
 each against the PCM hash of FFmpeg's strict decode; every fixture matched in each run below. They are one run of
 each configuration, on one board (hearth-47b39c, 240 MHz, DIO flash), with the unit-cost change of draft PR #1815 in
 the decoder, and with no Wi-Fi and no I2S. The figure is the decode time over the sound's time: below 1 keeps up.
@@ -1883,8 +1883,8 @@ come out of the same internal heap that the probe left 33 KB of at the least. Th
 flashed with its bootloader runs QIO, whose effect on the decoder was not measured. A 5.1 TrueHD play through the sink
 does not keep up: in a measurement build of the sink on 2026-11-11, beside Wi-Fi, a 20 ms chunk of 5.1 at 24 bit took
 23.9 ms (1.20 of real time), 20.3 ms of it in the decoder, a chunk at 16 bit 20.1 ms (1.01), and a 2.0 chunk 11.0 ms
-(0.55); one play each. The sink lists `truehd` on an S3 only when `CONFIG_ICLFORGE_EXAMPLE_SENDSPIN_TRUEHD` is set to 1
-(it is 0 by default there), and then states two coded channels, so a server sends it the 2.0 presentation or PCM
+(0.55); one play each. The sink's S3 image states two coded
+channels, so a server sends it the 2.0 presentation or PCM
 (`CONFIG_ICLFORGE_EXAMPLE_SENDSPIN_TRUEHD_MAX_CODED_CHANNELS`, `firmware/hearth-sink/main/Kconfig.projbuild`).
 On `main` before the unit-cost change the same overlay with the PSRAM lines made the probe abort in the first decode
 and reboot in a loop; the larger caches alone took 5.1 at 24 bit from 1.499 to 1.094 there. Why it aborted was not

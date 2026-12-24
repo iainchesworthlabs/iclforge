@@ -65,6 +65,20 @@
       "what": "AC-4 2.0 from DEE, A-SPX with companding, 48 kbit/s, three frames",
       "sendspin_seconds": 20,
       "period_us": 42667
+    },
+    "truehd-2.0": {
+      "file": "testdata/truehd/truehd_st48_s24.thd",
+      "codec": "TrueHD",
+      "what": "TrueHD 2.0, 24-bit at 48 kHz (FFmpeg), 24 access units a burst",
+      "sendspin_seconds": 20,
+      "period_us": 20000
+    },
+    "truehd-5.1": {
+      "file": "testdata/truehd/truehd_m51_s24.thd",
+      "codec": "TrueHD",
+      "what": "TrueHD 5.1, 24-bit at 48 kHz (FFmpeg), 24 access units a burst",
+      "sendspin_seconds": 20,
+      "period_us": 20000
     }
   },
   "profiles": {
@@ -119,6 +133,12 @@
           "id": "ac4-20-acpl-sendspin",
           "stream": "ac4-20-acpl",
           "via": "sendspin"
+        },
+        {
+          "id": "truehd-2.0-sendspin",
+          "stream": "truehd-2.0",
+          "via": "sendspin",
+          "unrecorded": true
         }
       ]
     },
@@ -223,6 +243,18 @@
           "id": "ac4-51-music-sendspin",
           "stream": "ac4-51-music",
           "via": "sendspin"
+        },
+        {
+          "id": "truehd-2.0-sendspin",
+          "stream": "truehd-2.0",
+          "via": "sendspin",
+          "unrecorded": true
+        },
+        {
+          "id": "truehd-5.1-sendspin",
+          "stream": "truehd-5.1",
+          "via": "sendspin",
+          "unrecorded": true
         }
       ]
     },
@@ -280,6 +312,18 @@
         {
           "id": "ac4-51-music-sendspin",
           "stream": "ac4-51-music",
+          "via": "sendspin",
+          "unrecorded": true
+        },
+        {
+          "id": "truehd-2.0-sendspin",
+          "stream": "truehd-2.0",
+          "via": "sendspin",
+          "unrecorded": true
+        },
+        {
+          "id": "truehd-5.1-sendspin",
+          "stream": "truehd-5.1",
           "via": "sendspin",
           "unrecorded": true
         }

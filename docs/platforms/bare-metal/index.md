@@ -15,8 +15,8 @@ a decode does not fit a C6 beside WiFi, and on a board the play is refused.
 A Hearth sink built with the decoder takes AC-4 in a Sendspin group on the P4 and the S3
 ([Hearth](../../hearth/index.md#esp32-sinks)); the published P4 and S3 sink images have the decoder, the C6's has it off.
 
-TrueHD (`libs/truehd`) is an option of the component, `CONFIG_ICLFORGE_TRUEHD`, and of the Hearth sink's `truehd`
-overlay; no published image has it. `firmware/truehd-probe` has measured its decoder on a board for the ESP32-C6, -S3
+TrueHD (`libs/truehd`) is an option of the component, `CONFIG_ICLFORGE_TRUEHD`, and in the Hearth sink's P4 and S3
+images (up to 5.1 on the P4, 2.0 on the S3). `firmware/truehd-probe` has measured its decoder on a board for the ESP32-C6, -S3
 and -P4, and on the [ESP32-S3](esp32-s3.md#truehd) 5.1 at 24 bit took 0.93 of real time with the sink's memory
 settings and 1.095 without them (one run each, no Wi-Fi, no I2S; a 5.1 play through the sink took 1.20 and does not keep up). The
 variant table has the row, and the

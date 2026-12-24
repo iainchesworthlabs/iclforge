@@ -57,14 +57,14 @@ and plain defaults: say the target and the overlays.
 **Chip revision v1.x** (the FireBeetle 2, no screen):
 
 ```bash
-idf.py -DIDF_TARGET=esp32p4 "-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.hw;sdkconfig.p4;sdkconfig.sendspin;sdkconfig.ac4" build
+idf.py -DIDF_TARGET=esp32p4 "-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.hw;sdkconfig.p4;sdkconfig.sendspin;sdkconfig.ac4;sdkconfig.truehd" build
 idf.py -p PORT flash monitor
 ```
 
 **Chip revision v3.x with the 7-inch panel** (the image CI publishes as `hearth-sink-esp32p4-rev3`):
 
 ```bash
-idf.py -DIDF_TARGET=esp32p4 "-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.hw;sdkconfig.p4;sdkconfig.p4-rev3;sdkconfig.sendspin;sdkconfig.ac4;sdkconfig.panel;sdkconfig.panel-dsi" build
+idf.py -DIDF_TARGET=esp32p4 "-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.hw;sdkconfig.p4;sdkconfig.p4-rev3;sdkconfig.sendspin;sdkconfig.ac4;sdkconfig.truehd;sdkconfig.panel;sdkconfig.panel-dsi" build
 ```
 
 **A board with no panel, to see the screen** (any P4; the picture is read back over HTTP,

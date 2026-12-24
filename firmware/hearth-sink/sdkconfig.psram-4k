@@ -2,7 +2,7 @@
 # sdkconfig.psram stops at 16 KB. Layered on
 # sdkconfig.psram, after it:
 #
-#   SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.hw;sdkconfig.psram;sdkconfig.psram-4k;sdkconfig.sendspin;sdkconfig.ac4;sdkconfig.s3-fast;sdkconfig.s3-dcache" idf.py build
+#   SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.hw;sdkconfig.psram;sdkconfig.psram-4k;sdkconfig.sendspin;sdkconfig.ac4;sdkconfig.truehd;sdkconfig.s3-fast;sdkconfig.s3-dcache" idf.py build
 #
 # At 16 KB an E-AC-3 stream took about 65 KB of the S3's internal heap in blocks under
 # that and left the board 247 to 543 bytes free at its tightest, with a largest block of

@@ -2048,14 +2048,14 @@
             "the probes and the ESP-IDF component do not build it"
           ],
           [
-            "unavailable",
-            "not-applicable",
-            "the probes and the ESP-IDF component do not build it"
+            "source",
+            "hardware",
+            "2.0 from a Sendspin group; 5.1 is not real time"
           ],
           [
-            "unavailable",
-            "not-applicable",
-            "the probes and the ESP-IDF component do not build it"
+            "source",
+            "hardware",
+            "to 5.1 from a Sendspin group (decode on a v1.3 board)"
           ],
           [
             "unavailable",

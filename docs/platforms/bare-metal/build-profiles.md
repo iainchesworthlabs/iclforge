@@ -34,7 +34,7 @@ go through it. The file's top-level keys:
 | `note` | What the file is, for someone reading the JSON |
 | `watch` | 25 name patterns. A key in a build's configuration that matches one has to be locked or free ([below](#watch-and-free)) |
 | `free` | Four patterns for keys that match `watch` and are left to the build, each with its reason |
-| `overlays` | Three named additions a build may take over a profile, each with the keys it may move ([below](#overlays-and-other-fragment-lists)) |
+| `overlays` | Four named additions a build may take over a profile, each with the keys it may move ([below](#overlays-and-other-fragment-lists)) |
 | `other_stacks` | Eight fragment lists the tree spells that are no board's image, each with what it is |
 | `profiles` | The seven profiles |
 
@@ -135,11 +135,11 @@ Every profile starts with `sdkconfig.defaults` and adds its `fragments` after it
 
 | Profile | Fragments after `sdkconfig.defaults`, in order |
 |---|---|
-| `s3-n16r8` | `hw`, `psram`, `psram-4k`, `sendspin`, `ac4`, `s3-fast`, `s3-dcache` |
+| `s3-n16r8` | `hw`, `psram`, `psram-4k`, `sendspin`, `ac4`, `truehd`, `s3-fast`, `s3-dcache` |
 | `c6-16mb` | `hw`, `sendspin`, `c6`, `sendspin-c6`, `flash16mb` |
 | `c6-4mb` | `hw`, `sendspin`, `c6`, `sendspin-c6` |
-| `p4-rev1` | `hw`, `p4`, `sendspin`, `ac4` |
-| `p4-rev3` | `hw`, `p4`, `p4-rev3`, `sendspin`, `ac4`, `panel`, `panel-dsi` |
+| `p4-rev1` | `hw`, `p4`, `sendspin`, `ac4`, `truehd` |
+| `p4-rev3` | `hw`, `p4`, `p4-rev3`, `sendspin`, `ac4`, `truehd`, `panel`, `panel-dsi` |
 
 ESP-IDF reads the files left to right, and a later file's value replaces an earlier one's. The
 order decides values in several places:
@@ -163,6 +163,7 @@ whether or not the two files share a key.
 | `sdkconfig.s3-fast` | S3 | QIO flash, 64-byte data-cache lines, code and constants run from PSRAM |
 | `sdkconfig.s3-dcache` | `s3-n16r8` | A 64 KB data cache |
 | `sdkconfig.ac4` | the S3 and P4 profiles | The AC-4 decoder, both decode stacks at 40,960 bytes, a frame's per-channel stages on both cores |
+| `sdkconfig.truehd` | the S3 and P4 profiles | The TrueHD decoder and a 73,728-byte Sendspin decode stack |
 | `sdkconfig.c6` | C6 | The target, 160 MHz, QIO flash, 4 MB of flash with `partitions_c6.csv`, no core pinning |
 | `sdkconfig.sendspin-c6` | C6 | The player sized for a part with no PSRAM: a 49,152-byte Sendspin ring, 4,864-byte chunks, a 24,576-byte Sendspin decode stack, no lyrics and no delay lines, two coded channels at most, 16-bit I2S slots, the floor under which an HTTP play is refused, Opus, Wi-Fi's code kept out of IRAM, and no object reconstruction, so that an Atmos stream plays as its bed |
 | `sdkconfig.flash16mb` | `c6-16mb` | 16 MB of flash with `partitions.csv` |

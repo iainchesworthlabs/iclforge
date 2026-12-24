@@ -4,7 +4,7 @@
 # partition - and its play ends with the ac4.* lines that say what it cost.
 #
 #   idf.py -DIDF_TARGET=esp32p4 \
-#     "-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.hw;sdkconfig.p4;sdkconfig.sendspin;sdkconfig.ac4" \
+#     "-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.hw;sdkconfig.p4;sdkconfig.sendspin;sdkconfig.ac4;sdkconfig.truehd" \
 #     -DICLFORGE_STAGE_TIMERS=ON build
 #
 # -DICLFORGE_STAGE_TIMERS=ON adds the play.stage[<zone>] lines, one for each part
