@@ -28,8 +28,10 @@ FLAC and Opus are played. The decoded samples go to an AAudio stream through `li
 same scheduler as [hearth-player](../../../docs/hearth/player.md), at 7.1, 5.1 or 2.0 as
 `PassthroughBridge.pcmChannels()` finds the route takes; the service reads it when no stream plays, and
 each connection is told the layout when it is made. A pass-through track holds the HDMI device, so it is
-let go before the PCM stream opens. This has been built and tested off the device only: it has not been
-run on a Shield.
+let go before the PCM stream opens. It has not been run on a Shield. On 2026-12-24 the debug app on an
+Android 11 emulator, with no HDMI route, decoded and played an AC-3 5.1 stream from `hearth-testserver` (79
+bursts of 79 taken, 53 of them late: the emulator had no hardware acceleration and is far slower than a
+box) and played PCM.
 
 | Part | Where |
 |---|---|
@@ -113,6 +115,7 @@ the sink streams, so a long-time sink's idle screen is not nagging. It is held b
 ![A paired sink that has never played: "To play, add this sink to a group on Hearth's Network page" under the formats it passes through](../../../docs/hearth/screenshots/android-idle-first-run.png)
 
 ![The idle screen: the sink's name, its address, the code a server asked for in the accent, and Quit](../../../docs/hearth/screenshots/android-status-idle-code.png)
+![The starting screen: the name and what it is waiting for](../../../docs/hearth/screenshots/android-status-starting.png)
 ![An attention banner over the dimmed lyric](../../../docs/hearth/screenshots/android-status-attention.png)
 
 `StatusScreenTest` holds the choice (a table of what outranks what), the news's twenty seconds and the
@@ -173,6 +176,8 @@ this sink takes the stream away from the receiver and decodes it here. The row s
 while the route is passing through. The server applies it only when the sink is in the group it
 is playing to. It was held by the focus walk on the Shield; a press reaching a real server's Karaoke page
 has not been run.
+
+![The controls sheet with the vocals row: Both, V1 filled as asked, V2 and None, and beside them the note that the server decides and the stream is then decoded here](../../../docs/hearth/screenshots/android-lyric-sheet-vocals.png)
 
 ![The controls sheet: the delay's minus and plus, the three text sizes with the large one filled and the focus ring on it, the line being sung above](../../../docs/hearth/screenshots/android-lyric-sheet.png)
 

@@ -155,6 +155,10 @@
     "49104d85e": {
       "commit": "49104d85eeb284a34fb226642502f70a2de2a6d1",
       "what": "Release build on Windows: cl.exe, Qt from C:/Repos/common/qt/6.12.0/msvc2022_64, taken 2026-10-31 or after"
+    },
+    "fc7bfcc5b": {
+      "commit": "fc7bfcc5b3616e561bddd31b94cb8ba305968733",
+      "what": "the tree whose tests drew the picture, on an x86_64 emulator, 2026-12-24"
     }
   },
   "pictures": [
@@ -410,6 +414,18 @@
       "environment": "hidden-desktop",
       "build": "2d6d4bf3f",
       "note": "Not the same on every machine: with the live input shown, the rail lists this computer's capture devices by name. Nothing is opened or recorded."
+    },
+    {
+      "path": "docs/hearth/screenshots/android-lyric-sheet-vocals.png",
+      "program": "the Hearth for Android app's instrumented tests",
+      "by_hand": "Drawn by the Android app's own tests at 1920 by 1080, with no display and no server (apps/hearth/android/README.md, \"How it is checked\"): build and install the debug app and its tests, run them with `adb shell am instrument -w com.iainchesworthlabs.hearth.test/androidx.test.runner.AndroidJUnitRunner` (LyricViewRenderTest, LyricConformanceTest, LyricControlsTest, StatusScreenTest and QrCodeTest write the pictures), then `adb pull /sdcard/Android/data/com.iainchesworthlabs.hearth/files/lyric-renders`. This file is one of those renders, copied under this name. Needs an Android device or emulator.",
+      "build": "fc7bfcc5b"
+    },
+    {
+      "path": "docs/hearth/screenshots/android-status-starting.png",
+      "program": "the Hearth for Android app's instrumented tests",
+      "by_hand": "Drawn by the Android app's own tests at 1920 by 1080, with no display and no server (apps/hearth/android/README.md, \"How it is checked\"): build and install the debug app and its tests, run them with `adb shell am instrument -w com.iainchesworthlabs.hearth.test/androidx.test.runner.AndroidJUnitRunner` (LyricViewRenderTest, LyricConformanceTest, LyricControlsTest, StatusScreenTest and QrCodeTest write the pictures), then `adb pull /sdcard/Android/data/com.iainchesworthlabs.hearth/files/lyric-renders`. This file is one of those renders, copied under this name. Needs an Android device or emulator.",
+      "build": "fc7bfcc5b"
     },
     {
       "path": "docs/hearth/screenshots/hearth-play.png",

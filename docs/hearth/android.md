@@ -8,7 +8,8 @@ words in time on the TV.
 
 !!! note "Status as of 2026-12-24: no release carries it yet"
     Passing AC-3, E-AC-3 and TrueHD to a receiver has been run on a Shield. Decoding on the device,
-    and playing PCM, FLAC and Opus, are written and have not been run on a TV box. CI builds the app
+    and playing PCM, FLAC and Opus, have not been run on a TV box. On an emulator the app decoded an
+    AC-3 stream and played PCM. CI builds the app
     and runs its tests on an emulator. The release workflow makes an APK, and no release has carried
     one yet; the app is not in an app store.
 
@@ -109,7 +110,7 @@ and length.
 
 ### The controls
 
-![The controls sheet over the lyric screen: the lyric delay with minus and plus, and the text size S, M and L](screenshots/android-lyric-sheet.png)
+![The controls sheet over the lyric screen: the lyric delay with minus and plus, the vocals row with Both, V1, V2 and None, and the text size S, M and L](screenshots/android-lyric-sheet-vocals.png)
 
 *The controls sheet, opened with the remote's centre button.*
 
