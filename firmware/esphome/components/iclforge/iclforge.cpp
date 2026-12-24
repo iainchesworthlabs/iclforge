@@ -48,37 +48,52 @@ const std::vector<std::vector<float>> *IclForgeComponent::decode() {
     return nullptr;
   }
 
-  const auto unit = accumulator_->next();
   using Status = ::iclforge::ac3::io::AccessUnitAccumulator::Status;
-  switch (unit.status) {
-    case Status::kUnit:
-      break;
-    case Status::kNeedMoreInput:
-    case Status::kEndOfStream:
-      return nullptr;
-    case Status::kBufferTooSmall:
-      // Not recoverable by feeding more, so say which knob moves it rather
-      // than looping silently.
-      ESP_LOGE(TAG, "framing buffer of %u bytes is too small for this stream - raise buffer_size",
-               static_cast<unsigned>(buffer_size_));
-      failed_ = true;
-      return nullptr;
-    case Status::kError:
-      ESP_LOGE(TAG, "stream is not readable (scan error %d)",
-               static_cast<int>(accumulator_->error()));
-      failed_ = true;
-      return nullptr;
-  }
+  while (true) {
+    const auto unit = accumulator_->next();
+    switch (unit.status) {
+      case Status::kUnit:
+        break;
+      case Status::kNeedMoreInput:
+        return nullptr;
+      case Status::kEndOfStream: {
+        // What transient pre-noise processing still held back. One substream is the programme; the
+        // parts of a wider one are not put together after the end.
+        auto rest = decoder_.flush();
+        if (rest.size() != 1) {
+          return nullptr;
+        }
+        channels_ = std::move(rest.front().channels);
+        ++frames_;
+        return &channels_;
+      }
+      case Status::kBufferTooSmall:
+        // Not recoverable by feeding more, so say which knob moves it rather
+        // than looping silently.
+        ESP_LOGE(TAG, "framing buffer of %u bytes is too small for this stream - raise buffer_size",
+                 static_cast<unsigned>(buffer_size_));
+        failed_ = true;
+        return nullptr;
+      case Status::kError:
+        ESP_LOGE(TAG, "stream is not readable (scan error %d)",
+                 static_cast<int>(accumulator_->error()));
+        failed_ = true;
+        return nullptr;
+    }
 
-  auto decoded = decoder_.decode_frame(unit.bytes);
-  if (!decoded) {
-    ESP_LOGE(TAG, "decode failed (%d)", static_cast<int>(decoded.error()));
-    failed_ = true;
-    return nullptr;
+    auto decoded = decoder_.decode_access_unit(unit.bytes);
+    if (!decoded) {
+      ESP_LOGE(TAG, "decode failed (%d)", static_cast<int>(decoded.error()));
+      failed_ = true;
+      return nullptr;
+    }
+    if (!decoded->has_value()) {
+      continue;  // held back until the next unit
+    }
+    channels_ = std::move((*decoded)->channels);
+    ++frames_;
+    return &channels_;
   }
-  channels_ = std::move(decoded->channels);
-  ++frames_;
-  return &channels_;
 }
 
 }  // namespace iclforge

@@ -1,16 +1,8 @@
 """iclforge as an ESPHome external component.
 
-What this does and does not do, because the difference matters to anyone reading
-the YAML.
-
-DOES: pull the iclforge ESP-IDF component into the build, and expose a small C++
-object that owns a decoder and the streaming framer, so another component can
-feed it bytes and get PCM back.
-
-DOES NOT: implement a media_player or a speaker source. ESPHome's `speaker`
-platform is ESP-IDF-only, so the frameworks are compatible and that is the
-obvious next step - but it is a component in its own right, and shipping the
-plumbing first is what lets it be built against something that already works.
+Two things. The `iclforge` media source (media_source.py) plays AC-3 and E-AC-3 URLs through
+ESPHome's `speaker_source` media player. The `iclforge:` component below is for other components: a
+C++ object that owns a decoder and the streaming framer, to be fed bytes and give back PCM.
 
 The library is fetched as a GIT dependency rather than from the ESP Component
 Registry, because iclforge is not published there yet (see
@@ -44,7 +36,9 @@ DEPENDENCIES = ["esp32"]
 CONF_VERSION = "version"
 CONF_BUFFER_SIZE = "buffer_size"
 
-iclforge_ns = cg.esphome_ns.namespace("iclforge")
+# Not cg.esphome_ns, which the generated code leaves out: "iclforge" alone there is also the
+# library's namespace.
+iclforge_ns = cg.global_ns.namespace("esphome").namespace("iclforge")
 IclForgeComponent = iclforge_ns.class_("IclForgeComponent", cg.Component)
 
 # The repository the IDF component manager clones, and where the component sits
@@ -75,13 +69,20 @@ CONFIG_SCHEMA = cv.Schema(
 ).extend(cv.COMPONENT_SCHEMA)
 
 
-async def to_code(config):
+def add_library(version):
+    """Add the ESP-IDF component at a git ref to the build."""
+    # ESPHome compiles as C++20 and the library's headers need C++23 (std::expected).
+    cg.set_cpp_standard("gnu++23")
     esp32.add_idf_component(
         name="iclforge",
         repo=REPO,
-        ref=config[CONF_VERSION],
+        ref=version,
         path=COMPONENT_PATH,
     )
+
+
+async def to_code(config):
+    add_library(config[CONF_VERSION])
 
     var = cg.new_Pvariable(config[CONF_ID], config[CONF_BUFFER_SIZE])
     await cg.register_component(var, config)

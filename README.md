@@ -328,7 +328,7 @@ firmware/esp-idf/       the ESP-IDF component (iclforge) and its example (i2s_pl
                         library
 firmware/hearth-sink/   Hearth's ESP32 Sendspin sink: an ESP-IDF project that names the component as
                         its dependency
-firmware/esphome/       ESPHome external component wrapping the ESP32-S3 decoder; not a media_player yet
+firmware/esphome/       ESPHome external component: AC-3 and E-AC-3 for ESPHome's media player
 firmware/baremetal/     iclforge-probe — the minimum-footprint probes (AC-3 and E-AC-3 decode, the
                         encoders, the AC-4 decoder), cross-compiled for arm-none-eabi and run under
                         QEMU, or built natively on the host

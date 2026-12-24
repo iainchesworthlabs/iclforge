@@ -1,22 +1,16 @@
 # ICL Forge for ESPHome
 
-An ESPHome external component that pulls ICL Forge into an ESP-IDF build and
-exposes a decoder plus the streaming framer.
+An ESPHome external component with two parts:
 
-## What this is, and is not
+- **The `iclforge` media source** plays an AC-3 or E-AC-3 file or stream from an HTTP address through
+  ESPHome's own `speaker_source` media player, so Home Assistant sees an ordinary player.
+- **The `iclforge:` component** is for writing other components: a C++ object
+  (`IclForgeComponent`) that is fed bytes and gives back planar float PCM, one access unit at a time.
 
-**Is:** the plumbing. `IclForgeComponent` owns an `iclforge::ac3::FrameDecoder` and an
-`iclforge::ac3::io::AccessUnitAccumulator`; you feed it bytes and take planar float PCM
-back. `FrameDecoder` reads AC-3 alone: an E-AC-3 stream (bsid above 8), Atmos
-included, is framed but not decoded, and `decode()` then returns null with
-`failed()` set. There is no AC-4 here either.
+Both read AC-3 and E-AC-3. An Atmos stream plays as its bed, which is the complete mix. There is no
+AC-4 or TrueHD.
 
-**Is not:** a `media_player` or a `speaker` source. ESPHome's `speaker` platform
-is ESP-IDF-only, so the frameworks are compatible and that is the obvious next
-step — but it is a component in its own right, and shipping the plumbing first
-lets it be built against something that already works.
-
-## Using it
+## Playing a stream
 
 ```yaml
 external_components:
@@ -32,27 +26,63 @@ esp32:
   framework:
     type: esp-idf
 
+i2s_audio:
+  i2s_lrclk_pin: GPIO6
+  i2s_bclk_pin: GPIO5
+
+speaker:
+  - platform: i2s_audio
+    id: dac
+    dac_type: external
+    i2s_dout_pin: GPIO7
+    sample_rate: 48000
+    channel: stereo
+
+media_source:
+  - platform: iclforge
+    id: dolby
+
+media_player:
+  - platform: speaker_source
+    name: Player
+    media_pipeline:
+      speaker: dac
+      sources: [dolby]
+      format: NONE
+```
+
+`format: NONE` matters: with any other format Home Assistant converts the file before it sends it, and
+the board never sees the AC-3.
+
+| Option | Default | |
+|---|---|---|
+| `version` | `main` | The git ref of ICL Forge to build |
+| `buffer_size` | `32768` | Bitstream held between the network and the decoder: 0.57 s at 448 kbit/s |
+| `num_channels` | `2` | `1` folds to mono |
+| `task_stack_in_psram` | `false` | The decode task's 32 KB stack in PSRAM; needs `psram:` |
+
+The source takes `http://` and `https://` addresses whose file name ends in `.ac3`, `.ec3` or `.eac3`,
+so it can stand in one `sources:` list with ESPHome's `audio_http` for everything else; put it first. A
+wider stream is folded to stereo by the decoder's own downmix. Pause holds the connection open.
+
+## Using the decoder from another component
+
+```yaml
 iclforge:
-  version: main   # a git ref of iclforge itself that has firmware/esp-idf/iclforge
+  version: main
   buffer_size: 16384
 ```
 
-Two refs are in play and they are not the same thing. The `external_components`
-`ref` picks the version of *this ESPHome component*; `iclforge:`'s `version:`
-picks the version of *the library* it fetches. Pin both to tags for anything you
-intend to keep working.
+`buffer_size` is the framer's working buffer. The floor of 4,160 bytes is one syncframe plus the header
+of the next, which is what deciding where an access unit ends requires. 16 KB holds an independent
+substream and three dependents, the shape of an Atmos access unit.
 
-The component fetches the ESP-IDF component from `firmware/esp-idf/iclforge`, where the
-repository has it since the monorepo layout. A tag made before then keeps it at
-`esp-idf/iclforge` (v0.10.0-beta.1 does), so `version:` has to name a ref after the change: `main`,
-or the first release made from it.
+The `external_components` `ref` picks the version of this ESPHome component, and `version` the version
+of the library it fetches. Pin both to tags for anything you intend to keep working. `version` has to
+name a ref that has `firmware/esp-idf/iclforge` (v0.10.0-beta.1 has it at `esp-idf/iclforge`).
 
-`buffer_size` is the framer's working buffer. The floor of 4,160 bytes is one
-syncframe plus the header of the next, which is what deciding where an access
-unit ends requires; below that no access unit can ever be assembled. 16 KB is
-the size to use when the stream's shape is not known in advance — it holds an
-independent substream plus three dependents, the shape of an Atmos access unit,
-which the framer can hold and `FrameDecoder` cannot decode.
+The component compiles the whole project as C++23, which the library's headers need and ESPHome's
+default (C++20) is not.
 
 ## Which chips
 
@@ -68,8 +98,9 @@ The original ESP32 and the S2 are not in the manifest.
 ## Memory
 
 The probe's AC-3 rows peak at 47,772 to 58,645 bytes of heap, in the block form
-of the decoder; this component uses the whole-frame form and has not been
-measured. The part has 304,680 bytes of internal SRAM free under QEMU before
+of the decoder, which the media source uses. The media source adds its bitstream buffer and a
+32 KB stack for the decode task. The `iclforge:` component uses the whole-frame form and has not
+been measured. The part has 304,680 bytes of internal SRAM free under QEMU before
 ESPHome's own components and WiFi take their share, which is why PSRAM is worth
 having on a board that will also run WiFi — the library does not require it,
 but ESPHome is not the only thing on the part.
@@ -90,8 +121,7 @@ on publishing.
 
 ## Validation
 
-`esphome config` runs over
-[`tests/iclforge-test.yaml`](tests/iclforge-test.yaml) in CI, against a **local**
+`esphome config` runs over the files in [`tests/`](tests) in CI, against a **local**
 source pointing at the working tree. That exercises the schema and `to_code` —
 including the `add_idf_component` call, whose signature is not covered by any
 stability promise. CI also asserts that a `buffer_size` no access unit fits in

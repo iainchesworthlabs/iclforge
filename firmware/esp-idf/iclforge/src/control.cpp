@@ -17,6 +17,7 @@
 #include "esp_app_desc.h"
 #include "esp_chip_info.h"
 #include "esp_http_server.h"
+#include "esp_idf_version.h"
 #include "esp_psram.h"
 
 #include "iclforge/base/dynamic_range.hpp"
@@ -207,8 +208,11 @@ const char* chip_name(esp_chip_model_t model) {
             return "ESP32-H21";
         case CHIP_ESP32H4:
             return "ESP32-H4";
+// ESP-IDF 5.5, which ESPHome builds with by default, does not have this one.
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(6, 0, 0)
         case CHIP_ESP32S31:
             return "ESP32-S31";
+#endif
         default:
             return "unknown";
     }

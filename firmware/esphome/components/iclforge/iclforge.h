@@ -20,7 +20,7 @@
 // bytes and takes PCM back; nothing here touches an output device, because
 // which device is not this component's business.
 //
-// See __init__.py for what is deliberately absent.
+// iclforge_media_source.h is the player.
 
 // The component's namespace is esphome::iclforge, so the library's is written ::iclforge:: here.
 namespace esphome {
@@ -45,11 +45,12 @@ class IclForgeComponent : public Component {
   // out - a unit's end is found by reading the start of the next one.
   void finish();
 
-  // The next decoded frame, or nullptr when more input is needed. The returned
+  // The next decoded access unit of an AC-3 or E-AC-3 stream, or nullptr when
+  // more input is needed. The returned
   // channels stay valid until the next call.
   //
-  // Planar, in the decoder's own coded order, exactly as DecodedFrame::channels
-  // holds it - the caller decides what to do about layout, because a component
+  // Planar, in the decoder's own coded order, exactly as
+  // DecodedAccessUnit::channels holds it - the caller decides what to do about layout, because a component
   // that folded to stereo here would be imposing a choice on every consumer.
   const std::vector<std::vector<float>> *decode();
 
@@ -62,7 +63,10 @@ class IclForgeComponent : public Component {
   std::size_t buffer_size_;
   std::vector<std::byte> storage_;
   std::unique_ptr<::iclforge::ac3::io::AccessUnitAccumulator> accumulator_;
-  ::iclforge::ac3::FrameDecoder decoder_;
+  // Reads a plain AC-3 syncframe too. The object layer of an Atmos stream is not
+  // reconstructed: the channels are its bed, which is the complete mix.
+  ::iclforge::ac3::Eac3Decoder decoder_{
+      ::iclforge::ac3::DecoderConfig{.skip_object_reconstruction = true}};
   std::vector<std::vector<float>> channels_;
   std::uint64_t frames_{0};
   bool failed_{false};
