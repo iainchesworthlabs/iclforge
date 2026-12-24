@@ -9,7 +9,8 @@ InstallerType: nullsoft
 Scope: machine
 Dependencies:
   # The programs need the Visual C++ runtime. The packages have its DLLs after 0.11.0-beta.1
-  # (cmake/WindowsRuntime.cmake). In that release they have only its installer, which nothing starts.
+  # (cmake/WindowsRuntime.cmake). In that release they have only its installer, which
+  # nothing starts.
   PackageDependencies:
     - PackageIdentifier: Microsoft.VCRedist.2015+.x64
 Installers:

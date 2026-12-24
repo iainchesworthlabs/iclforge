@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Tests for merge_macos_trees.py, on trees shaped like an install of forge-gui.app.
 
-lipo is replaced by a stand-in, so the tests need no Mac and no LLVM. It keeps a file's architectures
-in its text, after a real Mach-O magic number.
+lipo is replaced by a stand-in, so the tests need no Mac and no LLVM. It keeps a file's
+architectures in its text, after a real Mach-O magic number.
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-import merge_macos_trees as mmt  # noqa: E402
+import merge_macos_trees as mmt
 
 MAGIC = b"\xcf\xfa\xed\xfe"
 FRAMEWORK = "forge-gui.app/Contents/Frameworks/QtCore.framework"
@@ -26,7 +26,7 @@ GUI = "forge-gui.app/Contents/MacOS/forge-gui"
 
 
 def read_archs(path: str) -> list[str]:
-    return Path(path).read_bytes()[len(MAGIC):].decode().split(":")[0].split()
+    return Path(path).read_bytes()[len(MAGIC) :].decode().split(":")[0].split()
 
 
 def fake_lipo(*arguments: str) -> str:
@@ -76,7 +76,9 @@ class MergeTest(unittest.TestCase):
         output = io.StringIO()
         trees = [str(self.root / name) for name in ("arm64", "x64", "merged")]
         with contextlib.redirect_stdout(output):
-            status = mmt.main([*trees, "--program", "bin/forge", "--app", "forge-gui.app", *options])
+            status = mmt.main(
+                [*trees, "--program", "bin/forge", "--app", "forge-gui.app", *options]
+            )
         return status, output.getvalue()
 
     def test_a_program_gets_both_architectures_and_stays_executable(self) -> None:

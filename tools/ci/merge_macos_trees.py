@@ -12,8 +12,8 @@ both trees, because a difference there means that one build did something the ot
 
 A symbolic link stays a link, and a file keeps its permissions. Both are what a bundle needs: an app
 whose executable has no execute permission does not start, and codesign refuses a framework whose
-Versions/Current is a directory ("bundle format is ambiguous"). The two trees must therefore arrive as
-a tar file, because actions/upload-artifact keeps neither. The images of v0.10.0-beta.1 and
+Versions/Current is a directory ("bundle format is ambiguous"). The two trees must therefore arrive
+as a tar file, because actions/upload-artifact keeps neither. The images of v0.10.0-beta.1 and
 v0.11.0-beta.1 were made without that. In the second, all 540 files have mode 0644 and there is no
 link. So --program and --app check the result, and a tree without them fails here.
 
@@ -33,8 +33,8 @@ import tempfile
 from pathlib import Path
 
 ARCHITECTURES = {"arm64", "x86_64"}
-# Thin and universal Mach-O, and the static archive, which lipo also joins. Read here and not asked of
-# lipo, so that a text file costs no process.
+# Thin and universal Mach-O, and the static archive, which lipo also joins. Read here and not asked
+# of lipo, so that a text file costs no process.
 MAGICS = (b"\xcf\xfa\xed\xfe", b"\xca\xfe\xba\xbe", b"\xca\xfe\xba\xbf", b"!<arch>\n")
 
 
@@ -53,11 +53,13 @@ def architectures(path: Path) -> set[str]:
     try:
         return set(lipo(str(path), "-archs").split())
     except subprocess.CalledProcessError:
-        return set()  # an archive of no Mach-O members, or a Java class, which shares a magic number
+        return (
+            set()
+        )  # an archive of no Mach-O members, or a Java class, which shares a magic number
 
 
 def same_code(a: Path, b: Path) -> bool:
-    """Whether two Mach-O files are equal without their signatures, which each install writes itself."""
+    """Whether two Mach-O files are equal without their signatures, which each install writes."""
     if filecmp.cmp(a, b, shallow=False):
         return True
     codesign = shutil.which("codesign")
@@ -65,14 +67,16 @@ def same_code(a: Path, b: Path) -> bool:
         return False
     with tempfile.TemporaryDirectory() as directory:
         copies = [Path(directory, "a"), Path(directory, "b")]
-        for source, copy in zip((a, b), copies):
+        for source, copy in zip((a, b), copies, strict=True):
             shutil.copy(source, copy)
-            subprocess.run([codesign, "--remove-signature", str(copy)], check=False, capture_output=True)
+            subprocess.run(
+                [codesign, "--remove-signature", str(copy)], check=False, capture_output=True
+            )
         return filecmp.cmp(*copies, shallow=False)
 
 
 def merge_file(name: str, arm64: Path, x64: Path, merged: Path) -> str | None:
-    """Merge one file that both trees have. `merged` is a copy of `x64`. Returns a problem, or None."""
+    """Merge one file of both trees. `merged` is a copy of `x64`. Returns a problem, or None."""
     a, x = architectures(arm64), architectures(x64)
     if not a or not x:
         if filecmp.cmp(arm64, x64, shallow=False):
@@ -82,8 +86,10 @@ def merge_file(name: str, arm64: Path, x64: Path, merged: Path) -> str | None:
         # Qt has files of one architecture in both installs (libworkerscriptplugin.dylib), and lipo
         # refuses to join two files of the same architecture.
         if not same_code(arm64, x64):
-            print(f"::warning::{name} is {' '.join(sorted(a))} in both trees and its code differs - "
-                  "the x86_64 tree's file is kept")
+            print(
+                f"::warning::{name} is {' '.join(sorted(a))} in both trees and its code differs - "
+                "the x86_64 tree's file is kept"
+            )
     elif a > x:
         shutil.copy2(arm64, merged)
     elif not x > a:
@@ -139,7 +145,7 @@ def check_program(merged: Path, name: str) -> list[str]:
 
 
 def check_app(merged: Path, name: str) -> list[str]:
-    """What stops an app bundle from starting: its executable, its Qt, the shape of its frameworks."""
+    """What stops an app bundle from starting: its executable, its Qt, its frameworks' shape."""
     contents = merged / name / "Contents"
     problems = check_program(merged, f"{name}/Contents/MacOS/{Path(name).stem}")
     frameworks = sorted((contents / "Frameworks").glob("*.framework"))
@@ -147,7 +153,9 @@ def check_app(merged: Path, name: str) -> list[str]:
         problems.append(f"{name} has no QtCore.framework")
     for framework in frameworks:
         shown = framework.relative_to(merged).as_posix()
-        if (framework / "Versions").is_dir() and not (framework / "Versions" / "Current").is_symlink():
+        if (framework / "Versions").is_dir() and not (
+            framework / "Versions" / "Current"
+        ).is_symlink():
             problems.append(f"{shown}/Versions/Current is not a symbolic link")
         binary = framework / framework.stem
         if binary.is_file():
@@ -158,12 +166,18 @@ def check_app(merged: Path, name: str) -> list[str]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Merge two macOS install trees into a universal one.")
+    parser = argparse.ArgumentParser(
+        description="Merge two macOS install trees into a universal one."
+    )
     parser.add_argument("arm64", type=Path)
     parser.add_argument("x64", type=Path)
     parser.add_argument("merged", type=Path, help="the tree to write, which must not exist")
-    parser.add_argument("--program", action="append", default=[], help="a program the result must hold")
-    parser.add_argument("--app", action="append", default=[], help="an app bundle the result must hold")
+    parser.add_argument(
+        "--program", action="append", default=[], help="a program the result must hold"
+    )
+    parser.add_argument(
+        "--app", action="append", default=[], help="an app bundle the result must hold"
+    )
     parser.add_argument("--allow-differences", action="store_true")
     options = parser.parse_args(argv)
 

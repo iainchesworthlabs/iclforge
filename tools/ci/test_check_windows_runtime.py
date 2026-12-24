@@ -14,7 +14,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import check_windows_runtime  # noqa: E402
+import check_windows_runtime
 
 SECTION_ADDRESS = 0x1000
 SECTION_OFFSET = 0x200
@@ -30,11 +30,17 @@ def image(*names: str, wide: bool = True) -> bytes:
         strings += name.encode("ascii") + b"\0"
     section = table + bytes(20) + strings
     fixed = 112 if wide else 96
-    optional = struct.pack("<H", 0x20B if wide else 0x10B).ljust(fixed - 4, b"\0") + struct.pack("<I", 16)
-    optional += struct.pack("<4I", 0, 0, SECTION_ADDRESS if names else 0, len(section)).ljust(128, b"\0")
+    optional = struct.pack("<H", 0x20B if wide else 0x10B).ljust(fixed - 4, b"\0") + struct.pack(
+        "<I", 16
+    )
+    optional += struct.pack("<4I", 0, 0, SECTION_ADDRESS if names else 0, len(section)).ljust(
+        128, b"\0"
+    )
     data = b"MZ".ljust(0x3C, b"\0") + struct.pack("<I", 0x40) + b"PE\0\0"
     data += struct.pack("<HHIIIHH", 0x8664, 1, 0, 0, 0, len(optional), 0) + optional
-    data += struct.pack("<8s4I16x", b".rdata", len(section), SECTION_ADDRESS, len(section), SECTION_OFFSET)
+    data += struct.pack(
+        "<8s4I16x", b".rdata", len(section), SECTION_ADDRESS, len(section), SECTION_OFFSET
+    )
     return data.ljust(SECTION_OFFSET, b"\0") + section
 
 
@@ -52,25 +58,39 @@ class CheckTest(unittest.TestCase):
 
     def test_the_names_of_an_import_table(self) -> None:
         for wide in (True, False):
-            self.assertEqual(check_windows_runtime.imports(image("KERNEL32.dll", "MSVCP140.dll", wide=wide)),
-                             ["kernel32.dll", "msvcp140.dll"])
+            self.assertEqual(
+                check_windows_runtime.imports(image("KERNEL32.dll", "MSVCP140.dll", wide=wide)),
+                ["kernel32.dll", "msvcp140.dll"],
+            )
         self.assertEqual(check_windows_runtime.imports(image()), [])
 
     def test_a_package_with_the_runtime(self) -> None:
-        status, output = self.run_on({"bin/forge.exe": image("MSVCP140.dll", "KERNEL32.dll"),
-                                      "bin/msvcp140.dll": image("KERNEL32.dll")})
+        status, output = self.run_on(
+            {
+                "bin/forge.exe": image("MSVCP140.dll", "KERNEL32.dll"),
+                "bin/msvcp140.dll": image("KERNEL32.dll"),
+            }
+        )
         self.assertEqual(status, 0, output)
 
     def test_a_package_with_the_installer_of_the_runtime_only(self) -> None:
-        status, output = self.run_on({"bin/forge.exe": image("VCRUNTIME140_1.dll"),
-                                      "bin/vc_redist.x64.exe": image("KERNEL32.dll")})
+        status, output = self.run_on(
+            {
+                "bin/forge.exe": image("VCRUNTIME140_1.dll"),
+                "bin/vc_redist.x64.exe": image("KERNEL32.dll"),
+            }
+        )
         self.assertEqual(status, 1)
         self.assertIn("bin/vcruntime140_1.dll is not in the package", output)
 
     def test_a_plugin_and_the_runtime_itself_are_examined(self) -> None:
-        status, output = self.run_on({"bin/forge.exe": image("MSVCP140.dll"),
-                                      "bin/msvcp140.dll": image("VCRUNTIME140.dll"),
-                                      "plugins/x/q.dll": image("MSVCP140_ATOMIC_WAIT.dll")})
+        status, output = self.run_on(
+            {
+                "bin/forge.exe": image("MSVCP140.dll"),
+                "bin/msvcp140.dll": image("VCRUNTIME140.dll"),
+                "plugins/x/q.dll": image("MSVCP140_ATOMIC_WAIT.dll"),
+            }
+        )
         self.assertEqual(status, 1)
         self.assertIn("vcruntime140.dll", output)
         self.assertIn("msvcp140_atomic_wait.dll", output)

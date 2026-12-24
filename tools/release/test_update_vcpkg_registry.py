@@ -13,7 +13,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import update_vcpkg_registry as registry_tool  # noqa: E402
+import update_vcpkg_registry as registry_tool
 
 
 class RegistryTest(unittest.TestCase):
@@ -31,7 +31,9 @@ class RegistryTest(unittest.TestCase):
         (self.port / "vcpkg.json").write_text(json.dumps(manifest), encoding="utf-8")
 
     def versions(self) -> list[dict]:
-        return json.loads((self.registry / "versions/i-/iclforge.json").read_text(encoding="utf-8"))["versions"]
+        return json.loads(
+            (self.registry / "versions/i-/iclforge.json").read_text(encoding="utf-8")
+        )["versions"]
 
     def test_each_version_keeps_its_own_tree(self) -> None:
         for version in ("1.0.0", "1.1.0"):
@@ -41,7 +43,9 @@ class RegistryTest(unittest.TestCase):
         for entry in self.versions():
             text = registry_tool.git(self.registry, "show", f"{entry['git-tree']}:vcpkg.json")
             self.assertEqual(json.loads(text)["version-semver"], entry["version-semver"])
-        baseline = json.loads((self.registry / "versions/baseline.json").read_text(encoding="utf-8"))
+        baseline = json.loads(
+            (self.registry / "versions/baseline.json").read_text(encoding="utf-8")
+        )
         self.assertEqual(baseline["default"]["iclforge"], {"baseline": "1.1.0", "port-version": 0})
 
     def test_a_second_run_changes_nothing(self) -> None:

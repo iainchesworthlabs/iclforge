@@ -283,7 +283,7 @@ These commands test the documentation:
 |---|---|
 | `python tools/checks/check_doc_paths.py` | It examines each path in the text. |
 | `python tools/ci/precheck.py` | It runs the two scripts above. |
-| `python -m mkdocs build --strict` | It builds the pages of the site. `tools/docs/build_site.py --out site` also builds the [API reference](docs/library/api-reference.md), and needs Doxygen. First run `pip install -r requirements/requirements-docs.txt`. |
+| `python -m mkdocs build --strict` | It builds the pages of the site. `tools/docs/build_site.py --out site` also builds the [API reference](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/library/api-reference.md), and needs Doxygen. First run `pip install -r requirements/requirements-docs.txt`. |
 
 **Language.** Write the documentation in ASD-STE100 Simplified Technical English (Issue 9). These are the rules that change a page the most:
 

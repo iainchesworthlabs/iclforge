@@ -28,8 +28,9 @@ VERSION_KEYS = ("version", "version-semver", "version-date", "version-string")
 
 
 def git(registry: Path, *arguments: str) -> str:
-    return subprocess.run(["git", "-C", str(registry), *arguments], check=True, capture_output=True,
-                          text=True).stdout.strip()
+    return subprocess.run(
+        ["git", "-C", str(registry), *arguments], check=True, capture_output=True, text=True
+    ).stdout.strip()
 
 
 def read(path: Path, default: dict) -> dict:
@@ -64,11 +65,15 @@ def update(registry: Path, port: Path) -> str:
     for entry in versions["versions"]:
         if entry.get(key) == version and entry.get("port-version", 0) == port_version:
             if entry["git-tree"] != tree:
-                raise ValueError(f"{name} {version}#{port_version} is in the registry with another content: "
-                                 "increase \"port-version\" in vcpkg.json")
+                raise ValueError(
+                    f"{name} {version}#{port_version} is in the registry with another content: "
+                    'increase "port-version" in vcpkg.json'
+                )
             break
     else:
-        versions["versions"].insert(0, {"git-tree": tree, key: version, "port-version": port_version})
+        versions["versions"].insert(
+            0, {"git-tree": tree, key: version, "port-version": port_version}
+        )
     write(versions_file, versions)
 
     baseline_file = registry / "versions" / "baseline.json"
@@ -81,7 +86,9 @@ def update(registry: Path, port: Path) -> str:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--registry", type=Path, required=True)
     parser.add_argument("--port", type=Path, default=ROOT / "packaging/vcpkg-port/iclforge")
     arguments = parser.parse_args()

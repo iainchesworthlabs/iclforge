@@ -205,7 +205,8 @@ Platform:
 MinimumOSVersion: 10.0.17763.0
 {installer_type}Dependencies:
   # The programs need the Visual C++ runtime. The packages have its DLLs after 0.11.0-beta.1
-  # (cmake/WindowsRuntime.cmake). In that release they have only its installer, which nothing starts.
+  # (cmake/WindowsRuntime.cmake). In that release they have only its installer, which
+  # nothing starts.
   PackageDependencies:
     - PackageIdentifier: Microsoft.VCRedist.2015+.x64
 Installers:
@@ -319,9 +320,11 @@ def bump_winget(root: Path, plan: BumpPlan, *, dry_run: bool) -> None:
         release_notes_url=release_notes_url,
         programs=(
             "forge (the command-line encoder\n"
-            "  and decoder), forge-gui (its desktop application) and hearth (a player and multi-room server)"
+            "  and decoder), forge-gui (its desktop application) and hearth (a player and "
+            "multi-room server)"
             if installed
-            else "forge (the command-line encoder\n  and decoder) and forge-gui (its desktop application)"
+            else "forge (the command-line encoder\n"
+            "  and decoder) and forge-gui (its desktop application)"
         ),
     )
     files = {

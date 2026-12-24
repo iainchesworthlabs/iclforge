@@ -25,7 +25,7 @@ def imports(image: bytes) -> list[str]:
     if image[:2] != b"MZ":
         raise ValueError("not a PE image")
     header = struct.unpack_from("<I", image, 0x3C)[0]
-    if image[header:header + 4] != b"PE\0\0":
+    if image[header : header + 4] != b"PE\0\0":
         raise ValueError("not a PE image")
     sections, optional_size = struct.unpack_from("<2xH12xH", image, header + 4)
     optional = header + 24
@@ -33,8 +33,10 @@ def imports(image: bytes) -> list[str]:
     directories = optional + {0x10B: 96, 0x20B: 112}[magic]
     if struct.unpack_from("<I", image, directories - 4)[0] <= IMPORT_DIRECTORY:
         return []
-    table = [struct.unpack_from("<8xIIII", image, optional + optional_size + 40 * index)
-             for index in range(sections)]
+    table = [
+        struct.unpack_from("<8xIIII", image, optional + optional_size + 40 * index)
+        for index in range(sections)
+    ]
 
     def offset(address: int) -> int:
         for virtual_size, start, raw_size, raw in table:
@@ -52,7 +54,7 @@ def imports(image: bytes) -> list[str]:
         if name == 0:
             return names
         start = offset(name)
-        names.append(image[start:image.index(b"\0", start)].decode("ascii").lower())
+        names.append(image[start : image.index(b"\0", start)].decode("ascii").lower())
         entry += 20
 
 
@@ -62,8 +64,11 @@ def missing_runtime(archive: zipfile.ZipFile) -> dict[str, list[str]]:
     programs = {PurePosixPath(name).parent for name in files if name.lower().endswith(".exe")}
     missing: dict[str, list[str]] = {}
     for directory in programs:
-        beside = {PurePosixPath(name).name.lower() for name in files
-                  if PurePosixPath(name).parent == directory}
+        beside = {
+            PurePosixPath(name).name.lower()
+            for name in files
+            if PurePosixPath(name).parent == directory
+        }
         for name in files:
             for needed in imports(archive.read(name)):
                 if RUNTIME.fullmatch(needed) and needed not in beside:
@@ -90,8 +95,10 @@ def main(arguments: list[str]) -> int:
             failed = True
             continue
         for needed, users in sorted(missing.items()):
-            print(f"::error::{path}: {needed} is not in the package, and {len(users)} file(s) need it "
-                  f"({users[0]}). See cmake/WindowsRuntime.cmake.")
+            print(
+                f"::error::{path}: {needed} is not in the package, and {len(users)} file(s) need "
+                f"it ({users[0]}). See cmake/WindowsRuntime.cmake."
+            )
             failed = True
         if not missing:
             print(f"{path}: the Visual C++ runtime is beside the programs")

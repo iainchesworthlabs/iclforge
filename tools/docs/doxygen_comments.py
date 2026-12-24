@@ -2,7 +2,8 @@
 """Doxygen input filter: read a header and write it with its comments as documentation comments.
 
 The headers explain themselves in ordinary `//` comments, which doxygen ignores. Rather than change
-about 21,000 lines, and ask every later one to follow, the filter turns them into what doxygen reads:
+about 21,000 lines, and ask every later one to follow, the filter turns them into what doxygen
+reads:
 
     // Text above a declaration.         ->  /// Text above a declaration.
     int bitrate = 192;  // kbit/s        ->  int bitrate = 192;  ///< kbit/s
@@ -17,25 +18,31 @@ from __future__ import annotations
 import re
 import sys
 
-# A line that is only a comment, and one that ends a declaration, a parameter or an enumerator before
-# its comment. The code part is matched with its strings, so that "http://" is not taken for a comment.
+# A line that is only a comment, and one that ends a declaration, a parameter or an enumerator
+# before its comment. The code part is matched with its strings, so that "http://" is not taken
+# for a comment.
 FULL_LINE = re.compile(r"^(\s*)//(?![/!])(.*)$")
-TRAILING = re.compile(r"^(\s*(?:\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])'|[^\"'/]|/(?!/)|(?<=\d)')*?)(\s*)//(?![/!])(.*)$")
+TRAILING = re.compile(
+    r"^(\s*(?:\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])'|[^\"'/]|/(?!/)|(?<=\d)')*?)(\s*)//(?![/!])(.*)$"
+)
 ENDS_DECLARATION = re.compile(r"(?:[;,]|^\s*\w+(?:\s*=\s*[\w:'+\-<>() ]+)?)$")
 # What doxygen would read as a command, an entity or an HTML tag.
 SPECIAL = re.compile(r"[\\@<&#]")
 RULE = re.compile(r"^\s*[-=*/]{3,}\s*$")
-# "--- metadata ---------": a heading inside a class, which would otherwise start the next member's text.
+# "--- metadata ---------": a heading inside a class, which would otherwise start the text of
+# the next member.
 HEADING = re.compile(r"^\s*[-=]{2,}\s.*[-=]{2,}\s*$")
 
 
 def texts_of(comments: list[str]) -> list[str]:
     """The lines of one comment with doxygen's own syntax escaped, and without rules and headings.
 
-    Code between backticks is taken literally, so an escape would show there. It can go on to the next
-    line. A backtick without a partner is escaped with the rest.
+    Code between backticks is taken literally, so an escape would show there. It can go on to the
+    next line. A backtick without a partner is escaped with the rest.
     """
-    text = "\n".join("" if RULE.match(comment) or HEADING.match(comment) else comment for comment in comments)
+    text = "\n".join(
+        "" if RULE.match(comment) or HEADING.match(comment) else comment for comment in comments
+    )
     parts = text.split("`")
     unpaired = parts.pop() if len(parts) % 2 == 0 else None
     parts[::2] = [SPECIAL.sub(r"\\\g<0>", part) for part in parts[::2]]
@@ -63,16 +70,24 @@ def convert(source: str) -> str:
             while end < len(lines) and FULL_LINE.match(lines[end]):
                 end += 1
             describes_next = end < len(lines) and lines[end].strip() not in ("", "}", "};")
-            describes_next = describes_next and not lines[end].lstrip().startswith(("#", "namespace"))
-            is_file_comment = (not seen_file_comment and not full.group(1) and end < len(lines)
-                               and not lines[end].strip())
+            describes_next = describes_next and not lines[end].lstrip().startswith(
+                ("#", "namespace")
+            )
+            is_file_comment = (
+                not seen_file_comment
+                and not full.group(1)
+                and end < len(lines)
+                and not lines[end].strip()
+            )
             if describes_next or is_file_comment:
                 matches = [match for line in lines[index:end] if (match := FULL_LINE.match(line))]
                 texts = texts_of([match.group(2) for match in matches])
-                for offset, (match, text) in enumerate(zip(matches, texts)):
+                for offset, (match, text) in enumerate(zip(matches, texts, strict=True)):
                     out[index + offset] = f"{match.group(1)}///{text}"
                 if is_file_comment:
-                    out[end] = r"/// \file"  # in the blank line, because it takes the rest of its line
+                    out[end] = (
+                        r"/// \file"  # in the blank line, because it takes the rest of its line
+                    )
                     seen_file_comment = True
             index = end
             continue

@@ -12,7 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import bump_manifests as bm  # noqa: E402
+import bump_manifests as bm
 
 ROOT = Path(__file__).resolve().parents[2]
 FORMULA = "packaging/homebrew/Formula/iclforge.rb"
@@ -28,7 +28,11 @@ class HomebrewTest(unittest.TestCase):
             (self.root / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(ROOT / name, self.root / name)
         self.plan = bm.BumpPlan(
-            version="9.8.7-beta.6", source_sha512="c" * 128, source_sha256="a" * 64, dmg_sha256="b" * 64)
+            version="9.8.7-beta.6",
+            source_sha512="c" * 128,
+            source_sha256="a" * 64,
+            dmg_sha256="b" * 64,
+        )
 
     def test_the_formula_changes_its_own_archive_and_not_the_resource(self) -> None:
         before = (self.root / FORMULA).read_text(encoding="utf-8")
@@ -36,7 +40,7 @@ class HomebrewTest(unittest.TestCase):
         after = (self.root / FORMULA).read_text(encoding="utf-8")
 
         def resource(text: str) -> str:
-            return text[text.index('resource "fast_float"'):]
+            return text[text.index('resource "fast_float"') :]
 
         self.assertEqual(resource(after), resource(before))
         self.assertIn("iclforge/archive/refs/tags/v9.8.7-beta.6.tar.gz", after)
@@ -52,10 +56,18 @@ class HomebrewTest(unittest.TestCase):
 class WingetTest(unittest.TestCase):
     def manifests(self, **digests: str) -> dict[str, str]:
         with tempfile.TemporaryDirectory() as directory:
-            plan = bm.BumpPlan(version="9.8.7-beta.6", source_sha512="c" * 128, source_sha256="a" * 64,
-                               repo="owner/iclforge", **digests)
+            plan = bm.BumpPlan(
+                version="9.8.7-beta.6",
+                source_sha512="c" * 128,
+                source_sha256="a" * 64,
+                repo="owner/iclforge",
+                **digests,
+            )
             bm.bump_winget(Path(directory), plan, dry_run=False)
-            return {path.name: path.read_text(encoding="utf-8") for path in Path(directory).rglob("*.yaml")}
+            return {
+                path.name: path.read_text(encoding="utf-8")
+                for path in Path(directory).rglob("*.yaml")
+            }
 
     def test_a_release_with_an_installer_uses_it(self) -> None:
         files = self.manifests(winzip_sha256="d" * 64, winexe_sha256="e" * 64)

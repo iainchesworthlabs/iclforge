@@ -11,9 +11,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import build_api_reference  # noqa: E402
-import build_site  # noqa: E402
-from doxygen_comments import convert  # noqa: E402
+import build_api_reference
+import build_site
+from doxygen_comments import convert
 
 
 class CommentTest(unittest.TestCase):
@@ -25,18 +25,28 @@ class CommentTest(unittest.TestCase):
         self.check("// One.\n// Two.\nint a;", "/// One.\n/// Two.\nint a;")
 
     def test_a_comment_after_a_declaration_with_its_next_line(self) -> None:
-        self.check("int a;  // one\n        // two\nint b;", "int a;  ///< one\n        ///< two\nint b;")
+        self.check(
+            "int a;  // one\n        // two\nint b;", "int a;  ///< one\n        ///< two\nint b;"
+        )
 
     def test_an_enumerator_and_a_parameter(self) -> None:
         self.check("    kA,  // a\n    kB = 0x2  // b", "    kA,  ///< a\n    kB = 0x2  ///< b")
 
     def test_the_first_free_comment_is_the_files(self) -> None:
-        self.check("#pragma once\n\n// The file.\n\n// Not a file.\n\nint a;",
-                   "#pragma once\n\n/// The file.\n/// \\file\n// Not a file.\n\nint a;")
+        self.check(
+            "#pragma once\n\n// The file.\n\n// Not a file.\n\nint a;",
+            "#pragma once\n\n/// The file.\n/// \\file\n// Not a file.\n\nint a;",
+        )
 
     def test_what_is_not_documentation_stays(self) -> None:
-        for source in ("}  // namespace x", '#include "a.hpp"  // for b', "if (a) {  // why",
-                       'auto u = "http://x";', "/// done already", "// about the include\n#include <a>"):
+        for source in (
+            "}  // namespace x",
+            '#include "a.hpp"  // for b',
+            "if (a) {  // why",
+            'auto u = "http://x";',
+            "/// done already",
+            "// about the include\n#include <a>",
+        ):
             self.check(source, source)
 
     def test_a_string_with_slashes_before_a_comment(self) -> None:
@@ -68,10 +78,25 @@ class LibraryTest(unittest.TestCase):
 
 class VersionTest(unittest.TestCase):
     def test_a_prerelease_comes_before_its_release(self) -> None:
-        tags = ["v1.0.0", "v0.12.0-beta.1", "v1.0.0-rc.1", "v0.9.0-beta.10", "v0.9.0-beta.2", "v1.0.0-beta.3"]
-        self.assertEqual(sorted(tags, key=build_site.order),
-                         ["v0.9.0-beta.2", "v0.9.0-beta.10", "v0.12.0-beta.1", "v1.0.0-beta.3",
-                          "v1.0.0-rc.1", "v1.0.0"])
+        tags = [
+            "v1.0.0",
+            "v0.12.0-beta.1",
+            "v1.0.0-rc.1",
+            "v0.9.0-beta.10",
+            "v0.9.0-beta.2",
+            "v1.0.0-beta.3",
+        ]
+        self.assertEqual(
+            sorted(tags, key=build_site.order),
+            [
+                "v0.9.0-beta.2",
+                "v0.9.0-beta.10",
+                "v0.12.0-beta.1",
+                "v1.0.0-beta.3",
+                "v1.0.0-rc.1",
+                "v1.0.0",
+            ],
+        )
 
     def test_a_name_that_is_no_tag_is_refused(self) -> None:
         with self.assertRaises(ValueError):
@@ -85,11 +110,17 @@ class VersionTest(unittest.TestCase):
             tags = build_site.write_index(versions)
             self.assertEqual(len(tags), build_site.KEEP)
             self.assertFalse((versions / "v0.1.0").exists())
-            self.assertEqual(json.loads((versions / "versions.json").read_text(encoding="utf-8")), tags)
-            self.assertIn(f"url=../{tags[0]}/", (versions / "latest/index.html").read_text(encoding="utf-8"))
+            self.assertEqual(
+                json.loads((versions / "versions.json").read_text(encoding="utf-8")), tags
+            )
+            self.assertIn(
+                f"url=../{tags[0]}/", (versions / "latest/index.html").read_text(encoding="utf-8")
+            )
 
     def test_an_old_page_says_so_and_is_not_indexed(self) -> None:
-        page = build_site.mark_as_old("<html><head><title>x</title></head><body class='a'>x", "v0.1.0", "../../")
+        page = build_site.mark_as_old(
+            "<html><head><title>x</title></head><body class='a'>x", "v0.1.0", "../../"
+        )
         self.assertIn('<head><meta name="robots" content="noindex">', page)
         self.assertIn("documentation of v0.1.0", page.split("<body class='a'>")[1])
 
