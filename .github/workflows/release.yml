@@ -343,6 +343,8 @@ jobs:
             "release-artifacts/iclforge-[0-9]*-Linux-aarch64-runtime.rpm|Linux aarch64 .rpm (linux-gcc-arm64)"
             "release-artifacts/iclforge-dev-*-Linux-aarch64.tar.gz|Linux aarch64 library archive (linux-gcc-arm64)"
             "release-artifacts/iclforge-[0-9]*-Darwin.dmg|macOS universal disk image (package-macos-universal)"
+            "release-artifacts/iclforge-hearth-*-Darwin.zip|macOS universal Hearth archive (package-macos-universal)"
+            "release-artifacts/iclforge-crucible-*-Darwin.zip|macOS universal Crucible archive (package-macos-universal)"
             "release-artifacts/forge-gui-*.AppImage|Linux AppImage (linux-appimage)"
             "release-artifacts/*.apk|Android APK (build-android)"
             # The sink firmware (package-esp32-firmware):

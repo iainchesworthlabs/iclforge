@@ -353,6 +353,8 @@ A release has one package for each operating system and architecture. If two com
 | macOS | arm64 and x86_64 (universal) | macos-llvm and macos-llvm-x64, joined by `package-macos-universal` | `.dmg` | `.zip`, which can be missing |
 | Android (Shield) | arm64 | build-android | `.apk` | None |
 | Crucible, Windows | x64 | windows-msvc | `iclforge-crucible-*-win64.zip` | None |
+| Crucible, macOS | arm64 and x86_64 (universal) | `package-macos-universal` | `iclforge-crucible-*-Darwin.zip` | None |
+| Hearth, macOS | arm64 and x86_64 (universal) | `package-macos-universal` | `iclforge-hearth-*-Darwin.zip` | None |
 | Crucible, Linux | x86_64 | linux-llvm | `iclforge-crucible-*-Linux-x86_64.tar.gz`, `iclforge-crucible_*_amd64.deb` | None |
 | Crucible, Linux | aarch64 | linux-llvm-arm64 | `iclforge-crucible-*-Linux-aarch64.tar.gz`, `iclforge-crucible_*_arm64.deb` | None |
 
@@ -362,7 +364,11 @@ A release also has the packages of Hearth ([Hearth](hearth/index.md)), a `forge-
 
 **Windows arm64.** The packages have no `forge-gui`, because the preset `windows-msvc-arm64` does not build it. The leg is experimental, so its failure does not fail the job. The step "Verify every documented package was built" of `release.yml` finds the missing packages and stops the release.
 
-**macOS.** `package-macos-universal` installs the two builds, joins their files with `lipo -create`, and makes the `.dmg` with `hdiutil`. It also tries to make the library archive, but the release continues if that fails.
+**macOS.** `package-macos-universal` gets the installed files of the two builds, and `tools/ci/merge_macos_trees.py` joins them with `lipo -create`. The job signs each application again, without a certificate. It makes the `.dmg` with `forge` and `forge-gui`, and a zip for each of Hearth and Crucible.
+
+Then the job opens the packages and starts `forge`, `forge-gui` and Hearth. If one of these steps fails, the release stops. The job also tries to make the library archive, but the release continues if that fails.
+
+The two builds send their files as a tar file. GitHub artifacts do not keep the execute permission or the symbolic links, and an application without them does not start. The `.dmg` of `v0.11.0-beta.1` has this fault.
 
 **Linux packages.** Each Linux library has three packages, like other C libraries:
 

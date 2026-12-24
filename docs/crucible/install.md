@@ -199,16 +199,16 @@ Before you start, read these two notes:
 
 ## macOS
 
-There is no macOS package in the releases, and there is no recorded run on a real Mac. The Core Audio
+The releases until v0.11.0-beta.1 have no macOS package. The next release has
+`iclforge-crucible-<version>-Darwin.zip`, for Apple Silicon and Intel. There is no recorded run on a real Mac. The Core Audio
 process tap, the device watcher and the macOS parts of Crucible are in the source, and they build. The two
-macOS CI jobs build them and run the tests. They also make `iclforge-crucible-<version>-Darwin.zip`, which
-`tools/ci/check_crucible_package.py` checks. You can get this file only from CI.
+macOS CI jobs build them and run the tests, and `tools/ci/check_crucible_package.py` checks the package.
 
 On the Apple Silicon CI computer, the first process tap did not return from `AudioDeviceCreateIOProcID`. Thus
 the default setting refuses the tap. Crucible on macOS lists the applications that use sound but does not
 capture them. To try the tap, set `ICLFORGE_MACOS_PROCESS_TAP` in the environment.
 
-To get Crucible for macOS, build it from source with `-DICLFORGE_BUILD_CRUCIBLE=ON`, or use the CI archive.
+Until that release, build Crucible for macOS from source with `-DICLFORGE_BUILD_CRUCIBLE=ON`.
 
 A driver is not necessary on macOS. A process tap mutes the application when it captures it, so there is no
 silent device and Crucible does not change the default output. A test on a Mac with a desktop and an audio
