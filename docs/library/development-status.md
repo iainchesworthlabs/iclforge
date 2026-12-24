@@ -223,7 +223,7 @@ We wrote this library from the TrueHD (MLP) Reference Specification, which is no
 | | Matroska `A_TRUEHD` | 🟢 | Medium | Important | Write and read; compared with FFmpeg in the two directions |
 | | MPEG-TS `stream_type` 0x83 (Blu-ray profile) | 🟢 | Medium | Important | Written with the `HDMV` registration. Read with or without it, in packets of 188 and 192 bytes. DVB and ATSC are refused |
 | | IEC 61937 MAT (data type 22) pack and unpack | 🟢 | Medium | Important | 24 access units in a burst of 61,440 bytes, the same as FFmpeg, byte for byte. There is no reference to read MAT. One receiver, an Onkyo TX-RZ740, played MAT from Hearth |
-| | Fragmented MP4 / CMAF, HLS, DASH | 🔴 | Low | Optional | The library can make fragments, but there is no codec string or manifest data, and `forge fmp4` refuses |
+| | Fragmented MP4 / CMAF, HLS, DASH | 🔴🔵 | Low | Optional | The library can make fragments, but no published document gives a codec string or manifest data (we looked again on 2026-12-24), and `forge fmp4` refuses. Accepted until a document does |
 | | `PassthroughSink` and device capability lists | 🟡 | Medium | Important | ALSA, PipeWire, WASAPI and Android can send MAT. Receivers played it from ALSA, PipeWire and Android |
 | | MP4 protected tracks (Common Encryption, `enca`) | 🔴 | Low | Optional | Refused with a name (`DemuxError::kProtectedTrack`), with no test for `mlpa` |
 | **Verification** | Shipping TrueHD interop | 🟡 | Low | Important | FFmpeg is the only reference in CI. The full set of DEE streams, on 2026-10-31, gave 87 PASS, 9 ALTER, 46 UNEXPLAINED and 0 FAIL from 142. The UNEXPLAINED results are open. The Dolby Reference Player accepted the streams that we tried, and one receiver played MAT |
@@ -244,7 +244,7 @@ We wrote this library from the TrueHD (MLP) Reference Specification, which is no
 | **Bridge** | IAB → Atmos encode (positions / gains) | 🟢 | High | Essential | `adm::build_iab` and `forge atmos-iab`. Each channel of Table 19 has a position, and the reserved codes are refused |
 | | Spread + `ObjectZoneControl` → JOC | 🟡🔵 | Medium | Important | A spread becomes an object size. A zone becomes one of six presets, or the smallest preset that includes all its zones. `forge atmos-iab` tells you what changed. Accepted: OAMD has only these presets |
 | | Decorrelation, snap tolerance | 🔴🔵 | Low | Nice-to-have | Read, and not kept. `forge atmos-iab` tells you. Accepted: OAMD has no field for them |
-| | More than 15 bed channels and objects besides the LFE | 🔴 | High | Important | `build_iab` returns `kTooManyChannels`. TS 103 420 §8.3.2.2 has a limit of 16 with the LFE, and nothing joins objects to decrease the number. The ADM bridge has the same limit |
+| | More than 15 bed channels and objects besides the LFE | 🟢 | High | Important | `reduce_objects` (`iclforge/objects/reduce.hpp`) mixes a maximum of 128 into the 15 that TS 103 420 §8.3.2.2 permits with the LFE. `forge atmos-iab`, `atmos-adm` and `truehd-atmos` use it, also for ADM. We did not compare it with the reduction of a different tool |
 | **Writer** | IAB encode | 🟢 | Low | Nice-to-have | `write_iaframe` and `write_iabitstream`, with `encode_dlc` for lossless audio |
 | | MXF Track File write (ST 2067-201) | 🟢 | Low | Nice-to-have | `write_mxf_iab`. It refuses what ST 2067-201 does not permit. FFmpeg and Netflix Photon 5.1.0-rc.3 found no error ([Validation](../verification.md#imf-iab-track-files)) |
 

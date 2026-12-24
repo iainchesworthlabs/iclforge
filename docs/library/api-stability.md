@@ -36,7 +36,7 @@ The [header map](header-map.md) lists the headers that you usually use. This pag
 | `iclforge/ac3/meta/bsi.hpp`, `drc.hpp`, `loudness.hpp`, `mixing.hpp`, `qc.hpp` | Public. |
 | `iclforge/render/spatial.hpp` | Public. |
 | `iclforge/render/layout.hpp`, `render.hpp`, `routing.hpp`, `trim_delay.hpp`, `identify.hpp`, `float_biquad.hpp` | **Experimental**. The ESP32 player and Hearth share the renderer and the speaker management, and Hearth can still change them. |
-| `iclforge/ac3/oba/atmos.hpp`, `joc.hpp`, `oamd.hpp`, `motion.hpp`, `scene.hpp`, `scene_osc.hpp` | Public. This includes `iclforge::objects::oba::joc`. |
+| `iclforge/ac3/oba/atmos.hpp`, `joc.hpp`, `oamd.hpp`, `motion.hpp`, `reduce.hpp`, `scene.hpp`, `scene_osc.hpp` | Public. This includes `iclforge::objects::oba::joc`. |
 | `iclforge/objects/joc_domain.hpp` | Public. `AtmosConfig` and `reconstruct()` use `joc::Domain`. |
 | `iclforge/objects/emdf.hpp` | Public. |
 | `iclforge/ac3/emdf/frame_layout.hpp` | Internal. `strip_objects` and `iclforge::ac3::signing` use it to read a frame. |

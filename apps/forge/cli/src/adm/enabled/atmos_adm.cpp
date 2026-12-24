@@ -30,7 +30,7 @@ std::expected<AdmAtmosSource, std::string> load_adm_atmos_source(std::string_vie
     // dangling the moment this function returns.
     auto document = std::make_shared<iclforge::adm::AdmDocument>(std::move(*parsed));
 
-    auto bridged = iclforge::adm::build(*document, programme_id);
+    auto bridged = iclforge::adm::build(*document, programme_id, iclforge::adm::kMasterObjectSlots);
     if (!bridged) {
         return std::unexpected(std::string(iclforge::adm::describe(bridged.error())));
     }

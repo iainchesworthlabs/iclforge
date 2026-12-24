@@ -40,6 +40,7 @@ Some of these types also have a name in `iclforge::ac3`. They are the same types
 |---|---|
 | `iclforge/objects/placement.hpp` | `ObjectPlacement`: one object in one frame (position, gain, LFE send, extent, snap and zones). `AtmosEncoder::encode_frame` takes one for each object. |
 | `iclforge/objects/motion.hpp` | `Keyframe`, `KeyframePath`, `OrbitPath`, `ObjectPath`, `evaluate_placements`: makes the placements from keyframes or an orbit. `forge atmos` and the `atmos` mode of `live` use it. |
+| `iclforge/objects/reduce.hpp` | `reduce_objects`, `ReduceOptions`, `ReducedObjects`: mixes the bed channels and objects of a large master into the number that a stream carries. |
 | `iclforge/objects/scene.hpp` | `ObjectScene`, `SceneObject`, `AutomationPoint`, `SceneCursor`: objects with names, automation and interpolation. A scene can be JSON (`to_json`, `scene_from_json`) or keyframe text. `SceneCursor` takes live changes. `forge atmos-path`, `atmos-encode` and the GUI use it. |
 | `iclforge/objects/scene_osc.hpp` | `parse_osc_packet`, `parse_osc_packet_into`, `apply`: reads OSC 1.0 datagrams and applies them to a `SceneCursor`. It has no socket. `forge live positions=osc:<port>` and the live room of the GUI use it. |
 | `iclforge/objects/oamd.hpp` | The Object Audio Metadata payload |

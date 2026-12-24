@@ -510,6 +510,8 @@ A 9.1.6 master has fifteen speaker feeds and an LFE, and thus it fits. The statu
 
 A stream has only one LFE. If a master has two (LFE and LFE2), the command adds them together and gives a warning. The command refuses a master that contains only an LFE, because an Atmos stream needs a speaker feed or an object.
 
+**More objects than the stream carries.** An E-AC-3 Atmos stream carries 15 bed channels and objects, and the LFE. The limit of `truehd-atmos` is the same. AC-4 carries 64 with the LFE. A master can have a maximum of 128. From a larger master than the stream carries, the commands mix the sources that are nearest to each other into shared objects. A warning gives the two numbers and the average distance that a source moved. `codec=ac4` keeps the most separation.
+
 #### AC-4 objects from a WAV
 
 `atmos-encode` with `codec=ac4` writes AC-4 objects from the channels of a WAV file, or from `src=`, `map=` and `offset=`. The coding is A-JOC by default, or direct with `coding=direct`. The output is a raw stream with the CRC of Part 2 Annex G (or without it, `crc=off`). For an `.mp4`, `.m4a` or `.mov` output, it is an MP4 file. [GUI → Objects & motion](../gui/objects-and-motion.md#ac-4-objects) shows this command, and the two write the same bytes.

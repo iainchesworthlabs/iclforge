@@ -278,7 +278,8 @@ constexpr std::array<Command, 50> kCommands{{
      "Encodes an ADM BWF master (BS.2076-2 ADM XML in BW64 or RF64) to E-AC-3 with JOC (the "
      "default). With codec=ac4, it makes an AC-4 object substream: coding=ajoc (the default) or "
      "coding=direct. Each bed channel and object of the audioProgramme becomes a dynamic object, "
-     "and moves as the file tells it to. No scene file is necessary. Only in builds with "
+     "and moves as the file tells it to. No scene file is necessary. If the master has more of them "
+     "than the stream can carry, the command mixes the nearest ones together. Only in builds with "
      "-DICLFORGE_BUILD_ADM=ON",
      topic::kAtmos | topic::kMeta | topic::kObjects,
      Needs::kAdm,
@@ -290,7 +291,9 @@ constexpr std::array<Command, 50> kCommands{{
      "E-AC-3 with JOC (the default). The input is a bare .iab file or an MXF Track File. With "
      "codec=ac4, it makes an AC-4 object substream: coding=ajoc (the default) or coding=direct. "
      "Each bed channel and object of the file becomes a dynamic object, and moves as the file "
-     "tells it to. No scene file is necessary. Only in builds with -DICLFORGE_BUILD_ADM=ON",
+     "tells it to. No scene file is necessary. If the master has more of them than the stream can "
+     "carry, the command mixes the nearest ones together. Only in builds with "
+     "-DICLFORGE_BUILD_ADM=ON",
      topic::kAtmos | topic::kMeta | topic::kObjects,
      Needs::kAdm,
      [](const Args& x) { return run_atmos_iab(x.str(1), x.str(2), x.u32(3, 448), x.meta); }},
@@ -416,7 +419,8 @@ constexpr std::array<Command, 50> kCommands{{
     {"truehd-atmos", 3, "<objects.wav|master.adm.wav> <out.thd|out.mkv|out.mp4|out.ts> [paths.txt]",
      "Encodes the object channels of a TrueHD Atmos stream. The input is 2 to 16 channels of 24 "
      "bit PCM at 48, 96 or 192 kHz, or an ADM master (BW64; needs -DICLFORGE_BUILD_ADM=ON). An "
-     "ADM master gives its LFE first, then its beds and objects, on their own paths. The two "
+     "ADM master gives its LFE first, then its beds and objects, on their own paths. If there are "
+     "more than fit, the command mixes the nearest ones together. The two "
      "higher rates are provisional: there is no record that a Dolby tool read the object metadata "
      "there. At all three rates, the bed is 7.1 and the metadata frame is 1536 samples. The "
      "objects go in substream 3 (restart sync 0x31EC). The first channel is the LFE "
