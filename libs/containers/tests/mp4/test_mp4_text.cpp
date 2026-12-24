@@ -24,7 +24,8 @@ namespace mp4 = iclforge::containers::mp4;
 std::string number(std::uint64_t value, int bytes) {
     std::string out;
     for (int i = bytes - 1; i >= 0; --i) {
-        out.push_back(static_cast<char>((value >> (8 * i)) & 0xFFU));
+        // Past the value's own eight bytes there are zeros, which a shift by 64 or more does not give.
+        out.push_back(i < 8 ? static_cast<char>((value >> (8 * i)) & 0xFFU) : '\0');
     }
     return out;
 }
