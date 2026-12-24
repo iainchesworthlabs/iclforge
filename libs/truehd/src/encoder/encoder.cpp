@@ -119,6 +119,78 @@ struct StageSpec {
     return {StageSpec{0, 1}, StageSpec{2, six - 1}, StageSpec{six, channels - 1}};
 }
 
+// What an MLP major sync says about a channel assignment (TH spec §5.2, App. D): the arrangement of
+// format_info's low five bits, and the last of the 8 bytes after substream_info. The specification
+// does not describe those bytes. Their values are the ones FFmpeg's MLP streams of each layout,
+// rate and word length have (ERRATA.md entry 103).
+struct MlpArrangement {
+    std::uint32_t assignment = 0;
+    std::uint8_t arrangement = 0;
+    std::uint8_t last_byte = 0;
+};
+
+constexpr std::array<MlpArrangement, 11> kMlpArrangements{{
+    {0x02, 0x00, 0x1F},  // C
+    {0x01, 0x01, 0x1B},  // L R
+    {0x81, 0x02, 0x1F},  // L R Cs
+    {0x09, 0x03, 0x19},  // L R Ls Rs
+    {0x05, 0x04, 0x03},  // L R LFE
+    {0x03, 0x07, 0x1A},  // L R C
+    {0x83, 0x08, 0x1F},  // L R C Cs
+    {0x0B, 0x09, 0x18},  // L R C Ls Rs
+    {0x07, 0x0A, 0x02},  // L R C LFE
+    {0x87, 0x0B, 0x1F},  // L R C LFE Cs
+    {0x0F, 0x0C, 0x00},  // L R C LFE Ls Rs
+}};
+
+[[nodiscard]] const MlpArrangement* mlp_arrangement_of(std::uint32_t assignment) noexcept {
+    for (const MlpArrangement& entry : kMlpArrangements) {
+        if (entry.assignment == assignment) {
+            return &entry;
+        }
+    }
+    return nullptr;
+}
+
+// TH spec §1.4: the code of a word length, the inverse of mlp_word_bits().
+[[nodiscard]] unsigned mlp_word_code(int bits) noexcept {
+    return bits == 16 ? 0U : bits == 20 ? 1U : 2U;
+}
+
+// The substreams of the bed. An MLP stream is one substream of up to six channels, as FFmpeg's
+// encoder writes it (ERRATA.md entry 103).
+[[nodiscard]] std::vector<StageSpec> stages_of(const EncoderConfig& config, unsigned ratebits,
+                                               std::uint32_t assignment) {
+    if (config.kind == StreamKind::kMlp) {
+        return {StageSpec{0, config.channels - 1}};
+    }
+    return stage_layout(config.channels, ratebits, assignment);
+}
+
+// Why the encoder does not write this configuration as MLP; empty if it does.
+[[nodiscard]] std::string_view mlp_problem(const EncoderConfig& config) noexcept {
+    if (config.channels > 6) {
+        return "an MLP stream has 1 to 6 channels (TH spec §10.3)";
+    }
+    if (config.object_channels > 0) {
+        return "an MLP stream has no object channels: object_channels must be 0";
+    }
+    if (config.downmix != DownmixMode::kNone) {
+        return "MLP is written as one substream, without the downmix presentations";
+    }
+    if (config.stereo_mode != 0 || config.channel_meaning != ChannelMeaning{}) {
+        return "an MLP major sync has no 2 channel mode and no channel meaning (TH spec §5.2)";
+    }
+    const std::uint32_t assignment = config.channel_assignment != 0
+                                         ? config.channel_assignment
+                                         : default_channel_assignment(config.channels);
+    if (mlp_arrangement_of(assignment) == nullptr) {
+        return "MLP is written for C, L R, L R Cs, L R Ls Rs, L R LFE, L R C, L R C Cs, "
+               "L R C Ls Rs, L R C LFE, L R C LFE Cs and L R C LFE Ls Rs only (TH spec App. D)";
+    }
+    return {};
+}
+
 // The restart sync of a substream (TH spec §7.2, v3.9): 0x31EA, or 0x31EB (noise_type set).
 // FFmpeg's decoder takes a substream of more than 6 channels (a channel above 5) only with
 // noise_type set, whether or not the stream uses noise (ERRATA.md entry 32). §7.2 says substream 1
@@ -372,7 +444,7 @@ struct DownmixPlan {
     std::vector<MatrixSpec> stereo;
     fold(plan.rear, rear);  // the decoder undoes the stereo steps first, so they are folded last
     fold(plan.stereo, stereo);
-    matrices = stereo;
+    matrices = std::move(stereo);
     matrices.insert(matrices.end(), rear.begin(), rear.end());
     return reduced;
 }
@@ -676,7 +748,7 @@ struct Encoder::Impl {
           ratebits(ratebits_of(configuration.sample_rate)),
           nominal(nominal_samples_per_access_unit(ratebits)),
           interval_units(configuration.restart_interval_units),
-          stages(stage_layout(configuration.channels, ratebits, assignment)),
+          stages(stages_of(configuration, ratebits, assignment)),
           cadence{configuration.restart_interval_units, configuration.major_sync_interval_units},
           peak_model(configuration.sample_rate, nominal,
                      declared_peak_rate_bps(configuration.peak_data_rate_bps,
@@ -769,13 +841,11 @@ struct Encoder::Impl {
     [[nodiscard]] std::expected<std::vector<EncodedAccessUnit>, EncodeError> schedule(
         std::vector<HeldUnit> fresh, bool final);
     [[nodiscard]] MajorSync make_major_sync() const;
+    void make_mlp_fields(MajorSync& sync) const;
     void reset_stream();
 };
 
 std::string_view Encoder::refusal_reason(const EncoderConfig& config) {
-    if (config.kind != StreamKind::kTrueHd) {
-        return "only TrueHD (0xF8726FBA) is written; MLP is not (ERRATA.md)";
-    }
     if (!is_sample_rate(config.sample_rate)) {
         return "the sample rate is not 44.1, 48, 88.2, 96, 176.4 or 192 kHz (TH spec §1.4)";
     }
@@ -894,6 +964,11 @@ std::string_view Encoder::refusal_reason(const EncoderConfig& config) {
     if (config.experimental.iir || config.experimental.lsb_bypass) {
         return "ExperimentalTools::iir and lsb_bypass are not written yet";
     }
+    if (config.kind == StreamKind::kMlp) {
+        if (const std::string_view problem = mlp_problem(config); !problem.empty()) {
+            return problem;
+        }
+    }
     if (config.downmix == DownmixMode::kStandard) {
         for (const double gain :
              {config.downmix_gains.centre, config.downmix_gains.surround, config.downmix_gains.lfe,
@@ -965,9 +1040,35 @@ void Encoder::Impl::reset_stream() {
     }
 }
 
+// The fields of an MLP major sync that are not a TrueHD one's (TH spec §5.2). The flags,
+// substream_info and the 8 bytes after it have no description in the specification: they are what
+// FFmpeg's MLP streams have for the same rate, word length and channels (ERRATA.md entry 103).
+void Encoder::Impl::make_mlp_fields(MajorSync& sync) const {
+    const MlpArrangement& entry = *mlp_arrangement_of(assignment);  // create() checked it
+    const unsigned word = mlp_word_code(config.bits);
+    constexpr std::uint32_t kNoGroup2 = 0x0F0F'0000U;
+    sync.format_info = (std::uint32_t{word} << 28U) | (std::uint32_t{ratebits} << 20U) | kNoGroup2 |
+                       entry.arrangement;
+    sync.flags = kMajorSyncFlagsMlp;
+    const bool quad_rate = rate_factor(ratebits) >= 2;
+    // 9, 13 and 17 at 44.1, 88.2 and 176.4 kHz; 10, 14 and 18 at 48, 96 and 192.
+    const unsigned rate_code = ((ratebits & 8U) != 0 ? 9U : 10U) + 4U * (ratebits & 7U);
+    sync.substream_info =
+        static_cast<std::uint8_t>(0x04U | (quad_rate ? 2U : 0U) | (config.channels <= 2 ? 1U : 0U));
+    sync.channel_meaning_bytes = {static_cast<std::uint8_t>((rate_code << 3U) | 4U | word),
+                                  static_cast<std::uint8_t>((1U << config.channels) - 1U),
+                                  0,
+                                  0,
+                                  0x80,
+                                  0x80,
+                                  0,
+                                  entry.last_byte};
+    sync.size_bytes = kMajorSyncBaseBytes;
+}
+
 MajorSync Encoder::Impl::make_major_sync() const {
     MajorSync sync;
-    sync.kind = StreamKind::kTrueHd;
+    sync.kind = config.kind;
     // TH spec §5.1. FFmpeg's streams put the same channel assignment in the six channel field (as
     // far as 6 channels fit) and in the eight channel field; the modifiers are 0 except that a
     // mono stream has 3 in all three ("not used") and a stereo one the 2 channel mode.
@@ -998,6 +1099,10 @@ MajorSync Encoder::Impl::make_major_sync() const {
     sync.peak_data_rate = static_cast<std::uint16_t>(raw);
     sync.num_substreams = static_cast<std::uint8_t>(stages.size());
     sync.extended_substream_info = 0;
+    if (config.kind == StreamKind::kMlp) {
+        make_mlp_fields(sync);
+        return sync;
+    }
     // TH spec §6.4's bit table does not fit the streams (ERRATA.md entry 17): 0x14 with one
     // substream, 0x3C with two, 0x7C with three (Dolby's own 2, 6 and 8 channel streams; the Dolby
     // Reference Player refuses the 8 channel presentation of a three substream stream that has
@@ -1290,7 +1395,9 @@ std::expected<std::vector<HeldUnit>, EncodeError> Encoder::Impl::code_interval(
     shape.nominal = nominal;
     const std::size_t n = shape.samples();
     const int padding = static_cast<int>(n - valid_frames);
-    const bool final_unit_padded = padding > 0;
+    // The end-of-stream marker counts the padding. An MLP stream has none, so its last unit keeps
+    // the zero samples (ERRATA.md entries 14 and 103).
+    const bool marked_padding = padding > 0 && config.kind != StreamKind::kMlp;
 
     // The planes of the input, one per channel: the bed's first, then the objects' (TH spec §15).
     // When the bed is made from the objects the caller gives the objects alone and the bed's planes
@@ -1940,7 +2047,7 @@ std::expected<std::vector<HeldUnit>, EncodeError> Encoder::Impl::code_interval(
             // stream that does not end on a unit boundary with the end-of-stream marker
             // (ERRATA.md entry 14).
             const std::size_t used = w.bit_count();
-            const bool marker = last && final_unit_padded;
+            const bool marker = last && marked_padding;
             std::size_t payload_bytes = round_up_even((used + (marker ? 32U : 0U) + 7U) / 8U);
             std::size_t fill = payload_bytes * 8U - used - (marker ? 32U : 0U);
             while (fill > 0) {
@@ -2093,7 +2200,7 @@ std::expected<std::vector<HeldUnit>, EncodeError> Encoder::Impl::code_interval(
                                                   "the decoder refused the unit it was given"));
             }
             const DecodedAccessUnit& got = **decoded;
-            const int expected_samples = nominal - unit.padding_samples;
+            const int expected_samples = nominal - (marked_padding ? unit.padding_samples : 0);
             const std::size_t base =
                 static_cast<std::size_t>(au) * static_cast<std::size_t>(nominal);
             if (const auto mismatch = detail::verify_mismatch(

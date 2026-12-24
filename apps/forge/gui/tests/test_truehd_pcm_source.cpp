@@ -155,7 +155,6 @@ TEST_CASE("the TrueHD player names the speakers and fills its rate model", "[gui
     REQUIRE(source.has_value());
     const auto& info = (*source)->info();
     REQUIRE(info.layout.size() == 6);
-    CHECK(forge_gui::truehd_wav_channel_mask(info.layout, info.channels) == 0x60F);
     CHECK(info.rate.declared_bps > 0);
     CHECK(info.rate.max_unit_rate_bps > 0);
     CHECK(info.rate.violations == 0);
@@ -247,6 +246,46 @@ TEST_CASE("the exported WAV is the 24-bit WAV forge decode writes", "[gui][trueh
         }
     }
     CHECK(hex(iclforge::base::crypto::sha256(s32le)) == kFixtures[0].sha256);
+}
+
+TEST_CASE("the exported WAV of a 7.1 stream has the back pair first, as forge decode writes it",
+          "[gui][truehd]") {
+    // The stream's order is L R C LFE Ls Rs Lrs Rrs, which the player's planes keep.
+    const fs::path stream = fs::path{ICLFORGE_GUI_FIXTURE_DIR} / ".." / ".." / ".." / ".." / ".." /
+                            "testdata" / "truehd" / "handbuilt" / "hb_eight_channels.thd";
+    auto source = forge_gui::TruehdPcmSource::open(stream);
+    REQUIRE(source.has_value());
+    REQUIRE((*source)->info().channels == 8);
+    std::vector<std::vector<float>> planar;
+    const std::size_t frames = (*source)->read(0, 200, planar);
+    REQUIRE(frames == 200);
+    const fs::path wav = fs::temp_directory_path() /
+                         ("forge-gui-truehd-export-71-" +
+                          std::to_string(std::hash<std::string>{}(stream.string())) + ".wav");
+    REQUIRE(forge_gui::write_truehd_wav24(**source, wav).empty());
+    std::ifstream in{wav, std::ios::binary};
+    const std::vector<char> raw{std::istreambuf_iterator<char>{in},
+                                std::istreambuf_iterator<char>{}};
+    in.close();
+    fs::remove(wav);
+    REQUIRE(raw.size() > 68 + (frames * 8 * 3));
+    const auto byte_at = [&raw](std::size_t at) {
+        return static_cast<std::uint32_t>(static_cast<unsigned char>(raw[at]));
+    };
+    CHECK((byte_at(40) | (byte_at(41) << 8U)) == 0x63F);
+    constexpr std::array<std::size_t, 8> kStreamChannel{0, 1, 2, 3, 6, 7, 4, 5};
+    bool equal = true;
+    for (std::size_t n = 0; n < frames; ++n) {
+        for (std::size_t c = 0; c < 8; ++c) {
+            const std::size_t at = 68 + (((n * 8) + c) * 3);
+            const std::uint32_t word =
+                (byte_at(at) << 8U) | (byte_at(at + 1) << 16U) | (byte_at(at + 2) << 24U);
+            const double expected = static_cast<double>(planar[kStreamChannel[c]][n]) * 8388608.0;
+            equal = equal && (static_cast<std::int32_t>(word) >> 8) ==
+                                 static_cast<std::int32_t>(std::lround(expected));
+        }
+    }
+    CHECK(equal);
 }
 
 // --- a TrueHD track in a container ---------------------------------------------------------------

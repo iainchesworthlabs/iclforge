@@ -39,6 +39,7 @@ ScrollView {
         spacing: Theme.gap * 2
 
         Card {
+            objectName: "truehdPresentationCard"
             ordinal: "01"
             title: qsTr("Presentation")
             framed: true
@@ -46,7 +47,8 @@ ScrollView {
             Text {
                 Layout.fillWidth: true
                 text: qsTr("A TrueHD stream carries a 2 channel, a 6 channel and an 8 channel presentation as "
-                          + "substreams, each built on the ones before it. Best plays the highest, and reading "
+                          + "substreams, each built on the ones before it. Automatic plays the one that matches "
+                          + "the output and the speaker layout, Best plays the highest, and reading "
                           + "fewer is less work. The channels are placed on the speaker layout; one it has no "
                           + "speaker for is panned between those it has.")
                 color: Theme.textMuted
@@ -60,8 +62,9 @@ ScrollView {
                        elide: Text.ElideRight; Layout.preferredWidth: root.labelWidth }
                 SegmentedControl {
                     accessibleName: qsTr("Presentation")
-                    currentValue: root.settings.truehdPresentation ?? "best"
+                    currentValue: root.settings.truehdPresentation ?? "automatic"
                     model: [
+                        { value: "automatic", label: qsTr("Automatic") },
                         { value: "best", label: qsTr("Best") },
                         { value: "2ch", label: qsTr("2 channels") },
                         { value: "6ch", label: qsTr("6 channels") },
@@ -114,8 +117,8 @@ ScrollView {
             Text {
                 Layout.fillWidth: true
                 text: qsTr("A file can hold a TrueHD track and an AC-3, E-AC-3 or AC-4 track, as a Blu-ray "
-                          + "remux does. Hearth decodes the TrueHD itself and cannot send it on as it is "
-                          + "yet. Automatic plays the AC-3, E-AC-3 or AC-4 track where the output takes "
+                          + "remux does. Hearth decodes the TrueHD, or sends it as it is to an output that "
+                          + "takes it. Automatic plays the AC-3, E-AC-3 or AC-4 track where the output takes "
                           + "that as a bitstream, a receiver, and the TrueHD track everywhere else. TrueHD "
                           + "always plays the TrueHD, and Compressed always the other track. A change "
                           + "applies from the next item.")
@@ -164,7 +167,7 @@ ScrollView {
             title: qsTr("This stream")
             framed: true
             flat: true
-            summary: root.truehd === undefined ? qsTr("Nothing TrueHD is playing.") : ""
+            summary: root.truehd === undefined ? qsTr("No TrueHD stream plays now.") : ""
 
             Text {
                 Layout.fillWidth: true

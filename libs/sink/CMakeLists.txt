@@ -35,12 +35,24 @@ target_link_libraries(iclforge_sink_decode PUBLIC iclforge::sink iclforge::ac3 i
                                                   iclforge::truehd)
 target_link_libraries(iclforge_sink_decode PRIVATE iclforge::warnings iclforge::coverage)
 
+# The playing outputs (include/iclforge/sink/playing_outputs.hpp): the decoded streams, and PCM, FLAC
+# and Opus, played through an output device each frame at the time the server gave it, by the scheduler
+# (scheduled_sink.hpp) over iclforge::audio's shared-mode output (frame_device.hpp). A target of its own:
+# the test sink writes files and links no audio backend. hearth-player and Hearth for Android link it.
+add_library(iclforge_sink_play STATIC src/frame_device.cpp src/playing_outputs.cpp src/scheduled_sink.cpp)
+add_library(iclforge::sink_play ALIAS iclforge_sink_play)
+target_link_libraries(iclforge_sink_play PUBLIC iclforge::sink iclforge::sink_decode iclforge::render)
+target_link_libraries(iclforge_sink_play PRIVATE iclforge::ac3 iclforge::audio iclforge::sendspin
+                                                 iclforge::warnings iclforge::coverage)
+
 # The pass-through output (include/iclforge/sink/passthrough.hpp): a burst output that rebuilds each
 # Sendspin burst chunk into the IEC 61937 burst it came from and keeps a link alive with null
 # bursts. A target of its own, so that a program that decodes its streams (hearth-testsink) or
 # writes them down does not link what only a bitstreaming one needs: the burst rebuild
 # (iclforge::containers) and the frame header reader (iclforge::ac3).
-add_library(iclforge_sink_passthrough STATIC src/passthrough_output.cpp)
+# With it, the output that chooses between passing a stream through and decoding it
+# (include/iclforge/sink/route_output.hpp), which is given both.
+add_library(iclforge_sink_passthrough STATIC src/passthrough_output.cpp src/route_output.cpp)
 add_library(iclforge::sink_passthrough ALIAS iclforge_sink_passthrough)
 target_link_libraries(iclforge_sink_passthrough PUBLIC iclforge::sink iclforge::containers iclforge::ac3)
 target_link_libraries(iclforge_sink_passthrough PRIVATE iclforge::warnings iclforge::coverage)

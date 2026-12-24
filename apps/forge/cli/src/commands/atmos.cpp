@@ -44,6 +44,7 @@
 #include "../adm/atmos_adm.hpp"
 #include "../adm/atmos_iab.hpp"
 #include "content_signature.hpp"
+#include "object_reduction.hpp"
 
 namespace forge_cli::commands {
 
@@ -1334,9 +1335,26 @@ int run_atmos_adm(std::string_view in_path, std::string_view out_path, std::uint
     }
     warn_summed_lfe(in_path, lfe.size());
 
+    // A master may hold more than the stream carries: E-AC-3 Atmos fifteen objects besides the LFE,
+    // AC-4 64 with it.
+    const bool to_ac4 = meta.take_codec == iclforge::ac3::plan::Codec::kAc4;
+    const std::size_t most =
+        to_ac4 ? iclforge::apps::kAc4MaxObjects - (lfe.empty() ? 0U : 1U) : kAtmosObjects;
+    std::vector<std::vector<float>> mixed;
+    if (!reduce_to_fit(
+            in_path,
+            {.max_objects = most,
+             .sample_rate = source->sample_rate,
+             .block_samples = to_ac4
+                                  ? static_cast<std::size_t>(iclforge::apps::kAc4ObjectFrameSamples)
+                                  : static_cast<std::size_t>(iclforge::ac3::kSamplesPerFrame)},
+            source->is_bed, source->paths, source->pcm, mixed)) {
+        return kExitInput;
+    }
+
     // codec=ac4: AC-4 as this command's output codec, the ADM master's
     // bed/object channels going into E9's object encoder rather than AtmosEncoder below.
-    if (meta.take_codec == iclforge::ac3::plan::Codec::kAc4) {
+    if (to_ac4) {
         return run_atmos_objects_to_ac4("ADM BWF", source->sample_rate, source->is_bed,
                                         source->paths, source->pcm, lfe, in_path, out_path,
                                         bitrate, meta);
@@ -1348,11 +1366,8 @@ int run_atmos_adm(std::string_view in_path, std::string_view out_path, std::uint
     }
 
     const auto count = source->channel_count();
-    if (count < 1 || count > 15) {
-        fmt::println(stderr,
-                     "error: 1 to 15 bed/object channels (the bed's LFE is the 16th, and TS 103 "
-                     "420 §8.3.2.2 caps the total at 16); {} resolved {} channel(s)",
-                     in_path, count);
+    if (count < 1) {
+        fmt::println(stderr, "error: {} names no bed or object channel", in_path);
         return kExitInput;
     }
 
@@ -1487,9 +1502,26 @@ int run_atmos_iab(std::string_view in_path, std::string_view out_path, std::uint
     }
     warn_summed_lfe(in_path, lfe.size());
 
+    // A master may hold more than the stream carries: E-AC-3 Atmos fifteen objects besides the LFE,
+    // AC-4 64 with it.
+    const bool to_ac4 = meta.take_codec == iclforge::ac3::plan::Codec::kAc4;
+    const std::size_t most =
+        to_ac4 ? iclforge::apps::kAc4MaxObjects - (lfe.empty() ? 0U : 1U) : kAtmosObjects;
+    std::vector<std::vector<float>> mixed;
+    if (!reduce_to_fit(
+            in_path,
+            {.max_objects = most,
+             .sample_rate = source->sample_rate,
+             .block_samples = to_ac4
+                                  ? static_cast<std::size_t>(iclforge::apps::kAc4ObjectFrameSamples)
+                                  : static_cast<std::size_t>(iclforge::ac3::kSamplesPerFrame)},
+            source->is_bed, source->paths, source->pcm, mixed)) {
+        return kExitInput;
+    }
+
     // codec=ac4: AC-4 as this command's output codec, the IAB file's
     // Bed/Object channels going into E9's object encoder rather than AtmosEncoder below.
-    if (meta.take_codec == iclforge::ac3::plan::Codec::kAc4) {
+    if (to_ac4) {
         return run_atmos_objects_to_ac4("IAB", source->sample_rate, source->is_bed, source->paths,
                                         source->pcm, lfe, in_path, out_path, bitrate, meta);
     }
@@ -1500,11 +1532,8 @@ int run_atmos_iab(std::string_view in_path, std::string_view out_path, std::uint
     }
 
     const auto count = source->channel_count();
-    if (count < 1 || count > 15) {
-        fmt::println(stderr,
-                     "error: 1 to 15 Bed/Object channels (the bed's LFE is the 16th, and TS 103 "
-                     "420 §8.3.2.2 caps the total at 16); {} resolved {} channel(s)",
-                     in_path, count);
+    if (count < 1) {
+        fmt::println(stderr, "error: {} names no Bed or Object channel", in_path);
         return kExitInput;
     }
 

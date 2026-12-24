@@ -139,6 +139,47 @@ TestCase {
         verify(H.textItem(page, "Bitstream information") !== null, "no Bitstream information card for AC-3");
     }
 
+    // A file with two audio tracks: the page lists them, and the one picked is what it describes and
+    // what plays from then on. A file with one track has no picker.
+    function test_trackPickerChoosesTheTrackThatPlays() {
+        const film = TestServices.stageTwoTracks(shortAc3, longEac3, "Two tracks.mp4");
+        verify(film.length > 0, "the two-track file was not staged");
+        HearthController.addFiles([film, shortAc3]);
+        tryVerify(function() { return HearthController.queue.length === 2; }, 10000);
+        const page = makePage();
+        const combo = findChild(page, "trackCombo");
+        verify(combo !== null);
+        HearthController.inspectItem(1);
+        tryVerify(function() { return HearthController.inspectedMedia.path === shortAc3; }, 10000);
+        verify(!combo.visible, "a bare stream has a track picker");
+
+        HearthController.inspectItem(0);
+        tryVerify(function() { return HearthController.inspectedMedia.codec === "ac3"
+                                      && HearthController.inspectedMedia.path === film; }, 10000);
+        tryCompare(combo, "count", 3, 5000);
+        verify(combo.visible);
+        compare(combo.displayText, "Automatic");
+        compare(combo.textAt(1), "Track 1 · AC-3 · eng");
+        compare(combo.textAt(2), "Track 2 · E-AC-3 · eng");
+
+        HearthController.playItem(0);
+        tryCompare(HearthController, "state", "playing", 10000);
+        testCase.parent.Window.window.requestActivate();
+        tryVerify(function() { return testCase.parent.Window.window.active; }, 5000);
+        combo.forceActiveFocus();
+        tryVerify(function() { return combo.activeFocus; }, 5000);
+        keyClick(Qt.Key_Down);
+        keyClick(Qt.Key_Down);
+        tryVerify(function() { return HearthController.queue[0].track === 2; }, 5000,
+                  "the picker did not reach the queue");
+        tryVerify(function() { return HearthController.inspectedMedia.codec === "eac3"; }, 10000,
+                  "the page still describes the first track");
+        tryVerify(function() { return HearthController.queue[0].codecBadge === "E3"
+                                      && HearthController.state === "playing"; }, 10000,
+                  "the item does not play the track that was picked: " + HearthController.queue[0].codecBadge);
+        compare(combo.displayText, "Track 2 · E-AC-3 · eng");
+    }
+
     function test_copyAndExportJson() {
         queueTwo();
         const page = makePage();

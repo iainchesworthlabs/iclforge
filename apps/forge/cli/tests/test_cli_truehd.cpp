@@ -27,6 +27,7 @@
 #include "iclforge/base/crypto/thrift_binary.hpp"
 #include "iclforge/base/loudness.hpp"
 #include "iclforge/base/speaker.hpp"
+#include "iclforge/containers/mpegts/reader.hpp"
 #include "iclforge/objects/emdf.hpp"
 #include "iclforge/objects/oamd.hpp"
 #include "iclforge/truehd/core/crc.hpp"
@@ -1012,6 +1013,11 @@ void patch_mask(const fs::path& path, std::uint32_t mask) {
               static_cast<std::streamsize>(bytes.size()));
 }
 
+// The channel mask a WAVE_FORMAT_EXTENSIBLE file states.
+std::uint32_t channel_mask_of(const fs::path& path) {
+    return static_cast<std::uint32_t>(le(read_bytes(path), 40, 4));
+}
+
 std::string digest_of(const Wav& wav) {
     return hex(iclforge::base::crypto::sha256(wav.s32le));
 }
@@ -1023,7 +1029,7 @@ TEST_CASE("a TrueHD stream decoded, encoded and decoded again gives the same PCM
     const fs::path dir = scratch_dir();
     for (const auto& item : fixture_list()) {
         if (item["codec"] != "truehd") {
-            continue;  // the encoder writes TrueHD, not MLP
+            continue;  // this case is about TrueHD
         }
         const std::string name = item["name"];
         DYNAMIC_SECTION(name) {
@@ -1106,19 +1112,18 @@ TEST_CASE("truehd-encode reads the speakers of the WAV's channel mask",
         REQUIRE(run_cli("truehd-encode \"" + wav.string() + "\" \"" + stream.string() + "\" verify",
                         log) == 0);
         REQUIRE(run_cli("decode \"" + stream.string() + "\" \"" + out.string() + "\"", log) == 0);
-        CHECK(read_text(log).find("(L R C LFE Ls Rs Lrs Rrs)") != std::string::npos);
-        // decode writes the stream's order, L R C LFE Ls Rs Lrs Rrs: the WAV's with its back pair
-        // (columns 4 and 5) and its side pair (6 and 7) swapped.
+        // The stream has L R C LFE Ls Rs Lrs Rrs; decode writes the WAV's own order and states it.
+        CHECK(read_text(log).find("(L R C LFE Lrs Rrs Ls Rs)") != std::string::npos);
         const Wav decoded = read_wav(out);
         REQUIRE(decoded.channels == 8);
+        CHECK(channel_mask_of(out) == 0x63F);
         REQUIRE(decoded.s32le.size() == samples.size() * 4);
-        constexpr std::array<std::size_t, 8> kWavOfStream{0, 1, 2, 3, 6, 7, 4, 5};
         bool equal = true;
         for (std::size_t n = 0; n < kFrames && equal; ++n) {
             for (std::size_t c = 0; c < 8 && equal; ++c) {
                 const auto got =
                     static_cast<std::int32_t>(le(decoded.s32le, (n * 8 + c) * 4, 4)) >> 8;
-                equal = got == samples[n * 8 + kWavOfStream[c]];
+                equal = got == samples[n * 8 + c];
             }
         }
         CHECK(equal);
@@ -1162,6 +1167,29 @@ TEST_CASE("truehd-encode options, containers and refusals", "[forge-cli][truehd]
         }
     }
 
+    SECTION("a .mlp name gives an MLP stream that decodes to the same samples") {
+        const fs::path stream = dir / "options.mlp";
+        const fs::path out = dir / "options_mlp.wav";
+        REQUIRE(run_cli("truehd-encode " + in + "\"" + stream.string() + "\" verify", log) == 0);
+        const std::vector<std::byte> bytes = read_bytes(stream);
+        REQUIRE(bytes.size() > 24);
+        CHECK(bytes[7] == std::byte{0xBB});  // 0xF8726FBB after the unit's four byte header
+        CHECK(bytes[8] == std::byte{0x2F});  // 24 bit words, one group
+        REQUIRE(run_cli("decode \"" + stream.string() + "\" \"" + out.string() + "\"", log) == 0);
+        CHECK(digest_of(read_wav(out)) == expected);
+
+        // A 16 bit source is declared as 16 bit words.
+        const fs::path narrow = dir / "options_16.wav";
+        REQUIRE(run_cli("decode \"" + fixture("mlp_quad_s16.mlp").string() + "\" \"" +
+                            narrow.string() + "\"",
+                        log) == 0);
+        REQUIRE(run_cli("truehd-encode \"" + narrow.string() + "\" \"" + stream.string() + "\"",
+                        log) == 0);
+        CHECK(read_bytes(stream)[8] == std::byte{0x0F});
+        REQUIRE(run_cli("decode \"" + stream.string() + "\" \"" + out.string() + "\"", log) == 0);
+        CHECK(digest_of(read_wav(out)) == digest_of(read_wav(narrow)));
+    }
+
     SECTION("the bare stream on stdout is the file") {
         const fs::path stream = dir / "options_file.thd";
         const fs::path piped = dir / "options_stdout.thd";
@@ -1173,9 +1201,15 @@ TEST_CASE("truehd-encode options, containers and refusals", "[forge-cli][truehd]
     }
 
     SECTION("a name, an option or a rate the encoder cannot write is a usage error") {
-        CHECK(run_cli("truehd-encode " + in + "\"" + (dir / "refused.mlp").string() + "\"", log) ==
-              kExitUsage);
-        CHECK(read_text(log).find("TrueHD, not MLP") != std::string::npos);
+        // MLP has no downmix presentation and no channel meaning to write.
+        CHECK(run_cli("truehd-encode " + in + "\"" + (dir / "refused.mlp").string() +
+                          "\" truehd-downmix=standard",
+                      log) == kExitUsage);
+        CHECK(read_text(log).find("without the downmix") != std::string::npos);
+        CHECK(run_cli("truehd-encode " + in + "\"" + (dir / "refused.mlp").string() +
+                          "\" truehd-dialnorm-2ch=31",
+                      log) == kExitUsage);
+        CHECK(read_text(log).find("no channel meaning") != std::string::npos);
         CHECK(run_cli("truehd-encode " + in + "\"" + (dir / "refused.wav").string() + "\"", log) ==
               kExitUsage);
         const std::string out = "\"" + (dir / "refused.thd").string() + "\" ";
@@ -1569,6 +1603,176 @@ TEST_CASE("a TrueHD transport stream is Blu-ray's, and remux defaults to it",
                 CHECK_FALSE(fs::exists(out));
             }
         }
+    }
+}
+
+TEST_CASE("an .m2ts output is Blu-ray's source packets, with the AC-3 core truehd-core= names",
+          "[forge-cli][truehd][containers][m2ts]") {
+    const ToneFiles& tone = tone_files();
+    const fs::path log = tone.dir / "m2ts.log";
+    const std::vector<std::byte> stream = read_bytes(tone.thd);
+    const auto demuxed = [&](const fs::path& file) {
+        const auto bytes = read_bytes(file);
+        CHECK(bytes.size() % 6144 == 0);
+        auto out = iclforge::containers::mpegts::demux(bytes);
+        REQUIRE(out.has_value());
+        CHECK(out->stream.packet_size == 192);
+        CHECK(out->stream.truehd);
+        return std::move(*out);  // its payloads are views into its storage
+    };
+    const auto core_frames = [](const iclforge::containers::mpegts::Demuxed& file) {
+        std::vector<std::byte> core;
+        std::vector<std::byte> units;
+        for (const auto& payload : file.payloads) {
+            const bool ac3 = payload[0] == std::byte{0x0B} && payload[1] == std::byte{0x77};
+            auto& part = ac3 ? core : units;
+            part.insert(part.end(), payload.begin(), payload.end());
+        }
+        return std::pair{core, units};
+    };
+
+    SECTION("without one") {
+        const fs::path out = tone.dir / "plain.m2ts";
+        REQUIRE(run_cli("ts " + cli_arg(tone.thd) + cli_arg(out), log) == 0);
+        const auto [core, units] = core_frames(demuxed(out));
+        CHECK(core.empty());
+        CHECK(units == stream);
+        // truehd-encode writes the same file from the WAV.
+        const fs::path direct = tone.dir / "direct.m2ts";
+        REQUIRE(run_cli("truehd-encode " + cli_arg(tone.wav) + cli_arg(direct), log) == 0);
+        CHECK(read_bytes(direct) == read_bytes(out));
+    }
+
+    SECTION("a file's frames and an encoded core") {
+        const fs::path ac3 = tone.dir / "core.ac3";
+        REQUIRE(run_cli("transcode " + cli_arg(tone.thd) + cli_arg(ac3) + "448", log) == 0);
+        const std::vector<std::byte> source = read_bytes(ac3);
+        const fs::path from_file = tone.dir / "from_file.m2ts";
+        REQUIRE(
+            run_cli("ts " + cli_arg(tone.thd) + cli_arg(from_file) + "truehd-core=" + cli_arg(ac3),
+                    log) == 0);
+        CHECK(read_text(log).find("AC-3 core: ") != std::string::npos);
+        const auto [core, units] = core_frames(demuxed(from_file));
+        CHECK(units == stream);
+        // As many frames as start while the TrueHD plays, from the first.
+        REQUIRE_FALSE(core.empty());
+        REQUIRE(core.size() <= source.size());
+        CHECK(std::equal(core.begin(), core.end(), source.begin()));
+        CHECK(source.size() - core.size() <= 2 * 1792);
+
+        const fs::path encoded = tone.dir / "encoded.m2ts";
+        REQUIRE(run_cli("ts " + cli_arg(tone.thd) + cli_arg(encoded) + "truehd-core=448", log) ==
+                0);
+        CHECK(read_bytes(encoded) == read_bytes(from_file));
+
+        // decode and demux see the TrueHD alone.
+        const fs::path wav = tone.dir / "from_core.wav";
+        REQUIRE(run_cli("decode " + cli_arg(from_file) + cli_arg(wav), log) == 0);
+        const fs::path reference = tone.dir / "from_thd.wav";
+        REQUIRE(run_cli("decode " + cli_arg(tone.thd) + cli_arg(reference), log) == 0);
+        CHECK(read_bytes(wav) == read_bytes(reference));
+    }
+
+    SECTION("what is refused writes nothing") {
+        const fs::path eac3 = tone.dir / "core.ec3";
+        REQUIRE(run_cli("eac3-sine " + cli_arg(eac3) + "1", log) == 0);
+        const fs::path refused = tone.dir / "refused.m2ts";
+        struct Case {
+            std::string args;
+            std::string message;
+        };
+        const fs::path ts = tone.dir / "refused.ts";
+        for (const Case& c :
+             {Case{"ts " + cli_arg(tone.thd) + cli_arg(ts) + "truehd-core=448", "an .m2ts file"},
+              Case{"truehd-encode " + cli_arg(tone.wav) + cli_arg(ts) + "truehd-core=448",
+                   "an .m2ts file"},
+              Case{"ts " + cli_arg(tone.thd) + cli_arg(refused) + "truehd-core=" + cli_arg(eac3),
+                   "AC-3 at 48 kHz"},
+              Case{"ts " + cli_arg(eac3) + cli_arg(refused) + "truehd-core=448", "is not TrueHD"},
+              Case{"ts " + cli_arg(tone.thd) + cli_arg(refused) + "truehd-core=none.ac3",
+                   "cannot read"}}) {
+            CAPTURE(c.args);
+            CHECK(run_cli(c.args, log) != 0);
+            CHECK(read_text(log).find(c.message) != std::string::npos);
+            CHECK_FALSE(fs::exists(refused));
+            CHECK_FALSE(fs::exists(ts));
+        }
+    }
+}
+
+TEST_CASE("transcode of TrueHD at 96 and 192 kHz gives AC-3 at 48 kHz",
+          "[forge-cli][truehd][transcode]") {
+    const fs::path dir = scratch_dir();
+    const fs::path log = dir / "resampled.log";
+    for (const std::string rate : {"96", "192", "88", "176"}) {
+        CAPTURE(rate);
+        const fs::path source =
+            fs::path{ICLFORGE_TRUEHD_FIXTURE_DIR} / ("truehd_st" + rate + "_s24.thd");
+        const fs::path out = dir / ("resampled_" + rate + ".ac3");
+        REQUIRE(run_cli("transcode " + cli_arg(source) + cli_arg(out) + "192", log) == 0);
+        const auto bytes = read_bytes(out);
+        const auto scanned = iclforge::ac3::io::scan(bytes);
+        REQUIRE(scanned.has_value());
+        const bool family_44 = rate == "88" || rate == "176";
+        CHECK(iclforge::ac3::sample_rate_hz(scanned->sample_rate) == (family_44 ? 44100U : 48000U));
+        CHECK(read_text(log).find("resampled to") != std::string::npos);
+        // As long as the source, to a frame at each end.
+        const auto info = iclforge::truehd::probe_stream(read_bytes(source));
+        REQUIRE(info.has_value());
+        std::size_t units = 0;
+        const auto thd = read_bytes(source);
+        iclforge::truehd::ElementaryReader reader(thd);
+        while (reader.next()) {
+            ++units;
+        }
+        const double seconds = static_cast<double>(units) * info->samples_per_access_unit /
+                               static_cast<double>(info->sample_rate);
+        const double coded = static_cast<double>(scanned->access_units.size()) * 1536.0 /
+                             (family_44 ? 44100.0 : 48000.0);
+        CHECK(coded >= seconds - 0.001);
+        CHECK(coded <= seconds + 0.07);
+    }
+}
+
+TEST_CASE("a transport stream whose programme goes to another codec or language is warned about",
+          "[forge-cli][containers]") {
+    namespace mt = iclforge::test::multi_track;
+    const fs::path dir = scratch_dir();
+    const fs::path log = dir / "programme.log";
+    const fs::path ec3 = dir / "programme.ec3";
+    REQUIRE(run_cli("eac3-sine " + cli_arg(ec3) + "1", log) == 0);
+    const std::vector<std::byte> stream = read_bytes(ec3);
+    const auto scanned = iclforge::ac3::io::scan(stream);
+    REQUIRE(scanned.has_value());
+    const mt::Track english{
+        .codec = mt::Codec::kEac3, .units = scanned->access_units, .language = "eng"};
+    const mt::Track french{
+        .codec = mt::Codec::kEac3, .units = scanned->access_units, .language = "fra"};
+    const std::vector<std::byte> unit(100);
+    const mt::Track truehd{.codec = mt::Codec::kTruehd, .units = {unit}};
+    const auto first = mt::mpegts_file(std::array{english});
+    struct Case {
+        std::vector<std::byte> second;
+        std::string message;
+    };
+    for (const Case& c :
+         {Case{mt::mpegts_file(std::array{truehd, french}),
+               "goes on in another language after its eng audio"},
+          Case{mt::mpegts_file(std::array{truehd}), "goes on in another codec after its E-AC-3"}}) {
+        CAPTURE(c.message);
+        const fs::path ts = dir / "programme.ts";
+        std::ofstream file(ts, std::ios::binary);
+        for (const auto* part : {&first, &c.second}) {
+            file.write(reinterpret_cast<const char*>(part->data()),
+                       static_cast<std::streamsize>(part->size()));
+        }
+        file.close();
+        const fs::path out = dir / "programme_out.ec3";
+        REQUIRE(run_cli("demux " + cli_arg(ts) + cli_arg(out), log) == 0);
+        CHECK(read_text(log).find(c.message) != std::string::npos);
+        CHECK(read_bytes(out) == stream);
+        REQUIRE(run_cli("decode " + cli_arg(ts) + cli_arg(dir / "programme.wav"), log) == 0);
+        CHECK(read_text(log).find(c.message) != std::string::npos);
     }
 }
 

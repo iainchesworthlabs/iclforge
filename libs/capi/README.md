@@ -2,7 +2,7 @@
 
 # capi
 
-The C API over the AC-3, AC-4 and TrueHD libraries and the lyrics reader: plain C11, opaque handles and POD structs, for bindings and callers that cannot link C++23.
+The C API of the AC-3, AC-4 and TrueHD libraries and the lyrics reader. It is C11 with opaque handles and simple structures, for bindings and programs that cannot link C++23.
 
 A library.
 
@@ -15,8 +15,8 @@ A library.
 
 - `include/iclforge/capi/`: the public headers
 - `src/`: the implementation and its private headers
-- `tests/`: its tests, one binary
-- `fuzz/`: its libFuzzer harnesses, with their seeds and regressions
+- `tests/`: the tests, in one program
+- `fuzz/`: the libFuzzer harnesses, with their seeds and regressions
 
 ## Build and test
 
@@ -25,8 +25,8 @@ cmake --preset config-linux-gcc && cmake --build --preset build-linux-gcc
 ctest --preset test-linux-gcc -L capi
 ```
 
-All the projects are in the one CMake build; `ctest -L` runs this project's tests alone.
+All the projects are in one CMake build. `ctest -L` runs only the tests of this project.
 
-The table of projects, what each uses and the rules it is held to:
+For the table of the projects and their rules, see
 [`tools/checks/projects.json`](../../tools/checks/projects.json) and the
 [projects page](../../docs/projects.md).

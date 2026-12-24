@@ -2,7 +2,7 @@
 
 # hearth
 
-Hearth: the reference player: its engine (the queue, the transport, the output decision), the Qt application, and the test sink and test server.
+Hearth: the reference player: its engine (the queue, the transport, the output decision), the Qt application, hearth-player (the sink with no window), and the test sink and test server.
 
 A app.
 
@@ -17,8 +17,8 @@ cmake --preset config-linux-gcc && cmake --build --preset build-linux-gcc
 ctest --preset test-linux-gcc -L hearth
 ```
 
-All the projects are in the one CMake build; `ctest -L` runs this project's tests alone.
+All the projects are in one CMake build. `ctest -L` runs only the tests of this project.
 
-The table of projects, what each uses and the rules it is held to:
+For the table of the projects and their rules, see
 [`tools/checks/projects.json`](../../tools/checks/projects.json) and the
 [projects page](../../docs/projects.md).

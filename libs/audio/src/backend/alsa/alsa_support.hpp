@@ -6,9 +6,12 @@
 #include <cstddef>
 #include <cstdint>
 #include <fmt/format.h>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <utility>
+
+#include "iclforge/audio/speakers.hpp"
 
 // The handful of things capture.cpp, monitor.cpp and passthrough.cpp all need
 // from libasound, kept in one place so the three cannot drift.
@@ -106,12 +109,24 @@ private:
 // is a failure the caller wanted, and alsa-lib's line is more specific about
 // the device name than any error code can be.
 //
-// The handler is process-global, so this is only sound while one thread is
-// enumerating - which is the only way enumeration is ever called.
+// The handler is process-global, and two threads do walk the cards: the device
+// watcher's, and whichever one is enumerating. So the scopes are counted, and
+// the caller's handler goes back when the last of them ends.
 class QuietErrors {
 public:
-    QuietErrors() : saved_(snd_lib_error) { snd_lib_error_set_handler(&silent); }
-    ~QuietErrors() { snd_lib_error_set_handler(saved_); }
+    QuietErrors() {
+        const std::lock_guard lock(mutex_);
+        if (depth_++ == 0) {
+            saved_ = snd_lib_error;
+            snd_lib_error_set_handler(&silent);
+        }
+    }
+    ~QuietErrors() {
+        const std::lock_guard lock(mutex_);
+        if (--depth_ == 0) {
+            snd_lib_error_set_handler(saved_);
+        }
+    }
     QuietErrors(const QuietErrors&) = delete;
     QuietErrors& operator=(const QuietErrors&) = delete;
 
@@ -119,7 +134,9 @@ private:
     // Discards every argument: this IS the silence QuietErrors installs.
     static void silent(const char*, int, const char*, int, const char*, ...) {}
 
-    snd_lib_error_handler_t saved_;
+    static inline std::mutex mutex_;
+    static inline int depth_ = 0;
+    static inline snd_lib_error_handler_t saved_ = nullptr;
 };
 
 // ---------------------------------------------------------------------------
@@ -243,6 +260,53 @@ void for_each_pcm(snd_pcm_stream_t stream, Visitor&& visit) {
         return -1;
     }
     return static_cast<int>(value);
+}
+
+// The SPEAKER_* bit an ALSA channel position names (iclforge::audio::speakers.hpp).
+// 0 for the positions that are not a speaker - SND_CHMAP_NA (a channel to
+// leave alone), MONO, and the two "unknown" values - and for a position
+// WAVEFORMATEXTENSIBLE has no bit for.
+[[nodiscard]] inline std::uint32_t speaker_of_position(unsigned int position) {
+    switch (position) {
+        case SND_CHMAP_FL:
+            return audio::kSpeakerFrontLeft;
+        case SND_CHMAP_FR:
+            return audio::kSpeakerFrontRight;
+        case SND_CHMAP_FC:
+            return audio::kSpeakerFrontCentre;
+        case SND_CHMAP_LFE:
+            return audio::kSpeakerLowFrequency;
+        case SND_CHMAP_RL:
+            return audio::kSpeakerBackLeft;
+        case SND_CHMAP_RR:
+            return audio::kSpeakerBackRight;
+        case SND_CHMAP_FLC:
+            return audio::kSpeakerFrontLeftOfCentre;
+        case SND_CHMAP_FRC:
+            return audio::kSpeakerFrontRightOfCentre;
+        case SND_CHMAP_RC:
+            return audio::kSpeakerBackCentre;
+        case SND_CHMAP_SL:
+            return audio::kSpeakerSideLeft;
+        case SND_CHMAP_SR:
+            return audio::kSpeakerSideRight;
+        case SND_CHMAP_TC:
+            return audio::kSpeakerTopCentre;
+        case SND_CHMAP_TFL:
+            return audio::kSpeakerTopFrontLeft;
+        case SND_CHMAP_TFC:
+            return audio::kSpeakerTopFrontCentre;
+        case SND_CHMAP_TFR:
+            return audio::kSpeakerTopFrontRight;
+        case SND_CHMAP_TRL:
+            return audio::kSpeakerTopBackLeft;
+        case SND_CHMAP_TRC:
+            return audio::kSpeakerTopBackCentre;
+        case SND_CHMAP_TRR:
+            return audio::kSpeakerTopBackRight;
+        default:
+            return 0;
+    }
 }
 
 }  // namespace iclforge::alsa

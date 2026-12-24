@@ -83,6 +83,15 @@ struct Options {
     // so what a program could take when the sink started is not what it can when a server dials.
     // An empty answer leaves the extension role unlisted for that connection.
     std::function<std::vector<sendspin::player::DataType>()> data_types_now;
+    // When set, asked for each connection instead of `layout`, `output_count` and `pcm_channels`,
+    // just before the program's Outputs are asked for that connection's: what the device is now,
+    // for a program whose device changes under it (a TV box's HDMI output).
+    struct Rendering {
+        std::string layout;
+        std::int32_t output_count = 2;
+        std::vector<std::int32_t> pcm_channels{2};
+    };
+    std::function<Rendering()> rendering_now;
     // Offer _iclforge_player@v1 before player@v1, as a Hearth sink does.
     bool extension_role = true;
     // Lists the Settings command in the extension role's state and applies
@@ -211,9 +220,16 @@ class StreamOutput {
     virtual bool start(const sendspin::messages::PlayerStream& stream) = 0;
     // stream/clear: what was buffered is dropped.
     virtual void clear() = 0;
+    // stream/clear with a time: what plays from `local_time` on is dropped, and what plays before it
+    // is kept.
+    virtual void clear_from(std::int64_t local_time) = 0;
     virtual void end() = 0;
     // One chunk to be played from `local_time`, in the sink's steady clock's microseconds.
     virtual void write(std::span<const std::uint8_t> frame, std::int64_t local_time) = 0;
+    // The volume (0 to 100) and the mute a server set on this role, which the output applies to
+    // what it plays: the specification's gain is (volume / 100)^1.5. An output that plays nothing
+    // ignores it.
+    virtual void set_volume(std::int32_t /*volume*/, bool /*muted*/) {}
     [[nodiscard]] virtual OutputCounts counts() const = 0;
     // The file the current or last stream went to, for the log; empty when it went to none.
     [[nodiscard]] virtual const std::filesystem::path& file() const = 0;
@@ -242,6 +258,9 @@ class BurstStreamOutput {
     // Options::karaoke is on. An output that does not reproduce ignores it.
     virtual void set_karaoke(sendspin::player::Karaoke reproduction, sendspin::player::KaraokeVocals vocals,
                              const std::array<double, 3>& levels_db) = 0;
+    // As StreamOutput::set_volume. Coded bits cannot be made quieter, so an output that hands them
+    // on can only mute.
+    virtual void set_volume(std::int32_t /*volume*/, bool /*muted*/) {}
     [[nodiscard]] virtual OutputCounts counts() const = 0;
     [[nodiscard]] virtual const std::filesystem::path& file() const = 0;
     // What the output found in the current stream, once it has: the role's `decoder` state.

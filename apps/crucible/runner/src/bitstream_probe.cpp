@@ -159,7 +159,8 @@ int open_source(const std::string& path, Source& source) {
         std::printf("%s holds no TrueHD major sync and no AC-3 syncframe\n", path.c_str());
         return 2;
     }
-    const bool eac3 = *bsid > 8;
+    // An AC-3 core with E-AC-3 dependents (A/52 §E2.3.1.2) bitstreams as E-AC-3.
+    const bool eac3 = *bsid > 8 || iclforge::ac3::has_eac3_extension_substreams(source.data);
     // Whole access units for E-AC-3 (an independent substream's frame plus any dependents), which
     // is the granularity the burst packer wants; single syncframes for AC-3, each its own burst.
     const auto units = eac3 ? iclforge::ac3::split_access_units(source.data)

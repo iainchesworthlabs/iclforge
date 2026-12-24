@@ -74,11 +74,21 @@ inline constexpr std::uint32_t kTags = 0x1254C367;
 // Read-side only: ContentEncodings, the TrackEntry child that declares how a track's frames were
 // transformed before they were stored, one ContentEncoding each, as compression or as encryption
 // (ContentEncryption, which holds the algorithm and key ID). The writer emits none. The ids are
-// the Matroska specification's, [recalled] and not checked against the text; a track that has a
-// ContentEncryption is encrypted, whatever else its encodings say.
+// RFC 9559's (section 5.1.4.1.31); a track that has a ContentEncryption is encrypted, whatever else
+// its encodings say. ContentEncodingScope is a set of bits, of which 0x1, the default, is the
+// contents of the frames. ContentCompAlgo is 0 (zlib) when it is left out; 3 is header stripping,
+// which leaves the bytes in ContentCompSettings off the start of every frame.
 inline constexpr std::uint32_t kContentEncodings = 0x6D80;
 inline constexpr std::uint32_t kContentEncoding = 0x6240;
+inline constexpr std::uint32_t kContentEncodingScope = 0x5032;
+inline constexpr std::uint32_t kContentCompression = 0x5034;
+inline constexpr std::uint32_t kContentCompAlgo = 0x4254;
+inline constexpr std::uint32_t kContentCompSettings = 0x4255;
 inline constexpr std::uint32_t kContentEncryption = 0x5035;
+inline constexpr std::uint64_t kContentScopeFrames = 0x1;
+inline constexpr std::uint64_t kContentScopePrivate = 0x2;
+inline constexpr std::uint64_t kCompAlgoZlib = 0;
+inline constexpr std::uint64_t kCompAlgoHeaderStripping = 3;
 
 inline constexpr std::uint8_t kTrackTypeAudio = 0x02;
 inline constexpr std::uint64_t kTimestampScaleNs = 1'000'000;  // one tick == 1 ms

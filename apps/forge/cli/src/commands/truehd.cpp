@@ -40,6 +40,7 @@
 #include "truehd_objects.hpp"
 #include "truehd_rate.hpp"
 #include "truehd_structure.hpp"
+#include "truehd_wav_layout.hpp"
 
 namespace forge_cli::commands {
 
@@ -69,69 +70,6 @@ std::optional<th::Presentation> parse_presentation(std::string_view text) {
         return th::Presentation::kAll;
     }
     return std::nullopt;
-}
-
-// The WAVE_FORMAT_EXTENSIBLE speaker bit of a TrueHD channel, 0 for one the format has no bit for.
-std::uint32_t speaker_bit(th::Channel channel) {
-    switch (channel) {
-        case th::Channel::kL:
-            return 0x1;
-        case th::Channel::kR:
-            return 0x2;
-        case th::Channel::kC:
-            return 0x4;
-        case th::Channel::kLfe:
-            return 0x8;
-        case th::Channel::kLrs:
-            return 0x10;
-        case th::Channel::kRrs:
-            return 0x20;
-        case th::Channel::kLc:
-            return 0x40;
-        case th::Channel::kRc:
-            return 0x80;
-        case th::Channel::kCs:
-            return 0x100;
-        case th::Channel::kLs:
-            return 0x200;
-        case th::Channel::kRs:
-            return 0x400;
-        case th::Channel::kTs:
-            return 0x800;
-        case th::Channel::kLvh:
-            return 0x1000;
-        case th::Channel::kCvh:
-            return 0x2000;
-        case th::Channel::kRvh:
-            return 0x4000;
-        case th::Channel::kLsd:
-        case th::Channel::kRsd:
-        case th::Channel::kLw:
-        case th::Channel::kRw:
-        case th::Channel::kLfe2:
-            break;
-    }
-    return 0;
-}
-
-// A WAV lists its channels in the order of the mask's bits. The stream's channels go out in the
-// order the stream carries them, so the mask is stated only when that order is the WAV's own (5.1
-// is); otherwise it is 0 and the channel names are in the status lines.
-std::uint32_t channel_mask(std::span<const th::Channel> layout, int channels) {
-    if (layout.size() != static_cast<std::size_t>(channels)) {
-        return 0;
-    }
-    std::uint32_t mask = 0;
-    std::uint32_t last = 0;
-    for (const th::Channel channel : layout) {
-        const std::uint32_t bit = speaker_bit(channel);
-        if (bit == 0 || bit <= last) {
-            return 0;
-        }
-        mask |= bit;
-        last = bit;
-    }
-    return mask;
 }
 
 void put_u16(std::vector<std::uint8_t>& out, std::uint32_t value) {
@@ -248,6 +186,33 @@ std::string channel_names(std::span<const th::Channel> layout) {
     for (const th::Channel channel : layout) {
         out += out.empty() ? "" : " ";
         out += th::channel_name(channel);
+    }
+    return out;
+}
+
+// The names in the order the file has the channels.
+std::string names_in_order(std::span<const th::Channel> layout,
+                           std::span<const std::size_t> order) {
+    std::vector<th::Channel> placed(layout.begin(), layout.end());
+    for (std::size_t place = 0; place < order.size() && place < layout.size(); ++place) {
+        placed[place] = layout[order[place]];
+    }
+    return channel_names(placed);
+}
+
+// The interleaved samples `pcm` with each frame's channels in `order`: `pcm` itself when that is
+// the order it has, else a copy in `out`.
+std::span<const std::int32_t> in_order(std::span<const std::int32_t> pcm,
+                                       std::span<const std::size_t> order,
+                                       std::vector<std::int32_t>& out) {
+    if (std::ranges::is_sorted(order)) {
+        return pcm;
+    }
+    out.resize(pcm.size());
+    for (std::size_t at = 0; at + order.size() <= pcm.size(); at += order.size()) {
+        for (std::size_t place = 0; place < order.size(); ++place) {
+            out[at + place] = pcm[at + order[place]];
+        }
     }
     return out;
 }
@@ -449,6 +414,8 @@ int run_decode_truehd(std::span<const std::byte> stream, std::string_view in_pat
     std::uint64_t errors = 0;
     std::size_t index = 0;
     std::string layout_text;
+    iclforge::apps::TruehdWavLayout wav_layout;  // where each channel goes in the file
+    std::vector<std::int32_t> wav_pcm;           // a unit's samples in that order
     bool failed = false;
     bool leading_said = false;
     while (true) {
@@ -525,17 +492,19 @@ int run_decode_truehd(std::span<const std::byte> stream, std::string_view in_pat
             const int out_channels =
                 rendered ? static_cast<int>(object_sink->rendered_slots()) : decoded.channels;
             if (channels == 0) {
-                const std::uint32_t mask =
-                    rendered ? 0U : channel_mask(decoded.layout, decoded.channels);
-                if (!wav.open(out_path, out_channels, decoded.sample_rate, mask)) {
+                if (!rendered) {
+                    wav_layout =
+                        iclforge::apps::truehd_wav_layout(decoded.layout, decoded.channels);
+                }
+                if (!wav.open(out_path, out_channels, decoded.sample_rate, wav_layout.mask)) {
                     fmt::println(stderr, "error: cannot write {}", out_path);
                     return kExitOutput;
                 }
                 channels = decoded.channels;
                 rate = decoded.sample_rate;
                 substream = decoded.substream;
-                layout_text =
-                    rendered ? object_sink->rendered_names() : channel_names(decoded.layout);
+                layout_text = rendered ? object_sink->rendered_names()
+                                       : names_in_order(decoded.layout, wav_layout.order);
                 written_channels = out_channels;
             } else if (decoded.channels != channels || decoded.sample_rate != rate) {
                 fmt::println(
@@ -545,7 +514,10 @@ int run_decode_truehd(std::span<const std::byte> stream, std::string_view in_pat
                 failed = true;
                 break;
             }
-            if (!wav.write(rendered ? object_sink->rendered() : decoded.pcm)) {
+            const std::span<const std::int32_t> pcm =
+                rendered ? object_sink->rendered()
+                         : in_order(decoded.pcm, wav_layout.order, wav_pcm);
+            if (!wav.write(pcm)) {
                 fmt::println(stderr, "error: cannot write {}", out_path);
                 return kExitOutput;
             }

@@ -223,9 +223,8 @@ std::atomic<bool> g_name_pending{false};
                           .output_delay_ms = r.output_delay_ms,
                           .required_lead_time_ms = kLeadMs,
                           .min_buffer_ms = kBufferMs,
-                          .supported_commands = std::vector<m::PlayerCommand>{m::PlayerCommand::kVolume,
-                                                                              m::PlayerCommand::kMute,
-                                                                              m::PlayerCommand::kSetOutputDelay},
+                          .supported_commands = {m::PlayerCommand::kVolume, m::PlayerCommand::kMute,
+                                                 m::PlayerCommand::kSetOutputDelay},
                           .format = std::nullopt};
 }
 
@@ -378,20 +377,17 @@ std::atomic<bool> g_name_pending{false};
     }
     config.player_support =
         m::PlayerSupport{.supported_formats = std::move(formats),
-                         .buffer_capacity = capacity,
-                         .commands = {m::PlayerCommand::kVolume, m::PlayerCommand::kMute}};
+                         .buffer_capacity = capacity};
     config.iclforge_support = support(player);
     config.pair_methods = {
         {.method = m::PairMethod::kPairingPsk,
          .locations = {m::SecretLocation::kOperator},
          .out_channels = {},
-         .formats = {},
-         .min_pin_length = 0},
+         .formats = {}},
         {.method = m::PairMethod::kDynamicCode,
          .locations = {},
          .out_channels = {m::OutChannel::kDisplay},
-         .formats = {m::CodeFormat::kDigits},
-         .min_pin_length = 6},
+         .formats = {m::CodeFormat::kDigits}},
     };
     config.unpaired_access = kUnpairedAccess;
     {
@@ -488,6 +484,9 @@ class Events final : public iclforge::SendspinEvents {
 
     void on_stream_start(const m::PlayerStream& stream) override { player->start_pcm(stream.format); }
     void on_stream_clear() override { player->clear(); }
+    void on_stream_clear_from(std::int64_t server_time, std::int64_t /*local_time*/) override {
+        player->clear_pcm_from(server_time);
+    }
     void on_stream_end() override { player->end(); }
     void on_audio(std::span<const std::uint8_t> frame, std::int64_t server_time, std::int64_t local_time) override {
         player->pcm(frame, server_time, local_time);
@@ -623,96 +622,56 @@ class Events final : public iclforge::SendspinEvents {
     }
 
     // metadata@v1: what the server says is playing, for the title card.
-    // The store takes the object as the server's dialect means it (title_card.hpp): the specification's
-    // (and aiosendspin 10's, which Music Assistant runs now) is the whole state, and aiosendspin 9.1.1's only
-    // what changed, a cleared field as null. A field is `kSet` when it came with a value, `kClear` when it
-    // came as null and `kLeave` when the object did not name it. The console says what arrived, which is
-    // how the first run with a server shows what it sends this role.
-    void on_metadata(const m::ServerState& state, ss::Dialect dialect) override {
-        if (!state.metadata) {
-            return;
-        }
-        namespace md = ss::metadata;
-        namespace nv = iclforge::nowview;
-        nv::TitleUpdate update;
-        update.whole = dialect == ss::Dialect::kSpecification;
-        const std::optional<md::State>& object = *state.metadata;
+    // The console says what arrived, which is how the first run with a server shows what it sends this role.
+    void on_metadata(const ss::metadata::State& state) override {
+        iclforge::nowview::TitleUpdate update;
+        update.timestamp_us = state.timestamp;
         std::array<char, 200> said{};
-        if (!object) {
-            update.clear_all = true;
-            std::snprintf(said.data(), said.size(), " none");
-        } else {
-            const std::uint8_t nulls = state.metadata_nulls;
-            const auto text = [nulls](const std::optional<std::string>& value, std::uint8_t bit) {
-                if (value) {
-                    return nv::TitleUpdate::Text{.say = nv::Say::kSet, .value = *value};
-                }
-                return nv::TitleUpdate::Text{.say = (nulls & bit) != 0 ? nv::Say::kClear : nv::Say::kLeave, .value = {}};
-            };
-            update.timestamp_us = object->timestamp;
-            update.title = text(object->title, md::kNullTitle);
-            update.artist = text(object->artist, md::kNullArtist);
-            update.album = text(object->album, md::kNullAlbum);
-            if (object->year) {
-                // A year a server has not got is 0 or nonsense, and is no year.
-                const bool real = *object->year >= 1000 && *object->year <= 9999;
-                update.year = {.say = real ? nv::Say::kSet : nv::Say::kClear, .value = *object->year};
-            } else if ((nulls & md::kNullYear) != 0) {
-                update.year = {.say = nv::Say::kClear, .value = 0};
+        std::array<char, 80> piece{};
+        const auto append = [&said, &piece] {
+            const std::size_t have = std::strlen(said.data());
+            std::snprintf(said.data() + have, said.size() - have, "%s", piece.data());
+        };
+        // A title cut short.
+        const auto named = [&](const char* name, const std::optional<std::string>& value) -> std::string_view {
+            if (!value) {
+                return {};
             }
-            if (object->progress) {
-                update.progress = {.say = nv::Say::kSet,
-                                   .position_ms = object->progress->track_progress_ms,
-                                   .duration_ms = object->progress->track_duration_ms,
-                                   .speed = object->progress->playback_speed};
-            } else if ((nulls & md::kNullProgress) != 0) {
-                update.progress = {.say = nv::Say::kClear};
-            }
-            // A line of the console: what the object named, a title cut short, and where its time is
-            // against the board's clock (a stamp in the future is a scheduled change).
-            const iclforge::SendspinHost* const clock = g_clock.load();
-            const std::optional<std::int64_t> server =
-                clock != nullptr ? clock->server_time(esp_timer_get_time()) : std::nullopt;
-            std::array<char, 80> piece{};
-            const auto append = [&said, &piece] {
-                const std::size_t have = std::strlen(said.data());
-                std::snprintf(said.data() + have, said.size() - have, "%s", piece.data());
-            };
-            const auto named = [&](const char* name, const nv::TitleUpdate::Text& field) {
-                if (field.say == nv::Say::kSet) {
-                    std::snprintf(piece.data(), piece.size(), " %s \"%.*s\"", name,
-                                  static_cast<int>(std::min<std::size_t>(field.value.size(), 40)), field.value.data());
-                    append();
-                } else if (field.say == nv::Say::kClear) {
-                    std::snprintf(piece.data(), piece.size(), " %s null", name);
-                    append();
-                }
-            };
-            named("title", update.title);
-            named("artist", update.artist);
-            named("album", update.album);
-            if (update.year.say == nv::Say::kSet) {
-                std::snprintf(piece.data(), piece.size(), " year %d", static_cast<int>(update.year.value));
-                append();
-            } else if (update.year.say == nv::Say::kClear) {
-                std::snprintf(piece.data(), piece.size(), " year null");
-                append();
-            }
-            if (update.progress.say == nv::Say::kSet) {
-                std::snprintf(piece.data(), piece.size(), " progress %lld/%lld x%d",
-                              static_cast<long long>(update.progress.position_ms),
-                              static_cast<long long>(update.progress.duration_ms),
-                              static_cast<int>(update.progress.speed));
-                append();
-            } else if (update.progress.say == nv::Say::kClear) {
-                std::snprintf(piece.data(), piece.size(), " progress null");
-                append();
-            }
-            if (server) {
-                std::snprintf(piece.data(), piece.size(), ", stamped %+lld ms",
-                              static_cast<long long>((update.timestamp_us - *server) / 1000));
-                append();
-            }
+            std::snprintf(piece.data(), piece.size(), " %s \"%.*s\"", name,
+                          static_cast<int>(std::min<std::size_t>(value->size(), 40)), value->data());
+            append();
+            return *value;
+        };
+        update.title = named("title", state.title);
+        update.artist = named("artist", state.artist);
+        update.album = named("album", state.album);
+        // A year a server has not got is 0 or nonsense, and is no year.
+        if (state.year && *state.year >= 1000 && *state.year <= 9999) {
+            update.year = *state.year;
+            std::snprintf(piece.data(), piece.size(), " year %d", static_cast<int>(*state.year));
+            append();
+        }
+        if (state.progress) {
+            update.progress = {.position_ms = state.progress->track_progress_ms,
+                               .duration_ms = state.progress->track_duration_ms,
+                               .speed = state.progress->playback_speed};
+            std::snprintf(piece.data(), piece.size(), " progress %lld/%lld x%d",
+                          static_cast<long long>(state.progress->track_progress_ms),
+                          static_cast<long long>(state.progress->track_duration_ms),
+                          static_cast<int>(state.progress->playback_speed));
+            append();
+        }
+        if (said[0] == '\0') {
+            std::snprintf(piece.data(), piece.size(), " nothing playing");
+            append();
+        }
+        // Where its time is against the board's clock: a stamp in the future is a scheduled change.
+        const iclforge::SendspinHost* const clock = g_clock.load();
+        if (const std::optional<std::int64_t> server =
+                clock != nullptr ? clock->server_time(esp_timer_get_time()) : std::nullopt) {
+            std::snprintf(piece.data(), piece.size(), ", stamped %+lld ms",
+                          static_cast<long long>((state.timestamp - *server) / 1000));
+            append();
         }
         {
             const std::lock_guard lock(g_mutex);
@@ -723,7 +682,7 @@ class Events final : public iclforge::SendspinEvents {
             }
             g_title->apply(update);
         }
-        std::printf("sendspin: metadata (%s):%s\n", dialect == ss::Dialect::kSpecification ? "whole state" : "changes", said.data());
+        std::printf("sendspin: metadata:%s\n", said.data());
     }
 
     void on_metadata_gone() override {
@@ -1134,7 +1093,6 @@ std::optional<iclforge::ControlSendspin> sendspin_status() {
     iclforge::ControlSendspin s;
     s.server = host.server_name.data();
     s.server_id = host.server_id.data();
-    s.dialect = host.dialect;
     s.psk = host.psk;
     s.activity = host.activity;
     s.role = host.role;
@@ -1426,9 +1384,9 @@ bool sendspin_console(std::string_view line) {
         if (!s) {
             return true;
         }
-        std::printf("sendspin: server '%s' (%s, %s, %s), role %s, clock %s (%lld us), %u connection(s), %u paired, "
+        std::printf("sendspin: server '%s' (%s, %s), role %s, clock %s (%lld us), %u connection(s), %u paired, "
                     "playing %s: %llu bursts, %llu underruns, %llu late, error %lld us\n",
-                    s->server.c_str(), s->dialect.c_str(), s->psk.c_str(), s->activity.c_str(), s->role.c_str(),
+                    s->server.c_str(), s->psk.c_str(), s->activity.c_str(), s->role.c_str(),
                     s->clock_converged ? "converged" : "converging", s->clock_error_us, s->connections, s->paired,
                     s->stream.c_str(), s->bursts, s->underruns, s->late, s->error_us);
         return true;

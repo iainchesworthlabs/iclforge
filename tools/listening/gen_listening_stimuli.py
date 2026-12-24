@@ -1,13 +1,12 @@
 """Build the stimulus set for a subjective listening test over the landscape legs.
 
 Every quality number this project publishes is a waveform or model metric.
-README.md and docs/verification.md have carried "no listening test has been
-run" through nine releases, and ViSQOL's MOS-LQO - the closest thing here to
-a perceptual score - is a *prediction* of what a panel would say, not a
-panel. This script builds everything a real session needs; the listening
-itself is human time, and docs/landscape.md#listening-test is the protocol
-that spends it. tools/listening/score_listening_test.py turns the responses
-back into the table there.
+There is no recorded listening test (docs/verification.md), and ViSQOL's MOS-LQO
+- the closest thing here to a perceptual score - is a *prediction* of what
+a panel would say, not a panel. This script builds everything a real session
+needs; the listening itself is human time, and docs/landscape.md#listening-test
+is the protocol that spends it. tools/listening/score_listening_test.py turns
+the responses back into the table there.
 
 It measures the same three legs as the landscape comparison, read from
 testdata/external-baseline/manifest.json so the two never drift apart:

@@ -23,6 +23,10 @@ under the distributable-code terms of the Windows SDK they come from;
 Microsoft's terms govern them, and nothing in this file adds to or takes
 from those terms.
 
+msvcp140.dll, vcruntime140.dll and the DLLs with similar names are the
+Microsoft Visual C++ runtime, redistributed under the distributable-code
+terms of Visual Studio; Microsoft's terms govern them too.
+
 vc_redist.x64.exe is the Microsoft Visual C++ Redistributable installer,
 placed here so the C++ runtime the application needs can be installed
 where it is missing; Microsoft's own licence terms apply when it is run.

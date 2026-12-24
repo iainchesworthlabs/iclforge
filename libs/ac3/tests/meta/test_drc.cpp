@@ -180,7 +180,8 @@ TEST_CASE("the profile curve is continuous, monotone and unity at dialogue",
             // Louder never means more gain.
             CHECK(gain <= previous + 1e-12);
             // No step: a jump in a gain curve is audible as a click.
-            CHECK(std::abs(gain - previous) < 0.06);
+            // The steepest region, 20:1, moves 0.095 dB in this 0.1 dB step.
+            CHECK(std::abs(gain - previous) < 0.0951);
             previous = gain;
         }
         // Above the null band the cut is real, and by full scale it is large.
@@ -188,47 +189,67 @@ TEST_CASE("the profile curve is continuous, monotone and unity at dialogue",
     }
 }
 
-TEST_CASE("the named profiles land on their published boost edges", "[drc][profile]") {
-    // The boost region is stored as a ratio plus a ceiling; its lower edge is
-    // therefore derived, and these are the figures the published tables give.
+TEST_CASE("the named profiles land on their published corners", "[drc][profile]") {
+    // ETSI TS 103 190-1 Table 162: the level, in dB above dialogue, and the
+    // gain of each corner of each profile. A profile with no cut section is
+    // drawn with its section corner at the middle of its one cut region.
+    // Levels are whole decibels there; speech's 5:1 boost reaches 15 dB at
+    // 18.75 dB below dialogue, which the table prints as 19.
+    struct Corner {
+        double above_dialogue_db;
+        double gain_db;
+    };
     struct Case {
         iclforge::ac3::meta::ProfileId id;
-        double edge_db;
+        std::array<Corner, 5> corners;  // max boost, null low, null high, section cut, max cut
     };
-    for (const auto& c : std::array<Case, 4>{{
-             {iclforge::ac3::meta::ProfileId::kFilmStandard, -43.0},
-             {iclforge::ac3::meta::ProfileId::kFilmLight, -53.0},
-             {iclforge::ac3::meta::ProfileId::kMusicStandard, -55.0},
-             {iclforge::ac3::meta::ProfileId::kMusicLight, -65.0},
+    using iclforge::ac3::meta::ProfileId;
+    constexpr double kDialogue = -31.0;
+    for (const auto& c : std::array<Case, 5>{{
+             {ProfileId::kFilmStandard, {{{-12, 6}, {0, 0}, {5, 0}, {15, -5}, {35, -24}}}},
+             {ProfileId::kFilmLight, {{{-22, 6}, {-10, 0}, {10, 0}, {20, -5}, {40, -24}}}},
+             {ProfileId::kMusicStandard, {{{-24, 12}, {0, 0}, {5, 0}, {15, -5}, {35, -24}}}},
+             {ProfileId::kMusicLight, {{{-34, 12}, {-10, 0}, {10, 0}, {25, -7.5}, {40, -15}}}},
+             {ProfileId::kSpeech, {{{-19, 15}, {0, 0}, {5, 0}, {15, -5}, {35, -24}}}},
          }}) {
+        INFO("profile " << iclforge::ac3::meta::profile_name(c.id));
         const auto p = iclforge::ac3::meta::profile(c.id);
-        const double edge = p.null_low_db - p.max_boost_db * p.boost_ratio;
-        CHECK(edge == Catch::Approx(c.edge_db));
-        // At the edge the boost is exactly the ceiling, and just above it the
-        // curve has already come off the clamp.
-        CHECK(iclforge::ac3::meta::static_gain_db(p, edge) == Catch::Approx(p.max_boost_db));
-        CHECK(iclforge::ac3::meta::static_gain_db(p, edge + 2.0) < p.max_boost_db);
+        for (const Corner& corner : c.corners) {
+            INFO(corner.above_dialogue_db << " dB above dialogue");
+            CHECK(iclforge::ac3::meta::static_gain_db(p, kDialogue + corner.above_dialogue_db) ==
+                  Catch::Approx(corner.gain_db).margin(1e-9));
+        }
+        // Past the outer corners the gain stays at its ceilings, and just
+        // inside them it has already come off.
+        const double quiet = kDialogue + c.corners.front().above_dialogue_db;
+        const double loud = kDialogue + c.corners.back().above_dialogue_db;
+        CHECK(iclforge::ac3::meta::static_gain_db(p, quiet - 40.0) == p.max_boost_db);
+        CHECK(iclforge::ac3::meta::static_gain_db(p, quiet + 2.0) < p.max_boost_db);
+        CHECK(iclforge::ac3::meta::static_gain_db(p, loud + 40.0) == -p.max_cut_db);
+        CHECK(iclforge::ac3::meta::static_gain_db(p, loud - 2.0) > -p.max_cut_db);
     }
 }
 
 TEST_CASE("the profile ratios are the ones the regions claim", "[drc][profile]") {
-    const auto p = iclforge::ac3::meta::profile(iclforge::ac3::meta::ProfileId::kFilmStandard);
-    const auto slope = [&](double level) {
-        return (iclforge::ac3::meta::static_gain_db(p, level + 0.5) -
-                iclforge::ac3::meta::static_gain_db(p, level - 0.5));
+    // n:1 is n dB in for 1 dB out, so 1 dB in moves the gain by 1 - 1/n dB.
+    const auto output_change = [](const iclforge::ac3::meta::Profile& p, double level) {
+        return 1.0 + iclforge::ac3::meta::static_gain_db(p, level + 0.5) -
+               iclforge::ac3::meta::static_gain_db(p, level - 0.5);
     };
-    // A 2:1 boost gives -1/2 dB of gain per dB of level; 2:1 cut the same; the
-    // 20:1 cut region gives -1/20.
-    CHECK(slope(p.null_low_db - 4.0) == Catch::Approx(-0.5));
-    CHECK(slope(0.5 * (p.null_high_db + p.early_cut_end_db)) == Catch::Approx(-0.5));
-    CHECK(slope(p.early_cut_end_db + 4.0) == Catch::Approx(-0.05));
-    // Speech expands more gently on the way up: 5:1 rather than 2:1.
+    const auto film = iclforge::ac3::meta::profile(iclforge::ac3::meta::ProfileId::kFilmStandard);
+    CHECK(output_change(film, film.null_low_db - 4.0) == Catch::Approx(1.0 / 2.0));
+    CHECK(output_change(film, 0.5 * (film.null_high_db + film.early_cut_end_db)) ==
+          Catch::Approx(1.0 / 2.0));
+    CHECK(output_change(film, film.early_cut_end_db + 4.0) == Catch::Approx(1.0 / 20.0));
+    // Speech lifts quiet passages harder: 5:1 rather than 2:1. A stepped tone
+    // through Dolby's encoder with this profile moves the gain 2.3 to 2.4 dB
+    // for each 3 dB step here, and 5:1 is 2.4.
     const auto speech = iclforge::ac3::meta::profile(iclforge::ac3::meta::ProfileId::kSpeech);
-    const auto speech_slope = [&](double level) {
-        return (iclforge::ac3::meta::static_gain_db(speech, level + 0.5) -
-                iclforge::ac3::meta::static_gain_db(speech, level - 0.5));
-    };
-    CHECK(speech_slope(speech.null_low_db - 4.0) == Catch::Approx(-0.2));
+    CHECK(output_change(speech, speech.null_low_db - 4.0) == Catch::Approx(1.0 / 5.0));
+    // Music light is 2:1 all the way up to its ceiling.
+    const auto light = iclforge::ac3::meta::profile(iclforge::ac3::meta::ProfileId::kMusicLight);
+    CHECK(output_change(light, light.null_high_db + 4.0) == Catch::Approx(1.0 / 2.0));
+    CHECK(output_change(light, light.null_high_db + 25.0) == Catch::Approx(1.0 / 2.0));
 }
 
 TEST_CASE("the range controller tracks the curve and respects dialnorm", "[drc]") {
@@ -810,10 +831,10 @@ TEST_CASE("AC-3 dual mono: Ch2's own DRC profile is not Ch1's, and is not assume
         last_dynrng = decoded->dynrng;
         last_dynrng2 = decoded->dynrng2;
     }
-    // Settled on the last (quiet) frame: at this level film-standard's 6 dB
-    // ceiling has already clamped while speech's gentler 5:1 ratio has not
-    // yet reached its own 15 dB ceiling, so the two curves must read
-    // differently even though Ch1 and Ch2 heard the identical signal.
+    // Settled on the last (quiet) frame: at this level both boosts are at
+    // their ceilings, 6 dB for film standard and 15 dB for speech, so the two
+    // curves must read differently even though Ch1 and Ch2 heard the
+    // identical signal.
     const double film_gain_db = 20.0 * std::log10(dynrng_gain(last_dynrng[5]));
     const double speech_gain_db = 20.0 * std::log10(dynrng_gain(last_dynrng2[5]));
     CHECK(speech_gain_db > film_gain_db + 2.0);

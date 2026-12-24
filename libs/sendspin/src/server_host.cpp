@@ -52,11 +52,14 @@ namespace pm = pairing_messages;
 namespace websocket = transport::websocket;
 using crypto::Key32;
 
-constexpr std::string_view kPlayerRole = "player@v1";
+using m::kPlayerRole;
 // How far past its lead a group reads a buffered source ahead.
 constexpr std::int64_t kReadAhead = 1'500'000;
 // The lead every group adds for the network, above what its players ask for.
 constexpr std::int64_t kNetworkLead = 100'000;
+// The most of a player's required lead time, or of its minimum buffer, that a group gives it. The
+// lead is one member's word that every member waits by.
+constexpr std::int64_t kLongestLeadMs = 30'000;
 // A unit's longest play time, which a group counts each queued unit of a codec other than PCM
 // as lasting. A PCM unit is counted as lasting what its bytes make.
 constexpr std::int64_t kLongestUnit = 150'000;
@@ -76,6 +79,13 @@ constexpr std::int64_t kSettleWait = 1'000'000;
 
 [[nodiscard]] bool contains(const std::vector<std::string>& roles, std::string_view role) {
     return std::find(roles.begin(), roles.end(), role) != roles.end();
+}
+
+// A group's identifier (messaging.md, group/update): 32 random bytes in base64url.
+[[nodiscard]] std::string new_group_id() {
+    std::array<std::uint8_t, 32> bytes{};
+    (void)crypto::random_bytes(bytes);
+    return base64url::encode(bytes);
 }
 
 // A sample at `from` bits as one at `to` bits.
@@ -121,7 +131,6 @@ struct ServerHost::State {
     // name, so a service browsing loses is not dialled again.
     std::map<std::string, std::chrono::steady_clock::time_point> redial;
     std::map<std::string, std::string> found_urls;
-    std::uint64_t next_group = 1;
     // The clients the operator has allowed source@v1, and every group made, which the host tells
     // of a member's changes.
     std::set<Key32> sources;
@@ -171,6 +180,8 @@ struct ServerHost::State {
     // A controller@v1 command from a client: volume and mute for its group, the rest for the engine.
     void controller_command(const std::string& client_id, const controller::CommandMessage& command);
     void sink_request(const std::string& client_id, const player::Request& request);
+    // The client left its group (client/leave): it stops taking part in the programme.
+    void left(const std::string& client_id);
 };
 
 // One connection to a client, whichever side dialled.
@@ -181,6 +192,7 @@ class HostConnection final : public ServerListener, public std::enable_shared_fr
         session_.emplace(ServerConfig{.identity = host.options.identity,
                                       .name = host.options.name,
                                       .languages = host.options.languages,
+                                      .source_codecs = host.options.source_codecs,
                                       .max_message_bytes = 4 * 1024 * 1024},
                          keys, *this, host.clock);
     }
@@ -203,6 +215,45 @@ class HostConnection final : public ServerListener, public std::enable_shared_fr
         driver_->start();
     }
 
+    // Tells the client of its group, when that is not what it was last told.
+    void tell_group(m::PlaybackState state, const std::string& id, const std::string& name) {
+        const m::GroupUpdate update{.playback_state = state, .group_id = id, .group_name = name};
+        const bool told = driver_->inspect([&] {
+            const std::optional<m::GroupUpdate>& last = session_->group();
+            return last && last->playback_state == state && last->group_id == id && last->group_name == name;
+        });
+        if (!told) {
+            (void)driver_->call([&] { return session_->update_group(update); });
+        }
+    }
+
+    // The client is in no group, or takes no part in the one it is a member of: a stopped group of its
+    // own, with nothing to show. `again` sends the empty states to roles that already have one.
+    void show_alone(bool again) {
+        const ClientView client = view();
+        tell_group(m::PlaybackState::kStopped, own_group_, client.name);
+        m::ServerState nothing;
+        driver_->inspect([&] {
+            const auto wanted = [&](std::string_view role) {
+                return session_->role_active(role) && (again || !session_->state_sent(role));
+            };
+            const std::int64_t now = host_->clock.now_us();
+            if (wanted(metadata::kRole)) {
+                nothing.metadata.emplace().timestamp = now;
+            }
+            if (wanted(controller::kRole)) {
+                nothing.controller.emplace();
+            }
+            if (wanted(color::kRole)) {
+                nothing.color.emplace().timestamp = now;
+            }
+            return 0;
+        });
+        if (nothing.metadata || nothing.controller || nothing.color) {
+            (void)driver_->call([&] { return session_->send_state(nothing); });
+        }
+    }
+
     [[nodiscard]] SessionDriver& driver() { return *driver_; }
     [[nodiscard]] ServerSession& session() { return *session_; }
     [[nodiscard]] const std::string& url() const { return url_; }
@@ -222,7 +273,6 @@ class HostConnection final : public ServerListener, public std::enable_shared_fr
             view.client_id = base64url::encode(view.client_key);
             view.peer = peer_;
             view.url = url_;
-            view.dialect = session.dialect();
             view.psk = session.psk_category();
             view.credential_mismatch = session.credential_mismatch();
             view.hello = session.hello().has_value();
@@ -239,7 +289,6 @@ class HostConnection final : public ServerListener, public std::enable_shared_fr
                 }
                 view.supported_roles = session.hello()->supported_roles;
                 view.visualizer_support = session.hello()->visualizer_support;
-                view.source_support = session.hello()->source_support;
             }
             view.pairing = session.pairing();
             view.pairing_attempt = session.pairing_attempt_running();
@@ -249,6 +298,7 @@ class HostConnection final : public ServerListener, public std::enable_shared_fr
             view.playing = view.bursts || contains(session.active_roles(), kPlayerRole);
             view.active_roles = session.active_roles();
             if (session.state()) {
+                view.reported = true;
                 view.available = session.state()->available;
                 view.player_state = session.state()->player;
                 view.iclforge_state = session.state()->iclforge;
@@ -303,8 +353,7 @@ class HostConnection final : public ServerListener, public std::enable_shared_fr
         switch (client.psk) {
             case hs::PskCategory::kPairing:
                 activate.activities = {m::Activity::kPairing};
-                activate.pairing = m::PairingActivation{
-                    .method = m::PairMethod::kPairingPsk, .format = std::nullopt, .pin_length = 0, .languages = {}};
+                activate.pairing = m::PairingActivation{.method = m::PairMethod::kPairingPsk, .format = std::nullopt};
                 decision = "pairing by its pairing PSK";
                 break;
             case hs::PskCategory::kLongTerm:
@@ -320,8 +369,7 @@ class HostConnection final : public ServerListener, public std::enable_shared_fr
             case hs::PskCategory::kSentinel:
                 if (requested && requested->method != m::PairMethod::kPairingPsk) {
                     activate.activities = {m::Activity::kPairing};
-                    activate.pairing = m::PairingActivation{
-                        .method = requested->method, .format = requested->format, .pin_length = 0, .languages = {}};
+                    activate.pairing = m::PairingActivation{.method = requested->method, .format = requested->format};
                     decision = "pairing by a code";
                 } else if (store.has_pairing_psk(client.client_key)) {
                     rehandshake = store.choose(client.client_key);
@@ -360,19 +408,19 @@ class HostConnection final : public ServerListener, public std::enable_shared_fr
                 const std::lock_guard lock(host_->mutex);
                 source_allowed = host_->sources.contains(client.client_key);
             }
-            const bool spec = client.dialect == Dialect::kSpecification;
             for (const std::string_view role : {controller::kRole, metadata::kRole, color::kRole}) {
                 if (contains(client.supported_roles, role)) {
                     roles.emplace_back(role);
                 }
             }
-            if (spec && contains(client.supported_roles, artwork::kRole)) {
+            if (contains(client.supported_roles, artwork::kRole)) {
                 roles.emplace_back(artwork::kRole);
             }
-            if (spec && contains(client.supported_roles, visualizer::kRole) && client.visualizer_support) {
+            if (contains(client.supported_roles, visualizer::kRole) && client.visualizer_support) {
                 roles.emplace_back(visualizer::kRole);
             }
-            if (spec && source_allowed && contains(client.supported_roles, source::kRole) && client.source_support) {
+            if (source_allowed && !host_->options.source_codecs.empty() &&
+                contains(client.supported_roles, source::kRole)) {
                 roles.emplace_back(source::kRole);
             }
             for (const std::string& role : roles) {
@@ -432,7 +480,11 @@ class HostConnection final : public ServerListener, public std::enable_shared_fr
         ServerHost::State* host = host_;
         host->post([host, client_id, reason] { host->events->on_client_goodbye(client_id, reason); });
     }
-    void on_leave() override {}
+    void on_leave() override {
+        const std::string client_id = base64url::encode(session_->client_key());
+        ServerHost::State* host = host_;
+        host->post([host, client_id] { host->left(client_id); });
+    }
 
     void on_controller_command(const controller::CommandMessage& command) override {
         const std::string client_id = base64url::encode(session_->client_key());
@@ -531,6 +583,8 @@ class HostConnection final : public ServerListener, public std::enable_shared_fr
     std::string url_;
     std::string peer_;
     ServerKeyringAdapter keyring_{*host_->store};
+    // The group the client is told of while it is in none.
+    const std::string own_group_ = new_group_id();
     // Read and written on the host's thread, and cleared under the session lock by on_paired.
     std::string last_decision_;
     // ClientView::code_requests: counted by on_pairing_code_wanted and read by view(), both
@@ -979,15 +1033,18 @@ bool ServerHost::start_source(const std::string& client_id) {
     const std::shared_ptr<HostConnection> connection = state_->find(client_id);
     return connection &&
            connection->driver()
-               .call([&] { return connection->session().source_command(source::Command::kStart); })
+               .call([&] { return connection->session().source_command({.command = source::Command::kStart}); })
                .has_value();
 }
 
-bool ServerHost::stop_source(const std::string& client_id) {
+bool ServerHost::stop_source(const std::string& client_id, bool unsupported_format) {
     const std::shared_ptr<HostConnection> connection = state_->find(client_id);
     return connection &&
            connection->driver()
-               .call([&] { return connection->session().source_command(source::Command::kStop); })
+               .call([&] {
+                   return connection->session().source_command(
+                       {.command = source::Command::kStop, .unsupported_format = unsupported_format});
+               })
                .has_value();
 }
 
@@ -1015,6 +1072,9 @@ struct Group::State {
     struct Member {
         std::string client_id;
         bool started = false;
+        // The client left or became unavailable: it takes no part until the group next starts
+        // (messaging.md, Server behavior when a client becomes unavailable).
+        bool away = false;
         // Not started because its client is still moving onto player@v1 (use_pcm()): what
         // try_start() found the last time it looked, which is what the timeline's wait goes by.
         bool moving = false;
@@ -1070,6 +1130,11 @@ struct Group::State {
         return found == members.end() ? nullptr : &*found;
     }
 
+    // The connection of a member that takes part.
+    [[nodiscard]] std::shared_ptr<HostConnection> playing_member(const Member& member) const {
+        return member.away ? nullptr : host->find(member.client_id);
+    }
+
     // A member's player as the group volume sees it, from whichever playback role is active.
     [[nodiscard]] static std::optional<controller::Player> player_of(const ClientView& client) {
         if (client.bursts && client.iclforge_state) {
@@ -1085,12 +1150,7 @@ struct Group::State {
         }
         if (client.playing && client.player_state) {
             const m::PlayerState& state = *client.player_state;
-            // aiosendspin 9.1.1 lists volume and mute in the hello's support object (C28).
-            const std::vector<m::PlayerCommand> none;
-            const std::vector<m::PlayerCommand>& listed =
-                client.dialect == Dialect::kAiosendspin911 && client.player_support ? client.player_support->commands
-                : state.supported_commands                                          ? *state.supported_commands
-                                                                                    : none;
+            const std::vector<m::PlayerCommand>& listed = state.supported_commands;
             const auto lists = [&](m::PlayerCommand command) {
                 return std::find(listed.begin(), listed.end(), command) != listed.end();
             };
@@ -1102,22 +1162,23 @@ struct Group::State {
         return std::nullopt;
     }
 
-    // The controller state for the group now: the engine's transport, with volume and mute while a
+    // The controller state for the group now: the engine's transport, if it has given one, with volume and mute while a
     // player supports them and the group volume and mute its players give.
     [[nodiscard]] controller::State controller_state() {
         controller::State state;
         std::vector<controller::Player> players;
         for (const Member& member : members) {
-            if (const std::shared_ptr<HostConnection> connection = host->find(member.client_id)) {
+            if (const std::shared_ptr<HostConnection> connection = playing_member(member)) {
                 if (const std::optional<controller::Player> player = player_of(connection->view())) {
                     players.push_back(*player);
                 }
             }
         }
-        for (const controller::Command command : transport->commands) {
+        const Transport given = transport.value_or(Transport{});
+        for (const controller::Command command : given.commands) {
             const bool ours = command == controller::Command::kVolume || command == controller::Command::kMute ||
                               command == controller::Command::kSwitch;
-            const bool seekless = command == controller::Command::kSeek && !transport->seek_max_ms;
+            const bool seekless = command == controller::Command::kSeek && !given.seek_max_ms;
             if (!ours && !seekless) {
                 state.supported_commands.push_back(command);
             }
@@ -1130,9 +1191,9 @@ struct Group::State {
         }
         state.volume = controller::group_volume(players);
         state.muted = controller::group_muted(players);
-        state.repeat = transport->repeat;
-        state.shuffle = transport->shuffle;
-        state.seek_max_ms = transport->seek_max_ms;
+        state.repeat = given.repeat;
+        state.shuffle = given.shuffle;
+        state.seek_max_ms = given.seek_max_ms;
         return state;
     }
 
@@ -1144,7 +1205,7 @@ struct Group::State {
         std::vector<bool> extension;
         std::vector<controller::Player> players;
         for (const Member& member : members) {
-            if (const std::shared_ptr<HostConnection> connection = host->find(member.client_id)) {
+            if (const std::shared_ptr<HostConnection> connection = playing_member(member)) {
                 const ClientView client = connection->view();
                 if (const std::optional<controller::Player> player = player_of(client)) {
                     connections.push_back(connection);
@@ -1219,7 +1280,27 @@ struct Group::State {
         }
     }
 
-    // Brings a member's other roles up to date with what the group shows. With the group's lock held.
+    // Stops a member taking part until the group next starts. With the group's lock held.
+    void set_away(Member& member) {
+        member.away = true;
+        if (const std::shared_ptr<HostConnection> connection = host->find(member.client_id); connection && member.started) {
+            end_stream(member, *connection);
+        }
+        forget(member);
+        leave(member);
+        member.controller_sent.reset();
+        member.artwork_channels.reset();
+        member.visualizer_started.reset();
+    }
+
+    static void end_stream(const Member& member, HostConnection& connection) {
+        (void)connection.driver().call([&] {
+            return member.bursts ? connection.session().end_burst_stream() : connection.session().end_stream();
+        });
+    }
+
+    // Brings a member up to date with the group: what it is playing, and what its other roles show.
+    // With the group's lock held.
     void sync_member(Member& member) {
         const std::shared_ptr<HostConnection> connection = host->find(member.client_id);
         if (!connection) {
@@ -1229,6 +1310,17 @@ struct Group::State {
             return;
         }
         const ClientView client = connection->view();
+        if (!member.away && client.reported && !client.available) {
+            set_away(member);
+        }
+        if (member.away) {
+            connection->show_alone(false);
+            return;
+        }
+        if (member.started) {
+            member.lead = lead_of(client, member.bursts).value_or(member.lead);
+        }
+        connection->tell_group(playing() ? m::PlaybackState::kPlaying : m::PlaybackState::kStopped, id, name);
         const auto active = [&](std::string_view role) { return contains(client.active_roles, role); };
         const auto sent = [&](std::string_view role) {
             return connection->driver().inspect([&] { return connection->session().state_sent(role); });
@@ -1236,18 +1328,23 @@ struct Group::State {
 
         m::ServerState state;
         if (active(metadata::kRole) && (member.metadata_sent != metadata_version || !sent(metadata::kRole))) {
-            state.metadata.emplace(metadata);
+            state.metadata = metadata.value_or(metadata::State{});
+            if (!metadata) {
+                state.metadata->timestamp = host->clock.now_us();
+            }
             member.metadata_sent = metadata_version;
         }
         if (active(color::kRole) && (member.colors_sent != colors_version || !sent(color::kRole))) {
-            state.color.emplace(colors);
+            state.color = colors.value_or(color::State{});
+            if (!colors) {
+                state.color->timestamp = host->clock.now_us();
+            }
             member.colors_sent = colors_version;
         }
         if (active(controller::kRole)) {
-            const std::optional<controller::State> wanted =
-                transport ? std::optional<controller::State>(controller_state()) : std::nullopt;
+            const controller::State wanted = controller_state();
             if (member.controller_sent != wanted || !sent(controller::kRole)) {
-                state.controller.emplace(wanted);
+                state.controller = wanted;
                 member.controller_sent = wanted;
             }
         }
@@ -1256,11 +1353,11 @@ struct Group::State {
             if (!sent_state && sent_state.error() == Refusal::kScheduled) {
                 // A role's first state cannot wait for its time: what is scheduled shows now.
                 const std::int64_t now = host->clock.now_us();
-                if (state.metadata && *state.metadata) {
-                    (**state.metadata).timestamp = std::min((**state.metadata).timestamp, now);
+                if (state.metadata) {
+                    state.metadata->timestamp = std::min(state.metadata->timestamp, now);
                 }
-                if (state.color && *state.color) {
-                    (**state.color).timestamp = std::min((**state.color).timestamp, now);
+                if (state.color) {
+                    state.color->timestamp = std::min(state.color->timestamp, now);
                 }
                 (void)connection->driver().call([&] { return connection->session().send_state(state); });
             }
@@ -1325,7 +1422,7 @@ struct Group::State {
         const bool active = contains(client.active_roles, visualizer::kRole);
         // The types both the client asked for and the engine analyses, if any.
         std::optional<visualizer::StreamStart> wanted;
-        if (active && client.visualizer_state && client.available) {
+        if (playing() && active && client.visualizer_state && client.available) {
             wanted = visualizer::derive(*client.visualizer_state, visualizer_types, visualizer_rate, tracks_downbeats);
             if (wanted->types.empty() || wanted->rate_max < 1) {
                 wanted.reset();
@@ -1344,26 +1441,12 @@ struct Group::State {
         }
     }
 
-    // A member leaves the group: what the group showed its state roles is cleared, and its artwork
-    // and visualizer streams end. With the group's lock held.
+    // A member no longer takes part: its artwork and visualizer streams end, and it is told of a
+    // group of its own with nothing to show. With the group's lock held.
     void leave(const Member& member) {
         const std::shared_ptr<HostConnection> connection = host->find(member.client_id);
         if (!connection) {
             return;
-        }
-        const ClientView client = connection->view();
-        m::ServerState cleared;
-        if (contains(client.active_roles, metadata::kRole) && metadata) {
-            cleared.metadata.emplace(std::nullopt);
-        }
-        if (contains(client.active_roles, color::kRole) && colors) {
-            cleared.color.emplace(std::nullopt);
-        }
-        if (contains(client.active_roles, controller::kRole) && member.controller_sent) {
-            cleared.controller.emplace(std::nullopt);
-        }
-        if (cleared.metadata || cleared.color || cleared.controller) {
-            (void)connection->driver().call([&] { return connection->session().send_state(cleared); });
         }
         if (member.artwork_channels) {
             (void)connection->driver().call([&] { return connection->session().end_artwork_stream(); });
@@ -1371,15 +1454,48 @@ struct Group::State {
         if (member.visualizer_started) {
             (void)connection->driver().call([&] { return connection->session().end_visualizer_stream(); });
         }
+        connection->show_alone(true);
     }
 
     // The lead a player needs from the moment a chunk is sent: its minimum buffer, or for a
     // buffered source its required lead time, beyond its output delay, and the network's.
     [[nodiscard]] std::int64_t lead_for(std::int64_t output_delay_ms, std::int64_t min_buffer_ms,
                                         std::int64_t required_lead_ms) const {
-        const std::int64_t minimum = min_buffer_ms + output_delay_ms;
-        const std::int64_t wanted = buffered ? required_lead_ms + output_delay_ms : 0;
-        return (std::max(minimum, wanted) * 1000) + kNetworkLead;
+        const std::int64_t wanted = std::max(min_buffer_ms, buffered ? required_lead_ms : 0);
+        return ((std::min(wanted, kLongestLeadMs) + output_delay_ms) * 1000) + kNetworkLead;
+    }
+
+    // The lead `client` asks for now, in the state of the role it plays; nothing before it has one.
+    [[nodiscard]] std::optional<std::int64_t> lead_of(const ClientView& client, bool plays_bursts) const {
+        if (plays_bursts && client.iclforge_state) {
+            const player::State& state = *client.iclforge_state;
+            return lead_for(state.output_delay_ms, state.min_buffer_ms, state.required_lead_time_ms);
+        }
+        if (!plays_bursts && client.player_state) {
+            const m::PlayerState& state = *client.player_state;
+            return lead_for(state.output_delay_ms, state.min_buffer_ms, state.required_lead_time_ms);
+        }
+        return std::nullopt;
+    }
+
+    // Brings the group's lead to the most its playing members need now, as members join, leave and
+    // change their timing (roles/player/v1.md, Server audio send constraints). A buffered source is
+    // read that far ahead and the timeline stays where it is. A live one has no more to send yet,
+    // so more lead moves the rest of the programme later, which is a gap in what every member
+    // plays; less lead would drop audio, so there the lead is kept.
+    void follow_lead() {
+        std::int64_t needed = 0;
+        for (const Member& member : members) {
+            if (member.started) {
+                needed = std::max(needed, member.lead);
+            }
+        }
+        if (buffered) {
+            lead = needed;
+        } else if (needed > lead) {
+            *start_time += needed - lead;
+            lead = needed;
+        }
     }
 
     // Starts `member`'s stream if its client can play the programme now. Of a member it does not
@@ -1391,7 +1507,7 @@ struct Group::State {
     // arrive in between and called a member that had not been started one that was not moving.
     void try_start(Member& member) {
         member.moving = false;
-        const std::shared_ptr<HostConnection> connection = host->find(member.client_id);
+        const std::shared_ptr<HostConnection> connection = playing_member(member);
         if (!connection || !playing()) {
             return;
         }
@@ -1430,8 +1546,7 @@ struct Group::State {
                      .has_value()) {
                 return;
             }
-            const player::State& state = *client.iclforge_state;
-            member.lead = lead_for(state.output_delay_ms, state.min_buffer_ms, state.required_lead_time_ms);
+            member.lead = lead_of(client, true).value_or(0);
             member.capacity = client.iclforge_support->buffer_capacity;
         } else {
             if (!pcm || !client.player_support || !client.player_state) {
@@ -1439,12 +1554,25 @@ struct Group::State {
             }
             const ServerHost::State::PcmRequest request =
                 asked.value_or(ServerHost::State::PcmRequest{});
-            // The first of its listed formats the programme can make, at the width and in the
+            // The format it prefers now, or else the first of its listed formats, that the programme
+            // can make, at the width and in the
             // codec asked for when one was, from whichever of the programme's variants has that
             // width.
             const m::AudioFormat* chosen = nullptr;
             std::size_t chosen_variant = 0;
-            for (const m::AudioFormat& format : client.player_support->supported_formats) {
+            const std::vector<m::AudioFormat>& listed = client.player_support->supported_formats;
+            std::vector<const m::AudioFormat*> candidates;
+            if (client.player_state->format) {
+                if (const auto preferred = std::find(listed.begin(), listed.end(), *client.player_state->format);
+                    preferred != listed.end()) {
+                    candidates.push_back(&*preferred);
+                }
+            }
+            for (const m::AudioFormat& format : listed) {
+                candidates.push_back(&format);
+            }
+            for (const m::AudioFormat* candidate : candidates) {
+                const m::AudioFormat& format = *candidate;
                 if (request.channels != 0 && format.channels != request.channels) {
                     continue;
                 }
@@ -1474,7 +1602,7 @@ struct Group::State {
                 // That figure counts a chunk with its header; use_pcm()'s counts the audio alone.
                 if (limit == 0 && client.iclforge_support &&
                     client.iclforge_support->max_chunk_bytes != 0) {
-                    const std::size_t header = audio_chunk_header_bytes(client.dialect);
+                    constexpr std::size_t header = kAudioChunkHeaderBytes;
                     const std::size_t stated = client.iclforge_support->max_chunk_bytes;
                     limit = stated > header ? stated - header : 1;
                 }
@@ -1511,19 +1639,13 @@ struct Group::State {
                 member.moving = moved && begun.error() == Refusal::kNoPlayerState;
                 return;
             }
-            const m::PlayerState& state = *client.player_state;
-            member.lead = lead_for(state.output_delay_ms.value_or(0), state.min_buffer_ms.value_or(0),
-                                   state.required_lead_time_ms.value_or(0));
+            member.lead = lead_of(client, false).value_or(0);
             member.format = *chosen;
             member.variant = chosen_variant;
             member.encoder = std::move(encoder);
             member.capacity = client.player_support->buffer_capacity;
             member.joined_frame = frames_pushed;
         }
-        (void)connection->driver().call([&] {
-            return connection->session().update_group(
-                {.playback_state = m::PlaybackState::kPlaying, .group_id = id, .group_name = name});
-        });
         member.bursts = client.bursts;
         member.started = true;
         host->log(client.name + " joined group " + name);
@@ -1568,6 +1690,7 @@ struct Group::State {
             }
             start_time = now + lead;
         }
+        follow_lead();
         return now;
     }
 
@@ -1576,10 +1699,20 @@ struct Group::State {
         return *start_time + (frame * 1'000'000 / sample_rate);
     }
 
-    // Whether a chunk of `bytes` bytes that plays from `frame` may go now to the members that play
-    // `to_bursts`' kind: within the read-ahead, and while none of them holds three quarters of its
-    // buffer capacity, nor a burst would take one past it.
-    [[nodiscard]] bool may_send(std::int64_t frame, std::int64_t now, bool to_bursts, std::size_t bytes) {
+    // The most `frames` frames take in a member's buffer: as PCM, which the other codecs stay within.
+    [[nodiscard]] static std::size_t frames_bytes(const Member& member, std::size_t frames) {
+        if (member.format->codec == m::Codec::kOpus) {
+            return 0;
+        }
+        return frames * static_cast<std::size_t>(member.format->channels) *
+               static_cast<std::size_t>(member.format->bit_depth / 8);
+    }
+
+    // Whether a chunk that plays from `frame` may go now to the members that play `to_bursts`' kind,
+    // a burst of `bytes` bytes or `frames` frames of the programme's PCM: within the read-ahead, and
+    // while none of them holds three quarters of its buffer capacity, nor would be taken past it.
+    [[nodiscard]] bool may_send(std::int64_t frame, std::int64_t now, bool to_bursts, std::size_t bytes,
+                                std::size_t frames) {
         if (time_of(frame) > now + lead + (buffered ? kReadAhead : 0)) {
             return false;
         }
@@ -1587,12 +1720,18 @@ struct Group::State {
             if (!member.started || member.bursts != to_bursts) {
                 continue;
             }
+            if (!to_bursts) {
+                bytes = frames_bytes(member, frames);
+            }
             while (!member.queued.empty() && member.queued.front().first <= now) {
                 member.queued_bytes -= member.queued.front().second;
                 member.queued.pop_front();
             }
-            if (member.capacity > 0 && (member.queued_bytes > (member.capacity / 4) * 3 ||
-                                        (to_bursts && member.queued_bytes + bytes > member.capacity))) {
+            // A block of PCM too large for the buffer on its own goes once the buffer is empty: it is
+            // sent in units, and holding it back for good would stop the programme.
+            const bool fits = member.queued_bytes + bytes <= member.capacity ||
+                              (!to_bursts && bytes > member.capacity && member.queued.empty());
+            if (member.capacity > 0 && (member.queued_bytes > (member.capacity / 4) * 3 || !fits)) {
                 return false;
             }
         }
@@ -1624,9 +1763,9 @@ std::shared_ptr<Group> ServerHost::make_group(std::string name) {
     auto state = std::make_shared<Group::State>();
     state->host = state_;
     state->name = std::move(name);
+    state->id = new_group_id();
     {
         const std::lock_guard lock(state_->mutex);
-        state->id = "group-" + std::to_string(state_->next_group++);
         std::erase_if(state_->groups, [](const std::weak_ptr<Group::State>& group) { return group.expired(); });
         state_->groups.push_back(state);
     }
@@ -1659,28 +1798,20 @@ void ServerHost::State::member_changed(const std::string& client_id) {
     if (grouped) {
         return;
     }
-    // A client in no group has no state for its state roles, which it is told promptly
-    // (messaging.md, server/state).
-    const std::shared_ptr<HostConnection> connection = find(client_id);
-    if (!connection) {
-        return;
+    if (const std::shared_ptr<HostConnection> connection = find(client_id)) {
+        connection->show_alone(false);
     }
-    m::ServerState nothing;
-    connection->driver().inspect([&] {
-        const ServerSession& session = connection->session();
-        if (session.role_active(metadata::kRole) && !session.state_sent(metadata::kRole)) {
-            nothing.metadata.emplace(std::nullopt);
+}
+
+void ServerHost::State::left(const std::string& client_id) {
+    for (const std::shared_ptr<Group::State>& group : live_groups()) {
+        const std::lock_guard lock(group->mutex);
+        if (Group::State::Member* member = group->member_of(client_id); member != nullptr && !member->away) {
+            group->set_away(*member);
+            for (Group::State::Member& each : group->members) {
+                group->sync_member(each);
+            }
         }
-        if (session.role_active(controller::kRole) && !session.state_sent(controller::kRole)) {
-            nothing.controller.emplace(std::nullopt);
-        }
-        if (session.role_active(color::kRole) && !session.state_sent(color::kRole)) {
-            nothing.color.emplace(std::nullopt);
-        }
-        return 0;
-    });
-    if (nothing.metadata || nothing.controller || nothing.color) {
-        (void)connection->driver().call([&] { return connection->session().send_state(nothing); });
     }
 }
 
@@ -1728,7 +1859,14 @@ const std::string& Group::id() const {
 
 void Group::add(const std::string& client_id) {
     const std::lock_guard lock(state_->mutex);
-    if (state_->member_of(client_id) == nullptr) {
+    if (State::Member* const present = state_->member_of(client_id)) {
+        // One that left is grouped again.
+        if (std::exchange(present->away, false)) {
+            for (State::Member& each : state_->members) {
+                state_->sync_member(each);
+            }
+        }
+    } else {
         State::Member member;
         member.client_id = client_id;
         state_->members.push_back(std::move(member));
@@ -1850,10 +1988,7 @@ void Group::remove(const std::string& client_id) {
     }
     if (found->started) {
         if (const std::shared_ptr<HostConnection> connection = state_->host->find(client_id)) {
-            const bool bursts = found->bursts;
-            (void)connection->driver().call([&] {
-                return bursts ? connection->session().end_burst_stream() : connection->session().end_stream();
-            });
+            State::end_stream(*found, *connection);
         }
     }
     state_->leave(*found);
@@ -1902,6 +2037,10 @@ bool Group::start(const Programme& programme) {
     state_->frames_pushed = 0;
     for (State::Member& member : state_->members) {
         State::forget(member);
+        member.away = false;
+    }
+    for (State::Member& member : state_->members) {
+        state_->sync_member(member);
     }
     return true;
 }
@@ -1930,7 +2069,7 @@ std::size_t Group::push_variants(std::span<const std::span<const std::int32_t>> 
         return 0;
     }
     const std::optional<std::int64_t> now = state.begin();
-    if (!now || !state.may_send(state.frames_pushed, *now, false, 0)) {
+    if (!now || !state.may_send(state.frames_pushed, *now, false, 0, frames)) {
         return 0;
     }
 
@@ -1980,8 +2119,9 @@ std::size_t Group::push_variants(std::span<const std::span<const std::int32_t>> 
                                   1'000'000 / member.format->sample_rate;
                     }
                 }
-                member.queued.emplace_back(timestamp + held_us, unit.bytes.size());
-                member.queued_bytes += unit.bytes.size();
+                const std::size_t bytes = kAudioChunkHeaderBytes + unit.bytes.size();
+                member.queued.emplace_back(timestamp + held_us, bytes);
+                member.queued_bytes += bytes;
             }
         }
     }
@@ -1997,7 +2137,7 @@ bool Group::push_burst(const Burst& burst) {
     }
     const std::size_t bytes = kBurstChunkHeaderBytes + burst.payload.size();
     const std::optional<std::int64_t> now = state.begin();
-    if (!now || !state.may_send(burst.frame, *now, true, bytes)) {
+    if (!now || !state.may_send(burst.frame, *now, true, bytes, 0)) {
         return false;
     }
     const std::int64_t timestamp = state.time_of(burst.frame);
@@ -2046,16 +2186,15 @@ void Group::stop() {
                 }
                 (void)connection->driver().call([&] { return connection->session().end_stream(); });
             }
-            (void)connection->driver().call([&] {
-                return connection->session().update_group(
-                    {.playback_state = m::PlaybackState::kStopped, .group_id = state.id, .group_name = state.name});
-            });
         }
         State::forget(member);
     }
     state.pcm.reset();
     state.bursts.reset();
     state.start_time.reset();
+    for (State::Member& member : state.members) {
+        state.sync_member(member);
+    }
 }
 
 std::optional<std::int64_t> Group::start_time() const {

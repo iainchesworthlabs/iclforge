@@ -103,7 +103,8 @@ class DownmixStage {
     // The channels `speakers` names, in that order, to `target`'s layout; an
     // immersive element's, which `immersive` describes, by Part 2's renderer.
     void configure(std::span<const Speaker> speakers, bool add_ch_base, DownmixTarget target,
-                   bool mix_lfe, const std::optional<ImmersiveLayout>& immersive = std::nullopt);
+                   bool mix_lfe, const std::optional<ImmersiveLayout>& immersive = std::nullopt,
+                   bool pro_logic_ii = false);
 
     // Whether the channels come out as coded: as the layout asks for, and at no correction of
     // clause 4.8.5.4 or 4.8.5.5, which scale every channel.
@@ -164,6 +165,7 @@ class DownmixStage {
     bool add_ch_base_ = false;
     DownmixTarget target_ = DownmixTarget::kAsCoded;
     bool mix_lfe_ = true;
+    bool pro_logic_ii_ = false;
     bool pass_through_ = true;
     // This frame's rtll_comp, targets and device (DownmixValues), and the scalar they make.
     std::optional<int> rtll_comp_;

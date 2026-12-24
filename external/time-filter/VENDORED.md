@@ -1,7 +1,7 @@
 # Vendored: Sendspin time filter
 
-- Source: `github.com/Sendspin/time-filter`, commit `39dd3f4a7c37bcd63d8e2ee3885bf4d76fcaa61a`
-  (2026-04-27).
+- Source: `github.com/Sendspin/time-filter`, commit `531e2707a6e82f30efe335b0f87eaa4b29390021`
+  (2026-10-14).
 - Licence: Apache-2.0, in `LICENSE` beside this file.
 - Files: `cpp/sendspin_time_filter.h` and `cpp/sendspin_time_filter.cpp` as
   `sendspin_time_filter.h` and `sendspin_time_filter.cpp`, with `README.md`, `docs/theory.md`

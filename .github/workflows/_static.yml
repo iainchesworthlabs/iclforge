@@ -207,7 +207,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for suite in tools/checks tools/ci tools/hearth tools/adapt tools/pictures tools/release; do
+          for suite in tools/checks tools/ci tools/hearth tools/adapt tools/pictures tools/release tools/docs; do
             printf '\n=== %s ===\n' "$suite"
             python3 -m unittest discover --start-directory "$suite" --pattern 'test_*.py' --verbose
           done
@@ -255,6 +255,14 @@ jobs:
         if: ${{ !cancelled() }}
         shell: bash
         run: python3 tools/checks/check_platform_matrix.py
+
+      # The Android projects force patched versions of the build tooling, and Dependabot moves a
+      # forced version without its lockfile. The pull request's Android build stays green, and the
+      # emulator job then fails on main. Its own suite runs in the Oracle unit tests step above.
+      - name: Forced Android versions against the lockfiles
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: python3 tools/checks/check_gradle_forced_versions.py
 
       # The ESP32 sinks' locked build profiles, firmware/hearth-sink/profiles.json.
       # Every `sdkconfig.defaults;sdkconfig.x;...` the
@@ -480,7 +488,7 @@ jobs:
       - name: Check out icl-common-infra
         id: infra
         if: ${{ !cancelled() }}
-        uses: iainchesworthlabs/icl-common-infra/actions/checkout-infra@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
+        uses: iainchesworthlabs/icl-common-infra/actions/checkout-infra@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
 
       - name: Shared CMake modules
         if: ${{ !cancelled() && steps.infra.outcome == 'success' }}

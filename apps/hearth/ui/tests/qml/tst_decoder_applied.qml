@@ -270,4 +270,64 @@ TestCase {
         click(H.segment(page, "Mode", "line"), "Line");
         tryVerify(function() { return setting("mode") === "line"; }, 10000);
     }
+
+    // An E-AC-3 stream's second programme, chosen and levelled on the page, is heard at the device:
+    // a mono description of 1500 Hz in the centre, 10 seconds of it.
+    function test_anAssociatedServiceChosenIsHeard() {
+        const described = TestServices.writeAc3Stream("described.ec3", "eac3-described-3/2");
+        verify(described.length > 0, "the stream could not be written");
+        const layout = HearthController.layoutText;
+        HearthController.setLayoutText("5.1");
+        tryVerify(function() { return HearthController.speakerLabels.length === 6; }, 10000);
+        const page = makePage();
+        const combo = findChild(page, "associatedServiceCombo");
+        const slider = findChild(page, "associatedServiceSlider");
+        const note = findChild(page, "associatedServiceNote");
+        verify(combo !== null && slider !== null && note !== null);
+        compare(setting("associatedService"), -1);
+        compare(slider.enabled, false);
+
+        HearthController.addFiles([described]);
+        tryVerify(function() { return HearthController.queue.length === 1; }, 10000);
+        HearthController.play();
+        tryCompare(HearthController, "state", "playing", 10000);
+        const centre = HearthController.speakerLabels.indexOf("C");
+        verify(centre >= 0);
+        // Two windows of audio after a change, the level is of what the change made.
+        function level() {
+            const from = TestServices.device().framesSubmitted;
+            tryVerify(function() { return TestServices.device().framesSubmitted >= from + 2 * 16384; }, 30000);
+            return TestServices.toneLevelDb(centre, 1500);
+        }
+        verify(level() < -70, "the service was heard before it was chosen");
+
+        // Down on the focused list: audio description.
+        testCase.parent.Window.window.requestActivate();
+        tryVerify(function() { return testCase.parent.Window.window.active; }, 5000);
+        combo.forceActiveFocus();
+        tryVerify(function() { return combo.activeFocus; }, 5000);
+        keyClick(Qt.Key_Down);
+        tryVerify(function() { return setting("associatedService") === 2; }, 10000);
+        tryVerify(function() { return note.text.indexOf("Mixed into this stream") === 0; }, 10000, note.text);
+        const full = level();
+        verify(full > -40, "the service is not heard: " + full);
+
+        // The left end of its slider is 12 dB down.
+        tryVerify(function() { return slider.enabled; }, 5000);
+        mouseClick(slider, slider.leftPadding + 1, slider.height / 2);
+        tryVerify(function() { return setting("associatedServiceDb") === -12; }, 10000);
+        fuzzyCompare(level(), full - 12, 0.2);
+
+        // One the stream does not carry.
+        keyClick(Qt.Key_Tab);
+        combo.forceActiveFocus();
+        keyClick(Qt.Key_Down);
+        tryVerify(function() { return setting("associatedService") === 3; }, 10000);
+        tryVerify(function() { return note.text.indexOf("This stream does not carry it") === 0; }, 10000, note.text);
+        verify(level() < -70, "a service the stream does not carry was heard");
+
+        HearthController.setDecoderSettings({ associatedService: -1, associatedServiceDb: 0 });
+        tryVerify(function() { return setting("associatedService") === -1; }, 10000);
+        HearthController.setLayoutText(layout);
+    }
 }

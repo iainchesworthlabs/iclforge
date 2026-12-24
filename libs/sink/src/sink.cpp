@@ -89,10 +89,16 @@ using sendspin::Arbiter;
             return "code mismatch";
         case pm::AbortReason::kUserCancelled:
             return "cancelled";
-        case pm::AbortReason::kPinLengthUnacceptable:
-            return "refused: code length";
     }
     return "ended";
+}
+
+// A state role's object that names nothing.
+template <class State>
+[[nodiscard]] State empty_state(std::int64_t timestamp) {
+    State state;
+    state.timestamp = timestamp;
+    return state;
 }
 
 [[nodiscard]] std::string format_text(const m::AudioFormat& format) {
@@ -161,10 +167,10 @@ class Connection final : public sendspin::PlayerListener, public std::enable_sha
 
     bool on_activation(const Key32& server_key, const m::Activate& activate, bool first) override {
         const Arbiter::Verdict verdict =
-            sink_->arbiter_.activation(id_, server_key, Arbiter::rank_of(activate.activities), first);
-        if (verdict.displaced) {
+            sink_->arbiter_.activation(id_, server_key, activate.activities, first);
+        for (const Arbiter::Id displaced : verdict.displaced) {
             Sink* sink = sink_;
-            sink->post([sink, displaced = *verdict.displaced] { sink->displace(displaced); });
+            sink->post([sink, displaced] { sink->displace(displaced); });
         }
         if (const std::optional<Key32> last = sink_->arbiter_.last_playback()) {
             sink_->store_->set_last_playback(*last);
@@ -195,6 +201,10 @@ class Connection final : public sendspin::PlayerListener, public std::enable_sha
         follower_.clear_position();
         log("stream cleared");
     }
+    void on_stream_clear_from(std::int64_t local_time) override {
+        output_->clear_from(local_time);
+        log("stream cleared from " + std::to_string((local_time - sink_->clock_.now_us()) / 1000) + " ms on");
+    }
     void on_stream_end() override {
         output_->end();
         streaming_ = false;
@@ -209,10 +219,12 @@ class Connection final : public sendspin::PlayerListener, public std::enable_sha
         switch (command.command) {
             case m::PlayerCommand::kVolume:
                 state_.volume = command.volume;
+                output_->set_volume(state_.volume.value_or(100), state_.muted.value_or(false));
                 log("volume " + std::to_string(command.volume));
                 break;
             case m::PlayerCommand::kMute:
                 state_.muted = command.mute;
+                output_->set_volume(state_.volume.value_or(100), state_.muted.value_or(false));
                 log(command.mute ? "muted" : "unmuted");
                 break;
             case m::PlayerCommand::kSetOutputDelay:
@@ -230,8 +242,8 @@ class Connection final : public sendspin::PlayerListener, public std::enable_sha
     }
 
     void on_group(const m::GroupUpdate& update) override {
-        if (update.group_name) {
-            log("group " + *update.group_name);
+        if (!update.group_name.empty()) {
+            log("group " + update.group_name);
         }
     }
 
@@ -273,7 +285,8 @@ class Connection final : public sendspin::PlayerListener, public std::enable_sha
                                                                                  : "AC-4 ";
         // "to 7.1.4" when the program renders to a layout, and nothing when it does not (it hands the
         // bytes on, as the Android app does).
-        const std::string layout = sink_->options_.layout.empty() ? std::string{} : " to " + sink_->options_.layout;
+        const std::string rendered = iclforge_state_.layout.value_or(std::string{});
+        const std::string layout = rendered.empty() ? std::string{} : " to " + rendered;
         log("burst stream " + std::string(codec) + std::to_string(stream.sample_rate) + " Hz" + layout +
             (writing ? (bursts_->file().empty() ? std::string{} : " in " + bursts_->file().string())
                      : std::string(" (not written)")));
@@ -308,10 +321,14 @@ class Connection final : public sendspin::PlayerListener, public std::enable_sha
         switch (command.command) {
             case ac::Command::kVolume:
                 iclforge_state_.volume = command.volume;
+                bursts_->set_volume(iclforge_state_.volume.value_or(100),
+                                    iclforge_state_.muted.value_or(false));
                 log("volume " + std::to_string(command.volume));
                 break;
             case ac::Command::kMute:
                 iclforge_state_.muted = command.mute;
+                bursts_->set_volume(iclforge_state_.volume.value_or(100),
+                                    iclforge_state_.muted.value_or(false));
                 log(command.mute ? "muted" : "unmuted");
                 break;
             case ac::Command::kSetOutputDelay:
@@ -405,47 +422,80 @@ class Connection final : public sendspin::PlayerListener, public std::enable_sha
     }
 
     void on_server_state(const m::ServerState& state) override {
+        // A state with nothing but its time says that nothing is known, and is kept as nothing.
+        std::optional<sendspin::metadata::State> metadata = state.metadata;
+        if (metadata && *metadata == empty_state<sendspin::metadata::State>(metadata->timestamp)) {
+            metadata.reset();
+        }
+        std::optional<sendspin::color::State> colors = state.color;
+        if (colors && *colors == empty_state<sendspin::color::State>(colors->timestamp)) {
+            colors.reset();
+        }
+        std::optional<sendspin::controller::State> controls = state.controller;
+        if (controls && controls->supported_commands.empty()) {
+            controls.reset();
+        }
         {
             const std::lock_guard lock(sink_->roles_mutex_);
             Sink::Roles& roles = sink_->roles_;
             ++roles.states;
             if (state.metadata) {
-                roles.metadata = *state.metadata;
+                roles.metadata = metadata;
                 // This connection's, for the title a screen shows when it holds no document (D7).
                 // Called with the session's lock held, as inspect() takes it to read.
-                metadata_ = *state.metadata;
+                metadata_ = metadata;
             }
             if (state.controller) {
-                roles.controller = *state.controller;
+                roles.controller = controls;
             }
             if (state.color) {
-                roles.colors = *state.color;
+                roles.colors = colors;
             }
         }
         // What the update says, for the log: built once the lock is let go, from the update
         // itself, so the locked scope holds only the stores and ends in nothing that can throw.
         std::string text;
         if (state.metadata) {
-            const auto& metadata = *state.metadata;
             text += metadata ? " metadata \"" + metadata->title.value_or("") + "\""
                              : std::string(" metadata cleared");
         }
         if (state.controller) {
-            const auto& controller = *state.controller;
-            text += controller ? " controller volume " + std::to_string(controller->volume) +
-                                     (controller->muted ? " muted" : "")
-                               : std::string(" controller cleared");
+            text += " controller volume " + std::to_string(state.controller->volume) +
+                    (state.controller->muted ? " muted" : "");
         }
         if (state.color) {
-            text += *state.color ? std::string(" colours") : std::string(" colours cleared");
+            text += colors ? std::string(" colours") : std::string(" colours cleared");
         }
         log("state:" + text);
     }
 
-    void on_artwork_stream_start(const sendspin::artwork::Channels& /*channels*/) override {
+    void on_state_role_removed(std::string_view role) override {
+        {
+            const std::lock_guard lock(sink_->roles_mutex_);
+            if (role == sendspin::metadata::kRole) {
+                sink_->roles_.metadata.reset();
+                metadata_.reset();
+            } else if (role == sendspin::controller::kRole) {
+                sink_->roles_.controller.reset();
+            } else if (role == sendspin::color::kRole) {
+                sink_->roles_.colors.reset();
+            }
+        }
+        log(std::string(role) + " taken away");
+    }
+
+    // A channel whose configuration changed loses the image on its way, and one without a source the
+    // image it shows too (artwork.md, Server -> Client: stream/start).
+    void on_artwork_stream_start(const sendspin::artwork::Channels& channels) override {
+        if (transfer_ && channels.at(transfer_->channel) != artwork_channels_.at(transfer_->channel)) {
+            transfer_.reset();
+        }
+        artwork_channels_ = channels;
         const std::lock_guard lock(sink_->roles_mutex_);
         ++sink_->roles_.artwork_streams;
-        transfer_.reset();
+        std::erase_if(sink_->roles_.images, [&](const auto& image) {
+            return channels.at(image.first).source == sendspin::artwork::Source::kNone;
+        });
     }
     void on_artwork_message(const sendspin::artwork::Message& message) override {
         namespace artwork = sendspin::artwork;
@@ -475,7 +525,10 @@ class Connection final : public sendspin::PlayerListener, public std::enable_sha
                 (bytes == 0 ? std::string(" cleared") : ": " + std::to_string(bytes) + " bytes"));
         }
     }
-    void on_artwork_stream_end() override { transfer_.reset(); }
+    void on_artwork_stream_end() override {
+        transfer_.reset();
+        artwork_channels_ = {};
+    }
 
     void on_visualizer_stream_start(const sendspin::visualizer::StreamStart& start) override {
         const std::lock_guard lock(sink_->roles_mutex_);
@@ -635,6 +688,8 @@ class Connection final : public sendspin::PlayerListener, public std::enable_sha
         std::vector<std::uint8_t> bytes;
     };
     std::optional<Transfer> transfer_;
+    // The channels the open artwork stream carries.
+    sendspin::artwork::Channels artwork_channels_;
     std::optional<sendspin::PlayerSession> session_;
     std::unique_ptr<sendspin::SessionDriver> driver_;
 };
@@ -658,6 +713,7 @@ std::expected<std::unique_ptr<Sink>, std::string> Sink::start(Options options, O
     listening.address = sink->options_.address;
     listening.port = sink->options_.port;
     listening.max_connections = sink->options_.max_connections;
+    listening.refuse_origin = true;
     Sink* raw = sink.get();
     sink->listener_ = websocket::Listener::start(
         listening, [raw](std::unique_ptr<sendspin::transport::Connection> transport) { raw->accept(std::move(transport)); });
@@ -715,6 +771,11 @@ void Sink::accept(std::unique_ptr<sendspin::transport::Connection> transport) {
                           .software_version = {},
                           .mac_address = {}};
     config.supported_roles = {"player@v1"};
+    const Options::Rendering rendering =
+        options_.rendering_now ? options_.rendering_now()
+                               : Options::Rendering{.layout = options_.layout,
+                                                    .output_count = options_.output_count,
+                                                    .pcm_channels = options_.pcm_channels};
     std::vector<m::AudioFormat> formats;
     for (const m::Codec codec : options_.codecs) {
         if (codec == m::Codec::kOpus) {
@@ -722,7 +783,7 @@ void Sink::accept(std::unique_ptr<sendspin::transport::Connection> transport) {
                 {.codec = codec, .channels = 2, .sample_rate = 48000, .bit_depth = 16});
             continue;
         }
-        for (const std::int32_t channels : options_.pcm_channels) {
+        for (const std::int32_t channels : rendering.pcm_channels) {
             formats.push_back(
                 {.codec = codec, .channels = channels, .sample_rate = 48000, .bit_depth = 16});
             formats.push_back(
@@ -732,25 +793,21 @@ void Sink::accept(std::unique_ptr<sendspin::transport::Connection> transport) {
         }
     }
     config.player_support = {.supported_formats = std::move(formats),
-                             .buffer_capacity = options_.buffer_capacity,
-                             .commands = {m::PlayerCommand::kVolume, m::PlayerCommand::kMute}};
+                             .buffer_capacity = options_.buffer_capacity};
     config.pair_methods = {{.method = m::PairMethod::kPairingPsk,
                             .locations = {m::SecretLocation::kOperator},
                             .out_channels = {},
-                            .formats = {},
-                            .min_pin_length = 0}};
+                            .formats = {}}};
     if (options_.code_method == CodeMethod::kDynamic) {
         config.pair_methods.push_back({.method = m::PairMethod::kDynamicCode,
                                        .locations = {},
                                        .out_channels = {m::OutChannel::kDisplay},
-                                       .formats = {m::CodeFormat::kDigits, m::CodeFormat::kQrCode},
-                                       .min_pin_length = 6});
+                                       .formats = {m::CodeFormat::kDigits, m::CodeFormat::kQrCode}});
     } else if (options_.code_method == CodeMethod::kStatic) {
         config.pair_methods.push_back({.method = m::PairMethod::kStaticCode,
                                        .locations = {m::SecretLocation::kOperator},
                                        .out_channels = {},
-                                       .formats = {},
-                                       .min_pin_length = 0});
+                                       .formats = {}});
         config.static_code = options_.static_code;
     }
     config.unpaired_access = options_.unpaired_access;
@@ -768,7 +825,7 @@ void Sink::accept(std::unique_ptr<sendspin::transport::Connection> transport) {
         ac::Support support;
         support.data_types = data_types;
         support.sample_rates = options_.sample_rates;
-        support.outputs.count = options_.output_count;
+        support.outputs.count = rendering.output_count;
         support.outputs.bit_depth = 32;
         support.outputs.bit_depths = {32};
         support.layout_grammar = 1;
@@ -804,8 +861,8 @@ void Sink::accept(std::unique_ptr<sendspin::transport::Connection> transport) {
         support.requests = options_.requests;
         config.iclforge_support = std::move(support);
         // What the sink's streams are rendered to, as its own page would say.
-        if (!options_.layout.empty()) {
-            config.iclforge_state.layout = options_.layout;
+        if (!rendering.layout.empty()) {
+            config.iclforge_state.layout = rendering.layout;
         }
         config.iclforge_state.volume = 100;
         config.iclforge_state.muted = false;

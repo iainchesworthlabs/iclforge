@@ -42,6 +42,7 @@
 #include "../platform/stdio_binary.hpp"
 #include "../support.hpp"
 #include "truehd.hpp"
+#include "truehd_wrap.hpp"
 
 namespace forge_cli::commands {
 
@@ -969,24 +970,37 @@ int run_ts(std::string_view in_path, std::string_view out_path, std::string_view
     // (TH spec §21.2); the dvb and atsc profiles of the other codecs do not apply.
     if (is_truehd_stream(raw)) {
         // mainid=, asvc= and programme= describe a service of the AC-3 family; none is written here.
-        if (const int refused = check_options_applied(meta, {}); refused != kExitOk) {
+        if (const int refused = check_options_applied(meta, {"truehd-core="}); refused != kExitOk) {
             return refused;
         }
-        return run_ts_truehd(raw, in_path, out_path, profile_name);
+        return run_ts_truehd(raw, in_path, out_path, profile_name, meta);
     }
-    iclforge::containers::mpegts::BroadcastProfile profile =
-        iclforge::containers::mpegts::BroadcastProfile::kDvb;
-    if (profile_name == "atsc") {
-        profile = iclforge::containers::mpegts::BroadcastProfile::kAtsc;
-    } else if (profile_name == "bluray") {
-        fmt::println(stderr,
-                     "error: the bluray profile carries TrueHD (stream_type 0x83), and {} is not "
-                     "TrueHD or MLP",
+    if (!meta.thd_core.empty()) {
+        fmt::println(stderr, "error: truehd-core= is for a TrueHD track, and {} is not TrueHD",
                      in_path);
         return kExitUsage;
+    }
+    // An .m2ts name asks for Blu-ray's file, unless the profile says otherwise.
+    namespace wrap = iclforge::apps::truehd_wrap;
+    const bool m2ts = wrap::container_of(out_path) == wrap::Container::kM2ts;
+    iclforge::containers::mpegts::MuxOptions options;
+    if (profile_name == "atsc") {
+        options.profile = iclforge::containers::mpegts::BroadcastProfile::kAtsc;
+    } else if (profile_name == "bluray" || (profile_name.empty() && m2ts)) {
+        options.profile = iclforge::containers::mpegts::BroadcastProfile::kBluray;
+        if (m2ts) {
+            options = iclforge::containers::mpegts::m2ts_options();
+        }
     } else if (!profile_name.empty() && profile_name != "dvb") {
-        fmt::println(stderr, "error: unknown TS profile '{}' (expected dvb or atsc)",
+        fmt::println(stderr, "error: unknown TS profile '{}' (expected dvb, atsc or bluray)",
                      profile_name);
+        return kExitUsage;
+    }
+    const bool bluray = options.profile == iclforge::containers::mpegts::BroadcastProfile::kBluray;
+    if (bluray && (meta.mainid.has_value() || meta.asvc.has_value())) {
+        fmt::println(stderr,
+                     "error: mainid= and asvc= are fields of the dvb and atsc descriptors, which "
+                     "the bluray profile does not write");
         return kExitUsage;
     }
     if (!apply_programme_option(raw, meta, in_path)) {
@@ -999,7 +1013,14 @@ int run_ts(std::string_view in_path, std::string_view out_path, std::string_view
             // AC-4 for MPEG-2 TS (see iclforge::containers::mpegts::AudioCodec::kAc4). Said here,
             // where the operator chose the profile, rather than surfaced as
             // a bare kInvalidOptions from the muxer.
-            if (profile == iclforge::containers::mpegts::BroadcastProfile::kAtsc) {
+            if (bluray) {
+                fmt::println(
+                    stderr,
+                    "error: Blu-ray does not carry AC-4 - use the dvb profile, or name the "
+                    "output .ts");
+                return kExitUsage;
+            }
+            if (options.profile == iclforge::containers::mpegts::BroadcastProfile::kAtsc) {
                 fmt::println(stderr,
                              "error: AC-4 has no ATSC MPEG-2 TS signalling (A/342-2 is "
                              "ATSC 3.0's ROUTE/MMT) - use the dvb profile");
@@ -1021,9 +1042,8 @@ int run_ts(std::string_view in_path, std::string_view out_path, std::string_view
                 .sample_rate = static_cast<std::uint32_t>(ac4_in->toc.sample_rate_hz),
                 .channels = 2,  // presentation detail lives in the TOC, not the PMT
                 .samples_per_frame = *samples};
-            const auto ac4_file = iclforge::containers::mpegts::mux(
-                ac4_track, ac4_in->ts_units,
-                iclforge::containers::mpegts::MuxOptions{.profile = profile});
+            const auto ac4_file =
+                iclforge::containers::mpegts::mux(ac4_track, ac4_in->ts_units, options);
             if (!ac4_file.has_value()) {
                 fmt::println(stderr, "error: {}",
                              iclforge::containers::mpegts::describe(ac4_file.error()));
@@ -1079,8 +1099,7 @@ int run_ts(std::string_view in_path, std::string_view out_path, std::string_view
         .channels = scanned->channels,
         .samples_per_frame = *samples_per_frame,
         .service = service_info_from(*scanned, meta)};
-    const auto file = iclforge::containers::mpegts::mux(
-        track, units, iclforge::containers::mpegts::MuxOptions{.profile = profile});
+    const auto file = iclforge::containers::mpegts::mux(track, units, options);
     if (!file.has_value()) {
         fmt::println(stderr, "error: {}", iclforge::containers::mpegts::describe(file.error()));
         return kExitInput;
@@ -1098,9 +1117,13 @@ int run_ts(std::string_view in_path, std::string_view out_path, std::string_view
     }
     const std::string shape = stream_shape(*scanned);
     status_println(
-        status_stream(), "wrote {} {} access units ({}, {} channels, {} bytes) to {} ({} profile)",
-        units.size(), eac3 ? "E-AC-3" : "AC-3", shape, track.channels, file->size(), out_path,
-        profile == iclforge::containers::mpegts::BroadcastProfile::kAtsc ? "ATSC" : "DVB");
+        status_stream(),
+        "wrote {} {} access units ({}, {} channels, {} bytes) to {} ({} profile{})", units.size(),
+        eac3 ? "E-AC-3" : "AC-3", shape, track.channels, file->size(), out_path,
+        bluray                                                                     ? "Blu-ray"
+        : options.profile == iclforge::containers::mpegts::BroadcastProfile::kAtsc ? "ATSC"
+                                                                                   : "DVB",
+        options.source_packets ? ", 192-byte packets" : "");
     return kExitOk;
 }
 
@@ -1345,6 +1368,12 @@ int run_demux(std::string_view in_path, std::string_view out_path) {
                    : reader.stream().ac4  ? "AC-4"
                    : reader.stream().eac3 ? "E-AC-3"
                                           : "AC-3";
+        if (reader.stream().codec_changed) {
+            warn_codec_changed(in_path, codec_id);
+        }
+        if (reader.stream().language_changed) {
+            warn_language_changed(in_path, reader.stream().language);
+        }
     }
     if (status != kExitOk) {
         return status;
@@ -1393,7 +1422,7 @@ int run_remux(std::string_view in_path, std::string_view out_path, std::string_v
               const Options& meta) {
     constexpr std::array<std::string_view, 2> kMkvExts{".mkv", ".webm"};
     constexpr std::array<std::string_view, 3> kMp4Exts{".mp4", ".m4a", ".mov"};
-    constexpr std::array<std::string_view, 2> kTsExts{".ts", ".m2ts"};
+    constexpr std::array<std::string_view, 3> kTsExts{".ts", ".m2ts", ".mts"};
 
     if (has_extension(out_path, kMkvExts)) {
         return run_mkv(in_path, out_path, meta);

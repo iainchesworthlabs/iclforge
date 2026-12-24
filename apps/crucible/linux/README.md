@@ -1,12 +1,7 @@
 # apps/crucible/linux: the Linux-only pieces of Crucible
 
-Crucible itself is in [`apps/crucible/`](../), one application with a platform tree
-under it ([docs/crucible/design/promotion.md](../../../docs/crucible/design/promotion.md), "The platform tree").
-What lives here is the part that is not the application: a machine, built to answer one question
-about it.
+Crucible itself is in [`apps/crucible/`](../), with a directory for each platform ([the platform tree](../../../docs/crucible/design/promotion.md)). This directory has only a test computer. Nothing here is part of the build or the packages.
 
-| Directory | What it is |
+| Directory | Content |
 |---|---|
-| [`tray-vm/`](tray-vm/) | A throwaway Debian 13 guest for the Linux tray crash — the one defect Crucible's Linux build currently ships a workaround for. The reference machine is a 2 GB Raspberry Pi that cannot run a sanitiser or hold Qt's debug archive; this is a scripted VMware guest that can. Same shape as [`apps/crucible/windows/driver-vm/`](../windows/driver-vm/). |
-
-Nothing here is built or packaged. It is host-side tooling, the way `driver-vm` is.
+| [`tray-vm/`](tray-vm/) | A temporary Debian 13 virtual machine, to examine a crash of the tray icon on Linux. Crucible has a workaround for this crash. The Raspberry Pi of the project has only 2 GB of memory, so it cannot run the sanitizers. The structure is the same as in [`apps/crucible/windows/driver-vm/`](../windows/driver-vm/). |

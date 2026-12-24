@@ -2,12 +2,12 @@
 
 # render
 
-From what a decoder produced to what the speakers want: layouts and their text form, routing, per-output trim and delay, the bed and object renderer and the panning under it.
+The path from a decoder to the loudspeakers. It has the layouts and their text form, the routing, and the trim and delay of each output. It also has the panning, and the renderer for beds and objects.
 
 A library.
 
 - **Uses:** `base`, `objects`
-- **Used by:** `ac3`, `ac4`, `app-media`, `audio`, `baremetal`, `esp-idf`, `esp-idf-host-tests`, `examples`, `forge`, `hearth`, `hearth-sink`, `sink`
+- **Used by:** `ac3`, `ac4`, `app-media`, `audio`, `baremetal`, `esp-idf`, `esp-idf-host-tests`, `examples`, `forge`, `hearth`, `hearth-android`, `hearth-sink`, `sink`
 - **CI lanes:** core
 - **CMake target:** `iclforge::render`
 
@@ -15,8 +15,8 @@ A library.
 
 - `include/iclforge/render/`: the public headers
 - `src/`: the implementation and its private headers
-- `tests/`: its tests, one binary
-- `fuzz/`: its libFuzzer harnesses, with their seeds and regressions
+- `tests/`: the tests, in one program
+- `fuzz/`: the libFuzzer harnesses, with their seeds and regressions
 
 ## Build and test
 
@@ -25,8 +25,8 @@ cmake --preset config-linux-gcc && cmake --build --preset build-linux-gcc
 ctest --preset test-linux-gcc -L render
 ```
 
-All the projects are in the one CMake build; `ctest -L` runs this project's tests alone.
+All the projects are in one CMake build. `ctest -L` runs only the tests of this project.
 
-The table of projects, what each uses and the rules it is held to:
+For the table of the projects and their rules, see
 [`tools/checks/projects.json`](../../tools/checks/projects.json) and the
 [projects page](../../docs/projects.md).

@@ -10,7 +10,9 @@ The stream has a 7.1 bed in substreams 0 to 2 and 12 object channels in substrea
   * tools/references/truehd_syntax.py, an independent transcription, must decode both
     presentations to the same samples;
   * FFmpeg's strict decode, which reads substreams 0 to 2 and leaves substream 3 alone, must give
-    the same 7.1 bed, in its own channel order.
+    the same 7.1 bed, in the same channel order: forge writes the bed in the WAV order (the back
+    pair before the side pair), as FFmpeg does. The stream and the reference have the side pair
+    first.
 
 The objects are real audio (the DEE gold set's sources). Exit status 1 on any difference. FFmpeg is
 skipped with a notice when it is not installed, unless --require-ffmpeg.
@@ -32,7 +34,7 @@ sys.path.insert(0, str(REPO / "tools" / "references"))
 import truehd_syntax  # noqa: E402
 
 STRICT = ["-v", "error", "-xerror", "-err_detect", "crccheck+bitstream+buffer+explode"]
-FFMPEG_ORDER = [0, 1, 2, 3, 6, 7, 4, 5]  # ERRATA.md entry 33
+WAV_ORDER = [0, 1, 2, 3, 6, 7, 4, 5]  # the stream's channel at each place of the WAV (entry 33)
 
 
 def read_wav(path):
@@ -114,7 +116,7 @@ def main():
             failures.append(
                 "the reference's object channels are not the WAV the stream was made from"
             )
-        if [list(r) for r in reference_best] != forge_best:
+        if [[row[c] for c in WAV_ORDER] for row in reference_best] != forge_best:
             failures.append("the reference's bed is not forge's")
 
         if have_ffmpeg:
@@ -129,11 +131,10 @@ def main():
                 failures.append(f"ffmpeg's strict decode failed: {result.stderr.strip()}")
             else:
                 words = struct.unpack(f"<{raw.stat().st_size // 4}i", raw.read_bytes())
-                ffmpeg_rows = [words[i : i + 8] for i in range(0, len(words), 8)]
-                in_order = [
-                    [row[FFMPEG_ORDER.index(c)] >> 8 for c in range(8)] for row in ffmpeg_rows
+                ffmpeg_rows = [
+                    [word >> 8 for word in words[i : i + 8]] for i in range(0, len(words), 8)
                 ]
-                if in_order != forge_best:
+                if ffmpeg_rows != forge_best:
                     failures.append("ffmpeg's decode is not the bed forge decodes")
         digest = hashlib.sha256(data).hexdigest()[:12]
     for failure in failures:

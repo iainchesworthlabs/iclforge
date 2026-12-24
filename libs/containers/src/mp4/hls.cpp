@@ -1,7 +1,6 @@
 #include "iclforge/containers/mp4/hls.hpp"
 
 #include <algorithm>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <fmt/format.h>
@@ -16,9 +15,11 @@ namespace iclforge::containers::mp4 {
 
 namespace {
 
-using manifest_detail::estimate_bandwidth_bps;
+using manifest_detail::average_bandwidth_bps;
+using manifest_detail::peak_bandwidth_bps;
 using manifest_detail::segment_infos;
 using manifest_detail::segment_seconds;
+using manifest_detail::target_duration_seconds;
 
 // Substitutes the FIRST "{}" in `pattern` with `number` - HlsOptions'
 // documented placeholder convention. A pattern without one is returned
@@ -49,20 +50,12 @@ std::string build_hls_media_playlist(const AudioTrack& track,
                                      std::span<const SegmentInfo> segments,
                                      const HlsOptions& options) {
     const std::uint32_t timescale = timescale_of(track);
-    double max_seconds = 0.0;
-    for (const auto& segment : segments) {
-        max_seconds = std::max(max_seconds, segment_seconds(segment, timescale));
-    }
-    // RFC 8216 §4.3.3.1: an integer number of seconds, "MUST be less than
-    // or equal to the target duration" for every segment - rounding UP
-    // (rather than to nearest) is what keeps that true when a segment's
-    // exact duration is not itself an integer.
-    const auto target_duration = static_cast<std::uint64_t>(std::ceil(max_seconds));
 
     std::string out;
     out += "#EXTM3U\n";
     out += fmt::format("#EXT-X-VERSION:{}\n", options.version);
-    out += fmt::format("#EXT-X-TARGETDURATION:{}\n", target_duration);
+    out += fmt::format("#EXT-X-TARGETDURATION:{}\n",
+                       target_duration_seconds(segments, timescale));
     if (!segments.empty()) {
         out += fmt::format("#EXT-X-MEDIA-SEQUENCE:{}\n", segments.front().sequence_number);
     }
@@ -73,7 +66,7 @@ std::string build_hls_media_playlist(const AudioTrack& track,
     for (const auto& segment : segments) {
         out += fmt::format("#EXTINF:{:.5f},\n", segment_seconds(segment, timescale));
         out += apply_sequence_number(options.segment_uri_pattern, segment.sequence_number);
-        out += "\n";
+        out += '\n';
     }
     if (options.vod) {
         out += "#EXT-X-ENDLIST\n";
@@ -104,9 +97,11 @@ std::string build_hls_master_playlist(std::span<const HlsRendition> renditions,
         }
     }
     std::uint64_t bandwidth = 0;
+    std::uint64_t average = 0;
     for (const auto& rendition : renditions) {
-        bandwidth = std::max(
-            bandwidth, estimate_bandwidth_bps(rendition.segments, timescale_of(rendition.track)));
+        const std::uint32_t timescale = timescale_of(rendition.track);
+        bandwidth = std::max(bandwidth, peak_bandwidth_bps(rendition.segments, timescale));
+        average = std::max(average, average_bandwidth_bps(rendition.segments, timescale));
     }
 
     std::string out;
@@ -137,8 +132,9 @@ std::string build_hls_master_playlist(std::span<const HlsRendition> renditions,
     // point at, so the #EXT-X-STREAM-INF URI below is the SAME media
     // playlist the default #EXT-X-MEDIA line names - real audio-only HLS
     // assets (podcasts, music) use exactly this self-referencing pattern.
-    out += fmt::format("#EXT-X-STREAM-INF:BANDWIDTH={},CODECS=\"{}\",AUDIO=\"audio\"\n", bandwidth,
-                       hls_codec_string(renditions[default_index].track));
+    out += fmt::format(
+        "#EXT-X-STREAM-INF:BANDWIDTH={},AVERAGE-BANDWIDTH={},CODECS=\"{}\",AUDIO=\"audio\"\n",
+        bandwidth, average, hls_codec_string(renditions[default_index].track));
     out += fmt::format("{}\n", renditions[default_index].media_playlist_uri);
     return out;
 }

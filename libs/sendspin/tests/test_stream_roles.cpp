@@ -62,12 +62,14 @@ TEST_CASE("stream roles: artwork channels", "[sendspin][roles]") {
     CHECK(text == R"({"channels":[{"source":"album","format":"jpeg","width":480,"height":480},{"source":"none"},)"
                   R"({"source":"artist","format":"png","width":1280,"height":720}]})");
     const Parsed parsed(text);
-    CHECK(artwork::read_channels(parsed.root()) == channels);
+    CHECK(artwork::read_channels(parsed.root(), 1) == channels);
     CHECK(channels.at(1).source == artwork::Source::kNone);
     CHECK(channels.at(3).source == artwork::Source::kNone);
 
-    const auto read = [](std::string input) { return artwork::read_channels(Parsed(std::move(input)).root()); };
-    CHECK(read(R"({"channels":[]})").has_value());
+    const auto read = [](std::string input) { return artwork::read_channels(Parsed(std::move(input)).root(), 1); };
+    // A stream may carry no channel at all; a client declares one or more.
+    CHECK(artwork::read_channels(Parsed(R"({"channels":[]})").root(), 0).has_value());
+    CHECK_FALSE(read(R"({"channels":[]})"));
     CHECK_FALSE(read(R"({"channels":[{"source":"none"},{"source":"none"},{"source":"none"},{"source":"none"},{"source":"none"}]})"));
     CHECK_FALSE(read(R"({"channels":[{"source":"album","width":10,"height":10}]})"));
     CHECK_FALSE(read(R"({"channels":[{"source":"album","format":"jpeg","width":0,"height":10}]})"));
@@ -202,18 +204,23 @@ TEST_CASE("stream roles: visualizer frames", "[sendspin][roles]") {
 }
 
 TEST_CASE("stream roles: source objects and chunks", "[sendspin][roles]") {
-    CHECK(written(source::Support{.line_sense = true}, source::write_support) == R"({"features":{"line_sense":true}})");
-    CHECK(source::read_support(Parsed(R"({})").root())->line_sense == false);
-    CHECK_FALSE(source::read_support(Parsed(R"({"features":{"line_sense":"yes"}})").root()));
-
     CHECK(written(source::State{.signal = source::Signal::kAbsent}, source::write_state) == R"({"signal":"absent"})");
-    CHECK(written(source::State{.signal = std::nullopt}, source::write_state) == R"({})");
     CHECK(source::read_state(Parsed(R"({"signal":"present"})").root())->signal == source::Signal::kPresent);
     CHECK_FALSE(source::read_state(Parsed(R"({"signal":"loud"})").root()));
+    CHECK_FALSE(source::read_state(Parsed(R"({})").root()));
 
-    CHECK(written(source::Command::kStart, source::write_command) == R"({"command":"start"})");
-    CHECK(source::read_command(Parsed(R"({"command":"stop"})").root()) == source::Command::kStop);
-    CHECK_FALSE(source::read_command(Parsed(R"({"command":"pause"})").root()));
+    CHECK(written(source::CommandMessage{}, source::write_command) == R"({"command":"start"})");
+    const source::CommandMessage refused{.command = source::Command::kStop, .unsupported_format = true};
+    CHECK(written(refused, source::write_command) == R"({"command":"stop","unsupported_format":true})");
+    std::optional<source::CommandMessage> command;
+    REQUIRE(source::read_command(Parsed(R"({"command":"stop"})").root(), command));
+    CHECK(command == source::CommandMessage{.command = source::Command::kStop});
+    REQUIRE(source::read_command(Parsed(R"({"command":"stop","unsupported_format":true})").root(), command));
+    CHECK(command == refused);
+    // One it does not know is no error, and no command.
+    CHECK(source::read_command(Parsed(R"({"command":"pause"})").root(), command));
+    CHECK_FALSE(command.has_value());
+    CHECK_FALSE(source::read_command(Parsed(R"({})").root(), command));
 
     const std::vector<std::uint8_t> frame{9, 8, 7};
     const std::vector<std::uint8_t> chunk = source::write_chunk(-2, frame);

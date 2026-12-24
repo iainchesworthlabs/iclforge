@@ -185,7 +185,12 @@ Flickable {
                                 ? qsTr("Nothing to install: this application makes the silent device itself. Create it now, or it is created when you send applications to it.")
                                 : CrucibleController.driverPackageFound
                                     ? qsTr("A built driver package is in the driver folder, ready to install.")
-                                    : qsTr("No built driver package in the driver folder. No download carries the driver itself, only the scripts that install it: it is test-signed only, and shipping it waits on an EV certificate and attestation. Until then it has to be built from a source tree, with Advanced pointed at the folder holding the build.")
+                                    : qsTr("No built driver package in the driver folder. The "
+                                           + "download has only the scripts that install the "
+                                           + "driver, not the driver. The driver has only a test "
+                                           + "signature, and a release needs an EV certificate and "
+                                           + "attestation. Until then, build it from the source "
+                                           + "and set Advanced to the folder of the build.")
                         }
                         Flow {
                             Layout.fillWidth: true
@@ -325,7 +330,12 @@ Flickable {
                     onSelected: function(value) { CrucibleController.lowLatency = value === "low"; }
                 }
                 Note { text: qsTr("Low latency shortens the E-AC-3 frame to one block and raises the bitrate to about 1.5 Mb/s so fifteen objects' metadata still fits. The receiver's own decode delay does not change. Changing this restarts the stream.") }
-                Note { objectName: "truehdLatencyNote"; visible: CrucibleController.modeKey === "truehd"; text: qsTr("Not applicable to TrueHD 5.1, which has no short-frame form: its encoder works in intervals of about a tenth of a second and the stream leaves in 20 ms bursts, so it adds that delay before the receiver's own. It has not been measured end to end.") }
+                Note { objectName: "truehdLatencyNote"; visible: CrucibleController.modeKey === "truehd"; text: qsTr("Not applicable to TrueHD 5.1, which has no "
+                                                                                                                     + "short frames. Its encoder works in intervals of "
+                                                                                                                     + "about a tenth of a second, and the stream "
+                                                                                                                     + "leaves in 20 ms bursts. This adds to the delay "
+                                                                                                                     + "of the receiver. There is no measurement of the "
+                                                                                                                     + "full delay.") }
             }
 
             ColumnLayout {
@@ -373,7 +383,12 @@ Flickable {
                     Note { text: qsTr("E-AC-3 · 5.1 bed + up to 15 objects · automatic is 448 kb/s, or 1536 kb/s in low latency") }
                 }
                 Note { objectName: "truehdBitrateNote"; visible: CrucibleController.modeKey === "truehd"; text: qsTr("Not applicable to TrueHD 5.1. It is lossless from the 24-bit values the mix is rounded to, and its rate follows the music, so there is no bitrate to set.") }
-                CrucibleCheck { objectName: "splitCheck"; Layout.fillWidth: true; text: qsTr("Split stereo applications into two objects"); note: qsTr("Costs two slots per application; the pair sits either side of the position you place, and an application that cannot get two free slots waits in the bed. Applies to applications the engine meets from now on; each application's row can override it."); checked: CrucibleController.splitStereo; onToggled: function(on) { CrucibleController.splitStereo = on; } }
+                CrucibleCheck { objectName: "splitCheck"; Layout.fillWidth: true; text: qsTr("Split stereo applications into two objects"); note: qsTr("Uses two slots for each application. The pair "
+                                                                                                                                                       + "is on the two sides of the position that you "
+                                                                                                                                                       + "set. If there are not two free slots, the "
+                                                                                                                                                       + "application waits in the bed. This applies to "
+                                                                                                                                                       + "applications that start from now on. The row of "
+                                                                                                                                                       + "each application can override it."); checked: CrucibleController.splitStereo; onToggled: function(on) { CrucibleController.splitStereo = on; } }
             }
 
             ColumnLayout {
@@ -446,7 +461,9 @@ Flickable {
                     // The second sentence stays true after the mechanical
                     // pass: machine-made is what those catalogues are until
                     // a speaker of each language has read them.
-                    Note { text: qsTr("System follows the language the desktop is set to. The translations are machine-made and have not been read by a speaker.") }
+                    Note { text: qsTr("System follows the language the desktop is set to. The "
+                                      + "translations are machine-made, and no speaker checked "
+                                      + "them.") }
                 }
                 SettingRow {
                     label: qsTr("Text size")
@@ -459,7 +476,10 @@ Flickable {
                         accessibleName: qsTr("Text size")
                         onSelected: function(value) { CrucibleController.textScale = value; }
                     }
-                    Note { text: qsTr("Every size in the window follows this; 100% is the size it is drawn at. System takes the text size the desktop reports and counts 9 pt as 100%, so on a desktop whose base size is larger the window starts larger too.") }
+                    Note { text: qsTr("Every size in the window follows this. 100% is the size "
+                                      + "of the design. System takes the text size of the desktop, "
+                                      + "and counts 9 pt as 100%. If that size is larger, the "
+                                      + "window is also larger.") }
                 }
                 SettingRow {
                     label: qsTr("Motion")
@@ -532,7 +552,13 @@ Flickable {
                 Layout.fillWidth: true
                 spacing: Theme.space3
                 RailBlock { ordinal: "07"; label: qsTr("DIAGNOSTICS"); Layout.fillWidth: true; Layout.fillHeight: false }
-                Note { text: qsTr("A text file for a bug report: the version and platform, the engine's counters, the endpoints the probe found, the two devices of the signal path, this app's settings and its recent messages. It does not carry the signing key, the path to it, or any environment variable's value; it does name your audio devices and running applications, so read it before you attach it.") }
+                Note { text: qsTr("A text file for a bug report. It has the version, the "
+                                  + "platform, the engine counters, the endpoints and the two "
+                                  + "devices of the signal path. It also has the settings and the "
+                                  + "recent messages. It does not have the signing key, its path, "
+                                  + "or the value of an environment variable. It has the names of "
+                                  + "your audio devices and applications, so read it before you "
+                                  + "attach it.") }
                 Flow {
                     Layout.fillWidth: true
                     spacing: Theme.space2
@@ -611,7 +637,12 @@ Flickable {
                 }
                 Note {
                     visible: CrucibleLyrics.oscEnabled
-                    text: qsTr("Each message begins with the application's name. /crucible/lyrics/state says following, stopped or cleared; /line gives the line's number, text and times; /word the same for a word of a word-timed line; /position the song's place in milliseconds. Times are milliseconds from the start of the song.")
+                    text: qsTr("Each message begins with the application's name. The message "
+                               + "/crucible/lyrics/state says following, stopped or cleared. The "
+                               + "message /line gives the number, text and times of the line. The "
+                               + "message /word gives the same for a word, if the words have "
+                               + "times. The message /position gives the position in the song. "
+                               + "Times are milliseconds from the start of the song.")
                 }
             }
 

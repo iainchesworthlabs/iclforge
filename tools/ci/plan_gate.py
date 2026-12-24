@@ -72,7 +72,6 @@ GATE_MACHINERY = (
     ".github/workflows/_static.yml",
     ".github/workflows/_toolchain-versions.yml",
     ".github/actions/",
-    ".github/toolchain/",
     ".github/toolchain-versions.json",
 )
 

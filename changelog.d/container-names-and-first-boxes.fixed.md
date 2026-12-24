@@ -1,0 +1,1 @@
+**More Matroska and MP4 files open.** Matroska audio with the older names `A_AC3/BSID9` and `A_AC3/BSID10`, and MLP (`A_MLP`), is read. An MP4 file is known by more first boxes: `free`, `skip`, `wide`, `pdin`, `sidx`, `ssix`, `emsg` and `prft`.

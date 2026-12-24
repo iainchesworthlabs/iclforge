@@ -1,12 +1,18 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <string>
 #include <vector>
 
+#include "iclforge/base/bitwriter.hpp"
+#include "iclforge/truehd/core/crc.hpp"
+#include "iclforge/truehd/core/syntax.hpp"
 #include "iclforge/truehd/decoder/decoder.hpp"
+#include "iclforge/truehd/io/access_unit.hpp"
 #include "iclforge/truehd/io/elementary.hpp"
+#include "iclforge/truehd/io/major_sync.hpp"
 #include "support/stream_builder.hpp"
 
 using namespace iclforge::truehd;
@@ -53,6 +59,66 @@ TEST_CASE("the decoder gives back the samples of a built stream", "[truehd][deco
     CHECK(decoder.counters().restarts == 1);
     REQUIRE(decoder.major_sync().has_value());
     CHECK(decoder.major_sync()->num_substreams == 1);
+}
+
+TEST_CASE("a second substream with no channel of its own gives a mono presentation",
+          "[truehd][decoder]") {
+    // As a mono stream from a Dolby encoder is written (FATE's truehd/ticket-1726-monocut.thd,
+    // ERRATA.md entry 102): substream 0 codes two channels, and substream 1 codes none and has one
+    // matrix channel, its restart header's min_chan 2, max_chan 1 and max_matrix_chan 0.
+    iclforge::BitWriter writer;
+    writer.put(1, 1);  // block_header_exists
+    writer.put(1, 1);  // restart_header_exists
+    RestartHeader header;
+    header.sync = kRestartSyncNoise;
+    header.min_chan = 2;
+    header.max_chan = 1;
+    header.max_matrix_chan = 0;
+    header.ch_assign[0] = 0;
+    write_restart_header(writer, header);
+    BlockContext context;
+    context.min_chan = 2;
+    context.max_chan = 1;
+    context.max_matrix_chan = 0;
+    context.noise_type = true;
+    BlockHeaderSpec block;
+    block.block_size = kBuiltBlockSize;
+    write_block_header(writer, context, block);
+    writer.put(1, 1);  // last_block_in_segment
+    std::vector<std::byte> second = writer.take();
+    if (second.size() % 2 != 0) {
+        second.push_back(std::byte{0});
+    }
+    const std::uint8_t parity = substream_parity(second);
+    const std::uint8_t crc = substream_crc(second);
+    second.push_back(static_cast<std::byte>(parity));
+    second.push_back(static_cast<std::byte>(crc));
+
+    const std::vector<std::byte> first = stereo_segment(true);
+    std::array<SubstreamEntry, 2> entries{};
+    entries[0].crc_present = true;
+    entries[0].end_ptr = static_cast<std::uint16_t>(first.size() / 2);
+    entries[1].crc_present = true;
+    entries[1].end_ptr = static_cast<std::uint16_t>((first.size() + second.size()) / 2);
+    MajorSync major_sync = stereo_major_sync();
+    major_sync.num_substreams = 2;
+    const std::size_t prefix_bytes = 4 + kMajorSyncBaseBytes + 4;
+    auto unit = write_access_unit_prefix(major_sync, entries, 0,
+                                         prefix_bytes + first.size() + second.size());
+    REQUIRE(unit.has_value());
+    unit->insert(unit->end(), first.begin(), first.end());
+    unit->insert(unit->end(), second.begin(), second.end());
+
+    Decoder decoder;
+    const auto decoded = decoder.decode(*unit);
+    REQUIRE(decoded.has_value());
+    REQUIRE(decoded->has_value());
+    CHECK((*decoded)->substream == 1);
+    REQUIRE((*decoded)->channels == 1);
+    REQUIRE((*decoded)->samples == kBuiltBlockSize);
+    for (int i = 0; i < kBuiltBlockSize; ++i) {
+        CHECK((*decoded)->pcm[static_cast<std::size_t>(i)] == expected_sample(0, i));
+    }
 }
 
 TEST_CASE("a unit before the first major sync gives nothing and no error", "[truehd][decoder]") {

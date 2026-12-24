@@ -51,15 +51,20 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string>
 
 #include "pipewire_support.hpp"
+#include "process_tap.hpp"
 
 namespace iclforge::audio {
 
 namespace {
 
+using iclforge::pipewire::Context;
+using iclforge::pipewire::Core;
+using iclforge::pipewire::ProcessTap;
 using iclforge::pipewire::Stream;
 using iclforge::pipewire::ThreadLoop;
 
@@ -100,6 +105,12 @@ bool wait_for_connect(pw_thread_loop* loop, std::atomic<ConnectState>& state) {
 // definition, which is the one exemption every pimpl class relies on.
 struct Capture::Impl {
     ThreadLoop loop;
+    // A per-application tap's connection and its links; both empty for a
+    // device capture, whose stream makes a connection of its own.
+    Context context;
+    Core core;
+    std::unique_ptr<ProcessTap> tap;
+    spa_hook stream_listener{};
     Stream stream;
     std::unique_ptr<RingBuffer> ring;
     std::atomic_bool running{false};
@@ -201,15 +212,47 @@ struct Capture::Impl {
         return events;
     }
 
+    // What a capture stream is connected to, and in what shape.
+    struct Request {
+        std::string target;         // a device's node, or empty for the default
+        bool capture_sink = false;  // the target is a sink: capture its monitor
+        // Set for a tap: the application whose streams are linked here, in
+        // place of a target.
+        std::optional<std::uint32_t> process_id;
+        std::uint32_t rate = kPreferredRate;
+        std::uint32_t channels = kPreferredChannels;
+        std::size_t ring_capacity_samples = 0;
+    };
+
     // The one place a capture stream is built. start() links to a device (or
     // to a sink's monitor); start_process_loopback() links to one
-    // application's own output node. Everything else about the two - the
+    // application's own output streams. Everything else about the two - the
     // thread loop, the ring, the format negotiation, the connect handshake
     // and the unwind on every failure path - is identical, so it lives here
     // once (Crucible cross-platform promotion).
-    std::expected<void, CaptureError> connect_stream(const std::string& target, bool capture_sink,
-                                                     std::uint32_t rate, std::uint32_t channel_count,
-                                                     std::size_t ring_capacity_samples);
+    std::expected<void, CaptureError> connect_stream(const Request& request);
+
+    // connect_stream()'s body between taking the loop's lock and releasing it.
+    std::expected<void, CaptureError> connect_locked(const Request& request);
+
+    // Stops the loop and releases everything made on it. Safe at any stage of
+    // a start that failed, and when nothing was started.
+    void teardown() {
+        if (loop) {
+            // Stop first: destroying a stream while its loop still runs is a
+            // call from the wrong context, and wedges the loop.
+            pw_thread_loop_stop(loop.get());
+            // Stopped, but the lock is still what PipeWire's context check
+            // wants held around a stream destroy from this thread.
+            pw_thread_loop_lock(loop.get());
+            iclforge::pipewire::destroy_live(stream);
+            tap.reset();
+            core.reset();
+            pw_thread_loop_unlock(loop.get());
+        }
+        context.reset();
+        loop.reset();
+    }
 };
 
 std::string_view describe(CaptureError error) {
@@ -223,8 +266,10 @@ std::string_view describe(CaptureError error) {
             return "the device offers no sample format this backend can read";
         case CaptureError::kAlreadyRunning: return "capture is already running";
         case CaptureError::kProcessLoopbackUnavailable:
-            return "per-process loopback capture is not implemented on PipeWire (its per-node capture could provide it)";
-        case CaptureError::kProcessNotFound: return "no process has the requested id";
+            return "per-process loopback capture is not available here: there is no PipeWire session "
+                   "to ask, or the tap was asked for everything except one process, which "
+                   "PipeWire cannot link";
+        case CaptureError::kProcessNotFound: return "no process with the requested id is playing sound";
     }
     return "unknown capture error";
 }
@@ -298,22 +343,11 @@ RingBuffer* Capture::buffer() {
 }
 
 void Capture::stop() {
-    if (impl_->loop) {
-        pw_thread_loop_stop(impl_->loop.get());
-        // Stopped, but the lock is still what PipeWire's context check wants
-        // held around a stream destroy from this thread.
-        pw_thread_loop_lock(impl_->loop.get());
-        impl_->stream.reset();
-        pw_thread_loop_unlock(impl_->loop.get());
-    }
-    impl_->stream.reset();
-    impl_->loop.reset();
+    impl_->teardown();
     impl_->running.store(false, std::memory_order_release);
 }
 
-std::expected<void, CaptureError> Capture::Impl::connect_stream(
-    const std::string& target, bool capture_sink, std::uint32_t rate, std::uint32_t channel_count,
-    std::size_t ring_capacity_samples) {
+std::expected<void, CaptureError> Capture::Impl::connect_stream(const Request& request) {
     loop = ThreadLoop{pw_thread_loop_new("ac3audio-capture", nullptr)};
     if (!loop) {
         return std::unexpected(CaptureError::kComFailure);
@@ -324,46 +358,93 @@ std::expected<void, CaptureError> Capture::Impl::connect_stream(
     }
 
     pw_thread_loop_lock(loop.get());
+    const auto connected = connect_locked(request);
+    pw_thread_loop_unlock(loop.get());
+    if (!connected) {
+        teardown();
+        ring.reset();
+        return connected;
+    }
 
+    running.store(true, std::memory_order_release);
+    return {};
+}
+
+std::expected<void, CaptureError> Capture::Impl::connect_locked(const Request& request) {
     // Everything Impl::process()/Impl::state_changed() might touch is set up
     // before pw_stream_connect() below, while the loop's lock is still held
     // by this thread - the earliest either callback can run is once that
     // call releases the lock (inside pw_thread_loop_timed_wait()), so there
     // is no window where they see a half-constructed Impl.
-    ring = std::make_unique<RingBuffer>(ring_capacity_samples);
-    sample_rate = rate;
-    channels = static_cast<std::uint16_t>(channel_count);
+    ring = std::make_unique<RingBuffer>(request.ring_capacity_samples);
+    sample_rate = request.rate;
+    channels = static_cast<std::uint16_t>(request.channels);
     frames_captured.store(0, std::memory_order_relaxed);
     frames_silence.store(0, std::memory_order_relaxed);
     started = std::chrono::steady_clock::now();
     timeline_frames = 0;
-    loopback = capture_sink;
+    loopback = request.capture_sink;
     connect_state.store(ConnectState::kPending, std::memory_order_relaxed);
 
     pw_properties* props = pw_properties_new(PW_KEY_MEDIA_TYPE, "Audio", PW_KEY_MEDIA_CATEGORY,
                                               "Capture", PW_KEY_MEDIA_ROLE, "Production", nullptr);
-    if (!target.empty()) {
-        pw_properties_set(props, PW_KEY_TARGET_OBJECT, target.c_str());
+    if (!request.target.empty()) {
+        pw_properties_set(props, PW_KEY_TARGET_OBJECT, request.target.c_str());
     }
-    if (capture_sink) {
+    if (request.capture_sink) {
         pw_properties_set(props, PW_KEY_STREAM_CAPTURE_SINK, "true");
     }
 
-    Stream new_stream{pw_stream_new_simple(pw_thread_loop_get_loop(loop.get()),
-                                        "iclforge capture", props, &Impl::stream_events(),
-                                        this)};
+    Stream new_stream;
+    if (request.process_id) {
+        // The application's streams, first: whether there is anything to tap
+        // is settled before a stream exists. The registry stays connected
+        // afterwards, which is what lets the tap follow the application.
+        context = Context{pw_context_new(pw_thread_loop_get_loop(loop.get()), nullptr, 0)};
+        if (context) {
+            core = Core{pw_context_connect(context.get(), nullptr, 0)};
+        }
+        if (core) {
+            tap = std::make_unique<ProcessTap>(loop.get(), core.get(), *request.process_id);
+        }
+        if (!tap || !tap->wait_for_graph()) {
+            pw_properties_free(props);
+            return std::unexpected(CaptureError::kProcessLoopbackUnavailable);
+        }
+        if (!tap->process_has_stream()) {
+            // Either no such process, or it owns no audio stream. Both mean
+            // the same thing to a caller: there is nothing to tap yet.
+            pw_properties_free(props);
+            return std::unexpected(CaptureError::kProcessNotFound);
+        }
+        // Clocked with or without a link, so an application that stops
+        // between two streams leaves silence and not a gap.
+        pw_properties_set(props, PW_KEY_NODE_ALWAYS_PROCESS, "true");
+        new_stream = Stream{pw_stream_new(core.get(), "iclforge tap", props)};
+        if (new_stream) {
+            pw_stream_add_listener(new_stream.get(), &stream_listener, &Impl::stream_events(),
+                                   this);
+        }
+    } else {
+        new_stream = Stream{pw_stream_new_simple(pw_thread_loop_get_loop(loop.get()),
+                                                 "iclforge capture", props,
+                                                 &Impl::stream_events(), this)};
+    }
     if (!new_stream) {
-        pw_thread_loop_unlock(loop.get());
-        ring.reset();
-        pw_thread_loop_stop(loop.get());
-        loop.reset();
         return std::unexpected(CaptureError::kComFailure);
     }
 
     spa_audio_info_raw info{};
     info.format = SPA_AUDIO_FORMAT_F32;
-    info.channels = channel_count;
-    info.rate = rate;
+    info.channels = request.channels;
+    info.rate = request.rate;
+    if (request.process_id) {
+        // Named, because the tap's own links are made by channel.
+        const auto names = iclforge::pipewire::tap_channel_names(request.channels);
+        for (std::size_t i = 0; i < names.size(); ++i) {
+            info.position[i] = iclforge::pipewire::tap_channel_position(names[i]);
+        }
+    }
 
     std::array<std::uint8_t, 1024> pod_buffer{};
     spa_pod_builder builder{};
@@ -376,38 +457,22 @@ std::expected<void, CaptureError> Capture::Impl::connect_stream(
     const spa_pod* param = spa_format_audio_raw_build(&builder, SPA_PARAM_EnumFormat, &info);
     const spa_pod* params[1] = {param};
 
-    const auto flags = static_cast<pw_stream_flags>(PW_STREAM_FLAG_AUTOCONNECT |
-                                                      PW_STREAM_FLAG_MAP_BUFFERS |
-                                                      PW_STREAM_FLAG_RT_PROCESS);
-    if (pw_stream_connect(new_stream.get(), PW_DIRECTION_INPUT, PW_ID_ANY, flags, params, 1) < 0) {
-        pw_thread_loop_unlock(loop.get());
-        // Stop first: destroying a stream while its loop still runs is a
-        // call from the wrong context, and wedges the loop.
-        pw_thread_loop_stop(loop.get());
-        new_stream.reset();
-        ring.reset();
-        loop.reset();
+    // A tap does not ask the session manager to connect it: tap_graph.hpp says
+    // what that did.
+    const auto flags = static_cast<pw_stream_flags>(
+        (request.process_id ? PW_STREAM_FLAG_NONE : PW_STREAM_FLAG_AUTOCONNECT) |
+        PW_STREAM_FLAG_MAP_BUFFERS | PW_STREAM_FLAG_RT_PROCESS);
+    // process() reads `stream`, so it is in place before anything can run.
+    stream = std::move(new_stream);
+    if (pw_stream_connect(stream.get(), PW_DIRECTION_INPUT, PW_ID_ANY, flags, params, 1) < 0) {
         return std::unexpected(CaptureError::kComFailure);
     }
-
-    stream = std::move(new_stream);
-    const bool ready = wait_for_connect(loop.get(), connect_state);
-
-    if (!ready) {
-        pw_thread_loop_unlock(loop.get());
-        pw_thread_loop_stop(loop.get());
-        // `stream`, not `new_stream`: the move above already happened, so
-        // this is where the live stream is. It has to go before the loop it
-        // was created on.
-        stream.reset();
-        ring.reset();
-        loop.reset();
+    if (!wait_for_connect(loop.get(), connect_state)) {
         return std::unexpected(CaptureError::kDeviceNotFound);
     }
-
-    pw_thread_loop_unlock(loop.get());
-
-    running.store(true, std::memory_order_release);
+    if (tap) {
+        tap->link_to(pw_stream_get_node_id(stream.get()));
+    }
     return {};
 }
 
@@ -417,12 +482,14 @@ std::expected<void, CaptureError> Capture::start(const std::string& device_id, D
         return std::unexpected(CaptureError::kAlreadyRunning);
     }
     iclforge::pipewire::ensure_initialized();
-    return impl_->connect_stream(device_id, kind == DeviceKind::kLoopback, kPreferredRate,
-                                 kPreferredChannels, ring_capacity_samples);
+    return impl_->connect_stream({.target = device_id,
+                                  .capture_sink = kind == DeviceKind::kLoopback,
+                                  .process_id = std::nullopt,
+                                  .ring_capacity_samples = ring_capacity_samples});
 }
 
 // Per-process capture on PipeWire is linking a capture stream to one
-// application's own output node instead of to a device (Crucible cross-platform promotion). That
+// application's own output streams instead of to a device (Crucible cross-platform promotion). That
 // needs a session to ask, and nothing else: no kernel version test, no
 // driver, no elevation. So the answer is whether a session is reachable
 // right now, which is the same question this returns on Windows - can this
@@ -444,50 +511,23 @@ std::expected<void, CaptureError> Capture::start_process_loopback(
     if (running()) {
         return std::unexpected(CaptureError::kAlreadyRunning);
     }
-    // PipeWire links a stream to a target; there is no "everything except
-    // this one" link, and building it out of the rest of the graph would
-    // mean following every node that came and went for the life of the tap.
-    // Windows' exclude mode has no counterpart here, and saying so is better
-    // than a tap that quietly captured the wrong thing.
+    // PipeWire links a stream to other streams; there is no "everything except
+    // this one" link. Windows' exclude mode has no counterpart here, and
+    // saying so is better than a tap that quietly captured the wrong thing.
     if (mode == ProcessLoopbackMode::kExcludeProcessTree) {
         return std::unexpected(CaptureError::kProcessLoopbackUnavailable);
     }
+    if (iclforge::pipewire::tap_channel_names(format.channels).empty()) {
+        return std::unexpected(CaptureError::kFormatUnsupported);
+    }
 
     iclforge::pipewire::ensure_initialized();
-
-    // Which node to link to. An application can own several streams; the
-    // first is taken, which is the same choice the Windows backend makes by
-    // tapping the process tree rather than one stream.
-    //
-    // The pid is resolved through the owning Client, not read off the node -
-    // see output_stream_nodes() for why the obvious version matches nothing.
-    //
-    // The registry facts alone, which is the default: a tap needs the target
-    // and the pid, never an icon name, and this runs on the caller's frame
-    // thread, where the binds the identity needs cost about a second on a
-    // Raspberry Pi (measured; see that function's comment).
-    const auto streams = iclforge::pipewire::output_stream_nodes();
-    std::string target;
-    for (const auto& stream : streams) {
-        if (stream.pid == process_id && !stream.target.empty()) {
-            target = stream.target;
-            break;
-        }
-    }
-    if (streams.empty() && !iclforge::pipewire::for_each_audio_node(
-                               [](std::uint32_t, const spa_dict&) {})) {
-        return std::unexpected(CaptureError::kProcessLoopbackUnavailable);
-    }
-    if (target.empty()) {
-        // Either no such process, or it owns no audio stream. Both mean the
-        // same thing to a caller: there is nothing to tap. Checked here
-        // because a stream linked to nothing delivers silence forever.
-        return std::unexpected(CaptureError::kProcessNotFound);
-    }
-
-    return impl_->connect_stream(target, /*capture_sink=*/false, format.sample_rate,
-                                 static_cast<std::uint32_t>(format.channels),
-                                 ring_capacity_samples);
+    return impl_->connect_stream({.target = {},
+                                  .capture_sink = false,
+                                  .process_id = process_id,
+                                  .rate = format.sample_rate,
+                                  .channels = format.channels,
+                                  .ring_capacity_samples = ring_capacity_samples});
 }
 
 }  // namespace iclforge::audio

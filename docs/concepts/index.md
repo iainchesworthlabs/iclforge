@@ -1,38 +1,39 @@
 # Concepts
 
-This section explains the audio formats used by ICL Forge. It assumes no codec or digital-signal
-processing knowledge.
+This section explains the audio formats that ICL Forge uses. You do not have to know about codecs or
+digital signal processing to read it.
 
-The rest of the documentation ([Library](../library/index.md), [CLI](../forge/cli/index.md),
-[GUI](../forge/gui/index.md)) shows you how ICL Forge implements these ideas in software. This
-section only explains what the ideas *are*.
+This section explains only the ideas. The other parts of the documentation
+([Library](../library/index.md), [CLI](../forge/cli/index.md), [GUI](../forge/gui/index.md)) show how
+ICL Forge implements them in software.
 
 ## Why compress multichannel audio at all?
 
-A CD track is stereo: two channels of **PCM** (pulse-code modulation — audio stored as a
-plain sequence of sample values, with nothing squeezed out) audio. A film or TV soundtrack
-usually carries more: six channels for "5.1" surround, eight for "7.1", sometimes more.
+A CD track is stereo. It has two channels of **PCM** (pulse-code modulation) audio. PCM is a sequence
+of sample values with no compression. The soundtrack of a film or a TV programme usually has more
+channels: six for "5.1" surround, eight for "7.1", and sometimes more.
 
-Six to eight uncompressed channels is a lot of data — too much to fit comfortably on a DVD,
-inside a broadcast signal, or down a streaming pipe alongside the video. Compressed
-multichannel audio formats exist to squeeze all of those channels down to a fraction of their
-raw size, in a way a decoder can unpack fast enough to play back in real time, so a disc,
-broadcast stream, or download can carry full surround sound without needing six to fourteen
-uncompressed tracks.
+Six to eight channels of PCM are a large quantity of data. They use too much of the space on a DVD or
+in a broadcast signal, and too much of the bandwidth of a video stream.
+
+A compressed multichannel
+format decreases these channels to a small part of their initial size. A decoder can decompress them
+quickly enough to play them in real time. Thus a disc, a broadcast or a download can contain full
+surround sound.
 
 ## One family, three names
 
-The first three formats ICL Forge implements form a single lineage, each one building on the last:
+The first three formats in ICL Forge are one family. Each format adds to the one before it:
 
-- **AC-3** — better known by its trademarked name **Dolby Digital**. The original: a 1990s
-  standard for cinema, DVD, and broadcast, supporting up to 5.1 channels (left, centre,
-  right, left-surround, right-surround, plus a bass-only LFE channel).
-- **E-AC-3** ("Enhanced AC-3") — better known as **Dolby Digital Plus**. Adds more channel
-  layouts (7.1 and beyond) and squeezes harder for the same audio quality, so it fits more
-  channels into less bitrate.
-- **Dolby Atmos in E-AC-3** — an object layer carried with E-AC-3. It describes sounds as
-  *objects* with positions in three-dimensional space. **JOC** (Joint Object Coding) carries
-  that object information inside the E-AC-3 stream.
+- **AC-3** has the trademarked name **Dolby Digital**. It is the first format of the family, a standard
+  from the 1990s for cinema, DVD and broadcast. It has a maximum of 5.1 channels: left, centre, right,
+  left-surround, right-surround, and an LFE channel that contains only bass.
+- **E-AC-3** ("Enhanced AC-3") has the trademarked name **Dolby Digital Plus**. It adds more channel
+  layouts, 7.1 and larger. It also compresses more for the same audio quality, so it can put more
+  channels in a lower bitrate.
+- **Dolby Atmos in E-AC-3** is a layer of objects in an E-AC-3 stream. An *object* is a sound that has
+  a position in three-dimensional space. **JOC** (Joint Object Coding) puts the object information in
+  the E-AC-3 stream.
 
 ```mermaid
 graph LR
@@ -41,66 +42,74 @@ graph LR
     EAC3 --> ATMOS["E-AC-3 + Atmos objects<br/>JOC side info<br/>adds 3D-positioned sounds"]
 ```
 
-Each arrow is additive: E-AC-3 is AC-3 plus more tools, and Atmos is E-AC-3 plus an object
-layer riding on top. A plain Dolby Digital decoder that has never heard of Atmos can still
-play an Atmos stream — it just plays the ordinary 5.1 mix underneath and ignores the part it
-doesn't understand. The [AC-3 & E-AC-3](ac3-eac3.md) page covers the first two links in that
-chain; [Atmos & JOC](atmos-joc.md) covers the third.
+Each arrow adds something. E-AC-3 is AC-3 with more tools, and Atmos is E-AC-3 with a layer of
+objects. A Dolby Digital Plus decoder that does not know about Atmos can also play an Atmos stream. It
+plays the usual 5.1 mix and ignores the data that it does not know.
+
+The [AC-3 & E-AC-3](ac3-eac3.md) page explains the first two formats, and [Atmos & JOC](atmos-joc.md)
+explains the third.
 
 ## A separate codec: AC-4
 
-**AC-4** is not another link in that chain. It has its own bitstream syntax, defined by ETSI
-TS 103 190, so an AC-3 or E-AC-3 decoder cannot read it. A stream can carry several
-**presentations**, such as a choice of language or audio description. Its loudness model has the
-listening system set the output level, and it codes objects in two ways. The [AC-4](ac4.md) page
-covers what it is and how much of it ICL Forge implements.
+**AC-4** is not a part of that family. ETSI TS 103 190 gives it a different bitstream syntax, so an
+AC-3 or E-AC-3 decoder cannot read it. An AC-4 stream can contain more than one **presentation**, for
+example for different languages or for audio description.
+
+The playback system sets the output level,
+and there are two methods to code objects. The [AC-4](ac4.md) page explains the format and shows which
+parts of it ICL Forge implements.
 
 ## A lossless codec: TrueHD and MLP
 
-**TrueHD** (Dolby's lossless format for Blu-ray) and **MLP** (the older form on DVD-Audio) are a
-third, unrelated family. They compress without loss: a decoder returns exactly the samples that went
-in, at a much higher bit rate than E-AC-3 or AC-4. They have no openly published standard. ICL Forge
-reads and writes TrueHD and reads MLP from a specification its owner supplied. The
-[TrueHD and MLP](truehd.md) page covers what they are and how much of them ICL Forge implements.
+**TrueHD** and **MLP** are a different family. TrueHD is Dolby's lossless format for Blu-ray, and MLP
+is the older format on DVD-Audio. Their compression has no loss: a decoder gives back exactly the
+samples that went in. The bit rate is much higher than that of E-AC-3 or AC-4.
+
+These formats have no
+openly published standard. ICL Forge reads and writes TrueHD and MLP from a specification that
+its owner supplied. The [TrueHD and MLP](truehd.md) page explains the formats and shows which parts of
+them ICL Forge implements.
 
 !!! note "Trademarks and standards"
     "Dolby", "Dolby Digital", "Dolby TrueHD" and "Dolby Atmos" are trademarks of Dolby Laboratories.
-    ICL Forge implements the openly published standards behind AC-3, E-AC-3, Atmos and AC-4 — ATSC
-    A/52:2018 (of which E-AC-3 is normative Annex E), ETSI TS 102 366, ETSI TS 103 420, and ETSI TS
-    103 190 (AC-4) — and TrueHD from a specification supplied by the project's owner, using the
-    technical names AC-3, E-AC-3, AC-4 and TrueHD throughout its code and docs. It is not
-    affiliated with, endorsed by, or certified by Dolby Laboratories.
+    ICL Forge implements the openly published standards for AC-3, E-AC-3, Atmos and AC-4. These are ATSC
+    A/52:2018 (E-AC-3 is its normative Annex E), ETSI TS 102 366, ETSI TS 103 420, and ETSI TS
+    103 190 (AC-4). It implements TrueHD from a specification that the owner of the project supplied.
+    The code and the documentation use the technical names AC-3, E-AC-3, AC-4 and TrueHD. ICL Forge is
+    not affiliated with, endorsed by, or certified by Dolby Laboratories.
 
 ## Why this project exists
 
-ICL Forge's AC-3, E-AC-3 and AC-4 codecs are a clean-room implementation: built entirely from the
-published standards above, not by studying or reusing any existing codec's code. TrueHD has no
-published standard, so that codec is written from the owner's specification instead, and the
-specification's disagreements with real streams are recorded rather than hidden
-([TrueHD and MLP](truehd.md#no-published-standard)). It links no other codec library —
-not even to decode. During development, FFmpeg is used only as an independent, external pair
-of eyes: AC-3 and E-AC-3 encoder output gets checked against FFmpeg's own decoder as a sanity
-check, but the project never depends on FFmpeg to build or run. FFmpeg has no AC-4 decoder, so
-AC-4 is checked by other means ([Validation: AC-4](../verification.md#ac-4)); FFmpeg's TrueHD
-encoder and decoder are the independent check for TrueHD
-([Validation: TrueHD](../verification.md#truehd-and-mlp)). The point is to
-understand these formats from first principles, by implementing the standards directly, rather
-than to wrap or extend existing tooling.
+The purpose of ICL Forge is to understand these formats from first principles. To do this, it
+implements the standards directly. It does not wrap or extend other tools.
+
+The AC-3, E-AC-3 and AC-4 codecs are a clean-room implementation. Their only source is the published
+standards above, not the code of a different codec. TrueHD has no published standard, so that codec
+comes from the owner's specification. The project records each place where the specification and real
+streams do not agree ([TrueHD and MLP](truehd.md#no-published-standard)).
+
+ICL Forge links no other codec library, and it does not use FFmpeg to build or to run. The developers
+use FFmpeg only as an independent check.
+
+FFmpeg's decoder checks the output of the AC-3 and E-AC-3
+encoders. FFmpeg's TrueHD encoder and decoder check the TrueHD codec
+([Validation: TrueHD](../verification.md#truehd-and-mlp)). FFmpeg has no AC-4 decoder, so the project
+uses other checks for AC-4 ([Validation: AC-4](../verification.md#ac-4)).
 
 ## Where to go next
 
-- [AC-3 & E-AC-3](ac3-eac3.md) — frames, channel layouts, bitrate, and what E-AC-3 adds over
-  plain AC-3.
-- [Atmos & JOC](atmos-joc.md) — how object-based audio rides inside an ordinary E-AC-3
-  stream, and two limitations of object coding.
-- [Object signing](object-signing.md) — the keyed EMDF protection tag a licensed decoder checks
-  before reconstructing objects, why the algorithm is in-tree but the key isn't, and how to turn
-  it on.
-- [AC-4](ac4.md) — a separate codec: frames and presentations, its coding tools, and what the
-  library decodes and encodes.
-- [TrueHD and MLP](truehd.md) — a lossless codec: access units, restarts and substreams, how a
-  stream is carried, and what the library decodes and encodes.
+- [AC-3 & E-AC-3](ac3-eac3.md): frames, channel layouts, bitrate, and the tools that E-AC-3 adds to
+  AC-3.
+- [Atmos & JOC](atmos-joc.md): how a usual E-AC-3 stream carries objects, and two limits of object
+  coding.
+- [Object signing](object-signing.md): the keyed EMDF protection tag that a licensed decoder checks
+  before it reconstructs objects. This page also tells you why the project supplies the algorithm but
+  not the key, and how to sign a stream.
+- [AC-4](ac4.md): a separate codec. The page explains frames, presentations and coding tools, and shows
+  what the library decodes and encodes.
+- [TrueHD and MLP](truehd.md): a lossless codec. The page explains access units, restarts, substreams
+  and containers, and shows what the library decodes and encodes.
 
-Once the formats make sense, [Capabilities](../library/capabilities.md) lists the implemented
-parts. [Forge](../forge/index.md), [Crucible](../crucible/index.md), and
-[Hearth](../hearth/index.md) use the library for their codec work.
+After you read these pages, see [Capabilities](../library/capabilities.md) for a list of the
+implemented parts. [Forge](../forge/index.md), [Crucible](../crucible/index.md), and
+[Hearth](../hearth/index.md) use the library to decode and encode.

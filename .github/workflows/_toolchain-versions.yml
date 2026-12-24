@@ -7,14 +7,10 @@
 # down every hardcoded copy.
 #
 # This does not duplicate a value that already has a canonical home elsewhere:
-# GCC/LLVM majors are read straight out of .github/toolchain/02-gcc-toolchain.sh
-# and 03-llvm-toolchain.sh (the scripts that actually install them, copied
-# verbatim from iainchesworthlabs/ci-runners so the fleet and this repo pin
-# the same toolchain), CMake's minimum out of CMakePresets.json's
-# cmakeMinimumRequired, and vcpkg's baseline out of vcpkg.json's
-# builtin-baseline. Only msvc_toolset and qt -
-# which have no other file that already pins them - live directly in
-# .github/toolchain-versions.json. See that file's own header and
+# CMake's minimum is read out of CMakePresets.json's cmakeMinimumRequired, and
+# vcpkg's baseline out of vcpkg.json's builtin-baseline. The pins with no other
+# home live in .github/toolchain-versions.json; icl-common-infra's setup-gcc and
+# setup-llvm actions read its gcc and llvm keys themselves. See that file's own header and
 # docs/ci-self-hosted-runners.md for the full design.
 name: Resolve pinned toolchain versions
 
@@ -40,10 +36,10 @@ on:
         required: false
     outputs:
       gcc_version:
-        description: 'Pinned GCC major version, e.g. "15" (from .github/toolchain/02-gcc-toolchain.sh).'
+        description: 'Pinned GCC major version, e.g. "15" (from .github/toolchain-versions.json).'
         value: ${{ jobs.resolve.outputs.gcc_version }}
       llvm_version:
-        description: 'Pinned LLVM/Clang major version, e.g. "21" (from .github/toolchain/03-llvm-toolchain.sh).'
+        description: 'Pinned LLVM/Clang major version, e.g. "21" (from .github/toolchain-versions.json).'
         value: ${{ jobs.resolve.outputs.llvm_version }}
       msvc_toolset:
         description: 'Pinned MSVC toolset prefix, e.g. "14.5" (from .github/toolchain-versions.json).'
@@ -97,15 +93,13 @@ jobs:
       cmake_min: ${{ steps.read.outputs.cmake_min }}
       vcpkg_commit: ${{ steps.read.outputs.vcpkg_commit }}
     steps:
-      # Sparse + shallow: this job only ever needs these five files, not the
+      # Sparse + shallow: this job only ever needs these three files, not the
       # full tree or submodules.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           sparse-checkout: |
             .github/toolchain-versions.json
-            .github/toolchain/02-gcc-toolchain.sh
-            .github/toolchain/03-llvm-toolchain.sh
             CMakePresets.json
             vcpkg.json
           sparse-checkout-cone-mode: false
@@ -124,20 +118,16 @@ jobs:
           aqt_source="$(jq -r '.aqtsource // ""' .github/toolchain-versions.json)"
           llvm_windows_version="$(jq -r '.llvm_windows_version' .github/toolchain-versions.json)"
 
-          # Read the compiler pins from the scripts that actually install
-          # them, rather than duplicating the numbers here (see this
-          # workflow's own header).
-          gcc_version="$(grep -oP '^GCC_VERSION=\K.*' .github/toolchain/02-gcc-toolchain.sh)"
-          llvm_version="$(grep -oP '^LLVM_VERSION=\K.*' .github/toolchain/03-llvm-toolchain.sh)"
+          # -e: a missing key fails here, not as an empty version in a later job.
+          gcc_version="$(jq -er '.gcc' .github/toolchain-versions.json)"
+          llvm_version="$(jq -er '.llvm' .github/toolchain-versions.json)"
 
-          # llvm_windows_version has no other canonical home (see
-          # toolchain-versions.json's own comment), so it can drift from
-          # llvm_version by a forgotten edit in a way the other pins can't -
+          # llvm_windows_version can drift from llvm by a forgotten edit -
           # catch that here rather than as a confusing 404 on the win64
           # installer download in _build.yml.
           case "$llvm_windows_version" in
             "${llvm_version}".*) ;;
-            *) echo "::error::llvm_windows_version ($llvm_windows_version) in .github/toolchain-versions.json doesn't match LLVM_VERSION ($llvm_version) in .github/toolchain/03-llvm-toolchain.sh"; exit 1 ;;
+            *) echo "::error::llvm_windows_version ($llvm_windows_version) doesn't match llvm ($llvm_version) in .github/toolchain-versions.json"; exit 1 ;;
           esac
 
           cmake_min="$(jq -r '"\(.cmakeMinimumRequired.major).\(.cmakeMinimumRequired.minor)"' CMakePresets.json)"

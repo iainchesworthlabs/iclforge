@@ -6,7 +6,10 @@
 //! The same equality is held to `forge decode` when `ICLFORGE_FORGE` names an executable, so the
 //! binding, the command line and FFmpeg all give the same samples.
 
-use iclforge::truehd::{self, Decoder, DecoderConfig, ErrorKind, Presentation, ScannedStream};
+use iclforge::truehd::{
+    self, Decoder, DecoderConfig, Downmix, EncodeErrorKind, Encoder, EncoderConfig, ErrorKind,
+    Presentation, ScannedStream,
+};
 use iclforge::Error;
 use std::path::PathBuf;
 
@@ -547,4 +550,196 @@ fn decode_equals_forge_decode() {
         assert_eq!(theirs, pcm, "{}", fixture.name);
     }
     let _ = std::fs::remove_dir_all(&scratch);
+}
+
+// --- the encoder -----------------------------------------------------------------------------
+
+/// A whole stream, given in pieces of 1000 frames.
+fn encode(config: &EncoderConfig, pcm: &[i32]) -> (Vec<u8>, truehd::EncoderStats) {
+    let mut encoder =
+        Encoder::new(config).unwrap_or_else(|e| panic!("{e}: {}", Encoder::refusal_reason(config)));
+    let mut units = Vec::new();
+    for piece in pcm.chunks(1000 * config.channels) {
+        units.extend(encoder.encode(piece).unwrap());
+    }
+    units.extend(encoder.flush().unwrap());
+    assert!(units[0].has_major_sync);
+    let samples: usize = units.iter().map(|u| u.samples - u.padding_samples).sum();
+    assert_eq!(samples, pcm.len() / config.channels);
+    let stream = units.iter().flat_map(|u| u.data.clone()).collect();
+    (stream, encoder.stats())
+}
+
+fn decode_as(stream: &[u8], presentation: Presentation) -> Vec<i32> {
+    let mut decoder = Decoder::new(&DecoderConfig {
+        presentation,
+        ..Default::default()
+    })
+    .unwrap();
+    let mut pcm = Vec::new();
+    for unit in truehd::scan(stream).unwrap().units {
+        if let Some(decoded) = decoder.decode(unit).unwrap() {
+            pcm.extend_from_slice(decoded.pcm());
+        }
+    }
+    pcm
+}
+
+/// Tones under noise, `bits` wide.
+fn surround_pcm(channels: usize, bits: i32, samples: usize) -> Vec<i32> {
+    let mut state = 1u32;
+    (0..samples * channels)
+        .map(|i| {
+            state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            let (n, channel) = (i / channels, i % channels);
+            let phase = n as f64 * (channel + 3) as f64 * 0.01;
+            let tone = phase.sin() * f64::from(1 << (bits - 3));
+            tone as i32 + (state >> 28) as i32
+        })
+        .collect()
+}
+
+#[test]
+fn a_fixture_encoded_again_gives_its_pcm() {
+    for fixture in fixtures() {
+        let pcm = decode_as(&stream_of(&fixture), Presentation::Best);
+        let config = EncoderConfig {
+            sample_rate: fixture.sample_rate,
+            channels: fixture.channels,
+            verify: true,
+            ..Default::default()
+        };
+        let (stream, stats) = encode(&config, &pcm);
+        assert!(
+            decode_as(&stream, Presentation::Best) == pcm,
+            "{}",
+            fixture.name
+        );
+        assert_eq!(stats.bytes, stream.len() as u64);
+        assert_eq!(stats.input_samples, fixture.pcm_samples as u64);
+        assert_eq!(stats.verified_units, stats.access_units);
+    }
+}
+
+#[test]
+fn the_encoder_is_lossless_at_each_width() {
+    for (channels, bits, sample_rate) in [(1, 16, 44_100), (6, 20, 96_000), (8, 24, 48_000)] {
+        let pcm = surround_pcm(channels, bits, 9000);
+        let config = EncoderConfig {
+            sample_rate,
+            channels,
+            bits,
+            ..Default::default()
+        };
+        // The decoder gives 24-bit values, a narrower source in the high bits.
+        let expected: Vec<i32> = pcm.iter().map(|v| v << (24 - bits)).collect();
+        assert!(decode_as(&encode(&config, &pcm).0, Presentation::Best) == expected);
+    }
+}
+
+#[test]
+fn the_standard_downmix_makes_the_lower_presentations() {
+    let pcm = surround_pcm(6, 22, 9000);
+    let config = EncoderConfig {
+        channels: 6,
+        ..Default::default()
+    };
+    let front: Vec<i32> = pcm.chunks(6).flat_map(|f| [f[0], f[1]]).collect();
+    let (plain, _) = encode(&config, &pcm);
+    assert!(decode_as(&plain, Presentation::TwoChannel) == front);
+    let folded_config = EncoderConfig {
+        downmix: Downmix::Standard,
+        ..config
+    };
+    let (folded, _) = encode(&folded_config, &pcm);
+    assert!(decode_as(&folded, Presentation::Best) == pcm);
+    let stereo = decode_as(&folded, Presentation::TwoChannel);
+    assert_eq!(stereo.len(), front.len());
+    assert!(stereo != front);
+    // Each gain is one of its own.
+    for change in [
+        (|c| c.downmix_centre = 0.5) as fn(&mut EncoderConfig),
+        |c| c.downmix_surround = 0.5,
+        |c| c.downmix_lfe = 0.5,
+    ] {
+        let mut changed = folded_config;
+        change(&mut changed);
+        assert!(decode_as(&encode(&changed, &pcm).0, Presentation::TwoChannel) != stereo);
+    }
+}
+
+#[test]
+fn the_encoder_says_what_it_refuses() {
+    let good = EncoderConfig {
+        bits: 16,
+        ..Default::default()
+    };
+    assert_eq!(Encoder::refusal_reason(&good), "");
+    let bad = EncoderConfig {
+        sample_rate: 32_000,
+        ..good
+    };
+    assert_ne!(Encoder::refusal_reason(&bad), "");
+    assert_eq!(
+        Encoder::new(&bad).err(),
+        Some(Error::TruehdEncode(EncodeErrorKind::InvalidConfig))
+    );
+
+    let mut encoder = Encoder::new(&good).unwrap();
+    assert_eq!(encoder.samples_per_access_unit(), 40);
+    assert_eq!(encoder.substreams(), 1);
+    assert_eq!(
+        encoder.encode(&[40_000, 0]).err(), // past 16 bits
+        Some(Error::TruehdEncode(EncodeErrorKind::BadInput))
+    );
+    assert_ne!(encoder.last_error_detail(), "");
+    // Half a frame.
+    assert_eq!(encoder.encode(&[1]).err(), Some(Error::InvalidArgument));
+    // The encoder is as it was.
+    let pcm = surround_pcm(2, 16, 500);
+    let mut units = encoder.encode(&pcm).unwrap();
+    units.extend(encoder.flush().unwrap());
+    let stream: Vec<u8> = units.into_iter().flat_map(|u| u.data).collect();
+    let expected: Vec<i32> = pcm.iter().map(|v| v << 8).collect();
+    assert_eq!(decode_as(&stream, Presentation::Best), expected);
+
+    let noise: Vec<i32> = (0..160_000u32)
+        .map(|i| (i.wrapping_mul(2_654_435_761) as i32) >> 8)
+        .collect();
+    let narrow = EncoderConfig {
+        channels: 8,
+        peak_data_rate_bps: 2_000_000,
+        ..Default::default()
+    };
+    let mut encoder = Encoder::new(&narrow).unwrap();
+    assert_eq!(
+        encoder.encode(&noise).and_then(|_| encoder.flush()).err(),
+        Some(Error::TruehdEncode(EncodeErrorKind::RateExceeded))
+    );
+    let (stream, stats) = encode(
+        &EncoderConfig {
+            allow_rate_violations: true,
+            ..narrow
+        },
+        &noise,
+    );
+    assert!(stats.rate_violations > 0);
+    assert!(decode_as(&stream, Presentation::Best) == noise);
+}
+
+#[test]
+fn the_default_channel_assignment_is_the_one_zero_picks() {
+    assert_eq!(truehd::default_channel_assignment(9), 0);
+    assert_eq!(truehd::default_channel_assignment(usize::MAX), 0);
+    let pcm = surround_pcm(6, 24, 500);
+    let config = EncoderConfig {
+        channels: 6,
+        ..Default::default()
+    };
+    let named = EncoderConfig {
+        channel_assignment: truehd::default_channel_assignment(6),
+        ..config
+    };
+    assert_ne!(named.channel_assignment, 0);
+    assert!(encode(&named, &pcm).0 == encode(&config, &pcm).0);
 }

@@ -255,6 +255,7 @@ SavedQueue saved_queue(const EngineStatus& status, const PlayPosition& position)
         QueueItem kept;
         kept.path = item.path;
         kept.title = item.title;
+        kept.track = item.track;
         out.items.push_back(std::move(kept));
     }
     if (position.item < out.items.size()) {
@@ -272,6 +273,9 @@ void save_queue(const SavedQueue& saved, SettingsStore& store) {
     for (std::size_t i = 0; i < saved.items.size(); ++i) {
         store.set_value(item_key(i, "path"), saved.items[i].path);
         store.set_value(item_key(i, "title"), saved.items[i].title);
+        if (saved.items[i].track) {
+            store.set_value(item_key(i, "track"), std::to_string(*saved.items[i].track));
+        }
     }
     if (saved.current < saved.items.size()) {
         store.set_value(kQueueCurrent, std::to_string(saved.current + 1));
@@ -302,6 +306,7 @@ SavedQueue load_queue(const SettingsStore& store) {
             item.title = name_of(*path);
         }
         item.path = std::move(*path);
+        item.track = number_of(store.value(item_key(i, "track")));
         out.items.push_back(std::move(item));
     }
     const auto ms = number_of(store.value(kQueuePosition));

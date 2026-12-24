@@ -606,7 +606,7 @@ int main(int argc, char** argv) {
                                !microphone->referenceText().isEmpty()) {
                         // Asked for, read, and there is no melody in it to score against: the
                         // card says why. (Not before the card has asked: until the item is known
-                        // to be karaoke the card says "Nothing is playing.", which is not this.)
+                        // to be karaoke the card says "Nothing plays now.", which is not this.)
                         qWarning("hearth: --sing: %s", qUtf8Printable(microphone->referenceText()));
                         gave_up = true;
                     }

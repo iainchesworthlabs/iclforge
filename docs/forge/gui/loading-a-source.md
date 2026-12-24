@@ -1,170 +1,117 @@
 # Loading a source
 
-The left rail — "the signal" — is where audio comes in. Three numbered blocks, always visible
-regardless of which tab is active on the right.
+The left rail, "the signal", shows the audio that comes in. It has three blocks with numbers, and you always see them.
 
 ## 01 · Input
 
-One input, with a **File / Live capture** selector at the top — there are no separate cards for
-the two, because they are the same thing to the encoder: a list of sources whose channels get
-routed onto the plan.
+Use the **File / Live capture** selector to choose between files and audio devices. The two give the encoder the same thing: a list of
+sources, with channels that go to the output layout.
 
 ### File
 
-**Choose WAV…** opens a file picker. Each loaded source gets a row — filename, channel count,
-duration, what its channels *do* (`feeds the bed`, `2 objects · 4 to the bed`, `unassigned` —
-derived from the same assignment rows the table edits, so the rail and the table can never
-disagree), a numeric **Start offset** field, a small **level pip** (see below), and a **Remove**
-button — and a totals strip beneath the list sums the session (`RATE 48 000 · SOURCES 2 · 8 ch ·
-LENGTH 0:02`):
+Click **Choose WAV…** to load a file. You can also drag a WAV file onto any part of the window. Each source has a row with these items:
+
+- the name, the number of channels and the duration
+- the use of its channels, for example `feeds the bed`, `2 objects · 4 to the bed` or `unassigned`
+- a **Start offset** field
+- a small level meter
+- a **Remove** button.
+
+Below the list is a total, for example `RATE 48 000 · SOURCES 2 · 8 ch · LENGTH 0:02`:
 
 ![A 6-channel WAV loaded, guided tier](screenshots/loading-a-source-loaded.png)
 
-Dragging a WAV file onto the window from Explorer/Finder/the file manager does the same thing as
-**Choose WAV…**/**+ Add files…**, without opening the picker — the whole window is a drop target,
-not just the rail. Drop an already-encoded `.ac3`/`.ec3` file instead and it does not become a
-source at all: it opens in the [stream player](open-stream.md) for playback/export, the same as
-picking it from **Open stream…**. `forge-gui` also accepts a file path on the command line
-(`forge-gui recording.wav`, `forge-gui mix.ec3`) and applies the identical WAV-vs-stream distinction at
-launch. The distinction is by suffix, `.ac3` and `.ec3` alone: an `.ac4` file dropped or named on
-the command line is read as a WAV source and refused, and **Open stream…** is the way in for it.
-`forge-gui` claims no file type with the desktop (the `.ac3`/`.ec3` associations belong to
-[Hearth](../../hearth/index.md); the [window overview](index.md) lists what each platform registers),
-so double-clicking an encoded file in the file manager does not start it (a Windows package built
-without Hearth is the one exception).
+**Encoded files.** An `.ac3` or `.ec3` file does not become a source. If you drag one onto the window, it opens in the
+[stream player](open-stream.md). `forge-gui` obeys the same rule for a file on its command line (`forge-gui recording.wav`,
+`forge-gui mix.ec3`). It uses the extension of the file, and reads an `.ac4` file as a WAV source and refuses it. To open an `.ac4` file,
+use **Open stream…**.
 
-The row reports the channel *count*, not a layout name — the output layout is chosen
-independently on the [Format tab](format-and-channels.md) and need not match the source. What a
-newly loaded file *starts* as is the file's own: a WAV whose header states which speakers its
-channels are (a `WAVE_FORMAT_EXTENSIBLE` channel mask — `forge decode` writes one from three
-channels up) selects exactly that bed, so a front-left, front-right, back-centre file is a 2/1
-bed and not a 5.1 with silent surrounds, and it folds by that mode's §7.8 coefficients; a file
-that states none is read by its width, as before. A source
-narrower than the chosen output layout leaves the missing channels silent; a wider one folds down
-per §7.8 using the centre/surround downmix levels on the [Metadata tab](metadata.md), *unless*
-more than one source is loaded — see below.
+Forge does not open when you double-click an `.ac3` or `.ec3` file, because [Hearth](../../hearth/index.md) opens these files. The
+[window overview](index.md#first-run) gives the details for each platform.
 
-Each **file** row's level pip is a whole-programme peak/RMS reduction over that source's own
-channels, computed *before* routing — every channel pooled into one reading, so it answers "how
-loud is this file" independently of where its channels currently go. This differs from the
-coded-channel meters in **02 · Levels** below, which read the plan instead; the pip is computed in
-the same background pass that renders loaded sources for those meters, so it lags an edit by the
-same small amount. Live capture rows show no pip — a device's level belongs to the capture chain
-the Live session tab already reports on, not this reduction.
+**The output layout.** You select the layout on the [Format tab](format-and-channels.md), and it can be different from the source. When you
+load a file, Forge sets a first layout:
 
-**Start offset** delays a source's own channels by that many seconds of leading silence — all of
-them shift together, encoded exactly as `forge`'s `offset=` token would (see
-[CLI → Options & grammars](../cli/metadata-options.md)), never as a change to the audio itself. It
-is the same field the Objects tab's timeline shows as a draggable clip band (see
-[Objects & motion](objects-and-motion.md#per-source-offsets-and-keyframe-timing)) — editing either
-one moves the other. The totals strip's `LENGTH` grows to cover it: once any offset is set, it
-reads `max(offset + duration)` over every source, not just the longest source's own raw length,
-so a source pushed out further is never implied to have been cut short.
+- If the WAV file states its speakers (a `WAVE_FORMAT_EXTENSIBLE` channel mask), Forge selects that bed. For example, a file with front left,
+  front right and back centre gives a 2/1 bed. `forge decode` writes a mask for three channels or more.
+- If the file does not state its speakers, Forge uses the number of channels.
 
-**+ Add files…** appends another WAV rather than replacing the primary. A source whose rate
-doesn't match the primary's is resampled to it right here at load — a proper offline
-windowed-sinc conversion, not the cheap interpolation a live capture's drift correction uses —
-and its row's duration line grows a small `44.1→48 k` label so the resample is never invisible.
-Only a primary whose own rate has no legal AC-3 target at all refuses the add outright, since
-resampling to an illegal rate would just move the problem. With two or more sources loaded,
-automatic fold-down no longer applies: every loaded channel needs an explicit destination in the
-[assignment table](source-assignment.md), which the **Assign** link beside the button jumps to.
+If the source has fewer channels than the layout, the other channels are silent. If it has more, Forge folds it down (§7.8) with the downmix
+levels on the [Metadata tab](metadata.md). This applies only when there is one source.
+
+**The level meter** on a file row shows the peak and the RMS of the full file, for all its channels together. It does not change with the
+layout. The meters in **02 · Levels** show the channels of the output. A live source has no level meter here.
+
+**Start offset** adds silence before a source, in seconds. All the channels of the source move together. It is the same as the `offset=` token
+of `forge` ([CLI options and grammars](../cli/metadata-options.md)). The Objects tab shows the same offset as a band that you can drag
+([Objects & motion](objects-and-motion.md#per-source-offsets-and-keyframe-timing)). `LENGTH` includes the offsets.
+
+**+ Add files…** adds more sources. If the sample rate of a source is different from that of the first one, Forge resamples it with a
+high-quality windowed-sinc filter. The row then shows a label such as `44.1→48 k`. If AC-3 does not permit the rate of the first source, Forge
+refuses to add a file.
+
+With two or more sources, there is no automatic fold-down. You must give each channel a destination in the
+[assignment table](source-assignment.md). Click **Assign** to go there.
 
 ### Live capture
 
-A per-device list, mirroring the File branch just above: one row per **selected** device (not
-every endpoint the platform reports — that full list lives in the **Add input…** picker below),
-each showing its name, `N ch · 48 000 Hz`, and a **Remove** button. Below the list, **Add input…**
-picks from a combo of every enumerated endpoint — microphones and playback-device loopbacks, the
-system default marked `[default]` — and adds it as a new row; **capped at two devices per
-session**, with a note explaining why once the cap is reached. A totals line beneath the list sums
-the selection (`2 devices · 4 channels captured`), and **Refresh** re-enumerates the platform's
-endpoints.
+The list shows the devices that you selected, with the name, `N ch · 48 000 Hz` and a **Remove** button. Click **Add input…** to select a
+microphone, or the loopback of a playback device. The default device of the system has the mark `[default]`. **The maximum is two devices.**
+**Refresh** reads the devices of the system again.
 
-The first row is always the **master**, whose delivery paces the session exactly as a
-single-device session always has; a second row, when added, is the **slave** — its stream is
-resampled in software to track the master's clock rather than sharing one, since two WASAPI
-endpoints never do. See [Live capture & session → Two-device
-capture](live-session.md#two-device-capture-clock-master-model) for the clock model, the drift
-readout, and how the two devices' channels compose in the flat capture-channel space object slots
-address.
+The first device is the **master**, and it controls the timing of the session. The second device is the **slave**. Forge resamples it to agree
+with the clock of the master. See [Two-device capture](live-session.md#two-device-capture-clock-master-model).
 
-Two ways to run right here — both act on the **master** device alone, same as a single-device
-session always has:
+You can start here in two ways. The two use only the master:
 
-- **Monitor** starts a live session that writes *nothing* — no filename is asked for, the meters
-  and soundfield run against the real encoded-and-decoded-back signal, an accent square and a
-  `monitoring 12.4 s` readout count it, and the button becomes **Stop**. Checking the signal
-  never commits to a take, never opens a run entry, and never steals the tab you are
-  configuring.
-- **Record…** captures to a file (the button becomes **Stop** with a live elapsed readout). By
-  default it writes straight to the output folder under a timestamped take name following the
-  naming pattern — the status line and run strip say where; a
-  [capture setting](index.md#settings) makes it ask for a filename first instead.
+- **Monitor** starts a session that writes no file. The meters and the soundfield show the signal after the encode and the decode. A
+  `monitoring 12.4 s` line shows the time, and the button becomes **Stop**.
+- **Record…** writes the capture to a file. The file goes to the output folder, with a name that includes the time. The status line shows
+  where it is. A [setting](index.md#settings) can make Forge ask for a name first.
 
-Setting up a *real* session — writing the take to disk, adding a receiver leg, or both, with
-either device — is not a control on this block. It happens on the **Live session** tab, whose own
-Card covers the take's idle and running states, the durability guarantees behind an incremental
-write, the per-device drop watchdog, and the VBR note — see
-[Live capture & session](live-session.md) for all of it.
+To use a receiver, or to use a receiver and a file together, go to the [Live session tab](live-session.md).
 
-A capture endpoint feeds the encoder the same way a file does — same format, same layout, same
-metadata — its channels are just routed onto whatever layout is selected, live, instead of read
-from disk. With two devices selected, the master's channels alone reach a plain channel-mode
-session's bed (see the two-device page linked above for why); both devices' channels reach a live
-Atmos session's object slots.
+A live source has the same format, layout and metadata controls as a file. With two devices, only the channels of the master go to the bed. The
+channels of the two devices can go to the objects in a live Atmos session.
 
 !!! note "Platform backend"
-    Live capture needs the platform's audio backend (WASAPI on Windows, CoreAudio on macOS, ALSA
-    on Linux). See
-    [Platform notes](../../platforms/windows.md) for what's actually hardware-confirmed on each OS —
-    the block reports itself unavailable on a build with no backend, rather than failing to load.
+    Live capture needs the audio backend of the platform: WASAPI on Windows, Core Audio on macOS, or ALSA on Linux. If the build has no
+    backend, the block tells you. The [platform notes](../../platforms/index.md) show what has a test on real hardware.
 
 ## 02 · Levels
 
-One meter row per **coded** channel of the current *plan* — named and ordered as A/52 Table 5.8
-and its Annex E extensions define them, under a −60…0 dB scale, with the layout's shape name as
-the block's headline:
+There is one meter for each **coded** channel of the output, in the order of A/52 Table 5.8 and Annex E. The scale is from −60 to 0 dB, and the
+heading is the name of the layout:
 
 ![7.1.4 plan fed by a 6-channel source, after a run](screenshots/channel-levels-live.png)
 
-**The meters follow the plan, not just the file.** Loading a source renders it through the actual
-routing in the background and publishes whole-programme peak/RMS per coded channel, so a bed
-click, an extras tick or an [assignment](source-assignment.md) edit answers with real numbers. A
-channel the routing feeds carries its true level; a channel nothing feeds is drawn at reduced
-opacity reading `-∞`, so "correctly silent" stays distinguishable from "meter wired to nothing."
-The footer counts the same fed set the soundfield dots use (`8 of 12 coded channels fed by the
-assignments.`), on an accent rule whenever something is carried silent.
+**The meters show the output, not the file.** When you load a source, Forge renders it through the layout and the
+[assignments](source-assignment.md). It then shows the peak and the RMS of the full programme for each channel. If you change the layout or an
+assignment, the meters change. A channel without a source is dim and shows `-∞`. The line below the meters gives the number of channels with a
+source, for example `8 of 12 coded channels fed by the assignments.`
 
-A **Coded / Rendered** toggle switches between every transmitted channel (silent ones included)
-and only what a receiver actually drives — the two differ whenever a dependent substream's own
-channels replace part of the bed (§E3.8.2), and in object mode, where the bed is what the objects
-are panned onto. During a run, a red dot and the word **live** appear beside the headline while
-metering updates in real time (~30 snapshots/sec); once the run finishes, the bars settle on the
-exact whole-file peak/RMS, with per-channel **CLIP** indicators.
+**Coded / Rendered** selects the channels that you see. **Coded** shows each channel in the stream. **Rendered** shows only the channels that a
+receiver plays. The two are different if a dependent substream replaces part of the bed (§E3.8.2), and in object mode.
 
-**CLIP latches**: once a channel clips during a run, its box stays lit — not just the newest
-snapshot — until it's clicked (clearing that one channel) or a new transport starts (encode,
-record, a live session, the Objects tab's motion preview), which clears every channel's latch at
-once. Browsing the assignment table or switching tabs never clears one, so a clip caught mid-file
-is never missed just because the level was back under 0 dBFS by the time you looked.
+During a run, a red dot and the word **live** appear, and the meters change 30 times each second. After the run, they show the exact peak and RMS
+of the file.
+
+**CLIP** stays on after a channel clips. To clear one channel, click it. When you start an encode, a recording, a live session or a preview,
+Forge clears all of them.
 
 ## 03 · Soundfield
 
-Two square plan views — **Ear level** and, whenever the plan carries height channels, **Ceiling**
-(a flat ring can't show a ceiling layer, so there are two rings) — each scaling to half the
-rail's width rather than pinning at a thumbnail. One dot per position at its real angle: **solid
-when a source feeds it, hollow when the stream carries it silent**, each dot brightening with
-its own live level, plus the energy vector the analysis layer computes. Mono draws too — one dot
-at centre is a true statement about where the sound sits; only dual mono has nothing
-to draw. The LFE is stated, not drawn — it has no direction, so a caption beneath the rings
-reads `one low-frequency channel · no direction` (or `two independent low-frequency channels` on
-a 7.2.4) instead of a dot pretending it has a place.
+This block shows the speaker positions from above: **Ear level**, and **Ceiling** if the layout has height channels. Each position has a dot at its
+correct angle:
 
-A `1+1` dual-mono bed replaces the plans entirely with two named programme cards — dual mono has
-no soundstage to draw (see [Dual mono](format-and-channels.md#dual-mono)).
+- A **solid** dot has a source. It becomes brighter with the level.
+- A **hollow** dot is a silent channel in the stream.
+
+The view also shows the energy vector of the sound. The LFE has no direction, so a line of text below the view tells you about it:
+`one low-frequency channel · no direction`, or `two independent low-frequency channels` for 7.2.4.
+
+For a `1+1` dual-mono bed, there are two programme cards and no soundfield. See [Dual mono](format-and-channels.md#dual-mono).
 
 ## Next
 
-[Format & channels](format-and-channels.md) — choosing what this source actually gets encoded
-into.
+[Format & channels](format-and-channels.md): how to select the output format.

@@ -2,6 +2,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
@@ -11,11 +12,15 @@
 #include <string>
 #include <string_view>
 #include <thread>
+#include <utility>
 #include <vector>
 
-#include "frame_device.hpp"
-#include "iclforge/sendspin/firewall.hpp"
+#include "iclforge/base/crypto/x509.hpp"
 #include "hearth_player.hpp"
+#include "iclforge/base/number_parse.hpp"
+#include "iclforge/sendspin/firewall.hpp"
+#include "lyric_console.hpp"
+#include "platform/computer.hpp"
 
 namespace {
 
@@ -24,13 +29,15 @@ using namespace std::chrono_literals;
 
 constexpr std::string_view kUsage = R"(usage: hearth-player [options]
 
-A Sendspin player for this computer. AC-3 and E-AC-3 (Dolby Atmos objects included) arrive
-undecoded over _iclforge_player@v1 and are decoded here, rendered to stereo; PCM, FLAC and Opus
-arrive over player@v1. Both play through the output device.
+A Sendspin player for this computer. AC-3, E-AC-3 (Dolby Atmos objects included), AC-4 and TrueHD
+arrive undecoded over _iclforge_player@v1 and are decoded here and rendered to the speakers; PCM,
+FLAC and Opus arrive over player@v1. All play through the output device.
 
   --list-devices         print the output devices and exit
   --device ID            the output device (default: the default endpoint); "null" plays to
                          nowhere, in real time
+  --layout LAYOUT        the speakers to render to: 2.0 (default), 5.1, 7.1.4 and the like, a list
+                         such as "L R C lfe Ls Rs", or auto for the ones the device says it has
   --gain-db DB           gain on everything played, zero or below (default 0)
   --name NAME            the name servers show (default hearth-pc-<computer name>)
   --address ADDRESS      the address to listen on (default 0.0.0.0; 127.0.0.1 for this computer
@@ -46,22 +53,58 @@ arrive over player@v1. Both play through the output device.
   --mdns-interface ADDR  advertise on this IPv4 interface only; repeatable
   --status SECONDS       print a status line this often while a stream plays (default 2; 0 for
                          none)
+  --lyrics MODE          the words of a song that comes with them: lines (default; each line as it
+                         is sung), live (a view that follows the words, on a terminal) or off
   --run-for SECONDS      exit after this long instead of waiting for 'quit'
 
 Commands on standard input: window (open the static code's pairing window), reset (reset the
 dynamic code's round limit), cancel (cancel pairing), status, quit.
 )";
 
+// A line can hold a name or an error that a server on the network sent, so it is escaped: it cannot
+// move the cursor or begin a line of its own.
 class ConsoleLog final : public player::PlayerLog {
    public:
     void line(std::string_view text) override {
         const std::lock_guard lock(mutex_);
-        std::cout << text << std::endl;
+        erase();
+        std::cout << iclforge::base::crypto::escape_text(text) << "\n";
+        draw();
+    }
+
+    // The rows of the live lyrics, kept under whatever is printed. An empty list takes them away.
+    void view(std::vector<std::string> rows) {
+        const std::lock_guard lock(mutex_);
+        if (rows == rows_) {
+            return;
+        }
+        erase();
+        rows_ = std::move(rows);
+        draw();
     }
 
    private:
+    // Back to the first row of the view, clearing from there on.
+    void erase() {
+        if (!rows_.empty()) {
+            std::cout << "\x1b[" << rows_.size() << "F\x1b[J";
+        }
+    }
+    void draw() {
+        for (const std::string& row : rows_) {
+            std::cout << row << "\n";
+        }
+        std::cout.flush();
+    }
+
     std::mutex mutex_;
+    std::vector<std::string> rows_;
 };
+
+enum class LyricMode { kOff, kLines, kLive };
+
+// The most characters a row of the live lyrics has: the width of a terminal nobody has changed.
+constexpr std::size_t kColumns = 79;
 
 [[nodiscard]] std::optional<std::uint16_t> parse_number(std::string_view text) {
     unsigned value = 0;
@@ -90,6 +133,7 @@ int main(int argc, char** argv) {
     options.state_directory = player::default_state_directory();
     std::optional<std::chrono::seconds> run_for;
     std::chrono::seconds status_every = 2s;
+    LyricMode lyric_mode = LyricMode::kLines;
 
     const std::vector<std::string_view> arguments(argv + 1, argv + argc);
     for (std::size_t i = 0; i < arguments.size(); ++i) {
@@ -104,7 +148,13 @@ int main(int argc, char** argv) {
                 std::cout << "no output devices\n";
             }
             for (const player::DeviceEntry& device : devices) {
-                std::cout << (device.is_default ? "* " : "  ") << device.id << "  " << device.name << "\n";
+                std::cout << (device.is_default ? "* " : "  ") << device.id << "  " << device.name;
+                if (!device.layout.empty()) {
+                    std::cout << " (" << device.layout << ")";
+                } else if (device.channels != 0) {
+                    std::cout << " (" << device.channels << " channels)";
+                }
+                std::cout << "\n";
             }
             return EXIT_SUCCESS;
         }
@@ -124,11 +174,23 @@ int main(int argc, char** argv) {
         if (argument == "--device") {
             options.device = value;
         } else if (argument == "--gain-db") {
-            char* end = nullptr;
-            const std::string text(value);
-            options.gain_db = std::strtod(text.c_str(), &end);
-            if (end == text.c_str() || *end != 0 || options.gain_db > 0.0) {
+            const auto gain = iclforge::base::parse_double(value);
+            if (!gain || gain->value > 0.0) {
                 std::cerr << "--gain-db takes a number of dB, zero or below\n";
+                return EXIT_FAILURE;
+            }
+            options.gain_db = gain->value;
+        } else if (argument == "--layout") {
+            options.layout = value;
+        } else if (argument == "--lyrics") {
+            if (value == "lines") {
+                lyric_mode = LyricMode::kLines;
+            } else if (value == "live") {
+                lyric_mode = LyricMode::kLive;
+            } else if (value == "off") {
+                lyric_mode = LyricMode::kOff;
+            } else {
+                std::cerr << "--lyrics takes lines, live or off\n";
                 return EXIT_FAILURE;
             }
         } else if (argument == "--name") {
@@ -182,14 +244,23 @@ int main(int argc, char** argv) {
         options.name = player::default_player_name();
     }
 
+    if (lyric_mode == LyricMode::kOff) {
+        options.lyrics_max_bytes = 0;
+    }
+    if (!player::platform::prepare_console() && lyric_mode == LyricMode::kLive) {
+        // A file or a pipe takes the lines and not a view drawn over itself.
+        lyric_mode = LyricMode::kLines;
+    }
+
     ConsoleLog log;
     auto started = player::Player::start(options, log);
     if (!started) {
-        std::cerr << "hearth-player: " << started.error() << "\n";
+        std::cerr << "hearth-player: " << iclforge::base::crypto::escape_text(started.error()) << "\n";
         return EXIT_FAILURE;
     }
     player::Player& hearth = **started;
     log.line("listening on " + options.address + ":" + std::to_string(hearth.port()) + " as \"" + options.name + "\"");
+    log.line("rendering to " + hearth.layout());
     log.line("client_id " + hearth.client_id());
     log.line("pairing token " + hearth.pairing_token());
 
@@ -225,8 +296,9 @@ int main(int argc, char** argv) {
     const auto began = std::chrono::steady_clock::now();
     auto last_state = hearth.status().state;
     auto last_printed = began;
+    player::LyricLines lyric_lines;
     while (!quit.load()) {
-        std::this_thread::sleep_for(100ms);
+        std::this_thread::sleep_for(50ms);
         const auto now = std::chrono::steady_clock::now();
         if (run_for && now - began >= *run_for) {
             break;
@@ -238,7 +310,15 @@ int main(int argc, char** argv) {
             last_printed = now;
         }
         last_state = status.state;
+        if (lyric_mode == LyricMode::kLines) {
+            for (const std::string& line : lyric_lines.next(hearth.lyric_frame())) {
+                log.line(line);
+            }
+        } else if (lyric_mode == LyricMode::kLive) {
+            log.view(player::lyric_rows(hearth.lyric_frame(), kColumns));
+        }
     }
+    log.view({});
     log.line("final: " + hearth.status_line());
     return EXIT_SUCCESS;
 }

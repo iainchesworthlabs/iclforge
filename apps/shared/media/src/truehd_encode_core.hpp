@@ -34,12 +34,12 @@ struct Layout {
     std::vector<std::string> warnings;  // said, not fatal
 };
 
-// A file with no channel mask is taken in the order `decode` writes (the default layout of its
-// count). One with a mask names its speakers, which are put into the order of the assignment they
-// make; a mask that names speakers TrueHD has no channel for, or that is not one assignment, is an
-// error (the sentence). A back pair is the surround pair when the file has no side pair, and the
-// rear surround pair when it has both: this program's reading (libs/truehd/ERRATA.md, open
-// question 16).
+// A file with no channel mask is taken in TrueHD's own order (the default layout of its count: 7.1
+// is L R C LFE Ls Rs Lrs Rrs, where a WAV with a mask has the back pair first). One with a mask
+// names its speakers, which are put into the order of the assignment they make; a mask that names
+// speakers TrueHD has no channel for, or that is not one assignment, is an error (the sentence). A
+// back pair is the surround pair when the file has no side pair, and the rear surround pair when it
+// has both: this program's reading (libs/truehd/ERRATA.md, open question 16).
 [[nodiscard]] std::expected<Layout, std::string> layout_of(const iclforge::ac3::io::WavData& wav);
 
 // ---- several sources, named places ---------------------------------------------------------------
@@ -168,7 +168,9 @@ struct Failure {
 };
 
 // Codes the whole WAV. `config` is the caller's, with the sample rate, the channel count, the bit
-// depth and the channel assignment filled in here from the WAV and `layout`.
+// depth and the channel assignment filled in here from the WAV and `layout`. The depth is 24, but
+// for an MLP stream, which declares its word length, it is the narrowest of 16, 20 and 24 that
+// holds every sample.
 [[nodiscard]] std::expected<Outcome, Failure> encode_wav(
     const iclforge::ac3::io::WavData& wav, const Layout& layout,
     iclforge::truehd::EncoderConfig config, const Progress& progress = {});

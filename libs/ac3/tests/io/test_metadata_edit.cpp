@@ -11,8 +11,10 @@
 
 #include "iclforge/ac3/core/tables.hpp"
 #include "iclforge/ac3/decoder/decoder.hpp"
+#include "iclforge/ac3/decoder/syntax_trace.hpp"
 #include "iclforge/ac3/encoder/eac3_frame.hpp"
 #include "iclforge/ac3/encoder/encoder.hpp"
+#include "iclforge/ac3/encoder/silent_frame.hpp"
 #include "iclforge/ac3/io/elementary.hpp"
 #include "iclforge/ac3/io/metadata_edit.hpp"
 #include "iclforge/ac3/meta/drc.hpp"
@@ -972,13 +974,6 @@ TEST_CASE("an insert refuses what it cannot move, and says why", "[metadata-edit
         CHECK(refused.error() == EditError::kCannotInsert);
     }
 
-    SECTION("an AC-3 frame has nowhere to put the bits") {
-        const auto stream = ac3_stream({.bitrate_kbps = 192, .acmod = iclforge::ac3::Acmod::k2_0});
-        const auto refused = iclforge::ac3::io::insert_stream_metadata(stream, {.compr = 0x40});
-        REQUIRE_FALSE(refused.has_value());
-        CHECK(refused.error() == EditError::kFieldAbsent);
-    }
-
     SECTION("a field no frame of the stream can carry") {
         const auto stream = eac3_stream(stereo_config());
         // 2/0 has no dialnorm2, and a stereo frame has no compr2.
@@ -1018,6 +1013,315 @@ TEST_CASE("an insert into a 1+1 stream adds compr2 behind its own flag", "[metad
     CHECK(decode_eac3(grown->bytes, after_meta) == before);
 }
 
+// --- AC-3 ------------------------------------------------------------------
+
+namespace {
+
+using iclforge::ac3::io::EditError;
+
+// Where an AC-3 frame's parts end, from the decoder's own parse.
+iclforge::ac3::FrameSyntax ac3_syntax(std::span<const std::byte> frame) {
+    iclforge::ac3::FrameSyntax syntax;
+    iclforge::ac3::DecoderConfig config;
+    config.syntax = &syntax;
+    config.skip_reconstruction = true;
+    iclforge::ac3::FrameDecoder decoder{config};
+    REQUIRE(decoder.decode_frame(frame).has_value());
+    return syntax;
+}
+
+// The padding a frame has: its skip fields' bytes, and the auxbits.
+struct Padding {
+    std::size_t skip_bytes = 0;
+    std::size_t aux_bits = 0;
+};
+
+Padding padding_of(std::span<const std::byte> frame) {
+    const auto syntax = ac3_syntax(frame);
+    Padding out;
+    for (const auto& block : syntax.blocks) {
+        out.skip_bytes += block.skip_bytes;
+    }
+    out.aux_bits = frame.size() * 8 - 18 - syntax.blocks.back().end_bit;
+    return out;
+}
+
+// A swept tone over noise, so that each frame's search for its SNR offset stops
+// somewhere else and leaves another amount of padding.
+std::vector<std::byte> varied_ac3_stream(const iclforge::ac3::EncoderConfig& config, int frames) {
+    iclforge::ac3::FrameEncoder encoder{config};
+    const auto channels = static_cast<std::size_t>(
+        iclforge::ac3::fullbw_channel_count(config.acmod) + (config.lfe ? 1 : 0));
+    std::vector<std::vector<float>> pcm(channels,
+                                        std::vector<float>(iclforge::ac3::kSamplesPerFrame));
+    std::uint32_t noise = 1;
+    std::vector<std::byte> stream;
+    for (int f = 0; f < frames; ++f) {
+        for (std::size_t ch = 0; ch < channels; ++ch) {
+            for (std::size_t i = 0; i < pcm[ch].size(); ++i) {
+                noise = noise * 1664525U + 1013904223U;
+                const double hz = 200.0 + 170.0 * f + 90.0 * static_cast<double>(ch);
+                pcm[ch][i] = static_cast<float>(
+                    0.3 * std::sin(2.0 * std::numbers::pi * hz * static_cast<double>(i) / 48000.0) +
+                    0.1 * (static_cast<double>(noise >> 16) / 32768.0 - 1.0));
+            }
+        }
+        const auto frame = encoder.encode_frame(views_of(pcm));
+        REQUIRE(frame.has_value());
+        stream.insert(stream.end(), frame->begin(), frame->end());
+    }
+    return stream;
+}
+
+// A/52 §5.3: syncinfo, bsi and blocks 0 and 1 inside the first 5/8, and block
+// 5's mantissas, the auxbits and crc2 inside the last 3/8.
+void check_block_limits(std::span<const std::byte> frame) {
+    const auto syntax = ac3_syntax(frame);
+    const std::size_t limit = std::size_t{iclforge::ac3::frame_size_58_words(
+                                  static_cast<std::uint32_t>(frame.size() / 2))} *
+                              16;
+    CHECK(syntax.blocks[1].end_bit <= limit);
+    const auto& last = syntax.blocks[5];
+    const std::size_t mantissas = std::size_t{last.skip_bit} + 1 +
+                                  (last.skip_field ? 9 + std::size_t{last.skip_bytes} * 8 : 0);
+    CHECK(mantissas >= limit);
+}
+
+}  // namespace
+
+TEST_CASE("an AC-3 insert takes the field from the padding the frame already has",
+          "[metadata-edit][insert]") {
+    SECTION("from a skip field, with every frame the size it was") {
+        std::vector<std::byte> original;
+        for (int f = 0; f < 3; ++f) {
+            const auto frame = iclforge::ac3::build_silent_stereo_frame({.bitrate_kbps = 192});
+            REQUIRE(frame.has_value());
+            original.insert(original.end(), frame->begin(), frame->end());
+        }
+        REQUIRE_FALSE(iclforge::ac3::io::read_frame_metadata(original)->compr.has_value());
+        const auto done = iclforge::ac3::io::insert_stream_metadata(original, {.compr = 0x40});
+        REQUIRE(done.has_value());
+        CHECK(done->bytes.size() == original.size());
+        CHECK(done->grown == 0);
+        CHECK(done->added_bytes == 0);
+        CHECK(done->summary.syncframes == 3);
+        CHECK(done->summary.changed == 3);
+
+        const std::size_t bytes = original.size() / 3;
+        const auto before = padding_of(std::span{original}.first(bytes));
+        const auto after = padding_of(std::span{done->bytes}.first(bytes));
+        CHECK(after.skip_bytes + 1 == before.skip_bytes);
+        CHECK(after.aux_bits == before.aux_bits);
+        iclforge::ac3::DecodedFrame first_before{};
+        iclforge::ac3::DecodedFrame first_after{};
+        CHECK(decode_ac3(done->bytes, first_after) == decode_ac3(original, first_before));
+        CHECK(first_after.compr == 0x40);
+    }
+
+    SECTION("frame by frame: exactly those with a spare byte take it, whichever kind it is") {
+        const auto original =
+            varied_ac3_stream({.bitrate_kbps = 192, .acmod = iclforge::ac3::Acmod::k2_0}, 60);
+        const auto frames = iclforge::ac3::split_frames(original);
+        REQUIRE(frames.has_value());
+        int from_skip = 0;
+        int from_aux = 0;
+        int refused = 0;
+        for (const auto& frame : *frames) {
+            const auto padding = padding_of(frame);
+            const auto done = iclforge::ac3::io::insert_frame_metadata(frame, {.compr = 0x40});
+            if (padding.skip_bytes == 0 && padding.aux_bits < 8) {
+                ++refused;
+                REQUIRE_FALSE(done.has_value());
+                CHECK(done.error() == EditError::kNoSpareBits);
+                continue;
+            }
+            REQUIRE(done.has_value());
+            CHECK_FALSE(done->grew);
+            CHECK(done->bytes.size() == frame.size());
+            CHECK(done->metadata.compr == std::optional<std::uint8_t>{0x40});
+            ++(padding.skip_bytes > 0 ? from_skip : from_aux);
+            iclforge::ac3::DecodedFrame before{};
+            iclforge::ac3::DecodedFrame after{};
+            REQUIRE(decode_ac3(done->bytes, after) == decode_ac3(frame, before));
+        }
+        // All three outcomes are what the section is about, so it has to have
+        // met them.
+        CHECK(from_skip > 0);
+        CHECK(from_aux > 0);
+        CHECK(refused > 0);
+
+        // One frame without room refuses the stream.
+        const auto whole = iclforge::ac3::io::insert_stream_metadata(original, {.compr = 0x40});
+        REQUIRE_FALSE(whole.has_value());
+        CHECK(whole.error() == EditError::kNoSpareBits);
+    }
+
+    SECTION("bits that are not zero are somebody's, and are not taken") {
+        const auto frame = iclforge::ac3::build_silent_stereo_frame({.bitrate_kbps = 192});
+        REQUIRE(frame.has_value());
+        auto marked = *frame;
+        const auto syntax = ac3_syntax(marked);
+        int fields = 0;
+        for (const auto& block : syntax.blocks) {
+            if (block.skip_field) {
+                const std::size_t bit = std::size_t{block.skip_bit} + 1 + 9 + 3;
+                marked[bit >> 3] |= static_cast<std::byte>(0x80U >> (bit & 7));
+                ++fields;
+            }
+        }
+        REQUIRE(fields > 0);
+        REQUIRE(iclforge::ac3::io::restamp_crc(marked).has_value());
+        const auto refused = iclforge::ac3::io::insert_frame_metadata(marked, {.compr = 0x40});
+        REQUIRE_FALSE(refused.has_value());
+        CHECK(refused.error() == EditError::kNoSpareBits);
+        // Moving up a rate takes nothing, so the marks are still there after it.
+        const auto moved = iclforge::ac3::io::insert_stream_metadata(
+            marked, {.compr = 0x40}, iclforge::ac3::io::Ac3InsertSize::kNextBitRate);
+        REQUIRE(moved.has_value());
+        const auto after = ac3_syntax(moved->bytes);
+        for (std::size_t blk = 0; blk < syntax.blocks.size(); ++blk) {
+            if (syntax.blocks[blk].skip_field) {
+                const std::size_t bit = std::size_t{after.blocks[blk].skip_bit} + 1 + 9 + 3;
+                CHECK((moved->bytes[bit >> 3] & static_cast<std::byte>(0x80U >> (bit & 7))) !=
+                      std::byte{0});
+            }
+        }
+    }
+
+    SECTION("auxbits are not taken when they hold something, or auxdatae says they do") {
+        const auto stream =
+            varied_ac3_stream({.bitrate_kbps = 192, .acmod = iclforge::ac3::Acmod::k2_0}, 60);
+        const auto frames = iclforge::ac3::split_frames(stream);
+        REQUIRE(frames.has_value());
+        int seen = 0;
+        for (const auto& frame : *frames) {
+            const auto padding = padding_of(frame);
+            if (padding.skip_bytes > 0 || padding.aux_bits < 8) {
+                continue;
+            }
+            ++seen;
+            REQUIRE(iclforge::ac3::io::insert_frame_metadata(frame, {.compr = 0x40}).has_value());
+            // The first of the auxbits, which a reader finds only by decoding,
+            // and auxdatae, the first of the 18 bits of the tail.
+            for (const std::size_t bit :
+                 {frame.size() * 8 - 18 - padding.aux_bits, frame.size() * 8 - 18}) {
+                std::vector<std::byte> marked(frame.begin(), frame.end());
+                marked[bit >> 3] |= static_cast<std::byte>(0x80U >> (bit & 7));
+                REQUIRE(iclforge::ac3::io::restamp_crc(marked).has_value());
+                const auto refused =
+                    iclforge::ac3::io::insert_frame_metadata(marked, {.compr = 0x40});
+                REQUIRE_FALSE(refused.has_value());
+                CHECK(refused.error() == EditError::kNoSpareBits);
+            }
+        }
+        CHECK(seen > 0);
+    }
+
+    SECTION("a damaged frame is not re-stamped into a good one") {
+        auto frame = *iclforge::ac3::build_silent_stereo_frame({.bitrate_kbps = 192});
+        frame[frame.size() / 2] ^= std::byte{0x10};
+        const auto refused = iclforge::ac3::io::insert_frame_metadata(frame, {.compr = 0x40});
+        REQUIRE_FALSE(refused.has_value());
+        CHECK(refused.error() == EditError::kCannotInsert);
+    }
+}
+
+TEST_CASE("an AC-3 insert at the next bit rate takes every frame", "[metadata-edit][insert]") {
+    using iclforge::ac3::io::Ac3InsertSize;
+    struct Row {
+        iclforge::ac3::EncoderConfig config;
+        std::uint32_t next_kbps;
+    };
+    const Row rows[] = {
+        {{.bitrate_kbps = 192, .acmod = iclforge::ac3::Acmod::k2_0}, 224},
+        {{.bitrate_kbps = 448, .acmod = iclforge::ac3::Acmod::k3_2, .lfe = true}, 512},
+        {{.bitrate_kbps = 320, .acmod = iclforge::ac3::Acmod::k3_2, .lfe = true, .coupling = true},
+         384},
+        {{.sample_rate = iclforge::ac3::SampleRate::k44100,
+          .bitrate_kbps = 128,
+          .acmod = iclforge::ac3::Acmod::k2_0},
+         160},
+        // The widest step there is: 384 bytes, most of what one skip field holds.
+        {{.sample_rate = iclforge::ac3::SampleRate::k32000,
+          .bitrate_kbps = 576,
+          .acmod = iclforge::ac3::Acmod::k3_2,
+          .lfe = true},
+         640},
+    };
+    for (const Row& row : rows) {
+        CAPTURE(row.config.bitrate_kbps, row.next_kbps);
+        constexpr int kFrames = 20;
+        const auto original = varied_ac3_stream(row.config, kFrames);
+        const auto done = iclforge::ac3::io::insert_stream_metadata(original, {.compr = 0x40},
+                                                                    Ac3InsertSize::kNextBitRate);
+        REQUIRE(done.has_value());
+        CHECK(done->grown == kFrames);
+        CHECK(done->bytes.size() == original.size() + done->added_bytes);
+
+        iclforge::ac3::DecodedFrame before{};
+        iclforge::ac3::DecodedFrame after{};
+        CHECK(decode_ac3(done->bytes, after) == decode_ac3(original, before));
+        CHECK(after.bitrate_kbps == row.next_kbps);
+        CHECK(after.compr == 0x40);
+
+        const auto frames = iclforge::ac3::split_frames(done->bytes);
+        REQUIRE(frames.has_value());
+        REQUIRE(frames->size() == kFrames);
+        // At 44.1 kHz the two frame lengths have to alternate to the new rate's
+        // own pattern: never a whole word behind or ahead of it.
+        const double words_per_frame = row.next_kbps * 1000.0 * iclforge::ac3::kSamplesPerFrame /
+                                       iclforge::ac3::sample_rate_hz(row.config.sample_rate) / 16.0;
+        std::size_t total = 0;
+        for (std::size_t n = 0; n < frames->size(); ++n) {
+            const auto frame = (*frames)[n];
+            total += frame.size() / 2;
+            const double owed = words_per_frame * static_cast<double>(n + 1);
+            CHECK(static_cast<double>(total) <= owed + 1e-6);
+            CHECK(static_cast<double>(total) > owed - 1.0);
+            check_block_limits(frame);
+            // The room left over is skip fields, as an encoder pads: what stays
+            // for the auxbits is less than a new skip field needs, there and in
+            // the frame as it was.
+            CHECK(padding_of(frame).aux_bits < 2 * 17);
+        }
+    }
+
+    SECTION("640 kbit/s has no next rate") {
+        const auto stream = ac3_stream({.bitrate_kbps = 640, .acmod = iclforge::ac3::Acmod::k2_0});
+        const auto refused = iclforge::ac3::io::insert_stream_metadata(stream, {.compr = 0x40},
+                                                                       Ac3InsertSize::kNextBitRate);
+        REQUIRE_FALSE(refused.has_value());
+        CHECK(refused.error() == EditError::kNoSpareBits);
+    }
+
+    SECTION("1+1 takes both compression words") {
+        const auto stream = varied_ac3_stream({.bitrate_kbps = 192,
+                                               .dialnorm = 20,
+                                               .dialnorm2 = 24,
+                                               .acmod = iclforge::ac3::Acmod::kDualMono},
+                                              5);
+        const auto done = iclforge::ac3::io::insert_stream_metadata(
+            stream, {.compr = 0x11, .compr2 = 0x22}, Ac3InsertSize::kNextBitRate);
+        REQUIRE(done.has_value());
+        iclforge::ac3::DecodedFrame before{};
+        iclforge::ac3::DecodedFrame after{};
+        CHECK(decode_ac3(done->bytes, after) == decode_ac3(stream, before));
+        CHECK(after.compr == 0x11);
+        CHECK(after.compr2 == 0x22);
+        CHECK(after.dialnorm2 == 24);
+    }
+
+    SECTION("E-AC-3 frames are not affected by it") {
+        const auto stream = eac3_stream(stereo_config());
+        const auto kept = iclforge::ac3::io::insert_stream_metadata(stream, {.compr = 0x40});
+        const auto moved = iclforge::ac3::io::insert_stream_metadata(stream, {.compr = 0x40},
+                                                                     Ac3InsertSize::kNextBitRate);
+        REQUIRE(kept.has_value());
+        REQUIRE(moved.has_value());
+        CHECK(kept->bytes == moved->bytes);
+    }
+}
+
 TEST_CASE("insert_stream_metadata with nothing to add is edit_stream_metadata", "[metadata-edit][insert]") {
     const auto original = eac3_stream(stereo_config());
     auto in_place = original;
@@ -1036,7 +1340,8 @@ TEST_CASE("describe() gives every EditError a distinct, non-empty message", "[me
                                                 iclforge::ac3::io::EditError::kReservedValue,
                                                 iclforge::ac3::io::EditError::kFieldAbsent,
                                                 iclforge::ac3::io::EditError::kOutOfRange,
-                                                iclforge::ac3::io::EditError::kCannotInsert};
+                                                iclforge::ac3::io::EditError::kCannotInsert,
+                                                iclforge::ac3::io::EditError::kNoSpareBits};
     for (std::size_t i = 0; i < std::size(all); ++i) {
         CHECK_FALSE(iclforge::ac3::io::describe(all[i]).empty());
         for (std::size_t j = i + 1; j < std::size(all); ++j) {

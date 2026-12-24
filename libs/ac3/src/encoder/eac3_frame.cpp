@@ -5315,25 +5315,21 @@ std::expected<std::vector<std::byte>, FrameError> FrameEncoder::encode_frame(
     // cost nothing in bits (dithflage is on regardless), so nothing about the
     // frame's size depends on this.
     //
-    // Two streams are left out of the weighing, both because the decoder does
-    // not dither them:
-    //   * an AHT stream, whose zero-hebap bins reconstruct as literal zero
-    //     whatever dithflag says (§E3.4's mantissas are read once for the
-    //     whole frame, and there is no per-block substitution step);
-    //   * every stream at all, when spectral extension is in use - see below.
+    // A stream coded with AHT is weighed like any other: §7.3.4 dithers a
+    // mantissa no bits were sent for, and hebap 0 is that as much as bap 0 is.
     //
-    // Spectral extension is the one place this encoder holds a reconstruction
-    // of what the decoder will produce (the `rebuild` lambda in step 10),
-    // because the extension bands are scaled to match the copy source's own
-    // energy. Dither would change that source, and the encoder cannot
-    // reproduce the values: DitherGenerator is deterministic per decoder
-    // instance, but the sequence a given bin receives depends on how many
-    // zero-bap bins the decoder walked before it, across every stream and
-    // block. Mirroring that would mean duplicating the decoder's traversal
-    // order in the encoder, which is exactly the kind of shadow model this
-    // codebase has been bitten by before. Dither therefore stays off for a
-    // frame that uses spectral extension, and the two models stay coherent by
-    // construction.
+    // Nothing is weighed when spectral extension is in use. That is the one
+    // place this encoder holds a reconstruction of what the decoder will
+    // produce (the `rebuild` lambda in step 10), because the extension bands
+    // are scaled to match the copy source's own energy. Dither would change
+    // that source, and the encoder cannot reproduce the values:
+    // DitherGenerator is deterministic per decoder instance, but the sequence
+    // a given bin receives depends on how many zero-bap bins the decoder
+    // walked before it, across every stream and block. Mirroring that would
+    // mean duplicating the decoder's traversal order in the encoder, which is
+    // exactly the kind of shadow model this codebase has been bitten by
+    // before. Dither therefore stays off for a frame that uses spectral
+    // extension, and the two models stay coherent by construction.
     //
     // impl_->config_.dither is on by default; when it is not, the loop below never
     // runs and payload.dithflag keeps the all-false state reset_for_frame
@@ -5347,17 +5343,13 @@ std::expected<std::vector<std::byte>, FrameError> FrameEncoder::encode_frame(
         // where it exists.
         const ChannelPlan* cpl_plan =
             cpl.in_use ? &payload.chans[static_cast<std::size_t>(cpl_stream)] : nullptr;
-        const bool cpl_weighable = cpl_plan != nullptr && !cpl_plan->aht;
         for (int ch = 0; ch < nfchans; ++ch) {
             const auto& plan = payload.chans[static_cast<std::size_t>(ch)];
             for (int blk = 0; blk < nblks; ++blk) {
                 internal::BasicDitherBallot<internal::encode_scalar_t> ballot;
-                if (!plan.aht) {
-                    const auto& run = plan.run_at(blk);
-                    ballot.weigh(coeffs_at(ch, blk), run.decoded, run.bap, plan.start,
-                                 plan.endmant);
-                }
-                if (cpl_weighable) {
+                const auto& run = plan.run_at(blk);
+                ballot.weigh(coeffs_at(ch, blk), run.decoded, run.bap, plan.start, plan.endmant);
+                if (cpl_plan != nullptr) {
                     const auto& cpl_run = cpl_plan->run_at(blk);
                     ballot.weigh(coeffs_at(cpl_stream, blk), cpl_run.decoded, cpl_run.bap,
                                  cpl_plan->start, cpl_plan->endmant);
@@ -5575,6 +5567,27 @@ std::expected<std::vector<std::byte>, FrameError> FrameEncoder::encode_frame(
                         .subspan(static_cast<std::size_t>(spx.startmant),
                                  static_cast<std::size_t>(spx.endmant - spx.startmant)));
                 rebuild(ch, blk, 0, payload.chans[static_cast<std::size_t>(ch)].endmant, recon);
+                // §7.5.4 comes before §E3.6 in the decoder, so the copy source is
+                // L and R again by then, not the L' and R' step 4 coded.
+                const auto& rematflg = payload.rematflg[static_cast<std::size_t>(blk)];
+                if (impl_->config_.acmod == Acmod::k2_0 &&
+                    std::ranges::any_of(rematflg, [](bool on) { return on; })) {
+                    const int other = 1 - ch;
+                    const int cap = std::min(payload.chans[0].endmant, payload.chans[1].endmant) - 1;
+                    std::array<internal::encode_scalar_t, 256> pair{};
+                    rebuild(other, blk, 0, cap + 1, pair);
+                    for (std::size_t band = 0; band < kRematrixBands.size(); ++band) {
+                        if (!rematflg[band]) {
+                            continue;
+                        }
+                        const int high = std::min(kRematrixBands[band][1], cap);
+                        for (int bin = kRematrixBands[band][0]; bin <= high; ++bin) {
+                            const auto at_bin = static_cast<std::size_t>(bin);
+                            recon[at_bin] = ch == 0 ? recon[at_bin] + pair[at_bin]
+                                                    : pair[at_bin] - recon[at_bin];
+                        }
+                    }
+                }
                 // With coupling below the extension region, part of the copy
                 // source is not this channel's own coded data at all - it is
                 // reconstructed from the shared coupling channel.
@@ -6117,6 +6130,8 @@ std::expected<AccessUnit, FrameError> AccessUnitEncoder::encode_access_unit(
                 programme.substreams, own, programme.program_seats, programme.program_tail, clev,
                 slev);
             last_dependent_metadata = metadata;  // same dynrng - §E3.8.5 already hands one to every substream
+            // has_value() is the condition of this block; clang-tidy 23 does not follow it here.
+            // NOLINTNEXTLINE(bugprone-unchecked-optional-access)
             last_dependent_metadata.compr = programme.heavy_program->next(peak, lead.dialnorm);
         }
 

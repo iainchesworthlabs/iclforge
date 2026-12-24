@@ -71,9 +71,10 @@ detail::StereoDmxCoeff coefficients(int loro_c, int loro_s, int ltrt_c, int ltrt
 // The matrix a stage takes after one frame of `values`.
 std::vector<Row> matrix_for(std::span<const S> speakers, bool add_ch_base,
                             iclforge::ac4::DownmixTarget target,
-                            const detail::DownmixValues& values, bool mix_lfe = true) {
+                            const detail::DownmixValues& values, bool mix_lfe = true,
+                            bool pro_logic_ii = false) {
     detail::DownmixStage stage;
-    stage.configure(speakers, add_ch_base, target, mix_lfe);
+    stage.configure(speakers, add_ch_base, target, mix_lfe, std::nullopt, pro_logic_ii);
     std::vector<std::vector<QmfValue>> channels(speakers.size(), std::vector<QmfValue>(64));
     std::vector<QmfMatrix> in;
     for (auto& channel : channels) {
@@ -215,6 +216,17 @@ TEST_CASE("5.1's downmixes are Table 218's with the stream's gains, LFE and loud
     check_matrix(matrix_for(kFiveOne, false, iclforge::ac4::DownmixTarget::kStereo, values),
                  {scaled({1, 0, db(-6), lfe, -near, -far}, ltrt),
                   scaled({0, 1, db(-6), lfe, far, near}, ltrt)});
+    // The same form asked for, over a stream that prefers plain Lt/Rt; Lo/Ro does not take it, nor
+    // does the stream's own method.
+    values.coeff->preferred_dmx_method = 2;
+    check_matrix(
+        matrix_for(kFiveOne, false, iclforge::ac4::DownmixTarget::kLtRt, values, true, true),
+        {scaled({1, 0, db(-6), lfe, -near, -far}, ltrt),
+         scaled({0, 1, db(-6), lfe, far, near}, ltrt)});
+    CHECK(matrix_for(kFiveOne, false, iclforge::ac4::DownmixTarget::kLoRo, values, true, true) ==
+          matrix_for(kFiveOne, false, iclforge::ac4::DownmixTarget::kLoRo, values));
+    CHECK(matrix_for(kFiveOne, false, iclforge::ac4::DownmixTarget::kStereo, values, true, true) ==
+          matrix_for(kFiveOne, false, iclforge::ac4::DownmixTarget::kStereo, values));
     // Without the LFE, and without b_ltrt_mixinfo, which gives Lt/Rt the Lo/Ro
     // gains.
     values.coeff->preferred_dmx_method = 2;

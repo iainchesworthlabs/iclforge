@@ -21,7 +21,11 @@
 set(_containers_sources src/iec61937/iec61937.cpp src/iec61937/mat.cpp)
 set(_containers_not_built "")
 if(ICLFORGE_BUILD_MATROSKA)
-    list(APPEND _containers_sources src/matroska/matroska.cpp src/matroska/reader.cpp)
+    list(APPEND _containers_sources
+        src/matroska/inflate.cpp
+        src/matroska/matroska.cpp
+        src/matroska/reader.cpp
+        src/matroska/text.cpp)
 else()
     list(APPEND _containers_not_built matroska)
 endif()
@@ -29,6 +33,7 @@ if(ICLFORGE_BUILD_MP4)
     list(APPEND _containers_sources
         src/mp4/mp4.cpp
         src/mp4/reader.cpp
+        src/mp4/text.cpp
         src/mp4/fragment.cpp
         src/mp4/hls.cpp
         src/mp4/dash.cpp)

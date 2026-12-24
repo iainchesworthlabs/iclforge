@@ -404,7 +404,7 @@ std::string describe(const Eac3Mismatch& mismatch, int fbw_channels, int coded_c
         out += " block " + std::to_string(mismatch.block);
     }
     if (mismatch.stream >= 0) {
-        out += " ";
+        out += ' ';
         out += mismatch.channel ? "channel " + std::to_string(mismatch.stream)
                                 : stream_name(mismatch.stream, fbw_channels, coded_channels);
     }
@@ -548,7 +548,7 @@ std::string report(std::span<const Eac3Mismatch> mismatches, const Eac3AccessUni
     std::string out;
     for (const auto& mismatch : mismatches) {
         if (!out.empty()) {
-            out += "\n";
+            out += '\n';
         }
         int fbw = 0;
         int coded = 0;

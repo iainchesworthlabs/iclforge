@@ -2,6 +2,8 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <expected>
+#include <filesystem>
 #include <functional>
 #include <initializer_list>
 #include <optional>
@@ -72,9 +74,24 @@ int run_mkv_truehd(std::span<const std::byte> stream, std::string_view in_path,
 int run_mp4_truehd(std::span<const std::byte> stream, std::string_view in_path,
                    std::string_view out_path);
 // `profile_name` is empty or "bluray"; any other profile is refused (Blu-ray's stream_type 0x83 is
-// the only TrueHD carriage in TH spec §21.2).
+// the only TrueHD carriage in TH spec §21.2). An `out_path` that ends in .m2ts is written in
+// Blu-ray's 192-byte source packets, with the AC-3 core of `meta`'s truehd-core= when it has one.
 int run_ts_truehd(std::span<const std::byte> stream, std::string_view in_path,
-                  std::string_view out_path, std::string_view profile_name);
+                  std::string_view out_path, std::string_view profile_name, const Options& meta);
+
+// The AC-3 core of a Blu-ray TrueHD track (truehd_core.cpp).
+struct Ac3Core {
+    std::vector<std::byte> bytes;
+    std::vector<std::span<const std::byte>> frames;  // views into `bytes`
+    int channels = 0;
+};
+// kExitUsage, having said why, when truehd-core= is given for an output that is not an .m2ts file.
+[[nodiscard]] int check_core_output(const Options& meta, std::string_view out_path);
+// The core truehd-core= names: its file, or one encoded from `stream`. The error is an exit code,
+// the reason having been printed.
+[[nodiscard]] std::expected<Ac3Core, int> load_ac3_core(std::span<const std::byte> stream,
+                                                        std::string_view in_path,
+                                                        const Options& meta);
 // MAT 1.0 bursts (TH spec §21.3): an eight-channel PCM16 WAV when `out_path` ends in .wav, else the
 // raw bursts.
 int run_spdif_truehd(std::span<const std::byte> stream, std::string_view in_path,
@@ -156,7 +173,7 @@ int run_qc_truehd(std::span<const std::byte> stream, std::string_view in_path, c
 
 // `truehd-encode`: the PCM in a WAV, coded losslessly as TrueHD (iclforge::truehd::Encoder) into a
 // bare .thd, or wrapped as .mkv, .mp4 or a Blu-ray .ts. The WAV's channel mask names its speakers
-// (libs/truehd/ERRATA.md, open question 16); a WAV with none is taken in the order `decode` writes
+// (libs/truehd/ERRATA.md, open question 16); a WAV with none is taken in TrueHD's own order
 // (L R C LFE Ls Rs Lrs Rrs). "-" as the output is a bare stream on stdout.
 int run_truehd_encode(std::string_view in_path, std::string_view out_path, const Options& meta);
 
@@ -178,6 +195,12 @@ int run_transcode_truehd(std::span<const std::byte> stream, std::string_view in_
                          std::string_view out_path, std::uint32_t bitrate,
                          std::string_view layout, const Options& meta,
                          iclforge::ac3::plan::Codec target);
+
+// A new, empty file in the system's temporary directory whose name ends in `extension`, for the
+// caller to remove; nothing, having said so, when it cannot be made. Created with noreplace, so
+// that a link another user planted at the name is refused and not written through (audio_io.cpp's
+// claim_temp_path).
+[[nodiscard]] std::optional<std::filesystem::path> claim_scratch_file(std::string_view extension);
 
 // The dialogue norm a TrueHD stream stores for the presentation `presentation` names ("" or "best"
 // is the largest the stream has), as an AC-3 or E-AC-3 dialnorm (1 to 31): the 6 and 8 channel

@@ -8,24 +8,22 @@
 #include <utility>
 #include <vector>
 
-#include "iclforge/sendspin/dialect.hpp"
 #include "iclforge/sendspin/frames.hpp"
 #include "iclforge/sendspin/noise.hpp"
 
 namespace iclforge::sendspin {
 
-Channel::Channel(noise::Handshake::Transport keys, Dialect dialect, std::size_t max_message_bytes)
+Channel::Channel(noise::Handshake::Transport keys, std::size_t max_message_bytes)
     : send_(std::move(keys.send)),
       receive_(std::move(keys.receive)),
       handshake_hash_(keys.handshake_hash),
-      dialect_(dialect),
       reassembler_(max_message_bytes) {}
 
 bool Channel::seal(std::span<const std::uint8_t> message, std::vector<std::vector<std::uint8_t>>& out) {
     if (message.empty()) {
         return false;
     }
-    const std::size_t frames = frame_count(message.size(), dialect_);
+    const std::size_t frames = frame_count(message.size());
     if (frames == 1) {
         // A message that fits one frame is that frame, sealed as it stands. The scratch frame
         // below is only for fragments: allocated with the channel, it cost a board 64 KB per
@@ -40,7 +38,7 @@ bool Channel::seal(std::span<const std::uint8_t> message, std::vector<std::vecto
     }
     frame_.resize(kMaxFramePlaintext);
     for (std::size_t i = 0; i < frames; ++i) {
-        const std::size_t written = write_frame(message, i, frame_, dialect_);
+        const std::size_t written = write_frame(message, i, frame_);
         std::vector<std::uint8_t> ciphertext;
         ciphertext.reserve(written + kAeadTagBytes);
         if (written == 0 ||

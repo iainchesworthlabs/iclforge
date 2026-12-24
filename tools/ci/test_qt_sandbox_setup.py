@@ -100,13 +100,6 @@ class QtSandboxSetup(unittest.TestCase):
         self.assertIn("outside the repository", out.stderr)
         self.assertFalse((ROOT / "build" / "qt-prefix-that-should-not-exist").exists())
 
-    def test_the_repository_patch_the_script_applies_is_there(self):
-        self.assertTrue(
-            (
-                ROOT / "cmake" / "vcpkg" / "ports" / "cpp-httplib" / "wait-inside-a-frame.patch"
-            ).is_file()
-        )
-
     @unittest.skipUnless(MIRROR, "set ICLFORGE_QT_SANDBOX_MIRROR to a directory with the downloads")
     def test_the_hearth_prefix_holds_what_the_configure_reads(self):
         with tempfile.TemporaryDirectory() as prefix:
@@ -129,8 +122,6 @@ class QtSandboxSetup(unittest.TestCase):
                     self.assertTrue((share / port / "copyright").is_file())
                     spdx = json.loads((share / port / "vcpkg.spdx.json").read_text("utf-8"))
                     self.assertIn("versionInfo", spdx["packages"][0])
-            # The repository's patch was applied to the header (it adds `in_message`).
-            self.assertIn("in_message", (hearth / "include" / "httplib.h").read_text("utf-8"))
 
     @unittest.skipUnless(MIRROR, "set ICLFORGE_QT_SANDBOX_MIRROR to a directory with the downloads")
     def test_a_download_that_does_not_match_its_checksum_stops_the_script(self):

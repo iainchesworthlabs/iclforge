@@ -143,7 +143,6 @@ class GateMachinery(unittest.TestCase):
             ".github/workflows/_toolchain-versions.yml",
             ".github/actions/build-leg/action.yml",
             ".github/actions/opus-tarball/action.yml",
-            ".github/toolchain/02-gcc-toolchain.sh",
             ".github/toolchain-versions.json",
         ):
             with self.subTest(path=path):

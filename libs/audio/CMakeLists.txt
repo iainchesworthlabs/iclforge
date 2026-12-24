@@ -66,7 +66,7 @@ target_sources(iclforge_audio PRIVATE src/pcm_output.cpp)
 # render_devices.cpp too: DeviceWatcher and the enumeration are the parts that
 # differ per platform, and both are already behind their own interfaces - what
 # is left is a list, a worker thread and a timer, which are the same
-# everywhere (and are what ALSA has instead of a watcher at all).
+# everywhere.
 target_sources(iclforge_audio PRIVATE src/render_devices.cpp)
 
 target_compile_features(iclforge_audio PUBLIC cxx_std_23)
@@ -281,6 +281,7 @@ if(LINUX)
                 src/backend/alsa/passthrough.cpp
                 src/backend/alsa/sink_capabilities.cpp
                 src/backend/alsa/spatial.cpp
+                src/backend/alsa/device_events.cpp
                 src/backend/alsa/device_watcher.cpp)
         target_link_libraries(iclforge_audio PRIVATE ALSA::ALSA)
         set(ICLFORGE_AUDIO_BACKEND alsa)
@@ -294,6 +295,7 @@ if(LINUX)
                 src/backend/pipewire/capture.cpp
                 src/backend/pipewire/monitor.cpp
                 src/backend/pipewire/passthrough.cpp
+                src/backend/pipewire/process_tap.cpp
                 src/backend/pipewire/sink_capabilities.cpp
                 src/backend/pipewire/spatial.cpp
                 src/backend/pipewire/device_watcher.cpp)

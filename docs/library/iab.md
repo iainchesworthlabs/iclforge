@@ -1,15 +1,15 @@
 # IAB (SMPTE ST 2098-2) reading and writing: `iclforge::iab`
 
-`iclforge/iab/ac3iab.hpp`, `iclforge/iab/mxf.hpp`, library `iclforge::iab`. A standalone reader for the
-Immersive Audio Bitstream (IAB, SMPTE ST 2098-2:2022) — the format Dolby Atmos cinema masters
-carry, and that Netflix's IMF pipeline (SMPTE ST 2067-201) delivers inside MXF track files. Like
-`iclforge::adm`, `iclforge::containers::matroska`, `iclforge::containers::mp4` and `iclforge::containers::mpegts`, it links nothing from
-`iclforge::ac3` — it has no idea AC-3, E-AC-3 or the JOC/Atmos object layer exist.
+The library `iclforge::iab` reads and writes the Immersive Audio Bitstream (IAB, SMPTE ST 2098-2:2022). Dolby Atmos cinema masters use this format, and the IMF pipeline of Netflix (SMPTE ST 2067-201) has it in MXF track files. The library links nothing from `iclforge::ac3`, and does not know AC-3, E-AC-3 or JOC.
 
-The bitstream reader is `ac3iab.hpp` and the MXF Track File extraction is `mxf.hpp`, both covered
-here. Mapping the parsed bed/object graph onto `iclforge::ac3::oba::AtmosEncoder` is a separate module,
-`iclforge::adm`'s `build_iab()` — see [ADM → Atmos bridging](adm-bridge.md#bridging-iab) — driven
-end to end by `forge atmos-iab` (see [Commands](../forge/cli/commands.md)).
+| Part | Header |
+|---|---|
+| Read the bitstream | `iclforge/iab/ac3iab.hpp` |
+| Read and write MXF Track Files | `iclforge/iab/mxf.hpp` |
+| Write the bitstream | `iclforge/iab/writer.hpp` |
+| Decode and encode lossless audio (DLC) | `iclforge/iab/dlc.hpp` |
+
+To encode the beds and objects as Atmos, use `build_iab()` from `iclforge::adm` ([ADM → Atmos bridging](adm-bridge.md#bridging-iab)). The command `forge atmos-iab` does all the steps ([Commands](../forge/cli/commands.md)).
 
 ```cpp
 const auto frames = iclforge::iab::parse_iabitstream(path);   // a bare elementary .iab file
@@ -26,88 +26,76 @@ for (const auto& entry : *frames) {
 }
 ```
 
-Full program: [`examples/read_iab.cpp`](https://github.com/iainchesworthlabs/iclforge/blob/main/examples/read_iab.cpp) —
-writes the same small IAB fixture both as a bare elementary file and wrapped in a synthetic MXF
-Track File, parses both, and prints that they agree.
+Full program: [`examples/read_iab.cpp`](https://github.com/iainchesworthlabs/iclforge/blob/main/examples/read_iab.cpp). It writes the same small IAB stream as an elementary file and in an MXF Track File. Then it reads the two, and shows that they are the same.
 
-**Defaults on**, unlike `iclforge::adm`. `ICLFORGE_BUILD_IAB` defaults **ON** — IAB's own
-Plex(n)-coded bitstream and its MXF/KLV wrapper both need nothing beyond this module's own bit
-reader (`libs/iab/src/bitreader.hpp`), no third-party dependency at all, so it builds the same
-way the three container writers do:
+**The build.** `ICLFORGE_BUILD_IAB` is **on** by default, because the library needs no other library:
 
 ```bash
 cmake --preset config-windows-msvc-debug   # ICLFORGE_BUILD_IAB=ON by default
 ```
 
-The vcpkg port and the Conan recipe install it where asked for, off by default:
-`vcpkg install iclforge[iab]`, or `-o "iclforge/*:iab=True"` (see
-[Using the libraries](index.md)).
+The vcpkg port and the Conan recipe have it off by default. To add it, use `vcpkg install iclforge[iab]`, or `-o "iclforge/*:iab=True"` ([Using the libraries](index.md)).
 
-`forge atmos-iab` (needs `-DICLFORGE_BUILD_ADM=ON` — the same flag `iclforge::adm` itself rides,
-since that is the module with a consumer for this graph) is this module's own real-world driver,
-writing E-AC-3 or, with `codec=ac4`, AC-4 objects; nothing else in this build (`forge-gui`, the other
-examples) consumes it.
+`forge atmos-iab` needs a build with `-DICLFORGE_BUILD_ADM=ON`. It writes E-AC-3, or AC-4 objects with `codec=ac4`. Forge GUI does not read IAB.
 
 ## What gets parsed
 
-- **The IAB element graph** (§9 Table 4's element tree, §10's field definitions): `IaFrame` →
-  `BedDefinition` (+ recursive `BedDefinition`/`BedRemap` children) and `ObjectDefinition` (+
-  recursive `ObjectDefinition`/`ObjectZoneDefinition19` children), plus `AudioDataPCM`,
-  `AuthoringToolInfo` and `UserData`. Positions (§5.4's `DistanceXY`/`DistanceZ` formulas), gains
-  and spreads (§5.5) are resolved to their final linear/physical values on the way in, the same
-  "plain aggregate, already-resolved" shape [`iclforge/adm/model.hpp`](adm.md) uses for ADM — see
-  [`iclforge/iab/model.hpp`](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/iab/include/iclforge/iab/model.hpp)
-  for the full struct-by-struct citation trail.
-- **`AudioDataDLC`** (§9.6/§10.7, Annex B) is kept as its coded bytes by the reader and decoded by
-  `decode_dlc()` (`dlc.hpp`): the lattice predictor and its Rice/Golomb or direct-PCM residual,
-  at 48 kHz and at 96 kHz, where a 48 kHz base layer is upsampled and added to the extension
-  layer. The arithmetic is Annex B's integer arithmetic, so the output is bit exact: 32-bit samples
-  with the element's `ShiftBits` applied, or normalized floats through `DlcAudio::normalized()`. A
-  96 kHz element can be decoded to its base layer alone (`DlcDecodeOptions::base_layer_only`).
-  `decode_audio()` returns a frame's `AudioDataPCM` and `AudioDataDLC` essence together as
-  `AudioDataPcm`, which is what `build_iab()` uses. `libs/iab/ERRATA.md` records the one reading
-  taken where Table 10's 96 kHz Rice branch is braced differently from its 48 kHz one.
-- **The MXF wrapping** (`mxf.hpp`) — SMPTE ST 2098-2 itself has no MXF content at all; the
-  wrapping is a separate, much shorter standard, **SMPTE ST 2067-201:2021** ("IMF — Immersive Audio
-  Bitstream Level 0 Plug-in"), which in turn references the base MXF standards (ST 377-1 file
-  format, ST 379-1/-2 Generic/Constrained Generic Container, ST 336 KLV/BER encoding). All five are
-  free from [pub.smpte.org](https://pub.smpte.org).
+**The elements** (§9 Table 4, and the fields of §10). An `IaFrame` contains these:
 
-  The one fact that keeps this "minimal" rather than a general MXF library: ST 2067-201 §5.5
-  clip-wraps the whole Immersive Audio Bitstream as **one** Generic Container KLV Value (ST 379-2
-  §8.4.2 — "a single CP, containing a single CI, containing a single CE, comprised of a single
-  KLV"). That Value is byte-identical to ST 2098-2 Clause 7's `IABitstream` syntax — the same
-  `while(true){Preamble;IAFrame;}` run an elementary `.iab` file already has — so `parse_mxf_iab`
-  needs no frame-level indexing, Index Tables or System Item at all: it walks top-level KLV
-  triplets from the start of the file (no Run-In assumed — ST 377-1 §7.2.1's own "default case"),
-  skips everything that is not a match by that KLV's own declared Length, and hands the one KLV
-  whose Key matches ST 2067-201 Table 4.2's registered value straight to `parse_iabitstream`'s
-  `std::istream` overload, unmodified. See
-  [`libs/iab/src/mxf_reader.cpp`](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/iab/src/mxf_reader.cpp)'s
-  own header comment for the full clause-by-clause trail, including why Header Metadata's
-  Preface/ContentStorage/Package object graph is never parsed at all (locating essence is a
-  KLV-Key matter, not an object-graph one).
+- `BedDefinition`, which can contain other `BedDefinition` and `BedRemap` elements
+- `ObjectDefinition`, which can contain other `ObjectDefinition` and `ObjectZoneDefinition19` elements
+- `AudioDataPCM`, `AuthoringToolInfo` and `UserData`.
+
+The reader converts the positions (§5.4), the gains and the spreads (§5.5) to their final values. [`iclforge/adm/model.hpp`](adm.md) does the same for ADM. [`iclforge/iab/model.hpp`](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/iab/include/iclforge/iab/model.hpp) names the clause for each structure.
+
+**Lossless audio: `AudioDataDLC`** (§9.6, §10.7, Annex B). The reader keeps the coded bytes, and `decode_dlc()` decodes them.
+
+- It has the lattice predictor, with a residual in Rice/Golomb code or direct PCM.
+- At 96 kHz, the decoder upsamples a base layer of 48 kHz and adds the extension layer. `DlcDecodeOptions::base_layer_only` decodes the base layer only.
+- It uses the integer arithmetic of Annex B, and thus the output is bit-exact. You get 32-bit samples after the `ShiftBits`, or floats from `DlcAudio::normalized()`.
+- `decode_audio()` gives the `AudioDataPCM` and the `AudioDataDLC` of a frame together, as `AudioDataPcm`. `build_iab()` uses this.
+- In Table 10, the braces of the Rice branch are different for 96 kHz and 48 kHz. `libs/iab/ERRATA.md` tells you which interpretation we use.
+
+**The MXF file** (`mxf.hpp`). ST 2098-2 does not describe MXF. **SMPTE ST 2067-201:2021** ("IMF — Immersive Audio Bitstream Level 0 Plug-in") does, with the MXF standards ST 377-1, ST 379-1, ST 379-2 and ST 336. All five are free from [pub.smpte.org](https://pub.smpte.org).
+
+ST 2067-201 §5.5 puts the full bitstream into **one** KLV value (ST 379-2 §8.4.2). The bytes of this value are the same as those of an elementary `.iab` file. Thus `parse_mxf_iab` does not need the Index Tables:
+
+1. It reads the KLV triplets from the start of the file. It does not accept a Run-In (ST 377-1 §7.2.1).
+2. It uses the length of each KLV to go to the next one. It stops at the key of ST 2067-201 Table 4.2.
+3. It gives the value to `parse_iabitstream`.
+
+It does not read the Header Metadata, because the key is sufficient to find the audio. The comment at the top of [`libs/iab/src/mxf_reader.cpp`](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/iab/src/mxf_reader.cpp) has each clause.
 
 ## Writing an IMF Track File
 
-`write_mxf_iab(frames, options)` and `write_mxf_iab(path, frames, options)` wrap an IABitstream as the
-IMF IAB Track File of ST 2067-201, laid out as ST 2067-5 lays out an Essence Component: a header
-partition (Primer Pack, Header Metadata, 8 KiB of fill), a body partition holding the Index Table, a body
-partition holding the clip-wrapped essence, a footer partition, and a Random Index Pack. All partitions are
-closed and complete, KAG size 1, OP1a.
+`write_mxf_iab(frames, options)` and `write_mxf_iab(path, frames, options)` write the IMF IAB Track File of ST 2067-201. The structure is that of an Essence Component in ST 2067-5:
 
-The Header Metadata holds one Material Package and one File Package, each with a timecode track and the
-sound track; the IAB Essence Descriptor with its IAB Soundfield Label SubDescriptor and one IAB Channel
-SubDescriptor per bed channel (ST 2067-201 Annexes C and E); and the Preface's `ConformsToSpecifications`
-entry for IMF IAB Track File Level 0. The Edit Rate is the IAB frame rate and an Edit Unit is one Preamble
-and IAFrame pair, so the Index Table has one entry per frame; following 5.7.2 each entry's Stream Offset
-counts the essence key and length, so the first is at 25.
+1. a header partition, with the Primer Pack, the Header Metadata and 8 KiB of fill
+2. a body partition with the Index Table
+3. a body partition with the audio
+4. a footer partition
+5. a Random Index Pack.
 
-ST 2067-201 narrows the bitstream, and the writer refuses what it forbids instead of writing a file that
-is not a Track File: 24-bit audio (`kBadBitDepth`), `AudioDataPCM` only (`kDlcNotAllowed`), no `BedRemap`
-(`kBedRemapNotAllowed`) or child elements (`kChildElement`), conditional elements only with UseCase `0xFF`
-(`kConditionalElement`), and a SampleRate, BitDepth, FrameRate and set of bed and object definitions that
-stay constant (`kInconsistentFrames`).
+All partitions are closed and complete, with KAG size 1 and OP1a.
+
+**The Header Metadata** has these parts:
+
+- one Material Package and one File Package, each with a timecode track and the sound track
+- the IAB Essence Descriptor, with its IAB Soundfield Label SubDescriptor, and one IAB Channel SubDescriptor for each bed channel (ST 2067-201 Annexes C and E)
+- the `ConformsToSpecifications` entry for IMF IAB Track File Level 0.
+
+The Edit Rate is the frame rate of the IAB. One Edit Unit is one Preamble and one IAFrame, and thus the Index Table has one entry for each frame. The Stream Offset of an entry includes the key and the length (5.7.2), and thus the first is 25.
+
+**What the writer refuses.** ST 2067-201 permits less than ST 2098-2. For an incorrect input, the writer gives an error and writes no file:
+
+| Rule | Error |
+|---|---|
+| The audio is 24 bits | `kBadBitDepth` |
+| The audio is `AudioDataPCM` only | `kDlcNotAllowed` |
+| There is no `BedRemap` | `kBedRemapNotAllowed` |
+| There are no child elements | `kChildElement` |
+| A conditional element has the UseCase `0xFF` | `kConditionalElement` |
+| The sample rate, bit depth, frame rate, beds and objects do not change | `kInconsistentFrames` |
 
 ```cpp
 iclforge::iab::MxfWriteOptions options;
@@ -116,25 +104,30 @@ options.spoken_language = "en-US";
 const auto written = iclforge::iab::write_mxf_iab("feature_iab.mxf", frames, options);
 ```
 
-`MxfWriteOptions` also sets the Identification strings, the ST 2067-2 Annex E items (reference image edit
-rate and audio alignment level, which default to the frame rate and -20 dBFS), whether the Channel
-SubDescriptors are written, the timestamp, and a seed for the UUIDs and package identifier so the same
-input gives the same bytes. `libs/iab/ERRATA.md` records the readings the writer takes. The writer's output
-parses in `parse_mxf_iab()`, and FFmpeg's MXF demuxer reads its partitions, Header Metadata, timecode and
-duration; FFmpeg does not know the IAB Essence Descriptor, so it reports the audio stream as unsupported.
-Netflix's Photon IMF validator (5.1.0-rc.3, which implements ST 2067-201:2026) opens a written file with no
-error; see [Validation](../verification.md#imf-iab-track-files) for what that covers. A file is a Track File
-only: this project writes no Composition Playlist, Packing List or Asset Map to put it in an IMP.
+`MxfWriteOptions` can also set these:
+
+- the Identification strings and the timestamp
+- the reference image edit rate and the audio alignment level of ST 2067-2 Annex E. The defaults are the frame rate and -20 dBFS.
+- whether the file has the Channel SubDescriptors
+- a seed for the UUIDs and the package identifier. With a seed, the same input gives the same bytes.
+
+`libs/iab/ERRATA.md` has the interpretations that the writer uses.
+
+**What we examined:**
+
+- `parse_mxf_iab()` reads the files.
+- FFmpeg reads the partitions, the Header Metadata, the timecode and the duration. It does not know the IAB Essence Descriptor, and thus shows the audio stream as unsupported.
+- The Photon IMF validator of Netflix (5.1.0-rc.3, for ST 2067-201:2026) opens a file with no error. [Validation](../verification.md#imf-iab-track-files) tells you what this includes.
+
+The result is a Track File only. This project does not write a Composition Playlist, a Packing List or an Asset Map for an IMP.
 
 ## Consulted, never copied
 
-Every table and algorithm here is transcribed directly from the published standards, with the
-section/table/clause number cited at each call site, per CONTRIBUTING.md's clean-room rule.
-`DTSProAudio/iab-validator` (MIT) was consulted only as an external oracle to check this reader's
-bitstream output against a second, independent implementation — it has no MXF-related code or
-sample `.mxf` files at all, so it played no such role for `mxf.hpp`. The Track File writer was checked
-against a reader written separately from ST 377-1 and the other standards it cites, and against the SMPTE
-Metadata Registers for the labels.
+Each table and algorithm is from the published standards, and the code gives the clause number. This is the clean-room rule in CONTRIBUTING.md. We used these only to compare the results:
+
+- `DTSProAudio/iab-validator` (MIT), for the bitstream reader. It has no MXF code or files.
+- A separate reader from ST 377-1 and the other standards, for the Track File writer.
+- The SMPTE Metadata Registers, for the labels.
 
 ## API
 
@@ -175,22 +168,13 @@ std::expected<DlcAudio, IabError> decode_dlc(const AudioDataDlc& element, std::u
 std::expected<std::vector<AudioDataPcm>, IabError> decode_audio(const IaFrame& frame);
 ```
 
-One error enum covers both entry points — `parse_mxf_iab` is still fundamentally "read an IAB
-frame sequence", just from a different container, so `kMxfBadKlv`/`kMxfNoIabEssence` join the
-bitstream-level codes rather than a second, parallel error type. `parse_iaframe` takes one
-already-extracted `IAElement(IA_FRAME)`'s payload directly (no header of its own — see its own doc
-comment) — the lower-level entry point both `parse_iabitstream` and `parse_mxf_iab` use internally
-once they have stripped their own respective framing away.
+`parse_iabitstream` and `parse_mxf_iab` use the same type of error, because the two read a sequence of IAB frames. `parse_iaframe` takes the payload of one `IAElement(IA_FRAME)`, without a header. The other two functions use it after they remove their own headers.
 
 ## Writing
 
-`writer.hpp` writes the same graph back out. `write_iaframe()` and `write_iabitstream()` are the
-inverses of `parse_iaframe()` and `parse_iabitstream()`, and `write_iabitstream(path, frames)` writes a
-`.iab` file. The model holds resolved values, so the writer quantizes them with the inverse of the
-§5.4 and §5.5 formulas; a value the reader produced from a code is written back as that code, and
-writing what the reader returned reproduces the input bytes. A gain above unity cannot be coded and
-is written as unity. The output is the elementary IABitstream of §7; `write_mxf_iab()` (below) wraps
-it as an IMF Track File.
+`write_iaframe()` and `write_iabitstream()` in `writer.hpp` are the inverse of `parse_iaframe()` and `parse_iabitstream()`. `write_iabitstream(path, frames)` writes an `.iab` file (§7). For an IMF Track File, use `write_mxf_iab()`.
+
+The writer converts the values to codes with the inverse of the formulas in §5.4 and §5.5. If you write what the reader gave you, you get the same bytes as the input. The format cannot have a gain above 1, and the writer changes such a gain to 1.
 
 ```cpp
 std::expected<std::vector<std::byte>, WriteError> write_iaframe(const IaFrame& frame);
@@ -206,29 +190,25 @@ std::expected<AudioDataDlc, WriteError> encode_dlc(std::uint32_t audio_data_id, 
                                                    std::uint8_t frame_rate_code, const DlcEncodeOptions& options = {});
 ```
 
-`encode_dlc()` produces the `AudioDataDLC` elements a frame carries as lossless audio. It fits one
-linear predictor per layer (Levinson-Durbin on the layer's autocorrelation, quantized to the 10-bit
-lattice codes, with the residual computed in the integer arithmetic of B.7 and B.8) and codes each
-sub block as the smaller of direct PCM and Rice/Golomb. A 96 kHz frame is coded as a decimated
-48 kHz base layer plus the extension layer of B.3. Whatever the encoder chooses, `decode_dlc()`
-returns the quantized input integers exactly. Annex B's encoder is informative, so these are this
-encoder's own choices.
+**`encode_dlc()`** makes an `AudioDataDLC` element with lossless audio:
+
+- It calculates one linear predictor for each layer, with the Levinson-Durbin recursion. The codes have 10 bits.
+- It writes each sub block as direct PCM or in Rice/Golomb code, whichever is smaller.
+- At 96 kHz, it writes a base layer of 48 kHz and the extension layer of B.3.
+
+`decode_dlc()` gives exactly the same integers as the quantized input. The encoder in Annex B is informative, and thus this encoder makes its own selections.
 
 ## Bridging to Atmos
 
-`iclforge::adm`'s `build_iab()` maps this module's parsed graph onto `iclforge::ac3::oba::AtmosEncoder`'s
-input shape — one `iclforge::objects::oba::ObjectPath` plus one mono PCM buffer per Bed channel or Object, ready
-to drive `encode_frame()` in a loop, the same destination shape `iclforge::adm::build()` produces
-for ADM. See [ADM → Atmos bridging](adm-bridge.md#bridging-iab) for what gets
-mapped (every Table 19 channel to a position, position conversion, MetaID-based cross-frame identity)
-and what is carried as metadata only (spread as object size, zone control as a zone constraint, the
-tightest preset when the pattern is none of the six).
-[`examples/encode_iab.cpp`](https://github.com/iainchesworthlabs/iclforge/blob/main/examples/encode_iab.cpp)
-is the full read → bridge → encode pipeline; `forge atmos-iab` drives the identical pipeline from
-the command line.
+`build_iab()` in `iclforge::adm` changes the beds and objects into the input of `iclforge::ac3::oba::AtmosEncoder`. For each bed channel or object, you get one `iclforge::objects::oba::ObjectPath` and one mono buffer of PCM. `iclforge::adm::build()` gives the same for ADM.
+
+[ADM → Atmos bridging](adm-bridge.md#bridging-iab) tells you what it converts:
+
+- Each channel of Table 19 gets a position, and the MetaID identifies an object from frame to frame.
+- The spread becomes the object size, and the zone control becomes a zone constraint. These are metadata only. If the zones are not one of the six presets, the smallest preset that contains them applies.
+
+[`examples/encode_iab.cpp`](https://github.com/iainchesworthlabs/iclforge/blob/main/examples/encode_iab.cpp) and `forge atmos-iab` do all the steps from the file to the encoded stream.
 
 ---
 
-See also: [ADM → Atmos bridging](adm-bridge.md) — `iclforge::adm`, which maps this graph onto
-`iclforge::ac3::oba::AtmosEncoder`; [ADM / BW64 reading](adm.md) — the sibling codec-blind reader this
-module's shape and documentation follow.
+See also: [ADM → Atmos bridging](adm-bridge.md) and [ADM / BW64 reading](adm.md), the library with a similar structure for ADM.

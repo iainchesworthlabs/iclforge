@@ -1,0 +1,1 @@
+**Hearth and Crucible have macOS packages.** A release has `iclforge-hearth-<version>-Darwin.zip` and `iclforge-crucible-<version>-Darwin.zip`, each for Apple Silicon and Intel. Neither has a recorded run on a Mac with sound hardware.

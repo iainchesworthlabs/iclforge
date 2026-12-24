@@ -1,102 +1,93 @@
 # QC a stream
 
-The same verification `forge qc` runs on the command line, reachable from the window itself.
-Everything else in this guide configures and runs an **encode** — a source loaded, a plan built,
-Encode writing a new file. QC is the opposite shape: an **already-encoded** `.ac3`, `.ec3` or
-`.ac4` file is opened, decoded and measured against its own embedded `dialnorm` (and `compr`, for
-AC-3 and E-AC-3), with no source, no plan and no encoder involved. That's why it lives as its own dialog rather than a tab — opened from a
-**QC a stream…** button in the header beside **Settings**, the same "distinct surface,
-reachable from the header" shape [Settings](index.md#settings) and a run chip's own details
-popover use.
+This dialog does the same check as `forge qc`. It opens an **encoded** file, decodes it, and measures its loudness. Then it compares
+the result with the `dialnorm` in the file, and with `compr` for AC-3 and E-AC-3. It does not use the source in the workbench.
 
 ## Opening it
 
-**QC a stream…**, top right, next to Settings and the Guided/Advanced/Expert control. It opens
-regardless of what (if anything) is loaded in the main workbench — QC-ing a finished file has
-nothing to do with whatever source is currently being configured for a new encode, and the two
-never interact. A TrueHD or MLP file is read a window at a time and gets one card for each presentation it has (2, 6 and 8 channels, the speakers named), with the dialogue norm its major sync stores beside the measurement (provisional: [`libs/truehd/ERRATA.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/truehd/ERRATA.md), questions 51 to 55), and an **Integrity** line, `forge qc`'s gate: the lossless check of every restart interval, the other checks of the decode, and TH spec section 18's data rate against the peak the stream declares. Two streams joined end to end fail it, as they fail `forge qc` (exit 6). A TrueHD track in Matroska, MP4 or a transport stream is measured the same way, by the rules of `forge qc`: a file that also has an AC-3, E-AC-3 or AC-4 track is measured on that track, and the samples that an MP4 edit list trims are part of the measurement. A transport stream over 1 GiB is not read for TrueHD: use `forge qc` or `forge demux`.
+1. Click **QC a stream…** in the header, adjacent to **Settings**.
+2. Click **Choose file…** and select a file. The measurement starts immediately.
 
-**Choose file…** opens a standard file picker with five filters — `*.ac3`/`*.ec3`, `*.ac4`, `*.thd`/`*.mlp`,
-**Containers** (`*.mkv *.webm *.mp4 *.m4a *.mov *.ts *.m2ts`) and **All files**. The filters are a
-convenience for the picker only: `QcController` sniffs the actual bytes rather than trusting the
-extension, so a container works whatever the name says.
-Picking one starts the measurement immediately, the same way `forge qc <file>` runs the moment
-it is invoked — there is no separate "Run" step. A long file measures off the window's own event
-loop (the same background-worker pattern every encode in this app already uses), so the dialog
-stays responsive and shows a spinner beside the path while it works.
+The file dialog has filters for `*.ac3`/`*.ec3`, `*.ac4`, `*.thd`/`*.mlp`, **Containers**
+(`*.mkv *.webm *.mp4 *.m4a *.mov *.ts *.m2ts`) and **All files**. Forge reads the contents of the file, and does not use its extension.
+You can continue to use the dialog while Forge measures a long file.
 
 ## The report
 
-Once a file has been measured, the dialog fills with:
+After the measurement, the dialog shows:
 
-- **A summary line** — codec, layout, sample rate, unit count and duration, `forge qc`'s own
-  opening line restated (`AC-3 · 5.1 · 48000 Hz · 500 frame(s) · 16.00 s`).
-- **One card per programme** — one, except for a `1+1` dual-mono stream, which reports Ch1 and
-  Ch2 independently (§E1.3: two unrelated programmes sharing a syncframe, never averaged
-  together — the same split the dual-mono rail row and Metadata tab already draw). Each card
-  carries:
-    - **Three meters** — integrated loudness, loudness range and true peak, drawn as a filled bar
-      against a fixed scale rather than a bare number, the same "value on a track" shape
-      [`ChannelMeter`](loading-a-source.md#02-levels) uses for the workbench's own channel levels.
-      With a single delivery preset selected (see below), the loudness meter also draws a shaded
-      **tolerance band** around that preset's target and the true-peak meter a **ceiling line** at
-      its limit — the value's own fill turns from neutral to the app's accent colour exactly when
-      it falls outside the band or crosses the ceiling, the same two-state colouring the channel
-      meters' own CLIP indicator uses. Loudness range has no preset gate (none of the five named
-      presets define one), so its meter always reads as a plain measurement.
-    - **A dialnorm check** — the stream's own `dialnorm` restated as the LKFS it claims
-      (`§5.4.2.8`: dialnorm is how far dialogue sits below digital 100%), the measured-minus-claimed
-      delta, and what dialnorm the measurement itself would imply — exactly the three lines
-      `forge qc` prints under "dialnorm check", plus `compr` (§5.4.2.9/§7.7.2) when the stream
-      carries one.
-    - **A verdict row per delivery preset** — EBU R 128 s2, ATSC A/85, ATSC A/85 streaming,
-      Netflix and Apple Music Atmos (the same five `iclforge::ac3::meta::kQcPresetIds` names, each preset's
-      target/tolerance/ceiling cited from its own primary source — see `qc.hpp`'s own comment for
-      the exact clauses), each showing its own loudness PASS/FAIL, true-peak PASS/FAIL and an
-      overall chip. `QcController::programmes()` iterates the whole table, so this list grows with
-      it rather than with a count repeated here.
+- **A summary line**: the codec, the layout, the sample rate, the number of units and the duration. For example,
+  `AC-3 · 5.1 · 48000 Hz · 500 frame(s) · 16.00 s`. If an E-AC-3 stream has more than one programme, Forge measures the first one, and
+  the line gives its name: `programme 0 of 2 (0, 1)`.
+- **One card for each programme.** Usually there is one. A `1+1` dual-mono stream has two, because Ch1 and Ch2 are independent programmes
+  (§E1.3).
+
+Each card has these parts:
+
+- **Three meters**: the integrated loudness, the loudness range and the true peak. If you select one delivery preset, the loudness meter
+  shows the tolerance of the preset, and the true-peak meter shows its maximum. A meter changes to the accent colour when its value is
+  out of limits. No preset has a limit for the loudness range.
+- **A dialnorm check**: the loudness that `dialnorm` claims (in LKFS, §5.4.2.8), the difference from the measurement, and the `dialnorm`
+  that agrees with the measurement. If the stream has `compr`, the card also shows it (§5.4.2.9/§7.7.2).
+- **A result for each delivery preset**: PASS or FAIL for the loudness, for the true peak, and for the two together. The comments in
+  `qc.hpp` give the source of each limit.
 
 ## Saving the report
 
-**Save report…** writes what the dialog shows to a file, as `forge qc report=` does: `.html` for a
-person to read, or `.json` for a script (`iclforge.qc-report/1`). It carries every programme, the
-measurement and each preset's verdict, and the preset chosen below.
+**Save report…** writes the results to a file, as `forge qc report=` does:
+
+- `.html` is a page for a person to read.
+- `.json` is for a script (`iclforge.qc-report/1`).
+
+The file has each programme, the measurement, the result of each preset, and the preset that you selected.
+
+## TrueHD and MLP
+
+Forge reads a TrueHD or MLP file in parts, so a long file does not use much memory. There is one card for each presentation (2, 6 and 8
+channels), with the names of its speakers. The card also shows the dialogue norm from the major syncs. This value is provisional
+([`libs/truehd/ERRATA.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/truehd/ERRATA.md), questions 51 to 55).
+
+The **Integrity** line gives the result of these checks:
+
+- the lossless check of each restart interval
+- the other checks of the decode
+- the data rate against the peak that the stream declares (TH spec section 18).
+
+If one file contains two streams, one after the other, the check fails, as it does in `forge qc` (exit 6).
+
+The file can be a `.thd` or `.mlp` stream, or a Matroska, MP4 or transport stream file that has a TrueHD track. The rules are those of
+`forge qc`:
+
+- If the file also has an AC-3, E-AC-3 or AC-4 track, Forge measures that track.
+- Forge also measures the samples that an MP4 edit list removes.
+
+Forge does not look for TrueHD in a transport stream of more than 1 GiB. For such a file, use `forge qc`, or use `forge demux` first.
 
 ## Delivery preset
 
-A segmented control — **All presets**, **EBU R 128 s2**, **ATSC A/85**, **ATSC A/85 streaming**,
-**Netflix** and **Apple Music Atmos** — mirrors `forge qc`'s own `preset=<name>|all` argument. It
-is built from `QcController.presetNames`, "All presets" and then `kQcPresetIds` in order, so a
-preset added to that table reaches it without a change to the dialog:
+This control selects the limits, as `preset=<name>|all` does in `forge qc`. The presets are **EBU R 128 s2**, **ATSC A/85**, **ATSC A/85
+streaming**, **Netflix** and **Apple Music Atmos**. The list comes from `iclforge::ac3::meta::kQcPresetIds`.
 
-- **All presets** (the default) lists every preset's own verdict, with no single target/ceiling to
-  draw as a line on the meters above (five different presets would mean five different bands on
-  the same bar) — the meters show plain measured values, and the report becomes a compact
-  overview of where the stream sits against all five deliveries at once.
-- Choosing **one** preset narrows the verdict list to it and feeds that preset's own numbers into
-  the meters as the tolerance band / ceiling line, so the report can show exactly *why* a gate
-  passed or failed rather than only *that* it did.
+- **All presets** is the default. It shows the result for each preset. The meters show no limits, because each preset has different ones.
+- **One preset** shows only its result, and its limits on the meters. Thus you can see why a check passed or failed.
 
 ## AC-4
 
-An AC-4 file, raw (`*.ac4`, which has a filter of its own) or in an MP4, is recognised by its sync
-word and measured the way `forge qc` measures one: the presentation decoded as the stream codes
-it, with no output level and so no DRC, dialogue enhancement or downmix, metered over its 1/0,
-2/0, 3/0 or 3/2 bed (a 7.X element's last pair left out). The card's dialnorm check reads AC-4's
-dialnorm, in quarter-dB steps (ETSI TS 103 190-1 clause 4.3.12.2.1), and adds the integrated
-loudness the stream states in its further loudness information where it sends one; AC-4 has no
-`compr`, so that line is left out. A stream that decodes at 96 or 192 kHz (an HSF extension, Part 1
-clause 4.2.4.3) is refused by name, for the meter's K-weighting is made for 44.1 and 48 kHz.
+The dialog also measures a raw AC-4 file (`*.ac4`) or AC-4 in an MP4 file. It decodes the presentation as the stream codes it, with no
+output level. Thus there is no DRC, dialogue enhancement or downmix. It measures the 1/0, 2/0, 3/0 or 3/2 bed. For a 7.X element, it
+does not use the last pair.
 
-A **Presentation** picker appears for an AC-4 file. Its first entry is the decoder's own choice
-with no preference, `forge qc`'s default; the others are the table of contents' presentations
-by position, each labelled with its channels as coded, its language and its `presentation_id`
-where the stream sends them, and picking one measures that presentation, as
-`forge qc presentation=<n>` does. Opening another file starts at the decoder's choice again.
+The dialnorm check uses the dialnorm of AC-4, in steps of a quarter of a dB (ETSI TS 103 190-1 clause 4.3.12.2.1). If the stream states
+its integrated loudness, the card also shows that. AC-4 has no `compr`.
+
+Forge refuses a stream that decodes at 96 or 192 kHz (an HSF extension, Part 1 clause 4.2.4.3). The K-weighting of the meter is only for
+44.1 and 48 kHz.
+
+For an AC-4 file, there is a **Presentation** list. The first item is the selection of the decoder, which is also the default of
+`forge qc`. The other items are the presentations from the table of contents, with their channels, language and `presentation_id`. To
+measure a presentation, select it. This is the same as `forge qc presentation=<n>`.
 
 ## What it does not do
 
-This reads a stream that already exists; it has no connection to the workbench's own encode
-plan or the loaded source. QC-ing the file a run just produced no longer needs the file picker,
-though: a finished run's own chip carries a **More…** menu with **QC this run**, opening this
-dialog with that run's output already chosen — see [Open stream](open-stream.md#from-a-finished-run).
+The dialog does not use or change the encode in the workbench. To measure the file of a completed run directly, use **More… > QC this
+run** on the run. See [Open stream](open-stream.md#from-a-finished-run).

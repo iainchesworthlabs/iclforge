@@ -2,11 +2,11 @@
 
 # sink
 
-A Sendspin sink a program runs: it listens and advertises, pairs, admits servers as the specification ranks them, keeps the identity and the pairing records, answers the roles a server lists, and hands each stream it is sent to an output the program supplies: the pass-through output hands the coded bursts on, and the decoding output (AC-3, E-AC-3, AC-4) decodes and renders them and hands the samples to a PcmSink. It was Hearth's test sink, which writes WAV files; the Android app gives the receiver the bytes. Internal; never installed.
+A Sendspin sink for a program: it listens, advertises itself, pairs, accepts servers in the specified order, and keeps its identity and the pairing records. It gives each stream to an output of the program. The pass-through output gives the coded bursts. The decoding output (AC-3, E-AC-3, AC-4, TrueHD, PCM, FLAC, Opus) decodes and renders them, and gives the samples to a PcmSink. A PcmSink can play them on a sound device in time with the group. The test sink of Hearth, hearth-player and the Android app use it. Internal; never installed.
 
 A library, internal to the repository.
 
-- **Uses:** `ac3`, `ac4`, `containers`, `lyrics`, `objects`, `render`, `sendspin`, `truehd`
+- **Uses:** `ac3`, `ac4`, `audio`, `containers`, `lyrics`, `objects`, `render`, `sendspin`, `truehd`
 - **Used by:** `hearth`, `hearth-android`
 - **CI lanes:** core
 - **CMake target:** `iclforge::sink`
@@ -15,8 +15,8 @@ A library, internal to the repository.
 
 - `include/iclforge/sink/`: the public headers
 - `src/`: the implementation and its private headers
-- `tests/`: its tests, one binary
-- `fuzz/`: its libFuzzer harnesses, with their seeds and regressions
+- `tests/`: the tests, in one program
+- `fuzz/`: the libFuzzer harnesses, with their seeds and regressions
 
 ## Build and test
 
@@ -25,8 +25,8 @@ cmake --preset config-linux-gcc && cmake --build --preset build-linux-gcc
 ctest --preset test-linux-gcc -L sink
 ```
 
-All the projects are in the one CMake build; `ctest -L` runs this project's tests alone.
+All the projects are in one CMake build. `ctest -L` runs only the tests of this project.
 
-The table of projects, what each uses and the rules it is held to:
+For the table of the projects and their rules, see
 [`tools/checks/projects.json`](../../tools/checks/projects.json) and the
 [projects page](../../docs/projects.md).

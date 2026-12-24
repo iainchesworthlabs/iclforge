@@ -319,7 +319,8 @@ ScrollView {
                         Text {
                             Layout.fillWidth: true
                             visible: HearthController.pairingRecords.length === 0
-                            text: qsTr("No sink or player has paired with this computer yet.")
+                            text: qsTr("There is no sink or player that is paired with this "
+                                       + "computer.")
                             color: Theme.textMuted
                             font.pixelSize: Theme.fontSmall
                             wrapMode: Text.WordWrap
@@ -623,8 +624,9 @@ ScrollView {
                         Item { Layout.preferredWidth: root.labelWidth }
                         Text {
                             Layout.fillWidth: true
-                            text: qsTr("System follows the language the desktop is set to. Applies at once. "
-                                      + "The translations are machine-made and have not been read by a speaker.")
+                            text: qsTr("System follows the language the desktop is set to. "
+                                       + "Applies at once. The translations are machine-made, and "
+                                       + "no speaker checked them.")
                             color: Theme.textMuted
                             font.pixelSize: Theme.fontSmall
                             wrapMode: Text.WordWrap
@@ -639,9 +641,9 @@ ScrollView {
 
                     Text {
                         Layout.fillWidth: true
-                        text: qsTr("A text file of what Hearth has done: outputs opened, streams played, sinks "
-                                  + "found and paired, and every error. Pairing keys, codes and file paths are "
-                                  + "left out.")
+                        text: qsTr("A text file of what Hearth did: outputs, streams, sinks "
+                                   + "found and paired, and every error. It does not contain "
+                                   + "pairing keys, codes or file paths.")
                         color: Theme.text
                         font.pixelSize: Theme.fontNormal
                         wrapMode: Text.WordWrap

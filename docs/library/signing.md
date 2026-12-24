@@ -1,92 +1,69 @@
 # Object signing: `iclforge::ac3::signing`
 
-`iclforge/ac3/signing/emdf_atmos_signer.hpp` (the signer, a part of `iclforge::ac3`) and
-`iclforge/base/crypto/signing_key.hpp` (the operator's key, `iclforge::base`'s). Signing is an
-optional step a front end applies to already-encoded frames: no encoder or decoder source calls the
-signer, and the minimum-footprint archives leave it out. See [Object signing](../concepts/object-signing.md) for
-what this is *for* — a licensed decoder treats the EMDF container's `emdf_protection` field as a
-commitment to object decoding and refuses the whole stream if the tag does not check out; this
-computes the keyed tag that satisfies it. The tag is an authenticity check, not content
-protection: it encrypts nothing and has no relation to Common Encryption or DRM.
+A licensed decoder reads the `emdf_protection` field of the EMDF container before it plays the objects of a stream. If the tag in that field is not correct, the decoder can refuse the stream. This library calculates a keyed tag for that field. For the reasons and the limits, refer to [Object signing](../concepts/object-signing.md).
+
+The tag shows that the data is authentic. It does not encrypt data, and it has no relation to Common Encryption or DRM.
+
+- `iclforge/ac3/signing/emdf_atmos_signer.hpp` has the signer (a part of `iclforge::ac3`).
+- `iclforge/base/crypto/signing_key.hpp` has the key (a part of `iclforge::base`).
+
+Signing is an optional step after the encode. No encoder or decoder calls the signer, and the smallest archives do not contain it.
 
 ```cpp
 const iclforge::base::crypto::SigningKey key{key_bytes};   // the operator's own, at runtime
 const int signed_count = iclforge::ac3::signing::sign_atmos_stream(stream, key);
 ```
 
-Full program: [`examples/object_signing.cpp`](https://github.com/iainchesworthlabs/iclforge/blob/main/examples/object_signing.cpp)
-— encodes a two-object Atmos stream, then signs it. The key used there is a literal stand-in so the
-example needs nothing outside itself; no decoder accepts it. A key is always the operator's to
-provision at runtime (an environment variable or a `signing-key=<path>` file in the CLI), never
-compiled in.
+Full program: [`examples/object_signing.cpp`](https://github.com/iainchesworthlabs/iclforge/blob/main/examples/object_signing.cpp). It encodes an Atmos stream with two objects, and then signs it. Its key is only an example, and no decoder accepts it. You always supply your own key when the program runs, and no key is in the library.
 
 ## Signing
 
-`sign_atmos_stream` signs, in place, every syncframe in a stream that carries an EMDF object
-container — frames without one are left untouched — and returns how many it signed.
-`sign_atmos_frame` does the same for one syncframe at a time, returning true when that frame
-carried a container and was signed. Scope is narrow: the ICL Forge "atmos" output (a single
-independent 5.1 substream, frame-level exponent strategy and SNR, no coupling). A frame outside
-that subset is left unsigned rather than signed wrong, the same answer a frame with no container
-gets.
+- `sign_atmos_stream` signs each syncframe that has an EMDF object container, in the same memory. It returns the number of signed frames, and does not change the others.
+- `sign_atmos_frame` does this for one syncframe. It returns true if it signed the frame.
+
+The signer is only for the Atmos streams of ICL Forge. These have one independent 5.1 substream, with exponent strategy and SNR for the full frame, and no coupling. It does not sign a different frame.
 
 ## Keys
 
-`SigningKey` owns its bytes and zeroizes them on destruction, so a supplied key does not linger in
-freed heap after signing finishes. `load_signing_key(explicit_path)` resolves one from, in order,
-an explicit path, `$ICLFORGE_SIGNING_KEY_FILE`, then `$ICLFORGE_SIGNING_KEY` — the same resolution
-the CLI's `signing-key=<path>` uses — and returns a `std::expected<SigningKey, KeyLoadError>`.
-`KeyLoadError::kind` is one of `KeyErrorKind::kAbsent` (no source offered a key, which a caller
-that did not ask to sign can treat as fine), `kUnreadable`, `kMalformed` or `kEmpty`.
+`SigningKey` contains the bytes of the key, and sets them to zero when it is destroyed. `load_signing_key(explicit_path)` finds a key in this sequence, as the CLI does:
 
-`decode_signing_key` is the shared decode underneath all three. It tries base64 first (the
-CI/secret-transport form: a GitHub secret is text and cannot carry a raw binary key), then a
-comma- or whitespace-separated `0xHH` byte array (the shape a disassembler export has), then takes
-the content as raw bytes. Content that is made up only of hex-array characters but parses as
-neither of the first two returns `std::nullopt` rather than being taken as raw bytes, because a
-truncated hex export used as a key would sign with the wrong secret without any error. Plain hex
-without `0x` prefixes is not a separate format: it is valid base64, so the two cannot be told
-apart.
+1. The path that you give.
+2. The file in `$ICLFORGE_SIGNING_KEY_FILE`.
+3. The key in `$ICLFORGE_SIGNING_KEY`.
+
+It returns a `std::expected<SigningKey, KeyLoadError>`. `KeyLoadError::kind` is `kAbsent`, `kUnreadable`, `kMalformed` or `kEmpty`. If you do not want to sign, `kAbsent` is not an error.
+
+`decode_signing_key` reads the contents of a key, and examines the formats in this sequence:
+
+1. Base64, for example for a GitHub secret, which can contain only text.
+2. A list of `0xHH` bytes, with commas or spaces between them.
+3. The bytes as they are.
+
+If the text looks like a list of `0xHH` bytes but is not correct, the function returns `std::nullopt`. Thus an incomplete list is an error, and does not become an incorrect key. Hexadecimal text without `0x` is not a format, because it is also correct base64.
 
 ## Verifying
 
-`has_authenticity_tag(frame)` reports whether a syncframe carries a non-zero tag, without a key. A
-true result says a tag is present, not that it is valid. `verify_atmos_frame(frame, key)` and
-`verify_atmos_stream(stream, key)` recompute the tag over the same regions the signer authenticates
-and compare it with what the frame holds, without modifying anything. A frame with no EMDF object
-container has nothing to check, so the frame form returns a `VerifyResult` of `kNoContainer`,
-`kValid` or `kMismatch`, and the stream form returns a `VerifySummary` of `valid`, `mismatch` and
-`no_container` counts.
+- `has_authenticity_tag(frame)` tells you if a syncframe has a tag that is not zero. It needs no key, and does not examine the tag.
+- `verify_atmos_frame(frame, key)` calculates the tag again and compares it. The result is `kNoContainer`, `kValid` or `kMismatch`.
+- `verify_atmos_stream(stream, key)` does this for all the frames. The `VerifySummary` has the numbers `valid`, `mismatch` and `no_container`.
 
-Verification checks a tag this signer wrote: it tests round trips, tampering with signed test
-assets and delivery QC. It says nothing about whether a licensed decoder would accept the stream,
-because that decoder's own check uses a key and scheme this library does not have. See
-[Object signing](../concepts/object-signing.md).
+These functions do not change the stream. They are for a tag that this library made. Use them for tests and for the quality control of a delivery. They do not tell you if a licensed decoder accepts the stream, because that decoder has a different key and method.
 
-A tag vouches for the container it covers, so a frame is `kValid` only when that container is the
-whole of its object layer: a payload in another block's skip field or bytes trailing the container
-are outside the tag, and a container with no primary protection field has no tag to match. Both
-are `kMismatch`.
+A tag is only for its container. Thus a frame is `kValid` only if that container is all of its object data. These are `kMismatch`: more data in a different block, bytes after the container, and a container without a primary protection field.
 
 ## Several keys
 
-`verify_atmos_frame_any(frame, keys)` and `verify_atmos_stream_any(stream, keys)` take a
-`std::span<const SigningKey>` and call a frame valid when any key reproduces its tag. The frame form
-returns a `KeyringVerdict` (`result`, and `key_index` — the first accepting key — when `kValid`);
-the stream form a `KeyringSummary` (`totals`, a `VerifySummary` whose `valid` means "under some
-key", and `per_key`, how many frames each key accepted, summing to `totals.valid`). An empty key in
-the list is skipped, and a list with no usable key accepts nothing — a frame that has a container
-is a mismatch, never a pass. They are named apart from the single-key functions rather than
-overloaded on a span, because `verify_atmos_frame(frame, {})` would otherwise be ambiguous.
+`verify_atmos_frame_any(frame, keys)` and `verify_atmos_stream_any(stream, keys)` take a `std::span<const SigningKey>`. A frame is correct if one of the keys gives its tag.
+
+- The function for a frame returns a `KeyringVerdict`, with the `result` and the `key_index` of the first correct key.
+- The function for a stream returns a `KeyringSummary`. `totals` is a `VerifySummary`, and `per_key` has the number of frames for each key.
+- The functions ignore an empty key. If no key remains, a frame with a container is a mismatch.
 
 ## The licensed gate
 
-`gate_atmos_stream(stream, keys)` returns the stream a licensed decoder would play: every frame
-whose object layer verifies under some key is copied through byte for byte, and every other frame
-has its object layer removed with `iclforge::ac3::io::strip_objects`'s own rewrite, so it plays as
-its 5.1 bed — bit-identically, with no re-encode. The result is an `std::expected<GatedStream,
-io::StripError>`: `GatedStream::bytes` and a `GateSummary` (`passed`, `gated`, `no_objects` and
-`per_key`).
+`gate_atmos_stream(stream, keys)` gives the stream that a licensed decoder plays. It copies each frame with a correct tag. From each other frame, it removes the object data, as `iclforge::ac3::io::strip_objects` does. Such a frame plays as its 5.1 bed, which does not change and is not encoded again.
+
+The result is an `std::expected<GatedStream, io::StripError>`. `GatedStream` has the `bytes` and a `GateSummary` (`passed`, `gated`, `no_objects` and `per_key`).
 
 ```cpp
 const std::vector<iclforge::base::crypto::SigningKey> ring{key_2025, key_2026};
@@ -96,43 +73,33 @@ if (gated) {
 }
 ```
 
-The gate fails closed. A frame with an object layer this build can neither verify nor remove (a
-shape outside the frame walker's scope) is returned as the error (`kUnsupportedFrame`, ...), never
-as a pass; a stream with no object layer at all is not an error and comes back unchanged. An
-AC-3 syncframe cannot carry one and passes as it is. Like the verifier, the gate reaches the
-frame shapes this project's encoder writes — a third-party DD+ JOC stream is outside what the
-signer's walk maps, and is refused rather than guessed at.
+- If the gate can neither verify nor remove the object data of a frame, the result is an error (`kUnsupportedFrame`, for example).
+- A stream without object data does not change, and is not an error. An AC-3 syncframe cannot have object data.
+- The gate reads the frames that this encoder writes. It refuses a DD+ JOC stream from a different encoder.
 
 ## In the CLI
 
-`atmos`, `atmos-path`, `atmos-encode` and `atmos-cbi` accept `sign-objects` and `signing-key=<path>`
-(or the two environment variables above):
+`atmos`, `atmos-path`, `atmos-encode` and `atmos-cbi` accept `sign-objects` and `signing-key=<path>`. You can also use the two environment variables:
 
 ```bash
 forge atmos-encode in.wav out.ec3 448 0 paths.json sign-objects signing-key=/path/to/key
 ```
 
-`decode`, `monitor` and `spatial` accept `verify-objects`, which checks every frame against the key
-and refuses the whole command on a mismatch, and `gate-objects`, which plays the objects of the
-frames that verify and the bed of those that do not, and carries on. `signing-key=` repeats for
-either, and a frame is good under any of the keys; `sign-objects` takes one. The two options
-cannot be combined. `forge probe` reports whether an authenticity tag is present, with no key.
-There is no CLI command that signs an existing stream after encoding.
+`decode`, `monitor` and `spatial` accept one of these two options, but not the two together:
 
-Signing here is E-AC-3 only: it protects the EMDF container of a DD+ JOC stream. AC-4 objects are not
-signed this way, and both `sign-objects` with `codec=ac4` and `verify-objects` on an AC-4 stream are
-usage errors. An AC-4 stream has its own, different signature: [AC-4 content signing](#ac-4-content-signing).
+- `verify-objects` examines each frame, and stops the command if a tag is not correct.
+- `gate-objects` plays the objects of the frames with a correct tag and the bed of the others.
+
+You can give `signing-key=` more than once for these, and a frame is correct with any of the keys. `sign-objects` takes one key. `forge probe` tells you if a tag is present, without a key. No command signs an E-AC-3 stream after the encode.
+
+These options are only for E-AC-3 and TrueHD ([TrueHD Evolution](../concepts/object-signing.md#sibling-truehd-evolution)). With AC-4, they are an error. AC-4 has a different signature, which the next section describes.
 
 ## AC-4 content signing
 
-AC-4 has no EMDF tag to sign. Its signature is a different thing: **one** ECDSA P-256 signature over
-the whole stream, made with the operator's own private key and X.509 certificate chain and written
-after the last sync frame of a raw `.ac4` file. Nothing in the encoder or the decoder calls it. It
-is two layers: `iclforge/base/crypto/content_signature.hpp` (`iclforge::base`, which knows no codec:
-the signer information, signed information and chain in Thrift binary, and the signing and
-checking of them) and `iclforge/ac4/io/content_signature.hpp` (`iclforge::ac4`: where the blob sits
-and which bytes the digest covers). The sync frames are not touched, so a signed file decodes as the
-unsigned one.
+An AC-4 file has **one** ECDSA P-256 signature for the full stream. You make it with your own private key and X.509 certificate chain. It is after the last sync frame of a raw `.ac4` file. The frames do not change, and thus a signed file decodes as before. The encoder and the decoder do not use this code. It has two parts:
+
+- `iclforge/base/crypto/content_signature.hpp` (`iclforge::base`) has the data of the signature and the signing itself. It knows no codec.
+- `iclforge/ac4/io/content_signature.hpp` (`iclforge::ac4`) finds the signature in the file, and knows which bytes it is for.
 
 ```cpp
 namespace crypto = iclforge::base::crypto;
@@ -153,109 +120,82 @@ const crypto::VerifyReport report = iclforge::ac4::verify_stream(*signed_stream,
 // report.verdict: kValid, kChecksChainUnanchored or kInvalid; report.checks says which check
 ```
 
-Full program: [`examples/ac4_content_signature.cpp`](https://github.com/iainchesworthlabs/iclforge/blob/main/examples/ac4_content_signature.cpp)
-— reads a stream's signature, and with a key and a chain signs and checks it. No key or chain is
-committed, so `ctest` runs it on a committed stream, which carries none, and what runs is the report
-path.
+Full program: [`examples/ac4_content_signature.cpp`](https://github.com/iainchesworthlabs/iclforge/blob/main/examples/ac4_content_signature.cpp). It reads the signature of a stream. With a key and a chain, it also signs a stream and does a check. The repository has no key or chain. Thus `ctest` runs it on a stream without a signature.
 
-**Keys and chains are the operator's.** `load_content_key` and `load_content_chain` read PEM
-(PKCS#8, SEC 1, certificates), DER or base64 of either, from a path or from
-`ICLFORGE_CONTENT_KEY_FILE` / `ICLFORGE_CONTENT_KEY` and `ICLFORGE_CONTENT_CHAIN_FILE`. The key
-is never written into an error or a log. The library carries no key, certificate or fingerprint of
-any issuer, so a verdict of valid needs the caller to name what it trusts.
+**Your key and chain.** `load_content_key` and `load_content_chain` read PEM (PKCS#8, SEC 1, certificates), DER, or base64 of these. The source is a path, or `ICLFORGE_CONTENT_KEY_FILE`, `ICLFORGE_CONTENT_KEY` and `ICLFORGE_CONTENT_CHAIN_FILE`. The key is never in an error or a log. The library has no key, certificate or fingerprint. Thus you must always tell it what you trust.
 
-*What is wiped, and what is not.* `P256PrivateKey` zeroizes on destruction. Loading reads a key file
-straight into the buffer that is wiped afterwards (no stack copy; reserved at the file's size so
-it is not regrown), decodes base64 into a buffer reserved at its full size, and wipes the decoded
-bytes, the library's copy of `ICLFORGE_CONTENT_KEY`, and the intermediate values of each signature
-(the nonce and its inverse, and the key in the form the arithmetic uses). Signing does not branch
-on, or index by, the key. Not wiped, because the library does not own it: the process's
-environment block that `getenv` points into (what `ps` and `/proc` show; prefer a key *file*), the
-page cache and storage the file came from, swap and core dumps, any copy the caller makes, and a
-key read from a source of unknown size such as a pipe, which can be copied as it grows.
+**The key in memory.** The library sets these to zero after use:
 
-**Three verdicts, and one is not "valid".** `verify_stream` always returns a report: every check, in
-order (structure, versions and methods, curve, chain parsed, chain valid, signed date, signature,
-signer information digest, content digest), and a verdict. The signature comes before the digests it
-holds because they carry weight only once it has verified (CS spec v2.6 §6.1, "verification order
-matters"); when it has not, the digest checks still run and say that they rest on a signature that
-did not verify, and the first fault is the signature's. `kValid` means every check passed *and*
-the chain leads to a `trust_anchors` certificate or a `pins` fingerprint the caller gave.
-`kChecksChainUnanchored` means every check passed and nothing the caller trusts vouches for the
-chain: the file agrees with its own signature, which says nothing about who made it.
-`kInvalid` carries the first fault (`DigestMismatch`, `SignatureInvalid`,
-`BadCredentialsForSigningContent`, `CertNotPrivilegedToSignContent`, ...) with a sentence naming it.
-A stream with no signature, or that is not AC-4, is an invalid report too (`BadOrMissingSignature`), so
-a caller that refuses and one that only reports share one path.
+- `P256PrivateKey`, and the buffers for the file and the base64 data
+- its own copy of `ICLFORGE_CONTENT_KEY`
+- the intermediate values of each signature, such as the nonce.
 
-**Who signed (CS spec v2.6 §5.3).** `SignOptions::metadata` carries the publisher (type, UUID, name),
-the product, the platform and the application, all of which the signature binds. The signature's
-nonce is 128 bytes drawn for each signature from `std::random_device` (a nonce of another length in
-`SignOptions::nonce` is refused), and `signed_date` is the time of signing, which the caller reads from
-its clock. A `publisher_uuid` that is not a UUID is refused when signing. The UUID is the PACE publisher
-account's, carried out of band and copied into the signer information; it is not in the signing
-certificate (the owner's sample names one that none of its four certificates carries), so it is never
-compared with the certificate and a verifier must not require it there. `check_publisher_uuid` compares
-it with the accounts the caller expects (`VerifyPolicy::expected_publisher_uuids`), which is all a
-verifier may do. The report carries what the signature says (`publisher`, `product`, `platform`,
-`application`, escaped, and trusted no further than the signer) and, in `notes`, the findings on the
-nonce and the UUID. `VerifyPolicy::operator_metadata` chooses what they do: `kReport` (the default)
-leaves the verdict alone; `kRequire` makes a nonce that is not 128 bytes, a UUID that is missing or
-malformed, or (when expected accounts are given) one that is none of them, an invalid report.
+The time and the memory access of the signing do not depend on the key. The library cannot clear data that it does not own. Examples are the environment of the process, the page cache, the swap file, a core dump, and your own copies. If the size of the source is not known, as for a pipe, copies can also remain. A key file is better than an environment variable, because `ps` and `/proc` show the environment.
 
-**Trusting a key.** `VerifyPolicy::trust_keys` (and `forge`'s `trust-key=<public key file>`, a PEM
-"PUBLIC KEY" block as `openssl pkey -pubout` writes it, or DER) trusts a signer by its P-256 public
-key, for a signer whose certificate is not at hand to pin: a chain whose signing certificate carries
-that key is anchored (`kValid`, with `anchor` saying "the signer's public key is a trusted key"). The
-chain must still be well formed and valid at the time asked, and every other check still runs, so a
-trusted key does not rescue a changed stream. `crypto::parse_p256_public_key` and
-`crypto::load_public_key_files` read the files.
+**The three results.** `verify_stream` always returns a report with each check and a verdict:
 
-**One word for the outcome.** `crypto::classify(report)` reduces a report to a `VerifyOutcome`, taken
-from the first check that failed (the checks run in the order above, so a changed signature is never
-reported as changed content), and `crypto::to_string(outcome)` gives the token a script matches on:
-
-| Token | Meaning |
+| Verdict | Meaning |
 |---|---|
-| `valid` | every check passed and a trust anchor, pin or key vouches for the signer |
-| `untrusted` | every check passed; nothing you trust vouches for the signer |
-| `no-signature` | the stream carries no signature (or is not a raw AC-4 stream) |
-| `unreadable` | a signature is there and is not the structure, version or method read here |
-| `chain-rejected` | the certificates do not hold together, are not valid at the time asked, or the signer may not sign content |
-| `signature-invalid` | the ECDSA signature does not verify under the signer certificate's key |
-| `content-altered` | the signature verifies; the stream is not what it covers |
-| `metadata-altered` | the signature verifies; the signer information is not what it covers |
-| `refused-by-policy` | a check the policy made decisive (`OperatorMetadata::kRequire`) failed |
+| `kValid` | All the checks are correct, and the chain goes to a certificate in `trust_anchors`, a fingerprint in `pins`, or a trusted key. |
+| `kChecksChainUnanchored` | All the checks are correct, but nothing that you trust is in the chain. You do not know who made the signature. |
+| `kInvalid` | A check failed. The report has the first error, such as `DigestMismatch` or `SignatureInvalid`, and a sentence about it. |
 
-**Time.** `TimeBasis::kNow` (the default, and CS spec §6.1 steps 3 and 4) judges every certificate valid at
-`policy.now`; `kSignedDate` judges them at the date the signature records, which is only as
-trustworthy as its signer; `kInstant` at a time the caller gives; `kIgnore` not at all. The report
-says which. A path is validated from its anchor down, so an expired certificate *above* an anchor does
-not matter, but the anchor itself is judged. The sample the owner supplied has a CA certificate that expired before its signature was
-dated, which `kNow` correctly refuses; see `libs/ac4/ERRATA.md`. A chain like that is accepted three ways, each
-a decision for the caller: `kIgnore` (`verify-time=ignore`), a `kInstant` before the expiry, or an anchor or pin
-placed *below* the expired certificate. `trust_keys` is not one of them: a trusted key anchors the signer
-only after the whole chain has passed, so every certificate is still judged, and an expired intermediate
-rejects a signer whose key you trust. `classify` reports a signed date that is not a date, is in the future or lies outside the
-signer certificate's validity as `chain-rejected`, with the sentence in `detail`.
+The library first examines the structure, the versions and methods, the curve, the chain and the date. Then it examines the signature, the digest of the signer information, and the digest of the content. The signature comes before the digests, because they are only of value with a correct signature (CS spec v2.6 §6.1). A stream without a signature, or that is not AC-4, gives `BadOrMissingSignature`.
 
-**High-s signatures are accepted.** ECDSA allows both `s` and `n - s` for the same message, and the
-specification asks for neither; so one valid signature can be rewritten as another valid one. The
-content digest, not the signature's bytes, is what identifies what was signed, and nothing here uses
-the signature bytes as an identifier. A caller that does should normalise `s` itself.
+**Who signed (CS spec v2.6 §5.3).** `SignOptions::metadata` has the publisher (type, UUID and name), the product, the platform and the application. The signature includes them all.
 
-**Where the signature is.** The trailer is found by walking the sync frames by their sizes (a size
-written with the 0xFFFF escape to 24 bits included), and the bytes after the last one are a
-trailer only if they begin as a content signature does. A damaged frame, an ID3v2 tag between
-frames (HLS packed audio) or any other byte run that is not a sync frame is not mistaken for one:
-`TrailerLocation::stray` counts those bytes, `verify_stream` names the byte where the frames stop,
-and signing, stripping and hashing refuse the stream.
+- The nonce has 128 bytes from `std::random_device`, new for each signature. The library refuses a different length in `SignOptions::nonce`.
+- `signed_date` is the time of the signature, from your clock.
+- `publisher_uuid` is the UUID of your PACE publisher account. The library refuses text that is not a UUID. The UUID is not in the certificate. Thus a check must not look for it there.
+- `check_publisher_uuid` compares it with the accounts in `VerifyPolicy::expected_publisher_uuids`.
 
-**What it does not do.** Raw `.ac4` only: CS spec v2.6 §8.3.2 puts signing an MP4 out of scope (it
-names no box that carries a signature), and `sign_stream` refuses a stream that opens with an MP4 box
-by name (`StreamSignatureErrorKind::kContainerNotSupported`). A blob with more than one signature
-entry is refused, as is a chain of more than eight certificates. No revocation. SHA-256 and P-256 only. The
-open questions on each are the first thing in `libs/ac4/ERRATA.md`.
+The report shows this data, and `notes` tells you about problems with the nonce and the UUID. `VerifyPolicy::operator_metadata` sets the effect. With `kReport` (the default), the verdict does not change. With `kRequire`, an incorrect nonce, or a missing, incorrect or unknown UUID, makes the report invalid.
+
+**Trust in a key.** If you do not have the certificate of the signer, use its public key in `VerifyPolicy::trust_keys`. In `forge`, this is `trust-key=<public key file>`. The file is a PEM `PUBLIC KEY` block, as `openssl pkey -pubout` writes it, or DER. All the other checks continue to apply, and the chain must be correct at the given time. `crypto::parse_p256_public_key` and `crypto::load_public_key_files` read the files.
+
+**One word for the result.** `crypto::classify(report)` gives a `VerifyOutcome` from the first check that failed. `crypto::to_string(outcome)` gives a word for your script:
+
+| Word | Meaning |
+|---|---|
+| `valid` | All the checks are correct, and you trust the signer. |
+| `untrusted` | All the checks are correct, but nothing that you trust identifies the signer. |
+| `no-signature` | The stream has no signature, or is not a raw AC-4 stream. |
+| `unreadable` | There is a signature, but its structure, version or method is not known here. |
+| `chain-rejected` | The certificates do not agree, are not valid at the given time, or do not let the signer sign content. The date of the signature can also be incorrect. |
+| `signature-invalid` | The ECDSA signature does not agree with the key of the certificate. |
+| `content-altered` | The signature is correct, but the stream changed. |
+| `metadata-altered` | The signature is correct, but the signer information changed. |
+| `refused-by-policy` | A check of `OperatorMetadata::kRequire` failed. |
+
+**Time.** `TimeBasis` gives the time for the certificates:
+
+| Value | The certificates must be valid at |
+|---|---|
+| `kNow` (the default, CS spec §6.1) | `policy.now` |
+| `kSignedDate` | The date in the signature, which is only as good as the signer |
+| `kInstant` | A time that you give |
+| `kIgnore` | No time |
+
+The library examines the chain from the anchor down. An expired certificate above the anchor has no effect, but the anchor itself must be valid. In one sample that we have, a CA certificate expired before the date of the signature, and `kNow` correctly refuses it (`libs/ac4/ERRATA.md`). There are three methods to accept such a chain:
+
+- `kIgnore` (`verify-time=ignore`)
+- `kInstant`, with a time before the certificate expired
+- an anchor or a pin below the expired certificate.
+
+`trust_keys` does not help here, because the library first examines the full chain.
+
+**High-s signatures.** For one message, ECDSA permits `s` and also `n - s`, and the library accepts the two. Thus a person can change one correct signature into another. The digest identifies the content, and not the bytes of the signature.
+
+**The position of the signature.** The library reads the sizes of the sync frames, and examines the bytes after the last one. They are a signature only if they start as one. `TrailerLocation::stray` counts other bytes, for example an ID3v2 tag or a damaged frame. `verify_stream` tells you the position. The functions that sign, remove or hash refuse such a stream.
+
+**Limits:**
+
+- Only raw `.ac4`. The specification has no signature for MP4 (CS spec v2.6 §8.3.2), and `sign_stream` refuses MP4 with `StreamSignatureErrorKind::kContainerNotSupported`.
+- Only one signature, and a maximum of eight certificates.
+- Only SHA-256 and P-256.
+- No check for certificates that the issuer cancelled.
+
+`libs/ac4/ERRATA.md` has the open questions.
 
 ### In the CLI
 
@@ -266,77 +206,64 @@ forge ac4-verify signed.ac4 trust-anchor=root.pem                  # exit 6 unle
 forge decode signed.ac4 out.wav verify-content trust-anchor=root.pem   # refuses before it decodes
 ```
 
-`ac4-encode`, `atmos-encode`, `atmos-adm` and `atmos-iab` (with `codec=ac4`) take `sign-content`; it
-signs the file once written, after checking the key against its chain with a throwaway digest so that
-a bad key or a `signed-date=` outside the certificates' validity fails before the encode, not after.
-`decode` and `ac4-verify` take `verify-content` (exit non-zero unless valid and anchored, and the
-signer information as §5.3 asks), `check-content` (print what the checks find and carry on),
-`unanchored-ok`, `trust-anchor=` and `pin=` (a SHA-1 or SHA-256 fingerprint, repeatable),
-`verify-time=now|signed|ignore|<instant>` and `leaf-title=` (default `Code/Content Signer`, or
-`any`). Left out, `verify-time=` is `now` for `ac4-verify` and `verify-content` (CS spec §6.1 steps 3
-and 4) and the signed date for `check-content`; the report says which. `ac4-sign` and `sign-content`
-take `publisher-uuid=`, `publisher-name=`, `product-id=`, `product-name=`, `wrapper-name=`,
-`os-name=`, `os-version=` and `os-description=`, and warn when `publisher-uuid=` is missing or
-`signed-date=` is not near the clock; `ac4-verify` and `decode` take `expect-publisher-uuid=` (repeat
-it) for the publisher accounts to accept. `forge probe` shows the trailer without a key
-(`stream.content_signature` in the JSON, `verified` always false). An option that says how to sign
-or check, without the command that signs or checks, is refused, and so is `sign-content` for an MP4
-(out of scope in CS spec v2.6 §8.3.2; sign the raw `.ac4` stream) or for E-AC-3 output.
+**To sign.** `ac4-encode`, `atmos-encode`, `atmos-adm` and `atmos-iab` (with `codec=ac4`) accept `sign-content`, and sign the completed file. Before the encode, they compare the key with the chain, and `signed-date=` with the certificates. Thus an incorrect key stops the command immediately. `ac4-sign` signs a file that you have. These options give the signer information:
 
-`ac4-verify` and `decode`'s `check-content` print the token as a `result: <token>` line under the
-verdict (`result: content-altered`), because the exit code is one value, 6, for every way a signature
-can fail (`ac4-verify`) or 2 (`decode verify-content`), and a script that needs the reason matches the
-line:
+- `publisher-uuid=` and `publisher-name=`
+- `product-id=`, `product-name=` and `wrapper-name=`
+- `os-name=`, `os-version=` and `os-description=`.
+
+There is a warning if `publisher-uuid=` is missing, or if `signed-date=` is not near the time of the clock.
+
+**To do a check.** `ac4-verify` and `decode` accept these options:
+
+| Option | Effect |
+|---|---|
+| `verify-content` | Stops with an error unless the signature is correct, and you trust it, and the signer information is correct |
+| `check-content` | Shows the result and continues |
+| `unanchored-ok` | Accepts a chain without an anchor |
+| `trust-anchor=`, `pin=`, `trust-key=` | What you trust. `pin=` is a SHA-1 or SHA-256 fingerprint. You can give `pin=` and `trust-key=` more than once. |
+| `verify-time=now\|signed\|ignore\|<instant>` | The time for the certificates. The default is `now`, and the date of the signature for `check-content`. |
+| `leaf-title=` | The title in the certificate. The default is `Code/Content Signer`, and `any` accepts all. |
+| `expect-publisher-uuid=` | A publisher account that you accept. You can give it more than once. |
+
+`forge probe` shows the signature without a key (`stream.content_signature` in the JSON, where `verified` is always false).
+
+`forge` refuses an option that has no function with the command. It also refuses `sign-content` for MP4 and for E-AC-3.
+
+**In a script.** The exit code is 6 for each failure of `ac4-verify`, and 2 for `decode verify-content`. For the cause, read the line `result: <word>`, for example `result: content-altered`:
 
 ```bash
 forge ac4-verify signed.ac4 trust-key=signer.pub.pem verify-time=signed | grep -q '^  result: valid$'
 ```
 
-`trust-key=` takes the signer's public key (repeatable) in place of `trust-anchor=` or `pin=`;
-`openssl pkey -in signer.key -pubout -out signer.pub.pem` makes the file from the private key.
+To make the file for `trust-key=` from a private key, use `openssl pkey -in signer.key -pubout -out signer.pub.pem`.
 
 ### In the C API
 
-`iclforge_ac4_sign_stream` and `iclforge_ac4_verify_stream` (`iclforge_c/iclforge.h`) are the same
-two calls on in-memory bytes: the key (PEM or DER), the certificate bundle, the trust anchors and the
-trust key are all passed as buffers, nothing is read from disk, and no key ships in the library.
-`iclforge_ac4_verify_stream` returns `ICLFORGE_OK` when the verification *ran*, and the result is the
-`iclforge_ac4_signature_outcome_t` it writes (the tokens above, as `ICLFORGE_AC4_SIGNATURE_VALID`,
-`..._UNTRUSTED`, `..._NONE`, `..._CONTENT_ALTERED` and so on; `iclforge_ac4_signature_outcome_name`
-gives the token), so only `ICLFORGE_AC4_SIGNATURE_VALID` is acceptance. A library built without AC-4
-answers `ICLFORGE_ERROR_UNSUPPORTED`. The C++ side of both is `iclforge::ac4::sign_stream_with_key` and
-`verify_stream_with_trust` (keys and certificates as bytes in a `KeySigningRequest` / `TrustRequest`).
+`iclforge_ac4_sign_stream` and `iclforge_ac4_verify_stream` (`iclforge_c/iclforge.h`) do the same with data in memory. You give the key, the certificates, the anchors and the trusted key as buffers.
+
+If the verification *ran*, `iclforge_ac4_verify_stream` returns `ICLFORGE_OK`. The result is in the `iclforge_ac4_signature_outcome_t`, with the words of the table above (`ICLFORGE_AC4_SIGNATURE_VALID`, `..._UNTRUSTED` and so on). Only `ICLFORGE_AC4_SIGNATURE_VALID` is correct. `iclforge_ac4_signature_outcome_name` gives the word. A library without AC-4 returns `ICLFORGE_ERROR_UNSUPPORTED`.
+
+In C++, the same functions are `iclforge::ac4::sign_stream_with_key` and `verify_stream_with_trust`.
 
 ### What a bring-your-own-key signature is, and is not
 
-It is the operator's signature, under the operator's key, in the `pace-ccjf1` container this page
-describes. It does **not** chain to Dolby's or PACE's trust root: a licensed Dolby decoder that checks
-for a Dolby-issued signature will not take it as one, and nothing here obtains, imitates or replays
-such a signature. See [Object signing](../concepts/object-signing.md#sibling-ac-4) for the threat
-model.
+It is your signature with your key, in the `pace-ccjf1` container that this page describes. It does **not** connect to the root of Dolby or PACE. A licensed Dolby decoder that looks for a signature from Dolby does not accept it as one. This project does not get, copy or imitate such a signature. For the risks, refer to [Object signing](../concepts/object-signing.md#sibling-ac-4).
 
 ### The seam for other codecs
 
-The core in `iclforge::base::crypto` is codec-neutral on purpose. The TrueHD specification supplied for this project describes its
-Evolution frame payload as the same `ContentSignature` container under the same scheme, and lists the container's field IDs and the
-digest scope as unconfirmed. If real streams agree, a TrueHD front end needs only its own carriage (where the blob sits, which bytes
-the digest covers), the way `iclforge::ac4` has. **The nested content signature for TrueHD is not built.** What is built is a separate, per-frame
-keyed tag in the evolution frame's protection field (`iclforge::truehd::signing`, iclforge's own scheme with the operator's own key;
-`forge metadata ... sign-objects`, `decode ... verify-objects` and `gate-objects`), which the
-TrueHD decoder does not read unless asked. See
-[Object signing](../concepts/object-signing.md#sibling-truehd-evolution) and, for the open question,
-[`libs/truehd/ERRATA.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/truehd/ERRATA.md).
+The code in `iclforge::base::crypto` knows no codec. The TrueHD specification that we have describes the same `ContentSignature` container in its Evolution frame. But it does not confirm the field numbers and the bytes of the digest. If real streams agree, TrueHD needs only the code for the position and the bytes.
+
+**This signature for TrueHD is not available.** There is a different one: a keyed tag in each evolution frame (`iclforge::truehd::signing`). It is a method of this project, with your own key. Use `forge metadata ... sign-objects`, and `decode` with `verify-objects` or `gate-objects`. Without these options, the decoder does not read it. Refer to [Object signing](../concepts/object-signing.md#sibling-truehd-evolution) and [`libs/truehd/ERRATA.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/truehd/ERRATA.md).
 
 ## Provenance
 
-The HMAC-SHA-256 construction (RFC 2104 / FIPS 180-4) and the choice of which frame regions are
-authenticated are clean-room: derived from this codec's own public container layout
-(`iclforge::emdf`, `ETSI TS 103 420`) and built on this project's own parsing primitives. The key is the
-one piece never carried here, the same posture a licensed tool takes with its own (iLok-provisioned)
-key.
+The tag uses HMAC-SHA-256 (RFC 2104, FIPS 180-4). We selected the parts of the frame from the public layout of the container (`iclforge::emdf`, `ETSI TS 103 420`), with our own code. The key is not here. A licensed tool also gets its key separately, through iLok.
 
 ---
 
-See also: [Object signing](../concepts/object-signing.md) — the concept and why the key can
-never be embedded; [Spatial & Atmos objects](spatial-and-atmos.md) — where the container being
-signed comes from; [Header map](header-map.md).
+Refer also to:
+
+- [Object signing](../concepts/object-signing.md), for the concept, and why no key is in the library
+- [Spatial & Atmos objects](spatial-and-atmos.md), for the container
+- [Header map](header-map.md).

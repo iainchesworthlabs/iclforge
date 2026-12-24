@@ -212,8 +212,14 @@ TEST_CASE("json: integers read exactly across the int64 range", "[sendspin][json
           std::numeric_limits<std::int64_t>::min());
     CHECK_FALSE(Parsed("9223372036854775808").doc.root().as_int().has_value());
     CHECK_FALSE(Parsed("-9223372036854775809").doc.root().as_int().has_value());
-    CHECK_FALSE(Parsed("1.0").doc.root().as_int().has_value());
-    CHECK_FALSE(Parsed("1e3").doc.root().as_int().has_value());
+    // A whole number is an integer however it is written (messaging.md, Data types).
+    CHECK(Parsed("1.0").doc.root().as_int() == 1);
+    CHECK(Parsed("1e3").doc.root().as_int() == 1000);
+    CHECK(Parsed("4.8e4").doc.root().as_int() == 48000);
+    CHECK(Parsed("-12.50e1").doc.root().as_int() == -125);
+    CHECK_FALSE(Parsed("1.5").doc.root().as_int().has_value());
+    CHECK_FALSE(Parsed("1e-1").doc.root().as_int().has_value());
+    CHECK_FALSE(Parsed("1e19").doc.root().as_int().has_value());
     CHECK(Parsed("0").doc.root().as_int() == 0);
     CHECK(Parsed("-0").doc.root().as_int() == 0);
 }

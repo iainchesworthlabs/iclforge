@@ -35,7 +35,6 @@
 #include "iclforge/ac3/io/wav.hpp"
 #include "iclforge/render/layout.hpp"
 #include "iclforge/render/render.hpp"
-#include "iclforge/sendspin/dialect.hpp"
 #include "iclforge/sendspin/handshake.hpp"
 #include "iclforge/sendspin/messages.hpp"
 #include "iclforge/sendspin/noise.hpp"
@@ -49,7 +48,7 @@
 
 // Issue #874's own exit, read the way A4's own exit and
 // Verified-by (the same doc) set the precedent for what "the reference Python player" means: a
-// real aiosendspin 9.1.1 process, driven by tools/sendspin/aiosendspin_group_exit.py the way
+// real aiosendspin 14.0.0 process, driven by tools/sendspin/aiosendspin_group_exit.py the way
 // aiosendspin_exit.py drives test_aiosendspin.cpp for A4. That test proves single-client interop
 // at the library level (Group::push() called directly); test_engine_network_group.cpp proves two
 // test sinks played from the app's own Engine. This is the union of both: the scripted player and
@@ -310,16 +309,13 @@ TEST_CASE("aiosendspin: a group of two test sinks and the scripted aiosendspin p
         }
     }
     REQUIRE(ready);
-    // One client is the scripted player (player@v1 over aiosendspin's own dialect), the other the
+    // One client is the scripted player (player@v1), the other the
     // burst-taking test sink (_iclforge_player@v1) - not identified by arrival order, which is not
     // guaranteed.
     std::size_t player_count = 0;
     for (const ss::ClientView& client : (*host)->clients()) {
-        if (client.dialect == ss::Dialect::kAiosendspin911) {
-            CHECK_FALSE(client.bursts);
+        if (!client.bursts) {
             ++player_count;
-        } else {
-            CHECK(client.bursts);
         }
     }
     CHECK(player_count == 1);

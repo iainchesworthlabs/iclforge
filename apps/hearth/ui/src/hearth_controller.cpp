@@ -59,6 +59,7 @@
 #include "item_loader.hpp"
 #include "mat_status.hpp"
 #include "media_inspector.hpp"
+#include "output_watch.hpp"
 #include "network_output_status.hpp"
 #include "output_decision.hpp"
 #include "output_selector.hpp"
@@ -152,6 +153,37 @@ constexpr int kPollMs = 60;
 [[nodiscard]] QVariantMap display_object_to_map(
     const iclforge::objects::oba::DisplayObject& object);
 
+// The tracks of the file Hearth can play, in the order of their ids: the one the facts describe and
+// the others in a codec it reads, less any that is protected.
+[[nodiscard]] QVariantList media_audio_tracks_to_list(const apps::ContainerFacts& facts) {
+    struct Row {
+        std::uint64_t id;
+        QString codec;
+        QString language;
+    };
+    std::vector<Row> tracks;
+    if (facts.track_codec) {
+        tracks.push_back({facts.track, to_qstring(apps::codec_name(*facts.track_codec)),
+                          QString::fromStdString(facts.language)});
+    }
+    for (const apps::OtherTrack& other : facts.other_tracks) {
+        if (other.codec && !other.protection) {
+            tracks.push_back({other.id, to_qstring(apps::codec_name(*other.codec)),
+                              QString::fromStdString(other.language)});
+        }
+    }
+    std::ranges::sort(tracks, {}, &Row::id);
+    QVariantList list;
+    for (const Row& track : tracks) {
+        QVariantMap row;
+        row[QStringLiteral("id")] = static_cast<qlonglong>(track.id);
+        row[QStringLiteral("codec")] = track.codec;
+        row[QStringLiteral("language")] = track.language;
+        list.push_back(row);
+    }
+    return list;
+}
+
 [[nodiscard]] QVariantMap media_container_to_map(const apps::ContainerFacts& facts) {
     QVariantMap map;
     if (facts.kind == apps::ContainerKind::kUnknown) {
@@ -163,6 +195,7 @@ constexpr int kPollMs = 60;
     map[QStringLiteral("codecId")] = QString::fromStdString(facts.codec_id);
     map[QStringLiteral("track")] = static_cast<int>(facts.track);
     map[QStringLiteral("language")] = QString::fromStdString(facts.language);
+    map[QStringLiteral("audioTracks")] = media_audio_tracks_to_list(facts);
     if (facts.sample_rate != 0) {
         map[QStringLiteral("sampleRate")] = facts.sample_rate;
     }
@@ -248,6 +281,7 @@ constexpr int kPollMs = 60;
             to_qstring(ac3::analysis::layout_name(programme.acmod, programme.lfe));
         row[QStringLiteral("channels")] = programme.channels;
         row[QStringLiteral("bsid")] = programme.bsid;
+        row[QStringLiteral("bsmod")] = programme.bsmod;
         row[QStringLiteral("bsmodLabel")] =
             to_qstring(apps::probe_json::bsmod_label(programme.bsmod, programme.acmod));
         // Annex C's karaoke type, and what its channels are, for the Karaoke
@@ -980,10 +1014,15 @@ void keep_output(QSettings& store, const KeptOutput& chosen) {
     return decoder_map_from_request(pending.request);
 }
 
-// iclforge::truehd::Presentation as the Decoder page's TrueHD tab names it. "all" (the sixteen-channel
-// substream) is not a choice the page offers, and reads as "best".
-[[nodiscard]] QString truehd_presentation_name(iclforge::truehd::Presentation presentation) {
-    switch (presentation) {
+// TruehdSettings::presentation as the Decoder page's TrueHD tab names it, "automatic" where the
+// listener has chosen none. "all" (the sixteen-channel substream) is not a choice the page offers,
+// and reads as "best".
+[[nodiscard]] QString truehd_presentation_name(
+    std::optional<iclforge::truehd::Presentation> presentation) {
+    if (!presentation) {
+        return QStringLiteral("automatic");
+    }
+    switch (*presentation) {
         case iclforge::truehd::Presentation::k2ch:
             return QStringLiteral("2ch");
         case iclforge::truehd::Presentation::k6ch:
@@ -997,7 +1036,8 @@ void keep_output(QSettings& store, const KeptOutput& chosen) {
     }
 }
 
-[[nodiscard]] iclforge::truehd::Presentation truehd_presentation_from_name(const QString& name) {
+[[nodiscard]] std::optional<iclforge::truehd::Presentation> truehd_presentation_from_name(
+    const QString& name) {
     if (name == QLatin1String("2ch")) {
         return iclforge::truehd::Presentation::k2ch;
     }
@@ -1007,7 +1047,10 @@ void keep_output(QSettings& store, const KeptOutput& chosen) {
     if (name == QLatin1String("8ch")) {
         return iclforge::truehd::Presentation::k8ch;
     }
-    return iclforge::truehd::Presentation::kBest;
+    if (name == QLatin1String("best")) {
+        return iclforge::truehd::Presentation::kBest;
+    }
+    return std::nullopt;
 }
 
 // iclforge::hearth::TrackPreference as the Decoder page's TrueHD tab names it.
@@ -1211,6 +1254,9 @@ void keep_output(QSettings& store, const KeptOutput& chosen) {
     }
     map[QStringLiteral("dualMono")] = dual_mono_name(settings.dual_mono);
     map[QStringLiteral("objects")] = objects_policy_name(settings.objects);
+    // The associated service mixed in, by its bsmod; -1 for none (DecoderEac3.qml).
+    map[QStringLiteral("associatedService")] = settings.associated_service.value_or(-1);
+    map[QStringLiteral("associatedServiceDb")] = settings.associated_service_db;
     map[QStringLiteral("jocDomain")] = joc_domain_name(settings.joc_domain);
     map[QStringLiteral("concealment")] = concealment_name(settings.concealment);
     map[QStringLiteral("fastInverseTransform")] = settings.fast_inverse_transform;
@@ -1233,6 +1279,7 @@ void keep_output(QSettings& store, const KeptOutput& chosen) {
     map[QStringLiteral("ac4OutputLevelDbfs")] = ac4.output_level_dbfs;
     map[QStringLiteral("ac4Drc")] = ac4_drc_name(ac4.drc);
     map[QStringLiteral("ac4PreferredDownmix")] = ac4.preferred_downmix;
+    map[QStringLiteral("ac4ProLogicII")] = ac4.pro_logic_ii;
     map[QStringLiteral("ac4ImmersiveLayout")] = ac4_immersive_layout_name(ac4.immersive_layout);
     map[QStringLiteral("ac4CoreDecoding")] = ac4.core_decoding;
     // TrueHD and MLP's own (DecoderTruehd.qml).
@@ -1282,6 +1329,13 @@ void keep_output(QSettings& store, const KeptOutput& chosen) {
     }
     if (map.contains(QStringLiteral("objects"))) {
         out.objects = objects_policy_from_name(map[QStringLiteral("objects")].toString());
+    }
+    if (map.contains(QStringLiteral("associatedService"))) {
+        const int bsmod = map[QStringLiteral("associatedService")].toInt();
+        out.associated_service = bsmod < 0 ? std::nullopt : std::optional<int>{bsmod};
+    }
+    if (map.contains(QStringLiteral("associatedServiceDb"))) {
+        out.associated_service_db = map[QStringLiteral("associatedServiceDb")].toDouble();
     }
     if (map.contains(QStringLiteral("jocDomain"))) {
         out.joc_domain = joc_domain_from_name(map[QStringLiteral("jocDomain")].toString());
@@ -1342,6 +1396,9 @@ void keep_output(QSettings& store, const KeptOutput& chosen) {
     }
     if (map.contains(QStringLiteral("ac4PreferredDownmix"))) {
         ac4.preferred_downmix = map[QStringLiteral("ac4PreferredDownmix")].toBool();
+    }
+    if (map.contains(QStringLiteral("ac4ProLogicII"))) {
+        ac4.pro_logic_ii = map[QStringLiteral("ac4ProLogicII")].toBool();
     }
     if (map.contains(QStringLiteral("ac4ImmersiveLayout"))) {
         ac4.immersive_layout =
@@ -1497,6 +1554,7 @@ void keep_output(QSettings& store, const KeptOutput& chosen) {
     if (item.facts.bitrate_kbps) {
         row[QStringLiteral("bitrateKbps")] = *item.facts.bitrate_kbps;
     }
+    row[QStringLiteral("track")] = item.track ? static_cast<qlonglong>(*item.track) : qlonglong{-1};
     row[QStringLiteral("current")] = current;
     return row;
 }
@@ -1651,6 +1709,8 @@ HearthController::~HearthController() {
     // before returning, and nothing else here is torn down while that
     // thread could still be running.)
     diagnostics_server_.reset();
+    // Its thread posts to this object.
+    output_watch_.reset();
 }
 
 QString HearthController::versionDetails() const {
@@ -1752,6 +1812,20 @@ void HearthController::start() {
         iclforge::hearth::ui::make_file_item_loader());
     inspected_item_inspector_ = std::make_unique<iclforge::hearth::MediaInspector>(
         iclforge::hearth::ui::make_file_item_loader());
+    // A receiver switched on, or plugged in, while the window is open.
+    if (!test_outputs_ || test_outputs_->descriptor) {
+        iclforge::hearth::OutputWatch::Options timing;
+        iclforge::hearth::OutputWatch::Sources sources;
+        if (test_outputs_) {
+            timing = {.poll = std::chrono::milliseconds{20}, .settle = std::chrono::milliseconds{20}};
+            sources = {.descriptor = test_outputs_->descriptor, .platform_events = false};
+        }
+        output_watch_ = std::make_unique<iclforge::hearth::OutputWatch>(
+            timing, std::move(sources), [this] {
+                QMetaObject::invokeMethod(this, [this] { outputs_changed(); }, Qt::QueuedConnection);
+            });
+        watch_outputs();
+    }
     engine_->set_gapless(loaded.playback.gapless);
     engine_->set_on_failure(loaded.playback.on_failure);
     if (loaded.playback.resume_queue) {
@@ -1820,19 +1894,41 @@ void HearthController::setGapless(bool on) {
 
 void HearthController::play() {
     if (engine_) {
-        engine_->play();
+        play_or_wait([this] { engine_->play(); });
+    }
+}
+
+void HearthController::play_or_wait(std::function<void()> play) {
+    if (output_group_name_.isEmpty() || output_group_ready_ || group_deadline_.hasExpired()) {
+        play();
+        return;
+    }
+    const bool waiting = waitingForGroup();
+    play_when_ready_ = std::move(play);
+    if (!waiting) {
+        log_.note("output: waiting for the group kept as the output to be ready");
+        emit stateChanged();
     }
 }
 
 void HearthController::pause() {
+    give_up_waiting();
     if (engine_) {
         engine_->pause();
     }
 }
 
 void HearthController::stop() {
+    give_up_waiting();
     if (engine_) {
         engine_->stop();
+    }
+}
+
+void HearthController::give_up_waiting() {
+    if (waitingForGroup()) {
+        play_when_ready_ = nullptr;
+        emit stateChanged();
     }
 }
 
@@ -1856,13 +1952,21 @@ void HearthController::seek(qlonglong ms) {
 
 void HearthController::playItem(int index) {
     if (engine_ && index >= 0) {
-        engine_->play_item(static_cast<std::size_t>(index));
+        play_or_wait([this, index] { engine_->play_item(static_cast<std::size_t>(index)); });
     }
 }
 
 void HearthController::removeAt(int index) {
     if (engine_ && index >= 0) {
         engine_->remove(static_cast<std::size_t>(index));
+    }
+}
+
+void HearthController::setItemTrack(int index, qlonglong track) {
+    if (engine_ && index >= 0) {
+        engine_->set_track(static_cast<std::size_t>(index),
+                           track < 0 ? std::nullopt
+                                     : std::optional<std::uint64_t>{static_cast<std::uint64_t>(track)});
     }
 }
 
@@ -1877,7 +1981,15 @@ void HearthController::openAndPlay(const QStringList& paths) {
     if (!engine_ || paths.isEmpty()) {
         return;
     }
-    engine_->add_and_play(queue_items_from_paths(paths));
+    if (output_group_name_.isEmpty() || output_group_ready_ || group_deadline_.hasExpired()) {
+        engine_->add_and_play(queue_items_from_paths(paths));
+        return;
+    }
+    // Listed now, and played from the first of them once the group is ready.
+    engine_->sync();
+    const std::size_t first = engine_->status().queue.size();
+    engine_->add(queue_items_from_paths(paths));
+    play_or_wait([this, first] { engine_->play_item(first); });
 }
 
 void HearthController::addFolder(const QString& path) {
@@ -1967,6 +2079,13 @@ void HearthController::poll() {
                 .group_ready = ready});
         }
     }
+    if (waitingForGroup() &&
+        (output_group_name_.isEmpty() || output_group_ready_ || group_deadline_.hasExpired())) {
+        // Ready, given up for another output, or out of time: the decision says which.
+        const std::function<void()> play = std::exchange(play_when_ready_, nullptr);
+        play();
+        emit stateChanged();
+    }
     // Named spans inside this one function rather than nested scopes: it
     // runs sixteen times a second and does five unrelated jobs, and a
     // capture that attributes them all to one "hearth poll" zone cannot say
@@ -2025,15 +2144,19 @@ void HearthController::poll() {
     // currentMedia follows the item playing now.
     ICLFORGE_ZONE_BEGIN(poll_media_zone, "poll: media");
     QString new_now_playing_path;
+    std::optional<std::uint64_t> new_now_playing_track;
     if (status.current != iclforge::hearth::Queue::kNone && status.current < status.queue.size()) {
         new_now_playing_path = QString::fromStdString(status.queue[status.current].path);
+        new_now_playing_track = status.queue[status.current].track;
     }
-    if (new_now_playing_path != now_playing_path_) {
+    if (new_now_playing_path != now_playing_path_ || new_now_playing_track != now_playing_track_) {
         now_playing_path_ = new_now_playing_path;
+        now_playing_track_ = new_now_playing_track;
         current_media_.clear();
         emit currentMediaChanged();
         if (!now_playing_path_.isEmpty()) {
-            now_playing_inspector_->request(now_playing_path_.toStdString());
+            now_playing_inspector_->request(now_playing_path_.toStdString(), false,
+                                            now_playing_track_);
         }
     }
     if (const std::optional<iclforge::hearth::MediaInfo> latest = now_playing_inspector_->latest();
@@ -2057,12 +2180,17 @@ void HearthController::poll() {
             ? new_now_playing_path
             : QString::fromStdString(
                   status.queue[static_cast<std::size_t>(inspected_index_)].path);
-    if (new_inspected_path != inspected_path_) {
+    const std::optional<std::uint64_t> new_inspected_track =
+        inspected_index_ < 0 ? new_now_playing_track
+                             : status.queue[static_cast<std::size_t>(inspected_index_)].track;
+    if (new_inspected_path != inspected_path_ || new_inspected_track != inspected_track_) {
         inspected_path_ = new_inspected_path;
+        inspected_track_ = new_inspected_track;
         inspected_media_.clear();
         emit inspectedMediaChanged();
         if (!inspected_path_.isEmpty()) {
-            inspected_item_inspector_->request(inspected_path_.toStdString());
+            inspected_item_inspector_->request(inspected_path_.toStdString(), false,
+                                               inspected_track_);
         }
     }
     if (const std::optional<iclforge::hearth::MediaInfo> latest =
@@ -2311,10 +2439,13 @@ void HearthController::poll() {
         new_this_frame[QStringLiteral("karaoke")] = report->karaoke;
         new_this_frame[QStringLiteral("karaokeReproduced")] = report->karaoke_reproduced;
 
-        if (report->objects) {
+        // E-AC-3's objects from the program its metadata describes, and AC-4's as its report
+        // already lists them.
+        if (report->objects || (report->ac4 && !report->ac4->objects.empty())) {
             new_has_object_metadata = true;
             const std::vector<iclforge::objects::oba::DisplayObject> described =
-                iclforge::objects::oba::describe_objects(*report->objects);
+                report->objects ? iclforge::objects::oba::describe_objects(*report->objects)
+                                : report->ac4->objects;
             new_objects.reserve(static_cast<qsizetype>(described.size()));
             for (const auto& object : described) {
                 new_objects.push_back(display_object_to_map(object));
@@ -2443,6 +2574,7 @@ void HearthController::refreshOutputDevices() {
     // clickable as if it still could.
     keep_held_link_marks(rows, output_devices_, device_id_, output_format_);
     output_devices_ = std::move(rows);
+    watch_outputs();
     emit outputDevicesChanged();
     // The engine decides against readings of its own, which it keeps from the
     // first item it decided at a sample rate until it is told the outputs
@@ -2454,6 +2586,47 @@ void HearthController::refreshOutputDevices() {
     // of the same endpoints do not run at once.
     if (engine_) {
         engine_->refresh_outputs();
+    }
+}
+
+// How long play waits after a start for the group kept as the output. A sink is found by mDNS and
+// connected within a few seconds of the window opening; one that is switched off never is.
+constexpr std::chrono::milliseconds kGroupWait{std::chrono::seconds{15}};
+
+void HearthController::watch_outputs() {
+    if (!output_watch_) {
+        return;
+    }
+    // Every output listed, for the picker's marks, and the receiver chosen or waited for, which is
+    // known before anything has been listed.
+    std::vector<std::string> ids;
+    ids.reserve(static_cast<std::size_t>(output_devices_.size()) + 1);
+    for (const QVariant& row : std::as_const(output_devices_)) {
+        ids.push_back(row.toMap().value(QStringLiteral("id")).toString().toStdString());
+    }
+    const QString receiver =
+        passthrough_device_id_.isEmpty() ? awaited_receiver_id_ : passthrough_device_id_;
+    if (!receiver.isEmpty() && std::ranges::find(ids, receiver.toStdString()) == ids.end()) {
+        ids.push_back(receiver.toStdString());
+    }
+    output_watch_->watch(std::move(ids));
+}
+
+void HearthController::outputs_changed() {
+    if (!engine_) {
+        return;
+    }
+    // The list, and the engine's own readings with it: what is playing moves to a chosen receiver
+    // that now takes it.
+    refreshOutputDevices();
+    const auto listed = [this] {
+        return std::ranges::any_of(std::as_const(output_devices_), [this](const QVariant& row) {
+            return row.toMap().value(QStringLiteral("id")).toString() == awaited_receiver_id_;
+        });
+    };
+    if (!awaited_receiver_id_.isEmpty() && listed()) {
+        log_.note("output: the receiver kept as the output is listed now, and is chosen again");
+        selectPassthroughDevice(QString(awaited_receiver_id_));
     }
 }
 
@@ -2474,8 +2647,8 @@ void HearthController::restore_kept_output() {
             // the receiver switched off or unplugged, the stream would be
             // bitstreamed to whichever other output takes it. Decoded to the
             // default output is where a window with nothing chosen starts. What
-            // is kept stays as it is, so the receiver is the choice again at
-            // the next start it is there for.
+            // is kept stays as it is, so the receiver is the choice again once
+            // it is listed: outputs_changed(), or the next start.
             const auto devices = test_outputs_ ? test_outputs_->enumerate()
                                                : iclforge::audio::enumerate_render_devices();
             if (devices.has_value() && lists_endpoint(*devices, kept.id)) {
@@ -2484,6 +2657,7 @@ void HearthController::restore_kept_output() {
             }
             log_.note("output: the receiver kept as the output (" + kept.id.toStdString() +
                       ") is not listed, so playback starts decoded to the default output");
+            awaited_receiver_id_ = kept.id;
             break;
         }
         case KeptOutputKind::kGroup:
@@ -2492,6 +2666,7 @@ void HearthController::restore_kept_output() {
             // change once it is, and until then the decision refuses to play
             // rather than replace a group a person chose with a local output.
             selectOutputGroup(kept.id);
+            group_deadline_.setRemainingTime(test_outputs_ ? test_outputs_->group_wait : kGroupWait);
             return;
         case KeptOutputKind::kDefault: break;
     }
@@ -2505,6 +2680,8 @@ void HearthController::selectOutputDevice(const QString& deviceId) {
     output_group_name_.clear();
     output_group_ready_ = false;
     passthrough_device_id_.clear();
+    awaited_receiver_id_.clear();
+    watch_outputs();
     keep_output(settings_, KeptOutput{.kind = KeptOutputKind::kDevice, .id = deviceId});
     emit stateChanged();
     engine_->set_output_preferences(
@@ -2520,6 +2697,8 @@ void HearthController::selectPassthroughDevice(const QString& deviceId) {
     output_group_name_.clear();
     output_group_ready_ = false;
     passthrough_device_id_ = deviceId;
+    awaited_receiver_id_.clear();
+    watch_outputs();
     keep_output(settings_, KeptOutput{.kind = KeptOutputKind::kPassthrough, .id = deviceId});
     emit stateChanged();
     // The endpoint, and no mode: the decision takes it with the best mode it
@@ -2536,6 +2715,8 @@ void HearthController::selectOutputGroup(const QString& groupId) {
     }
     output_group_name_ = groupId;
     passthrough_device_id_.clear();
+    awaited_receiver_id_.clear();
+    watch_outputs();
     if (groupId.isEmpty()) {
         output_group_ready_ = false;
         // Where playback starts is what is kept: a group given up is the

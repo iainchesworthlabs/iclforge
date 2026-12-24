@@ -12,15 +12,13 @@
 #include "sendspin_test_support.hpp"
 
 // Sendspin's pairing values. The two token vectors are pairing.md's own; the
-// derived values were computed with Python from pairing.md's formulas and from
-// aiosendspin 9.1.1's noise/pin.py, with the cryptography package for the AEADs.
+// derived values were computed with Python from pairing.md's formulas with the cryptography package for the AEADs.
 
 namespace {
 
 using iclforge::sendspin::crypto::Digest32;
 using iclforge::sendspin::crypto::Digest64;
 using iclforge::sendspin::crypto::Key32;
-using iclforge::sendspin::Dialect;
 using iclforge::sendspin::pairing::TokenVersion;
 using iclforge::sendspin::test::from_hex;
 using iclforge::sendspin::test::to_hex;
@@ -100,20 +98,13 @@ TEST_CASE("pairing: malformed tokens are refused", "[sendspin][pairing]") {
     CHECK_FALSE(iclforge::sendspin::pairing::decode_pairing_psk_token(kToken1).has_value());
 }
 
-TEST_CASE("pairing: the dynamic code in both dialects", "[sendspin][pairing]") {
+TEST_CASE("pairing: the dynamic code", "[sendspin][pairing]") {
     using iclforge::sendspin::pairing::derive_digits;
     const Digest32 h = counting(0);
     const Key32 nonce_a = counting(32);
     const Key32 nonce_b = counting(64);
-    CHECK(derive_digits(Dialect::kSpecification, h, nonce_a, nonce_b, 6) == "806729");
-    CHECK_FALSE(derive_digits(Dialect::kSpecification, h, nonce_a, nonce_b, 8).has_value());
+    CHECK(derive_digits(h, nonce_a, nonce_b) == "806729");
 
-    CHECK(derive_digits(Dialect::kAiosendspin911, h, nonce_a, nonce_b, 4) == "2858");
-    CHECK(derive_digits(Dialect::kAiosendspin911, h, nonce_a, nonce_b, 6) == "802858");
-    CHECK(derive_digits(Dialect::kAiosendspin911, h, nonce_a, nonce_b, 8) == "60802858");
-    CHECK(derive_digits(Dialect::kAiosendspin911, h, nonce_a, nonce_b, 12) == "652760802858");
-    CHECK_FALSE(derive_digits(Dialect::kAiosendspin911, h, nonce_a, nonce_b, 3).has_value());
-    CHECK_FALSE(derive_digits(Dialect::kAiosendspin911, h, nonce_a, nonce_b, 13).has_value());
 
     const auto qr = iclforge::sendspin::pairing::derive_qr_code(h, nonce_a, nonce_b);
     REQUIRE(qr.has_value());
@@ -124,21 +115,18 @@ TEST_CASE("pairing: the dynamic code in both dialects", "[sendspin][pairing]") {
     CHECK(to_hex(*commitment) == "f6d431646ea17a4488f6008d0da4dbd79b7c0a898c3631453fb6ffc912d29c18");
 }
 
-TEST_CASE("pairing: the CPace session id with and without the round", "[sendspin][pairing]") {
+TEST_CASE("pairing: the CPace session id", "[sendspin][pairing]") {
     const Digest32 h = counting(0);
-    const std::vector<std::uint8_t> spec = iclforge::sendspin::pairing::pake_sid(Dialect::kSpecification, h, 2, 3);
+    const std::vector<std::uint8_t> spec = iclforge::sendspin::pairing::pake_sid(h, 2, 3);
     CHECK(spec.size() == 61);
     CHECK(to_hex(spec) ==
           "73656e647370696e2d706169722d70616b652d7631000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f0000000200000003");
-    const std::vector<std::uint8_t> legacy = iclforge::sendspin::pairing::pake_sid(Dialect::kAiosendspin911, h, 2, 3);
-    CHECK(legacy.size() == 57);
-    CHECK(to_hex(legacy) == to_hex(std::span<const std::uint8_t>(spec).first(57)));
 }
 
 TEST_CASE("pairing: wrapping the long-term PSK under K_wrap", "[sendspin][pairing]") {
     using iclforge::sendspin::pairing::Wrapped;
     const Digest32 h = counting(0);
-    const std::vector<std::uint8_t> sid = iclforge::sendspin::pairing::pake_sid(Dialect::kSpecification, h, 2, 3);
+    const std::vector<std::uint8_t> sid = iclforge::sendspin::pairing::pake_sid(h, 2, 3);
     Digest64 isk{};
     for (std::size_t i = 0; i < isk.size(); ++i) {
         isk[i] = static_cast<std::uint8_t>(i);

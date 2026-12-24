@@ -222,34 +222,6 @@ bool probe(const std::string& name, std::uint32_t carrier, unsigned channels = k
     return configure(handle, carrier, channels, /*burst_frames=*/0, /*commit=*/false);
 }
 
-// The SPEAKER_* bit an ALSA channel position names (iclforge::audio::speakers.hpp).
-// 0 for the positions that are not a speaker - SND_CHMAP_NA (a channel to
-// leave alone), MONO, and the two "unknown" values - and for a position
-// WAVEFORMATEXTENSIBLE has no bit for.
-std::uint32_t speaker_of_position(unsigned int position) {
-    switch (position) {
-        case SND_CHMAP_FL: return kSpeakerFrontLeft;
-        case SND_CHMAP_FR: return kSpeakerFrontRight;
-        case SND_CHMAP_FC: return kSpeakerFrontCentre;
-        case SND_CHMAP_LFE: return kSpeakerLowFrequency;
-        case SND_CHMAP_RL: return kSpeakerBackLeft;
-        case SND_CHMAP_RR: return kSpeakerBackRight;
-        case SND_CHMAP_FLC: return kSpeakerFrontLeftOfCentre;
-        case SND_CHMAP_FRC: return kSpeakerFrontRightOfCentre;
-        case SND_CHMAP_RC: return kSpeakerBackCentre;
-        case SND_CHMAP_SL: return kSpeakerSideLeft;
-        case SND_CHMAP_SR: return kSpeakerSideRight;
-        case SND_CHMAP_TC: return kSpeakerTopCentre;
-        case SND_CHMAP_TFL: return kSpeakerTopFrontLeft;
-        case SND_CHMAP_TFC: return kSpeakerTopFrontCentre;
-        case SND_CHMAP_TFR: return kSpeakerTopFrontRight;
-        case SND_CHMAP_TRL: return kSpeakerTopBackLeft;
-        case SND_CHMAP_TRC: return kSpeakerTopBackCentre;
-        case SND_CHMAP_TRR: return kSpeakerTopBackRight;
-        default: return 0;
-    }
-}
-
 // What the endpoint itself renders, for RenderDeviceInfo's channels, speakers
 // and sample_rates. All three come from one open: this probe is intrusive
 // (see probe() above - ALSA has no IsFormatSupported), so the device is held
@@ -307,7 +279,7 @@ EndpointFacts endpoint_facts(const std::string& name) {
             }
             std::uint32_t speakers = 0;
             for (unsigned int i = 0; i < map.channels; ++i) {
-                speakers |= speaker_of_position(map.pos[i]);
+                speakers |= alsa::speaker_of_position(map.pos[i]);
             }
             if (speaker_count(speakers) == map.channels) {
                 facts.speakers = speakers;
@@ -373,19 +345,18 @@ std::string_view describe(PassthroughError error) {
 std::expected<std::vector<RenderDeviceInfo>, PassthroughError> enumerate_render_devices(
     std::uint32_t sample_rate) {
     const int preferred_card = alsa::default_card();
-    // Which entry gets is_default, decided after the walk: the first DIGITAL
-    // output on the configured default card, since this list's default is
+    // Which entry gets is_default: the first DIGITAL output on the configured
+    // default card (default_candidate()), since this list's default is
     // what 'play' aims a bitstream at, and an analogue jack cannot carry one.
     // A machine with no digital output at all falls back to its first entry.
     // (A player asking for the default DECODED output passes no device name
     // at all and gets ALSA's own "default" PCM, which is a different
     // question and the user's own configuration to answer.)
-    std::size_t default_index = 0;
-    bool marked_default = false;
-    bool any_digital = false;
+    const auto candidates = find_candidates(alsa::Include::kEveryPlaybackPcm);
+    const auto default_index = alsa::default_candidate(candidates, preferred_card);
 
     std::vector<RenderDeviceInfo> devices;
-    for (const auto& candidate : find_candidates(alsa::Include::kEveryPlaybackPcm)) {
+    for (const auto& candidate : candidates) {
         EndpointFacts facts = endpoint_facts(candidate.hw_name);
         // An output that is neither HDMI nor S/PDIF is not probed for
         // passthrough at all, and this is load-bearing rather than an
@@ -404,7 +375,7 @@ std::expected<std::vector<RenderDeviceInfo>, PassthroughError> enumerate_render_
         RenderDeviceInfo info{
             .id = candidate.name,
             .name = candidate.friendly,
-            .is_default = false,
+            .is_default = default_index == devices.size(),
             .supports_ac3_passthrough = ac3_link,
             .supports_eac3_passthrough =
                 digital && probe_format(candidate.name, BitstreamFormat::kEac3, sample_rate),
@@ -425,23 +396,7 @@ std::expected<std::vector<RenderDeviceInfo>, PassthroughError> enumerate_render_
             .sample_rates = std::move(facts.sample_rates),
         };
 
-        // A digital output on the configured default card wins; failing that,
-        // the first digital output anywhere; failing that, entry zero, which
-        // is what default_index starts as.
-        if (candidate.kind != DigitalOutput::kNone && !marked_default) {
-            const bool preferred = candidate.card == preferred_card;
-            if (preferred || !any_digital) {
-                default_index = devices.size();
-            }
-            any_digital = true;
-            marked_default = preferred;
-        }
         devices.push_back(std::move(info));
-    }
-    // Nothing digital on the configured default card, or no configuration to
-    // read: the first output found is as good a default as exists.
-    if (!devices.empty()) {
-        devices[default_index].is_default = true;
     }
     return devices;
 }

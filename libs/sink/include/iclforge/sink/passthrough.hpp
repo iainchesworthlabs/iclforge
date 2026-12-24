@@ -17,6 +17,7 @@
 #include <thread>
 #include <vector>
 
+#include "iclforge/containers/iec61937/mat.hpp"
 #include "iclforge/sendspin/chunks.hpp"
 #include "iclforge/sendspin/iclforge_player.hpp"
 #include "iclforge/sink/sink.hpp"
@@ -28,8 +29,9 @@
 // receiver keeps its lock.
 //
 // TrueHD is the one stream that arrives as access units and not as bursts (up to 24 to a chunk):
-// the output packs a chunk's units into a MAT frame (iclforge::containers::iec61937::MatPacker),
-// and the link is eight channels wide at 192 kHz (176.4 kHz for the 44.1 kHz family) for it.
+// the output packs the units of all of a stream's chunks into MAT frames, each where its own timing
+// puts it (iclforge::containers::iec61937::MatPacker), and the link is eight channels wide at 192
+// kHz (176.4 kHz for the 44.1 kHz family) for it.
 //
 // The link is a seam, as the program's outputs are: on Android it is an AudioTrack
 // (apps/hearth/android), in a test a model of one, so that what is decided here (which burst goes
@@ -145,6 +147,9 @@ class PassthroughOutput : public BurstStreamOutput {
     void write(const sendspin::BurstChunk& chunk, std::int64_t local_time) override;
     void set_karaoke(sendspin::player::Karaoke, sendspin::player::KaraokeVocals,
                      const std::array<double, 3>&) override {}
+    // Coded bits have no volume to change, but a muted stream is null bursts in its bursts' places:
+    // the link keeps its time and its lock, and the receiver plays nothing.
+    void set_volume(std::int32_t volume, bool muted) override;
     [[nodiscard]] OutputCounts counts() const override;
     [[nodiscard]] const std::filesystem::path& file() const override { return no_file_; }
     [[nodiscard]] const std::optional<sendspin::player::DecoderReport>& decoder() const override {
@@ -177,8 +182,13 @@ class PassthroughOutput : public BurstStreamOutput {
         std::int64_t due_us = 0;
     };
 
-    // TrueHD: the chunk's access units packed into one MAT burst, queued for its time.
-    void write_truehd_locked(const sendspin::BurstChunk& chunk, std::int64_t local_time);
+    // TrueHD: the chunk's access units packed after those of the chunks before it, and each MAT
+    // burst that this completes queued for its time.
+    void write_truehd_locked(const sendspin::BurstChunk& chunk);
+    // Queues the burst that the packer is filling, padded; the next chunk starts another.
+    void flush_mat_locked();
+    // Drops what the packer holds.
+    void reset_mat_locked();
     void fill_slots_locked(std::int64_t now_us);
     void note_position_locked(std::int64_t now_us, const LinkPosition& position);
     [[nodiscard]] std::int64_t frames_to_us(std::uint64_t frames) const;
@@ -193,9 +203,16 @@ class PassthroughOutput : public BurstStreamOutput {
     std::optional<LinkFormat> format_;
     bool streaming_ = false;
     bool paused_ = false;
+    bool muted_ = false;
     std::int64_t ended_at_us_ = 0;
     std::vector<std::byte> null_burst_;
     std::deque<Pending> pending_;
+    // TrueHD's packer. A burst goes out of it with the unit that starts after it, which is in the
+    // chunk after, or when the link needs it. `mat_burst_us_` is when the burst being filled is due
+    // and `mat_next_us_` when the chunk that follows on is, both by the server's clock.
+    containers::iec61937::MatPacker mat_packer_;
+    std::int64_t mat_burst_us_ = 0;
+    std::int64_t mat_next_us_ = 0;
     // The time the link's frame 0 played at, as the earliest of the last samples of "now less what
     // the device says it has played": the device's position is a step behind its clock, never
     // ahead of it, so the least is the closest.

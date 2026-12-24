@@ -60,6 +60,8 @@ struct IabAtmosSource {
 // see the enabled implementation's own comment) - and bridges it onto AtmosEncoder's input shape
 // (iclforge::adm::build_iab), or a single diagnostic string already run through both
 // IabError's and BridgeError's own describe() - so main.cpp never needs either error enum's type.
+// The source may have up to iclforge::adm::kMasterObjectSlots channels besides the LFE; the caller
+// brings that down to what its encoder carries (commands/object_reduction.hpp).
 [[nodiscard]] std::expected<IabAtmosSource, std::string> load_iab_atmos_source(std::string_view path);
 
 }  // namespace forge_cli

@@ -7,6 +7,7 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -38,7 +39,13 @@
 // such luxury: an ATSC broadcast capture or a North American disc rip uses
 // stream_type 0x81/0x87 instead, and a third family of streams names the
 // codec through a registration_descriptor's 'AC-3'/'EAC3' format_identifier.
-// All three are recognised, because all three are what arrives.
+// All three are recognised, because all three are what arrives. Blu-ray's own
+// stream_types for E-AC-3 are read too, under its 'HDMV' registration.
+//
+// A PROGRAMME MAP THAT CHANGES. A broadcast may send a new PMT that moves the
+// audio to another PID. The reader goes on there when its first PES packet
+// starts, as long as the codec is the same and the map does not name another
+// language; see ReadStream::codec_changed and language_changed.
 //
 // PACKET SIZES. 188 bytes is the ISO/IEC 13818-1 packet. A Blu-ray or AVCHD
 // rip is M2TS: the same packets with a 4-byte arrival timestamp in front of
@@ -89,10 +96,12 @@ enum class DemuxError : std::uint8_t {
 enum class CodecSignalling : std::uint8_t {
     kAtscStreamType,          // stream_type 0x81 / 0x87
     kDvbDescriptor,           // stream_type 0x06 + AC3_descriptor / Enhanced_AC3_descriptor
-    kRegistrationDescriptor,  // format_identifier 'AC-3' / 'EAC3'
+    kRegistrationDescriptor,  // format_identifier 'AC-3' / 'EAC3' / 'AC-4'
     kDvbExtensionDescriptor,  // stream_type 0x06 + extension descriptor 0x7F/0x15 (AC-4)
-    kHdmvStreamType,          // stream_type 0x83 under a program-level 'HDMV' registration (TrueHD)
-    kBareTruehdStreamType,    // stream_type 0x83 alone, as FFmpeg's muxer writes it (TrueHD)
+    // Under a program-level 'HDMV' registration: stream_type 0x83 (TrueHD), 0x84 or 0xA1 (E-AC-3).
+    // Its 0x81 for AC-3 is ATSC's own value and is reported as that.
+    kHdmvStreamType,
+    kBareTruehdStreamType,  // stream_type 0x83 alone, as FFmpeg's muxer writes it (TrueHD)
 };
 
 struct ReadStream {
@@ -110,6 +119,15 @@ struct ReadStream {
     // was found (ERRATA C8). The PES payloads, concatenated, are the elementary stream; a PES holds
     // one or several whole access units.
     bool truehd = false;
+    // A later programme map gives the programme no stream of this codec, and one of another that
+    // the reader could read. The payloads end where this codec's stream does; another codec is
+    // another elementary stream, so read the rest by itself. A programme map that only moves the
+    // stream to another PID is followed, and `elementary_pid` is then the PID it went to.
+    bool codec_changed = false;
+    // A later programme map has streams of this codec and all of them name another language than
+    // this one did: another audio, so the payloads end here too. A stream with no language, or the
+    // code "und" (undetermined), is not another one.
+    bool language_changed = false;
     CodecSignalling signalling = CodecSignalling::kAtscStreamType;
     // The detected grid: 188 (TS), 192 (M2TS) or 204 (TS with RS parity).
     std::size_t packet_size = 188;
@@ -128,6 +146,9 @@ struct ReadStream {
     // elementary stream itself, the same source mux()'s caller used to fill
     // this in the first place.
     std::optional<ServiceInfo> service = std::nullopt;
+    // The first ISO 639-2 code of the stream's ISO_639_language_descriptor (ISO/IEC 13818-1
+    // section 2.6.18), as stored. Empty when the PMT has none for the stream.
+    std::string language{};
 };
 
 // The codecs the reader may take the programme's stream from. A stream of a codec left false is
@@ -141,12 +162,16 @@ struct AutoSelect {
 };
 
 struct ReadOptions {
-    // The programme to extract. 0 takes the first one whose PMT names an
-    // AC-3/E-AC-3 stream, which for a single-programme capture is the only
-    // one there is.
+    // The programme to extract. 0 takes the first one whose PMT names a stream
+    // this reader can use, in the order the PMTs arrive, which for a
+    // single-programme capture is the only one there is.
     std::uint16_t program_number = 0;
     // Which codecs the first stream of the programme may be of.
     AutoSelect auto_select{};
+    // The PID of the audio stream to extract, whatever `auto_select` says. 0 takes the first one
+    // `auto_select` allows. A PID the PMT does not give to a stream this reader knows is
+    // kNoAudioStream.
+    std::uint16_t elementary_pid = 0;
     // The largest PES packet the reader will assemble. PES_packet_length is
     // 16 bits, so a bounded PES cannot exceed 64 KiB - but the UNBOUNDED
     // form (length 0) has no ceiling of its own and ends only at the next
@@ -164,6 +189,10 @@ struct ReadOptions {
 
 struct Demuxed {
     ReadStream stream;
+    // The programme's other streams in a codec this reader knows, in the PMT's order: a second
+    // language, an audio description, the AC-3 beside a disc's TrueHD. ReadOptions::elementary_pid
+    // reads one of them.
+    std::vector<ReadStream> others;
     // Each entry is one PES payload, NOT necessarily one access unit - see
     // the header comment. Concatenated, in order, they are the elementary
     // stream.
@@ -210,6 +239,8 @@ class ICLFORGE_CONTAINERS_EXPORT Reader {
     [[nodiscard]] std::expected<void, DemuxError> finish(const PayloadFn& on_payload);
 
     [[nodiscard]] const ReadStream& stream() const;
+    // As Demuxed::others, once stream_found().
+    [[nodiscard]] const std::vector<ReadStream>& others() const;
     [[nodiscard]] bool stream_found() const;
     [[nodiscard]] std::size_t payloads_read() const;
 

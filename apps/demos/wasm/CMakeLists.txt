@@ -169,11 +169,10 @@ add_custom_command(TARGET iclforge_wasm_encode POST_BUILD
 # future minimal-footprint WASM variant that turns AC-4 back off still
 # configures cleanly.
 #
-# No servable demo page is assembled here (unlike wasm_decode_demo/ and
-# wasm_encode_demo/ above): apps/demos/wasm/ac4/ does not exist yet, and a minimal
-# AC-4 demo page is optional polish this task's brief left to a later pass -
-# the compiled iclforge_ac4.js/.wasm still land in their own output
-# directory below, ready for one for whoever adds it.
+# wasm_ac4_demo/ is a servable directory once bindings/js/dist/ is copied into
+# it as package/ (docs/platforms/wasm.md, "Build and run"), as
+# wasm_decode_demo/ is. ENVIRONMENT is web AND node: bindings/js's tests run
+# the compiled module in Node.
 # ---------------------------------------------------------------------------
 
 if(ICLFORGE_BUILD_AC4)
@@ -194,28 +193,39 @@ if(ICLFORGE_BUILD_AC4)
         "-sALLOW_MEMORY_GROWTH=1"
         "-sINITIAL_MEMORY=67108864"
         "-sMAXIMUM_MEMORY=1073741824"
-        "-sENVIRONMENT=web"
+        "-sENVIRONMENT=web,node"
         "-sNO_EXIT_RUNTIME=1")
 
     set_target_properties(iclforge_wasm_ac4 PROPERTIES
         OUTPUT_NAME "iclforge_ac4"
         RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/wasm_ac4_demo")
+
+    add_custom_command(TARGET iclforge_wasm_ac4 POST_BUILD
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+            "${CMAKE_CURRENT_SOURCE_DIR}/ac4/index.html"
+            "${CMAKE_CURRENT_SOURCE_DIR}/ac4/app.js"
+            "${CMAKE_CURRENT_SOURCE_DIR}/common/page.css"
+            "${CMAKE_CURRENT_SOURCE_DIR}/common/page.js"
+            "${CMAKE_CURRENT_SOURCE_DIR}/favicon.svg"
+            "${CMAKE_CURRENT_SOURCE_DIR}/favicon-32.png"
+            "${CMAKE_BINARY_DIR}/bin/wasm_ac4_demo"
+        COMMENT "Assembling the servable wasm_ac4_demo/ directory")
 endif()
 
 # ---------------------------------------------------------------------------
-# TrueHD and MLP (libs/truehd): the decode side - probe, the scan into access units, the scan of a
-# whole stream for its length and its joining points, and the decoder - as a module of its own
+# TrueHD and MLP (libs/truehd): probe, the scan into access units, the scan of a whole stream for its
+# length and its joining points, the decoder and the encoder, as a module of its own
 # (truehd_bindings.cpp), because a page that plays AC-3 or AC-4 has no use for the codec's size and
 # nothing in the other modules shares code with it. Guarded on ICLFORGE_BUILD_TRUEHD (default ON).
 #
 # The flags are the other modules' (-fexceptions, MODULARIZE with a name of its own so the four can
-# load on one page, a memory ceiling that turns exhaustion into an ordinary error path) with one
-# difference: ENVIRONMENT is web AND node. This is the module bindings/js's tests run, in Node, over
-# the committed fixtures of testdata/truehd, which is the only place the arithmetic of the wrapper
-# and of the library meet; the web runtime is the same code with the Node file access added.
+# load on one page, a memory ceiling that turns exhaustion into an ordinary error path). ENVIRONMENT
+# is web AND node, as the AC-4 module's is: bindings/js's tests run it in Node over the committed
+# fixtures of testdata/truehd, the only place the arithmetic of the wrapper and of the library meet;
+# the web runtime is the same code with the Node file access added.
 #
-# No servable demo page is assembled: the compiled iclforge_truehd.js/.wasm land in their own
-# output directory, for bindings/js/src/truehd.ts to load.
+# wasm_truehd_demo/ is a servable directory once bindings/js/dist/ is copied into it as package/, as
+# wasm_ac4_demo/ is.
 # ---------------------------------------------------------------------------
 
 if(ICLFORGE_BUILD_TRUEHD)
@@ -237,4 +247,15 @@ if(ICLFORGE_BUILD_TRUEHD)
     set_target_properties(iclforge_wasm_truehd PROPERTIES
         OUTPUT_NAME "iclforge_truehd"
         RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/wasm_truehd_demo")
+
+    add_custom_command(TARGET iclforge_wasm_truehd POST_BUILD
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+            "${CMAKE_CURRENT_SOURCE_DIR}/truehd/index.html"
+            "${CMAKE_CURRENT_SOURCE_DIR}/truehd/app.js"
+            "${CMAKE_CURRENT_SOURCE_DIR}/common/page.css"
+            "${CMAKE_CURRENT_SOURCE_DIR}/common/page.js"
+            "${CMAKE_CURRENT_SOURCE_DIR}/favicon.svg"
+            "${CMAKE_CURRENT_SOURCE_DIR}/favicon-32.png"
+            "${CMAKE_BINARY_DIR}/bin/wasm_truehd_demo"
+        COMMENT "Assembling the servable wasm_truehd_demo/ directory")
 endif()

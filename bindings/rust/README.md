@@ -1,41 +1,27 @@
 # ICL Forge Rust bindings
 
-Roadmap item AP9: the first non-Python binding over `iclforge_c/iclforge.h`. Two crates:
+These bindings use the C API, `iclforge_c/iclforge.h`. There are two crates:
 
-- **`iclforge-sys`** — raw, `bindgen`-generated FFI declarations. Nothing here is hand-written;
-  `build.rs` regenerates them from the header at every build, against the exact library it also
-  compiled from source, so header drift is caught the moment it happens rather than discovered by
-  a consumer months later.
-- **`iclforge`** — a safe, idiomatic wrapper over it: `Result`/`Option` instead of status codes
-  and out-parameters, RAII handles, slices instead of raw pointers.
+| Crate | Content |
+|---|---|
+| **`iclforge-sys`** | The declarations of the C functions. `build.rs` makes them from the header with `bindgen` in each build, so they always agree with the library. |
+| **`iclforge`** | A safe Rust interface: `Result` and `Option`, automatic release of memory, and slices |
 
-The header also declares the TrueHD and MLP functions (`iclforge_truehd_*`). `iclforge-sys` declares them like the rest, and
-`iclforge::truehd` wraps the decode side of them (below); the encoder's functions are declared and not wrapped.
+For the functions with examples, see the [Rust API](https://iainchesworthlabs.github.io/iclforge/library/rust-api/).
 
 ## Why this lives in-tree
 
-AP10 (an out-of-tree GStreamer element) is out-of-tree for a reason specific to it — it sits
-inside FFmpeg's own build under GPL framing concerns. None of that applies here: this is new code
-with no host-project entanglement, and bindgen regenerated against a header at a *different*
-commit than the library it links is exactly the drift this binding exists to catch — which only
-works if both come from the same checkout on every PR.
-
-The precedent already in this repo is `apps/demos/android`: a real Gradle/NDK build living in-tree,
-never wired into the root `CMakeLists.txt`, built and tested by its own CI job
-(`_build.yml`'s `build-android`). This crate follows the same shape for Cargo: committed, owned,
-covered by CI (`build-rust`), but never `add_subdirectory()`'d from the root — Cargo stays out of
-the CMake configure the same way Gradle does.
+The bindings and the header must come from the same commit. Thus the crates are in this repository, and the job `build-rust` in `_build.yml` tests them. As with the Android demo, the root `CMakeLists.txt` does not include them.
 
 ## Building
 
-You need, on `PATH`: **CMake** (the same minimum this project already requires — see the root
-`CMakeLists.txt`), a **C++23 compiler**, and **libclang** (bindgen's own dependency — set
-`LIBCLANG_PATH` if it isn't auto-detected; on Windows it ships next to `clang.exe` in an LLVM
-install). No vcpkg toolchain file is needed: `build.rs` configures with `ICLFORGE_BUILD_CAPI` on,
-the CLI, GUI, tests, examples, fuzzers, ADM bridge, container writers and Hearth off, and the rest at
-their defaults, AC-4 included (a trimmed set like the one `bindings/python/pyproject.toml` uses for its own
-extension-module build), and the one dependency that survives that ({fmt}) resolves via
-`find_package(CONFIG)` with a `FetchContent` fallback (`cmake/Fmt.cmake`).
+You need these tools on `PATH`:
+
+- CMake, with the minimum version of this project
+- A C++23 compiler
+- libclang, for bindgen. If bindgen does not find it, set `LIBCLANG_PATH`. On Windows, it is next to `clang.exe`.
+
+You do not need vcpkg. `build.rs` builds the C API with AC-4 and TrueHD, and without the programs, the tests and the containers. CMake downloads {fmt} if necessary (`cmake/Fmt.cmake`).
 
 ```bash
 cargo build --workspace
@@ -44,144 +30,61 @@ cargo run --example encode_decode_ac3 -p iclforge
 cargo run --example encode_decode_eac3 -p iclforge
 ```
 
-The first build compiles the codec core from source (a few minutes); after that, `build.rs`'s
-CMake step is incremental like any other CMake build.
+The first build compiles the codec, which takes some minutes. A later build compiles only the changes.
 
 ### How linking works
 
-`build.rs` builds `forge_c_shared` specifically (not `forge_c_static`): `libs/capi/CMakeLists.txt`
-says plainly why that variant exists — "a binding or embedder reaching for a C ABI wants exactly
-one library to load" — it statically embeds the whole codec core, so this crate links exactly one
-library instead of independently rediscovering `forge_c_static`'s transitive static dependencies
-the way `find_package()`-based CMake consumer would for free.
+The crate links one shared library, `forge_c_shared`, which contains the full codec. `build.rs` copies `iclforge_c.dll`, `libiclforge_c.so` or the `.dylib` next to the program in `target/<profile>/`. On Windows, it also copies it into `deps/` and `examples/`. On Unix, it sets an rpath. Thus `cargo test` and `cargo run --example` operate without `LD_LIBRARY_PATH` or `PATH`.
 
-That means a runtime shared library, not just a link-time archive. `build.rs` copies the built
-`iclforge_c.dll`/`libiclforge_c.so`/`.dylib` next to the crate's own build output (`target/
-<profile>/`, plus `deps/` and `examples/` on Windows, where DLL search actually looks) and, on
-Unix, adds an rpath pointing at the same directory — so `cargo test`/`cargo run --example` work
-with no `LD_LIBRARY_PATH`/`PATH` juggling. This is a **local-dev/CI convenience, not a deployment
-story**: an application embedding this crate is responsible for shipping/locating the shared
-library at its own runtime, same as any crate wrapping a dynamically-linked C library.
+This is only for development. If you distribute an application, you must include the shared library.
 
 ## What's covered
 
-AC-3, E-AC-3 and AC-4 encode and decode — solid and tested (synthesized audio, several
-frames, per CONTRIBUTING.md's validation discipline), not six surfaces half-covered. The first
-pass was AC-3 and single-substream E-AC-3:
+| Module | Content |
+|---|---|
+| `iclforge::ac3` | `Encoder`, `EncoderConfig`, `Decoder`, `DecodedFrame`. `Decoder::with_karaoke` has the karaoke reproduction of Annex C. |
+| `iclforge::ac3::eac3` | `Eac3Encoder`, `Eac3FrameConfig`, `Eac3Decoder`, `DecodedSubstream`, and `AccessUnitEncoder` and `AccessUnit` for the wide layouts |
+| `atmos` | `AtmosEncoder`, `AtmosConfig`, `ObjectPlacement` |
+| `iclforge::ac4` | `Encoder`, `EncoderConfig`, `Decoder`, `DecodedFrame`, with objects, substreams and presentations |
+| `truehd` | `probe`, `scan`, `ScannedStream`, `Decoder`, `Decoded`, `Encoder`, `EncoderConfig` |
+| `iclforge::lyrics` | Lyrics with times |
+| `stream` | `split_frames`, `split_access_units`, `stream_bsid`, `scan`, `ScannedStream` |
+| `meter` | `LoudnessMeter`, `dialnorm_from_lkfs` |
 
-- `iclforge::ac3` — `Encoder`/`EncoderConfig`, `Decoder`/`DecodedFrame`.
-- `iclforge::ac3::eac3` — `Eac3Encoder`/`Eac3FrameConfig`, `Eac3Decoder`/`DecodedSubstream`.
-- `iclforge::ac4` — `Encoder`/`EncoderConfig`, `Decoder`/`DecodedFrame`, objects included (see
-  Coverage below).
-- `iclforge::ac3::Decoder::with_karaoke` and `iclforge::lyrics` — Annex C's karaoke reproduction
-  (`KaraokeConfig`) and timed lyrics, over the C API's `iclforge_decoder_create_with_karaoke` and
-  `iclforge_lyrics_*`; `tests/karaoke.rs` holds them against the committed karaoke examples.
-
-Every config type follows the C header's own `_config_init` growth convention: construct with
-`Default::default()` (which calls the raw `iclforge_*_config_init()` FFI function first) and
-override only the fields you need — never a hand-written Rust-side guess at what the C++ defaults
-are. See `iclforge::ac3::EncoderConfig::default()`'s doc comment for the mechanics.
+To make a configuration, start with `Default::default()`, and then change the fields that you need. It calls the `_config_init` function of the C API, so the defaults are those of the library.
 
 ### Coverage
 
-The first pass covered AC-3 and single-substream E-AC-3 encode/decode; AP9's completeness pass
-closed everything that list deferred:
+| Part | Test | Notes |
+|---|---|---|
+| Wide layouts (7.1, 5.1.2, 5.1.4, 7.1.4) | `tests/completeness.rs` | It encodes 5.1.2 and decodes it again. |
+| Atmos objects | `tests/completeness.rs` | `has_object_metadata`, `dynamic_object` and `object_audio` read the objects back. |
+| Karaoke and lyrics | `tests/karaoke.rs` | It uses the karaoke examples of the repository. |
+| `stream` | `tests/completeness.rs`, `tests/atmos_meter_stream.rs` | The results are slices of your buffer, so the compiler makes sure that the buffer stays valid. |
+| TrueHD | `tests/truehd_api.rs` | It compares all the files of `testdata/truehd` with the strict decode of FFmpeg. With `ICLFORGE_FORGE`, it also compares them with `forge decode`. It encodes and decodes at each width. |
+| AC-4 channels | `tests/ac4_roundtrip.rs` | Stereo and 5.1, damaged frames, `Toc` and `sync_frame`. There is no test of the concealment report and the loudness metadata. |
+| AC-4 objects | `tests/ac4_objects.rs` | The object substream, the lists of I-frames and the changes of the metadata |
+| AC-4 presentations | `tests/ac4_presentations.rs` | The metadata groups, the substreams, the presentations, the EMDF payloads and a dialogue signal |
 
-- `eac3::AccessUnitEncoder`/`AccessUnit` and `Eac3Decoder::decode_access_unit`/
-  `DecodedAccessUnit` — wide layouts (7.1/5.1.2/5.1.4/7.1.4) built from several substreams,
-  round-tripped in `tests/completeness.rs` through a real 5.1.2 encode and rendered decode.
-- `atmos::AtmosEncoder`/`AtmosConfig`/`ObjectPlacement` — Atmos/JOC object encode, with the
-  OAMD/JOC accessors (`has_object_metadata`, `dynamic_object`, `object_audio`, …) on both
-  `DecodedSubstream` and `DecodedAccessUnit` completing the round trip.
-- `stream::split_frames`/`split_access_units`/`stream_bsid` and `stream::scan`/`ScannedStream`
-  — the framing/scan helpers AP5 added to the C API after this crate's first pass. The spans
-  those report are (offset, length) pairs into the caller's buffer, which Rust states directly:
-  the returned slices borrow the input, so the borrow checker enforces the C header's "must
-  stay valid and unmodified" clause instead of documentation asking for it.
-- `meter::LoudnessMeter` (both constructors — acmod/lfe and the BS.1770-5 chanmap form) and
-  `meter::dialnorm_from_lkfs`.
-- `truehd::probe`, `truehd::scan`, `truehd::ScannedStream` and `truehd::Decoder`/`Decoded` — TrueHD and MLP decode
-  (WP7). `probe` reads the first major sync; `scan` splits a bare stream into access units, as borrowed slices of the
-  caller's buffer; `ScannedStream` says how long a stream is and where a decoder can join it (`restart_for_sample`,
-  `stream_from`), and is `Send + Sync`; `Decoder` takes one whole access unit at a time and keeps the state the next
-  continues (`lost_data`, `reset`, `counters`, a lenient mode). A failure is `Error::Truehd(truehd::ErrorKind)`, one
-  variant for each `ICLFORGE_ERROR_TRUEHD_*` decode status; the encoder's `_ENCODE_*` statuses stay `Error::Other`
-  because nothing here wraps the encoder, the Atmos layer or the metadata edit. `tests/truehd_api.rs` holds every
-  committed fixture of `testdata/truehd` to the SHA-256 of what FFmpeg's strict decode gives, and, with
-  `ICLFORGE_FORGE` naming a `forge`, to the samples of `forge decode`. It carries its own SHA-256, since the crate
-  has no dependencies.
-- `iclforge::ac4::Decoder`/`Encoder` (roadmap plan phases I4 and I4b) — a distinct codec (ETSI TS 103 190),
-  wrapping `iclforge_ac4_*` unconditionally, with no Cargo feature of its own: the header declares
-  those functions whether or not the library was built with AC-4 (`ICLFORGE_BUILD_AC4`, default ON
-  and left at its default by `build.rs`; with it off the fallible ones return
-  `ICLFORGE_ERROR_UNSUPPORTED`), so this module sits on the same footing `atmos` already did.
-  Channel-based and channel-based-immersive encode/decode (mono, stereo, 5.0, 5.1, 5.0.4, 5.1.4),
-  presentations, concealment, loudness metadata and the `Toc`/`sync_frame` container helpers are
-  wrapped. `tests/ac4_roundtrip.rs` round-trips stereo and 5.1 (checking the 5.1 speaker order),
-  refuses a corrupted frame and an invalid channel count, and checks the `Toc` and `sync_frame`
-  helpers; no test yet reads back the presentation list, the concealment report or the loudness
-  metadata. The encoder's object substream (A-JOC or direct-coded objects with their metadata and
-  its updates), the I-frame lists and the experimental flags that need no nested group, with the
-  decoder's update ramps, are in `tests/ac4_objects.rs`. The encoder's own subset — no
-  loudness/DRC/downmix/dialogue-enhancement metadata groups, no several substreams or
-  presentations, no EMDF payloads, no `drc_gains` or `three_zero` flags — mirrors the C API's
-  identical cut for the same reason.
+- The `truehd::Decoder` gets one full access unit at a time. `ScannedStream` gives the length and the start positions (`restart_for_sample`, `stream_from`). An error is `Error::Truehd(truehd::ErrorKind)`.
+- The AC-4 module is always there. If the library does not have AC-4 (`ICLFORGE_BUILD_AC4`), its functions return `ICLFORGE_ERROR_UNSUPPORTED`.
+- The `truehd::Encoder` gets interleaved integers. `flush` ends the stream. An error is `Error::TruehdEncode(truehd::EncodeErrorKind)`.
 
-Still deliberately out: the caller-buffer `_into` decode forms (a realtime-embedder
-convenience whose Rust ergonomics want `&mut [f32]` scratch the value forms already avoid
-allocating twice for), the level meter (`iclforge_level_meter_t`) and the QC gates, and a few
-scanned-stream, frame-metadata and latency accessors — recorded, not silently missing; the full
-list is [What is not wrapped](https://iainchesworthlabs.github.io/iclforge/library/rust-api/#what-is-not-wrapped).
+The bindings also do not have the `_into` forms of the decoder, the level meter (`iclforge_level_meter_t`) and the QC checks. [What is not wrapped](https://iainchesworthlabs.github.io/iclforge/library/rust-api/#what-is-not-wrapped) has the full list.
 
 ## Header defects found while building this
 
-The point of AP9, per the roadmap entry, isn't the crate — the C API had never crossed a real FFI
-boundary before (Python is pybind11-direct C++, WASM is Embind, Android is JNI, all three
-compiling the same C++23 source this binding instead links as a black box). Four things surfaced:
+This work found four problems of the C header:
 
-1. **`iclforge_object_placement_t` had no `_init()`, unlike every sibling config struct.**
-   `iclforge::objects::oba::ObjectPlacement` default-member-initializes `gain = 1.0`; the C struct's own doc
-   comment says "gain: linear, default 1.0" — but nothing prevented a caller from
-   zero-initializing it and silently getting a muted object (`gain = 0.0`), with no
-   `iclforge_object_placement_init()` to catch the trap the way every other config struct's own
-   `_init()` does. **Fixed with the binding**: `iclforge_object_placement_init()` added (purely
-   additive); the default position it sets is room-centre (0.5, 0.5, 0.0), not the origin.
-2. **Four accessors were missing the pointer-lifetime documentation their sibling has.**
-   `iclforge_decoded_frame_channel_samples()` documents "valid until `frame` is destroyed";
-   `iclforge_decoded_substream_channel_samples()`, `iclforge_decoded_access_unit_channel_samples()`,
-   `iclforge_decoded_substream_object_audio()` and `iclforge_decoded_access_unit_object_audio()`
-   didn't say so. **Fixed with the binding** (doc-only). This crate's own wrappers tie every such
-   slice's lifetime to `&self` regardless, so a wrong assumption here would have shown up as a
-   Rust borrow-checker error in this crate, never as a use-after-free in a caller's.
-3. **bindgen types C enums `i32` on MSVC and `u32` on the Unix targets** — so any Rust code
-   that bakes one platform's answer into its own types breaks the moment the other platform
-   builds. This crate's first Windows build (the AP9 completeness pass, which also widened the
-   CI matrix to all three desktop OSes) found exactly that in its own `Error::Other(u32)`:
-   constructed from and converted back to the raw status with `as` casts now, so the stored
-   value is the same bit pattern under either representation. Not a header defect — a
-   portability fact every bindgen consumer of this header inherits, recorded here for the next
-   binding's author.
-4. **Reported, not changed: no enum in the header says whether it may gain new values in a
-   future minor release.** This matters specifically for a strongly-typed binding — a Rust `enum`
-   can't safely represent an FFI discriminant it doesn't recognize. `iclforge::Error` is
-   deliberately open (`Error::Other(u32)`) for exactly this reason rather than a closed set that
-   would have to panic or silently misreport on a value from a newer library. Not a header change
-   — a design-philosophy question worth recording, not a bug.
+| Problem | Status |
+|---|---|
+| `iclforge_object_placement_t` had no `_init()` function, so a structure of zeros gave a silent object (`gain = 0.0`). | Corrected. `iclforge_object_placement_init()` sets a gain of 1.0 and the centre of the room (0.5, 0.5, 0.0). |
+| The comments of four functions did not say how long their pointer is valid. | Corrected. |
+| bindgen gives C enums the type `i32` on MSVC and `u32` on Unix. | This is not an error of the header. `Error::Other(u32)` converts the value with `as`. |
+| The header does not say that an enum can get new values in a later version. | Open. For this reason, `iclforge::Error` has `Error::Other(u32)` for an unknown value. |
 
 ## What .NET, Node N-API and an Android AAR would need
 
-The same header, so the same three questions this crate had to answer apply directly:
-
-- **Linking**: link `forge_c_shared` (not `forge_c_static`), for the reason above — none of
-  these ecosystems have a native equivalent of CMake's exported-target transitive-dependency
-  resolution either.
-- **The `_config_init` convention**: every wrapper needs to call the raw init function first and
-  override selectively, exactly like this crate's `EncoderConfig::default()` — a naive
-  zero-initialized struct is wrong for several fields (`dialnorm` 0 is invalid; §5.4.2.8 reserves
-  it), and the `iclforge_object_placement_init()` gap above shows what happens when a struct is
-  missed.
-- **Open vs. closed enums**: `iclforge_status_t` and friends should map to whatever each
-  ecosystem's idiomatic "this might be one of these, or something newer" shape is (Node: a string
-  union plus a fallback; .NET: `int` plus named constants rather than a strict `enum`; Android/
-  Kotlin: a sealed class with an `Unknown(Int)` case) — a closed native enum is the wrong default
-  for any of them, for the same reason it was for Rust.
+- **Link `forge_c_shared`**, and not `forge_c_static`. The static library needs all its dependencies.
+- **Call the `_config_init` functions.** A structure of zeros is not correct. For example, a `dialnorm` of 0 is not valid (§5.4.2.8).
+- **Accept unknown enum values.** In Node, use a string union with a default. In .NET, use an `int` with constants. In Kotlin, use a sealed class with `Unknown(Int)`.

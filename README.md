@@ -32,174 +32,178 @@
 [![C++23](https://img.shields.io/badge/C%2B%2B-23-blue)](docs/building.md)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 
-ICL Forge is a clean-room AC-3, E-AC-3, AC-4 and Dolby Atmos codec, written from the published
-standards in C++23, a TrueHD and MLP codec written from a specification the project's owner
-supplied, and the applications built on them.
+ICL Forge is a clean-room AC-3, E-AC-3, AC-4 and Dolby Atmos codec in C++23, and the applications that
+use it. The source of the codec is the published standards. ICL Forge also has a TrueHD and MLP codec,
+which comes from a specification that the owner of the project supplied.
 
 | Component | What it is | Docs |
 |---|---|---|
-| **The library** — `iclforge::<library>` | Encodes and decodes AC-3 and E-AC-3, including Atmos objects through JOC, decodes and encodes AC-4 and TrueHD, and decodes MLP. Includes container, metadata, quality, and platform-audio libraries, with C, Python, Rust, and WebAssembly interfaces that decode and encode AC-4 as well as AC-3 and E-AC-3 (TrueHD is in the C interface only so far). | [Library](docs/library/index.md), [capabilities](docs/library/capabilities.md) |
-| **Forge** — `forge` + `forge-gui` | CLI and GUI for encoding, decoding, inspection, quality checks, and live audio. `forge` reads and writes AC-4, and so does the GUI: its QC, player, and object pages read it, and its encoder page and Objects tab write it, with several substreams and presentations, objects, and a content signature made with your own key. `forge` also decodes, inspects and wraps TrueHD and MLP and encodes TrueHD; the GUI opens, plays and checks both and encodes TrueHD. Both build AC-3 and E-AC-3 karaoke streams, the GUI in a Karaoke flow. | [Forge](docs/forge/index.md), [CLI](docs/forge/cli/index.md), [GUI](docs/forge/gui/index.md) |
-| **Crucible** — `crucible` | Captures desktop applications separately and positions them in an Atmos scene. Runs on Windows and Linux; macOS code builds in CI but has not run with audio hardware. It uses the AC-3, E-AC-3 and Atmos codec only, so it has no AC-4 and no TrueHD. | [Crucible](docs/crucible/index.md), [install](docs/crucible/install.md) |
-| **Hearth** — `hearth` | Plays streams through speakers, a receiver, or network sinks. The desktop player decodes for local outputs, passes AC-3 and E-AC-3 to a receiver chosen in its output picker, plays to network sinks, plays AC-4, and has a Karaoke page with timed lyrics and a microphone. The ESP32-S3 and ESP32-C6 sinks play in Sendspin groups on hardware; an ESP32-P4 or ESP32-S3 sink built with the AC-4 decoder takes AC-4 in a group, and the published sink images have that decoder off. Hearth for Android is a sink for Android TV that passes AC-3 and E-AC-3 to a receiver; it is built from source and has no release package. Hearth does not play TrueHD or MLP. | [Hearth](docs/hearth/index.md), [user guide](docs/hearth/desktop-player.md), [Android](docs/hearth/android.md), [Karaoke](docs/karaoke/index.md) |
+| **The library**: `iclforge::<library>` | Decodes and encodes AC-3, E-AC-3 with Atmos objects (JOC), AC-4, TrueHD and MLP. It also has container, metadata, quality, and platform-audio libraries. There are C, Python, Rust, and WebAssembly interfaces. | [Library](docs/library/index.md), [capabilities](docs/library/capabilities.md) |
+| **Forge**: `forge` + `forge-gui` | A CLI and a GUI to encode, decode, inspect and check streams, and to work with live audio. The two programs read and write AC-3, E-AC-3, AC-4 and TrueHD, and read MLP. The CLI also writes MLP. They also make AC-3 and E-AC-3 karaoke streams. The GUI can sign an AC-4 stream with your key. Some functions are only in the CLI, for example `cut`, `cat` and `remux`. | [Forge](docs/forge/index.md), [CLI](docs/forge/cli/index.md), [GUI](docs/forge/gui/index.md) |
+| **Crucible**: `crucible` | Captures each desktop application and puts it at a position in an Atmos scene. It runs on Windows and Linux. The macOS code builds in CI, but there is no test of it with audio hardware. The output is AC-3, E-AC-3, Atmos or TrueHD 5.1. There is no AC-4. | [Crucible](docs/crucible/index.md), [install](docs/crucible/install.md) |
+| **Hearth**: `hearth` | Plays streams through speakers, a receiver, or network sinks. The desktop player decodes AC-3, E-AC-3, AC-4, TrueHD and MLP. It can send AC-3, E-AC-3 and TrueHD to a receiver without decoding. It also has a Karaoke page with timed lyrics and a microphone. ESP32 sinks, `hearth-player` and Hearth for Android play in Sendspin groups. `hearth-player` makes a Windows, Linux or macOS computer a sink with no window. Hearth for Android sends the stream to a receiver, or decodes it if the receiver does not accept it. | [Hearth](docs/hearth/index.md), [user guide](docs/hearth/desktop-player.md), [hearth-player](docs/hearth/player.md), [Android](docs/hearth/android.md), [Karaoke](docs/karaoke/index.md) |
 
-The AC-3, E-AC-3, AC-4 and TrueHD codecs link no other codec library, FFmpeg included. The FFmpeg
-command-line tools, and a librempeg build for AC-4, are used during development as independent
-decoders to check output against; the build does not depend on them. Hearth's Sendspin transport
-links libFLAC and Opus for the audio formats Sendspin itself defines.
+The codecs link no other codec library, and the build does not use FFmpeg. During development, the FFmpeg
+command-line tools check the output as an independent decoder. A build of librempeg does the same for
+AC-4. Hearth's Sendspin transport links libFLAC and Opus for the audio formats that Sendspin uses.
 
 **Standards and trademarks.** "Dolby", "Dolby Digital", "Dolby TrueHD" and "Dolby Atmos" are
-trademarks of Dolby Laboratories. This project implements the openly published standards — ATSC
-A/52:2018 (of which E-AC-3 is normative Annex E), ETSI TS 102 366, ETSI TS 103 420 and ETSI TS
-103 190 (AC-4) — and is not affiliated with, endorsed by, or certified by Dolby Laboratories.
-TrueHD and MLP have no openly published standard: that codec is written from a specification
-supplied by the project's owner ([the plan] says what it is
-and how the code is checked).
-Code and documentation use the technical names AC-3, E-AC-3, AC-4 and TrueHD. Whether the patents reading on
-these formats matter for your use is your problem to assess, not something this project
-resolves.
+trademarks of Dolby Laboratories. This project implements openly published standards: ATSC A/52:2018
+(E-AC-3 is its normative Annex E), ETSI TS 102 366, ETSI TS 103 420 and ETSI TS 103 190 (AC-4). It is not affiliated with, endorsed by, or certified by Dolby Laboratories.
 
-**Status.** The API is not stable — releases so far are 0.x betas; the Latest release badge
-above shows the current one, and [CHANGELOG.md](CHANGELOG.md) records what each contains.
+TrueHD and MLP have no openly published standard. That codec comes from a specification that the owner
+of the project supplied. [TrueHD and MLP](docs/concepts/truehd.md#no-published-standard) explains this.
+The code and the documentation use the technical names AC-3, E-AC-3, AC-4 and TrueHD.
 
-**Names.** The family was called AC3Forge, and its programs `ac3cli`, `ac3gui`, `ac3hearth` and
-`ac3crucible`, up to the pre-release 0.10.0-beta.1. [Renamed](docs/renamed.md) gives the old name
-and the new one of every program, library, package and setting, for someone who installed a
-pre-release or built against one.
+There can be
+patents on these formats. You must find out if they have an effect on your use. This project does not
+give an answer to that question.
 
-**CI.** A pull request runs a gate: the static checks, then a Linux GCC build with every test and
-the gold-reference gate. The merge queue runs the gate again on the merged tree, with the Qt GUI
-built, and adds Windows MSVC and, for a change under `src/`, a speed and a heap-churn comparison
-against the commit the entry is queued on. After a merge, one run at a time builds and tests the
-other compilers and platforms (Linux Clang and arm64, Windows clang-cl, macOS), and a nightly run
-adds the sanitizers, coverage, the ABI gate and the FFmpeg validation. `Branch Name`,
-`CI Status` and the dependency review are the required checks. The stages are in
-[CI for many agents](docs/ci-agentic.md); toolchain versions and what each leg covers are in
-[Verified configuration](docs/building.md#verified-configuration); what has run on real hardware
-is in [Where it runs](#where-it-runs).
+**Status.** The API is not stable. All releases at this time are 0.x betas. The Latest release badge
+above shows the newest one, and [CHANGELOG.md](CHANGELOG.md) records the contents of each release.
 
-**Also in the tree:** **Shield Atmos Demo** (`apps/demos/android/`) streams live, controller-driven
-Atmos object motion out an NVIDIA Shield's HDMI passthrough to a real AV receiver, sideload-only
-— see [docs/platforms/android.md](docs/platforms/android.md) — and the **browser demos**
-(`apps/demos/wasm/`) decode and encode AC-3 and E-AC-3 in a page over the library compiled to
-WebAssembly; the AC-4 module beside them has no demo page. Both demonstrate the library rather
-than being products of their own.
+**Names.** Up to the pre-release 0.10.0-beta.1, the name of the family was AC3Forge. Its programs were
+`ac3cli`, `ac3gui`, `ac3hearth` and `ac3crucible`. If you used a pre-release, [Renamed](docs/renamed.md)
+gives the old and new names of each program, library, package and setting.
+
+**CI.** Each pull request must pass a gate. The gate does the static checks, a Linux GCC build with all
+the tests, and the gold-reference gate. The merge queue then runs the gate on the merged tree, with the
+Qt GUI and Windows MSVC. For a change to a library's code, it also compares the speed and the heap use
+with the commit before.
+
+After a merge, CI builds and tests the other compilers and platforms: Linux Clang and arm64, Windows
+clang-cl, and macOS. A run each night adds the sanitizers, coverage, the ABI gate and the FFmpeg
+validation. The necessary checks are `Branch Name`, `CI Status` and the dependency review. For more data,
+see:
+
+- [CI for many agents](docs/ci-agentic.md): the stages
+- [Verified configuration](docs/building.md#verified-configuration): the toolchain versions and the
+  contents of each job
+- [Where it runs](#where-it-runs): the tests on real hardware.
+
+**Demonstrations.** The repository also has two demonstrations of the library. They are not products.
+
+- **Shield Atmos Demo** (`apps/demos/android/`) sends live Atmos objects from an NVIDIA Shield to an AV
+  receiver through HDMI. You move the objects with a controller. You must sideload the application. See
+  [docs/platforms/android.md](docs/platforms/android.md).
+- The **browser demos** (`apps/demos/wasm/`) decode and encode AC-3, E-AC-3, AC-4 and TrueHD in a web
+  page. They use the library as WebAssembly.
 
 ## SAST Tools
 
 - [PVS-Studio](https://pvs-studio.com/en/pvs-studio/?utm_source=website&utm_medium=github&utm_campaign=open_source) -
   static code analyzer for Enterprise (C, C++, C#, Go, and Java) and Web (JS and TS) development.
-  It is run on this project as a trial alongside CodeQL, SonarCloud and the other analyses above.
+  This project uses it as a trial, together with CodeQL, SonarCloud and the other analyses above.
 
 ## Limits
 
-**Object playback in Dolby decoders.** Dolby's decoder requires a keyed authenticity tag before
-it reconstructs the objects of an E-AC-3 Atmos stream. This project does not ship a key. An
-operator with a key can [sign](docs/library/signing.md) a stream; otherwise Dolby's decoder plays
-its 5.1 bed.
+**Object playback in Dolby decoders.** Dolby's decoder reconstructs the objects of an E-AC-3 Atmos stream
+only if the stream has a keyed authenticity tag. This project does not supply a key. If you have a key,
+you can [sign](docs/library/signing.md) a stream. If not, Dolby's decoder plays its 5.1 bed.
 
-**Bit-rate modes.** AC-3 is constant bit rate because its frame size is selected from a fixed
-table. E-AC-3 supports constant and variable bit rate, and AC-4 constant, average and variable.
+**Bit-rate modes.** AC-3 has only a constant bit rate, because its frame sizes come from a fixed table.
+E-AC-3 has constant, average and variable bit rates, and so does AC-4.
 
-**Limits of independent checking.** Enhanced coupling, transient pre-noise processing, and JOC
-object decoding have no external reference decoder. These paths are scored with the in-repo
-decoder. The AC-4 standard has no conformance clause, reference decoder or test vector with
-expected output: the decoder is scored against Dolby Encoding Engine's encodes of known sources
-and, where it can read them, librempeg's decoder, which does not decode AC-4's immersive element
-or objects. See
-[where the oracles do not reach](docs/verification.md#where-the-oracles-dont-reach) and
-[Validation: AC-4](docs/verification.md#ac-4). No listening panel has been run; published quality
-values are waveform or model-based measures.
+**Limits of independent checks.** There is no external reference decoder for enhanced coupling, transient
+pre-noise processing, and JOC object decoding. The decoder in this repository is the only check for
+them.
 
-**TrueHD and MLP.** The library is checked against FFmpeg's `truehd` and `mlp` encoders and
-decoder, which is all the independent checking it has: no Dolby decoder, disc player or receiver has
-read what it writes, and the MP4, Matroska, MPEG-TS and IEC 61937 (MAT) layouts are FFmpeg's, each
-with FFmpeg as its one oracle. The Atmos substream and its object metadata, noise generator 1 and
-heavy DRC are not built, and neither are the Python, JavaScript and Rust bindings, Hearth, Crucible
-or the Forge GUI. See [Capabilities](docs/library/capabilities.md#truehd-and-mlp) and
+The AC-4 standard has no conformance clause, no reference decoder and no test vectors.
+
+Thus the project compares the AC-4 decoder with streams that Dolby Encoding Engine made from known
+sources. It also compares it with librempeg's decoder, which does not decode the immersive element or objects of AC-4. See [where the oracles do not reach](docs/verification.md#where-the-oracles-dont-reach) and
+[Validation: AC-4](docs/verification.md#ac-4). There is no listening test with people. The published
+quality values come from the waveform or from a model.
+
+**TrueHD and MLP.** The main independent checks are FFmpeg's `truehd` and `mlp` encoders and its decoder.
+FFmpeg is the only check for the MP4, Matroska, MPEG-TS and IEC 61937 (MAT) layouts. Atmos in TrueHD is
+provisional, because no decoder outside this repository reads the objects. Heavy DRC is not built.
+
+See [Capabilities](docs/library/capabilities.md#truehd-and-mlp) and
 [Validation: TrueHD](docs/verification.md#truehd-and-mlp).
 
-**Content signing and protected files.** An AC-4 stream can carry a content signature that the
-operator makes with their own key and certificate chain (`forge ac4-sign`, `ac4-verify`); no key or
-certificate ships, and nothing is signed or checked unless asked. Nothing signs or checks a
-TrueHD stream. An MP4 whose audio is protected (Common Encryption) is refused by name; nothing
-decrypts it. See [Signing](docs/library/signing.md#ac-4-content-signing) and
-[Common Encryption](ROADMAP.md#proposed).
+**Content signing and protected files.** You can sign an AC-4 stream with your own key and certificate
+chain (`forge ac4-sign`), and check a signature (`ac4-verify`). The project supplies no key and no
+certificate. It signs or checks a stream only if you tell it to.
 
-**AC-4 containers and receivers.** Matroska registers no codec ID for AC-4, so `forge mkv` refuses
-it; MP4, CMAF and MPEG-TS carry it. No receiver found accepts AC-4 over IEC 61937, so no AC-4 burst
-has reached hardware, and WASAPI, PipeWire and Core Audio have no AC-4 passthrough format:
-`forge play` and Hearth decode AC-4 to PCM.
+If an MP4 file has Common Encryption, the
+reader refuses it and gives the reason. No part of the project decrypts such a file. See
+[Signing](docs/library/signing.md#ac-4-content-signing) and [Common Encryption](ROADMAP.md#proposed).
 
-[Validation](docs/verification.md) covers object playback and independent checking in full: what
-object reconstruction means in practice, and which streams FFmpeg can check independently versus
-only the in-repo decoder. Real-hardware confirmation by platform is in
-[Where it runs](#where-it-runs), below.
+**AC-4 containers and receivers.** MP4, CMAF and MPEG-TS carry AC-4. Matroska has no registered codec ID
+for AC-4, so `forge mkv` refuses it. The project knows of no receiver that accepts AC-4 through
+IEC 61937, and there is no test of it on hardware. WASAPI, PipeWire and Core Audio also have no AC-4
+passthrough format. Thus `forge play` and Hearth decode AC-4 to PCM.
+
+[Validation](docs/verification.md) gives all the details about object playback and independent checks. It
+also shows which streams FFmpeg can check, and which streams only the decoder in this repository can
+check.
 
 ## Where it runs
 
-CI builds every target below. Windows, Linux, macOS, WebAssembly and the emulated targets run
-their tests there too; the ESP32-C6 and ESP32-P4 are built only, since no emulator runs them.
-Beyond that:
+CI builds all of the targets in this table. It also runs the tests for Windows, Linux, macOS, WebAssembly
+and the emulated targets. CI only builds the ESP32-C6 and the ESP32-P4, because no emulator runs them. The
+last two columns show the results in emulation and on real hardware:
 
 | Target | What runs there | Under emulation | Real hardware |
 |---|---|:---:|:---:|
 | Windows x64 | Library, `forge`, `forge-gui`, Hearth, Crucible | — | ✅¹ |
 | Linux x64 / arm64 | Library, `forge`, `forge-gui`, Hearth, Crucible | — | ✅² |
 | Raspberry Pi 4B | Everything Linux arm64 runs | — | ✅³ |
-| macOS arm64 / Intel | Library, `forge`, `forge-gui`, Hearth; Crucible compiles | — | ✗⁴ |
-| Android (NVIDIA Shield) | Shield Atmos Demo, sideload-only; Hearth for Android, a Sendspin sink built from source | — | ✅⁵ |
-| WebAssembly | Decode and encode AC-3 and E-AC-3 in a browser page; the AC-4 module builds and has no page | — | ✅⁶ |
-| ESP32-S3 | Hearth (`hearth_sink` Sendspin player, `i2s_player`); decode (every layout/tool, Atmos objects) or encode (2/0, 5.1), with AC-4 decode behind `CONFIG_ICLFORGE_AC4`; reusable ESP-IDF component | ✅ correct | ✅⁷ |
-| ESP32-C3 | Decode only, fixed-point tier (no FPU), same component | ✅ correct | —⁸ |
-| ESP32-C6 | Decode, fixed-point tier, same component; timed on a board with and without Wi-Fi | — | ✅⁹ |
-| ESP32-P4 | Decode in the float tier, same component, with AC-4 decode behind `CONFIG_ICLFORGE_AC4`; `hearth_sink` on revision 1.x boards | — | ✅¹⁰ |
-| Bare metal (`arm-none-eabi`) | Decode or encode, `iclforge::ac3_minimal`; AC-4 decode in a probe of its own | ✅ correct | —¹¹ |
+| macOS arm64 / Intel | Library, `forge`, `forge-gui`, Hearth. Crucible only compiles | — | ✗⁴ |
+| Android (NVIDIA Shield) | Shield Atmos Demo (sideload only) and Hearth for Android, a Sendspin sink | — | ✅⁵ |
+| WebAssembly | Decode and encode AC-3 and E-AC-3 in a browser page. The AC-4 and TrueHD modules have no page | — | ✅⁶ |
+| ESP32-S3 | Hearth (`hearth_sink` Sendspin player, `i2s_player`). Decode (all layouts and tools, Atmos objects) or encode (2/0, 5.1). AC-4 decode with `CONFIG_ICLFORGE_AC4`. An ESP-IDF component for other projects | ✅ correct | ✅⁷ |
+| ESP32-C3 | Decode only, fixed-point tier (no FPU), with the same component | ✅ correct | —⁸ |
+| ESP32-C6 | Decode, fixed-point tier, with the same component. Measured on a board with and without Wi-Fi | — | ✅⁹ |
+| ESP32-P4 | Decode, float tier, with the same component. AC-4 decode with `CONFIG_ICLFORGE_AC4`. `hearth_sink` | — | ✅¹⁰ |
+| Bare metal (`arm-none-eabi`) | Decode or encode with `iclforge::ac3_minimal`. AC-4 decode in a different probe | ✅ correct | —¹¹ |
 
-1. Capture, monitor playback, `spatial` rendering and exclusive-mode IEC 61937 passthrough
-   (AC-3, E-AC-3 and signed Atmos) are all confirmed, an Onkyo TX-RZ740 over HDMI.
+1. An Onkyo TX-RZ740 receiver on HDMI confirmed capture, monitor playback, `spatial` rendering and
+   exclusive-mode IEC 61937 passthrough. The passthrough formats were AC-3, E-AC-3 and signed Atmos.
 2. Bitstream output to a real receiver, on one machine.
-3. Full test suite on the board plus Atmos over HDMI to a powered AVR.
-4. Nothing has captured or played a sound; the Core Audio process tap has never been created.
-5. Live objects out HDMI to a receiver, on real 2017 Shield hardware. Hearth for Android has one
-   recorded run on a Shield and a receiver.
-6. Demo pages built and published live.
-7. Real time on the board for every decode fixture. AC-3 2/0 and E-AC-3 2/0 encode in real time,
-   AC-3 5.1 encode sits at the real-time line, and the other encode rows run 1.3x to 1.7x over —
-   see [the capability table](docs/platforms/bare-metal/esp32-s3.md#what-the-part-can-and-cannot-do).
-8. Correct under `qemu-riscv32`: twelve of fourteen fixtures, byte-identical to the x86 host and
-   Cortex-M3 leg; no board has run it, and the two 7.1.4 rows don't fit in its SRAM.
-9. All fourteen fixtures on a board, PCM identical to the other fixed-tier legs. With the
-   network up, AC-3 and E-AC-3 5.1 decode in real time; E-AC-3 7.1 does not. QEMU does not
-   emulate the part. [ESP32-C6](docs/platforms/bare-metal/esp32-c6.md).
-10. Every fixture decodes in real time on a board at 360 MHz, the ceiling of the revision 1.3
-    silicon it carries, with no network. AC-4 from an HTTP source with Wi-Fi up: 2.0 in SIMPLE mode
-    decodes at 0.15 of a frame's time and in A-SPX mode at 0.21, 5.1 at 0.42 in SIMPLE mode, 0.53
-    in A-SPX mode and 0.58 and 0.63 with A-CPL modes 2 and 3, and 5.1.4 at 0.94 to 1.15. Built with
-    the decoder, the sink takes AC-4 to 5.1 in a Sendspin group. QEMU does not emulate the part.
-    [ESP32-P4](docs/platforms/bare-metal/esp32-p4.md).
-11. Correct under QEMU's `mps2-an385`; no real silicon.
+3. All the tests on the board, and Atmos through HDMI to an AV receiver.
+4. There is no test with real sound. The Core Audio process tap was never created on hardware.
+5. Live objects through HDMI to a receiver, on a 2017 Shield. Hearth for Android also played on a Shield
+   with a receiver.
+6. The demo pages are published.
+7. The board decodes all the fixtures in real time, and encodes AC-3 2/0 and E-AC-3 2/0 in real time.
+   The AC-3 5.1 encode is at the real-time limit. The other encodes are 1.3 to 1.7 times too slow. See
+   [the capability table](docs/platforms/bare-metal/esp32-s3.md#what-the-part-can-and-cannot-do).
+8. Twelve of the fourteen fixtures are correct in `qemu-riscv32`. They are byte-identical to the x86 host
+   and the Cortex-M3. The two 7.1.4 fixtures are too large for the SRAM. There is no test on a board.
+9. All fourteen fixtures are correct on a board, with the same PCM as the other fixed-point targets. With
+   the network on, AC-3 and E-AC-3 5.1 decode in real time, but E-AC-3 7.1 does not. QEMU does not emulate
+   this part. See [ESP32-C6](docs/platforms/bare-metal/esp32-c6.md).
+10. A board at 360 MHz, with no network, decodes all the fixtures in real time. With Wi-Fi on, it decodes
+    AC-4 2.0 and 5.1 in real time. AC-4 5.1.4 is near the real-time limit. QEMU does not emulate this
+    part. [ESP32-P4](docs/platforms/bare-metal/esp32-p4.md) gives the measurements.
+11. Correct in QEMU's `mps2-an385`. There is no test on real silicon.
 
-AC-4 has been run on boards on the ESP32-P4 and the ESP32-S3 (its state in PSRAM, 2.0 in real
-time), and on the Cortex-M3 leg. The C6 builds it in the fixed-point tier; a decode does not fit
-beside WiFi, and on a board the play is refused.
+AC-4 decodes on ESP32-P4 and ESP32-S3 boards and on the emulated Cortex-M3. The S3 keeps its state in
+PSRAM and decodes 2.0 in real time. The C6 can build the decoder, but it does not have sufficient memory
+for a decode together with Wi-Fi.
 
-The complete codec surface is in
-[docs/library/capabilities.md](docs/library/capabilities.md). Minimum-footprint targets narrow it
-for memory, arithmetic and timing constraints. The platform and variant matrices, with the
-evidence behind each claim, are in
-[docs/platforms/](docs/platforms/index.md#reading-the-evidence).
+[Capabilities](docs/library/capabilities.md) lists all the functions of the codecs. The targets with a
+small memory have only some of these functions. [Platforms](docs/platforms/index.md#reading-the-evidence)
+compares the platforms and gives the evidence for each result.
 
 ## Building
 
-Requires CMake ≥ 3.28, Ninja, and — for the GUI, Hearth and Crucible — a prebuilt Qt kit, never
-from vcpkg: 6.5+ for the GUI, 6.8+ for Hearth and Crucible. Windows needs Visual Studio 2026
-(MSVC) or clang-cl 22; Linux needs GCC 16 or Clang 22. A
-[vcpkg](https://github.com/microsoft/vcpkg) checkout, which the desktop presets use (set
-`ICL_VCPKG_STORE` and the first configure makes one; `VCPKG_ROOT` still works), supplies fmt and Catch2, the libraries of the default Hearth build, and Boost and Tracy
-for the opt-in `adm` and `profiling` features. Configured without a preset, fmt and Catch2 fall
-back to a `FetchContent` build from source, and Hearth needs `-DICLFORGE_BUILD_HEARTH=OFF`
-unless its libraries are installed another way.
+You must have these tools:
+
+- CMake 3.28 or newer, and Ninja
+- a compiler: Visual Studio 2026 (MSVC) or clang-cl 23 on Windows, GCC 16 or Clang 23 on Linux
+- [vcpkg](https://github.com/microsoft/vcpkg), for the desktop presets
+- a prebuilt Qt, only for the applications with a window: 6.5+ for the Forge GUI, 6.8+ for Hearth and
+  Crucible. Do not use Qt from vcpkg.
+
+If you set `ICL_VCPKG_STORE`, the first configure step makes a copy of vcpkg. You can also use
+`VCPKG_ROOT`. vcpkg supplies fmt, Catch2 and the libraries of the default Hearth build. It also supplies
+Boost and Tracy for the optional `adm` and `profiling` features.
+
+If you do not use a preset, `FetchContent` builds fmt and Catch2 from source. You must then set
+`-DICLFORGE_BUILD_HEARTH=OFF`, or install the Hearth libraries yourself.
 
 ```bash
 cmake --preset config-windows-msvc-debug
@@ -207,12 +211,12 @@ cmake --build --preset build-windows-msvc-debug
 ctest --preset test-windows-msvc-debug
 ```
 
-Linux follows the same shape (`config-linux-gcc-debug`, etc.), with the GUI opt-in via
-`-DICLFORGE_BUILD_GUI=ON` rather than on by default. See
-[Quick start](docs/quickstart.md) for the shortest path and
-[Building from source](docs/building.md) for the rest — the full preset list, building without
-Qt, packaging, and per-platform notes. Cutting a release is covered in
-[docs/releasing.md](docs/releasing.md).
+On Linux, use the equivalent presets, for example `config-linux-gcc-debug`. To include the GUI on Linux, set
+`-DICLFORGE_BUILD_GUI=ON`.
+
+[Quick start](docs/quickstart.md) gives the shortest procedure. [Building from source](docs/building.md)
+lists all the presets, and tells you about packages, builds without Qt, and each platform.
+[Releasing](docs/releasing.md) gives the release procedure.
 
 ## Using it
 
@@ -222,43 +226,55 @@ forge ac4-encode in.wav out.ac4 192
 forge decode out.ac4 out.wav
 ```
 
-`forge`'s commands cover encoding, decoding, muxing, inspection, QC and live capture, for AC-3,
-E-AC-3 and AC-4, and decoding, inspection, muxing and encoding for TrueHD (`forge truehd-encode`, and `truehd-atmos` for a provisional Atmos stream);
-run it with no arguments for the full listing.
-`forge-gui` is a Qt Quick front end over the same library: file and live-capture encoding, a plan
-view for placing objects, channel-level metering, QC, a stream player, an object inspector, a
-Karaoke flow and project files.
-AC-4 works in file encoding (objects included), QC, the player and the inspector, and is refused
-in a live session. The pair is [Forge](docs/forge/index.md).
-For the C++ API — two headers and about a dozen lines to encode a frame — see
-[Quick start](docs/quickstart.md) or [Library conventions](docs/library/index.md).
+`forge` has commands to encode, decode, mux, inspect and check streams, and to capture live audio. Run it
+without arguments to see all the commands. `forge truehd-encode` writes TrueHD, and `forge truehd-atmos`
+writes a provisional Atmos stream.
+
+`forge-gui` is a Qt Quick application that uses the same library. It can:
+
+- encode files and live audio
+- show the objects on a plan of the room, where you can move them
+- show the level of each channel
+- check, play and inspect streams
+- make karaoke streams
+- save projects.
+
+You can use AC-4 for all of these except live audio and karaoke. See [Forge](docs/forge/index.md).
+
+With the C++ API, you include two headers and write about 12 lines of code to encode a frame. See
+[Quick start](docs/quickstart.md) and [Library conventions](docs/library/index.md).
 
 ## Validation
 
-Quality is measured, not asserted, and checked six independent ways — a normative in-repo
-decoder, FFmpeg as an external oracle, independent Python transcriptions of the spec, Dolby's own
-tooling, fuzzing in both directions, and an encoder/decoder mirror self-check — all
-platform-independent, since every coding decision Forge or Crucible makes is a call into
-`iclforge::ac3`, or into the AC-4 library for AC-4. What each check reaches and where it runs out:
-[Validation](docs/verification.md). AC-4 is checked against Dolby Encoding Engine's streams,
-MediaInfo's readings, librempeg's decoder and a second transcription of its syntax:
-[Validation: AC-4](docs/verification.md#ac-4). TrueHD is lossless, so FFmpeg's strict decode of
-what the library writes, and of what FFmpeg's encoders write, is held to the source sample for
-sample: [Validation: TrueHD](docs/verification.md#truehd-and-mlp).
-The quality numbers themselves — gated SNR and ViSQOL MOS-LQO trends, and a release-by-release
-comparison against FFmpeg and Dolby DEE — live on [Quality trend](docs/quality-trend.md) and
-[Landscape](docs/landscape.md) instead of as a snapshot here that could drift stale.
+The project measures the quality of its output. There are six types of check:
 
-Validation runs both ways. Every release also publishes a
-[conformance vector set](docs/conformance-vectors.md): 60 AC-3, E-AC-3 and Atmos streams covering
-each coding tool, layout and sample rate this encoder produces, with the source PCM, expected
-decode hashes and a manifest saying which of them FFmpeg can and cannot read — so another
-implementation has something concrete to test against. The set has no AC-4 or TrueHD streams. No free ATSC
-or ETSI conformance bitstreams exist publicly.
+- the decoder in this repository, which follows the standards
+- FFmpeg, as an external decoder
+- independent Python transcriptions of the standards
+- Dolby's own tools
+- fuzz tests of the encoders and the decoders
+- a comparison of the internal state of the encoder and the decoder.
 
-Before linking the decoder against bytes from the internet, read the
-[threat model](docs/threat-model.md): what is trusted and what is not, the memory-safety posture
-and where the raw-pointer boundaries are, the per-access-unit resource limits, and the gaps.
+These checks do not change with the platform, because Forge and Crucible make all their coding decisions
+in the library. [Validation](docs/verification.md) explains the function and the limits of each check.
+
+For [AC-4](docs/verification.md#ac-4), the references are Dolby Encoding Engine's streams, MediaInfo,
+librempeg's decoder and a second transcription of the syntax. TrueHD is lossless, so the decoded samples
+must be equal to the source samples. FFmpeg does this check in the two directions
+([Validation: TrueHD](docs/verification.md#truehd-and-mlp)).
+
+[Quality trend](docs/quality-trend.md) shows the SNR and ViSQOL MOS-LQO results through time.
+[Landscape](docs/landscape.md) compares the releases with FFmpeg and Dolby DEE.
+
+Each release also has a [conformance vector set](docs/conformance-vectors.md), which you can use to test a
+different implementation. It has 60 AC-3, E-AC-3 and Atmos streams, for each coding tool, layout and
+sample rate of this encoder. It includes the source PCM, the hashes of the decoded output, and a manifest
+that shows which streams FFmpeg can read. There are no AC-4 or TrueHD streams in the set. ATSC and ETSI do
+not publish free conformance streams.
+
+Read the [threat model](docs/threat-model.md) before you use the decoder on data from the internet. It
+tells you which data the decoder trusts, how the code protects memory, the resource limits for each access
+unit, and the known gaps.
 
 ## Repository layout
 
@@ -399,40 +415,42 @@ docs/           the site source — see Documentation below; docs-snippets/ hold
                 tables it includes, and overrides/ its home page template
 ```
 
-The standards documents are not redistributed; `spec/` is gitignored. See
-[docs/building.md](docs/building.md#the-standards-documents) if you need to re-run the table
-generators in `tools/`.
+This repository does not contain the standards documents, and Git ignores the `spec/` directory. If you
+must run the table generators in `tools/` again, see
+[docs/building.md](docs/building.md#the-standards-documents).
 
 ## Documentation
 
 The published site is
-[iainchesworthlabs.github.io/iclforge](https://iainchesworthlabs.github.io/iclforge/), built from
-`docs/` with MkDocs.
+[iainchesworthlabs.github.io/iclforge](https://iainchesworthlabs.github.io/iclforge/). MkDocs builds it
+from `docs/`.
 
-- [Quick start](docs/quickstart.md) — install Forge, build from source, or flash a Hearth sink.
-- [Concepts](docs/concepts/index.md) — AC-3, E-AC-3, Atmos, JOC, AC-4 and TrueHD without assumed domain knowledge.
-- [Platforms](docs/platforms/index.md) — operating systems, boards, browser support, and evidence.
-- [Capabilities](docs/library/capabilities.md) — the authority for supported codec features and limits.
-- [Karaoke](docs/karaoke/index.md) — playing, timing, singing and making karaoke streams.
-- [AC-4 in the library](docs/library/ac4.md) — the AC-4 decoder and encoder API.
-- [TrueHD and MLP in the library](docs/library/truehd.md) — the TrueHD decoder and encoder API.
-- [Validation](docs/verification.md) — checks, independent references, and coverage gaps.
-- [Performance and quality](docs/performance-quality.md) — current measures and append-only trend histories.
-- [Contributing](CONTRIBUTING.md) — repository structure, documentation ownership, and validation requirements.
+- [Quick start](docs/quickstart.md): install Forge, build from source, or install a Hearth sink.
+- [Concepts](docs/concepts/index.md): an introduction to AC-3, E-AC-3, Atmos, JOC, AC-4 and TrueHD.
+- [Platforms](docs/platforms/index.md): operating systems, boards, browsers, and evidence.
+- [Capabilities](docs/library/capabilities.md): the full list of codec functions and limits.
+- [Karaoke](docs/karaoke/index.md): how to play, time, sing and make karaoke streams.
+- [AC-4 in the library](docs/library/ac4.md): the AC-4 decoder and encoder API.
+- [TrueHD and MLP in the library](docs/library/truehd.md): the TrueHD decoder and encoder API.
+- [Validation](docs/verification.md): the checks, the independent references, and the gaps.
+- [Performance and quality](docs/performance-quality.md): the current measurements and their history.
+- [Contributing](CONTRIBUTING.md): the structure of the repository and the rules for contributions.
 
-Product documentation starts at [Forge](docs/forge/index.md),
+The documentation of each product starts at [Forge](docs/forge/index.md),
 [Crucible](docs/crucible/index.md), and [Hearth](docs/hearth/index.md).
 
 ## Licence
 
 Copyright (C) 2026 Iain Chesworth.
 
+<!-- ste-off: this is the standard GPL notice -->
 ICL Forge is free software: you can redistribute it and/or modify it under the terms of the GNU
 General Public License as published by the Free Software Foundation, either version 3 of the
 License, or (at your option) any later version. It is distributed in the hope that it will be
 useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
 FITNESS FOR A PARTICULAR PURPOSE. See the full text in [LICENSE](LICENSE).
+<!-- ste-on -->
 
-GPL-3.0 is copyleft: anything that links this library must be distributed under the GPL too.
-The choice is deliberate. The licence covers this source only — it grants no rights in the
-standards it implements, and says nothing about any patents reading on AC-3, E-AC-3 or AC-4.
+GPL-3.0 is a copyleft licence. If you distribute software that links this library, you must distribute it
+under the GPL also. This is an intentional decision. The licence applies only to this source
+code. It gives you no rights in the standards, and it says nothing about patents on AC-3, E-AC-3 or AC-4.

@@ -19,7 +19,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
-REF = re.compile(r"(iainchesworthlabs/icl-common-infra/[^\s@]+)@[0-9a-f]{40}(?: # \S+)?")
+REF = re.compile(r"(iainchesworthlabs/icl-common-infra/[^\s@]+)@[0-9a-f]{40}(?: #[^\n]*)?")
 
 
 def main() -> int:

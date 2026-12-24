@@ -19,7 +19,9 @@ MediaInspector::~MediaInspector() {
     }
 }
 
-void MediaInspector::request(const std::string& path, bool reread) {
+void MediaInspector::request(const std::string& path, bool reread,
+                             std::optional<std::uint64_t> track) {
+    const Asked item{.path = path, .track = track};
     {
         const std::scoped_lock lock(mutex_);
         ++asked_;
@@ -27,10 +29,10 @@ void MediaInspector::request(const std::string& path, bool reread) {
             // Replaced before it started: settled, with nothing to hand out.
             ++settled_;
         }
-        pending_ = path;
+        pending_ = item;
         pending_reread_ = reread;
-        if (wanted_ != path) {
-            wanted_ = path;
+        if (wanted_ != item) {
+            wanted_ = item;
             latest_.reset();
         }
     }
@@ -61,38 +63,38 @@ void MediaInspector::run(const std::stop_token& stop) {
         if (stop.stop_requested()) {
             return;
         }
-        const std::string path = std::move(*pending_);
+        const Asked item = std::move(*pending_);
         const bool reread = pending_reread_;
         pending_.reset();
         pending_reread_ = false;
 
         std::optional<MediaInfo> described;
-        const auto cached = std::ranges::find(cache_, path, &Entry::path);
+        const auto cached = std::ranges::find(cache_, item, &Entry::item);
         if (cached != cache_.end() && !reread) {
             described = cached->info;
         }
         lock.unlock();
 
         if (!described) {
-            auto loaded = loader_(path);
+            auto loaded = loader_(item.path, item.track);
             if (loaded) {
-                described = describe_media(path, *loaded);
+                described = describe_media(item.path, *loaded);
             } else {
                 MediaInfo failed;
-                failed.path = path;
+                failed.path = item.path;
                 failed.error = std::move(loaded.error());
                 described = std::move(failed);
             }
         }
 
         lock.lock();
-        // Newest first, one entry a path.
-        std::erase_if(cache_, [&path](const Entry& entry) { return entry.path == path; });
-        cache_.push_front(Entry{.path = path, .info = *described});
+        // Newest first, one entry an item.
+        std::erase_if(cache_, [&item](const Entry& entry) { return entry.item == item; });
+        cache_.push_front(Entry{.item = item, .info = *described});
         while (cache_.size() > cache_size_) {
             cache_.pop_back();
         }
-        if (path == wanted_) {
+        if (item == wanted_) {
             latest_ = *described;
         }
         ReadyFn callback = on_ready_;

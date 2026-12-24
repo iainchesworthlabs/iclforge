@@ -455,7 +455,6 @@ struct ReconstructionState {
             std::array<float, dsp::kQmfSubbands> object_real{};
             std::array<float, dsp::kQmfSubbands> object_imag{};
             std::array<std::array<float, dsp::kQmfSubbands>, kNumChannels5X> mix{};
-            std::array<std::array<float, 32>, kNumChannels5X> band_mix{};
         };
         static constexpr std::size_t kLanes = 2;
         std::array<LaneScratch, kLanes> lanes{};
@@ -466,13 +465,23 @@ struct ReconstructionState {
     };
     std::unique_ptr<QmfStateSingle> qmf_single{};
 
-    // The matrix from TWO frames back. The MDCT path never needs it: every
+    // What the six-block frame keeps of the previous one, besides its last
+    // data point in previous_matrix. The MDCT path never needs it: every
     // block it emits belongs to the frame being decoded, so previous_matrix
     // is always the right thing to ramp from. The QMF pair's kQmfDelay means
     // the first kQmfDelaySlots timeslots a call emits belong to the PREVIOUS
-    // frame's audio and must ramp across the previous frame's own pair -
-    // without this they would get a matrix one whole frame too new.
+    // frame's audio, and §6.6.5's rule for them is that frame's: its slopes,
+    // steps and data points (previous_shapes), and whether it had a frame to
+    // ramp from at all (previous_ramped).
+    std::vector<ObjectShape> previous_shapes{};
+    bool previous_ramped = false;
+    // The matrix it ramped from, two frames back, and the shapes that matrix
+    // was sent in.
     std::vector<recon_scalar_t> older_matrix{};
+    std::vector<ObjectShape> older_shapes{};
+    // Its first data point, in previous_matrix's layout. Empty unless one of
+    // its objects had two.
+    std::vector<recon_scalar_t> previous_first{};
 };
 
 // Reconstructs each JOC object's time-domain audio for one frame from the

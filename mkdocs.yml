@@ -108,6 +108,7 @@ nav:
           - TrueHD and MLP decoding and encoding: library/truehd.md
           - Measuring quality: library/quality.md
           - Object signing: library/signing.md
+          - API reference: library/api-reference.md
           - Header map: library/header-map.md
           - API stability: library/api-stability.md
       - Bindings:
@@ -167,7 +168,7 @@ nav:
   - Hearth:
       - Overview: hearth/index.md
       - Using the desktop player: hearth/desktop-player.md
-      - Hearth Player for Windows: hearth/player.md
+      - hearth-player (no window): hearth/player.md
       - Hearth for Android: hearth/android.md
       - An ESP32-S3 sink: hearth/sink-esp32-s3.md
       - An ESP32-C6 sink: hearth/sink-esp32-c6.md
@@ -188,6 +189,8 @@ nav:
           - Browser support: platforms/wasm.md
           - Decode demo: wasm-demo.md
           - Encode demo: wasm-encode-demo.md
+          - AC-4 demo: wasm-ac4-demo.md
+          - TrueHD demo: wasm-truehd-demo.md
       - Bare metal:
           - Overview: platforms/bare-metal/index.md
           - Cortex-M3 (QEMU reference): platforms/bare-metal/cortex-m3.md
@@ -206,6 +209,7 @@ nav:
       - Release notes: https://github.com/iainchesworthlabs/iclforge/blob/main/CHANGELOG.md
       - Renamed: renamed.md
       - Releasing: releasing.md
+      - Versions of this documentation: versions.md
       - Self-hosted CI runners: ci-self-hosted-runners.md
       - CI lane partitions: ci-lanes.md
       - CI for many agents: ci-agentic.md

@@ -83,6 +83,20 @@ void interleave(const iclforge::ac3::io::WavData& wav, std::span<const std::size
     }
 }
 
+// The narrowest word length an MLP stream can declare (TH spec §1.4: 16, 20 or 24 bits) that holds
+// every sample. A sample that is not a whole number of 24 bit steps counts as 24.
+int word_length_of(const iclforge::ac3::io::WavData& wav) {
+    std::uint32_t used = 0;
+    for (const std::vector<float>& channel : wav.channels) {
+        for (const float sample : channel) {
+            const double scaled = std::nearbyint(static_cast<double>(sample) * kFullScale);
+            used |= static_cast<std::uint32_t>(
+                static_cast<std::int32_t>(std::clamp(scaled, -kFullScale, kFullScale - 1.0)));
+        }
+    }
+    return (used & 0xFFU) == 0 ? 16 : (used & 0xFU) == 0 ? 20 : 24;
+}
+
 }  // namespace
 
 std::expected<Layout, std::string> layout_of(const iclforge::ac3::io::WavData& wav) {
@@ -98,7 +112,7 @@ std::expected<Layout, std::string> layout_of(const iclforge::ac3::io::WavData& w
     if (static_cast<std::size_t>(std::popcount(wav.channel_mask)) != count) {
         layout.warnings.push_back(fmt::format(
             "the WAV's channel mask names {} speakers for {} channels; the channels are taken in "
-            "the order decode writes them",
+            "the order L R C LFE Ls Rs Lrs Rrs",
             std::popcount(wav.channel_mask), count));
         return layout;
     }
@@ -616,7 +630,8 @@ std::expected<Outcome, Failure> encode_wav(const iclforge::ac3::io::WavData& wav
     config.channel_assignment = layout.assignment;
     config.sample_rate = wav.sample_rate;
     config.channels = static_cast<int>(wav.channels.size());
-    config.bits = 24;
+    config.bits = config.kind == th::StreamKind::kMlp ? word_length_of(wav) : 24;
+    const int spare_bits = 24 - config.bits;
     auto encoder = th::Encoder::create(config);
     if (!encoder) {
         return std::unexpected(Failure{.error = encoder.error()});
@@ -636,6 +651,11 @@ std::expected<Outcome, Failure> encode_wav(const iclforge::ac3::io::WavData& wav
     for (std::size_t at = 0; at < frames; at += kChunkFrames) {
         const std::size_t end = std::min(frames, at + kChunkFrames);
         interleave(wav, layout.wav_index, at, end, pcm);
+        if (spare_bits != 0) {
+            for (std::int32_t& sample : pcm) {
+                sample >>= spare_bits;  // the bits below are zero in every sample
+            }
+        }
         const auto units = encoder->encode(pcm);
         if (!units) {
             return std::unexpected(Failure{.error = units.error()});

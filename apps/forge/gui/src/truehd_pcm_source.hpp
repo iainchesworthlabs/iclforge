@@ -130,13 +130,9 @@ namespace forge_gui {
 // bare stream, or a container whose audio is TrueHD with no AC-3, E-AC-3 or AC-4 track beside it.
 [[nodiscard]] bool measures_as_truehd(const std::filesystem::path& path);
 
-// The WAVE_FORMAT_EXTENSIBLE speaker mask `forge decode` writes for `layout`: the speakers' bits when
-// the stream's channel order is the WAV's own (5.1 is), else 0.
-[[nodiscard]] std::uint32_t truehd_wav_channel_mask(
-    std::span<const iclforge::truehd::Channel> layout, int channels);
-
 // Writes the whole decode of `source` as the 24-bit WAV `forge decode` writes (the same 68-byte
-// header and the same samples), a window at a time. An empty string, or a sentence for the dialog.
+// header, the same channel order and the same samples), a window at a time. An empty string, or a
+// sentence for the dialog.
 [[nodiscard]] std::string write_truehd_wav24(TruehdPcmSource& source,
                                              const std::filesystem::path& path);
 

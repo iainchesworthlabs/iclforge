@@ -16,6 +16,8 @@ val releaseSigningAvailable = !releaseKeystorePath.isNullOrBlank() &&
     !releaseKeyAlias.isNullOrBlank() &&
     !releaseKeyPassword.isNullOrBlank()
 
+val noticesAssets = layout.buildDirectory.dir("notices-assets")
+
 android {
     namespace = "com.iclforge.hearth"
     // As the Shield app: 36 is the newest platform in the SDK repository, 34 the target actually
@@ -53,12 +55,18 @@ android {
                 arguments += listOf(
                     "-DANDROID_STL=c++_shared",
                     // The NDK ships no clang-scan-deps (see apps/demos/android/app/build.gradle.kts).
-                    "-DCMAKE_CXX_SCAN_FOR_MODULES=OFF"
+                    "-DCMAKE_CXX_SCAN_FOR_MODULES=OFF",
+                    // The third-party notices, which only CMake knows the versions for: written here
+                    // when the native side configures, and an asset of the APK (androidComponents below).
+                    "-DHEARTH_ANDROID_NOTICES_DIR=" + noticesAssets.get().asFile.invariantSeparatorsPath
                 )
+                // A release names its tag, for the version the notices carry; other builds ask git.
+                System.getenv("VERSION_TAG_INPUT")?.takeIf { it.isNotBlank() }?.let {
+                    arguments += "-DDERIVED_VERSION_OVERRIDE=$it"
+                }
                 // The one library the app loads. Without it AGP builds every target of the
                 // repository root and packages each shared object that comes out, none of which
-                // iclforge_hearth_jni needs (it links the sink and the protocol statically): about
-                // 5 MB of ac3, ac4, containers and the rest in an app that decodes nothing yet.
+                // iclforge_hearth_jni needs: it links the sink, the protocol and the decoders statically.
                 targets += listOf("iclforge_hearth_jni")
             }
         }
@@ -193,6 +201,7 @@ androidComponents {
         variant.sources.assets?.addStaticSourceDirectory(
             layout.buildDirectory.dir("font-assets").get().asFile.absolutePath
         )
+        variant.sources.assets?.addStaticSourceDirectory(noticesAssets.get().asFile.absolutePath)
         variant.androidTest?.sources?.assets?.addStaticSourceDirectory(
             layout.buildDirectory.dir("harness-assets").get().asFile.absolutePath
         )
@@ -203,6 +212,15 @@ tasks.matching {
     (it.name.startsWith("merge") && it.name.endsWith("Assets")) || it.name.contains("lint", ignoreCase = true)
 }.configureEach {
     dependsOn(stagedFonts)
+}
+// The native configure writes the notices, so the assets of a variant wait for that variant's.
+tasks.matching { it.name == "mergeDebugAssets" || it.name.contains("lintDebug", ignoreCase = true) ||
+        it.name == "generateDebugLintReportModel" || it.name == "lintAnalyzeDebug" }.configureEach {
+    dependsOn("externalNativeBuildDebug")
+}
+tasks.matching { it.name == "mergeReleaseAssets" || it.name.contains("lintVitalRelease", ignoreCase = true) ||
+        it.name == "generateReleaseLintVitalReportModel" || it.name == "lintVitalAnalyzeRelease" }.configureEach {
+    dependsOn("externalNativeBuildRelease")
 }
 tasks.matching { it.name.startsWith("merge") && it.name.endsWith("AndroidTestAssets") }.configureEach {
     dependsOn(harnessFixtures)

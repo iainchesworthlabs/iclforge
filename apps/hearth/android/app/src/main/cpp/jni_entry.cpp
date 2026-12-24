@@ -98,6 +98,13 @@ JNIEXPORT void JNICALL Java_com_iclforge_hearth_NativeSink_setExternalSource(JNI
     sink().set_external_source(external != JNI_FALSE);
 }
 
+// The channels of PCM the HDMI route takes now, as the bridge says: 2, 6 or 8.
+JNIEXPORT void JNICALL Java_com_iclforge_hearth_NativeSink_setPcmChannels(JNIEnv* /*env*/,
+                                                                          jobject /*self*/,
+                                                                          jint channels) {
+    sink().set_pcm_channels(static_cast<std::int32_t>(channels));
+}
+
 // Whether a stream is open on the device: when the app holds audio focus.
 JNIEXPORT jboolean JNICALL Java_com_iclforge_hearth_NativeSink_streaming(JNIEnv* /*env*/, jobject /*self*/) {
     return sink().streaming() ? JNI_TRUE : JNI_FALSE;

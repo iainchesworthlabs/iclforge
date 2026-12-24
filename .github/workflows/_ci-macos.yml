@@ -442,7 +442,7 @@ jobs:
         run: |
           set -euo pipefail
           shopt -s nullglob
-          zips=(packages/iclforge-hearth-*.zip)
+          zips=(packages/iclforge-hearth-[0-9]*.zip)
           if [ ${#zips[@]} -eq 0 ]; then
             echo "::error::cpack produced no iclforge-hearth-*.zip - the hearth component did not reach CPACK_COMPONENTS_ALL on macOS (cmake/Packaging.cmake) or its install rules produced nothing (apps/hearth/ui/CMakeLists.txt)."
             ls -1 packages/ || true
@@ -450,6 +450,13 @@ jobs:
           fi
           printf 'packaged: %s\n' "${zips[@]}"
           python3 tools/ci/check_hearth_package.py "${zips[0]}"
+          # hearth-player's own archive (apps/hearth/player/CMakeLists.txt), from the same cpack pass.
+          player=(packages/iclforge-hearth-player-*.zip)
+          if [ ${#player[@]} -eq 0 ]; then
+            echo "::error::cpack produced no iclforge-hearth-player-*.zip - the hearth_player component did not reach CPACK_COMPONENTS_ALL (cmake/Packaging.cmake) or its install rules produced nothing (apps/hearth/player/CMakeLists.txt)."
+            exit 1
+          fi
+          python3 tools/ci/check_hearth_package.py "${player[0]}"
 
       # The counterpart to the two Windows asserts above, for the files that
       # had no assertion at all: forge's generated man page and its four
@@ -544,8 +551,8 @@ jobs:
             packages/*.dmg.sha512
           if-no-files-found: error
 
-      # Feeds package-macos-universal below: a plain `cmake --install` of just
-      # the runtime component (forge/forge-gui, plus the man page/completions -
+      # Feeds package-macos-universal in _build.yml: a plain `cmake --install` of
+      # each application component (runtime is forge/forge-gui, plus the man page/completions -
       # see cmake/InstallLibrary.cmake's COMPONENT split), not a cpack
       # invocation - that job lipo-merges this leg's tree against
       # macos-llvm(-x64)'s counterpart into one universal bundle rather than
@@ -566,29 +573,59 @@ jobs:
       # generators, which install every requested component in the same
       # pass) - so the gap never showed up until something asked for
       # --component runtime on its own.
-      - name: Install runtime component (macOS universal merge)
+      #
+      # Hearth and Crucible are components of their own (cmake/Packaging.cmake), so each is a tree of
+      # its own here and a package of its own there.
+      #
+      # Each tree travels as a tar file. actions/upload-artifact stores a symbolic link as a copy of
+      # what it points to, and stores no permissions, so an app that travels as plain files arrives
+      # without its execute permission and with frameworks codesign refuses.
+      - name: Install the application components (macOS universal merge)
         if: (matrix.preset == 'macos-llvm' || matrix.preset == 'macos-llvm-x64') && inputs.do_package
         shell: bash
-        run: cmake --install "build/config-${MATRIX_PRESET}" --prefix stage --component runtime
+        run: |
+          set -euo pipefail
+          for component in runtime hearth crucible; do
+            cmake --install "build/config-${MATRIX_PRESET}" --prefix "stage/$component" --component "$component"
+          done
+          tar -cf macos-install-apps.tar -C stage .
         env:
           MATRIX_PRESET: ${{ matrix.preset }}
 
-      - name: Upload install tree (macOS universal merge)
+      - name: Upload the application trees (macOS universal merge)
         if: (matrix.preset == 'macos-llvm' || matrix.preset == 'macos-llvm-x64') && inputs.do_package
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: macos-install-runtime-${{ matrix.mac_arch }}
-          path: stage/
+          name: macos-install-apps-${{ matrix.mac_arch }}
+          path: macos-install-apps.tar
           if-no-files-found: error
 
-      # Nice-to-have companion to the runtime tree above: the library SDK
+      # hearth-player, for package-macos-universal to merge the same way into the release's one macOS
+      # archive of it (iclforge-hearth-player-<version>-Darwin.zip). A plain program without Qt, so
+      # the merge is one lipo.
+      - name: Install hearth-player (macOS universal merge)
+        if: (matrix.preset == 'macos-llvm' || matrix.preset == 'macos-llvm-x64') && inputs.do_package
+        shell: bash
+        run: cmake --install "build/config-${MATRIX_PRESET}" --prefix stage-player --component hearth_player
+        env:
+          MATRIX_PRESET: ${{ matrix.preset }}
+
+      - name: Upload hearth-player's install tree (macOS universal merge)
+        if: (matrix.preset == 'macos-llvm' || matrix.preset == 'macos-llvm-x64') && inputs.do_package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos-install-player-${{ matrix.mac_arch }}
+          path: stage-player/
+          if-no-files-found: error
+
+      # Nice-to-have companion to the trees above: the library SDK
       # (headers, static archives, CMake package config, the versioned
       # .dylib - see cmake/InstallLibrary.cmake) for package-macos-universal
       # to attempt merging into a universal `iclforge-dev-*` archive too.
       # cmake --install takes one --component per invocation, so this is two
       # calls into the same prefix rather than one. Best-effort: if this
-      # step or the merge job's own dev-archive half fails, the runtime .dmg
-      # above is unaffected - see that job's own comment.
+      # step or the merge job's own dev-archive half fails, the packages
+      # above are unaffected - see that job's own comment.
       - name: Install library components (macOS universal merge, dev archive)
         if: (matrix.preset == 'macos-llvm' || matrix.preset == 'macos-llvm-x64') && inputs.do_package
         shell: bash
@@ -596,6 +633,7 @@ jobs:
           set -euo pipefail
           cmake --install "build/config-${MATRIX_PRESET}" --prefix stage-dev --component library
           cmake --install "build/config-${MATRIX_PRESET}" --prefix stage-dev --component libruntime
+          tar -cf macos-install-dev.tar -C stage-dev .
         env:
           MATRIX_PRESET: ${{ matrix.preset }}
 
@@ -604,5 +642,5 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: macos-install-dev-${{ matrix.mac_arch }}
-          path: stage-dev/
+          path: macos-install-dev.tar
           if-no-files-found: error

@@ -926,6 +926,16 @@ TEST_CASE("the SPX notch lands on every seam and nowhere else", "[eac3][spx]") {
     // A band that did not wrap has no seam and must be left alone.
     CHECK(synth[static_cast<std::size_t>(bands.start[4] - kStart)] == 1.0);
 
+    // A decoder's span starts lower and holds those two coded bins as well:
+    // §E3.6.4.2.3's pseudocode starts at the border less two.
+    std::vector<double> spectrum(synth.size() + 4, 1.0);
+    spx_apply_notch(spectrum, kStart - 4, bands, std::span{wrapflag}, 7);
+    CHECK(spectrum[0] == 1.0);
+    CHECK(spectrum[1] == 1.0);
+    CHECK(spectrum[2] == spx_attenuation(7, 0));
+    CHECK(spectrum[3] == spx_attenuation(7, 1));
+    CHECK(std::ranges::equal(std::span{spectrum}.subspan(4), synth));
+
     // Switched off, nothing moves at all.
     std::vector<double> untouched(static_cast<std::size_t>(6 * 12), 1.0);
     spx_apply_notch(untouched, kStart, bands, std::span{wrapflag}, -1);

@@ -137,6 +137,27 @@ struct SpeakerOrder {
 // not have is to leave the channels where they are.
 [[nodiscard]] std::uint32_t default_speakers(std::uint16_t channels);
 
+// How a stream whose channels are in the ascending order of `mask`'s bits has to be reordered for a
+// device that lists its own channels in another order: ALSA's channel map and CoreAudio's channel
+// labels give one speaker for each device channel, in any order. `device` has one speaker bit per
+// channel, and 0 for a channel that is not a speaker.
+//
+// For device channel i, the result holds the index of the stream channel that goes there, or
+// kNoStreamChannel for a channel to leave silent. A 5.1 stream's surrounds go to the sides of a
+// device that has sides and no backs, and the reverse, because the two are the same speakers under
+// two names. Empty when the channels are to stay where they are: they are in order already, `mask`
+// does not name one speaker for each channel, the widths differ, or the device lacks one of the
+// stream's speakers.
+inline constexpr std::size_t kNoStreamChannel = static_cast<std::size_t>(-1);
+[[nodiscard]] std::vector<std::size_t> device_order(std::uint32_t mask,
+                                                    std::span<const std::uint32_t> device);
+
+// Reorders one block of interleaved samples in place, `order.size()` channels wide, as
+// device_order() says. `frame` is scratch for one frame: the size of `order`, so that nothing is
+// allocated here. An empty `order` changes nothing.
+void reorder(std::span<float> interleaved, std::span<const std::size_t> order,
+             std::span<float> frame);
+
 // The locations a mask names, by the names the bitstream gives them
 // (iclforge::base::name): "L R C LFE Ls Rs". Empty for an empty mask, and
 // a trailing count of the positions with no location of their own.

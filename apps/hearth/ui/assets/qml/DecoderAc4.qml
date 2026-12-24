@@ -186,7 +186,7 @@ ScrollView {
                     Text {
                         Layout.fillWidth: true
                         visible: root.presentations.length === 0
-                        text: qsTr("Nothing AC-4 is playing.")
+                        text: qsTr("No AC-4 stream plays now.")
                         color: Theme.textMuted
                         font.pixelSize: Theme.fontSmall
                     }
@@ -274,7 +274,7 @@ ScrollView {
                         text: qsTr("Raises dialogue against the rest of the mix where the stream carries "
                                   + "dialogue enhancement data, up to the stream's own limit. 0 to 12 dB.")
                               + (root.metadata.dialogueEnhancement !== undefined
-                                 ? " " + qsTr("This stream allows up to %1 dB.")
+                                 ? " " + qsTr("This stream permits up to %1 dB.")
                                              .arg(Number(root.metadata.dialogueEnhancement.maxGainDb).toFixed(0))
                                  : "")
                         color: Theme.textMuted
@@ -306,8 +306,9 @@ ScrollView {
                     }
                     Text {
                         Layout.fillWidth: true
-                        text: qsTr("The dialogue against the music and effects, where a presentation carries "
-                                  + "them apart, up to the most the stream allows.")
+                        text: qsTr("The dialogue against the music and effects, where a "
+                                   + "presentation carries them separately, up to the maximum of "
+                                   + "the stream.")
                         color: Theme.textMuted
                         font.pixelSize: Theme.fontSmall
                         wrapMode: Text.WordWrap
@@ -493,6 +494,20 @@ ScrollView {
                         Item { Layout.preferredWidth: root.labelWidth }
                         AppCheckBox {
                             Layout.fillWidth: true
+                            enabled: root.settings.stereoFold === "ltrt"
+                            text: qsTr("Pro Logic II")
+                            note: qsTr("Folds Lt/Rt for a Pro Logic II decoder, which can then part the left "
+                                      + "surround from the right. Needs Lt/Rt above. AC-4 only.")
+                            checked: root.settings.ac4ProLogicII ?? false
+                            onToggled: function(on) { root.set("ac4ProLogicII", on); }
+                        }
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme.gap
+                        Item { Layout.preferredWidth: root.labelWidth }
+                        AppCheckBox {
+                            Layout.fillWidth: true
                             text: qsTr("Follow the stream's preferred downmix")
                             note: qsTr("Where the stream names one, in place of the choice above. Lt/Rt takes its "
                                       + "Pro Logic II form where the stream prefers that. AC-4 only.")
@@ -585,9 +600,9 @@ ScrollView {
             }
             Text {
                 Layout.fillWidth: true
-                text: qsTr("What the immersive element's own renderer folds down to, when the speaker "
-                          + "layout does not itself ask for a stereo or mono fold (the \"Stereo and "
-                          + "mono\" card above, which takes priority when it applies).")
+                text: qsTr("The output layout of the renderer for the immersive element. If the "
+                           + "speaker layout is stereo or mono, the \"Stereo and mono\" card above "
+                           + "applies instead.")
                 color: Theme.textMuted
                 font.pixelSize: Theme.fontSmall
                 wrapMode: Text.WordWrap

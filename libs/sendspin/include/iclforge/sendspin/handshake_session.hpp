@@ -7,7 +7,6 @@
 #include <vector>
 
 #include "iclforge/sendspin/crypto.hpp"
-#include "iclforge/sendspin/dialect.hpp"
 #include "iclforge/sendspin/handshake.hpp"
 #include "iclforge/sendspin/noise.hpp"
 
@@ -49,11 +48,13 @@ class ClientKeyring {
     ClientKeyring(ClientKeyring&&) = delete;
     ClientKeyring& operator=(ClientKeyring&&) = delete;
 
-    // The PSK whose psk_id is `id`, held under `category`; with no category, as aiosendspin
-    // 9.1.1's message 1 names none, held under any. The Sentinel PSK need not be held: the machine
-    // knows it.
+    // The PSK whose psk_id is `id`, held under `category`. The Sentinel PSK need not be held:
+    // the machine knows it.
     [[nodiscard]] virtual std::optional<PskCandidate> find(const crypto::Digest32& id,
-                                                           std::optional<PskCategory> category) const = 0;
+                                                           PskCategory category) const = 0;
+    // Whether any pairing record is held, which narrows what an unpaired session may set
+    // (roles/player/v1.md, Output delay).
+    [[nodiscard]] virtual bool holds_record() const = 0;
 };
 
 struct PskChoice {
@@ -123,8 +124,6 @@ class Responder {
     [[nodiscard]] PskCategory category() const { return category_; }
     // A psk_id miss completed under the Sentinel PSK.
     [[nodiscard]] bool fell_back() const { return fell_back_; }
-    // aiosendspin 9.1.1 when message 1 carried no psk_category.
-    [[nodiscard]] Dialect dialect() const { return dialect_; }
     [[nodiscard]] std::optional<noise::Handshake::Transport> take_keys();
 
    private:
@@ -144,7 +143,6 @@ class Responder {
     crypto::Key32 server_key_{};
     PskCategory category_ = PskCategory::kSentinel;
     bool fell_back_ = false;
-    Dialect dialect_ = Dialect::kSpecification;
 };
 
 class Initiator {
@@ -173,6 +171,8 @@ class Initiator {
 
     // Once established: the category the session runs under, kSentinel after a mismatch.
     [[nodiscard]] PskCategory category() const { return category_; }
+    // The PSK named in message 1.
+    [[nodiscard]] const crypto::Key32& named_psk() const { return choice_.psk; }
     // Message 2 validated only under the Sentinel PSK, though another PSK was named.
     [[nodiscard]] bool credential_mismatch() const { return mismatch_; }
     [[nodiscard]] std::optional<noise::Handshake::Transport> take_keys();

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
@@ -63,6 +64,8 @@ constexpr std::uint32_t kAc4Entry = fourcc("ac-4");  // TS 103 190-2 Annex E.4
 constexpr std::uint32_t kDac3 = fourcc("dac3");
 constexpr std::uint32_t kDec3 = fourcc("dec3");
 constexpr std::uint32_t kDac4 = fourcc("dac4");
+// QuickTime's siDecompressionParam atom: a version 1 sound entry puts the codec's own box in it.
+constexpr std::uint32_t kWave = fourcc("wave");
 // A protected sample entry (ISO/IEC 23001-7 Common Encryption) replaces the entry type with
 // 'enca' (audio) or 'encv' (video) and adds a 'sinf' child; the type it had is in the 'sinf's
 // 'frma'. The entry types are as the W3C ISO Common Encryption stream format note gives them.
@@ -75,6 +78,16 @@ constexpr std::uint32_t kSchi = fourcc("schi");
 constexpr std::uint32_t kTenc = fourcc("tenc");
 constexpr std::uint32_t kMlpaEntry = fourcc("mlpa");  // Dolby TrueHD; ERRATA C1
 constexpr std::uint32_t kDmlp = fourcc("dmlp");
+
+// The top-level boxes a file can begin with. ftyp or styp comes first in a well-formed file
+// (ISO/IEC 14496-12 section 4.3), and there are writers that put media, or space kept for later,
+// ahead of it: free, skip and QuickTime's wide, and in a segment of a stream the index and messages
+// that lead it (sidx, ssix, emsg, prft). apps/shared/media/src/container_input.cpp has the same
+// list.
+constexpr std::array kLeadingBoxes{kFtyp,          kStyp,          kMoov,          kMoof,
+                                   kMdat,          fourcc("free"), fourcc("skip"), fourcc("wide"),
+                                   fourcc("sidx"), fourcc("ssix"), fourcc("emsg"), fourcc("prft"),
+                                   fourcc("pdin")};
 
 // Boxes that are pure containers: the walk descends into them rather than
 // buffering them whole, which is what keeps a moov of any size from being
@@ -174,12 +187,13 @@ CodecConfig parse_codec_config(std::uint32_t box_type, std::span<const std::byte
         return out;
     }
 
-    // §F.6: data_rate(13) num_ind_sub(3), then one independent-substream
-    // record. Only the first is read: iclforge::containers::mp4::AudioTrack describes exactly one
-    // track, and iclforge::ac3::io::scan groups an access unit as one independent
-    // substream plus its dependents, so a second record has nowhere to go
-    // in ReadTrack - and num_ind_sub is reported verbatim so a caller can
-    // see that the file claimed more.
+    // §F.6: data_rate(13) num_ind_sub(3), then one record per independent
+    // substream. Only the first is reported: iclforge::containers::mp4::AudioTrack describes
+    // exactly one track, and iclforge::ac3::io::scan groups an access unit as one
+    // independent substream plus its dependents, so a second record has
+    // nowhere to go in ReadTrack - and num_ind_sub is reported verbatim so a
+    // caller can see that the file claimed more. The others are stepped over,
+    // because the Atmos extension follows the last of them.
     out.data_rate_kbps = static_cast<int>(bits.read(13));
     out.num_ind_sub = static_cast<int>(bits.read(3));
     out.fscod = static_cast<int>(bits.read(2));
@@ -195,6 +209,13 @@ CodecConfig parse_codec_config(std::uint32_t box_type, std::span<const std::byte
         out.chan_loc = static_cast<int>(bits.read(9));
     } else {
         (void)bits.read(1);  // reserved
+    }
+    for (int record = 0; record < out.num_ind_sub; ++record) {
+        // fscod(2) bsid(5) reserved(1) asvc(1) bsmod(3) acmod(3) lfeon(1) reserved(3), then
+        // num_dep_sub(4) and the 9-bit chan_loc or the reserved bit it decides.
+        (void)bits.read(19);
+        const bool has_dependents = bits.read(4) != 0;
+        (void)bits.read(has_dependents ? 9 : 1);
     }
 
     // The Atmos extension is a TRAILING addition: a box written before TS
@@ -275,6 +296,9 @@ struct PendingTrack {
 // How many tracks a file may have listed beside the one that is read: a hostile moov declares as
 // many as it likes, and each is a small string.
 constexpr std::size_t kMaxSkippedTracks = 64;
+
+// How many tracks' 'trex' defaults are kept, for the same reason.
+constexpr std::size_t kMaxTrex = 1024;
 
 // A fourcc as four characters, anything that is not printable ASCII shown as '?'.
 [[nodiscard]] std::string fourcc_text(std::uint32_t value) {
@@ -584,14 +608,21 @@ struct ReaderState {
     // for demux(), so it is recorded rather than rejected here.
     bool moov_after_mdat = false;
 
-    // Fragmented playback: mvex/trex's per-track defaults, and the traf
-    // being read.
-    std::uint32_t trex_track_id = 0;
-    std::uint32_t trex_default_sample_size = 0;
-    bool have_trex = false;
+    // Fragmented playback: mvex/trex's per-track defaults (to kMaxTrex), and
+    // the traf being read.
+    struct TrexDefaults {
+        std::uint32_t track_id = 0;
+        std::uint32_t sample_size = 0;
+    };
+    std::vector<TrexDefaults> trex;
     std::uint64_t current_moof_start = 0;
+    // Where the data of the last run read in this moof ends, whichever track
+    // it belongs to; the start of the moof before the first run.
+    std::uint64_t moof_data_end = 0;
     std::uint32_t traf_track_id = 0;
     std::uint64_t traf_base_offset = 0;
+    // Where a run that states no data offset starts.
+    std::uint64_t traf_run_offset = 0;
     std::uint32_t traf_default_sample_size = 0;
     bool traf_is_selected = false;
 
@@ -795,14 +826,41 @@ void parse_elst(std::span<const std::byte> body, const ReadOptions& options,
 // samplerate(4, 16.16) = 28 bytes before the child boxes.
 constexpr std::size_t kAudioSampleEntryBytes = 28;
 
+// What a QuickTime sound sample description adds to those 28 bytes. The first two of the bytes ISO
+// reserves after data_reference_index are its version there (QuickTime File Format, "Sound Sample
+// Descriptions"). Version 1 adds four 32-bit packet and frame sizes, and version 2 a 36-byte block
+// that states the rate and the channel count again, wide enough for values the older fields cannot
+// hold. An 'stsd' of version 1 is ISO's own and its AudioSampleEntryV1 adds nothing (§12.2.3).
+constexpr std::size_t kQuickTimeV1Bytes = 16;
+constexpr std::size_t kQuickTimeV2Bytes = 36;
+
+[[nodiscard]] bool is_codec_config(std::uint32_t type) {
+    return type == kDac3 || type == kDec3 || type == kDac4 || type == kDmlp;
+}
+
+void take_codec_config(std::uint32_t type, std::span<const std::byte> payload,
+                       PendingTrack& track) {
+    track.codec_config = parse_codec_config(type, payload);
+    if (type == kDmlp) {
+        // dmlp's ratebits are the rate the decoder uses; they win over the sample entry's field
+        // when they name one (ERRATA C2).
+        const std::uint32_t hz = dmlp_rate_hz(track.codec_config.mlp_format_info);
+        if (hz != 0) {
+            track.sample_rate = hz;
+        }
+    }
+}
+
 // The 'ac-3'/'ec-3'/'ac-4'/'mlpa' entry at `at` in `body`: the track's channel count, rate and
 // codec configuration box. False only for a layout that cannot be read.
 [[nodiscard]] bool parse_dolby_entry(std::span<const std::byte> body, const BoxHeader& entry,
                                      std::size_t at, PendingTrack& track) {
     const std::size_t fields = at + entry.header_bytes;
+    const std::size_t entry_end = at + static_cast<std::size_t>(entry.size);
     if (fields + kAudioSampleEntryBytes > body.size()) {
         return false;
     }
+    const std::uint16_t quicktime_version = get_u8(body, 0) == 0 ? get_u16(body, fields + 8) : 0;
     track.entry_type = entry.type;
     track.channels = static_cast<int>(get_u16(body, fields + 16));
     const std::uint32_t rate_field = get_u32(body, fields + 24);
@@ -814,9 +872,23 @@ constexpr std::size_t kAudioSampleEntryBytes = 28;
                             : rate_field >> 16U;
     track.has_entry = true;
 
-    // The one child that matters: dac3, dec3, dac4 or dmlp.
     std::size_t child = fields + kAudioSampleEntryBytes;
-    const std::size_t entry_end = at + static_cast<std::size_t>(entry.size);
+    if (quicktime_version == 1) {
+        child += kQuickTimeV1Bytes;
+    } else if (quicktime_version == 2) {
+        if (child + kQuickTimeV2Bytes > entry_end) {
+            return false;
+        }
+        // sizeOfStructOnly (4), audioSampleRate (a 64-bit float), numAudioChannels (4).
+        const double rate = std::bit_cast<double>(get_u64(body, child + 4));
+        if (rate >= 1.0 && rate <= 4'000'000.0) {
+            track.sample_rate = static_cast<std::uint32_t>(rate);
+        }
+        track.channels = static_cast<int>(std::min<std::uint32_t>(get_u32(body, child + 12), 0xFFFF));
+        child += kQuickTimeV2Bytes;
+    }
+
+    // The one child that matters: dac3, dec3, dac4 or dmlp, or the QuickTime 'wave' that holds it.
     while (child + 8 <= entry_end) {
         BoxHeader config{};
         if (read_box_header(body, child, config) != BoxRead::kOk || config.to_eof) {
@@ -825,21 +897,25 @@ constexpr std::size_t kAudioSampleEntryBytes = 28;
         if (config.size > entry_end - child) {
             return false;
         }
-        if (config.type == kDac3 || config.type == kDec3 || config.type == kDac4 ||
-            config.type == kDmlp) {
-            track.codec_config = parse_codec_config(
-                config.type,
-                body.subspan(child + config.header_bytes,
-                             static_cast<std::size_t>(config.size) - config.header_bytes));
-            if (config.type == kDmlp) {
-                // dmlp's ratebits are the rate the decoder uses; they win over the sample entry's
-                // field when they name one (ERRATA C2).
-                const std::uint32_t hz = dmlp_rate_hz(track.codec_config.mlp_format_info);
-                if (hz != 0) {
-                    track.sample_rate = hz;
-                }
-            }
+        const std::span<const std::byte> payload =
+            body.subspan(child + config.header_bytes,
+                         static_cast<std::size_t>(config.size) - config.header_bytes);
+        if (is_codec_config(config.type)) {
+            take_codec_config(config.type, payload, track);
             break;
+        }
+        if (config.type == kWave) {
+            bool found = false;
+            for_each_child(payload, 0, payload.size(),
+                           [&](std::uint32_t type, std::span<const std::byte> inner) {
+                               if (!found && is_codec_config(type)) {
+                                   take_codec_config(type, inner, track);
+                                   found = true;
+                               }
+                           });
+            if (found) {
+                break;
+            }
         }
         child += static_cast<std::size_t>(config.size);
     }
@@ -993,10 +1069,16 @@ constexpr std::size_t kAudioSampleEntryBytes = 28;
     return true;
 }
 
-// §8.8.7's tfhd. Its flags say which optional fields are present, and
-// default-base-is-moof (0x020000) says data offsets run from this moof's
-// own start rather than the file's - which is what fragment() writes and
-// what CMAF requires.
+// Past any real file, and far enough from the ends of a 64-bit integer that a run's data offset and
+// sizes can be added to an offset below it.
+constexpr std::uint64_t kMaxDataOffset = std::uint64_t{1} << 62U;
+
+// §8.8.7's tfhd. Its flags say which optional fields are present, and with
+// them where the fragment's data offsets count from: the base-data-offset the
+// box states, or this moof's own start with default-base-is-moof (0x020000),
+// which is what fragment() writes and what CMAF requires. With neither, the
+// first fragment of a moof counts from the moof's start and each later one
+// from the end of the data of the one before it.
 [[nodiscard]] bool parse_tfhd(std::span<const std::byte> body, ReaderState& s) {
     if (body.size() < 8) {
         return false;
@@ -1004,7 +1086,7 @@ constexpr std::size_t kAudioSampleEntryBytes = 28;
     const std::uint32_t flags = get_u32(body, 0) & 0x00FF'FFFFU;
     s.traf_track_id = get_u32(body, 4);
     std::size_t at = 8;
-    s.traf_base_offset = (flags & 0x020000U) != 0 ? s.current_moof_start : 0;
+    s.traf_base_offset = (flags & 0x020000U) != 0 ? s.current_moof_start : s.moof_data_end;
     if ((flags & 0x000001U) != 0) {  // base-data-offset-present
         if (body.size() < at + 8) {
             return false;
@@ -1012,15 +1094,16 @@ constexpr std::size_t kAudioSampleEntryBytes = 28;
         s.traf_base_offset = get_u64(body, at);
         at += 8;
     }
+    s.traf_run_offset = s.traf_base_offset;
     if ((flags & 0x000002U) != 0) {  // sample-description-index-present
         at += 4;
     }
     if ((flags & 0x000008U) != 0) {  // default-sample-duration-present
         at += 4;
     }
-    s.traf_default_sample_size = s.have_trex && s.trex_track_id == s.traf_track_id
-                                     ? s.trex_default_sample_size
-                                     : 0;
+    const auto defaults =
+        std::ranges::find(s.trex, s.traf_track_id, &ReaderState::TrexDefaults::track_id);
+    s.traf_default_sample_size = defaults != s.trex.end() ? defaults->sample_size : 0;
     if ((flags & 0x000010U) != 0) {  // default-sample-size-present
         if (body.size() < at + 4) {
             return false;
@@ -1031,7 +1114,8 @@ constexpr std::size_t kAudioSampleEntryBytes = 28;
     return true;
 }
 
-// §8.8.8's trun.
+// §8.8.8's trun. The runs of the other tracks are read for their sizes too: where a later
+// fragment's data starts can depend on where theirs ends.
 [[nodiscard]] bool parse_trun(std::span<const std::byte> body, ReaderState& s) {
     if (body.size() < 8) {
         return false;
@@ -1042,12 +1126,20 @@ constexpr std::size_t kAudioSampleEntryBytes = 28;
         return false;
     }
     std::size_t at = 8;
-    std::int64_t data_offset = 0;
+    std::uint64_t offset = s.traf_run_offset;
+    if (offset > kMaxDataOffset || s.traf_base_offset > kMaxDataOffset) {
+        return false;
+    }
     if ((flags & 0x000001U) != 0) {  // data-offset-present
         if (body.size() < at + 4) {
             return false;
         }
-        data_offset = static_cast<std::int32_t>(get_u32(body, at));
+        const std::int64_t base = static_cast<std::int64_t>(s.traf_base_offset) +
+                                  static_cast<std::int32_t>(get_u32(body, at));
+        if (base < 0) {
+            return false;
+        }
+        offset = static_cast<std::uint64_t>(base);
         at += 4;
     }
     if ((flags & 0x000004U) != 0) {  // first-sample-flags-present
@@ -1073,30 +1165,32 @@ constexpr std::size_t kAudioSampleEntryBytes = 28;
     if (static_cast<std::uint64_t>(count) * stride + at > body.size()) {
         return false;
     }
-    if (!has_size && s.traf_default_sample_size == 0) {
-        // No per-sample size and no default to fall back on: nothing in the
-        // fragment says where one sample ends and the next begins.
-        return false;
-    }
-    if (!s.traf_is_selected) {
-        return true;  // another track's fragment: parsed, nothing to emit
+    if (s.traf_is_selected) {
+        if (count != 0 && !has_size && s.traf_default_sample_size == 0) {
+            // No per-sample size and no default to fall back on: nothing in
+            // the fragment says where one sample ends and the next begins.
+            return false;
+        }
+        if (s.samples.size() + count > s.options.max_samples) {
+            return false;
+        }
     }
 
-    const std::int64_t base = static_cast<std::int64_t>(s.traf_base_offset) + data_offset;
-    if (base < 0) {
-        return false;
+    if (!has_size && !s.traf_is_selected) {
+        offset += static_cast<std::uint64_t>(count) * s.traf_default_sample_size;
+    } else {
+        for (std::uint32_t i = 0; i < count; ++i) {
+            const std::uint32_t size =
+                has_size ? get_u32(body, at + (static_cast<std::size_t>(i) * stride) + size_at)
+                         : s.traf_default_sample_size;
+            if (s.traf_is_selected) {
+                s.samples.push_back(SampleRef{offset, size});
+            }
+            offset += size;
+        }
     }
-    auto offset = static_cast<std::uint64_t>(base);
-    if (s.samples.size() + count > s.options.max_samples) {
-        return false;
-    }
-    for (std::uint32_t i = 0; i < count; ++i) {
-        const std::uint32_t size =
-            has_size ? get_u32(body, at + (static_cast<std::size_t>(i) * stride) + size_at)
-                     : s.traf_default_sample_size;
-        s.samples.push_back(SampleRef{offset, size});
-        offset += size;
-    }
+    s.traf_run_offset = offset;
+    s.moof_data_end = offset;
     return true;
 }
 
@@ -1155,9 +1249,7 @@ std::expected<void, DemuxError> walk(ReaderState& s, std::span<const std::byte> 
         // occurs in the wild too, so the test is "is this one of the box
         // types a file can start with", not "is it ftyp".
         if (!s.saw_box) {
-            const bool plausible = box.type == kFtyp || box.type == kStyp || box.type == kMoov ||
-                                   box.type == kMoof || box.type == kMdat;
-            if (!plausible) {
+            if (!std::ranges::contains(kLeadingBoxes, box.type)) {
                 return std::unexpected(DemuxError::kNotIsobmff);
             }
             s.saw_box = true;
@@ -1194,6 +1286,7 @@ std::expected<void, DemuxError> walk(ReaderState& s, std::span<const std::byte> 
             }
             if (box.type == kMoof) {
                 s.current_moof_start = s.parse_pos;
+                s.moof_data_end = s.parse_pos;
             }
             if (box.type == kTrak) {
                 ++s.traks_seen;
@@ -1279,10 +1372,9 @@ std::expected<void, DemuxError> walk(ReaderState& s, std::span<const std::byte> 
                 // 14496-12 §8.8.3. Confirmed against this project's own writer
                 // (fragment.cpp's build_trex) and the reader test helper's
                 // independent read_trex().
-                if (body.size() >= 20) {
-                    s.trex_track_id = get_u32(body, 4);
-                    s.trex_default_sample_size = get_u32(body, 16);
-                    s.have_trex = true;
+                if (body.size() >= 20 && s.trex.size() < kMaxTrex) {
+                    s.trex.push_back(ReaderState::TrexDefaults{.track_id = get_u32(body, 4),
+                                                               .sample_size = get_u32(body, 16)});
                 }
                 break;
             case kTfhd:

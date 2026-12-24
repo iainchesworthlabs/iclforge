@@ -1,7 +1,7 @@
-// `truehd-encode`: PCM in a WAV to a TrueHD stream, over iclforge::truehd::Encoder
-// (libs/truehd/include/iclforge/truehd/encoder/encoder.hpp). The stream is a bare .thd, or is
-// wrapped as Matroska, MP4 or a Blu-ray transport stream by the same writers `mkv`, `mp4` and `ts`
-// use.
+// `truehd-encode`: PCM in a WAV to a TrueHD stream (or an MLP one, for a .mlp name), over
+// iclforge::truehd::Encoder (libs/truehd/include/iclforge/truehd/encoder/encoder.hpp). The stream
+// is a bare .thd, or is wrapped as Matroska, MP4 or a Blu-ray transport stream by the same writers
+// `mkv`, `mp4` and `ts` use.
 
 #include <fmt/base.h>
 #include <fmt/format.h>
@@ -45,6 +45,10 @@ namespace wrap = iclforge::apps::truehd_wrap;
 
 namespace {
 
+// The peak rate an MLP stream declares unless the line says otherwise: what the MLP streams of
+// FFmpeg declare at every sample rate (libs/truehd/ERRATA.md, entry 103).
+constexpr std::uint32_t kMlpPeakRateBps = 9'600'000;
+
 constexpr double kFullScale = 8388608.0;  // 2^23: a 24 bit sample against the WAV reader's [-1, 1)
 
 }  // namespace
@@ -71,6 +75,7 @@ EncodeOutput output_kind(std::string_view out_path) {
             case wrap::Container::kMp4:
                 return EncodeOutput::kMp4;
             case wrap::Container::kTransport:
+            case wrap::Container::kM2ts:
                 return EncodeOutput::kTransport;
         }
     }
@@ -148,29 +153,53 @@ bool write_raw_stream(std::string_view out_path, std::span<const std::byte> byte
 int run_truehd_encode(std::string_view in_path, std::string_view out_path, const Options& meta) {
     // The metadata, layout and multi-source options of the other encoders are not applied here:
     // refused by name, so that a second source or a dialnorm is not dropped from a run that exits 0.
-    if (const int refused = check_options_applied(
-            meta,
-            {"truehd-downmix=", "truehd-downmix-gains=", "truehd-restart=", "truehd-peak-rate=",
-             "truehd-rate-check=", "truehd-rate-mode=", "truehd-bitrate=",
-             "truehd-major-sync=", "truehd-fir-order=", "truehd-matrix=", "truehd-stereo-mode=",
-             "truehd-dialnorm-2ch=", "truehd-dialnorm-6ch=", "truehd-dialnorm-8ch=",
-             "truehd-mix-level-2ch=", "truehd-mix-level-6ch=", "truehd-mix-level-8ch=",
-             "truehd-source-format-6ch=", "truehd-source-format-8ch=", "truehd-control-2ch=",
-             "truehd-control-6ch=", "truehd-control-8ch=", "truehd-heavy-drc-start-up-gain=",
-             "truehd-drc-start-up-gain=", "verify", "src=", "map=", "offset="});
+    if (const int refused = check_options_applied(meta, {"truehd-downmix=",
+                                                         "truehd-downmix-gains=",
+                                                         "truehd-restart=",
+                                                         "truehd-peak-rate=",
+                                                         "truehd-rate-check=",
+                                                         "truehd-rate-mode=",
+                                                         "truehd-bitrate=",
+                                                         "truehd-major-sync=",
+                                                         "truehd-fir-order=",
+                                                         "truehd-matrix=",
+                                                         "truehd-stereo-mode=",
+                                                         "truehd-dialnorm-2ch=",
+                                                         "truehd-dialnorm-6ch=",
+                                                         "truehd-dialnorm-8ch=",
+                                                         "truehd-mix-level-2ch=",
+                                                         "truehd-mix-level-6ch=",
+                                                         "truehd-mix-level-8ch=",
+                                                         "truehd-source-format-6ch=",
+                                                         "truehd-source-format-8ch=",
+                                                         "truehd-control-2ch=",
+                                                         "truehd-control-6ch=",
+                                                         "truehd-control-8ch=",
+                                                         "truehd-heavy-drc-start-up-gain=",
+                                                         "truehd-drc-start-up-gain=",
+                                                         "truehd-core=",
+                                                         "verify",
+                                                         "src=",
+                                                         "map=",
+                                                         "offset="});
         refused != kExitOk) {
         return refused;
     }
     const Options::TruehdEncode& opts = meta.thdenc;
-    const EncodeOutput kind = output_kind(out_path);
+    // MLP has a name of its own and no container that forge writes, so the name is what asks for
+    // it.
+    const bool mlp = !is_stdio_path(out_path) && lower_extension(out_path) == ".mlp";
+    const EncodeOutput kind = mlp ? EncodeOutput::kRaw : output_kind(out_path);
     if (kind == EncodeOutput::kUnknown) {
         fmt::println(
             stderr,
-            "error: truehd-encode writes a bare .thd, or Matroska (.mkv), MP4 (.mp4) or a "
-            "Blu-ray transport stream (.ts) - not '{}'{}",
-            lower_extension(out_path),
-            lower_extension(out_path) == ".mlp" ? " (the encoder writes TrueHD, not MLP)" : "");
+            "error: truehd-encode writes a bare .thd or .mlp, or Matroska (.mkv), MP4 (.mp4) or a "
+            "Blu-ray transport stream (.ts, .m2ts) - not '{}'",
+            lower_extension(out_path));
         return kExitUsage;
+    }
+    if (const int refused = check_core_output(meta, out_path); refused != kExitOk) {
+        return refused;
     }
 
     // src= and offset= are about where each channel of each source goes, and a channel nobody
@@ -260,6 +289,10 @@ int run_truehd_encode(std::string_view in_path, std::string_view out_path, const
     config.sample_rate = wav->sample_rate;
     config.channels = static_cast<int>(wav->channels.size());
     config.bits = 24;
+    if (mlp) {
+        config.kind = th::StreamKind::kMlp;
+        config.peak_data_rate_bps = kMlpPeakRateBps;  // truehd-peak-rate= replaces it below
+    }
     // The settings the window's Encode TrueHD options share (truehd_encode_core.hpp), the channel
     // meaning (TH spec §14.1) among them: the fields the line names, the rest zero as FFmpeg's
     // streams have them. Provisional, no oracle until the DEE set (ERRATA.md, questions 51 to 55).
@@ -358,7 +391,7 @@ int run_truehd_encode(std::string_view in_path, std::string_view out_path, const
     if (kind == EncodeOutput::kMp4) {
         return run_mp4_truehd(stream, in_path, out_path);
     }
-    return run_ts_truehd(stream, in_path, out_path, "");
+    return run_ts_truehd(stream, in_path, out_path, "", meta);
 }
 
 }  // namespace forge_cli::commands

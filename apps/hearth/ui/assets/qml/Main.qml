@@ -246,8 +246,10 @@ ApplicationWindow {
                     Text {
                         id: summaryLabel
                         Layout.fillWidth: true
-                        text: HearthController.outputReason.length > 0
-                              ? HearthController.outputReason : qsTr("no output chosen yet")
+                        text: HearthController.waitingForGroup
+                              ? qsTr("Waiting for the network group to be ready…")
+                              : (HearthController.outputReason.length > 0
+                                 ? HearthController.outputReason : qsTr("no output chosen yet"))
                         color: Theme.textMuted
                         font.pixelSize: Theme.fontSmall
                         elide: Text.ElideRight

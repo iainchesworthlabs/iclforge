@@ -133,7 +133,7 @@ with `--handbuilt`, on the hand-built streams, whose manifest says what FFmpeg d
     BACK_RIGHT are Lrs Rrs when the file also has side speakers (the usual 7.1 mask) and Ls Rs when it has none (the usual 5.1
     mask is front, LFE and back), FRONT_LEFT_OF_CENTER and its right are Lc Rc, BACK_CENTER is Cs, TOP_CENTER is Ts, and
     TOP_FRONT_LEFT, TOP_FRONT_CENTER and TOP_FRONT_RIGHT are Lvh, Cvh and Rvh. The top back speakers have no TrueHD channel
-    and are refused. A file with no mask is taken in the order `decode` writes (the default layout for its count). Is that
+    and are refused. A file with no mask is taken in the order of the default layout for its count (L R C LFE Ls Rs Lrs Rrs). Is that
     the reading a disc authoring flow expects, in particular Ls Rs for a 5.1 whose WAV says back, and Lvh Rvh for the front
     heights? **Provisional, owner to confirm.**
 17. **The speakers of the loudness measurement (§13.1; `forge loudness`).** The BS.1770-5 Annex 3 weights are keyed on
@@ -1660,3 +1660,38 @@ exactly where the Reference Player puts them (only that every stream seen is ins
 declared rate is the smallest that satisfies (1) (an authoring question, not a gate), and what a stream does to a player whose lead is out of the law. Tests:
 `probe json=1` of every fixture is its golden document (the `rate_model` member), `qc` of a stream written over its rate exits 6, and the cases `[gui][truehd][rate]` of
 `apps/forge/gui/tests/test_truehd_rate_model.cpp` hold each of the four, with a mutation for each.
+
+**102. A substream with no channel of its own, and a mono presentation (TH spec §7.4).** The library refused a restart header whose `min_chan` is above
+`max_chan` or whose `max_chan` is above `max_matrix_chan`. FFmpeg's FATE sample `truehd/ticket-1726-monocut.thd` is a mono stream of two substreams:
+substream 0 (sync 0x31EA) codes two channels, and substream 1 (sync 0x31EB) has `min_chan` 2, `max_chan` 1 and `max_matrix_chan` 0. **Reading:** `min_chan`
+equal to `max_chan + 1` says that the substream codes no channel; its matrices make its presentation (one channel here) from the channels of the substreams
+before it, and the limit of `max_chan` to `max_matrix_chan` holds only for a substream that codes a channel. Every other range that runs backwards is still
+refused. Evidence: with this reading all 805 access units of the sample decode, the 12 lossless checks pass, and the 32,200 samples are those of FFmpeg
+9.1's decode, bit for bit; `tools/references/truehd_syntax.py`, which does not check the range, gives the same samples. Tests: `test_syntax.cpp` and
+`test_decoder.cpp` build such a header and such a stream.
+
+**103. The MLP streams the encoder writes (TH spec §1.4, §5.2, App. D; entries 16, 17 and 40).** With `EncoderConfig::kind` = `kMlp` the encoder writes
+0xF8726FBB: one substream of 1 to 6 channels, 16, 20 or 24 bit words, at the six sample rates. The segments, restart headers, filters, matrices, codebooks and
+checks are those of a TrueHD substream 0; only the major sync differs. `format_info` is §5.2's: the word length and the rate of group 1, 0xF for both fields of
+group 2 (absent), and the arrangement of App. D. The specification does not describe three fields, so their values are the ones that FFmpeg 6.1.1's `mlp` encoder,
+run as a program over 6 rates, 14 layouts and 2 word lengths, puts in its streams:
+
+| Field | Value |
+|---|---|
+| `flags` | 0x4000 |
+| `substream_info` | 0x04, plus 1 for one or two channels, plus 2 at 176.4 and 192 kHz |
+| byte 0 after it | a rate code in the high five bits (9, 13, 17 at 44.1, 88.2, 176.4 kHz; 10, 14, 18 at 48, 96, 192), then 4 + the word length code |
+| byte 1 | one bit for each channel, from bit 0 |
+| bytes 2, 3 and 6 | 0 |
+| bytes 4 and 5 | 0x80 |
+| byte 7 | by arrangement: 0x1F for 0, 2, 8 and 11; 0x1B for 1; 0x19 for 3; 0x03 for 4; 0x1A for 7; 0x18 for 9; 0x02 for 10; 0x00 for 12 |
+
+The arrangements are the 11 that this encoder writes too; the other ten of App. D put the channels in another order, and are refused. **Provisional:** the 20 bit
+code in byte 0, which no FFmpeg stream has, and whether a DVD-Audio player asks for anything more (the disc allows two channels at 176.4 and 192 kHz). There is no
+downmix presentation: a stream of two substreams needs a `substream_info` that no MLP stream here shows. **Checked:** FFmpeg's strict decode returns the source of
+the 11 `mlp-` cases of `verify_truehd_encode_interop.py`, sample for sample. The last unit has no end-of-stream marker (entry 14): FFmpeg writes none
+in MLP, and its MLP decoder refuses a unit that has one. A source that does not fill the last unit is thus followed by up to one unit of zero samples. `test_encoder_mlp.cpp` holds the fields and the round trip.
+
+**Tools that stay unwritten.** The IIR filter: question 91 measured no gain on real recordings. The LSB bypass outside `kBedMatrices`: it carries the low bit that a
+matrix with a gain of 2 on its own channel loses, and the pair matrices have a gain of 1. A negative output shift: it gains headroom (question 7), which the encoder finds
+by lowering the gains of a downmix instead, and FFmpeg's decoder does not apply it, so every player that uses FFmpeg would give other samples than the source.

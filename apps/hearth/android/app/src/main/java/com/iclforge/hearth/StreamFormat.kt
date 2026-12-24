@@ -8,7 +8,7 @@ package com.iclforge.hearth
 object StreamFormat {
     /** libs/sendspin's `DecoderReport`, as the status JSON carries it. */
     data class Report(
-        /** The role's name for the codec: "ac3", "eac3" or "ac4". */
+        /** The role's name for the codec: "ac3", "eac3", "ac4" or "truehd". */
         val dataType: String,
         /** The coded audio coding mode, 0 to 7 (A/52, Table 5.8). */
         val acmod: Int,
@@ -27,6 +27,8 @@ object StreamFormat {
             "ac3" -> "Dolby Digital"
             "eac3" -> "Dolby Digital Plus"
             "ac4" -> "Dolby AC-4"
+            // Its channels are not an audio coding mode of A/52's, which has none for 7.1.
+            "truehd" -> return if (report.objects > 0) "Dolby TrueHD + objects" else "Dolby TrueHD"
             else -> return null
         }
         val channels = CHANNELS.getOrNull(report.acmod) ?: return codec

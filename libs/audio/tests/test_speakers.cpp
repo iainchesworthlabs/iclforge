@@ -327,3 +327,41 @@ TEST_CASE("a stream with a channel no speaker bit names is left in its own order
         CHECK_FALSE(speaker_order(layout).placed());
     }
 }
+
+TEST_CASE("speakers: a stream is put in the order of the device's own channels",
+          "[audio-backend][speakers]") {
+    using namespace iclforge::audio;
+    // ALSA's analogue 5.1 map: FL FR RL RR FC LFE. The stream is FL FR FC LFE RL RR.
+    const std::vector<std::uint32_t> analogue{kSpeakerFrontLeft,   kSpeakerFrontRight,
+                                              kSpeakerBackLeft,    kSpeakerBackRight,
+                                              kSpeakerFrontCentre, kSpeakerLowFrequency};
+    CHECK(device_order(kSpeakers5_1, analogue) == std::vector<std::size_t>{0, 1, 4, 5, 2, 3});
+
+    // The same speakers under the other name, sides for backs.
+    const std::vector<std::uint32_t> sides{kSpeakerFrontLeft,   kSpeakerFrontRight,
+                                           kSpeakerSideLeft,    kSpeakerSideRight,
+                                           kSpeakerFrontCentre, kSpeakerLowFrequency};
+    CHECK(device_order(kSpeakers5_1, sides) == std::vector<std::size_t>{0, 1, 4, 5, 2, 3});
+    CHECK(device_order(kSpeakersStereo | kSpeakerFrontCentre | kSpeakerLowFrequency |
+                           kSpeakerSideLeft | kSpeakerSideRight,
+                       analogue) == std::vector<std::size_t>{0, 1, 4, 5, 2, 3});
+
+    // Nothing to do, and nothing that can be done: in order already, another width, a speaker the
+    // device lacks, no mask.
+    const std::vector<std::uint32_t> stereo{kSpeakerFrontLeft, kSpeakerFrontRight};
+    CHECK(device_order(kSpeakersStereo, stereo).empty());
+    CHECK(device_order(kSpeakers5_1, stereo).empty());
+    CHECK(device_order(kSpeakersStereo, std::vector<std::uint32_t>{kSpeakerFrontLeft, 0}).empty());
+    CHECK(device_order(0, analogue).empty());
+}
+
+TEST_CASE("speakers: reordering moves whole frames and silences a channel with no source",
+          "[audio-backend][speakers]") {
+    using namespace iclforge::audio;
+    std::vector<float> samples{1, 2, 3, 4, 5, 6};
+    std::vector<float> frame(3);
+    reorder(samples, std::vector<std::size_t>{2, 0, kNoStreamChannel}, frame);
+    CHECK(samples == std::vector<float>{3, 1, 0, 6, 4, 0});
+    reorder(samples, {}, frame);
+    CHECK(samples == std::vector<float>{3, 1, 0, 6, 4, 0});
+}

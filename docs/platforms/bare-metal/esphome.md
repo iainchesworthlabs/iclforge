@@ -1,14 +1,14 @@
 # ESPHome
 
-`firmware/esphome/components/iclforge/` is an ESPHome external component. It is the plumbing:
-`IclForgeComponent` owns an `iclforge::ac3::FrameDecoder` and an `iclforge::ac3::io::AccessUnitAccumulator`, takes
-bytes and hands back planar float PCM. It is **not** a `media_player` or a `speaker` source —
-ESPHome's `speaker` platform is ESP-IDF-only, so that is the obvious next step rather than a
-blocked one.
+`firmware/esphome/components/iclforge/` is an external component for ESPHome. `IclForgeComponent` takes bytes and gives planar float PCM. It contains an `iclforge::ac3::FrameDecoder` and an `iclforge::ac3::io::AccessUnitAccumulator`.
 
-`FrameDecoder` reads AC-3 alone. An E-AC-3 stream (bsid above 8), Atmos included, is framed but
-not decoded: `decode()` returns null and `failed()` is set. The component has no AC-4 either, and
-it has been validated on an ESP32-S3 board configuration only.
+It is **not** a `media_player` or a `speaker` source. That is a possible next step, because the `speaker` platform of ESPHome uses ESP-IDF.
+
+These are its limits:
+
+- It decodes AC-3 only. For an E-AC-3 stream (bsid above 8), Atmos included, `decode()` returns null and `failed()` is set.
+- It has no AC-4.
+- The tests use an ESP32-S3 board configuration only.
 
 ```yaml
 external_components:
@@ -29,36 +29,17 @@ iclforge:
   buffer_size: 16384
 ```
 
-Two refs are in play: `external_components`' `ref` picks the version of the ESPHome component,
-and `iclforge:`'s `version:` picks the version of the library it fetches. Pin both for anything
-meant to keep working. The library's ESP-IDF component is at `firmware/esp-idf/iclforge` since the
-repository was re-laid out, and a tag made before that (v0.10.0-beta.1 is one) has it at
-`esp-idf/iclforge`: `version:` has to name a ref after the change, `main` or the first release made
-from it.
+**Two versions.** The `ref` of `external_components` selects the version of the ESPHome component. The `version:` of `iclforge:` selects the version of the library. Set the two of them to a fixed version for a device that must continue to work. `version:` must name v0.11.0-beta.1 or later, or `main`. Older tags have the ESP-IDF component in a different directory (`esp-idf/iclforge`).
 
-`buffer_size` is the framer's working buffer, floored at 4,160 bytes — one syncframe plus the
-next header, which is what deciding where an access unit ends requires. 16 KB holds an independent
-substream plus three dependents, the shape of an Atmos access unit, which the framer can hold and
-`FrameDecoder` cannot decode.
+**`buffer_size`** is the size of the input buffer. The minimum is 4,160 bytes, which is one syncframe and the next header. 16 KB holds the largest Atmos access unit, but this component cannot decode it.
 
-The component reaches the library by git reference rather than the registry:
-`add_idf_component` writes `git:`, `version:` and `path:` into the generated
-`idf_component.yml`, which is the form the IDF component manager wants for a component in a
-subdirectory. Nothing here is blocked on [publishing](esp32-s3.md#the-esp-idf-component).
+**How it gets the library.** `add_idf_component` writes `git:`, `version:` and `path:` into the generated `idf_component.yml`. The component does not need the [ESP-IDF registry](esp32-s3.md#the-esp-idf-component).
 
-CI runs `esphome config` over `firmware/esphome/tests/iclforge-test.yaml` against a local source pointing
-at the working tree, which exercises the schema and `to_code` including the `add_idf_component`
-call, and asserts that a `buffer_size` no access unit fits in is rejected. It does **not** compile
-the firmware: that would clone ICL Forge at the configured ref and build the whole IDF project,
-which says nothing about the code under review, since the ref it fetched is not that code. The
-job is the `esp-component` call in the `esp` lane of `ci.yml`, which runs after a merge to main that
-changes the ESP32 trees or a tree its component ships, and nightly ([the lane table](../../ci-lanes.md#lane-table),
-[CI for many agents](../../ci-agentic.md#the-tiers)).
+**CI.** The `esp-component` job runs `esphome config` on `firmware/esphome/tests/iclforge-test.yaml`, with the component from the working tree. It checks the schema and `to_code`, and makes sure that a `buffer_size` that is too small gives an error. It does **not** compile the firmware, because that build gets the library from Git and not from the change. The job runs each night, and after a merge that changes the ESP32 code ([lane table](../../ci-lanes.md#lane-table), [CI for many agents](../../ci-agentic.md#the-tiers)).
 
-[`firmware/esphome/README.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/firmware/esphome/README.md)
-has the rest, including why PSRAM is worth having on a board that also runs WiFi.
+[`firmware/esphome/README.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/firmware/esphome/README.md) has more information, for example why PSRAM is useful on a board that also uses Wi-Fi.
 
 ## Where to go next
 
-- [ESP32-S3](esp32-s3.md) — the component this wraps, and the board it targets by default.
-- [Bare metal overview](index.md) — how the pages in this section relate.
+- [ESP32-S3](esp32-s3.md) has the ESP-IDF component that this one uses, and the default board.
+- [Bare metal overview](index.md) shows how the pages in this section relate.

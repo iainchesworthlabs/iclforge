@@ -5,6 +5,7 @@
 #include <spa/utils/dict.h>
 
 #include <cctype>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <mutex>
@@ -17,6 +18,7 @@
 #include <vector>
 
 #include "iclforge/audio/passthrough.hpp"
+#include "iclforge/audio/speakers.hpp"
 
 // The handful of things capture.cpp, monitor.cpp and passthrough.cpp all need
 // from libpipewire, kept in one place so the three cannot drift - the same
@@ -63,6 +65,18 @@ struct StreamDeleter {
     void operator()(pw_stream* stream) const { pw_stream_destroy(stream); }
 };
 using Stream = std::unique_ptr<pw_stream, StreamDeleter>;
+
+// Destroys a stream whose realtime process() callback reads this same
+// pointer. unique_ptr::reset() clears the pointer first and destroys second,
+// and stopping the thread loop does not stop the realtime thread, so a
+// callback in between dequeued from a null stream. pw_stream_destroy() returns
+// once that thread is done with the stream; only then is the pointer cleared.
+inline void destroy_live(Stream& stream) {
+    if (stream) {
+        pw_stream_destroy(stream.get());
+        (void)stream.release();
+    }
+}
 
 // pw_init()/pw_deinit() are process-wide, not per-object: repeated init/
 // deinit cycles within one process are not a documented, relied-upon PipeWire
@@ -881,6 +895,66 @@ struct SinkInfo {
     spa_hook_remove(&core_listener);
     spa_hook_remove(&registry_listener);
     return out;
+}
+
+// The SPA channel one SPEAKER_* bit names (iclforge::audio::speakers.hpp).
+[[nodiscard]] constexpr spa_audio_channel channel_of_speaker(std::uint32_t speaker) {
+    switch (speaker) {
+        case audio::kSpeakerFrontLeft:
+            return SPA_AUDIO_CHANNEL_FL;
+        case audio::kSpeakerFrontRight:
+            return SPA_AUDIO_CHANNEL_FR;
+        case audio::kSpeakerFrontCentre:
+            return SPA_AUDIO_CHANNEL_FC;
+        case audio::kSpeakerLowFrequency:
+            return SPA_AUDIO_CHANNEL_LFE;
+        case audio::kSpeakerBackLeft:
+            return SPA_AUDIO_CHANNEL_RL;
+        case audio::kSpeakerBackRight:
+            return SPA_AUDIO_CHANNEL_RR;
+        case audio::kSpeakerFrontLeftOfCentre:
+            return SPA_AUDIO_CHANNEL_FLC;
+        case audio::kSpeakerFrontRightOfCentre:
+            return SPA_AUDIO_CHANNEL_FRC;
+        case audio::kSpeakerBackCentre:
+            return SPA_AUDIO_CHANNEL_RC;
+        case audio::kSpeakerSideLeft:
+            return SPA_AUDIO_CHANNEL_SL;
+        case audio::kSpeakerSideRight:
+            return SPA_AUDIO_CHANNEL_SR;
+        case audio::kSpeakerTopCentre:
+            return SPA_AUDIO_CHANNEL_TC;
+        case audio::kSpeakerTopFrontLeft:
+            return SPA_AUDIO_CHANNEL_TFL;
+        case audio::kSpeakerTopFrontCentre:
+            return SPA_AUDIO_CHANNEL_TFC;
+        case audio::kSpeakerTopFrontRight:
+            return SPA_AUDIO_CHANNEL_TFR;
+        case audio::kSpeakerTopBackLeft:
+            return SPA_AUDIO_CHANNEL_TRL;
+        case audio::kSpeakerTopBackCentre:
+            return SPA_AUDIO_CHANNEL_TRC;
+        case audio::kSpeakerTopBackRight:
+            return SPA_AUDIO_CHANNEL_TRR;
+        default:
+            return SPA_AUDIO_CHANNEL_UNKNOWN;
+    }
+}
+
+// Names the channels of a stream whose channels are in the ascending order of `speakers`' bits. The
+// channels stay unnamed when the mask does not name one speaker for each of them.
+inline void name_channels(spa_audio_info_raw& info, std::uint32_t speakers) {
+    if ((speakers & ~audio::kSpeakerAllPositions) != 0 ||
+        audio::speaker_count(speakers) != info.channels) {
+        return;
+    }
+    std::size_t channel = 0;
+    for (std::uint32_t speaker = 1; speaker <= audio::kSpeakerAllPositions; speaker <<= 1) {
+        if ((speakers & speaker) != 0) {
+            info.position[channel] = channel_of_speaker(speaker);
+            ++channel;
+        }
+    }
 }
 
 }  // namespace iclforge::pipewire

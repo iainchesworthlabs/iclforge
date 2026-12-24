@@ -81,7 +81,6 @@ struct ControlSendspin {
     // The server this board is admitted to, and how.
     std::string server;
     std::string server_id;
-    std::string dialect;
     std::string psk;
     std::string activity;
     std::string role;

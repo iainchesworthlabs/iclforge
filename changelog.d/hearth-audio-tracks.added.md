@@ -1,0 +1,1 @@
+**Hearth plays any audio track of a file.** The Container card of the Media page has an **Audio track** list for an MP4, Matroska or MPEG-TS file with more than one. `forge probe` and the MPEG-TS reader now also list the other audio streams of a programme.

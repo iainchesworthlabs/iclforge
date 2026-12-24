@@ -150,9 +150,9 @@ using audio::BitstreamFormat;
         } else {
             reason += fmt::format(" {} is decoded here.", lossless);
         }
-        // The fallback chain: the presentation the output states, else stereo. Data for the
-        // player to apply; the reason does not claim it is, because nothing applies it yet.
-        presentation = truehd_fallback_presentation(endpoint);
+        // The fallback chain: the presentation the output states, else stereo. The reason does
+        // not name it: the listener's own choice, which this does not know, replaces it.
+        presentation = truehd_fallback_presentation(endpoint.channels);
     }
     if (request.has_objects) {
         reason +=
@@ -163,7 +163,8 @@ using audio::BitstreamFormat;
             .endpoint_id = endpoint.id,
             .endpoint_name = endpoint.name,
             .reason = std::move(reason),
-            .presentation = presentation};
+            .presentation = presentation,
+            .endpoint_channels = endpoint.channels};
 }
 
 [[nodiscard]] OutputChoice bitstream(const EndpointFacts& endpoint, BitstreamFormat format,
@@ -244,14 +245,20 @@ std::string_view describe(OutputMode mode) {
     return "unknown output mode";
 }
 
-truehd::Presentation truehd_fallback_presentation(const EndpointFacts& endpoint) {
-    if (endpoint.channels >= 8) {
+truehd::Presentation truehd_fallback_presentation(std::size_t endpoint_channels,
+                                                  std::size_t layout_channels) {
+    // The narrower of the two that are stated.
+    std::size_t channels = endpoint_channels;
+    if (channels == 0 || (layout_channels != 0 && layout_channels < channels)) {
+        channels = layout_channels;
+    }
+    if (channels >= 8) {
         return truehd::Presentation::k8ch;
     }
-    if (endpoint.channels >= 6) {
+    if (channels >= 6) {
         return truehd::Presentation::k6ch;
     }
-    // Narrower than 5.1, or an output that does not say: the stream's stereo mix.
+    // Narrower than 5.1, or neither says: the stream's stereo mix.
     return truehd::Presentation::k2ch;
 }
 

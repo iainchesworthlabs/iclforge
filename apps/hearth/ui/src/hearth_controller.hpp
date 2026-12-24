@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QDeadlineTimer>
 #include <QObject>
 #include <QSettings>
 #include <QString>
@@ -9,6 +10,7 @@
 #include <QVariantList>
 #include <QtQmlIntegration>
 
+#include <functional>
 #include <memory>
 
 #include "diagnostic_log.hpp"
@@ -16,6 +18,7 @@
 namespace iclforge::hearth {
 class Engine;
 class MediaInspector;
+class OutputWatch;
 struct MediaInfo;
 class SettingsStore;
 class PairingStore;
@@ -85,6 +88,10 @@ class HearthController : public QObject {
     // The output decision's own sentence (EngineStatus::output_reason), and
     // the latest note/error the transport or an item had to say.
     Q_PROPERTY(QString outputReason READ outputReason NOTIFY stateChanged)
+    // Play was asked for before the network group kept from an earlier start
+    // was ready, and starts when it is, or is refused as it would have been
+    // once it has had its time. pause() or stop() gives it up.
+    Q_PROPERTY(bool waitingForGroup READ waitingForGroup NOTIFY stateChanged)
     Q_PROPERTY(QString noteText READ noteText NOTIFY stateChanged)
     Q_PROPERTY(QString errorText READ errorText NOTIFY stateChanged)
     // Whether FirstRunDialog.qml has been dismissed once already. Persisted
@@ -351,6 +358,7 @@ public:
     void setGapless(bool on);
     [[nodiscard]] double volumeDb() const { return volume_db_; }
     [[nodiscard]] QString outputReason() const { return output_reason_; }
+    [[nodiscard]] bool waitingForGroup() const { return static_cast<bool>(play_when_ready_); }
     [[nodiscard]] QString noteText() const { return note_; }
     [[nodiscard]] QString errorText() const { return error_; }
     [[nodiscard]] bool firstRunSeen() const;
@@ -382,6 +390,10 @@ public:
     Q_INVOKABLE void seek(qlonglong ms);
     Q_INVOKABLE void playItem(int index);
     Q_INVOKABLE void removeAt(int index);
+    // Which audio track of its file an item plays, by the id the file gives
+    // it (inspectedMedia.container.audioTracks), or -1 for the automatic
+    // choice. The item playing goes on from where it is in the new track.
+    Q_INVOKABLE void setItemTrack(int index, qlonglong track);
     // A FileDialog/FolderDialog result or a DropArea drop.urls entry has no
     // toLocalFile() of its own once QML hands it to JavaScript - only a real
     // C++ QUrl does, which is what marshalling it through this invokable's
@@ -599,6 +611,17 @@ private:
     // receiver the machine does not list now. Called once, from start(), before
     // anything can play.
     void restore_kept_output();
+    // Tells output_watch_ which outputs to read: those listed, and the
+    // receiver chosen or waited for.
+    void watch_outputs();
+    // The machine's outputs have changed: lists them again, has the engine
+    // read them again, and chooses the receiver waited for once it is listed.
+    void outputs_changed();
+    // Runs `play` now, or keeps it for poll() while the kept group is still
+    // to be found (waitingForGroup()). A later one takes the place of one
+    // that waits.
+    void play_or_wait(std::function<void()> play);
+    void give_up_waiting();
     // Saves the settings; while resumeQueue is on, the queue and its play
     // position; and the speaker setup (trim/delay/crossover/routing/layout)
     // unconditionally - connected to QCoreApplication::aboutToQuit, since a
@@ -618,6 +641,10 @@ private:
     // body - not left to field order - since it owns a thread that must not
     // outlive anything its report lambda touches.
     std::unique_ptr<iclforge::hearth::DiagnosticsHttpServer> diagnostics_server_;
+    // Finds a receiver switched on during use (output_watch.hpp). Null before
+    // start(), and under test outputs that have no descriptors. Stopped in the
+    // destructor body too: its thread posts to this object.
+    std::unique_ptr<iclforge::hearth::OutputWatch> output_watch_;
 
     // The process-wide note ring the engine and this controller share -
     // given to the engine in start() so a diagnostics export carries what it
@@ -658,8 +685,12 @@ private:
     std::unique_ptr<iclforge::hearth::MediaInspector> inspected_item_inspector_;
     QVariantMap current_media_;
     QVariantMap inspected_media_;
+    // The item each inspector was last asked about: its path, and its chosen
+    // audio track (QueueItem::track).
     QString now_playing_path_;
+    std::optional<std::uint64_t> now_playing_track_;
     QString inspected_path_;
+    std::optional<std::uint64_t> inspected_track_;
     // -1 until inspectItem() is called with a real index: "follow
     // currentIndex", which also covers the queue being empty.
     int inspected_index_ = -1;
@@ -693,10 +724,17 @@ private:
     // NetworkOutputStatus disagrees rather than every tick regardless.
     QString output_group_name_;
     bool output_group_ready_ = false;
+    // Until when play waits for the group kept from an earlier start, and what
+    // it does then; an expired deadline and an empty function outside that.
+    QDeadlineTimer group_deadline_{0};
+    std::function<void()> play_when_ready_;
     // The endpoint chosen as a receiver, empty for none
     // (selectPassthroughDevice()'s own store, as output_group_name_ is
     // selectOutputGroup()'s).
     QString passthrough_device_id_;
+    // The receiver kept from an earlier start that was not listed at this one,
+    // until it is listed or another output is chosen.
+    QString awaited_receiver_id_;
     QVariantList speaker_is_lfe_;
     QString layout_text_;
     bool layout_has_height_ = false;

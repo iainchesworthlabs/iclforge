@@ -5,6 +5,7 @@
 #include <map>
 #include <set>
 #include <span>
+#include <utility>
 #include <vector>
 
 #include "iclforge/containers/iamf/model.hpp"
@@ -424,13 +425,23 @@ void put_layout(Out& out, const Layout& layout) {
         }
     }
 
-    std::set<std::uint32_t> parameter_ids;
-    const auto claim = [&parameter_ids](std::uint32_t id) { return parameter_ids.insert(id).second; };
+    // A parameter_id names one Parameter Substream, and every definition that refers to it has to
+    // describe it the same way. A recon gain block is laid out by the layers of its own element, so
+    // no two elements share one.
+    std::map<std::uint32_t, std::pair<ParamType, const ParamDefinition*>> parameters;
+    const auto claim = [&parameters](ParamType type, const ParamDefinition& definition) {
+        const auto [at, added] =
+            parameters.try_emplace(definition.parameter_id, std::pair{type, &definition});
+        return added || (type != ParamType::kReconGain && at->second.first == type &&
+                         *at->second.second == definition);
+    };
     for (const auto& element : sequence.audio_elements) {
-        if (element.demixing.has_value() && !claim(element.demixing->definition.parameter_id)) {
+        if (element.demixing.has_value() &&
+            !claim(ParamType::kDemixing, element.demixing->definition)) {
             return std::unexpected(Error::kBadDescriptor);
         }
-        if (element.recon_gain.has_value() && !claim(element.recon_gain->definition.parameter_id)) {
+        if (element.recon_gain.has_value() &&
+            !claim(ParamType::kReconGain, element.recon_gain->definition)) {
             return std::unexpected(Error::kBadDescriptor);
         }
     }
@@ -440,12 +451,19 @@ void put_layout(Out& out, const Layout& layout) {
             return std::unexpected(Error::kBadDescriptor);
         }
         for (const auto& sub_mix : mix.sub_mixes) {
-            if (!claim(sub_mix.output_mix_gain.definition.parameter_id)) {
+            if (!claim(ParamType::kMixGain, sub_mix.output_mix_gain.definition)) {
                 return std::unexpected(Error::kBadDescriptor);
+            }
+            for (const auto& layout : sub_mix.layouts) {
+                if (layout.loudness.momentary.has_value() &&
+                    !claim(ParamType::kMomentaryLoudness, layout.loudness.momentary->definition)) {
+                    return std::unexpected(Error::kBadDescriptor);
+                }
             }
             for (const auto& element : sub_mix.elements) {
                 const auto found = elements.find(element.audio_element_id);
-                if (found == elements.end() || !claim(element.element_mix_gain.definition.parameter_id)) {
+                if (found == elements.end() ||
+                    !claim(ParamType::kMixGain, element.element_mix_gain.definition)) {
                     return std::unexpected(Error::kBadDescriptor);
                 }
                 const AudioElement& referenced = *found->second;
@@ -459,7 +477,8 @@ void put_layout(Out& out, const Layout& layout) {
                     if (referenced.type != ElementType::kObjectBased ||
                         dual != (referenced.objects.num_objects == 2) ||
                         detail::position_fields(element.rendering.position->type).empty() ||
-                        !claim(element.rendering.position->definition.parameter_id)) {
+                        !claim(element.rendering.position->type,
+                               element.rendering.position->definition)) {
                         return std::unexpected(Error::kBadDescriptor);
                     }
                 }

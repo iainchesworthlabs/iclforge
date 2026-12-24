@@ -44,14 +44,12 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
         }
     }
     if (const auto reference = hs::parse_message_1_payload(bytes)) {
-        if (reference->category) {
-            const std::string written = hs::write_message_1_payload(reference->psk_id, *reference->category);
-            const auto again = hs::parse_message_1_payload(
-                std::span<const std::uint8_t>(reinterpret_cast<const std::uint8_t*>(written.data()),
-                                              written.size()));
-            if (!again || again->psk_id != reference->psk_id || again->category != reference->category) {
-                std::abort();
-            }
+        const std::string written = hs::write_message_1_payload(reference->psk_id, reference->category);
+        const auto again = hs::parse_message_1_payload(
+            std::span<const std::uint8_t>(reinterpret_cast<const std::uint8_t*>(written.data()),
+                                          written.size()));
+        if (!again || again->psk_id != reference->psk_id || again->category != reference->category) {
+            std::abort();
         }
     }
     (void)hs::parse_message_2_payload(bytes);

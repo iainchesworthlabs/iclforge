@@ -112,7 +112,10 @@ Dialog {
         Text {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
-            text: qsTr("Decodes an already-encoded AC-3, E-AC-3, AC-4 or TrueHD file and plays its decoded bed through an ordinary output — like every other decode in this window, an Atmos stream plays its 5.1 bed here, not unmixed objects (see Inspect objects for those). Export writes the decode to a WAV, and for an Atmos stream one WAV per object.")
+            text: qsTr("Decodes an encoded AC-3, E-AC-3, AC-4 or TrueHD file and plays its bed "
+                       + "through an ordinary output. An Atmos stream plays its 5.1 bed here, not "
+                       + "its objects. For the objects, use Inspect objects. Export writes the "
+                       + "decode to a WAV, and for an Atmos stream one WAV for each object.")
             font.pixelSize: Theme.fontSmall
             color: Theme.neutral700
         }

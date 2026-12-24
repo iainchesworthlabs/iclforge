@@ -3,11 +3,9 @@
 #include <android/log.h>
 
 #include <algorithm>
-#include <array>
 #include <cstdint>
 #include <deque>
 #include <expected>
-#include <filesystem>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -19,10 +17,14 @@
 
 #include "audio_link.hpp"
 #include "iclforge/lyrics/stage.hpp"
+#include "iclforge/render/layout.hpp"
 #include "iclforge/sendspin/iclforge_player.hpp"
 #include "iclforge/sendspin/session_driver.hpp"
+#include "iclforge/sink/frame_device.hpp"
 #include "iclforge/sink/lyric_frame.hpp"
 #include "iclforge/sink/passthrough.hpp"
+#include "iclforge/sink/playing_outputs.hpp"
+#include "iclforge/sink/route_output.hpp"
 #include "iclforge/sink/sink.hpp"
 #include "iclforge/sink/status_json.hpp"
 
@@ -58,32 +60,10 @@ class LogBuffer final : public sink::Log {
     std::deque<std::string> lines_;
 };
 
-// Counts a stream and drops it. The counters are what the sink's totals and its role state report.
-class DiscardingStream final : public sink::StreamOutput {
-   public:
-    bool start(const sendspin::messages::PlayerStream& /*stream*/) override {
-        ++counts_.streams;
-        return true;
-    }
-    void clear() override {}
-    void end() override {}
-    void write(std::span<const std::uint8_t> frame, std::int64_t /*local_time*/) override {
-        ++counts_.units;
-        // PCM at 16 bits and two channels is the only format a stream is accepted in, which is the
-        // sink's own state to say; a frame here is four bytes.
-        counts_.frames += frame.size() / 4;
-    }
-    [[nodiscard]] sink::OutputCounts counts() const override { return counts_; }
-    [[nodiscard]] const std::filesystem::path& file() const override { return no_file_; }
-
-   private:
-    sink::OutputCounts counts_;
-    std::filesystem::path no_file_;
-};
-
-// The extension role's output: the stream as it is, to the receiver, through the process's one
-// AudioTrack. It keeps its link in a base, so that the link is made before the output that refers to it
-// and outlives it, and tells the app's outputs when it is made and gone, for audio focus.
+// The half of the extension role's output that hands the stream on as it is, through the process's
+// one AudioTrack. It keeps its link in a base, so that the link is made before the output that
+// refers to it and outlives it, and tells the app's outputs when it is made and gone, for audio
+// focus.
 class AppOutputs;
 
 struct LinkHolder {
@@ -100,21 +80,85 @@ class AppBurstOutput final : private LinkHolder, public sink::PassthroughOutput 
     AppOutputs* owner_;
 };
 
+// The platform's output device (AAudio), for a stream decoded here. It has the pass-through track
+// let the route go before it opens.
+class RouteDevice final : public sink::FrameDevice {
+   public:
+    explicit RouteDevice(SharedAudio& audio)
+        : audio_(&audio), device_(sink::make_audio_device({})) {}
+
+    [[nodiscard]] bool open(std::uint32_t sample_rate,
+                            const render::OutputLayout& layout) override {
+        audio_->release();
+        return device_->open(sample_rate, layout);
+    }
+    void close() override { device_->close(); }
+    [[nodiscard]] bool submit(std::span<const float> interleaved) override {
+        return device_->submit(interleaved);
+    }
+    [[nodiscard]] std::uint64_t pending_frames() const override {
+        return device_->pending_frames();
+    }
+    void flush() override { device_->flush(); }
+    [[nodiscard]] std::uint64_t underruns() const override { return device_->underruns(); }
+    [[nodiscard]] bool running() const override { return device_->running(); }
+
+   private:
+    SharedAudio* audio_;
+    std::unique_ptr<sink::FrameDevice> device_;
+};
+
+[[nodiscard]] std::int64_t steady_now_us() {
+    static const sendspin::SteadyClock clock;
+    return clock.now_us();
+}
+
+// player@v1's streams are decoded and played. The extension role's go to the receiver as they are
+// where the route takes them, and are decoded and played where it does not, and for a karaoke
+// reproduction.
 class AppOutputs final : public sink::Outputs {
    public:
-    explicit AppOutputs(SharedAudio& audio) : audio_(&audio) {}
+    explicit AppOutputs(SharedAudio& audio)
+        : audio_(&audio),
+          playing_({.device = [&audio] { return std::make_unique<RouteDevice>(audio); },
+                    .layout = render::OutputLayout::stereo()}) {}
 
-    [[nodiscard]] std::unique_ptr<sink::StreamOutput> stream(std::uint64_t /*connection*/) override {
-        return std::make_unique<DiscardingStream>();
+    [[nodiscard]] std::unique_ptr<sink::StreamOutput> stream(std::uint64_t connection) override {
+        return playing_.stream(connection);
     }
-    [[nodiscard]] std::unique_ptr<sink::BurstStreamOutput> bursts(std::uint64_t /*connection*/) override {
-        auto output = std::make_unique<AppBurstOutput>(*this, audio_->make_link());
-        output->run();
-        return output;
+    [[nodiscard]] std::unique_ptr<sink::BurstStreamOutput> bursts(
+        std::uint64_t connection) override {
+        auto coded = std::make_unique<AppBurstOutput>(*this, audio_->make_link());
+        coded->run();
+        return std::make_unique<sink::RouteOutput>(
+            std::move(coded), playing_.bursts(connection),
+            [audio = audio_](const sendspin::player::StreamStart& stream) {
+                return std::ranges::contains(audio->routes(), stream.data_type);
+            },
+            steady_now_us);
+    }
+
+    // The channels of PCM the route takes, which decides what the outputs of the next connections
+    // render to: eight is 7.1, six is 5.1 and anything else is stereo, which every route plays.
+    void set_pcm_channels(std::int32_t channels) {
+        const std::optional<render::OutputLayout> layout =
+            render::OutputLayout::parse(channels >= 8   ? "7.1"
+                                        : channels >= 6 ? "5.1"
+                                                        : "2.0");
+        if (layout) {
+            playing_.set_layout(*layout);
+        }
+    }
+    [[nodiscard]] sink::Options::Rendering rendering() const {
+        const render::OutputLayout layout = playing_.layout();
+        return {.layout = std::string(layout.text()),
+                .output_count = static_cast<std::int32_t>(layout.slots()),
+                .pcm_channels = sink::pcm_widths(layout)};
     }
 
     // Another source holds the device (audio focus), or has given it back.
     void set_paused(bool paused) {
+        playing_.set_paused(paused);
         const std::lock_guard lock(mutex_);
         paused_ = paused;
         for (AppBurstOutput* output : live_) {
@@ -122,8 +166,11 @@ class AppOutputs final : public sink::Outputs {
         }
     }
 
-    // Whether any connection has a stream open on the link: what audio focus is taken for.
+    // Whether any connection has a stream open on the device: what audio focus is taken for.
     [[nodiscard]] bool streaming() const {
+        if (playing_.streaming()) {
+            return true;
+        }
         const std::lock_guard lock(mutex_);
         return std::ranges::any_of(live_, [](const AppBurstOutput* output) { return output->streaming(); });
     }
@@ -142,15 +189,11 @@ class AppOutputs final : public sink::Outputs {
 
    private:
     SharedAudio* audio_;
+    sink::PlayingOutputs playing_;
     mutable std::mutex mutex_;
     std::vector<AppBurstOutput*> live_;
     bool paused_ = false;
 };
-
-[[nodiscard]] std::int64_t steady_now_us() {
-    static const sendspin::SteadyClock clock;
-    return clock.now_us();
-}
 
 [[nodiscard]] sink::PassthroughOptions app_options() {
     sink::PassthroughOptions options;
@@ -199,13 +242,19 @@ std::string NativeSink::start(const std::string& state_directory, const std::str
     options.advertise = false;
     options.code_method = sink::CodeMethod::kDynamic;
     options.unpaired_access = false;
-    // The coded stream goes to the receiver as it is, in the formats the route takes when a server
-    // dials. player@v1's PCM is listed and dropped: the phase that decodes and the one that plays
-    // it (5) are not this one's.
-    options.codecs = {sendspin::messages::Codec::kPcm};
+    // PCM first, which a server on the same network sends without loss and without work.
+    options.codecs = {sendspin::messages::Codec::kPcm, sendspin::messages::Codec::kFlac,
+                      sendspin::messages::Codec::kOpus};
+    // Every coded format: the receiver has it where the route takes it, and this app decodes it
+    // where the route does not.
     options.extension_role = true;
-    SharedAudio* audio = &impl_->audio;
-    options.data_types_now = [audio] { return audio->routes(); };
+    options.data_types = {sendspin::player::DataType::kAc3, sendspin::player::DataType::kEac3,
+                          sendspin::player::DataType::kAc4, sendspin::player::DataType::kTruehd};
+    options.karaoke = true;
+    options.karaoke_eac3 = true;
+    // The HDMI output changes under the app, so each connection is told what the route is when it
+    // is made.
+    options.rendering_now = [outputs = &impl_->outputs] { return outputs->rendering(); };
     options.buffer_capacity = 8ULL * 1024 * 1024;
     // The first burst can be placed once the track has been opened, eight bursts queued (it does not
     // move before that) and its position has begun to report: about 0.5 s on a Shield. A server that
@@ -237,6 +286,10 @@ void NativeSink::set_external_source(bool external) {
         impl_->sink->set_external_source(external);
     }
     impl_->outputs.set_paused(external);
+}
+
+void NativeSink::set_pcm_channels(std::int32_t channels) {
+    impl_->outputs.set_pcm_channels(channels);
 }
 
 bool NativeSink::streaming() const {

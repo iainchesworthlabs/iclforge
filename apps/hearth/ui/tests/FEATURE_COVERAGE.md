@@ -14,12 +14,14 @@ Status:
 
 ## How the suites stand in for hardware
 
-- **Audio device**: `TestServices.useFakeRoom()` (`tests/test_room.cpp`) hands `HearthController` a fake room of three endpoints ("Test speakers" 6 ch default, "Test headphones" 2 ch, "Test receiver" 8 ch with AC-3/E-AC-3 passthrough) through `HearthController::set_test_outputs()` - a seam of the same shape as `CrucibleController::set_test_services()`. The REAL engine decodes real golden streams (`testdata/external-baseline/...`, `firmware/hearth-sink/www/objects-mdct.ec3`) into it, and the AC-4 page's suite plays tones that `TestServices.writeAc4Stream()` encodes with `iclforge::ac4::Encoder`; the fake device has its own clock and records frames heard, peak level, the endpoint opened and how many times. So "it plays" is asserted on what the device received. The receiver also has a link (`TestServices.link()`): the engine's passthrough sink in the room, which reads every IEC 61937 burst back as a receiver would and keeps the elementary stream it carried, so "it is sent as a bitstream" is asserted on the bytes the link received (`TestServices.linkCarried()`).
-- **Network sink**: `TestServices.startTestSink()` runs `apps/hearth/testsink`'s real `Sink` in-process on loopback and hands it to `NetworkController`'s own `NetworkSinks` as a found service (`NetworkController::sinks_for_test()` + `NetworkSinks::on_found()`), which is the one step mDNS multicast would otherwise do. After that it is real: WebSocket dial, pairing with the code the sink prints, groups, player commands.
-- **File dialogs**: under `-platform offscreen`, QtQuick.Dialogs shows its non-native dialog. The suites click the page's own button, which opens it, and then `accept()` it. The file is set as the dialog's selection before it opens, because the non-native dialog drops a selection made after it has opened.
+- **Audio device**: `TestServices.useFakeRoom()` (`tests/test_room.cpp`) gives `HearthController` a fake room through `HearthController::set_test_outputs()`. The room has "Test speakers" (6 channels, the default), "Test headphones" (2 channels) and "Test receiver" (8 channels, with AC-3 and E-AC-3 passthrough). The real engine decodes real streams into it. The AC-4 suite plays tones from `TestServices.writeAc4Stream()`.
+  - The fake device has its own clock. It records the frames, the peak level, and which endpoint opened. Thus "it plays" is a check of what the device received.
+  - The receiver has a link (`TestServices.link()`), which reads each IEC 61937 burst and keeps the stream. Thus "it is sent as a bitstream" is a check of the bytes (`TestServices.linkCarried()`).
+- **Network sink**: `TestServices.startTestSink()` runs the real `Sink` of `apps/hearth/testsink` in the same process. It gives it to `NetworkController` as a service that mDNS found (`NetworkController::sinks_for_test()` and `NetworkSinks::on_found()`). After that it is real: WebSocket dial, pairing with the code the sink prints, groups, player commands.
+- **File dialogs**: under `-platform offscreen`, QtQuick.Dialogs shows its non-native dialog. The suites click the page's own button, which opens it, and then `accept()` it. The file is set as the dialog's selection before it opens, because the non-native dialog ignores a later selection.
 - **Drag and drop**: `TestServices.dropFiles()` sends real DragEnter/DragMove/Drop events that carry file URLs to the window, so the page's own DropArea receives them.
 - **Keys into Main.qml's window**: `TestServices.keyClick()` (`QTest::keyClick` on that `QWindow`). `TestCase.keyClick()` only ever reaches the test case's own window.
-- **A restart**: a suite has one `HearthController` for its whole process, so `TestServices.startAnotherWindow()` makes a second one over the same settings file (what a restart finds), starts it as the window does, and plays it into a room of its own (`without` leaves an endpoint out, `otherReceiver` adds a second one that takes a bitstream). A case reads it through the controller's own properties and ends it with `closeWindow()`.
+- **A restart**: a suite has one `HearthController` for its process. `TestServices.startAnotherWindow()` makes a second one with the same settings file, as a restart does. It has its own room: `without` removes an endpoint, and `otherReceiver` adds one that takes a bitstream. A case reads it through the controller's own properties and ends it with `closeWindow()`.
 
 ## Coverage
 
@@ -39,7 +41,7 @@ Status:
 | 12 | Play | Queue list reflects the queue, with probed facts per row | logic | UI | Playback::test_addFilesDialog... |
 | 13 | Play | Click a queue row to play it | logic | UI | Playback::test_clickingAQueueRowPlaysThatItem |
 | 14 | Play | Unplayable item: "not playable" pill + reason, skipped | none | UI | Playback::test_droppedFilesAreQueuedAndAnUnplayableOneIsSkipped |
-| 15 | Play | Remove from queue (`removeAt`) | logic | logic | PlayQueue::test_removeAtShrinksTheQueue. **The page has no control for it**, so it cannot be driven from the UI |
+| 15 | Play | Remove an item from the queue, by the row's own control | logic | UI | PlayQueue::test_rowRemoveControlTakesTheItemOut |
 | 16 | Play | Now playing card (title, "next: ..." hint) | none | UI | Playback::test_playButtonPlaysIntoTheDeviceAndTheMonitorFollows |
 | 17 | Play | Levels meters at play time | none | UI | Playback::test_playButton... (one meter per slot, off the floor) |
 | 18 | Play | Loudness card | none | UI | Playback::test_playButton... (momentary LUFS present while playing) |
@@ -55,7 +57,7 @@ Status:
 | 28 | Transport | Gapless toggle (click, Space) | none | UI | Playback::test_gaplessToggleInTheTransportBar |
 | 29 | Transport | Volume slider and dB readout | none | UI | Playback::test_volumeSliderTurnsTheDeviceDown (device peak drops >26 dB) |
 | 30 | Transport | Note / error text | none | UI | Playback::test_droppedFilesAreQueuedAndAnUnplayableOneIsSkipped |
-| 31 | Engine | Item actually plays: device opened at the item's rate, frames heard, non-silent | none | UI | Playback::test_playButton..., OutputPicker::test_playHere... |
+| 31 | Engine | Item plays: device opened at the item's rate, frames heard, non-silent | none | UI | Playback::test_playButton..., OutputPicker::test_playHere... |
 | 32 | Engine | Queue advances by itself at the end of an item, gaplessly (one output open) | none | UI | Playback::test_theQueueAdvancesByItselfAtTheEndOfAnItem |
 | 33 | Output picker | Lists this computer's endpoints (default marked, summary line) | none | UI | OutputPicker::test_headerSummary... |
 | 34 | Output picker | Select a row + Play here moves playback there | none | UI | OutputPicker::test_playHereMovesPlaybackToThePickedEndpoint |
@@ -90,10 +92,10 @@ Status:
 | 63 | Decoder | Fast inverse transform checkbox | logic | UI | DecoderApplied::test_stereoAndTransformCheckboxes |
 | 64 | Decoder | This stream / Programme cards show the playing stream | none | UI | DecoderApplied::test_settingsReachWhatIsPlaying |
 | 65 | Decoder | AC-4 sub-page's shared downmix / bad-frame controls (no operating mode: decision 12) | none | UI | DecoderApplied::test_ac4SubPageSharesTheDownmixAndNotTheMode, DecoderAc4::test_eachControlWritesItsSetting |
-| 66 | Decoder | Settings applied to what is playing | none | UI | DecoderApplied::test_settingsReachWhatIsPlaying (RF is louder than Line at the device) |
+| 66 | Decoder | Settings apply to the current item | none | UI | DecoderApplied::test_settingsReachWhatIsPlaying (RF is louder than Line at the device) |
 | 67 | Network | Sink list shows a discovered sink | none | UI | NetworkPairing::test_discoveredSinkIsListedAndPairsWithTheCodeItShows (discovery injected, not mDNS) |
 | 68 | Network | Look again (rescan) | none | UI | NetworkPairing::test_discoveredSink... (clicked; mDNS itself not exercised) |
-| 69 | Network | Select a sink: pairing view; "Pair with this computer" starts the attempt (selecting alone does not) | none | UI | NetworkPairing::test_discoveredSink..., NetworkPairing::test_cancelEndsThePairingAttempt |
+| 69 | Network | Select a sink: pairing view; "Pair with this computer" starts the pairing (a selection alone does not) | none | UI | NetworkPairing::test_discoveredSink..., NetworkPairing::test_cancelEndsThePairingAttempt |
 | 70 | Network | Type the sink's code, Pair: sink becomes paired | none | UI | NetworkPairing::test_discoveredSink... (the sink logs "paired with server") |
 | 71 | Network | Cancel pairing | none | UI | NetworkPairing::test_cancelEndsThePairingAttempt |
 | 72 | Network | Paired Hearth sink settings view (its outputs, crossover range) | logic | UI | NetworkPairing::test_pairedSinkSpeakersTabIsDisabledWhenTheSinkTakesNoSettings (the test sink's six outputs and its 40 to 250 Hz crossover range) |
@@ -111,52 +113,57 @@ Status:
 | 84 | Settings | Theme / palette / text size | none | UI | SettingsPage::test_appearanceThemePaletteAndTextSize |
 | 84a | Settings | Motion (System / Reduced / Full): stored, an unknown value reads as System, applied to Theme at start and on change | none | UI | SettingsPage::test_appearanceMotion, Shell::test_motionFollowsTheSetting |
 | 85 | Settings | Language | none | UI | SettingsPage::test_languageChoice |
-| 85a | Media, Decoder | Right to left: a negative level the page works out ("-3.0 dB") is set in a left-to-right isolate, so its sign stays in front of its digits; a window read left to right has none | none | UI | MediaPage::test_mixLevelsKeepTheirSignInARightToLeftWindow, DecoderApplied::test_mixLevelsKeepTheirSignInARightToLeftWindow, Shell::test_ltrIsolatesANumberOnlyInAWindowThatReadsRightToLeft |
-| 85b | Decoder | Right to left: the unit in a number field (RF ceiling, "dBFS") is at the end of the box and the number at its start, never one over the other | none | UI | DecoderApplied::test_theUnitInTheRfCeilingFieldNeverCoversTheNumber |
-| 85c | Play, Karaoke | Right to left: the words of a lyric line run in the line's own direction, by its first strong letter, in the strip, the singer's view and the timing dialog, and the sung part grows from the side the word begins at | none | UI | KaraokeLyrics::test_aLineIsSetOutInItsOwnDirectionWhateverWayTheWindowReads, KaraokeTiming::test_theWordsOfAnEnglishLineRunLeftToRightInAMirroredWindow, KaraokeTiming::test_theWordsOfAHebrewLineRunRightToLeftInAWindowReadLeftToRight |
+| 85a | Media, Decoder | Right to left: a negative level that the page calculates ("-3.0 dB") is in a left-to-right isolate, so its sign stays before its digits. A left-to-right window has no isolate. | none | UI | MediaPage::test_mixLevelsKeepTheirSignInARightToLeftWindow, DecoderApplied::test_mixLevelsKeepTheirSignInARightToLeftWindow, Shell::test_ltrIsolatesANumberOnlyInAWindowThatReadsRightToLeft |
+| 85b | Decoder | Right to left: in a number field (RF ceiling, "dBFS"), the number is at the start and the unit is at the end. They do not overlap. | none | UI | DecoderApplied::test_theUnitInTheRfCeilingFieldNeverCoversTheNumber |
+| 85c | Play, Karaoke | Right to left: the first strong letter of a lyric line sets its direction. This applies to the strip, the singer's view and the timing dialog. The sung part grows from the start of the word. | none | UI | KaraokeLyrics::test_aLineIsSetOutInItsOwnDirectionWhateverWayTheWindowReads, KaraokeTiming::test_theWordsOfAnEnglishLineRunLeftToRightInAMirroredWindow, KaraokeTiming::test_theWordsOfAHebrewLineRunRightToLeftInAWindowReadLeftToRight |
 | 86 | Settings | Save diagnostics.../Copy diagnostics | none | UI | SettingsPage::test_saveDiagnosticsWritesTheReport (file read back), SettingsPage::test_copyDiagnosticsPutsTheReportOnTheClipboard |
 | 87 | Dialogs | Keyboard shortcuts dialog, About... chain, Close | none | UI | Dialogs::test_shortcutsAboutLicencesChain |
 | 88 | Dialogs | About: version, Licences... chain, Close | none | UI | Dialogs::test_shortcutsAboutLicencesChain |
 | 89 | Dialogs | Licences: notices text, Close | none | UI | Dialogs::test_shortcutsAboutLicencesChain |
 | 90 | Dialogs | First run shows once; Not now / Open Speakers | none | UI | Dialogs::test_firstRunShowsOnceAndNotNowRemembersIt, test_firstRunOpenSpeakersGoesToTheSpeakersPage |
-| 90a | Dialogs | At the largest text size, or in a language whose face is taller, Keyboard shortcuts, About and First run are no taller than the window: the body scrolls above the buttons, which stay inside it, and Page Up, Page Down, Home and End scroll it from the focused button; a dialog that fits does not scroll | none | UI | Dialogs::test_theDialogsOfTheChainAreCappedAtTheWindowAndScrollAtTheLargestTextSize, Dialogs::test_firstRunIsCappedAtTheWindowAndScrollsAtTheLargestTextSize, Dialogs::test_aDialogThatFitsDoesNotScroll |
+| 90a | Dialogs | At the largest text size, or with a taller font, Keyboard shortcuts, About and First run stay inside the window. The body scrolls, and the buttons stay visible. Page Up, Page Down, Home and End scroll it. A dialog that fits does not scroll. | none | UI | Dialogs::test_theDialogsOfTheChainAreCappedAtTheWindowAndScrollAtTheLargestTextSize, Dialogs::test_firstRunIsCappedAtTheWindowAndScrollsAtTheLargestTextSize, Dialogs::test_aDialogThatFitsDoesNotScroll |
 | 91 | Output | Play to a network group (`selectOutputGroup`) | none | UI | OutputPicker::test_groupRowPinsPlaybackToTheGroup (the picker's group row, Play here, then a device row moves it back) |
 | 92 | Network | Sink Firmware tab: asks the sink's own web server only while open, says when it does not answer, and offers nothing it could not do | none | UI | NetworkPairing::test_pairedSinkFirmwareTabAsksTheSinksOwnServerWhileOpen |
 | 93 | Network | Firmware tab with no sink: renders and asks nothing; every firmware action is a safe no-op; an unreadable file is refused with why | none | logic | NetworkSinkSettings::test_firmwareTabAsksNothingWithNoSinkSelected, NetworkSinkSettings::test_everyFirmwareActionIsASafeNoOpWithNoSinkSelected |
-| 94 | Decoder | AC-4 presentation picker and table (the one playing in bold) | none | UI | DecoderAc4::test_presentationDialogueAndDescriptionAreHeard (picked by keyboard: Down from Automatic chooses presentation 1, which has no description, and presentation 2 carries it; the table's content text is read, the bold row is not asserted) |
+| 94 | Decoder | AC-4 presentation picker and table (the one playing in bold) | none | UI | DecoderAc4::test_presentationDialogueAndDescriptionAreHeard (by keyboard: Down from Automatic selects presentation 1, which has no description. Presentation 2 has one. The test reads the text of the table, but does not check the bold row.) |
 | 95 | Decoder | AC-4 dialogue enhancement slider | none | UI | DecoderAc4::test_eachControlWritesItsSetting, DecoderAc4::test_levelAndEnhancementAreHeardAsTheirFormulasSay (C up by the gain, to the stream's 9 dB cap, measured at the device) |
 | 96 | Decoder | AC-4 dialogue level slider | none | UI | DecoderAc4::test_eachControlWritesItsSetting, DecoderAc4::test_presentationDialogue... (the dialogue alone, to the stream's 6 dB maximum) |
 | 97 | Decoder | AC-4 audio description checkbox and its level | none | UI | DecoderAc4::test_eachControlWritesItsSetting, DecoderAc4::test_presentationDialogue... (the presentation carrying it plays; its level heard) |
 | 98 | Decoder | AC-4 device list (the DRC decoder mode) | none | UI | DecoderAc4::test_eachControlWritesItsSetting (all six by keyboard; each mode's compression is held against the decoder's own by the [hearth][ac4] cases) |
 | 99 | Decoder | AC-4 output level slider and dialogue normalisation checkbox | none | UI | DecoderAc4::test_eachControlWritesItsSetting, DecoderAc4::test_levelAndEnhancement... (2^((Lout - dialnorm) / 6) at -31 and -17 dBFS) |
 | 100 | Decoder | AC-4 downmix, LFE in the fold, and the stream's preferred downmix | none | UI | DecoderAc4::test_downmixIsHeardWithTheStreamsGains (Lo/Ro, Lt/Rt and the LFE at the stream's gains, each tone against its coded level) |
-| 101 | Decoder | AC-4 page readouts (dB values beside the sliders, "Nothing AC-4 is playing.") | none | UI | DecoderAc4::test_aTheBannerIsGoneAndEveryCardIsLive, DecoderAc4::test_eachControlWritesItsSetting |
+| 101 | Decoder | AC-4 page readouts (dB values beside the sliders, "No AC-4 stream plays now.") | none | UI | DecoderAc4::test_aTheBannerIsGoneAndEveryCardIsLive, DecoderAc4::test_eachControlWritesItsSetting |
 | 102 | Media | AC-4 item: Stream, Presentations and Metadata cards, and it plays | none | UI | MediaPage::test_ac4ItemIsDescribedAndPlays |
 | 103 | Play | Signal-path hint when a sink is paired but no group is chosen as the output (with or without a group existing yet) | none | UI | NetworkPairing::test_playPageHintsAboutAPairedSinkNotInThePlayingGroup |
-| 104 | Network | Post-pairing group prompt: create a group (named after the sink) or add to an existing one, gone once the sink is actually a member, "Not now" dismisses it | none | UI | NetworkPairing::test_networkPageOffersToGroupAJustPairedSink |
+| 104 | Network | Post-pairing group prompt: make a group (with the name of the sink) or add to a group. The prompt goes away when the sink is a member, or with "Not now". | none | UI | NetworkPairing::test_networkPageOffersToGroupAJustPairedSink |
 | 105 | Decoder | AC-4 Immersive and objects card: Layout (As coded, 5.1, 5.1.2, 5.1.4, 7.1, 7.1.2, 7.1.4) and Core decoding | none | none | No QML case drives the card. The settings reach the decoder in `[hearth][decoder-settings]` (`apps/hearth/engine/tests/test_decoder_settings.cpp`) and the layout fold in `[hearth][ac4]` (`apps/hearth/engine/tests/test_ac4_engine.cpp`), and neither goes through the page. `HearthController`'s map round-trip case does not carry these two keys, and its name mapping has none for the 5.1 segment |
 | 106 | Settings | Diagnostics "View live…" dialog (the report, refreshed every 500 ms while open) | none | none | Not opened by any case. The report it shows is the one the Copy case reads back |
 | 107 | Settings | Diagnostics HTTP endpoint (`ICLFORGE_HEARTH_DIAGNOSTICS_PORT`) | none | none | Not a window feature, so no QML case. `DiagnosticsHttpServer` is tested over a real loopback socket by `apps/hearth/engine/tests/test_diagnostics_server.cpp` (`[hearth][diagnostics]`, in `iclforge_tests_diagnostics_server`); the controller reading the variable is not tested |
 | 108 | Network | Sink Decoder tab: choose Opus in place of PCM for audio Hearth decodes for the sink (offered only where the sink lists Opus) | logic | UI | NetworkPairing::test_pairedSinkDecoderTabOffersOpusForADecodedStream (the choice reaches `NetworkSinks`; that the group is then sent Opus is the engine case `a sink set to Opus is sent the decoded programme as Opus`) |
 | 109 | Output | To a receiver, a queue of AC-3 items is sent byte for byte and the second joins the first on the one link | none | UI | OutputPicker::test_receiverIsSentTheFilesOwnBytesAndTheNextItemJoins (what the link carried is both files whole; it opened once) |
-| 110 | Output | To a receiver, an item it does not take (AC-4) is decoded to the same endpoint, the choice stands, and the AC-3 item after it goes back to the link | none | UI | OutputPicker::test_receiverGetsADecodeOfWhatItDoesNotTake |
+| 110 | Output | If the receiver does not take an item (AC-4), the engine decodes it to the same endpoint. The selection stays, and the next AC-3 item goes to the link again. | none | UI | OutputPicker::test_receiverGetsADecodeOfWhatItDoesNotTake |
 | 111 | Output | To a receiver, a karaoke item with a reproduction chosen is decoded; "As coded" sends it, and changing the choice while it plays moves it | none | UI | OutputPicker::test_receiverGetsADecodeOfAKaraokeReproduction (the choice is written through the controller, not clicked on the Karaoke page) |
-| 112 | Play, Decoder, Speakers | While a bitstream goes out: the header's sentence, the signal path's three stages, the closed volume control, the Decoder page's note and the Speakers page's line say the receiver decodes and renders it | none | UI | OutputPicker::test_passthroughRowSendsTheItemToTheReceiverAsABitstream (the transcode's wording, E-AC-3 sent as AC-3, is not reached: the room's receiver takes both formats) |
-| 113 | Output picker | Opening the picker has the engine read the outputs again: a receiver that is off is decoded for even when chosen, and one switched on since is listed and, chosen, sent the stream | none | UI | OutputPicker::test_receiverSwitchedOnIsSeenWhenThePickerOpens (the room's receiver is switched by `TestServices.setEndpointPassthrough()`; the row kept while a link is held is `keep_held_link_marks`, in `hearth_controller_tests`, since the room's probe does not read a held endpoint as busy) |
-| 114 | Output picker | Play here keeps the kind of row (this computer's output, a passthrough output, a group) and its id; giving a group up keeps the default | none | UI | OutputPicker::test_playHereKeepsTheKindOfRowAndItsId (read from the settings file, the way a restart finds it; the keys' own read and write, and a damaged value, are `kept output:` in `hearth_controller_tests`) |
-| 115 | Output picker | The next start plays to the receiver chosen last time, before anything has played: the item is sent as a bitstream | none | UI | OutputPicker::test_theNextStartPlaysToTheReceiverChosenLastTime (a second controller over the same settings, `TestServices.startAnotherWindow()`) |
-| 116 | Output picker | The next start decodes to the device chosen last time; a device that is not there is the default output, and what is kept does not change | none | UI | OutputPicker::test_theNextStartDecodesToTheDeviceChosenLastTime |
-| 117 | Output picker | A receiver not listed at a start is not replaced by another output that takes a bitstream: the item is decoded to the default output, and the receiver is the choice again at a start it is listed for | none | UI | OutputPicker::test_aReceiverThatIsNotThereIsNotReplacedByAnotherThatTakesABitstream (the second window's room has "Other receiver", which takes one) |
-| 118 | Output picker | A group chosen last time is put back as chosen; until it is ready the item is refused with the reason, and is not played on this computer | none | UI | OutputPicker::test_theNextStartKeepsTheGroupAndRefusesItemsUntilItIsReady |
+| 112 | Play, Decoder, Speakers | While a bitstream goes out, the window says that the receiver decodes it. The test checks the header, the three stages of the signal path, the closed volume control, the Decoder page and the Speakers page. | none | UI | OutputPicker::test_passthroughRowSendsTheItemToTheReceiverAsABitstream (the transcode's wording, E-AC-3 sent as AC-3, is not reached: the room's receiver takes both formats) |
+| 113 | Output picker | When the picker opens, the engine reads the outputs again. If a selected receiver is off, the engine decodes. If a receiver came on, it is in the list, and gets the stream when selected. | none | UI | OutputPicker::test_receiverSwitchedOnIsSeenWhenThePickerOpens (`TestServices.setEndpointPassthrough()` switches the receiver. `keep_held_link_marks` in `hearth_controller_tests` covers the row of an open link.) |
+| 114 | Output picker | Play here keeps the kind of row (this computer's output, a passthrough output, a group) and its id; giving a group up keeps the default | none | UI | OutputPicker::test_playHereKeepsTheKindOfRowAndItsId (from the settings file. The `kept output:` cases in `hearth_controller_tests` cover the keys and a damaged value.) |
+| 115 | Output picker | The next start plays to the receiver of the last time, from the first item: it goes out as a bitstream | none | UI | OutputPicker::test_theNextStartPlaysToTheReceiverChosenLastTime (a second controller over the same settings, `TestServices.startAnotherWindow()`) |
+| 116 | Output picker | The next start decodes to the device of the last time. If the device is not there, the default output plays, and the saved selection does not change. | none | UI | OutputPicker::test_theNextStartDecodesToTheDeviceChosenLastTime |
+| 117 | Output picker | If the saved receiver is not there at a start, no other receiver replaces it. The engine decodes to the default output. When the receiver is there again, it is the selection again. | none | UI | OutputPicker::test_aReceiverThatIsNotThereIsNotReplacedByAnotherThatTakesABitstream (the second window's room has "Other receiver", which takes one) |
+| 118 | Output picker | A group of the last time is selected again. Until it is ready, the engine refuses the item with the reason, and does not play it on this computer. If you click play, the item waits for the group, and plays when it is ready. | none | UI | OutputPicker::test_theNextStartKeepsTheGroupAndRefusesItemsUntilItIsReady, OutputPicker::test_playWaitsForTheKeptGroupToBeReady |
 | 119 | Settings | About card: "About Hearth…" opens About, whose Licences… opens the notices; the keyboard reference is not opened on the way | none | UI | SettingsPage::test_aboutCardAsksForTheAboutDialog; Dialogs::test_settingsAboutOpensAboutAndItsLicences |
+| 120 | Decoder | E-AC-3 associated service to mix in, and its level | none | UI | DecoderApplied::test_anAssociatedServiceChosenIsHeard (audio description chosen by keyboard is heard at the device, its slider's left end is 12 dB down, and a service the stream does not carry changes nothing) |
+| 121 | Output picker | A receiver that comes on while Hearth runs is seen with no click, and the kept one is selected again | none | UI | OutputPicker::test_aChosenReceiverSwitchedOnIsSeenWithThePickerShut (the `[output-watch]` cases in `iclforge-hearth-tests` cover the watch) |
+| 122 | Media | Audio track of a file with more than one | none | UI | MediaPage::test_trackPickerChoosesTheTrackThatPlays |
+| 123 | Karaoke, Play | The words of a text track in the item. A lyrics file adjacent to the item goes first. | none | UI | KaraokeLyrics::test_the_words_inside_the_item_are_shown_and_a_file_beside_it_goes_first |
+| 124 | Karaoke | Save a take as a karaoke stream: the reason if it cannot, the progress, Cancel, Play it | none | UI | MicrophoneCard::test_a_take_is_saved_as_a_karaoke_stream_in_one_press |
 
 ### Totals
 
-| | Before (4 suites, 18 cases) | After (15 suites, 88 cases) |
+| | Before (4 suites, 18 cases) | After (23 suites, 238 cases) |
 |---|---|---|
-| UI | 5 | 107 |
-| logic only | 15 | 2 (row 15: no UI control exists; row 93: nothing to select) |
-| none | 87 | 3 (rows 105 to 107) |
+| UI | 5 | 125 |
+| logic only | 16 | 1 (row 93: nothing to select) |
+| none | 108 | 3 (rows 105 to 107) |
 
 ### Cases without a feature row of their own
 
@@ -173,7 +180,7 @@ above.
 | NetworkSinkSettings::test_nothingSelectedLeavesEveryPropertyAtItsEmptyDefault | Every sink property is empty while no sink is selected |
 | NetworkSinkSettings::test_everySetterIsASafeNoOpWithNoSinkSelected | Every sink setter and identify call does nothing, without an error, while no sink is selected |
 | NetworkSinkSettings::test_everyPageRendersSafelyWithNoSinkSelected | The sink's Speakers, Decoder, Report and Only-on-sink pages render against empty data |
-| Playback::test_aFileHandedAtLaunchGoesBehindTheQueueAndPlays | `openAndPlay` (what `main()` calls for a file on the command line, and so for a double-clicked `.ac3`) adds the file behind the queue and starts that file, not the item the queue was waiting at |
+| Playback::test_aFileHandedAtLaunchGoesBehindTheQueueAndPlays | `main()` calls `openAndPlay` for a file on the command line. It adds the file at the end of the queue and starts that file, not the next item of the queue. |
 | PlayQueue::test_urlToLocalFileConvertsAUrlWithoutThrowing | `urlToLocalFile` converts a `url` value as a file dialog hands it over. Its failure was the crash the Add files and Add folder dialogs and the drop area hit |
 | PlayQueue::test_addFilesAppendsRowsWithTitleFromTheFileName | `addFiles` appends rows titled by file name |
 | PlayQueue::test_addFilesReflectedInThePageQueueList | The page's queue list follows additions and removals |
@@ -184,11 +191,11 @@ above.
 
 Gaps that remain inside covered rows:
 
-- The sink's own trim, delay, routing and identify edits are not driven: even the accept-settings test sink manages none of them (`management.routing` false, trim range 0..0, `identify` false), so only the layout edit is shown reaching a sink.
+- There is no test of the trim, delay, routing and identify edits of a sink. The test sink does not support them (`management.routing` false, trim range 0..0, `identify` false). Only the layout edit goes to a sink.
 - The group volume slider and each member's mute checkbox are not driven. Only a member's volume slider is (row 77).
 - A stream whose object metadata is not read makes row 20's case skip, and no case plays an AC-4 item with objects through the window.
 - The Only-on-sink panel is rendered but its text is not read.
-- The Firmware tab's Update, Roll back and Restart are not driven: the test sink serves no firmware routes. The client behind them (`apps/hearth/engine/src/sink_firmware.hpp`) is tested in `iclforge-hearth-tests` against a stand-in board on loopback (`[sink-firmware]`), and against a real board by the hidden live case in `apps/hearth/engine/tests/test_sink_firmware_board.cpp`.
+- The Firmware tab's Update, Roll back and Restart are not driven: the test sink serves no firmware routes. The client behind them (`apps/hearth/engine/src/sink_firmware.hpp`) has tests in `iclforge-hearth-tests` with a simulated board (`[sink-firmware]`). A hidden live case tests a real board: `apps/hearth/engine/tests/test_sink_firmware_board.cpp`.
 
 ## UI bugs found (fixed)
 
@@ -210,23 +217,23 @@ Each was first shown failing on the unfixed code, then fixed.
      - `sinkSpeakerSettings.settingsAccepted` says whether the sink's `iclforge_state` lists the Settings command.
      - The report says "The sink does not take settings from Hearth." instead of "Nothing sent yet.".
      - A push that is refused anyway is recorded (`note_push()`) and reported as "not sent: ...".
-   - Fix, in QML: `NetworkSinkSpeakers.qml` disables every control and shows the reason (`networkSinkSettingsBlocked`). `NetworkSinkDecoder.qml`'s `accepts()` also requires the command.
+   - Fix, in QML: `NetworkSinkSpeakers.qml` disables every control and shows the reason (`networkSinkSettingsBlocked`). `NetworkSinkDecoder.qml`'s `accepts()` also needs the command.
    - The test sink gained `SinkOptions::accept_settings` (off by default), so a sink that does take settings can be shown receiving an edit.
    - Regressions: `NetworkPairing::test_pairedSinkSpeakersTabIsDisabledWhenTheSinkTakesNoSettings` and `NetworkPairing::test_sinkThatTakesSettingsAppliesAnEditFromTheSpeakersTab`.
 4. **A refused trim or delay value stayed displayed after focus left.**
-   - Fix: both fields now carry the same `Binding on text { when: !activeFocus }` restore as the page's layout and crossover fields. The page reverts rather than clamps, so this is consistent with it.
+   - Fix: both fields now carry the same `Binding on text { when: !activeFocus }` restore as the page's layout and crossover fields. The page restores the old value and does not clamp, so this agrees with it.
    - Regression: `SpeakersPage::test_sizeTrimAndDelayPerSpeaker`.
 
 Not bugs, but worth knowing:
 
-- An item's facts (codec, channels, duration) are read when the engine opens it, not when it is added. A freshly queued row shows only its file name until it has played or been prepared as the next item.
+- An item's facts (codec, channels, duration) are read when the engine opens it, not when it is added. A new row shows only its file name until the engine opens it.
 - In the non-native dialog, `FileDialog.accept()` keeps only a selection that was made before `open()`.
 
 ## C++ coverage (secondary measure)
 
 These are line figures from `build/gui-cov`, with the Hearth `.gcda` files cleared before each run.
 They were measured with fourteen suites, before the AC-4 engine, the diagnostics endpoint and the
-present fifteenth suite, and have not been measured again:
+fifteenth suite, and there is no newer measurement:
 
 | | Before | After |
 |---|---|---|
