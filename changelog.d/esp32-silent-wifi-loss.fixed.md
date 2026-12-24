@@ -1,0 +1,1 @@
+**An ESP32 sink connects again when its Wi-Fi link stops without a report from the radio.** An idle ESP32-C6 lost its network one time and did not come back until a restart, because the radio still reported a good link. The sink now asks the gateway when it hears nothing, and connects again after 120 s without an answer.

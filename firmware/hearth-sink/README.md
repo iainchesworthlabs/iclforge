@@ -393,6 +393,12 @@ network: lost 'kitchen' (reason 200); rejoining
 network: back on 'kitchen' after 140 s, address 192.168.1.45
 ```
 
+The radio can also lose the network and not report it. Thus the board counts the frames that come to it. If it gets no frames, it sends an ARP request to the gateway each 10 s. If the gateway answered before, and nothing comes for 120 s, the board connects again. If that does not help, the board restarts its Wi-Fi station:
+
+```
+network: nothing came from 'kitchen' for 120 s and the gateway does not answer; connecting again
+```
+
 After the first tries, the board reports the failure on the console and to Improv, but it does not stop:
 
 ```

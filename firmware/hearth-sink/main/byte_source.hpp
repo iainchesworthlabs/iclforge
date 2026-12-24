@@ -35,6 +35,12 @@ namespace player {
 // location afresh.
 [[nodiscard]] bool source_open();
 
+// Lets go of what source_open() took for one play: a connection, a file. For a
+// play that ended and for one that never started, since a web server otherwise
+// holds its end of the connection until the next play. Not called while the
+// source is being read. The location stays, and nothing open is no error.
+void source_close();
+
 // Points the source somewhere else before the next source_open(): a URL for
 // the HTTP source, a path for a file source. False if this source has only
 // the one thing in it (a partition), or the location does not fit. Never
