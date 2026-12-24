@@ -54,88 +54,9 @@ constexpr std::uint64_t kFnvBasis = 0xCBF29CE484222325ULL;
 
 // --- the bursts the host would send, and the chunks they are --------------------------------------
 
-struct HostBurst {
-    // The whole burst as the packer wrote it.
-    std::vector<std::byte> burst;
-    std::uint16_t pc = 0;
-    std::uint16_t pd = 0;
-    // The elementary-stream bytes the chunk carries.
-    std::vector<std::uint8_t> payload;
-    // The programme frame of its first sample.
-    std::int64_t frame = 0;
-};
-
 [[nodiscard]] std::uint16_t word_at(const std::vector<std::byte>& words, std::size_t at) {
     return static_cast<std::uint16_t>(std::to_integer<unsigned>(words[at]) |
                                       (std::to_integer<unsigned>(words[at + 1]) << 8U));
-}
-
-// The stream's bursts as hearth-testserver and the engine make them: an AC-3 syncframe is a burst of
-// its own, and E-AC-3 access units are packed until a burst's worth (Eac3BurstPacker); the chunk
-// carries the units the burst holds, and the Pc and Pd the packer wrote.
-[[nodiscard]] std::expected<std::vector<HostBurst>, std::string> pack(std::span<const std::byte> bytes,
-                                                                      int passes, std::size_t max_bursts,
-                                                                      ac::DataType& type) {
-    const std::expected<ac3::io::ScannedStream, ac3::io::ScanError> scanned = ac3::io::scan(bytes);
-    if (!scanned) {
-        return std::unexpected(std::string("the stream is not AC-3 or E-AC-3"));
-    }
-    if (scanned->sample_rate != ac3::SampleRate::k48000) {
-        return std::unexpected(std::string("only 48 kHz streams are played"));
-    }
-    const bool eac3 = scanned->kind != ac3::io::StreamKind::kAc3;
-    type = eac3 ? ac::DataType::kEac3 : ac::DataType::kAc3;
-    const std::uint64_t pass_samples = ac3::io::stream_duration_samples(*scanned);
-
-    std::vector<HostBurst> out;
-    iec::Eac3BurstPacker packer;
-    for (int pass = 0; pass < passes; ++pass) {
-        std::vector<std::uint8_t> payload;
-        std::optional<std::int64_t> first_frame;
-        for (std::size_t index = 0; index < scanned->access_units.size(); ++index) {
-            const std::span<const std::byte> unit = scanned->access_units[index];
-            const std::optional<ac3::io::AccessUnitTiming> timing = ac3::io::access_unit_timing(*scanned, index);
-            if (!timing) {
-                return std::unexpected(std::string("an access unit has no timing"));
-            }
-            if (!first_frame) {
-                first_frame = static_cast<std::int64_t>(pass_samples * static_cast<std::uint64_t>(pass) +
-                                                        timing->start_sample);
-            }
-            for (const std::byte b : unit) {
-                payload.push_back(std::to_integer<std::uint8_t>(b));
-            }
-            std::optional<std::vector<std::byte>> burst;
-            if (!eac3) {
-                std::expected<std::vector<std::byte>, iec::WrapError> wrapped = iec::wrap_frame(unit);
-                if (!wrapped) {
-                    return std::unexpected(std::string("an AC-3 frame could not be wrapped"));
-                }
-                burst = std::move(*wrapped);
-            } else {
-                std::expected<std::optional<std::vector<std::byte>>, iec::WrapError> packed = packer.push(unit);
-                if (!packed) {
-                    return std::unexpected(std::string("an E-AC-3 access unit could not be packed"));
-                }
-                burst = std::move(*packed);
-            }
-            if (burst) {
-                if (max_bursts != 0 && out.size() >= max_bursts) {
-                    return out;
-                }
-                HostBurst host;
-                host.pc = word_at(*burst, 4);
-                host.pd = word_at(*burst, 6);
-                host.burst = std::move(*burst);
-                host.payload = std::move(payload);
-                host.frame = *first_frame;
-                out.push_back(std::move(host));
-                payload.clear();
-                first_frame.reset();
-            }
-        }
-    }
-    return out;
 }
 
 // --- the device ----------------------------------------------------------------------------------
@@ -329,11 +250,81 @@ class Events final : public sendspin::ServerListener {
 
 }  // namespace
 
+std::expected<std::vector<HostBurst>, std::string> pack_bursts(std::span<const std::byte> bytes,
+                                                               int passes, std::size_t max_bursts,
+                                                               ac::DataType& type) {
+    const std::expected<ac3::io::ScannedStream, ac3::io::ScanError> scanned = ac3::io::scan(bytes);
+    if (!scanned) {
+        return std::unexpected(std::string("the stream is not AC-3 or E-AC-3"));
+    }
+    if (scanned->sample_rate != ac3::SampleRate::k48000) {
+        return std::unexpected(std::string("only 48 kHz streams are played"));
+    }
+    const bool eac3 = scanned->kind != ac3::io::StreamKind::kAc3;
+    type = eac3 ? ac::DataType::kEac3 : ac::DataType::kAc3;
+    const std::uint64_t pass_samples = ac3::io::stream_duration_samples(*scanned);
+
+    std::vector<HostBurst> out;
+    iec::Eac3BurstPacker packer;
+    for (int pass = 0; pass < passes; ++pass) {
+        std::vector<std::uint8_t> payload;
+        std::optional<std::int64_t> first_frame;
+        for (std::size_t index = 0; index < scanned->access_units.size(); ++index) {
+            const std::span<const std::byte> unit = scanned->access_units[index];
+            const std::optional<ac3::io::AccessUnitTiming> timing =
+                ac3::io::access_unit_timing(*scanned, index);
+            if (!timing) {
+                return std::unexpected(std::string("an access unit has no timing"));
+            }
+            if (!first_frame) {
+                first_frame = static_cast<std::int64_t>(
+                    pass_samples * static_cast<std::uint64_t>(pass) + timing->start_sample);
+            }
+            for (const std::byte b : unit) {
+                payload.push_back(std::to_integer<std::uint8_t>(b));
+            }
+            std::optional<std::vector<std::byte>> burst;
+            if (!eac3) {
+                std::expected<std::vector<std::byte>, iec::WrapError> wrapped =
+                    iec::wrap_frame(unit);
+                if (!wrapped) {
+                    return std::unexpected(std::string("an AC-3 frame could not be wrapped"));
+                }
+                burst = std::move(*wrapped);
+            } else {
+                std::expected<std::optional<std::vector<std::byte>>, iec::WrapError> packed =
+                    packer.push(unit);
+                if (!packed) {
+                    return std::unexpected(
+                        std::string("an E-AC-3 access unit could not be packed"));
+                }
+                burst = std::move(*packed);
+            }
+            if (burst) {
+                if (max_bursts != 0 && out.size() >= max_bursts) {
+                    return out;
+                }
+                HostBurst host;
+                host.pc = word_at(*burst, 4);
+                host.pd = word_at(*burst, 6);
+                host.burst = std::move(*burst);
+                host.payload = std::move(payload);
+                host.frame = *first_frame;
+                out.push_back(std::move(host));
+                payload.clear();
+                first_frame.reset();
+            }
+        }
+    }
+    return out;
+}
+
 Result play_through(std::span<const std::byte> stream, const Options& options) {
     Result result;
 
     ac::DataType type = ac::DataType::kAc3;
-    std::expected<std::vector<HostBurst>, std::string> packed = pack(stream, options.passes, options.max_bursts, type);
+    std::expected<std::vector<HostBurst>, std::string> packed =
+        pack_bursts(stream, options.passes, options.max_bursts, type);
     if (!packed) {
         result.error = packed.error();
         return result;

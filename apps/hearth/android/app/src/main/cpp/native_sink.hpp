@@ -1,9 +1,15 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
+
+#include "iclforge/sendspin/iclforge_player.hpp"
+#include "iclforge/sink/passthrough.hpp"
+#include "iclforge/sink/playing_outputs.hpp"
+#include "iclforge/sink/sink.hpp"
 
 // The app's one sink: iclforge::sink::Sink with outputs that hand a coded stream to the receiver
 // where the HDMI route takes it, decode it here where the route does not and for karaoke, and play
@@ -25,9 +31,20 @@ struct SinkTotals {
     std::uint64_t burst_frames = 0;
 };
 
+// Where the sound goes: the link to a receiver, the coded formats the route to it takes now, and
+// the device that decoded sound plays to.
+struct AudioDevices {
+    std::function<std::unique_ptr<sink::BurstLink>()> make_link;
+    std::function<std::vector<sendspin::player::DataType>()> routes;
+    sink::DeviceFactory device;
+};
+
 class NativeSink {
    public:
+    // Plays to the box's own devices.
     NativeSink();
+    // Plays to `devices`: a test's models of them.
+    explicit NativeSink(AudioDevices devices);
     ~NativeSink();
     NativeSink(const NativeSink&) = delete;
     NativeSink& operator=(const NativeSink&) = delete;
@@ -49,6 +66,8 @@ class NativeSink {
     void set_pcm_channels(std::int32_t channels);
     // Whether a stream is open on the device, which is when the app holds audio focus.
     [[nodiscard]] bool streaming() const;
+    // The outputs the sink gives each connection, which a test plays to with no server.
+    [[nodiscard]] sink::Outputs& outputs();
     [[nodiscard]] std::uint16_t port() const;
     [[nodiscard]] std::string client_id() const;
     [[nodiscard]] SinkTotals totals() const;
