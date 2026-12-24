@@ -6,7 +6,8 @@
 //
 // Six JS-visible things:
 //   - probe(bytes): wraps iclforge::truehd::probe_stream().
-//   - scanUnits(bytes): wraps iclforge::truehd::ElementaryReader, the access units of a bare stream.
+//   - scanUnits(bytes): wraps iclforge::truehd::ElementaryReader, the access units of a bare
+//   stream.
 //   - TruehdScan: wraps iclforge::truehd::scan_stream() and the ScannedStream it returns.
 //   - TruehdDecoder: wraps iclforge::truehd::Decoder.
 //   - TruehdEncoder: wraps iclforge::truehd::Encoder.
@@ -353,7 +354,7 @@ emscripten::val access_units(const std::vector<truehd::EncodedAccessUnit>& units
 }
 
 class TruehdEncoder {
-public:
+   public:
     explicit TruehdEncoder(const emscripten::val& options) {
         const truehd::EncoderConfig config = encoder_config(options);
         auto made = truehd::Encoder::create(config);
@@ -418,7 +419,7 @@ public:
     int samplesPerAccessUnit() const { return encoder_ ? encoder_->samples_per_access_unit() : 0; }
     int substreams() const { return encoder_ ? encoder_->substreams() : 0; }
 
-private:
+   private:
     // What a call on an encoder whose configuration was refused returns: the refusal.
     emscripten::val refused() const {
         auto out = emscripten::val::object();

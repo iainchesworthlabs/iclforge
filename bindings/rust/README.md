@@ -10,7 +10,7 @@ Roadmap item AP9: the first non-Python binding over `iclforge_c/iclforge.h`. Two
   and out-parameters, RAII handles, slices instead of raw pointers.
 
 The header also declares the TrueHD and MLP functions (`iclforge_truehd_*`). `iclforge-sys` declares them like the rest, and
-`iclforge::truehd` wraps the decoder and the encoder (below).
+`iclforge::truehd` wraps the decode side of them (below); the encoder's functions are declared and not wrapped.
 
 ## Why this lives in-tree
 
@@ -105,13 +105,11 @@ closed everything that list deferred:
   caller's buffer; `ScannedStream` says how long a stream is and where a decoder can join it (`restart_for_sample`,
   `stream_from`), and is `Send + Sync`; `Decoder` takes one whole access unit at a time and keeps the state the next
   continues (`lost_data`, `reset`, `counters`, a lenient mode). A failure is `Error::Truehd(truehd::ErrorKind)`, one
-  variant for each `ICLFORGE_ERROR_TRUEHD_*` decode status. `tests/truehd_api.rs` holds every
+  variant for each `ICLFORGE_ERROR_TRUEHD_*` decode status; the encoder's `_ENCODE_*` statuses stay `Error::Other`
+  because nothing here wraps the encoder, the Atmos layer or the metadata edit. `tests/truehd_api.rs` holds every
   committed fixture of `testdata/truehd` to the SHA-256 of what FFmpeg's strict decode gives, and, with
   `ICLFORGE_FORGE` naming a `forge`, to the samples of `forge decode`. It carries its own SHA-256, since the crate
   has no dependencies.
-- `truehd::Encoder`/`EncoderConfig` — integer PCM to a TrueHD stream, one `EncodedUnit` for each access unit.
-  `refusal_reason` names the rule a configuration breaks, and `flush` ends the stream and marks its padding. A failure
-  is `Error::TruehdEncode(truehd::EncodeErrorKind)`. The Atmos layer and the metadata edit are not wrapped.
 - `iclforge::ac4::Decoder`/`Encoder` (roadmap plan phases I4 and I4b) — a distinct codec (ETSI TS 103 190),
   wrapping `iclforge_ac4_*` unconditionally, with no Cargo feature of its own: the header declares
   those functions whether or not the library was built with AC-4 (`ICLFORGE_BUILD_AC4`, default ON
@@ -124,9 +122,10 @@ closed everything that list deferred:
   helpers; no test yet reads back the presentation list, the concealment report or the loudness
   metadata. The encoder's object substream (A-JOC or direct-coded objects with their metadata and
   its updates), the I-frame lists and the experimental flags that need no nested group, with the
-  decoder's update ramps, are in `tests/ac4_objects.rs`. The encoder's loudness values,
-  DRC, downmix and dialogue-enhancement metadata, its substreams, presentations and EMDF payloads,
-  and `encode_dialogue` for a dialogue stem are in `tests/ac4_presentations.rs`.
+  decoder's update ramps, are in `tests/ac4_objects.rs`. The encoder's own subset — no
+  loudness/DRC/downmix/dialogue-enhancement metadata groups, no several substreams or
+  presentations, no EMDF payloads, no `drc_gains` or `three_zero` flags — mirrors the C API's
+  identical cut for the same reason.
 
 Still deliberately out: the caller-buffer `_into` decode forms (a realtime-embedder
 convenience whose Rust ergonomics want `&mut [f32]` scratch the value forms already avoid

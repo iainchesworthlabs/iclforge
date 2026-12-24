@@ -1,17 +1,17 @@
-// Embind wrapper around iclforge::ac3's AC-4 decode and encode paths (libs/ac4), for the roadmap plan phase I4 bindings sweep. One
-// combined module, unlike the AC-3 side's separate decode_bindings.cpp/
-// encoder_bindings.cpp executables (apps/demos/wasm/CMakeLists.txt's own comment on
-// why AC-3 split them): the task this file was written for calls for "an
-// AC-4 embind module beside the decode and encode modules", singular, and
-// AC-4's decoder and encoder share one table-of-contents/framing library
-// (iclforge::ac4) regardless, so there is less to gain from a second executable
-// here than there was splitting AC-3's decode-only and encode-only builds.
+// Embind wrapper around iclforge::ac3's AC-4 decode and encode paths (libs/ac4), for the roadmap
+// plan phase I4 bindings sweep. One combined module, unlike the AC-3 side's separate
+// decode_bindings.cpp/ encoder_bindings.cpp executables (apps/demos/wasm/CMakeLists.txt's own
+// comment on why AC-3 split them): the task this file was written for calls for "an AC-4 embind
+// module beside the decode and encode modules", singular, and AC-4's decoder and encoder share one
+// table-of-contents/framing library (iclforge::ac4) regardless, so there is less to gain from a
+// second executable here than there was splitting AC-3's decode-only and encode-only builds.
 //
 // Four JS-visible things:
 //   - Ac4Decoder: wraps iclforge::ac4::Decoder (libs/ac4/include/iclforge/ac4/decoder/decoder.hpp).
 //   - Ac4Encoder: wraps iclforge::ac4::Encoder (libs/ac4/include/iclforge/ac4/encoder/encoder.hpp).
 //   - syncFrame: wraps iclforge::ac4::sync_frame() (libs/ac4/src/encoder, declared beside Encoder).
-//   - scanSyncFrames: wraps iclforge::ac4::scan() (libs/ac4/include/iclforge/ac4/io/elementary.hpp).
+//   - scanSyncFrames: wraps iclforge::ac4::scan()
+//   (libs/ac4/include/iclforge/ac4/io/elementary.hpp).
 //
 // The encoder takes the whole of EncoderConfig: the core fields, the I-frame
 // lists, the loudness, DRC, downmix and dialogue-enhancement metadata, the
@@ -305,9 +305,13 @@ void read_optional_enum(const emscripten::val& object, const char* key, std::opt
     }
 }
 
-int int_from_js(const emscripten::val& js) { return js.as<int>(); }
+int int_from_js(const emscripten::val& js) {
+    return js.as<int>();
+}
 
-double double_from_js(const emscripten::val& js) { return js.as<double>(); }
+double double_from_js(const emscripten::val& js) {
+    return js.as<double>();
+}
 
 iclforge::ac4::FurtherLoudness loudness_from_js(const emscripten::val& js) {
     iclforge::ac4::FurtherLoudness out;
@@ -945,7 +949,8 @@ emscripten::val syncFrame(const emscripten::val& js_bytes, bool crc) {
 // short of the end, if it did. The wrapper makes the subarrays, so no frame's bytes are copied.
 emscripten::val scanSyncFrames(const emscripten::val& js_bytes) {
     const std::vector<std::uint8_t> raw = emscripten::vecFromJSArray<std::uint8_t>(js_bytes);
-    const std::span<const std::byte> bytes(reinterpret_cast<const std::byte*>(raw.data()), raw.size());
+    const std::span<const std::byte> bytes(reinterpret_cast<const std::byte*>(raw.data()),
+                                           raw.size());
     const iclforge::ac4::ScanResult result = iclforge::ac4::scan(bytes);
     auto frames = emscripten::val::array();
     for (std::size_t i = 0; i < result.frames.size(); ++i) {

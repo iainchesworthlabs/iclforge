@@ -188,6 +188,8 @@ nav:
           - Browser support: platforms/wasm.md
           - Decode demo: wasm-demo.md
           - Encode demo: wasm-encode-demo.md
+          - AC-4 demo: wasm-ac4-demo.md
+          - TrueHD demo: wasm-truehd-demo.md
       - Bare metal:
           - Overview: platforms/bare-metal/index.md
           - Cortex-M3 (QEMU reference): platforms/bare-metal/cortex-m3.md
