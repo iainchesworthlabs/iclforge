@@ -94,7 +94,8 @@ EXTRA_PREFIXES: dict[str, tuple[str, ...]] = {
     # plain C++, built by core, not this lane.
     "python": ("examples/python/",),
     "ci_self": (".github/workflows/", ".github/actions/", ".github/toolchain/"),
-    "docs": ("docs/",),
+    # The product pages build no program: product-pages.yml publishes them.
+    "docs": ("docs/", "product-pages/"),
 }
 
 
