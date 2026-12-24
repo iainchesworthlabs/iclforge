@@ -1,0 +1,26 @@
+# Removes the attribution footer that a Claude Code web session adds to a pull request body each
+# time it saves one, whatever .claude/settings.json says (anthropics/claude-code issue 107892).
+# The work is done by the reusable workflow of icl-common-infra, which every repository shares; the
+# using.md of that repository describes it. It checks out nothing, and an edit made with the Actions token
+# starts no new run, so it cannot loop.
+#
+# Commits are not touched. .claude/settings.json keeps the trailers out of the commits that a
+# local session makes.
+name: Strip Footers
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, ready_for_review]
+
+permissions: {}
+
+concurrency:
+  group: strip-footers-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  strip:
+    name: Strip the footer
+    permissions:
+      pull-requests: write
+    uses: iainchesworthlabs/icl-common-infra/.github/workflows/strip-pr-footer.yml@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
