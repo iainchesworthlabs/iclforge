@@ -445,16 +445,6 @@ std::optional<iclforge::base::Speaker> speaker_of(iclforge::truehd::Channel chan
     return std::nullopt;
 }
 
-// Whether the file opens as a TrueHD or MLP stream (an access unit with a major sync in its head).
-bool is_truehd_file(std::ifstream& in) {
-    std::vector<std::byte> head(iclforge::truehd::kMaxLeadingBytes + 4096);
-    in.read(reinterpret_cast<char*>(head.data()), static_cast<std::streamsize>(head.size()));
-    head.resize(static_cast<std::size_t>(std::max<std::streamsize>(in.gcount(), 0)));
-    in.clear();
-    in.seekg(0);
-    return head.size() >= 8 && iclforge::truehd::find_stream_start(head).has_value();
-}
-
 // TrueHD and MLP, as `forge qc` measures them (apps/forge/cli/src/commands/truehd_tools.cpp): the
 // integrated loudness, range and true peak of each presentation the stream has, the dialogue norm
 // the major sync stores beside the measurement, and an integrity gate - the lossless check of
@@ -465,11 +455,15 @@ std::optional<RawResult> measure_truehd(const QString& path, QString& error) {
     namespace th = iclforge::truehd;
     constexpr std::size_t kWindow = 4096;
 
-    // The first major sync: how many substreams there are, and the dialogue norms.
-    std::ifstream head_in{path.toStdString(), std::ios::binary};
-    std::vector<std::byte> head(th::kMaxLeadingBytes + 4096);
-    head_in.read(reinterpret_cast<char*>(head.data()), static_cast<std::streamsize>(head.size()));
-    head.resize(static_cast<std::size_t>(std::max<std::streamsize>(head_in.gcount(), 0)));
+    // The source of the integrity gate, and of the first major sync: how many substreams there are,
+    // and the dialogue norms.
+    auto all = forge_gui::TruehdPcmSource::open(path.toStdString(), th::Presentation::kAll);
+    if (!all) {
+        error = QString::fromStdString(all.error());
+        return std::nullopt;
+    }
+    (*all)->ignore_trim();
+    const std::vector<std::byte> head = (*all)->stream_head(th::kMaxLeadingBytes + 4096);
     const auto probed = th::probe_stream(head);
     if (!probed) {
         error = QStringLiteral("%1: %2").arg(path, to_qstring(th::to_string(probed.error().kind)));
@@ -495,6 +489,7 @@ std::optional<RawResult> measure_truehd(const QString& path, QString& error) {
             error = QString::fromStdString(source.error());
             return std::nullopt;
         }
+        (*source)->ignore_trim();
         const auto& info = (*source)->info();
         QString names;
         std::vector<iclforge::base::Speaker> speakers;
@@ -549,11 +544,6 @@ std::optional<RawResult> measure_truehd(const QString& path, QString& error) {
     }
 
     // The integrity gate: every substream decoded, the checks counted.
-    auto all = forge_gui::TruehdPcmSource::open(path.toStdString(), th::Presentation::kAll);
-    if (!all) {
-        error = QString::fromStdString(all.error());
-        return std::nullopt;
-    }
     {
         std::vector<std::vector<float>> planar;
         std::uint64_t at = 0;
@@ -603,8 +593,9 @@ MeasureOutcome measure_file(const QString& path, std::optional<std::size_t> pres
         outcome.error = QStringLiteral("Could not open %1.").arg(path);
         return outcome;
     }
-    // TrueHD and MLP are streamed, a presentation at a time, and never held whole.
-    if (is_truehd_file(in)) {
+    // TrueHD and MLP, bare or in a container, are streamed a presentation at a time (a transport
+    // stream excepted, whose reader needs it whole).
+    if (forge_gui::measures_as_truehd(path.toStdString())) {
         in.close();
         QString truehd_error;
         auto measured = measure_truehd(path, truehd_error);

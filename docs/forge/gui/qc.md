@@ -55,7 +55,13 @@ The **Integrity** line gives the result of these checks:
 
 If one file contains two streams, one after the other, the check fails, as it does in `forge qc` (exit 6).
 
-The file must be a `.thd` or `.mlp` stream without a container. To get a TrueHD track from a container, use `forge demux` first.
+The file can be a `.thd` or `.mlp` stream, or a Matroska, MP4 or transport stream file that has a TrueHD track. The rules are those of
+`forge qc`:
+
+- If the file also has an AC-3, E-AC-3 or AC-4 track, Forge measures that track.
+- Forge also measures the samples that an MP4 edit list removes.
+
+Forge does not look for TrueHD in a transport stream of more than 1 GiB. For such a file, use `forge qc`, or use `forge demux` first.
 
 ## Delivery preset
 

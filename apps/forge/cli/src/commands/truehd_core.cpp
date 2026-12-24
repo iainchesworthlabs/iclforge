@@ -106,7 +106,7 @@ std::expected<Ac3Core, int> load_ac3_core(std::span<const std::byte> stream,
                      iclforge::ac3::io::describe(scanned.error()));
         return std::unexpected(kExitInput);
     }
-    // The frames are told apart from access units by an AC-3 header of 48 kHz (truehd.cpp's
+    // The frames are told apart from access units by an AC-3 header of 48 kHz (iclforge::apps::
     // strip_ac3_core, and libs/truehd's ElementaryReader), and the writer times them at that rate.
     if (scanned->kind != iclforge::ac3::io::StreamKind::kAc3 ||
         iclforge::ac3::sample_rate_hz(scanned->sample_rate) != 48000) {

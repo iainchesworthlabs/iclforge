@@ -78,6 +78,7 @@
 #include "platform/stdio_binary.hpp"
 #include "recording_sink.hpp"
 #include "stream_playback.hpp"
+#include "truehd_core.hpp"
 #include "truehd_encode_core.hpp"
 #include "usage.hpp"
 
@@ -4981,7 +4982,7 @@ std::vector<std::byte> read_elementary_stream(std::string_view in_path, bool rea
         result.container.kind == iclforge::apps::ContainerKind::kUnknown &&
         commands::starts_with_ac3_core_then_truehd(result.bytes);
     if (transport_truehd || bare_with_core) {
-        if (auto stripped = commands::strip_ac3_core(result.bytes)) {
+        if (auto stripped = iclforge::apps::strip_ac3_core(result.bytes)) {
             fmt::println(stderr,
                          "note: {}: set aside {} AC-3 frame(s) ({} bytes) between the TrueHD "
                          "access units{}",
