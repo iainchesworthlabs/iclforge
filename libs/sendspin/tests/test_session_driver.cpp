@@ -1,5 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <chrono>
 #include <condition_variable>
 #include <cstddef>
@@ -97,13 +98,18 @@ class ClientKeys final : public hs::ClientKeyring {
     // Read and written only on the player driver's reader thread once it runs.
     std::vector<hs::PskCandidate> held;
     [[nodiscard]] std::optional<hs::PskCandidate> find(const Digest32& id,
-                                                       std::optional<hs::PskCategory> category) const override {
+                                                       hs::PskCategory category) const override {
         for (const hs::PskCandidate& candidate : held) {
-            if ((!category || candidate.category == *category) && hs::psk_id(candidate.psk) == id) {
+            if (candidate.category == category && hs::psk_id(candidate.psk) == id) {
                 return candidate;
             }
         }
         return std::nullopt;
+    }
+    [[nodiscard]] bool holds_record() const override {
+        return std::ranges::any_of(held, [](const hs::PskCandidate& candidate) {
+            return candidate.category == hs::PskCategory::kLongTerm;
+        });
     }
 };
 
@@ -132,6 +138,7 @@ struct PlayerSide final : PlayerListener {
         events->update([&] { ++starts; });
     }
     void on_stream_clear() override {}
+    void on_stream_clear_from(std::int64_t /*local_time*/) override {}
     void on_stream_end() override {
         events->update([&] { ++ends; });
     }
@@ -222,9 +229,8 @@ TEST_CASE("session driver: a player paired, activated and streamed to over a loo
     PlayerConfig config;
     config.identity = generated();
     config.name = "Test sink";
-    config.player_support = {.supported_formats = {kPcm}, .buffer_capacity = 1 << 20, .commands = {}};
-    config.pair_methods = {{.method = m::PairMethod::kPairingPsk, .locations = {}, .out_channels = {}, .formats = {},
-                            .min_pin_length = 0}};
+    config.player_support = {.supported_formats = {kPcm}, .buffer_capacity = 1 << 20};
+    config.pair_methods = {{.method = m::PairMethod::kPairingPsk, .locations = {}, .out_channels = {}, .formats = {}}};
     config.player_state = {.volume = 50,
                            .muted = false,
                            .output_delay_ms = 0,
@@ -247,7 +253,7 @@ TEST_CASE("session driver: a player paired, activated and streamed to over a loo
         });
     REQUIRE(listener != nullptr);
 
-    ServerSession server(ServerConfig{.identity = generated(), .name = "Hearth", .languages = {}, .max_message_bytes = 1 << 22},
+    ServerSession server(ServerConfig{.identity = generated(), .name = "Hearth", .languages = {}, .source_codecs = {}, .max_message_bytes = 1 << 22},
                          server_keys, server_side, clock);
     auto dialled = websocket::connect("ws://127.0.0.1:" + std::to_string(listener->port()) + std::string(websocket::kPath));
     REQUIRE(dialled.has_value());
@@ -259,7 +265,7 @@ TEST_CASE("session driver: a player paired, activated and streamed to over a loo
     const m::Activate pairing{.activities = {m::Activity::kPairing},
                               .active_roles = std::vector<std::string>{},
                               .pairing = m::PairingActivation{
-                                  .method = m::PairMethod::kPairingPsk, .format = std::nullopt, .pin_length = 0, .languages = {}}};
+                                  .method = m::PairMethod::kPairingPsk, .format = std::nullopt}};
     REQUIRE(server_driver.call([&] { return server.activate(pairing); }).has_value());
 
     // Paired: the re-handshake brings a second hello, under the long-term PSK.

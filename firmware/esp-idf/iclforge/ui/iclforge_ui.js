@@ -279,7 +279,7 @@
     put('ss-note', note);
     $('ss-note').hidden = !note;
     const playing = str(p.playing) && p.playing !== 'idle';
-    row('ss-server', server ? server + (str(p.dialect) ? ' (' + p.dialect + ')' : '') : undefined);
+    row('ss-server', server || undefined);
     row('ss-link', LINK[p.psk] ? LINK[p.psk] + (str(p.role) ? ', ' + p.role : '') : undefined);
     row('ss-clock', server ? (p.clock_converged === true && num(p.clock_error_us) ? 'In step with the server, within ' + ms(p.clock_error_us) : 'Settling') : undefined);
     row('ss-playing', PLAYING[p.playing] && (PLAYING[p.playing] + (playing && num(p.bursts) ? ', ' + count(p.bursts) + ' chunks' : '')));

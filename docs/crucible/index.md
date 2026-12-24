@@ -1,157 +1,167 @@
 # Crucible
 
-Crucible captures applications separately and places each one in a Dolby Atmos scene. You can
-position an application in the room, send it to the fixed 5.1 bed, or split its stereo channels
-into two objects. Output follows the selected audio device.
+Crucible captures each application separately and puts it in a Dolby Atmos scene. You can set the position of
+an application in the room, or send it to the fixed 5.1 bed. You can also split its stereo channels into two
+objects. The output agrees with the audio device that you select.
 
-!!! note "Status: Windows and Linux have run on hardware; macOS builds and has never made a sound"
-    Windows and Linux have run on real hardware. macOS compiles and runs its test suites in CI;
-    the application has not been launched on a Mac, captured macOS audio, or produced macOS
-    audio, and its process tap is off unless `ICLFORGE_MACOS_PROCESS_TAP` is set. CI builds a
-    macOS archive of it, and no release publishes that archive. See
-    [Where each platform stands](#where-each-platform-stands) and the
+!!! note "Status: Windows and Linux operate on real hardware. macOS builds, but there is no recorded run"
+    There are recorded runs on real hardware for Windows and Linux. macOS compiles, and CI runs its tests.
+    There is no recorded run of the application on a Mac, and it did not capture or play audio there. The
+    process tap is off unless you set `ICLFORGE_MACOS_PROCESS_TAP`. CI builds a macOS archive, but no release
+    contains it. See [Where each platform stands](#where-each-platform-stands) and the
     [promotion record](design/promotion.md).
 
 ## What it does
 
-1. **Install Crucible.** On Windows, build and install the test-signed silent-device driver
-   separately; Linux creates its silent node while Crucible runs, and macOS needs no device.
-2. **Send applications to that device** using Crucible or the system sound settings. The device
-   suppresses their direct output.
-3. **Crucible taps each one separately** and shows it in a room, as an icon with a level ring.
-   Applications appear when they start playing and stay while they run.
-4. **Drag one anywhere** — in plan, and in elevation. That application is now a dynamic object at
-   that position. Its **Send to bed** button, a double-click on its marker, or `Delete` puts it
-   back in the bed.
-5. **What you hear follows your hardware.** An Atmos receiver over HDMI gets E-AC-3 JOC with the
-   objects intact. A Dolby Digital receiver gets AC-3 5.1 with the positions panned onto the ring.
-   A TV gets decoded multichannel PCM. Headphones get the decoded objects through the OS
-   renderer, where there is one and a signing key is loaded. Plugging or unplugging switches
-   modes without a restart.
+1. **Install Crucible.** On Windows, the driver for the silent device is separate. You must build it and
+   install it. Linux makes a silent node while Crucible runs. macOS does not use a silent device.
+2. **Send the applications to the silent device.** Use Crucible or the sound settings of the system. The
+   device stops their direct output.
+3. **Crucible captures each application separately.** It shows each one in a room, as an icon with a level
+   ring. An application appears when it starts to play, and stays while it runs.
+4. **Drag an application to a position**, in the plan and in the elevation. The application is then a dynamic
+   object at that position. To put it back in the bed, click **Send to bed**, double-click its marker, or
+   press `Delete`.
+5. **The output agrees with your hardware.** If you connect or disconnect a device, Crucible changes the mode
+   and does not restart.
+
+| Device | What it gets |
+|---|---|
+| Atmos receiver on HDMI | E-AC-3 JOC with the objects |
+| Dolby Digital receiver | AC-3 5.1, with the positions panned into the bed |
+| TV | decoded multichannel PCM |
+| Headphones | the decoded objects through the renderer of the operating system, if there is one and there is a signing key |
 
 ![Crucible's Room page with two applications placed: the application list on the left, the plan and elevation in the centre, and the signal path on the right](screenshots/crucible-room.png)
 
-*Hearth and Microsoft Edge playing, each placed in a slot. This computer has no silent device installed, so the signal path says so.*
+*Hearth and Microsoft Edge play, and each one has a slot. This computer has no silent device, and the signal
+path shows a warning.*
 
-Anything you have not placed, and whichever application is full-screen in front, is mixed into
-the 5.1 bed.
+Crucible mixes all other applications into the 5.1 bed. The full-screen application in front also goes to the
+bed.
 
-The room can also show the lyrics of the selected application: a lyrics file (`.lrc`, SubRip,
-Advanced SubStation Alpha or MIDI karaoke) or a CD+G disc's picture, imported against it and
-followed as it plays ([The room, Lyrics](room.md#06-lyrics)).
+The room can also show the lyrics of the selected application, in time with the song. You can import a lyrics
+file (`.lrc`, SubRip, Advanced SubStation Alpha or MIDI karaoke) or the picture of a CD+G disc. See
+[The room, Lyrics](room.md#06-lyrics).
 
 ## The four things it needs from a system
 
-1. **Enumerate** which applications are playing.
-2. **Tap** each one separately, without the others.
-3. **Silence** their direct output, so the only thing you hear is what Crucible sends.
+1. **Enumerate** the applications that play.
+2. **Tap** each application separately.
+3. **Silence** their direct output, so that you hear only the output of Crucible.
 4. **Bitstream** the encoded result to a receiver.
 
-Capturing an application does not suppress its original output. The silent device prevents the
-same audio from being heard twice. [Install and first run](install.md) explains the platform
-differences.
+The capture of an application does not stop its usual output. The silent device prevents double sound.
+[Install and first run](install.md) explains the differences between the platforms.
 
 ## Where each platform stands
 
 | | Windows | Linux | macOS |
 |---|---|---|---|
-| Enumerate and tap | yes | yes, confirmed on hardware | compiles; the tap is refused unless `ICLFORGE_MACOS_PROCESS_TAP` is set, and nothing has been captured |
-| Silence | a source-built kernel driver, test-signed only, [see below](#the-silent-device) | a PipeWire node, nothing to install | the tap mutes where it taps; no device needed — compiles; no tap has been created |
-| Bitstream to a receiver | the underlying `PassthroughSink` is, via `forge` — [see Windows](../platforms/windows.md#audio-backend-wasapi); Crucible itself hasn't been run against a receiver yet | yes, read off the receiver: 5.1 DD+, and Atmos/DD+ with objects | nothing has been played |
-| The window | yes | yes, run on the Pi | builds in CI and its suites run there; never launched on a Mac |
+| Enumerate and tap | yes | yes, on real hardware | compiles. Crucible refuses the tap unless you set `ICLFORGE_MACOS_PROCESS_TAP`. There is no recorded capture |
+| Silence | a kernel driver that you build from source, test-signed only. [See below](#the-silent-device) | a PipeWire node. You install nothing | the tap mutes the application, and no device is necessary. It compiles, but there is no recorded tap |
+| Bitstream to a receiver | `PassthroughSink` operates through `forge` ([see Windows](../platforms/windows.md#audio-backend-wasapi)). There is no test of Crucible with a receiver | yes. The receiver showed 5.1 DD+, and Atmos/DD+ with objects | there is no recorded playback |
+| The window | yes | yes, on a Raspberry Pi | CI builds it and runs its tests. There is no recorded run on a Mac |
 
-**Windows** has the longest record: the room, the tray, and the driver have run. Its silent
-device is a kernel driver that is **test-signed only** today. The release archive carries the
-install and remove scripts only. Until EV-certificate attestation is in place, the driver must
-be built from source and loads only with Windows test signing enabled.
+**Windows** has the longest record: the room, the tray and the driver operate. The silent device is a kernel
+driver that is **test-signed only**. The release archive contains only the scripts that install and remove it.
+Until Microsoft attestation signs the driver, you must build it from source. Windows loads it only if test
+signing is on.
 
-**Linux** has the engine, console runner, window, and platform services over PipeWire. It has
-produced 5.1 E-AC-3 from a fixture and E-AC-3 with Atmos objects from the live path on a real
-receiver. Crucible requires PipeWire because ALSA has no per-application capture. See the
-[promotion record](design/promotion.md#alsa-or-pipewire). Application icons come from the
-icon theme and `.desktop` entries. The full-screen rule is on under X11 and unanswerable under
-Wayland (no client can ask which window is full-screen); the tray icon publishes wherever the
-desktop has a StatusNotifier host, and says so where there is none
-([Troubleshooting](troubleshooting.md#there-is-no-tray-icon)).
+**Linux** has the engine, the console runner, the window and the platform services, on PipeWire. On a real
+receiver it played 5.1 E-AC-3 from a test file, and E-AC-3 with Atmos objects from live applications.
 
-**macOS** uses Core Audio process taps, which mute applications when captured. The code compiles
-and runs its test suites on both macOS CI legs. On a hosted Apple Silicon runner the first tap
-never returned from `AudioDeviceCreateIOProcID`, so the backend refuses the tap unless
-`ICLFORGE_MACOS_PROCESS_TAP` is set in the environment: on macOS Crucible lists the applications
-using sound, draws them in the room, and taps none of them. It has not been launched on a Mac or
-tested with audio hardware. That requires a Mac with a desktop session and an audio device, and
-a Developer ID certificate for the operating system to show the capture consent prompt.
+- Crucible must have PipeWire, because ALSA cannot capture each application separately. See the
+  [promotion record](design/promotion.md#alsa-or-pipewire).
+- The application icons come from the icon theme and the `.desktop` files.
+- The full-screen rule is on with X11. It is off with Wayland, where no application can find out which window
+  is full-screen.
+- The tray icon appears if the desktop has a StatusNotifier host. If there is no host, Crucible tells you. See
+  [Troubleshooting](troubleshooting.md#there-is-no-tray-icon).
+
+**macOS** uses Core Audio process taps, which mute an application when they capture it. The code compiles, and
+the two macOS CI jobs run its tests. On an Apple Silicon CI computer, the first tap did not return from
+`AudioDeviceCreateIOProcID`. Thus Crucible refuses the tap unless you set `ICLFORGE_MACOS_PROCESS_TAP`. It
+lists the applications that use sound and shows them in the room, but captures none of them.
+
+A test on a Mac is still necessary. It must have a desktop session, an audio device, and a Developer ID
+certificate so that the operating system shows the capture consent prompt.
 
 ## The silent device
 
-The silent device suppresses the application's original output while Crucible plays its mix.
+The silent device discards the usual output of the applications while Crucible plays its mix.
 
-**On Windows** it is a virtual audio device called "Crucible Silent Output" that discards whatever
-it is given. The release archive has the install and remove scripts only. A source-built driver stays
-installed until you remove it.
+**On Windows** it is a virtual audio device with the name "Crucible Silent Output". The release archive
+contains only the install and remove scripts. A driver that you build and install stays on the computer until
+you remove it.
 
-**On Linux** there is nothing to install. Crucible creates a PipeWire node named
-"Crucible (silent)" while it runs, and the node disappears when it exits. No driver, no signing,
-no password, and nothing left on your machine afterwards.
+**On Linux** you install nothing. Crucible makes a PipeWire node with the name "Crucible (silent)" while it
+runs. The node goes away when Crucible quits. There is no driver, no signature and no password.
 
-**On macOS** there is no silent device at all. The tap is created with `CATapMutedWhenTapped`, so
-each application is muted at the point it is captured, there is no default output to move and
-nothing to restore. That is what the code says; no tap has yet been created on any machine.
+**On macOS** there is no silent device. Crucible makes the tap with `CATapMutedWhenTapped`, which mutes each
+application when the tap captures it. Crucible does not change the default output. This is what the code does,
+but there is no recorded run of it on a Mac.
 
 ## Objects, and what the bed is
 
-The encoder carries a 5.1 bed plus up to 15 dynamic objects, and the bed is made *from* five of
-those object slots pinned to the L, R, C, Ls and Rs speaker positions. That leaves **ten slots
-for placed applications**, which is more than a desk needs.
+The encoder carries a 5.1 bed and a maximum of 15 dynamic objects. The bed uses five of these object slots, at
+the L, R, C, Ls and Rs speaker positions. Thus there are **ten slots for the applications that you place**.
 
-Each application is folded to one signal before it goes into its slot, so one application is one
-object. You can ask for a **split** instead, where a stereo application becomes two objects
-placed either side of its position — that costs a second slot, and Crucible refuses when the
-budget would be exceeded rather than silently dropping one.
+Crucible folds each application to one signal, so one application is one object. You can **split** a stereo
+application into two objects, one on each side of its position. This uses a second slot. If there are not
+sufficient slots, Crucible refuses the split and tells you.
 
-Two things always go to the bed: every application you have not placed, and the full-screen
-application in front, because a full-screen game rendering 7.1 *is* the bed. On Linux the rule
-is on under X11, where Crucible reads the active window's `_NET_WM_STATE` and `_NET_WM_PID`,
-and off under Wayland, because no Wayland client can ask which window is full-screen; the Room
-page says which applies.
+Two things always go to the bed:
+
+- all the applications that you did not place
+- the full-screen application in front, because the 7.1 output of a full-screen game *is* the bed.
+
+On Linux with X11, Crucible reads `_NET_WM_STATE` and `_NET_WM_PID` of the active window to apply the
+full-screen rule. With Wayland the rule is off. The Room page shows which condition applies.
 
 ## Codecs
 
-Crucible sends a receiver E-AC-3 or AC-3 and decodes that stream for everything else: PCM
-surround, stereo and headphones play a decode of it. Atmos is E-AC-3 with a JOC object layer;
-with no signing key, or on a receiver that takes AC-3 only, the stream is a 5.1 E-AC-3 or AC-3
-bed. Crucible has no AC-4 path. It captures what applications play as PCM and places it as
-Atmos objects for a receiver, and no receiver found accepts AC-4.
-Crucible can also encode its 5.1 bed as TrueHD, a mode you pin, lossless from the
-24-bit values the mix is rounded to and with no objects. The audio library opens the TrueHD link on ALSA, PipeWire
-(a sink whose codec list names it) and WASAPI (an endpoint that accepts the format in exclusive
-mode), so on macOS no endpoint is offered it; the mode has been tested over scripted devices and no
-path has been played into a receiver, so it has never reached one. A receiver's own list of what it
-accepts naming TrueHD (the troubleshooting page quotes one) is what makes PipeWire offer it. TrueHD Atmos is not built. Whether the
-mode becomes part of the automatic choice waits for a receiver to read it
-([the roadmap](https://github.com/iainchesworthlabs/iclforge/blob/main/ROADMAP.md#truehd-and-e-ac-3-as-equals-proposed)).
+Crucible sends E-AC-3 or AC-3 to a receiver. For PCM surround, stereo and headphones, it decodes that stream
+and plays the result. Atmos is E-AC-3 with a JOC object layer. The stream is a 5.1 E-AC-3 or AC-3 bed if there
+is no signing key, or if the receiver accepts only AC-3.
+
+Crucible has no AC-4 mode. It places PCM as Atmos objects for a receiver, and we found no receiver that
+accepts AC-4.
+
+Crucible can also encode its 5.1 bed as TrueHD. You must pin this mode. It has no objects, and it is lossless
+from the 24-bit values of the mix. These endpoints can get TrueHD:
+
+- ALSA
+- a PipeWire sink that has TrueHD in its list of codecs. This list comes from the receiver.
+- a WASAPI endpoint that accepts the format in exclusive mode.
+
+On macOS, an endpoint accepts TrueHD if it has an eight-channel, 16-bit PCM format at the necessary rate. Apple
+does not document this use, so [read the warning](signal-path.md#what-the-mode-line-means) before you pin the
+mode. The tests of the mode use simulated devices, and there is no recorded playback on a receiver. The automatic selection does not use TrueHD until there is a test with a receiver
+([the roadmap](https://github.com/iainchesworthlabs/iclforge/blob/main/ROADMAP.md#library--truehd-module-was-im5-partial)).
+TrueHD Atmos is not available.
 
 ## Objects need a signing key
 
-A decoder that validates the object container's tag can refuse an unsigned container outright
-instead of falling back to the bed. So with no key, Crucible sets no object metadata and streams
-plain 5.1 — your placements still pan within the bed, but height does nothing. The one Atmos
-receiver tried with an unsigned container did play the 5.1 bed
-([Raspberry Pi passthrough](../platforms/raspberry-pi.md#live-hdmi-passthrough-to-a-real-receiver)).
+Some decoders examine the tag of the object container. Such a decoder can refuse an unsigned container and not
+play the bed. Thus, without a key, Crucible sends no object metadata, only 5.1. Your positions then pan in the
+bed, but the height has no effect. We tried an unsigned container on one Atmos receiver, and it played the 5.1
+bed ([Raspberry Pi passthrough](../platforms/raspberry-pi.md#live-hdmi-passthrough-to-a-real-receiver)).
 
-The key is resolved at runtime, from a path in Settings or the same environment variables
-`forge` reads. It is never built in, never shipped in a package, and never written to a log;
-the [diagnostics file](troubleshooting.md#saving-a-diagnostics-file) withholds both the key and
-the path to it. See [Object signing](../concepts/object-signing.md).
+Crucible reads the key at runtime, from a path in Settings or from the environment variables that `forge` also
+reads. The key is not in the program or in a package, and Crucible does not write it to a log. The
+[diagnostics file](troubleshooting.md#saving-a-diagnostics-file) does not contain the key or its path. See
+[Object signing](../concepts/object-signing.md).
 
 ## Where to go next
 
-- [Install and first run](install.md) — per platform, including what to do about the silent device
-- [The room](room.md) — the rail, the views, the ten slots, and the keyboard route through a placement
-- [The signal path](signal-path.md) — the two devices Crucible depends on, and why they are two
-- [Settings](settings.md) — the settings screen block by block, and what each platform does differently
-- [Keyboard and screen readers](accessibility.md) — the key map, the focus order, and what is announced
-- [Languages](localisation.md) — the seven the window ships in, and what changes when one reads right to left
-- [Troubleshooting](troubleshooting.md) — when you hear nothing, or hear everything twice
-- [The promotion plan](design/promotion.md) — the design record, phase by phase, and what is unverified
-- [Crucible QML feature coverage](https://github.com/iainchesworthlabs/iclforge/blob/main/apps/crucible/ui/tests/FEATURE_COVERAGE.md) — what the headless QML suites exercise
+- [Install and first run](install.md): each platform, and the silent device
+- [The room](room.md): the rail, the views, the ten slots, and how to place an application with the keyboard
+- [The signal path](signal-path.md): the two devices that Crucible uses, and why there are two
+- [Settings](settings.md): each block of the Settings page, and the differences between the platforms
+- [Keyboard and screen readers](accessibility.md): the keys, the focus order and the announcements
+- [Languages](localisation.md): the seven languages of the window, and the right-to-left layout
+- [Troubleshooting](troubleshooting.md): no sound, double sound and other problems
+- [The promotion plan](design/promotion.md): the design record, and what has no test
+- [Crucible QML feature coverage](https://github.com/iainchesworthlabs/iclforge/blob/main/apps/crucible/ui/tests/FEATURE_COVERAGE.md):
+  what the QML tests do

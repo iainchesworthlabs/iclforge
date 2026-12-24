@@ -81,7 +81,7 @@ inline const AhtBasis& aht_basis() {
 
 // §E3.6.4.2.3's band-border notch, the same taps at the same seams as the
 // floating forms: one product per tap, one rounding.
-inline void spx_apply_notch(std::span<iclforge::internal::Fixed32> synth, int startmant,
+inline void spx_apply_notch(std::span<iclforge::internal::Fixed32> synth, int first_bin,
                             const BandLayout& bands, std::span<const bool> wrapflag,
                             int spxattencod) {
     if (spxattencod < 0) {
@@ -90,7 +90,7 @@ inline void spx_apply_notch(std::span<iclforge::internal::Fixed32> synth, int st
     const auto& table = fixed_detail::spx_attenuation_fixed();
     const auto notch = [&](int centre) {
         for (int tap = 0; tap < kSpxAttenTaps; ++tap) {
-            const int at = centre - 2 + tap - startmant;
+            const int at = centre - 2 + tap - first_bin;
             if (at < 0 || at >= static_cast<int>(synth.size())) {
                 continue;
             }
@@ -102,9 +102,8 @@ inline void spx_apply_notch(std::span<iclforge::internal::Fixed32> synth, int st
                 table.cell[static_cast<std::size_t>(spxattencod)][static_cast<std::size_t>(stored)];
         }
     };
-    notch(startmant);
-    for (int bnd = 1; bnd < bands.count; ++bnd) {
-        if (wrapflag[static_cast<std::size_t>(bnd)]) {
+    for (int bnd = 0; bnd < bands.count; ++bnd) {
+        if (bnd == 0 || wrapflag[static_cast<std::size_t>(bnd)]) {
             notch(bands.start[static_cast<std::size_t>(bnd)]);
         }
     }

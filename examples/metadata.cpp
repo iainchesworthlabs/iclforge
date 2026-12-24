@@ -91,7 +91,7 @@ int main() {
         .acmod = kAcmod,
         .lfe = kLfe,
         // §7.7.1. A/52 fixes the wire format and the intent but never the
-        // curve, so the profile is this project's reading of it.
+        // curve. The profiles are Dolby's, as TS 103 190-1 Table 162 prints them.
         .drc = iclforge::ac3::meta::profile(iclforge::ac3::meta::ProfileId::kFilmStandard),
         // §7.7.2, independent of drc: the two answer different questions, so a
         // stream may carry either, both or neither. Both levels are stated at

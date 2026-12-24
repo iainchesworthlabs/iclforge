@@ -3,6 +3,7 @@ iclforge_add_test_binary(iclforge-audio-tests PROJECT audio SOURCES
     test_audio_backend.cpp
     test_capture_live.cpp
     test_capture_timeline.cpp
+    test_control_mapping.cpp
     test_live_positions.cpp
     test_monitor_live.cpp
     test_passthrough_live.cpp
@@ -85,4 +86,9 @@ endif()
 # Windows: iclforge_audio already carries that requirement for any static-library
 # consumer, this binary included.
 target_include_directories(iclforge-audio-tests PRIVATE "${ICLFORGE_AUDIO_NET_DIR}")
-
+# test_control_mapping.cpp tests the MIDI and game-controller maps with no device.
+target_include_directories(iclforge-audio-tests PRIVATE "${ICLFORGE_AUDIO_CONTROL_DIR}")
+if(LINUX)
+    # A FIFO stands in for a device node, so the whole path from read() to the cursor runs.
+    target_sources(iclforge-audio-tests PRIVATE test_control_nodes_linux.cpp)
+endif()

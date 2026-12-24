@@ -12,7 +12,6 @@
 
 #include "iclforge/sendspin/iclforge_player.hpp"
 #include "iclforge/sendspin/crypto.hpp"
-#include "iclforge/sendspin/dialect.hpp"
 #include "iclforge/sendspin/handshake.hpp"
 #include "iclforge/sendspin/messages.hpp"
 #include "iclforge/sendspin/noise.hpp"
@@ -41,10 +40,12 @@
 //
 // The other roles are activated by policy:
 // controller@v1, metadata@v1 and color@v1 for any client that lists them, artwork@v1 and
-// visualizer@v1 for a client that lists them and is not aiosendspin 9.1.1, and source@v1 only for a
-// client the operator has allowed it. A group gives its members' roles the programme's metadata,
+// visualizer@v1 for a client that lists them, and source@v1 only for a client the operator has
+// allowed it, on a host that takes sources. A client in no group is told of one of its own, stopped
+// and with nothing to show. A group gives its members' roles the programme's metadata,
 // colours, transport, artwork and visualizer frames, and applies a controller's volume and mute to
-// its players.
+// its players. A member that leaves by client/leave, or reports itself unavailable, stops taking
+// part and is not started again until the group's next start.
 //
 // Thread-safe. Events arrive on the host's own thread.
 
@@ -54,6 +55,9 @@ struct ServerHostOptions {
     noise::KeyPair identity;
     std::string name = "Hearth";
     std::vector<std::string> languages{"en"};
+    // The codecs the events take source@v1 streams in, FLAC and PCM among them; empty for a host
+    // that takes no sources.
+    std::vector<messages::Codec> source_codecs{};
     std::string address = "0.0.0.0";
     // The port to listen on for clients that dial: 8927 by default, 0 for any, none for none.
     std::optional<std::uint16_t> port = transport::websocket::kServerPort;
@@ -71,7 +75,6 @@ struct ClientView {
     std::string peer;
     // The URL the host dialled for the client; empty for a client that dialled the host.
     std::string url;
-    Dialect dialect = Dialect::kSpecification;
     handshake::PskCategory psk = handshake::PskCategory::kSentinel;
     // A client the store holds a record for, that could not use it (connection.md, Sentinel
     // Fallback): it needs pairing again.
@@ -94,6 +97,8 @@ struct ClientView {
     // A playback role is active: player@v1, or _iclforge_player@v1 when `bursts`.
     bool playing = false;
     bool bursts = false;
+    // The client's first client/state has arrived, and what it says of its availability.
+    bool reported = false;
     bool available = false;
     std::optional<messages::PlayerState> player_state;
     std::optional<messages::PlayerSupport> player_support;
@@ -104,7 +109,6 @@ struct ClientView {
     std::vector<std::string> supported_roles;
     std::vector<std::string> active_roles;
     std::optional<visualizer::Support> visualizer_support;
-    std::optional<source::Support> source_support;
     std::optional<artwork::Channels> artwork_state;
     std::optional<visualizer::State> visualizer_state;
     std::optional<source::State> source_state;
@@ -244,9 +248,10 @@ class ServerHost {
     // Lets a client that lists source@v1 have the role, which the host activates for no client
     // without this, paired or not (roles/source/v1.md, Unpaired access), or withdraws it.
     bool allow_source(const std::string& client_id, bool allowed);
-    // Asks a source to stream, or to stop.
+    // Asks a source to stream, or to stop, with `unsupported_format` when the format it announced is
+    // not one the host can take.
     bool start_source(const std::string& client_id);
-    bool stop_source(const std::string& client_id);
+    bool stop_source(const std::string& client_id, bool unsupported_format = false);
 
     [[nodiscard]] std::shared_ptr<Group> make_group(std::string name);
 

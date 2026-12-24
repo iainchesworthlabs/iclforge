@@ -8,6 +8,7 @@
 
 #include "../support.hpp"
 #include "iclforge/ac3/encoder/plan.hpp"
+#include "qc_report.hpp"
 
 // The measurement/transform commands that need no audio hardware: qc, levels, loudness, and
 // spdif/unspdif. spdif is not itself a measurement command, but by this point in the H4 split it sits
@@ -59,12 +60,17 @@ bool report_qc_gates(const std::string& heading, std::optional<double> integrate
                      std::optional<double> true_peak_dbtp,
                      const std::optional<std::string>& preset_arg);
 
-// qc reads its own options off `meta`: preset= (Options::qc_preset); layout=bed,
-// the default, or layout=rendered (Options::qc_rendered_layout); programme=,
-// the §E2.3.1.2 substreamid of the independent substream whose programme to
-// measure, the first the stream carries where it is unset - which for a
-// single-programme stream is the only one there is - and ignored for AC-3,
-// which has no substream layer; and objects=<name>
+// Writes the report files `qc` was asked for (report=, Options::qc_reports) from `report`, whose
+// stream, checks and programmes the caller has filled in; the presets, the source file and the
+// program that measured it are filled in here. kExitOk with nothing to do where none was asked for.
+[[nodiscard]] int write_qc_reports(iclforge::apps::QcReport& report, std::string_view in_path,
+                                   const Options& meta);
+
+// qc reads its own options off `meta`: preset= (Options::qc_preset); report= (Options::qc_reports);
+// layout=bed, the default, or layout=rendered (Options::qc_rendered_layout); programme=, the
+// §E2.3.1.2 substreamid of the independent substream whose programme to measure, the first the
+// stream carries where it is unset - which for a single-programme stream is the only one there is -
+// and ignored for AC-3, which has no substream layer; and objects=<name>
 // (Options::qc_objects_layout), which re-renders dynamic objects by their own
 // position onto that layout and meters them through BS.1770-5 Annex 4,
 // independently of layout=. An AC-4 stream's presentation is the one decode's

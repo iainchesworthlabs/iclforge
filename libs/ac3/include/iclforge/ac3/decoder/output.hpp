@@ -408,7 +408,8 @@ class ICLFORGE_AC3_EXPORT OutputStage {
 
     // Folds one frame in place. `channels` is the coded order of Table 5.8
     // with the LFE last, exactly as DecodedFrame::channels holds it, and is
-    // resized down to output_channel_count() on return. A kAsCoded stage
+    // resized to output_channel_count() on return: down for most programmes,
+    // up from one channel to two for a stereo fold of 1/0. A kAsCoded stage
     // returns without touching anything.
     //
     // Dual mono (acmod 0) is left alone whatever the target says: 1+1 is two
@@ -433,8 +434,10 @@ class ICLFORGE_AC3_EXPORT OutputStage {
     // *_into forms. Writes the fold into the first output_channel_count()
     // spans and leaves the rest untouched - it does not zero the channels a
     // fold has consumed, because the caller owns that storage and knows from
-    // the same function how much of it is now meaningful. `dialnorm2` is as
-    // above.
+    // the same function how much of it is now meaningful. A stereo fold of a
+    // 1/0 programme writes two spans from one: give it both, the second as
+    // long as the first with any contents, or only the left is written.
+    // `dialnorm2` is as above.
     void apply(std::span<const std::span<float>> channels, Acmod acmod, bool lfe,
                const MixLevels& levels, int dialnorm, std::optional<int> dialnorm2 = std::nullopt);
 

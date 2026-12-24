@@ -14,15 +14,11 @@
 #include "iclforge/title_card.hpp"
 
 namespace nv = iclforge::nowview;
-using nv::Say;
 
 namespace {
 
-nv::TitleUpdate::Text set(std::string_view value) { return {.say = Say::kSet, .value = value}; }
-constexpr nv::TitleUpdate::Text kNull{.say = Say::kClear, .value = {}};
-
 nv::TitleUpdate::Progress progress(std::int64_t position_ms, std::int64_t duration_ms, std::int32_t speed = 1000) {
-    return {.say = Say::kSet, .position_ms = position_ms, .duration_ms = duration_ms, .speed = speed};
+    return {.position_ms = position_ms, .duration_ms = duration_ms, .speed = speed};
 }
 
 constexpr std::int64_t kSecond = 1'000'000;
@@ -38,12 +34,12 @@ TEST_CASE("title card: nothing is known until a title arrives", "[title_card]") 
 
     // An artist with no title is not a card.
     nv::TitleUpdate update;
-    update.artist = set("Miles Davis");
+    update.artist = "Miles Davis";
     store.apply(update);
     CHECK_FALSE(store.known());
     CHECK(store.artist() == "Miles Davis");
 
-    update.title = set("Blue in Green");
+    update.title = "Blue in Green";
     store.apply(update);
     CHECK(store.known());
     CHECK(store.title() == "Blue in Green");
@@ -53,12 +49,11 @@ TEST_CASE("title card: the specification's object is the whole state, so what it
           "[title_card][spec]") {
     nv::TitleStore store;
     nv::TitleUpdate first;
-    first.whole = true;
     first.timestamp_us = 100 * kSecond;
-    first.title = set("Blue in Green");
-    first.artist = set("Miles Davis");
-    first.album = set("Kind of Blue");
-    first.year = {.say = Say::kSet, .value = 1959};
+    first.title = "Blue in Green";
+    first.artist = "Miles Davis";
+    first.album = "Kind of Blue";
+    first.year = 1959;
     first.progress = progress(0, 337'000);
     store.apply(first);
     CHECK(store.album() == "Kind of Blue");
@@ -69,9 +64,8 @@ TEST_CASE("title card: the specification's object is the whole state, so what it
     // The next track names a title alone: its artist, album, year and position are gone, not the last
     // track's.
     nv::TitleUpdate second;
-    second.whole = true;
     second.timestamp_us = 440 * kSecond;
-    second.title = set("Evening News");
+    second.title = "Evening News";
     store.apply(second);
     CHECK(store.title() == "Evening News");
     CHECK(store.artist().empty());
@@ -81,82 +75,40 @@ TEST_CASE("title card: the specification's object is the whole state, so what it
     CHECK_FALSE(store.position_ms(450 * kSecond).has_value());
 }
 
-TEST_CASE("title card: aiosendspin 9.1.1 sends only what changed, so what it leaves out stays", "[title_card][aiosendspin]") {
+TEST_CASE("title card: a pause says it all again, and moves only the position", "[title_card][spec]") {
     nv::TitleStore store;
-    nv::TitleUpdate first;
-    first.timestamp_us = 100 * kSecond;
-    first.title = set("Blue in Green");
-    first.artist = set("Miles Davis");
-    first.album = set("Kind of Blue");
-    first.progress = progress(0, 337'000);
-    store.apply(first);
+    nv::TitleUpdate update;
+    update.timestamp_us = 100 * kSecond;
+    update.title = "Blue in Green";
+    update.artist = "Miles Davis";
+    update.progress = progress(0, 337'000);
+    store.apply(update);
+    const std::uint32_t before = store.revision();
 
-    SECTION("a pause is a progress and nothing else: the title stays") {
-        nv::TitleUpdate pause;
-        pause.timestamp_us = 160 * kSecond;
-        pause.progress = progress(60'000, 337'000, 0);
-        const std::uint32_t before = store.revision();
-        store.apply(pause);
-        CHECK(store.title() == "Blue in Green");
-        CHECK(store.artist() == "Miles Davis");
-        CHECK(store.album() == "Kind of Blue");
-        CHECK(store.revision() == before);
-        // Paused at a minute, whatever the time.
-        CHECK(store.position_ms(400 * kSecond) == 60'000);
-    }
-
-    SECTION("a cleared field is null, and only that field goes") {
-        nv::TitleUpdate next;
-        next.timestamp_us = 440 * kSecond;
-        next.title = set("Evening News");
-        next.artist = kNull;
-        next.progress = progress(0, 1'800'000);
-        store.apply(next);
-        CHECK(store.title() == "Evening News");
-        CHECK(store.artist().empty());
-        // Not named, so not changed: the album of the last track is what the server still says.
-        CHECK(store.album() == "Kind of Blue");
-        REQUIRE(store.length_ms().has_value());
-        CHECK(*store.length_ms() == 1'800'000);
-    }
-
-    SECTION("a null progress clears the position and keeps the words") {
-        nv::TitleUpdate stop;
-        stop.timestamp_us = 200 * kSecond;
-        stop.progress = {.say = Say::kClear};
-        store.apply(stop);
-        CHECK(store.known());
-        CHECK_FALSE(store.position_ms(210 * kSecond).has_value());
-    }
-
-    SECTION("a year comes and goes") {
-        nv::TitleUpdate year;
-        year.year = {.say = Say::kSet, .value = 1959};
-        store.apply(year);
-        CHECK(store.year() == 1959);
-        year.year = {.say = Say::kClear};
-        store.apply(year);
-        CHECK_FALSE(store.year().has_value());
-    }
+    update.timestamp_us = 160 * kSecond;
+    update.progress = progress(60'000, 337'000, 0);
+    store.apply(update);
+    CHECK(store.title() == "Blue in Green");
+    CHECK(store.revision() == before);
+    // Paused at a minute, whatever the time.
+    CHECK(store.position_ms(400 * kSecond) == 60'000);
 }
 
-TEST_CASE("title card: the whole object null is nothing playing", "[title_card]") {
+TEST_CASE("title card: an object with nothing in it is nothing playing", "[title_card]") {
     nv::TitleStore store;
     nv::TitleUpdate first;
-    first.title = set("Blue in Green");
+    first.title = "Blue in Green";
     first.progress = progress(0, 337'000);
     store.apply(first);
     REQUIRE(store.known());
 
-    nv::TitleUpdate none;
-    none.clear_all = true;
-    store.apply(none);
+    store.apply({});
     CHECK_FALSE(store.known());
     CHECK_FALSE(store.progress().has_value());
 
     // Said again, it changes nothing a second time.
     const std::uint32_t revision = store.revision();
-    store.apply(none);
+    store.apply({});
     CHECK(store.revision() == revision);
 }
 
@@ -164,19 +116,11 @@ TEST_CASE("title card: the position runs on the server's clock from where the pr
     nv::TitleStore store;
     nv::TitleUpdate first;
     first.timestamp_us = 100 * kSecond;
-    first.title = set("Blue in Green");
+    first.title = "Blue in Green";
     first.progress = progress(20'000, 337'000);
     store.apply(first);
     CHECK(store.position_ms(100 * kSecond) == 20'000);
     CHECK(store.position_ms(105 * kSecond) == 25'000);
-
-    // A later object that names only a word does not move the song: the progress is anchored where it
-    // was said, not at the last object's time.
-    nv::TitleUpdate retitled;
-    retitled.timestamp_us = 130 * kSecond;
-    retitled.title = set("Blue in Green (take 2)");
-    store.apply(retitled);
-    CHECK(store.position_ms(140 * kSecond) == 60'000);
 
     SECTION("it is held between nought and the duration") {
         CHECK(store.position_ms(50 * kSecond) == 0);
@@ -218,14 +162,14 @@ TEST_CASE("title card: the position runs on the server's clock from where the pr
 TEST_CASE("title card: the revision moves when a word does, and not when the same words arrive again", "[title_card]") {
     nv::TitleStore store;
     nv::TitleUpdate update;
-    update.title = set("Blue in Green");
-    update.artist = set("Miles Davis");
+    update.title = "Blue in Green";
+    update.artist = "Miles Davis";
     store.apply(update);
     const std::uint32_t first = store.revision();
     CHECK(first > 0);
     store.apply(update);
     CHECK(store.revision() == first);
-    update.artist = set("Bill Evans");
+    update.artist = "Bill Evans";
     store.apply(update);
     CHECK(store.revision() == first + 1);
 }
@@ -241,8 +185,8 @@ TEST_CASE("title card: a long text is cut at a character, not in the middle of o
     // The update holds views, so the texts it points at are named: a temporary would be gone by apply().
     const std::string long_artist(500, 'a');
     nv::TitleUpdate update;
-    update.title = set(long_title);
-    update.artist = set(long_artist);
+    update.title = long_title;
+    update.artist = long_artist;
     store.apply(update);
     CHECK(store.title().size() == 255);
     CHECK(store.title() == long_title.substr(0, 255));
@@ -250,7 +194,7 @@ TEST_CASE("title card: a long text is cut at a character, not in the middle of o
 
     // A text that fits is kept as it is, up to the byte.
     const std::string fits(nv::TitleStore::kTitleBytes, 'b');
-    update.title = set(fits);
+    update.title = fits;
     store.apply(update);
     CHECK(store.title().size() == nv::TitleStore::kTitleBytes);
 }
@@ -268,13 +212,13 @@ TEST_CASE("title card: the strings keep their capacity, so applying an update al
     const std::string long_artist(1000, 'a');
     const std::string long_album(1000, 'l');
     nv::TitleUpdate update;
-    update.title = set(long_title);
-    update.artist = set(long_artist);
-    update.album = set(long_album);
+    update.title = long_title;
+    update.artist = long_artist;
+    update.album = long_album;
     store.apply(update);
-    update.title = {.say = Say::kClear};
+    update.title = {};
     store.apply(update);
-    update.title = set("Short");
+    update.title = "Short";
     store.apply(update);
     CHECK(store.title().data() == title_at);
     CHECK(store.artist().data() == artist_at);

@@ -14,7 +14,6 @@
 
 #include "iclforge/sendspin/cpace.hpp"
 #include "iclforge/sendspin/crypto.hpp"
-#include "iclforge/sendspin/dialect.hpp"
 #include "iclforge/sendspin/handshake.hpp"
 #include "iclforge/sendspin/json.hpp"
 #include "iclforge/sendspin/messages.hpp"
@@ -28,6 +27,8 @@ namespace {
 namespace m = messages;
 namespace pm = pairing_messages;
 using handshake::PskCategory;
+
+constexpr std::size_t kStaticCodeDigits = 8;
 
 [[nodiscard]] std::span<const std::uint8_t> bytes_of(std::string_view text) {
     return {static_cast<const std::uint8_t*>(static_cast<const void*>(text.data())), text.size()};
@@ -70,7 +71,7 @@ Step ClientPairing::abort(pm::AbortReason reason) {
     state_ = State::kDone;
     aborted_ = reason;
     return {.after = reason == pm::AbortReason::kConcurrentAttempt ? After::kClose : After::kEnded,
-            .messages = {pm::write_pair_abort(reason, config_.dialect)}};
+            .messages = {pm::write_client_pair_abort(reason, pairing_index_)}};
 }
 
 Step ClientPairing::protocol_error() {
@@ -103,39 +104,22 @@ Step ClientPairing::start(const m::PairingActivation& activation, std::uint32_t 
             }
             attempt_started_ = now;
             state_ = State::kFinalize;
-            {
-                // The specification has the client send client/pair-init and then client/pair-finalize
-                // without waiting (pairing.md); the 9.1.1 dialect has the finalize alone (C40).
-                Step step{.after = After::kContinue, .messages = {}};
-                if (config_.dialect == Dialect::kSpecification) {
-                    step.messages.push_back(
-                        pm::write_client_pair_init({.pairing_index = pairing_index_, .commit_b = std::nullopt}));
-                }
-                step.messages.push_back(
-                    pm::write_client_pair_finalize({.long_term_psk = long_term_psk_, .wrapped_psk = std::nullopt}));
-                return step;
-            }
+            // client/pair-finalize follows without waiting for an answer.
+            return {.after = After::kContinue,
+                    .messages = {pm::write_client_pair_init({.pairing_index = pairing_index_, .commit_b = std::nullopt}),
+                                 pm::write_client_pair_finalize(
+                                     {.long_term_psk = long_term_psk_, .wrapped_psk = std::nullopt})}};
 
         case m::PairMethod::kDynamicCode:
-            if (config_.dialect == Dialect::kSpecification) {
-                if (!activation.format || std::find(descriptor->formats.begin(), descriptor->formats.end(),
-                                                    *activation.format) == descriptor->formats.end()) {
-                    return abort(pm::AbortReason::kMethodNotSupported);
-                }
-                format_ = activation.format;
-                digits_ = pairing::kSpecificationCodeDigits;
-            } else {
-                if (activation.pin_length < descriptor->min_pin_length ||
-                    activation.pin_length > pairing::kMaximumCodeDigits) {
-                    return abort(pm::AbortReason::kPinLengthUnacceptable);
-                }
-                format_ = m::CodeFormat::kDigits;
-                digits_ = activation.pin_length;
+            if (!activation.format || std::find(descriptor->formats.begin(), descriptor->formats.end(),
+                                                *activation.format) == descriptor->formats.end()) {
+                return abort(pm::AbortReason::kMethodNotSupported);
             }
+            format_ = activation.format;
             break;
 
         case m::PairMethod::kStaticCode:
-            if (!all_digits(config_.static_code, 8)) {
+            if (!all_digits(config_.static_code, kStaticCodeDigits)) {
                 return abort(pm::AbortReason::kMethodNotSupported);
             }
             break;
@@ -153,9 +137,9 @@ bool ClientPairing::may_start(std::int64_t now) const {
 Step ClientPairing::hold_back() {
     state_ = State::kPending;
     events_->on_held_back();
-    // One client/pair-pending an attempt: Music Assistant disconnects on a second (C26).
+    // One client/pair-pending an attempt.
     return {.after = After::kContinue,
-            .messages = {pm::write_pair_pending({.pairing_index = pairing_index_, .message = {}}, config_.dialect)}};
+            .messages = {pm::write_pair_pending({.pairing_index = pairing_index_, .message = {}})}};
 }
 
 Step ClientPairing::begin_attempt(std::int64_t now) {
@@ -212,18 +196,18 @@ Step ClientPairing::tick(std::int64_t now) {
 }
 
 Step ClientPairing::receive(std::string_view type, json::Value payload, std::int64_t /*now*/) {
-    const Dialect dialect = config_.dialect;
     if (state_ == State::kDone) {
         // Messages still in flight after the attempt ended are discarded.
         return {};
     }
     if (type == "pair/abort") {
-        const auto reason = pm::read_pair_abort(payload, dialect);
-        state_ = State::kDone;
-        if (reason) {
-            aborted_ = *reason;
+        const auto received = pm::read_pair_abort(payload);
+        if (!received) {
+            return protocol_error();
         }
-        return {.after = reason && *reason == pm::AbortReason::kConcurrentAttempt ? After::kClose : After::kEnded,
+        state_ = State::kDone;
+        aborted_ = received->reason;
+        return {.after = received->reason == pm::AbortReason::kConcurrentAttempt ? After::kClose : After::kEnded,
                 .messages = {}};
     }
 
@@ -235,7 +219,7 @@ Step ClientPairing::receive(std::string_view type, json::Value payload, std::int
             if (type != "server/pair-init") {
                 return protocol_error();
             }
-            const auto init = pm::read_server_pair_init(payload, dialect);
+            const auto init = pm::read_server_pair_init(payload);
             if (!init || (round_ == 1) != init->nonce_a.has_value()) {
                 return protocol_error();
             }
@@ -248,7 +232,7 @@ Step ClientPairing::receive(std::string_view type, json::Value payload, std::int
                     code_ = *qr;
                 } else {
                     std::optional<std::string> digits =
-                        pairing::derive_digits(dialect, config_.handshake_hash, *init->nonce_a, nonce_b_, digits_);
+                        pairing::derive_digits(config_.handshake_hash, *init->nonce_a, nonce_b_);
                     if (!digits) {
                         return protocol_error();
                     }
@@ -271,7 +255,7 @@ Step ClientPairing::receive(std::string_view type, json::Value payload, std::int
             if (!ya) {
                 return protocol_error();
             }
-            sid_ = pairing::pake_sid(dialect, config_.handshake_hash, pairing_index_, round_);
+            sid_ = pairing::pake_sid(config_.handshake_hash, pairing_index_, round_);
             const std::vector<std::uint8_t> code = prs();
             std::optional<cpace::Party> party =
                 cpace::Party::start(cpace::Role::kResponder, code, {}, sid_, bytes_of(pairing::kClientAd));
@@ -297,8 +281,7 @@ Step ClientPairing::receive(std::string_view type, json::Value payload, std::int
                     return abort(pm::AbortReason::kCodeMismatch);
                 }
                 // At the round limit the attempt ends, and later ones wait for the operator.
-                // aiosendspin 9.1.1 has no rounds: a failed round ends the attempt (C22).
-                if (shared_->holding_back() || dialect == Dialect::kAiosendspin911) {
+                if (shared_->holding_back()) {
                     return abort(pm::AbortReason::kCodeMismatch);
                 }
                 ++round_;
@@ -320,26 +303,20 @@ Step ClientPairing::receive(std::string_view type, json::Value payload, std::int
             if (!wrapped_psk) {
                 return protocol_error();
             }
-            pm::ClientPairConfirm confirm{.client_kc = *tb, .wrapped_nonce_b = std::nullopt, .nonce_b = std::nullopt};
+            pm::ClientPairConfirm confirm{.client_kc = *tb, .wrapped_nonce_b = std::nullopt};
             if (method_ == m::PairMethod::kDynamicCode) {
-                if (dialect == Dialect::kSpecification) {
-                    const std::optional<Key32> nonce_key =
-                        pairing::wrap_key(pairing::Wrapped::kNonceB, sid_, party_->isk());
-                    const auto wrapped_nonce =
-                        nonce_key ? pairing::wrap(config_.suite, *nonce_key, nonce_b_) : std::nullopt;
-                    if (!wrapped_nonce) {
-                        return protocol_error();
-                    }
-                    confirm.wrapped_nonce_b = *wrapped_nonce;
-                } else {
-                    // aiosendspin 9.1.1 reveals nonce_B in the clear (C23).
-                    confirm.nonce_b = nonce_b_;
+                const std::optional<Key32> nonce_key =
+                    pairing::wrap_key(pairing::Wrapped::kNonceB, sid_, party_->isk());
+                const auto wrapped_nonce = nonce_key ? pairing::wrap(config_.suite, *nonce_key, nonce_b_) : std::nullopt;
+                if (!wrapped_nonce) {
+                    return protocol_error();
                 }
+                confirm.wrapped_nonce_b = *wrapped_nonce;
             }
             state_ = State::kFinalize;
             // client/pair-finalize follows client/pair-confirm without waiting (pairing.md).
             return {.after = After::kContinue,
-                    .messages = {pm::write_client_pair_confirm(confirm, dialect),
+                    .messages = {pm::write_client_pair_confirm(confirm),
                                  pm::write_client_pair_finalize({.long_term_psk = std::nullopt, .wrapped_psk = *wrapped_psk})}};
         }
 
@@ -366,6 +343,7 @@ Step ClientPairing::receive(std::string_view type, json::Value payload, std::int
 ServerPairing::ServerPairing(ServerPairingConfig config) : config_(config) {}
 
 ServerPairing::~ServerPairing() {
+    crypto::wipe(config_.pairing_psk);
     crypto::wipe(nonce_a_);
     crypto::wipe(long_term_psk_);
 }
@@ -376,13 +354,6 @@ void ServerPairing::activated(const m::PairingActivation& activation, std::uint3
     pairing_index_ = pairing_index;
     round_ = 0;
     state_ = State::kInit;
-    if (method_ == m::PairMethod::kStaticCode) {
-        digits_ = 8;
-    } else if (config_.dialect == Dialect::kSpecification) {
-        digits_ = pairing::kSpecificationCodeDigits;
-    } else {
-        digits_ = activation.pin_length;
-    }
 }
 
 Step ServerPairing::protocol_error() {
@@ -393,7 +364,7 @@ Step ServerPairing::protocol_error() {
 Step ServerPairing::mismatch() {
     state_ = State::kDone;
     aborted_ = pm::AbortReason::kCodeMismatch;
-    return {.after = After::kEnded, .messages = {pm::write_pair_abort(pm::AbortReason::kCodeMismatch, config_.dialect)}};
+    return {.after = After::kEnded, .messages = {pm::write_server_pair_abort(pm::AbortReason::kCodeMismatch)}};
 }
 
 std::vector<std::uint8_t> ServerPairing::prs() const {
@@ -406,7 +377,7 @@ Step ServerPairing::cancel() {
     }
     state_ = State::kDone;
     aborted_ = pm::AbortReason::kUserCancelled;
-    return {.after = After::kEnded, .messages = {pm::write_pair_abort(pm::AbortReason::kUserCancelled, config_.dialect)}};
+    return {.after = After::kEnded, .messages = {pm::write_server_pair_abort(pm::AbortReason::kUserCancelled)}};
 }
 
 Step ServerPairing::enter_code(const Code& code) {
@@ -415,13 +386,13 @@ Step ServerPairing::enter_code(const Code& code) {
     }
     const bool qr = std::holds_alternative<std::array<std::uint8_t, 24>>(code);
     const bool wants_qr = method_ == m::PairMethod::kDynamicCode && format_ == m::CodeFormat::kQrCode;
-    if (qr != wants_qr ||
-        (!qr && !all_digits(std::get<std::string>(code), static_cast<std::size_t>(digits_)))) {
+    const std::size_t digits = method_ == m::PairMethod::kStaticCode ? kStaticCodeDigits : pairing::kCodeDigits;
+    if (qr != wants_qr || (!qr && !all_digits(std::get<std::string>(code), digits))) {
         // Not a code of the shape this attempt uses; the operator can enter it again.
         return {};
     }
     code_ = code;
-    sid_ = pairing::pake_sid(config_.dialect, config_.handshake_hash, pairing_index_, round_);
+    sid_ = pairing::pake_sid(config_.handshake_hash, pairing_index_, round_);
     const std::vector<std::uint8_t> bytes = prs();
     std::optional<cpace::Party> party =
         cpace::Party::start(cpace::Role::kInitiator, bytes, {}, sid_, bytes_of(pairing::kServerAd));
@@ -446,28 +417,43 @@ Step ServerPairing::finalize(const pm::ClientPairFinalize& finalize) {
         }
         long_term_psk_ = *psk;
     }
+    // Neither the published Sentinel nor the pairing PSK may become a record (pairing.md, Protocol
+    // errors).
+    if (long_term_psk_ == handshake::sentinel_psk() ||
+        (config_.matched == PskCategory::kPairing && long_term_psk_ == config_.pairing_psk)) {
+        return protocol_error();
+    }
     state_ = State::kDone;
     return {.after = After::kPaired, .messages = {pm::write_server_pair_finalize()}};
 }
 
 Step ServerPairing::receive(std::string_view type, json::Value payload) {
-    const Dialect dialect = config_.dialect;
     if (state_ == State::kDone) {
         return {};
     }
     if (type == "pair/abort") {
-        const auto reason = pm::read_pair_abort(payload, dialect);
-        aborted_ = reason ? *reason : pm::AbortReason::kUserCancelled;
+        const auto received = pm::read_pair_abort(payload);
+        if (!received || !received->pairing_index || *received->pairing_index > pairing_index_) {
+            return protocol_error();
+        }
+        if (*received->pairing_index < pairing_index_) {
+            // About an attempt this one superseded (pairing.md, Pairing index).
+            return {};
+        }
+        aborted_ = received->reason.value_or(pm::AbortReason::kUserCancelled);
         state_ = State::kDone;
-        return {.after = reason && *reason == pm::AbortReason::kConcurrentAttempt ? After::kClose : After::kEnded,
+        return {.after = received->reason == pm::AbortReason::kConcurrentAttempt ? After::kClose : After::kEnded,
                 .messages = {}};
     }
     if (type == "client/pair-pending") {
         const auto pending = pm::read_pair_pending(payload);
-        if (!pending || pending->pairing_index > pairing_index_ || state_ != State::kInit) {
+        if (!pending || pending->pairing_index > pairing_index_) {
             return protocol_error();
         }
         if (pending->pairing_index == pairing_index_) {
+            if (state_ != State::kInit || method_ == m::PairMethod::kPairingPsk) {
+                return protocol_error();
+            }
             held_back_ = true;
             if (pending->message.empty()) {
                 pending_.reset();
@@ -480,34 +466,11 @@ Step ServerPairing::receive(std::string_view type, json::Value payload) {
 
     switch (state_) {
         case State::kInit: {
-            if (method_ != m::PairMethod::kPairingPsk && pairing_index_ > 1 && type != "client/pair-init") {
-                // Until this activation's client/pair-init, a code flow's other messages can
-                // only be ones the client sent in the attempt this activation superseded, which
-                // are discarded (pairing.md, Entering and leaving pairing).
-                return {};
-            }
-            if (method_ == m::PairMethod::kPairingPsk) {
-                if (type == "client/pair-init" && dialect == Dialect::kSpecification) {
-                    // The specification has the client send client/pair-init, then client/pair-finalize
-                    // (pairing.md); a player of the 9.1.1 era or Hearth's own sends the finalize alone.
-                    const auto init = pm::read_client_pair_init(payload);
-                    if (!init || init->pairing_index != pairing_index_ || init->commit_b) {
-                        return protocol_error();
-                    }
-                    return {};
-                }
-                if (type != "client/pair-finalize") {
-                    return protocol_error();
-                }
-                const auto finalize_message = pm::read_client_pair_finalize(payload);
-                if (!finalize_message || !finalize_message->long_term_psk ||
-                    config_.matched != PskCategory::kPairing) {
-                    return protocol_error();
-                }
-                return finalize(*finalize_message);
-            }
             if (type != "client/pair-init") {
-                return protocol_error();
+                // Until this activation's client/pair-init, any other message can only be one the
+                // client sent in the attempt this activation superseded, which is discarded
+                // (pairing.md, Entering and leaving pairing).
+                return pairing_index_ > 1 ? Step{} : protocol_error();
             }
             const auto init = pm::read_client_pair_init(payload);
             if (!init || init->pairing_index > pairing_index_) {
@@ -530,6 +493,10 @@ Step ServerPairing::receive(std::string_view type, json::Value payload) {
             }
             if (init->commit_b) {
                 return protocol_error();
+            }
+            if (method_ == m::PairMethod::kPairingPsk) {
+                state_ = State::kFinalize;
+                return {};
             }
             state_ = State::kCode;
             return {};
@@ -556,8 +523,11 @@ Step ServerPairing::receive(std::string_view type, json::Value payload) {
 
         case State::kConfirm: {
             if (type == "client/pair-retry") {
-                if (method_ != m::PairMethod::kDynamicCode || dialect != Dialect::kSpecification) {
+                if (method_ != m::PairMethod::kDynamicCode) {
                     return protocol_error();
+                }
+                if (round_ >= ClientPairingState::kRoundLimit) {
+                    return mismatch();
                 }
                 // Another round: the same code, entered again, under a new sid.
                 ++round_;
@@ -569,7 +539,7 @@ Step ServerPairing::receive(std::string_view type, json::Value payload) {
             if (type != "client/pair-confirm") {
                 return protocol_error();
             }
-            const auto confirm = pm::read_client_pair_confirm(payload, dialect);
+            const auto confirm = pm::read_client_pair_confirm(payload);
             if (!confirm || !party_) {
                 return protocol_error();
             }
@@ -583,25 +553,16 @@ Step ServerPairing::receive(std::string_view type, json::Value payload) {
             }
 
             // The dynamic code: the tag, the commitment, and the binding of the entered code to
-            // this handshake. The specification checks in that order (pairing.md, Server
-            // verification); aiosendspin 9.1.1 checks the commitment first and the other two
-            // together (C24).
-            std::optional<Key32> nonce_b;
-            if (dialect == Dialect::kSpecification) {
-                if (!confirm->wrapped_nonce_b) {
-                    return protocol_error();
-                }
-                if (!tag_ok) {
-                    return mismatch();
-                }
-                const std::optional<Key32> key = pairing::wrap_key(pairing::Wrapped::kNonceB, sid_, party_->isk());
-                nonce_b = key ? pairing::unwrap(config_.suite, *key, *confirm->wrapped_nonce_b) : std::nullopt;
-            } else {
-                if (!confirm->nonce_b) {
-                    return protocol_error();
-                }
-                nonce_b = confirm->nonce_b;
+            // this handshake, in that order (pairing.md, Server verification).
+            if (!confirm->wrapped_nonce_b) {
+                return protocol_error();
             }
+            if (!tag_ok) {
+                return mismatch();
+            }
+            const std::optional<Key32> key = pairing::wrap_key(pairing::Wrapped::kNonceB, sid_, party_->isk());
+            const std::optional<Key32> nonce_b =
+                key ? pairing::unwrap(config_.suite, *key, *confirm->wrapped_nonce_b) : std::nullopt;
             const std::optional<Digest32> opened = nonce_b ? pairing::commit(*nonce_b) : std::nullopt;
             if (!opened || !commit_b_ || *opened != *commit_b_) {
                 return protocol_error();
@@ -612,15 +573,11 @@ Step ServerPairing::receive(std::string_view type, json::Value payload) {
                 bound = expected && code_ && std::holds_alternative<std::array<std::uint8_t, 24>>(*code_) &&
                         *expected == std::get<std::array<std::uint8_t, 24>>(*code_);
             } else {
-                const auto expected = pairing::derive_digits(dialect, config_.handshake_hash, nonce_a_, *nonce_b, digits_);
+                const auto expected = pairing::derive_digits(config_.handshake_hash, nonce_a_, *nonce_b);
                 bound = expected && code_ && std::holds_alternative<std::string>(*code_) &&
                         *expected == std::get<std::string>(*code_);
             }
-            if (dialect == Dialect::kAiosendspin911) {
-                if (!tag_ok || !bound) {
-                    return mismatch();
-                }
-            } else if (!bound) {
+            if (!bound) {
                 return protocol_error();
             }
             state_ = State::kFinalize;
@@ -632,7 +589,9 @@ Step ServerPairing::receive(std::string_view type, json::Value payload) {
                 return protocol_error();
             }
             const auto finalize_message = pm::read_client_pair_finalize(payload);
-            if (!finalize_message || !finalize_message->wrapped_psk) {
+            const bool direct = method_ == m::PairMethod::kPairingPsk;
+            if (!finalize_message || finalize_message->long_term_psk.has_value() != direct ||
+                (direct && config_.matched != PskCategory::kPairing)) {
                 return protocol_error();
             }
             return finalize(*finalize_message);

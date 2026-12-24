@@ -433,7 +433,7 @@ void Player::send_unit(std::span<const std::byte> unit, std::uint32_t samples,
     if (!packed->has_value()) {
         return;
     }
-    queue_burst(std::move(**packed), record);
+    queue_burst(std::move(**packed), record, packed_frames_);
 }
 
 void Player::note_packed_unit(std::uint32_t samples, std::size_t record) {
@@ -444,16 +444,25 @@ void Player::note_packed_unit(std::uint32_t samples, std::size_t record) {
     packed_spans_.back().frames += samples;
 }
 
-void Player::queue_burst(std::vector<std::byte> burst, std::size_t record) {
+void Player::queue_burst(std::vector<std::byte> burst, std::size_t record, std::uint64_t frames) {
     Pending& block = push_block();
     block.samples.clear();
     block.burst = std::move(burst);
-    block.spans.assign(packed_spans_.begin(), packed_spans_.end());
-    block.frames = static_cast<std::size_t>(packed_frames_);
+    block.spans.clear();
+    block.frames = static_cast<std::size_t>(frames);
     block.record = record;
     pending_frames_ += block.frames;
-    packed_frames_ = 0;
-    packed_spans_.clear();
+    packed_frames_ -= frames;
+    while (frames != 0 && !packed_spans_.empty()) {
+        Span& first = packed_spans_.front();
+        const std::uint64_t taken = std::min<std::uint64_t>(first.frames, frames);
+        block.spans.push_back(Span{.record = first.record, .frames = taken});
+        first.frames -= taken;
+        frames -= taken;
+        if (first.frames == 0) {
+            packed_spans_.erase(packed_spans_.begin());
+        }
+    }
 }
 
 void Player::send_unit_as_mat(std::span<const std::byte> unit, std::uint32_t samples,
@@ -463,10 +472,9 @@ void Player::send_unit_as_mat(std::span<const std::byte> unit, std::uint32_t sam
     }
     auto packed = mat_packer_->push(unit);
     if (!packed) {
-        // Not sent. A packer that refused a unit has kept what it held, but the burst it would
-        // have joined can no longer be made whole in place, so what it held goes with it and the
-        // next unit starts a burst; a receiver that loses units waits for the next restart, as
-        // the library's own decoder does.
+        // Not sent. A packer that refused a unit has kept what it held, but a receiver that loses
+        // a unit waits for the next restart, as the library's own decoder does, so what it held
+        // goes with it and the next unit starts a burst.
         segments_.back().unsent += samples + packed_frames_;
         packed_frames_ = 0;
         packed_spans_.clear();
@@ -475,11 +483,14 @@ void Player::send_unit_as_mat(std::span<const std::byte> unit, std::uint32_t sam
                                     describe(packed.error())));
         return;
     }
-    note_packed_unit(samples, record);
-    if (!packed->has_value()) {
-        return;
+    if (packed->has_value()) {
+        // The unit that completes a burst is the one that starts after it, or crosses its end. A
+        // burst lasts 24 units on the link, whatever number of units its bytes belong to, so it is
+        // counted as the first 24 units' worth of what was packed before this one.
+        const std::uint64_t burst_frames = containers::iec61937::kMatAccessUnitsPerFrame * samples;
+        queue_burst(std::move(**packed), record, std::min(packed_frames_, burst_frames));
     }
-    queue_burst(std::move(**packed), record);
+    note_packed_unit(samples, record);
 }
 
 void Player::flush_mat_tail() {
@@ -487,7 +498,7 @@ void Player::flush_mat_tail() {
         return;
     }
     if (std::optional<std::vector<std::byte>> tail = mat_packer_->flush()) {
-        queue_burst(std::move(*tail), history_.size() - 1);
+        queue_burst(std::move(*tail), history_.size() - 1, packed_frames_);
     }
 }
 

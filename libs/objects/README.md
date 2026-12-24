@@ -2,7 +2,7 @@
 
 # objects
 
-The object-audio model: an object's position and path over time, the placement an encoder is handed each frame, and the Object Audio Metadata payload of ETSI TS 103 420 with the EMDF container it travels in.
+The model for object audio: the position and the path of an object, and its placement in each frame for an encoder. It also has the Object Audio Metadata payload of ETSI TS 103 420 and its EMDF container.
 
 A library.
 
@@ -15,8 +15,8 @@ A library.
 
 - `include/iclforge/objects/`: the public headers
 - `src/`: the implementation and its private headers
-- `tests/`: its tests, one binary
-- `fuzz/`: its libFuzzer harnesses, with their seeds and regressions
+- `tests/`: the tests, in one program
+- `fuzz/`: the libFuzzer harnesses, with their seeds and regressions
 
 ## Build and test
 
@@ -25,8 +25,8 @@ cmake --preset config-linux-gcc && cmake --build --preset build-linux-gcc
 ctest --preset test-linux-gcc -L objects
 ```
 
-All the projects are in the one CMake build; `ctest -L` runs this project's tests alone.
+All the projects are in one CMake build. `ctest -L` runs only the tests of this project.
 
-The table of projects, what each uses and the rules it is held to:
+For the table of the projects and their rules, see
 [`tools/checks/projects.json`](../../tools/checks/projects.json) and the
 [projects page](../../docs/projects.md).

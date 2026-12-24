@@ -7,14 +7,13 @@
 #include <vector>
 
 #include "iclforge/sendspin/crypto.hpp"
-#include "iclforge/sendspin/dialect.hpp"
 #include "iclforge/sendspin/frames.hpp"
 #include "iclforge/sendspin/noise.hpp"
 
 // Sendspin's transport mode (messaging.md, Communication and Fragmentation): once the Noise
 // handshake is done, every WebSocket binary message is one Noise transport message, and its
 // plaintext is one frame. Channel turns a message into ciphertexts, one per frame, and
-// received ciphertexts back into messages, in the connection's dialect; and it holds the
+// received ciphertexts back into messages; and it holds the
 // keys, which a re-handshake replaces.
 //
 // Any failure it reports is one the specification makes fatal: an AEAD failure, which is
@@ -29,13 +28,8 @@ namespace iclforge::sendspin {
 class Channel {
    public:
     // `max_message_bytes` bounds one reassembled message, ID included.
-    Channel(noise::Handshake::Transport keys, Dialect dialect, std::size_t max_message_bytes);
+    Channel(noise::Handshake::Transport keys, std::size_t max_message_bytes);
 
-    [[nodiscard]] Dialect dialect() const { return dialect_; }
-    // A server learns its client's dialect only from client/hello, after the channel exists.
-    // The dialect decides only how outgoing messages are fragmented; incoming ones are
-    // reassembled in either form.
-    void set_dialect(Dialect dialect) { dialect_ = dialect; }
     // h at the end of the handshake that made the current keys: the next re-handshake's
     // prologue.
     [[nodiscard]] const crypto::Digest32& handshake_hash() const { return handshake_hash_; }
@@ -79,7 +73,6 @@ class Channel {
     noise::CipherState send_;
     noise::CipherState receive_;
     crypto::Digest32 handshake_hash_{};
-    Dialect dialect_;
     Reassembler reassembler_;
     FrameError frame_error_ = FrameError::kNone;
     std::vector<std::uint8_t> frame_;

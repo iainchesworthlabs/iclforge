@@ -64,12 +64,9 @@ updates:
     rebase-strategy: "auto"
     commit-message:
       prefix: "build"
-    # aiosendspin itself stays where it is: 9.1.1 is the release Music Assistant pins, and the
-    # scripts here stand in for it. 10.0.0 dropped
-    # `encode_token` from aiosendspin.noise.pairing_token, which aiosendspin_player.py imports, and
-    # the job that runs these scripts (Core checks / Hearth Sendspin) is not on the pull-request
-    # gate, so #1477 merged green and main went red behind it on 2026-10-12. A move to a new
-    # release is a change to the scripts and the plan, made by hand. Its dependencies still update.
+    # aiosendspin itself moves by hand: its releases change the API that the scripts and ma_role use,
+    # and the job that runs them (Core checks / Hearth Sendspin) is not on the pull-request gate, so
+    # #1477 merged green and main went red behind it on 2026-10-12. Its dependencies still update.
     ignore:
       - dependency-name: "aiosendspin"
 
@@ -125,6 +122,16 @@ updates:
     rebase-strategy: "auto"
     commit-message:
       prefix: "build"
+    # One pull request for each set whose versions move together. Dependabot changes a forced
+    # version in app/build.gradle.kts and not gradle.lockfile, so a pull request that moves a locked
+    # one fails check_gradle_forced_versions.py until the lockfile is regenerated on its branch.
+    groups:
+      netty:
+        patterns: [ "io.netty:*" ]
+      protobuf:
+        patterns: [ "com.google.protobuf:*" ]
+      bouncycastle:
+        patterns: [ "org.bouncycastle:*" ]
     ignore:
       # core-ktx 1.19.x's AAR metadata requires compileSdk >= 37, and the SDK repository has
       # no API 37 platform yet (compileSdk = 36 is the ceiling; see the comment above the
@@ -155,6 +162,16 @@ updates:
     rebase-strategy: "auto"
     commit-message:
       prefix: "build"
+    # One pull request for each set whose versions move together. Dependabot changes a forced
+    # version in app/build.gradle.kts and not gradle.lockfile, so a pull request that moves a locked
+    # one fails check_gradle_forced_versions.py until the lockfile is regenerated on its branch.
+    groups:
+      netty:
+        patterns: [ "io.netty:*" ]
+      protobuf:
+        patterns: [ "com.google.protobuf:*" ]
+      bouncycastle:
+        patterns: [ "org.bouncycastle:*" ]
     ignore:
       # A move of the Android Gradle Plugin changes the Unified Test Platform tooling it resolves
       # (9.4.1 -> 9.5.0 wanted gradle-work-action 32.5.0, the lockfile holds 32.4.1), and those

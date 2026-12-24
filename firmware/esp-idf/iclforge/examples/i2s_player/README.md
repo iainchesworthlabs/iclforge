@@ -1,30 +1,27 @@
 # I2S player
 
-Decodes AC-3 on an ESP32-S3 and plays it out of an I2S DAC.
+This example decodes AC-3 on an ESP32-S3 and plays it on an I2S DAC.
 
-The 5.1 fixture from `testdata/baremetal/fixture.hpp` — the same stream the
-footprint probe checks against known levels — folded to stereo by the decoder's
-own §7.8 output stage and written to I2S at 48 kHz, 16-bit, on a loop.
+The stream is the 5.1 fixture in `testdata/baremetal/fixture.hpp`, which the probe also uses. The output stage of the decoder (§7.8) folds it to stereo. The example writes it to I2S at 48 kHz and 16-bit, and repeats it.
 
 ## Wiring
 
-Three pins, set under `iclforge I2S player` in `idf.py menuconfig`:
+Set three pins under `iclforge I2S player` in `idf.py menuconfig`:
 
-| Signal | Also called | Default GPIO |
+| Signal | Other names | Default GPIO |
 | --- | --- | --- |
 | BCLK | SCK, SCLK | 5 |
 | WS | LRCK, LRCLK | 6 |
 | DOUT | SDIN, DIN, SD | 7 |
 
-The defaults are ordinary S3 GPIOs chosen to avoid the strapping pins (0, 45,
-46), the USB pair (19, 20) and the console UART (43, 44). Any free GPIO works —
-the I2S signals go through the GPIO matrix. Ground must be common between the
-board and the DAC.
+The defaults do not use the strapping pins (0, 45, 46), the USB pins (19, 20) or the console UART (43, 44). You can use each free GPIO. Connect the ground of the board to the ground of the DAC.
 
-Tested shapes: a MAX98357A (class-D amplifier, drives a speaker directly, no
-MCLK needed) and a PCM5102 (line-level, jumper it to its internal PLL so it does
-not need MCLK either). No MCLK pin is configured, so a DAC that requires one
-needs `std_cfg.gpio_cfg.mclk` set in `i2s_player.cpp`.
+The code is for these two DACs, which do not need an MCLK signal:
+
+- MAX98357A, an amplifier that drives a loudspeaker directly.
+- PCM5102, with a line-level output. Set its jumper for the internal PLL.
+
+If your DAC needs MCLK, set `std_cfg.gpio_cfg.mclk` in `i2s_player.cpp`.
 
 ## Running
 
@@ -34,108 +31,69 @@ idf.py set-target esp32s3
 idf.py -p <PORT> flash monitor
 ```
 
-On a DevKitC-1 reached through its **native USB connector** rather than the
-UART bridge, add `SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.hw"` so the
-console comes out of the same cable. Over USB-Serial-JTAG, the reset esptool
-performs after flashing can leave the chip in `boot:0x0 (DOWNLOAD)`, and the
-application never starts. Its watchdog reset boots from flash instead, with no
-button to press. On 2026-09-10 it did so every time on a DevKitC-1 with an
-ESP32-S3 rev v0.2, where the default reset never did:
+If you use the native USB connector of a DevKitC-1, add `SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.hw"`. The console then uses the same cable.
+
+On that connector, the reset after the write can leave the chip in the download mode (`boot:0x0 (DOWNLOAD)`). The watchdog reset of `esptool` starts the application. It did this each time on an ESP32-S3 rev v0.2 on 2026-09-10:
 
 ```bash
 cd build
 python -m esptool --chip esp32s3 -p <PORT> --after watchdog-reset write-flash @flash_args
 ```
 
-The alternative is to flash, press the board's RESET button, and attach with
-`idf.py monitor --no-reset`. A board fresh from the factory may be running a
-USB application that ignores esptool altogether: hold BOOT, press RESET and
-release BOOT for the first flash. The port re-enumerates on every reset, so a
-terminal that does not reopen it misses the first lines.
+As an alternative, push the RESET button after the write, and then start `idf.py monitor --no-reset`.
+
+A new board can have a USB application that does not answer `esptool`. For the first write, do these steps:
+
+1. Hold the BOOT button.
+2. Push the RESET button.
+3. Release the BOOT button.
+
+The USB port disconnects at each reset. If your terminal does not open it again, the first lines are lost.
 
 ## What it prints
 
-Once per lap of the fixture — 192 ms of audio. From a DevKitC-1 at 240 MHz on
-2026-09-10, with no DAC wired (the peripheral clocks the audio out all the
-same):
+The example prints one line for each pass of the fixture, which is 192 ms of audio. This line is from a DevKitC-1 at 240 MHz on 2026-09-10, with no DAC:
 
 ```
 lap=152 frames=912 us_per_frame=9880 worst_frame_us=19296 realtime_permille=308 heap_free=284204 i2s_hz=48000 starved_buffers=16 wall_us_per_frame=32094
 ```
 
-`realtime_permille` is decode time against playback time. 1000 is exactly real
-time; here the decode uses just under a third of the CPU. **This is the
-measurement QEMU cannot give.** CI runs the probe
-under `qemu-system-xtensa`, which is not cycle-accurate and reports a CPU clock
-that disagrees with its own boot log, so every timing figure there is printed
-for shape rather than for truth. Here the I2S peripheral is a real clock — the
-DMA drains at exactly 48,000 frames a second whatever the CPU does — so a decode
-that cannot keep up is audible, and these numbers come from silicon.
+| Field | Meaning |
+| --- | --- |
+| `realtime_permille` | The decode time as a fraction of the play time. 1000 is real time. |
+| `worst_frame_us` | The slowest frame. The DMA has 21 ms of audio, so one slow frame has no effect, but many slow frames do. |
+| `i2s_hz` | The true rate of the peripheral, from the number of buffers that the DMA sent. |
+| `starved_buffers` | The buffers that the DMA sent without new data. Each is 256 frames of silence. |
+| `wall_us_per_frame` | The time of the loop for each frame, since the first pass. It goes down to 32,000. |
 
-The last three figures are the driver's view and the part's own clock, not the
-loop's. `i2s_hz` is the rate the peripheral really runs at: the DMA buffers the
-driver reported sent since the first lap, times their length, over the time
-between. `starved_buffers` counts the buffers the DMA reached with nothing new
-written into them, each 256 frames of silence. `wall_us_per_frame` is the
-loop's own pace since the first lap. It converges on 32,000 from above: the
-sixteen starved buffers here all went at start-up, before the first frame had
-been written, and none after - between laps 52 and 152 the part's clock moved
-exactly 19,200 ms for 600 frames. Read it rather than the times these lines
-arrive, which USB-Serial-JTAG delivers in bursts.
+The I2S peripheral is a real clock, so a decoder that is too slow makes a sound that you can hear. CI runs the probe on QEMU, which cannot give correct times. In the line above, the sixteen empty buffers were all at the start, before the first frame.
 
-`worst_frame_us` matters as much as the average. The DMA holds 21 ms; a single
-frame that takes longer than the 32 ms it produces will be absorbed, but a run
-of them will not.
-
-**Why 256-frame buffers.** 256 divides the 1,536-frame write, so no write ends
-part-way through a buffer, and that matters more than it looks. ESP-IDF v6.1's
-`i2s_channel_write` starts a fresh buffer whenever two or more sent ones are
-waiting for it, and the unwritten rest of the buffer in hand goes out as
-zeros. After a 10 ms decode, that is every frame. With the 240-frame buffers
-this example had before 2026-09-10, every frame ended 96 frames into a buffer
-and the other 144 went out silent: the loop paced at exactly 35 ms a frame, 3 ms
-of silence in every 35, with `i2s_hz` at 48,000 and not one buffer starved.
+**The buffers have 256 frames.** A frame has 1,536 samples, so each write ends at the end of a buffer. If two or more sent buffers wait, `i2s_channel_write` in ESP-IDF v6.1 starts a new buffer. It then sends the remaining part of the last buffer as zeros. Buffers of 240 frames thus gave 3 ms of silence in each 35 ms, and no counter showed it.
 
 ## What it costs
 
-Measured with `idf.py size` on IDF v6.1, `-Os` with the decoder's hot sources
-at `-O2`, and the console on USB-Serial-JTAG (`sdkconfig.hw`):
+These sizes are from `idf.py size` on ESP-IDF v6.1. The build used `-Os`, with the slowest files of the decoder at `-O2`, and the USB console (`sdkconfig.hw`).
 
-| | Bytes |
+| Item | Bytes |
 | --- | --- |
-| Internal SRAM (DIRAM) used by the image | 93,999 |
-| …leaving for the heap, by the linker's estimate | 247,761 |
+| Internal SRAM (DIRAM) of the image | 93,999 |
+| Internal SRAM for the heap, estimate of the linker | 247,761 |
 | I2S DMA buffers (4 × 256 frames, stereo, 16-bit) | 4,096 |
 | Interleave buffer (one frame, static) | 6,144 |
 
-The component has compiled the decoder's hot sources at `-O2` by default since
-2026-09-10, as the footprint probe always did (`libs/ac3/minimal.cmake` lists
-them): 9.9 ms a frame here against 11.5 at `-Os`, for 7.6 KB of flash and no
-SRAM. A project that needs the flash back sets `ICLFORGE_MINIMAL_HOT_O2` off
-before `project()`.
+The option `ICLFORGE_MINIMAL_HOT_O2` sets the `-O2` files (`libs/ac3/minimal.cmake`). It is on by default. With it, a frame takes 9.9 ms, and without it, 11.5 ms. It uses 7.6 KB of flash and no SRAM. To save this flash, set the option to off before `project()`.
 
-CI's build of this example, with the default UART console, reads 97,263 bytes
-used and 244,497 remaining on 2026-09-29. That is less than the footprint
-probe's 102,596 bytes in the same run, because this reaches only the
-AC-3 path: no Annex E decoder, no QMF bank, no object reconstruction. An
-E-AC-3 or Atmos player is a bigger build — `docs/platforms/bare-metal/esp32-s3.md` has those
-numbers.
+The CI build has the UART console. On 2026-09-29, it used 97,263 bytes, and 244,497 stayed for the heap. This example has only the AC-3 decoder. A player for E-AC-3 or Atmos is larger ([the S3 page](../../../../../docs/platforms/bare-metal/esp32-s3.md)).
 
 ## Using the component in your own project
 
-Two lines, which is what this example's own `CMakeLists.txt` does:
+The `CMakeLists.txt` of this example uses the same two lines:
 
 ```cmake
 set(EXTRA_COMPONENT_DIRS "/path/to/iclforge/firmware/esp-idf")
 set(ICLFORGE_ESP_PROFILE "decoder")   # or "encoder"
 ```
 
-Both must appear **before** `include($ENV{IDF_PATH}/tools/cmake/project.cmake)`,
-because the component is read during IDF's component scan, which `project()`
-performs. `EXTRA_COMPONENT_DIRS` wants the directory that *contains* components
-— `firmware/esp-idf`, not `firmware/esp-idf/iclforge`.
+Put the two lines **before** `include($ENV{IDF_PATH}/tools/cmake/project.cmake)`, because ESP-IDF looks for components there. `EXTRA_COMPONENT_DIRS` is the directory that contains the components: `firmware/esp-idf`, and not `firmware/esp-idf/iclforge`.
 
-The two profiles are mutually exclusive: no two of decode, AC-3 encode and
-E-AC-3 encode fit in this part's internal SRAM at once. Switching between them
-needs `idf.py fullclean` first, since the choice reaches the library as CMake
-cache variables that a warm build directory has already resolved.
+You can use only one of the two profiles in a build. The decoder and the encoders do not fit in the internal SRAM together. Before you change the profile, run `idf.py fullclean`.

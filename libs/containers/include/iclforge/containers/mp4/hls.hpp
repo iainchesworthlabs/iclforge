@@ -119,11 +119,10 @@ struct HlsRendition {
 // so its URI is the default rendition's own playlist.
 //
 // BANDWIDTH (a REQUIRED EXT-X-STREAM-INF attribute) is the largest of the
-// renditions' average bits/second: a client plays exactly one of them, so the
-// variant needs the bandwidth of whichever it might pick, and an average
-// across an asset is the only honest answer a batch fragmenter has (see
-// manifest_detail::estimate_bandwidth_bps). CODECS comes from the default
-// rendition's track.
+// renditions' peak segment bit rates (RFC 8216 §4.3.4.2, §4.1): a client plays
+// exactly one of them, so the variant needs the bandwidth of whichever it might
+// pick. Over a live window it is the peak of the segments in the window. CODECS
+// comes from the default rendition's track.
 [[nodiscard]] ICLFORGE_CONTAINERS_EXPORT std::string build_hls_master_playlist(
     std::span<const HlsRendition> renditions, const HlsOptions& options = {});
 

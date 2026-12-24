@@ -22,7 +22,6 @@
 #include "iclforge/sendspin/chunks.hpp"
 #include "iclforge/sendspin/clock_sync.hpp"
 #include "iclforge/sendspin/crypto.hpp"
-#include "iclforge/sendspin/dialect.hpp"
 #include "iclforge/sendspin/frames.hpp"
 #include "iclforge/sendspin/handshake.hpp"
 #include "iclforge/sendspin/handshake_session.hpp"
@@ -77,13 +76,18 @@ class ClientKeys final : public hs::ClientKeyring {
    public:
     std::vector<hs::PskCandidate> held;
     [[nodiscard]] std::optional<hs::PskCandidate> find(const Digest32& id,
-                                                       std::optional<hs::PskCategory> category) const override {
+                                                       hs::PskCategory category) const override {
         for (const hs::PskCandidate& candidate : held) {
-            if ((!category || candidate.category == *category) && hs::psk_id(candidate.psk) == id) {
+            if (candidate.category == category && hs::psk_id(candidate.psk) == id) {
                 return candidate;
             }
         }
         return std::nullopt;
+    }
+    [[nodiscard]] bool holds_record() const override {
+        return std::ranges::any_of(held, [](const hs::PskCandidate& candidate) {
+            return candidate.category == hs::PskCategory::kLongTerm;
+        });
     }
 };
 
@@ -105,6 +109,7 @@ struct PlayerEvents final : PlayerListener {
     };
     std::vector<m::PlayerStream> starts;
     int clears = 0;
+    std::vector<std::int64_t> clears_from;
     int ends = 0;
     std::vector<Audio> audio;
     std::vector<m::PlayerCommandMessage> commands;
@@ -142,6 +147,7 @@ struct PlayerEvents final : PlayerListener {
     void on_pairing_attempt(bool in_progress) override { attempts.push_back(in_progress); }
     void on_stream_start(const m::PlayerStream& stream) override { starts.push_back(stream); }
     void on_stream_clear() override { ++clears; }
+    void on_stream_clear_from(std::int64_t local_time) override { clears_from.push_back(local_time); }
     void on_stream_end() override { ++ends; }
     void on_audio(std::span<const std::uint8_t> frame, std::int64_t local_time) override {
         audio.push_back({.frame = {frame.begin(), frame.end()}, .local_time = local_time});
@@ -185,7 +191,8 @@ struct PlayerEvents final : PlayerListener {
     std::vector<std::pair<iclforge::sendspin::visualizer::Frame, std::int64_t>> frames;
     int visualizer_clears = 0;
     int visualizer_ends = 0;
-    std::vector<iclforge::sendspin::source::Command> source_commands;
+    std::vector<iclforge::sendspin::source::CommandMessage> source_commands;
+    std::vector<std::string> removed_roles;
 
     void on_server_state(const m::ServerState& state) override { server_states.push_back(state); }
     void on_artwork_stream_start(const iclforge::sendspin::artwork::Channels& channels) override {
@@ -207,7 +214,10 @@ struct PlayerEvents final : PlayerListener {
     }
     void on_visualizer_stream_clear() override { ++visualizer_clears; }
     void on_visualizer_stream_end() override { ++visualizer_ends; }
-    void on_source_command(iclforge::sendspin::source::Command command) override { source_commands.push_back(command); }
+    void on_source_command(const iclforge::sendspin::source::CommandMessage& command) override {
+        source_commands.push_back(command);
+    }
+    void on_state_role_removed(std::string_view role) override { removed_roles.emplace_back(role); }
 };
 
 struct ServerEvents final : ServerListener {
@@ -273,15 +283,16 @@ std::optional<iclforge::sendspin::Refusal> refusal(const std::expected<SessionOu
     return result.error();
 }
 
+constexpr const char* kGroupId = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8";
 const m::AudioFormat kPcm{.codec = m::Codec::kPcm, .channels = 2, .sample_rate = 48000, .bit_depth = 16};
 
 PlayerConfig player_config(bool unpaired_access) {
     PlayerConfig config;
     config.identity = generated();
     config.name = "Test sink";
-    config.player_support = {.supported_formats = {kPcm}, .buffer_capacity = 1 << 20, .commands = {}};
+    config.player_support = {.supported_formats = {kPcm}, .buffer_capacity = 1 << 20};
     config.pair_methods = {{.method = m::PairMethod::kPairingPsk, .locations = {}, .out_channels = {},
-                            .formats = {}, .min_pin_length = 0}};
+                            .formats = {}}};
     config.unpaired_access = unpaired_access;
     config.player_state = {.volume = 50,
                            .muted = false,
@@ -367,7 +378,8 @@ struct Rig {
     Rig(PlayerConfig config, std::int64_t player_offset, const hs::PskChoice& choice,
         std::vector<hs::PskCandidate> held)
         : player_clock(now, player_offset),
-          server(ServerConfig{.identity = server_identity, .name = "Hearth", .languages = {"en"}, .max_message_bytes = 1 << 22},
+          server(ServerConfig{.identity = server_identity, .name = "Hearth", .languages = {"en"},
+                              .source_codecs = {m::Codec::kFlac, m::Codec::kPcm}, .max_message_bytes = 1 << 22},
                  server_keys, server_events, server_clock),
           player(std::move(config), client_keys, pairing_state, player_events, player_clock) {
         player_clock_offset = player_offset;
@@ -459,12 +471,10 @@ TEST_CASE("sessions: an unpaired player on the Sentinel converges and plays PCM"
 
     rig.send(rig.server.activate(
         {.activities = {m::Activity::kPlayback}, .active_roles = std::vector<std::string>{"player@v1"}, .pairing = std::nullopt}));
-    // The first client/state goes out at once, unavailable until the clock converges.
-    REQUIRE(rig.run_until([&] { return !rig.server_events.states.empty(); }, 1'000'000));
-    CHECK_FALSE(rig.server_events.states.front().available);
-    CHECK(refusal(rig.server.start_stream({.format = kPcm, .codec_header = {}})) == iclforge::sendspin::Refusal::kUnavailable);
-
-    REQUIRE(rig.run_until([&] { return rig.available(); }, 5'000'000));
+    // The first client/state waits for the clock, and nothing streams before it.
+    CHECK(refusal(rig.server.start_stream({.format = kPcm, .codec_header = {}})) == Refusal::kNoPlayerState);
+    REQUIRE(rig.run_until([&] { return !rig.server_events.states.empty(); }, 5'000'000));
+    CHECK(rig.available());
     CHECK(rig.player.clock_converged());
 
     rig.send(rig.server.start_stream({.format = kPcm, .codec_header = {}}));
@@ -541,7 +551,7 @@ TEST_CASE("sessions: commands only when listed, and the state that answers them"
     REQUIRE(rig.run_until([&] { return rig.server_events.states.back().player && rig.server_events.states.back().player->volume == 30; },
                           100'000));
 
-    rig.send(rig.server.update_group({.playback_state = m::PlaybackState::kStopped, .group_id = "g", .group_name = "Kitchen"}));
+    rig.send(rig.server.update_group({.playback_state = m::PlaybackState::kStopped, .group_id = kGroupId, .group_name = "Kitchen"}));
     REQUIRE(rig.run_until([&] { return !rig.player_events.groups.empty(); }, 100'000));
     CHECK(rig.player_events.groups[0].group_name == "Kitchen");
 
@@ -641,13 +651,14 @@ TEST_CASE("sessions: a re-handshake from the Sentinel to a long-term PSK", "[sen
     CHECK(rig.player.psk_category() == hs::PskCategory::kLongTerm);
     CHECK_FALSE(rig.server.credential_mismatch());
 
+    // What the connection knew stays, the state and the clock among it: a stream needs no new report.
     const std::size_t states = rig.server_events.states.size();
     rig.send(rig.server.activate(
         {.activities = {m::Activity::kPlayback}, .active_roles = std::vector<std::string>{"player@v1"}, .pairing = std::nullopt}));
-    REQUIRE(rig.run_until([&] { return rig.server_events.states.size() > states && rig.available(); }, 1'000'000));
     rig.send(rig.server.start_stream({.format = kPcm, .codec_header = {}}));
     rig.send(rig.server.send_audio(rig.now + 300'000, std::vector<std::uint8_t>(8, 1)));
     REQUIRE(rig.run_until([&] { return rig.player_events.audio.size() == 1; }, 100'000));
+    CHECK(rig.server_events.states.size() == states);
 }
 
 namespace {
@@ -655,18 +666,16 @@ namespace {
 const m::PairMethodDescriptor kDynamicDigits{.method = m::PairMethod::kDynamicCode,
                                              .locations = {},
                                              .out_channels = {m::OutChannel::kDisplay},
-                                             .formats = {m::CodeFormat::kDigits},
-                                             .min_pin_length = 6};
+                                             .formats = {m::CodeFormat::kDigits}};
 const m::PairMethodDescriptor kStaticOnDevice{.method = m::PairMethod::kStaticCode,
                                               .locations = {m::SecretLocation::kDevice},
                                               .out_channels = {},
-                                              .formats = {},
-                                              .min_pin_length = 0};
+                                              .formats = {}};
 
 m::Activate pairing_activation(m::PairMethod method, std::optional<m::CodeFormat> format = std::nullopt) {
     return {.activities = {m::Activity::kPairing},
             .active_roles = std::vector<std::string>{},
-            .pairing = m::PairingActivation{.method = method, .format = format, .pin_length = 0, .languages = {}}};
+            .pairing = m::PairingActivation{.method = method, .format = format}};
 }
 
 m::Activate playback_activation() {
@@ -889,7 +898,7 @@ TEST_CASE("sessions: the owner rejects an activation, or another server displace
         Rig rig(std::move(config), 0, hs::sentinel_choice(), {});
         REQUIRE(rig.run_until([&] { return !rig.server_events.hellos.empty(); }, 1'000'000));
         rig.send(rig.server.activate(playback_activation()));
-        REQUIRE(rig.run_until([&] { return !rig.server_events.states.empty(); }, 1'000'000));
+        REQUIRE(rig.run_until([&] { return !rig.server_events.states.empty(); }, 5'000'000));
         rig.send(rig.server.activate(playback_activation()));
         REQUIRE(rig.run_until([&] { return rig.player_events.firsts.size() == 2; }, 100'000));
         CHECK(rig.player_events.firsts == std::vector<bool>{true, false});
@@ -1243,10 +1252,10 @@ TEST_CASE("sessions: metadata controller and color state with the controller's c
     with_controls.color = colours;
     rig.send(rig.server.send_state(with_controls));
     REQUIRE(rig.run_until([&] { return rig.player_events.server_states.size() == 3; }, 100'000));
-    CHECK(rig.player_events.server_states[0].metadata->value().title == "Flamenco Sketches");
-    CHECK(rig.player_events.server_states[1].metadata->value().timestamp == later.timestamp);
-    CHECK(rig.player_events.server_states[2].controller->value() == controls);
-    CHECK(rig.player_events.server_states[2].color->value() == colours);
+    CHECK(rig.player_events.server_states[0].metadata->title == "Flamenco Sketches");
+    CHECK(rig.player_events.server_states[1].metadata->timestamp == later.timestamp);
+    CHECK(rig.player_events.server_states[2].controller == controls);
+    CHECK(rig.player_events.server_states[2].color == colours);
 
     // Commands the controller state lists pass; a volume it does not list and a seek past its
     // range do not.
@@ -1266,12 +1275,12 @@ TEST_CASE("sessions: metadata controller and color state with the controller's c
     rig.run_for(50'000);
     CHECK(rig.server_events.controller_commands == std::vector<controller::CommandMessage>{play, near});
 
-    // Dropping the metadata role clears its state first.
+    // Dropping the metadata role takes what it said with it: the server sends no more, and the player
+    // discards it.
     rig.send(rig.server.activate(playback_with({"player@v1", "controller@v1", "color@v1"})));
-    REQUIRE(rig.run_until([&] { return rig.player_events.server_states.size() == 4; }, 100'000));
-    REQUIRE(rig.player_events.server_states[3].metadata.has_value());
-    CHECK_FALSE(rig.player_events.server_states[3].metadata->has_value());
-    CHECK_FALSE(rig.player_events.server_states[3].controller.has_value());
+    REQUIRE(rig.run_until([&] { return !rig.player_events.removed_roles.empty(); }, 100'000));
+    CHECK(rig.player_events.removed_roles == std::vector<std::string>{"metadata@v1"});
+    CHECK(rig.player_events.server_states.size() == 3);
     CHECK(refusal(rig.server.send_state(title)) == Refusal::kNoRole);
 }
 
@@ -1346,6 +1355,13 @@ TEST_CASE("sessions: visualizer frames by type rate and buffer", "[sendspin][ses
     CHECK(refusal(rig.server.start_visualizer_stream(start)) == Refusal::kFormatNotListed);
     start.rate_max = 10;
     rig.send(rig.server.start_visualizer_stream(start));
+    // No frame goes out until the group plays.
+    visualizer::Frame stopped;
+    stopped.type = visualizer::Type::kBeat;
+    stopped.timestamp = rig.now + 1'000'000;
+    CHECK(refusal(rig.server.send_visualizer_frame(stopped)) == Refusal::kNoStream);
+    rig.send(rig.server.update_group(
+        {.playback_state = m::PlaybackState::kPlaying, .group_id = kGroupId, .group_name = "Kitchen"}));
     REQUIRE(rig.run_until([&] { return !rig.player_events.visualizer_starts.empty(); }, 100'000));
 
     const std::int64_t t = rig.now + 1'000'000;
@@ -1391,18 +1407,17 @@ TEST_CASE("sessions: visualizer frames by type rate and buffer", "[sendspin][ses
 
 TEST_CASE("sessions: a source streams only after the server's start", "[sendspin][sessions][roles]") {
     PlayerConfig config = roles_config({"source@v1"});
-    config.source_support = source::Support{.line_sense = true};
     config.source_state.signal = source::Signal::kPresent;
     Rig rig(std::move(config), 0, hs::sentinel_choice(), {});
     REQUIRE(rig.run_until([&] { return !rig.server_events.hellos.empty(); }, 1'000'000));
-    CHECK(refusal(rig.server.source_command(source::Command::kStart)) == Refusal::kNoRole);
+    CHECK(refusal(rig.server.source_command({.command = source::Command::kStart})) == Refusal::kNoRole);
     rig.send(rig.server.activate(playback_with({"source@v1"})));
     REQUIRE(rig.run_until([&] { return rig.available(); }, 5'000'000));
 
     // Nothing opens before the start.
     const m::ClientStreamStart pcm{.format = kPcm, .codec_header = {}};
     CHECK(rig.player.start_source_stream(pcm).frames.empty());
-    rig.send(rig.server.source_command(source::Command::kStart));
+    rig.send(rig.server.source_command({.command = source::Command::kStart}));
     REQUIRE(rig.run_until([&] { return !rig.player_events.source_commands.empty(); }, 100'000));
     CHECK(rig.player.source_started());
 
@@ -1414,7 +1429,7 @@ TEST_CASE("sessions: a source streams only after the server's start", "[sendspin
     CHECK(rig.server_events.source_audio[0].second == std::vector<std::uint8_t>{1, 2, 3, 4});
 
     // The stop ends the client's stream.
-    rig.send(rig.server.source_command(source::Command::kStop));
+    rig.send(rig.server.source_command({.command = source::Command::kStop}));
     REQUIRE(rig.run_until([&] { return rig.server_events.source_ends == 1; }, 100'000));
     CHECK_FALSE(rig.player.source_streaming());
     CHECK(rig.player.send_source_audio(rig.now, std::vector<std::uint8_t>{5}).frames.empty());
@@ -1422,10 +1437,10 @@ TEST_CASE("sessions: a source streams only after the server's start", "[sendspin
 
 namespace {
 
-// A server that speaks as aiosendspin 9.1.1 to a player session: it writes Noise message 1 without
-// a category, so the player takes the connection for 9.1.1's dialect, then seals whatever a test
-// sends and opens what the player sends back.
-struct LegacyServer {
+// A server that says whatever a test asks to a player session: it completes the handshake on the
+// Sentinel and activates player@v1, then seals what the test sends and opens what the player sends
+// back.
+struct ScriptedServer {
     std::int64_t now = 1'000'000;
     TestClock clock{now, 0};
     ClientKeys client_keys;
@@ -1436,8 +1451,9 @@ struct LegacyServer {
     // The player's JSON messages in order, and how many of its client/time messages have had a reply.
     std::vector<std::string> sent;
     std::size_t answered = 0;
+    bool closed = false;
 
-    explicit LegacyServer(PlayerConfig config = player_config(true))
+    explicit ScriptedServer(PlayerConfig config = player_config(true))
         : player(std::move(config), client_keys, pairing_state, events, clock) {
         events.keys = &client_keys;
         const SessionOutput opened = player.open();
@@ -1451,10 +1467,7 @@ struct LegacyServer {
         prologue.insert(prologue.end(), server_init.begin(), server_init.end());
         iclforge::sendspin::noise::Handshake noise(init->suite, iclforge::sendspin::noise::Role::kInitiator, identity,
                                               init->client_key, prologue);
-        // aiosendspin 9.1.1's noise/driver.py names the PSK and no category.
-        const std::string named = R"({"psk_id":")" +
-                                  iclforge::sendspin::base64url::encode(hs::sentinel_psk_id()) +
-                                  R"("})";
+        const std::string named = hs::write_message_1_payload(hs::sentinel_psk_id(), hs::PskCategory::kSentinel);
         std::vector<std::uint8_t> message_1;
         REQUIRE(noise.write_message_1(std::vector<std::uint8_t>(named.begin(), named.end()), message_1));
         CHECK(player.receive(text_frame(server_init)).frames.empty());
@@ -1466,13 +1479,12 @@ struct LegacyServer {
         REQUIRE(noise.read_message_2(hs::sentinel_psk(), *message_2, received));
         std::optional<iclforge::sendspin::noise::Handshake::Transport> keys = noise.split();
         REQUIRE(keys.has_value());
-        channel.emplace(std::move(*keys), iclforge::sendspin::Dialect::kAiosendspin911, 1 << 20);
+        channel.emplace(std::move(*keys), 1 << 20);
         take(reply, 1);
-        send_json(m::write_server_hello({.name = "Music Assistant", .languages = {}}));
+        send_json(m::write_server_hello({.name = "Scripted", .languages = {}, .source_codecs = {}}));
         send_json(m::write_activate({.activities = {m::Activity::kPlayback},
                                      .active_roles = std::vector<std::string>{"player@v1"},
-                                     .pairing = std::nullopt},
-                                    iclforge::sendspin::Dialect::kAiosendspin911));
+                                     .pairing = std::nullopt}));
     }
 
     static Frame text_frame(std::string_view text) {
@@ -1494,7 +1506,10 @@ struct LegacyServer {
         std::vector<std::vector<std::uint8_t>> sealed;
         REQUIRE(channel->seal(message, sealed));
         for (std::vector<std::uint8_t>& ciphertext : sealed) {
-            take(player.receive(Frame{.kind = iclforge::sendspin::transport::FrameKind::kBinary, .bytes = std::move(ciphertext)}));
+            const SessionOutput out =
+                player.receive(Frame{.kind = iclforge::sendspin::transport::FrameKind::kBinary, .bytes = std::move(ciphertext)});
+            closed = closed || out.close;
+            take(out);
         }
     }
 
@@ -1504,11 +1519,10 @@ struct LegacyServer {
         send(message);
     }
 
-    // One player@v1 chunk in 9.1.1's form, [4][int64 timestamp][frame], its four frame bytes `fill`.
+    // One player@v1 chunk, its four frame bytes `fill`.
     void send_audio(std::int64_t timestamp_us, std::uint8_t fill) {
-        const std::size_t header = iclforge::sendspin::audio_chunk_header_bytes(iclforge::sendspin::Dialect::kAiosendspin911);
-        std::vector<std::uint8_t> message(header + 4, fill);
-        REQUIRE(iclforge::sendspin::write_player_chunk_header(message, timestamp_us, 0, iclforge::sendspin::Dialect::kAiosendspin911));
+        std::vector<std::uint8_t> message(iclforge::sendspin::kAudioChunkHeaderBytes + 4, fill);
+        REQUIRE(iclforge::sendspin::write_player_chunk_header(message, timestamp_us, 100'000));
         send(message);
     }
 
@@ -1554,114 +1568,65 @@ struct LegacyServer {
 
 }  // namespace
 
-TEST_CASE("sessions: to an aiosendspin 9.1.1 server a player is available from its activation",
-          "[sendspin][sessions]") {
-    // aiosendspin 9.1.1 takes available: false for an external source, and its own client reports
-    // available: true on activation.
-    LegacyServer server;
-    CHECK(server.player.dialect() == iclforge::sendspin::Dialect::kAiosendspin911);
-    const std::vector<std::string> states = server.of_type("client/state");
-    REQUIRE(states.size() == 1);
-    std::vector<iclforge::sendspin::json::Token> tokens;
-    iclforge::sendspin::json::Document document;
-    REQUIRE(document.parse(states[0], tokens, 4096));
-    const std::optional<m::Envelope> envelope = m::read_envelope(document);
-    REQUIRE(envelope.has_value());
-    const std::expected<m::ClientState, m::MessageError> state =
-        m::read_client_state(envelope->payload, iclforge::sendspin::Dialect::kAiosendspin911);
-    REQUIRE(state.has_value());
-    CHECK(state->available);
-    CHECK_FALSE(server.player.clock_converged());
+TEST_CASE("sessions: a player closes on what the specification makes a protocol error", "[sendspin][sessions]") {
+    const auto closes = [](const std::function<void(ScriptedServer&)>& send) {
+        ScriptedServer server;
+        REQUIRE(server.player.phase() == PlayerSession::Phase::kActive);
+        send(server);
+        return server.closed && server.player.phase() == PlayerSession::Phase::kClosed;
+    };
+    const auto text = [](const std::string& json) { return [json](ScriptedServer& server) { server.send_json(json); }; };
+    // A stream in a format the player did not list, a null, and an activity it does not know.
+    CHECK(closes(text(R"({"type":"stream/start","payload":{"server_transmitted":0,)"
+                      R"("player":{"codec":"pcm","sample_rate":96000,"channels":2,"bit_depth":24}}})")));
+    CHECK(closes(text(R"({"type":"group/update","payload":{"playback_state":null,"group_id":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8","group_name":"n"}})")));
+    CHECK(closes(text(R"({"type":"server/activate","payload":{"activities":["dancing"]}})")));
+    // A pairing message with no pairing activation, and a frame that does not decrypt.
+    CHECK(closes(text(R"({"type":"server/pair-finalize","payload":{}})")));
+    CHECK(closes([](ScriptedServer& server) {
+        server.closed = server.player
+                            .receive(Frame{.kind = iclforge::sendspin::transport::FrameKind::kBinary,
+                                           .bytes = std::vector<std::uint8_t>(40, 7)})
+                            .close;
+    }));
+    // A type it does not know, and a key it does not know, are not.
+    CHECK_FALSE(closes(text(R"({"type":"server/party","payload":{}})")));
+    CHECK_FALSE(closes(text(R"({"type":"group/update","payload":{"playback_state":"playing","group_id":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8","group_name":"n","x":1}})")));
 }
 
-TEST_CASE("sessions: from an aiosendspin 9.1.1 server a player holds audio for its clock and drops replays",
-          "[sendspin][sessions]") {
-    // aiosendspin 9.1.1 starts a stream with the activation, and replays it from its start on the
-    // activation's first client/state.
-    LegacyServer server;
+TEST_CASE("sessions: stream/clear from a time keeps what plays before it", "[sendspin][sessions]") {
+    PlayerConfig config = player_config(true);
+    config.player_state.output_delay_ms = 20;
+    ScriptedServer server(std::move(config));
     server.send_json(m::write_stream_start(
         {.server_transmitted = 0, .player = m::PlayerStream{.format = kPcm, .codec_header = {}}, .iclforge = std::nullopt}));
     REQUIRE(server.events.starts.size() == 1);
-
-    // Before the clock's first update, chunks wait for it.
-    server.send_audio(3'000'000, 1);
-    server.send_audio(3'010'000, 2);
-    CHECK(server.events.audio.empty());
     server.answer_time(2 * static_cast<int>(iclforge::sendspin::ClockSync::kBurstLength));
-    REQUIRE(server.events.audio.size() == 2);
-    CHECK(server.events.audio[0].frame[0] == 1);
-    CHECK(server.events.audio[1].frame[0] == 2);
+    REQUIRE(server.player.clock().updates() > 0);
 
-    // A chunk that does not start after the last one is a replay.
-    server.send_audio(3'020'000, 3);
+    server.send_json(m::write_stream_clear(
+        {.server_transmitted = 0, .from_timestamp = 3'000'000, .roles = std::vector<std::string>{"player"}}));
+    CHECK(server.events.clears == 0);
+    REQUIRE(server.events.clears_from.size() == 1);
+    // The time is on the player's clock, less its output delay, as a chunk's is.
     server.send_audio(3'000'000, 1);
-    server.send_audio(3'020'000, 3);
-    server.send_audio(3'030'000, 4);
-    REQUIRE(server.events.audio.size() == 4);
-    CHECK(server.events.audio[2].frame[0] == 3);
-    CHECK(server.events.audio[3].frame[0] == 4);
+    REQUIRE(server.events.audio.size() == 1);
+    CHECK(std::llabs(server.events.clears_from[0] - server.events.audio[0].local_time) < 100);
 
-    // After stream/clear the stream may start earlier again.
-    server.send_json(m::write_stream_clear({.server_transmitted = 0, .roles = std::vector<std::string>{"player"}}));
+    server.send_json(m::write_stream_clear(
+        {.server_transmitted = 0, .from_timestamp = std::nullopt, .roles = std::vector<std::string>{"player"}}));
     CHECK(server.events.clears == 1);
-    server.send_audio(3'015'000, 5);
-    REQUIRE(server.events.audio.size() == 5);
-    CHECK(server.events.audio[4].frame[0] == 5);
+    // One for another role is not this one's.
+    server.send_json(m::write_stream_clear(
+        {.server_transmitted = 0, .from_timestamp = std::nullopt, .roles = std::vector<std::string>{"visualizer"}}));
+    CHECK(server.events.clears == 1);
 }
 
-TEST_CASE("sessions: a stream that ends before the clock's first exchange delivers what it held",
-          "[sendspin][sessions]") {
-    // A dynamic-code pairing's rounds, and a raw PCM stream's lack of any encoder latency to
-    // absorb them, can together outrun the clock's first exchange (kReplyTimeout, five seconds)
-    // well within a short stream's own length: the server ends it having never answered a
-    // client/time. What was held for that exchange is real programme audio, not a replay - it
-    // must reach the listener now rather than being silently dropped with the buffer.
-    LegacyServer server;
-    server.send_json(m::write_stream_start(
-        {.server_transmitted = 0, .player = m::PlayerStream{.format = kPcm, .codec_header = {}}, .iclforge = std::nullopt}));
-    REQUIRE(server.events.starts.size() == 1);
-
-    server.send_audio(3'000'000, 1);
-    server.send_audio(3'010'000, 2);
-    server.send_audio(3'020'000, 3);
-    CHECK(server.events.audio.empty());
-
-    // The clock never gets its first reply before the server ends the stream.
-    server.send_json(m::write_stream_end({.roles = std::vector<std::string>{"player"}}));
-    CHECK(server.events.ends == 1);
-    REQUIRE(server.events.audio.size() == 3);
-    CHECK(server.events.audio[0].frame[0] == 1);
-    CHECK(server.events.audio[1].frame[0] == 2);
-    CHECK(server.events.audio[2].frame[0] == 3);
-
-    // A stream after it starts with nothing held over from the one that ended.
-    server.send_json(m::write_stream_start(
-        {.server_transmitted = 0, .player = m::PlayerStream{.format = kPcm, .codec_header = {}}, .iclforge = std::nullopt}));
-    server.send_audio(3'000'000, 9);
-    CHECK(server.events.audio.size() == 3);
-    server.answer_time(2 * static_cast<int>(iclforge::sendspin::ClockSync::kBurstLength));
-    REQUIRE(server.events.audio.size() == 4);
-    CHECK(server.events.audio[3].frame[0] == 9);
-}
-
-TEST_CASE("sessions: deactivating a player before the clock's first exchange delivers what it held",
-          "[sendspin][sessions]") {
-    // The same loss, reached the way Music Assistant's own stop actually ends a stream: a fresh
-    // server/activate that drops playback, not a stream/end message (on_activate()'s own ended
-    // stream, distinct from on_json()'s stream/end - both must flush, not just one of them).
-    LegacyServer server;
-    server.send_json(m::write_stream_start(
-        {.server_transmitted = 0, .player = m::PlayerStream{.format = kPcm, .codec_header = {}}, .iclforge = std::nullopt}));
-    server.send_audio(3'000'000, 1);
-    server.send_audio(3'010'000, 2);
-    CHECK(server.events.audio.empty());
-
-    server.send_json(m::write_activate({.activities = {}, .active_roles = std::vector<std::string>{}, .pairing = std::nullopt},
-                                       iclforge::sendspin::Dialect::kAiosendspin911));
-    CHECK(server.events.ends == 1);
-    REQUIRE(server.events.audio.size() == 2);
-    CHECK(server.events.audio[0].frame[0] == 1);
-    CHECK(server.events.audio[1].frame[0] == 2);
+TEST_CASE("sessions: a player says nothing of its state until its clock has converged", "[sendspin][sessions]") {
+    ScriptedServer server;
+    CHECK(server.of_type("client/state").empty());
+    CHECK_FALSE(server.of_type("client/time").empty());
+    CHECK_FALSE(server.player.clock_converged());
 }
 
 namespace {
@@ -1724,13 +1689,11 @@ ac::CommandMessage full_settings() {
 }
 
 // Every message a server sends a player, with every field it can carry set and each list as long
-// as the roles and the sink allow (the specification bounds none of `languages`: a hundred stands
-// for any server's). Both dialects where the form differs.
+// as the roles and the sink allow (server/hello takes at most eight `languages`).
 std::vector<Message> full_server_messages() {
-    using iclforge::sendspin::Dialect;
-    const std::vector<std::string> roles = {"_iclforge_player@v1", "player@v1",   "metadata@v1",   "controller@v1",
+        const std::vector<std::string> roles = {"_iclforge_player@v1", "player@v1",   "metadata@v1",   "controller@v1",
                                             "color@v1",            "artwork@v1", "visualizer@v1", "source@v1"};
-    const std::vector<std::string> languages(100, "en-GB");
+    const std::vector<std::string> languages(8, "en-GB");
 
     metadata::State track;
     track.timestamp = 9'000'000'000'000;
@@ -1738,7 +1701,6 @@ std::vector<Message> full_server_messages() {
     track.artist = "Miles Davis";
     track.album_artist = "Miles Davis";
     track.album = "Kind of Blue";
-    track.artwork_url = "https://example.test/cover.jpg";
     track.year = 1959;
     track.track = 5;
     track.progress = metadata::Progress{.track_progress_ms = 123'456, .track_duration_ms = 566'000, .playback_speed = 1000};
@@ -1790,14 +1752,17 @@ std::vector<Message> full_server_messages() {
     volume.volume = 100;
     command.player = volume;
     command.iclforge = full_settings();
-    command.source = source::Command::kStart;
+    command.source = source::CommandMessage{};
 
     std::vector<Message> out;
-    out.push_back({"server/hello, 100 languages", m::write_server_hello({.name = "Music Assistant", .languages = languages})});
+    out.push_back({"server/hello, 8 languages",
+                   m::write_server_hello({.name = "Music Assistant",
+                                          .languages = languages,
+                                          .source_codecs = {m::Codec::kFlac, m::Codec::kPcm, m::Codec::kOpus}})});
     out.push_back({"server/time", m::write_server_time({.client_transmitted = 9'000'000'000'000,
                                                        .server_received = 9'000'000'000'001,
                                                        .server_transmitted = 9'000'000'000'002})});
-    out.push_back({"server/command, every key", m::write_server_command(command, Dialect::kSpecification)});
+    out.push_back({"server/command, every key", m::write_server_command(command)});
     out.push_back({"stream/start, every role", m::write_stream_start(start)});
     // A lyric document is one string, whatever its bytes: a role's largest, and an anchor.
     ac::CommandMessage document;
@@ -1805,15 +1770,17 @@ std::vector<Message> full_server_messages() {
     document.lyrics = ac::LyricsDocument{.item = 4'000'000'000, .text = std::string(ac::kMaxLyricsBytes, 'l')};
     m::ServerCommand lyrics;
     lyrics.iclforge = document;
-    out.push_back({"server/command, a lyric document", m::write_server_command(lyrics, Dialect::kSpecification)});
+    out.push_back({"server/command, a lyric document", m::write_server_command(lyrics)});
     ac::CommandMessage lyric_anchor;
     lyric_anchor.command = ac::Command::kLyricsPosition;
     lyric_anchor.lyrics_position = ac::LyricsAnchor{
         .item = 4'000'000'000, .position_ms = 4'233'600'000, .at_us = 9'000'000'000'000, .speed = 1.0};
     m::ServerCommand position;
     position.iclforge = lyric_anchor;
-    out.push_back({"server/command, lyrics_position", m::write_server_command(position, Dialect::kSpecification)});
-    out.push_back({"stream/clear, 8 roles", m::write_stream_clear({.server_transmitted = 9'000'000'000'000, .roles = roles})});
+    out.push_back({"server/command, lyrics_position", m::write_server_command(position)});
+    out.push_back({"stream/clear, 8 roles", m::write_stream_clear({.server_transmitted = 9'000'000'000'000,
+                                                                              .from_timestamp = 9'000'000'000'000,
+                                                                              .roles = roles})});
     out.push_back({"stream/end, 8 roles", m::write_stream_end({.roles = roles})});
     out.push_back({"group/update", m::write_group_update({.playback_state = m::PlaybackState::kPlaying,
                                                          .group_id = std::string(36, 'g'),
@@ -1823,44 +1790,25 @@ std::vector<Message> full_server_messages() {
     out.push_back({"server/pair-auth", pm::write_server_pair_auth(pm::Key32{})});
     out.push_back({"server/pair-confirm", pm::write_server_pair_confirm(pm::Digest64{})});
     out.push_back({"server/pair-finalize", pm::write_server_pair_finalize()});
-    for (const Dialect dialect : {Dialect::kSpecification, Dialect::kAiosendspin911}) {
-        const std::string tag = dialect == Dialect::kSpecification ? ", spec" : ", 9.1.1";
-        out.push_back({"server/state, 3 roles" + tag, m::write_server_state(state, dialect)});
-        if (dialect == Dialect::kAiosendspin911) {
-            // Music Assistant's metadata also carries repeat and shuffle: the reader ignores them
-            // and a session counts them all the same.
-            std::string extended = m::write_server_state(state, dialect);
-            const std::string anchor = R"("metadata":{)";
-            const std::size_t at = extended.find(anchor);
-            REQUIRE(at != std::string::npos);
-            extended.insert(at + anchor.size(), R"("repeat":"all","shuffle":true,)");
-            out.push_back({"server/state, 3 roles, as Music Assistant sends it", extended});
-        }
-        const m::Activate activate{.activities = {m::Activity::kPairing},
-                                   .active_roles = roles,
-                                   .pairing = m::PairingActivation{.method = m::PairMethod::kDynamicCode,
-                                                                   .format = m::CodeFormat::kDigits,
-                                                                   .pin_length = 12,
-                                                                   .languages = languages}};
-        out.push_back({"server/activate, 8 roles + 100 languages" + tag, m::write_activate(activate, dialect)});
-        out.push_back({"server/pair-pending" + tag,
-                       pm::write_pair_pending({.pairing_index = 4'000'000'000U, .message = std::string(200, 'm')}, dialect)});
-        out.push_back({"pair/abort" + tag, pm::write_pair_abort(pm::AbortReason::kUserCancelled, dialect)});
-    }
+    out.push_back({"server/state, 3 roles", m::write_server_state(state)});
+    const m::Activate activate{.activities = {m::Activity::kPairing},
+                               .active_roles = roles,
+                               .pairing = m::PairingActivation{.method = m::PairMethod::kDynamicCode,
+                                                               .format = m::CodeFormat::kDigits}};
+    out.push_back({"server/activate, 8 roles", m::write_activate(activate)});
+    out.push_back({"pair/abort", pm::write_server_pair_abort(pm::AbortReason::kUserCancelled)});
     return out;
 }
 
 }  // namespace
 
 // What a sink's cap (kSinkMaxJsonTokens, 512) must hold. The largest message a server sends, with
-// every optional field the readers take set, is server/state with all three of its roles: 94
-// tokens, 98 as Music Assistant sends it, whose metadata also carries repeat and shuffle.
+// every optional field the readers take set, is server/state with all three of its roles: 92 tokens.
 // stream/start with every role is 88, and the settings command for sixteen outputs and every
-// decoder key is 89 (99 with a player and a source command beside it). Only `languages` is
-// unbounded: a hundred make server/hello 109 and server/activate 126. So no message a server
-// legitimately sends comes within twice the cap; one would need 230 language tags, more than ISO
-// 639-1 has. A lyric document is one string, one token, whatever its bytes. If a field is added
-// and this fails, the cap is to be reconsidered, not the message trimmed.
+// decoder key is 89 (99 with a player and a source command beside it). So no message a server
+// legitimately sends comes within twice the cap. A lyric document is one string, one token, whatever
+// its bytes. If a field is added and this fails, the cap is to be reconsidered, not the message
+// trimmed.
 TEST_CASE("sessions: no message a server sends comes within twice a sink's token cap", "[sendspin][sessions][json]") {
     const std::vector<Message> messages = full_server_messages();
     REQUIRE_FALSE(messages.empty());
@@ -1868,15 +1816,14 @@ TEST_CASE("sessions: no message a server sends comes within twice a sink's token
         INFO(message.name);
         CHECK(tokens_in(message.text) * 2 <= iclforge::sendspin::kSinkMaxJsonTokens);
     }
-    const auto assistant = std::find_if(messages.begin(), messages.end(), [](const Message& message) {
-        return message.name == "server/state, 3 roles, as Music Assistant sends it";
-    });
-    REQUIRE(assistant != messages.end());
-    CHECK(tokens_in(assistant->text) == 98);
+    const auto state = std::find_if(messages.begin(), messages.end(),
+                                    [](const Message& message) { return message.name == "server/state, 3 roles"; });
+    REQUIRE(state != messages.end());
+    CHECK(tokens_in(state->text) == 92);
     // The settings command alone, which is what scales with a sink: two numbers for each output.
     m::ServerCommand settings;
     settings.iclforge = full_settings();
-    CHECK(tokens_in(m::write_server_command(settings, iclforge::sendspin::Dialect::kSpecification)) == 89);
+    CHECK(tokens_in(m::write_server_command(settings)) == 89);
 }
 
 namespace {
@@ -1903,7 +1850,7 @@ TEST_CASE("sessions: a player drops a message over its token cap and carries on"
     const std::size_t cap = iclforge::sendspin::kSinkMaxJsonTokens;
     PlayerConfig config = player_config(true);
     config.max_json_tokens = cap;
-    LegacyServer server(std::move(config));
+    ScriptedServer server(std::move(config));
     REQUIRE(server.player.phase() == PlayerSession::Phase::kActive);
 
     // At the cap the message is read; one token over, it is dropped like a malformed one, with no
@@ -1923,7 +1870,7 @@ TEST_CASE("sessions: the token cap is the config's, and a host's default is unch
     CHECK(iclforge::sendspin::kSinkMaxJsonTokens < 4096);
 
     // The default reads what the sessions always did: 4,096 tokens, and not one more.
-    LegacyServer host;
+    ScriptedServer host;
     host.send_json(stream_start_of(4096));
     CHECK(host.events.starts.size() == 1);
     host.send_json(stream_start_of(4097));
@@ -1933,7 +1880,7 @@ TEST_CASE("sessions: the token cap is the config's, and a host's default is unch
     // of the smallest shape is 19 tokens.
     PlayerConfig tight = player_config(true);
     tight.max_json_tokens = 19;
-    LegacyServer small(std::move(tight));
+    ScriptedServer small(std::move(tight));
     small.send_json(stream_start_of(19));
     CHECK(small.events.starts.size() == 1);
     small.send_json(stream_start_of(20));
@@ -1944,7 +1891,7 @@ TEST_CASE("sessions: the token cap is the config's, and a host's default is unch
     // 0 refuses every message, the hello included: the connection never gets past it.
     PlayerConfig none = player_config(true);
     none.max_json_tokens = 0;
-    LegacyServer nothing(std::move(none));
+    ScriptedServer nothing(std::move(none));
     CHECK(nothing.player.phase() == PlayerSession::Phase::kHello);
 }
 
@@ -2004,7 +1951,7 @@ TEST_CASE("sessions: a sink's cap takes stream/start with every role", "[sendspi
     REQUIRE(found != messages.end());
     PlayerConfig config = player_config(true);
     config.max_json_tokens = iclforge::sendspin::kSinkMaxJsonTokens;
-    LegacyServer server(std::move(config));
+    ScriptedServer server(std::move(config));
     server.send_json(found->text);
     REQUIRE(server.events.starts.size() == 1);
     CHECK(server.events.starts[0].format == kPcm);
@@ -2014,7 +1961,7 @@ TEST_CASE("sessions: a sink's cap takes stream/start with every role", "[sendspi
 // grew in it stays taken from internal heap. The session says when a frame carried a document, so
 // the transport can release that buffer, where a stream's chunk is kept for the next chunk.
 TEST_CASE("sessions: a player says when a frame carried a large document", "[sendspin][sessions][heap]") {
-    LegacyServer server;
+    ScriptedServer server;
     REQUIRE(server.player.phase() == PlayerSession::Phase::kActive);
     const auto receive = [&](std::span<const std::uint8_t> message) {
         std::vector<std::vector<std::uint8_t>> sealed;
@@ -2034,7 +1981,7 @@ TEST_CASE("sessions: a player says when a frame carried a large document", "[sen
     document.lyrics = ac::LyricsDocument{.item = 1, .text = std::string(8000, 'l')};
     m::ServerCommand lyrics;
     lyrics.iclforge = document;
-    const std::string text = m::write_server_command(lyrics, iclforge::sendspin::Dialect::kAiosendspin911);
+    const std::string text = m::write_server_command(lyrics);
     REQUIRE(text.size() > iclforge::sendspin::kRetainedMessageBytes);
     CHECK(receive(json(text)).large_document);
     CHECK(server.player.phase() == PlayerSession::Phase::kActive);
@@ -2042,11 +1989,8 @@ TEST_CASE("sessions: a player says when a frame carried a large document", "[sen
     // A message that is not a document is not reported, whatever its size: a control message, and
     // a chunk of audio far over the bound.
     CHECK_FALSE(receive(json(stream_start_of(19))).large_document);
-    const std::size_t header =
-        iclforge::sendspin::audio_chunk_header_bytes(iclforge::sendspin::Dialect::kAiosendspin911);
-    std::vector<std::uint8_t> chunk(header + 20000, 0x11);
-    REQUIRE(iclforge::sendspin::write_player_chunk_header(chunk, 1'000'000, 0,
-                                                          iclforge::sendspin::Dialect::kAiosendspin911));
+    std::vector<std::uint8_t> chunk(iclforge::sendspin::kAudioChunkHeaderBytes + 20000, 0x11);
+    REQUIRE(iclforge::sendspin::write_player_chunk_header(chunk, 1'000'000, 0));
     CHECK_FALSE(receive(chunk).large_document);
     CHECK(server.player.phase() == PlayerSession::Phase::kActive);
 }

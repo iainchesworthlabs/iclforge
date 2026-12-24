@@ -923,7 +923,7 @@ void write_psi_packet(Bytes& out, std::uint16_t pid, std::uint8_t& cc, const Byt
 // program_clock_reference: 33-bit base (90 kHz) + 6 reserved bits (all 1) +
 // 9-bit extension (27 MHz remainder, 0-299) - ISO/IEC 13818-1 §2.4.2.2,
 // Table 2-6. This module's whole timing model runs off the same 90 kHz
-// count PTS uses (see mux()'s stamp_90k), so the extension is always 0:
+// count PTS uses (see clock_90k), so the extension is always 0:
 // there is no finer-grained clock anywhere in this module to put there, and
 // 0 is exactly as valid as any other value in that field.
 void write_pcr(Bytes& pkt, std::uint64_t pcr_base_90k) {
@@ -1080,6 +1080,45 @@ void emit_pes_packets(Bytes& out, std::uint16_t pid, std::uint8_t& cc,
     }
 }
 
+// The 90 kHz clock both stamps come from: when access unit `index` starts, by
+// the cumulative sample count, the same way iclforge::containers::matroska::mux
+// derives its millisecond timestamps - see that module's own comment on why the
+// cumulative count is used rather than a per-frame increment (a frame duration
+// that is not a whole number of clock ticks - 1536 samples at 44.1 kHz, for
+// one - rounds without the error ever accumulating).
+std::uint64_t clock_90k(const AudioTrack& track, std::size_t index) {
+    return static_cast<std::uint64_t>(index) * track.samples_per_frame * 90'000ull /
+           track.sample_rate;
+}
+
+// The TS packets of access unit `index`. The PCR in its first packet is the
+// time that packet arrives (ISO/IEC 13818-1 §2.4.2.2) and the rest of the unit
+// arrives by the next unit's PCR, so that is the earliest time the unit can be
+// presented: a PTS equal to its own PCR would ask a decoder for audio it has
+// received one packet of.
+std::expected<void, MuxError> emit_access_unit(Bytes& out, const AudioTrack& track,
+                                               std::uint16_t pid, std::uint8_t& cc,
+                                               std::span<const std::byte> access_unit,
+                                               std::size_t index) {
+    const auto pes = build_pes_packet(access_unit, clock_90k(track, index + 1));
+    if (!pes.has_value()) {
+        return std::unexpected(pes.error());
+    }
+    emit_pes_packets(out, pid, cc, *pes, clock_90k(track, index));
+    return {};
+}
+
+// Access units from one PAT+PMT to the next. The automatic value is as many as
+// fit in 100 ms.
+std::size_t psi_period(const AudioTrack& track, const MuxOptions& options) {
+    if (options.psi_repeat_every_au != 0) {
+        return options.psi_repeat_every_au;
+    }
+    const std::uint64_t in_100_ms =
+        track.sample_rate / (10ull * std::uint64_t{track.samples_per_frame});
+    return static_cast<std::size_t>(std::max<std::uint64_t>(in_100_ms, 1));
+}
+
 }  // namespace
 
 std::optional<ServiceInfo> parse_service_descriptor(std::uint8_t tag, std::span<const std::byte> body) {
@@ -1149,35 +1188,23 @@ std::expected<std::vector<std::byte>, MuxError> mux(
                                                     ? build_hdmv_registration_descriptor()
                                                     : Bytes{});
 
-    // PTS and PCR share one 90 kHz clock derived from the cumulative sample
-    // count, the same way iclforge::containers::matroska::mux derives its millisecond timestamps -
-    // see that module's own comment on why the cumulative count is used
-    // rather than a per-frame increment (a frame duration that is not a
-    // whole number of clock ticks - 1536 samples at 44.1 kHz, for one -
-    // rounds without the error ever accumulating).
-    const auto stamp_90k = [&](std::size_t index) {
-        return static_cast<std::uint64_t>(index) * track.samples_per_frame * 90'000ull /
-               track.sample_rate;
-    };
-
     Bytes out;
     std::uint8_t pat_cc = 0;
     std::uint8_t pmt_cc = 0;
     std::uint8_t audio_cc = 0;
-    const std::uint32_t psi_period = std::max<std::uint32_t>(options.psi_repeat_every_au, 1);
+    const std::size_t period = psi_period(track, options);
 
     for (std::size_t i = 0; i < frames.size(); ++i) {
-        if (i % psi_period == 0) {
+        if (i % period == 0) {
             write_psi_packet(out, kPatPid, pat_cc, pat_section);
             write_psi_packet(out, options.pmt_pid, pmt_cc, pmt_section);
         }
 
-        const auto pts = stamp_90k(i);
-        auto pes = build_pes_packet(frames[i], pts);
-        if (!pes.has_value()) {
-            return std::unexpected(pes.error());
+        const auto emitted =
+            emit_access_unit(out, track, options.audio_pid, audio_cc, frames[i], i);
+        if (!emitted.has_value()) {
+            return std::unexpected(emitted.error());
         }
-        emit_pes_packets(out, options.audio_pid, audio_cc, *pes, pts);
     }
 
     return out;
@@ -1235,18 +1262,15 @@ std::expected<std::vector<std::byte>, MuxError> Writer::push(
     // living on this object instead of the stack. Same statements, same
     // order, so the concatenated output is mux()'s, byte for byte.
     Bytes out;
-    const std::uint32_t psi_period = std::max<std::uint32_t>(options_.psi_repeat_every_au, 1);
-    if (index_ % psi_period == 0) {
+    if (index_ % psi_period(track_, options_) == 0) {
         write_psi_packet(out, kPatPid, pat_cc_, pat_section_);
         write_psi_packet(out, options_.pmt_pid, pmt_cc_, pmt_section_);
     }
-    const std::uint64_t pts = static_cast<std::uint64_t>(index_) * track_.samples_per_frame *
-                              90'000ull / track_.sample_rate;
-    auto pes = build_pes_packet(access_unit, pts);
-    if (!pes.has_value()) {
-        return std::unexpected(pes.error());
+    const auto emitted =
+        emit_access_unit(out, track_, options_.audio_pid, audio_cc_, access_unit, index_);
+    if (!emitted.has_value()) {
+        return std::unexpected(emitted.error());
     }
-    emit_pes_packets(out, options_.audio_pid, audio_cc_, *pes, pts);
     ++index_;
     return out;
 }

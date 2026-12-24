@@ -152,6 +152,8 @@ struct TrackSpec {
     // a ContentCompression (header stripping) alone when `compressed`.
     bool encrypted = false;
     bool compressed = false;
+    // ContentEncodingScope; the element is left out when 0, and its default is 1 (the frames).
+    std::uint64_t encoding_scope = 1;
 };
 
 Bytes track_entry(const TrackSpec& spec) {
@@ -175,7 +177,9 @@ Bytes track_entry(const TrackSpec& spec) {
         // (ContentCompAlgo 3 = header stripping). Ids as the Matroska specification has them.
         Bytes encoding;
         put_uint_element(encoding, 0x5031, 0);
-        put_uint_element(encoding, 0x5032, 1);
+        if (spec.encoding_scope != 0) {
+            put_uint_element(encoding, 0x5032, spec.encoding_scope);
+        }
         if (spec.encrypted) {
             put_uint_element(encoding, 0x5033, 1);
             Bytes encryption;
@@ -947,7 +951,8 @@ TEST_CASE("Matroska describe() names every demux error", "[matroska][reader]") {
                              iclforge::containers::matroska::DemuxError::kMalformed,
                              iclforge::containers::matroska::DemuxError::kNoAudioTrack,
                              iclforge::containers::matroska::DemuxError::kLimitExceeded,
-                             iclforge::containers::matroska::DemuxError::kEncryptedTrack}) {
+                             iclforge::containers::matroska::DemuxError::kEncryptedTrack,
+                             iclforge::containers::matroska::DemuxError::kCompressedTrack}) {
         CHECK_FALSE(iclforge::containers::matroska::describe(error).empty());
         CHECK(iclforge::containers::matroska::describe(error) != "unknown error");
     }
@@ -1044,14 +1049,47 @@ TEST_CASE("Matroska refuses an audio track that declares ContentEncryption",
         REQUIRE_FALSE(out.has_value());
         CHECK(out.error() == DemuxError::kNoAudioTrack);
     }
+}
 
-    SECTION("a ContentEncodings with no ContentEncryption is not taken for encryption") {
-        // Compression (here header stripping) is another matter, which the reader does not apply;
-        // this shows only that the refusal keys on ContentEncryption.
-        const auto file = file_of({TrackSpec{.compressed = true}}, blocks);
+TEST_CASE("Matroska refuses an audio track that compresses its frames",
+          "[matroska][reader][compressed]") {
+    using iclforge::containers::matroska::DemuxError;
+    using iclforge::containers::matroska::ReadOptions;
+    const std::vector<std::pair<std::uint64_t, Bytes>> blocks{{1, frame_of(62, 0xEE)},
+                                                              {1, frame_of(62, 0xEF)}};
+
+    SECTION("the frames are in the scope, by the element or by its default") {
+        for (const std::uint64_t scope : {0U, 1U, 3U}) {
+            INFO("ContentEncodingScope " << scope << " (0: left out)");
+            const auto file =
+                file_of({TrackSpec{.compressed = true, .encoding_scope = scope}}, blocks);
+            const auto out = iclforge::containers::matroska::demux(file);
+            REQUIRE_FALSE(out.has_value());
+            CHECK(out.error() == DemuxError::kCompressedTrack);
+            const auto named =
+                iclforge::containers::matroska::demux(file, ReadOptions{.track_number = 1});
+            REQUIRE_FALSE(named.has_value());
+            CHECK(named.error() == DemuxError::kCompressedTrack);
+        }
+    }
+
+    SECTION("compression of the CodecPrivate alone leaves the frames as they are") {
+        const auto file = file_of({TrackSpec{.compressed = true, .encoding_scope = 2}}, blocks);
         const auto out = iclforge::containers::matroska::demux(file);
         REQUIRE(out.has_value());
-        CHECK(out->frames.size() == 2);
+        CHECK(owned(out->frames) == std::vector<Bytes>{frame_of(62, 0xEE), frame_of(62, 0xEF)});
+    }
+
+    SECTION("a plain audio track beside it is read") {
+        const auto file = file_of({TrackSpec{.number = 1, .compressed = true},
+                                   TrackSpec{.number = 2, .codec_id = "A_AC3", .channels = 2}},
+                                  {{1, frame_of(62, 0xEE)}, {2, frame_of(32, 0x21)}});
+        const auto out = iclforge::containers::matroska::demux(file);
+        REQUIRE(out.has_value());
+        CHECK(out->track.track_number == 2);
+        CHECK(owned(out->frames) == std::vector<Bytes>{frame_of(32, 0x21)});
+        REQUIRE(out->skipped.size() == 1);
+        CHECK(out->skipped[0].track_number == 1);
     }
 }
 

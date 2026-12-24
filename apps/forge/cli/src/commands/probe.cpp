@@ -759,6 +759,14 @@ int run_probe(std::string_view in_path, const Options& meta) {
     iclforge::apps::ContainerFacts container;
     std::istringstream demuxed;
     std::istream* source = is_stdio_path(in_path) ? static_cast<std::istream*>(&std::cin) : &file;
+    const auto take_packed_audio = [&](std::span<const std::byte> bytes) {
+        if (const auto packed = iclforge::apps::strip_packed_audio(bytes)) {
+            note_packed_audio(in_path, packed->facts);
+            demuxed.str(std::string{reinterpret_cast<const char*>(packed->bytes.data()),
+                                    packed->bytes.size()});
+            source = &demuxed;
+        }
+    };
     // A bare stream on stdin is told by its first bytes, which are read once and handed back to
     // whichever reader takes the stream (ReplayBuffer).
     std::unique_ptr<ReplayBuffer> replay;
@@ -780,10 +788,24 @@ int run_probe(std::string_view in_path, const Options& meta) {
             }
             return run_probe_truehd_stream(all, in_path, meta, {}, {});
         }
+        if (iclforge::apps::looks_like_packed_audio(std::as_bytes(std::span{head}).first(got))) {
+            // The tags sit between the frames, so the whole stream is walked for them.
+            std::vector<std::byte> all(got);
+            std::memcpy(all.data(), head.data(), got);
+            std::vector<char> chunk(65536);
+            while (const std::streamsize n =
+                       std::cin.rdbuf()->sgetn(chunk.data(), std::ssize(chunk))) {
+                const auto* bytes = reinterpret_cast<const std::byte*>(chunk.data());
+                all.insert(all.end(), bytes, bytes + n);
+            }
+            take_packed_audio(all);
+        }
         replay = std::make_unique<ReplayBuffer>(std::span<const char>{head}.first(got),
                                                 std::cin.rdbuf());
         replayed.rdbuf(replay.get());
-        source = &replayed;
+        if (source != &demuxed) {
+            source = &replayed;
+        }
     }
     if (!is_stdio_path(in_path)) {
         // The sniff decides within a few hundred bytes (sniff_container).
@@ -800,6 +822,10 @@ int run_probe(std::string_view in_path, const Options& meta) {
             (is_truehd_stream(std::as_bytes(std::span{head}).first(got)) ||
              starts_with_ac3_core_then_truehd(std::as_bytes(std::span{head}).first(got)))) {
             return run_probe_truehd(in_path, meta);
+        }
+        if (kind == iclforge::apps::ContainerKind::kUnknown &&
+            iclforge::apps::looks_like_packed_audio(std::as_bytes(std::span{head}).first(got))) {
+            take_packed_audio(read_all(in_path));
         }
         if (kind != iclforge::apps::ContainerKind::kUnknown) {
             const auto bytes = read_all(in_path);

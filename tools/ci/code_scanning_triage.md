@@ -1,57 +1,41 @@
 # Code scanning triage after dependency bumps
 
-Use `tools/ci/summarize_code_scanning_alerts.sh` (requires `gh auth login`) to
-count open alerts by tool and rule before and after the bump PR lands.
+`tools/ci/summarize_code_scanning_alerts.sh` counts the open alerts for each tool and rule. Run it before and after the merge of the update. It needs `gh auth login`.
 
 ## Dismiss (not fix) when
 
 | Alert source | Package / rule class | Justification |
 |--------------|---------------------|---------------|
-| OSV-Scanner | `catch2`, `tracy` | vcpkg test/tooling only; neither is linked into a release binary |
-| OSV-Scanner | `fmt` | Compiled into the codec libraries and the applications at 12.2.0; dismiss an advisory only when 12.2.0 is outside its range or the tree never calls the code it names (see fmt below) |
-| OSV-Scanner | `requirements-*` Python packages | CI/docs/lint/coverage tooling, not embedded in releases |
-| OSV-Scanner | `bindings/js/` and `apps/demos/wasm/tests/` npm | Dev-only WASM demo and browser tests |
-| OSV-Scanner | Android `androidTest*` / UTP transitives | Test harness only; release APK uses forced Netty/protobuf/commons-io pins |
-| OSV-Scanner | Duplicate CVE across lockfiles | Same advisory on the same pinned version in two manifests |
-| SonarQube Cloud | `CODE_SMELL` (if any reach Code scanning) | Maintainability; triage on sonarcloud.io, not Security |
+| OSV-Scanner | `catch2`, `tracy` | Only for tests and tools. No release program contains them. |
+| OSV-Scanner | `fmt` | The libraries and the applications contain version 12.2.0. Dismiss an advisory only if it does not apply to 12.2.0, or if we do not call the related code ([fmt](#fmt)). |
+| OSV-Scanner | `requirements-*` Python packages | Tools for CI and the documentation. No release contains them. |
+| OSV-Scanner | `bindings/js/` and `apps/demos/wasm/tests/` npm | Only for development: the WASM demo and the browser tests |
+| OSV-Scanner | Android `androidTest*` / UTP transitives | Only for tests. The release APK uses set versions of Netty, protobuf and commons-io. |
+| OSV-Scanner | Duplicate CVE across lockfiles | The same advisory for the same version in two files |
+| SonarQube Cloud | `CODE_SMELL` (if any reach Code scanning) | These are about maintenance and not security. Examine them on sonarcloud.io. |
 
 ### fmt
 
-{fmt} is compiled into libiclforge and libmp4 (a private header-only copy in the namespace
-`fmt::ac3_private`, set up in `cmake/Fmt.cmake`) and into forge, forge-gui, Hearth, Crucible and the
-WebAssembly modules. The minimum-footprint profile, which the ESP-IDF and ESPHome components and the
-arm-none-eabi build use, links no {fmt}.
+The libraries, `forge`, `forge-gui`, Hearth, Crucible and the WebAssembly modules contain {fmt}. The copy in the libraries is private (`fmt::ac3_private`, in `cmake/Fmt.cmake`). The minimum-footprint profile and the firmware do not use it.
 
-It is pinned in three places, all at 12.2.0:
+The version is 12.2.0, in three places:
 
-- the `builtin-baseline` in `vcpkg.json`, which resolves `fmt` to 12.2.0 for the desktop builds;
-- `ICLFORGE_FMT_VERSION` in `cmake/Fmt.cmake`, the version of the FetchContent copy that builds
-  without vcpkg take (WebAssembly, Android, the Python wheels, the Rust crate);
-- `fmt/12.2.0` in `packaging/conan/conanfile.py`.
+- The `builtin-baseline` in `vcpkg.json`, for the desktop builds
+- `ICLFORGE_FMT_VERSION` in `cmake/Fmt.cmake`, for the builds without vcpkg (WebAssembly, Android, the Python wheels and the Rust crate)
+- `fmt/12.2.0` in `packaging/conan/conanfile.py`
 
-`cmake/Fmt.cmake` also accepts a {fmt} already installed on the machine from 11.1.0
-(`ICLFORGE_FMT_MINIMUM_VERSION`), and a build that uses one carries that version.
+`cmake/Fmt.cmake` also accepts an installed {fmt} from version 11.1.0 (`ICLFORGE_FMT_MINIMUM_VERSION`).
 
-OSV-Scanner v2.6.0 reads no file that names {fmt}. Its scan of `main` on 2026-09-25 parsed the
-lockfiles and requirements files for npm, PyPI, Gradle, NuGet, uv and Cargo, and none of
-`vcpkg.json`, `cmake/Fmt.cmake` or `packaging/conan/conanfile.py`. As of that date no OSV-Scanner
-alert in Code scanning, open, dismissed or fixed, is against {fmt}. Searches of {fmt}'s own security
-advisories, the GitHub Advisory Database, NVD and OSV on 2026-09-25 found the advisories below, and
-none applies to 12.2.0:
+OSV-Scanner v2.6.0 does not read these three files, so it does not find {fmt}. On 2026-09-25, we looked for advisories in the {fmt} project, the GitHub Advisory Database, NVD and OSV. None of them applies to 12.2.0:
 
 | Advisory | Affected | Outcome |
 |----------|----------|---------|
-| CVE-2018-1000052 | before 4.1.0 | fixed in 4.1.0 |
-| CVE-2021-45959 (OSV-2021-991) | 7.1.0 to 8.0.1 | fixed in 8.1.0 |
-| OSV-2022-165, OSV-2022-168 | development code between 8.1.1 and 9.0.0 | no release carries them |
-| GHSA-65g5-63wg-xjh4 | 8.0.0 to before 12.0.0 | fixed in 12.0.0; the flaw is in `fmt::say()` from `<fmt/os.h>` (macOS only), a header the tree never includes |
+| CVE-2018-1000052 | before 4.1.0 | Corrected in 4.1.0 |
+| CVE-2021-45959 (OSV-2021-991) | 7.1.0 to 8.0.1 | Corrected in 8.1.0 |
+| OSV-2022-165, OSV-2022-168 | development code between 8.1.1 and 9.0.0 | No release contains them. |
+| GHSA-65g5-63wg-xjh4 | 8.0.0 to before 12.0.0 | Corrected in 12.0.0. The error is in `fmt::say()` in `<fmt/os.h>` (only on macOS), which we do not include. |
 
-A query of OSV by commit matches no {fmt} tag from 11.1.0 through 12.2.0, and NVD lists no CVE for
-`fmt:fmt` at 11.1.0 or 12.2.0.
-
-Put a new finding through two questions: does its range include 12.2.0, and does the tree call the
-code it names? If both answers are yes, it is a fix. Raise the three pins together, in a change of
-its own.
+For a new advisory, ask two questions: does it apply to 12.2.0, and do we call the related code? If the two answers are yes, update the version. Change the three places together, in a separate pull request.
 
 ## Fix (version bump) when
 
@@ -64,5 +48,4 @@ its own.
 | crates.io | `cargo update` in `bindings/rust/` |
 | GitHub Actions | Dependabot PRs (`.github/dependabot.yml`) |
 
-Close related `nightly-analysis` issues once CodeQL/PREfast/clang-tidy/Sonar
-findings are fixed or dismissed with a one-line reason.
+After you correct or dismiss the findings of CodeQL, PREfast, clang-tidy or Sonar, close the related `nightly-analysis` issues. Give the reason in one line.

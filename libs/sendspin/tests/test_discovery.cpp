@@ -19,12 +19,19 @@ TEST_CASE("discovery: a service's TXT values and URL", "[sendspin][discovery]") 
     CHECK_FALSE(service.txt_value("missing").has_value());
     CHECK(service.url() == std::optional<std::string>("ws://192.168.1.20:8928/sendspin"));
 
-    // Without a path the specification's recommended one is used, and a path is rooted.
-    service.txt = {{.key = "path", .value = "player"}};
-    CHECK(service.url() == std::optional<std::string>("ws://192.168.1.20:8928/player"));
+    // Without a path the specification's recommended one is used.
     service.txt.clear();
     CHECK(service.url() == std::optional<std::string>("ws://192.168.1.20:8928/sendspin"));
+    // A path that is not RFC 3986's path-absolute is not dialled.
+    for (const char* bad : {"player", "", "//other.host/x", "/a b", "/a?b", "/a#b", "/%zz"}) {
+        CAPTURE(bad);
+        service.txt = {{.key = "path", .value = bad}};
+        CHECK_FALSE(service.url().has_value());
+    }
+    service.txt = {{.key = "path", .value = "/rooms/kitchen%20sink"}};
+    CHECK(service.url() == std::optional<std::string>("ws://192.168.1.20:8928/rooms/kitchen%20sink"));
 
+    service.txt.clear();
     // No address, or no port: nothing to dial.
     service.port = 0;
     CHECK_FALSE(service.url().has_value());

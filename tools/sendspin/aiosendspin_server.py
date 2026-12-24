@@ -1,11 +1,13 @@
-"""Music Assistant's Sendspin server, scripted on aiosendspin 9.1.1 or 10.2.1, to hearth-testsink.
+"""Music Assistant's Sendspin server, scripted on aiosendspin 14.0.0, to hearth-testsink.
 
 A rehearsal of A4's exit with Music Assistant:
-Music Assistant's Sendspin provider runs aiosendspin 9.1.1's SendspinServer, and this script drives
-one the way the provider does. For each codec it starts hearth-testsink on a loopback port,
-offering only that codec and player@v1, dials it, pairs by the sink's SP:0 token or by the dynamic
-code the sink shows, and plays it three seconds of two tones. It then stops the sink and checks the
-WAV file the sink wrote against the programme: PCM and FLAC sample for sample, Opus within 20 dB.
+Music Assistant's Sendspin provider runs aiosendspin's SendspinServer, and this script drives
+one the way the provider does, except that this one refuses a client that departs from the
+specification, which the provider tolerates and logs. For each codec it starts hearth-testsink on a
+loopback port, offering only that codec and player@v1, dials it, pairs by the sink's SP:0 token or
+by the dynamic code the sink shows, and plays it three seconds of two tones. It then stops the sink
+and checks the WAV file the sink wrote against the programme: PCM and FLAC sample for sample, Opus
+within 20 dB.
 
 Usage: python tools/sendspin/aiosendspin_server.py --testsink PATH [--pair token|code]
                                                    [--codecs pcm,flac,opus] [--out DIR]
@@ -32,23 +34,14 @@ from typing import Any
 
 import numpy as np
 from aiosendspin.audio.format import AudioFormat
-from aiosendspin.models.types import MediaCommand, PairMethod
-
-try:
-    from aiosendspin.models.types import PairingCodeFormat
-except ImportError:  # 9.1.1 has no code formats
-    PairingCodeFormat = None
+from aiosendspin.models.types import MediaCommand, PairingCodeFormat, PairMethod
 from aiosendspin.noise.keys import Identity
 from aiosendspin.noise.pairing import PairingAttempt
+from aiosendspin.noise.pairing_token import decode_psk_token
 from aiosendspin.noise.trust_store import InMemoryServerPairingStore
 from aiosendspin.server.roles.color.state import Color
 from aiosendspin.server.roles.metadata.state import Metadata
 from aiosendspin.server.server import SendspinServer
-
-try:
-    from aiosendspin.noise.pairing_token import decode_psk_token
-except ImportError:  # 9.1.1 names it decode_token
-    from aiosendspin.noise.pairing_token import decode_token as decode_psk_token
 
 SAMPLE_RATE = 48000
 CHANNELS = 2
@@ -117,7 +110,7 @@ class TestSink:
         self._reader: asyncio.Task[None] | None = None
 
     async def start(self) -> None:
-        # A Hearth sink lists _iclforge_player@v1 before player@v1, which a 9.1.1 server does not
+        # A Hearth sink lists _iclforge_player@v1 before player@v1, which this server does not
         # know; --extension leaves it listed to see that the server passes it over.
         extension = [] if self.extension else ["--no-extension"]
         self._process = await asyncio.create_subprocess_exec(
@@ -201,42 +194,38 @@ async def play(sink: TestSink, pair: str, samples: array) -> None:
         Identity.generate(),
         "aiosendspin scripted server",
         pairing_store=InMemoryServerPairingStore(),
+        allow_noncompliant_clients=False,
     )
     try:
         await server.connect_to_client_and_wait(url)
         client = await wait_until(lambda: server.get_client(client_id), "the sink's hello")
         if pair == "token":
             parsed = decode_psk_token(token)
-            if hasattr(PairMethod, "DYNAMIC_PIN"):  # 9.1.1
-                attempt = PairingAttempt(PairMethod.PAIRING_PSK, pairing_psk=parsed.pairing_psk)
-            else:  # 10.x: the attempt runs on the connection of the token's client_id only
-                attempt = PairingAttempt(
-                    PairMethod.PAIRING_PSK,
-                    pairing_psk=parsed.pairing_psk,
-                    client_id=parsed.client_id,
-                )
+            # The attempt runs on the connection of the token's client_id only.
+            attempt = PairingAttempt(
+                PairMethod.PAIRING_PSK,
+                pairing_psk=parsed.pairing_psk,
+                client_id=parsed.client_id,
+            )
         else:
 
             async def entered_code() -> str:
                 code = await sink.wait_for(r"PAIRING CODE (\d+)-?(\d*)")
                 return code.group(1) + code.group(2)
 
-            if hasattr(PairMethod, "DYNAMIC_PIN"):  # 9.1.1
-                attempt = PairingAttempt(PairMethod.DYNAMIC_PIN, pin_provider=entered_code)
-            else:
-                attempt = PairingAttempt(
-                    PairMethod.DYNAMIC_PAIRING_CODE,
-                    pairing_code_provider=entered_code,
-                    pairing_format=PairingCodeFormat.DIGITS,
-                )
+            attempt = PairingAttempt(
+                PairMethod.DYNAMIC_PAIRING_CODE,
+                pairing_code_provider=entered_code,
+                pairing_format=PairingCodeFormat.DIGITS,
+            )
         await server.initiate_pairing(client_id, attempt)
         await wait_until(lambda: client.is_connected, "the sink on its long-term PSK")
         # Starting the stream activates playback, as pressing play in Music Assistant does, so
         # the first chunks race the sink's first client/state and its first clock exchange.
 
         stream = client.group.start_stream()
-        # 10.2.1 joins a player to a stream once it reports itself available, which the sink does
-        # when its clock has converged (C14), and replays only about a second of history to a
+        # aiosendspin joins a player to a stream once it reports itself available, which the sink
+        # does when its clock has converged (C14), and replays only about a second of history to a
         # player that joins late; sleep_to_limit_buffer paces nothing before one has joined. So
         # wait out the convergence before the first commit.
         await sink.wait_for(r"activated for playback", timeout=10.0)
@@ -252,7 +241,7 @@ async def play(sink: TestSink, pair: str, samples: array) -> None:
             if first == 0:
                 await show_roles(client, sink)
             await stream.sleep_to_limit_buffer(1_500_000)
-        # 10.2.1 sends each chunk as it falls due, so the programme's last second and a half is
+        # aiosendspin sends each chunk as it falls due, so the programme's last second and a half is
         # still to be sent when the loop ends.
         await asyncio.sleep(2.5)
         await client.group.stop()
@@ -334,7 +323,7 @@ def lag_of(played: np.ndarray, wanted: np.ndarray) -> int:
 def check(codec: str, directory: Path, samples: array) -> tuple[list[str], str]:
     """The problems with the sink's WAV file, and a line describing it.
 
-    aiosendspin 9.1.1 sends the first chunks of a stream started from idle only in a replay the
+    aiosendspin sends the first chunks of a stream started from idle only in a replay the
     sink drops (the extension page's C13), and keeps its FLAC encoder's last partial block when the
     stream stops, so up to MAXIMUM_HEAD_LOSS frames may be missing at the start and
     MAXIMUM_TAIL_LOSS at the end. What arrived must be the programme: PCM and FLAC sample for

@@ -1,358 +1,185 @@
 # Windows
 
-ICL Forge builds and is tested on Windows with two toolchains, MSVC and clang-cl, CLI and GUI
-alike: Windows MSVC in the merge queue, and both in the run after a merge to main (see
-[CI for many agents](../ci-agentic.md)). This page covers what is specific to Windows; for the
-full preset reference, options list and troubleshooting, see [Building from source](../building.md).
-Crucible's kernel driver and driver VM live under
-[`apps/crucible/windows/README.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/apps/crucible/windows/README.md),
-separate from the application in `apps/crucible/`.
+CI builds and tests ICL Forge on Windows with MSVC and clang-cl, for the CLI and the GUI. The merge queue runs MSVC, and the run after a merge to main runs the two of them ([CI for many agents](../ci-agentic.md)).
+
+This page has the facts that are specific to Windows. For all presets, options and troubleshooting, see [Building from source](../building.md). The kernel driver of Crucible and its virtual machine have their own page, [`apps/crucible/windows/README.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/apps/crucible/windows/README.md).
 
 ## Status
 
 | | |
 |---|---|
 | What runs here | The library, `forge`, `forge-gui`, Hearth (`hearth`) and Crucible |
-| Build | MSVC and clang-cl, x64, both building the GUI; MSVC in the merge queue, both in the run after a merge to main. The GUI is on by default |
-| Capture and monitor playback | Confirmed on real hardware — a Realtek endpoint, live microphone capture through encode to playback |
-| Windows Spatial Sound (`forge spatial`) | Confirmed on real hardware, with Windows Sonic enabled; nobody has listened to check the positions. E-AC-3 objects only |
-| IEC 61937 passthrough output | Confirmed on real hardware — an Onkyo TX-RZ740 over HDMI locks AC-3 (Dolby Digital 5.1), E-AC-3 (Dolby Digital Plus 5.1) and signed Atmos (JOC objects, decoded to 5.0.4) through `PassthroughSink` itself |
-| AC-4 | Decoded and encoded by `forge` and `forge-gui`, decoded by Hearth; `forge-gui`'s live capture takes AC-3 and E-AC-3 only. WASAPI has no IEC 61937 subformat for AC-4, so `PassthroughSink` refuses it and `forge play` decodes it to PCM. v0.10.0-beta.1, the latest release, predates the AC-4 decoder and encoder |
-| Passthrough capture | **Never confirmed** — no HDMI or S/PDIF capture card has been available |
-| Crucible's null sink | A kernel driver, **test-signed only**; a default-settings machine refuses to load it — see [the driver page](windows-driver-acx.md) |
-| ARM64 | One CI leg, still marked experimental and run in the nightly run; it builds the CLI only, and its packages have shipped since v0.10.0-beta.1 |
+| Build | MSVC and clang-cl on x64, with the GUI. The GUI is on by default |
+| Capture and monitor playback | Confirmed on hardware (a Realtek device), from live microphone capture to playback |
+| Windows Spatial Sound (`forge spatial`) | Confirmed on hardware with Windows Sonic. There is no recorded listening test of the object positions. E-AC-3 objects only |
+| IEC 61937 passthrough output | Confirmed on hardware. An Onkyo TX-RZ740 over HDMI identified AC-3 (Dolby Digital 5.1), E-AC-3 (Dolby Digital Plus 5.1) and signed Atmos (JOC objects, decoded to 5.0.4) |
+| AC-4 | `forge` and `forge-gui` decode and encode it, and Hearth decodes it. The live capture of `forge-gui` makes AC-3 and E-AC-3 only. WASAPI has no IEC 61937 subformat for AC-4, so `PassthroughSink` refuses it, and `forge play` decodes it to PCM |
+| TrueHD output (MAT) | Written and tested without a device. There is no recorded run with a receiver on Windows |
+| Passthrough capture | **There is no recorded test** with an HDMI or S/PDIF capture card |
+| Null sink of Crucible | A kernel driver with a **test signature only**. A computer with default settings refuses to load it. See [the driver page](windows-driver-acx.md) |
+| ARM64 | One nightly CI leg, which is still experimental. It builds the CLI only. Releases have its packages since v0.10.0-beta.1 |
 
-The table below separates x64 from ARM64. Package status and runtime evidence are separate: a
-package can exist even where its hardware-facing paths have not been exercised.
+This table shows x64 and ARM64. The package status and the runtime evidence are separate. A package can exist when there is no hardware test of some of its functions.
 
 --8<-- "docs-snippets/generated/platform-windows.md"
 
 ## Toolchains
 
-CI builds with **MSVC 14.51** (the Visual Studio 2026 Build Tools) and **clang-cl 22.1**; the
-development workstation is Windows 11 (build 26200).
+CI uses **MSVC 14.51** (the Visual Studio 2026 Build Tools) and **clang-cl 22.1**. The development workstation has Windows 11 (build 26200).
 
-Every Windows preset chainloads a toolchain file that locates `cl.exe`/`clang-cl.exe` and
-`link.exe` itself (via `vswhere` and `vcvarsall.bat` if a Developer PowerShell hasn't already
-set one up), so configuring works from an ordinary shell — no need to launch a Developer
-Command Prompt first. clang-cl is MSVC-ABI compatible, so it links the same vcpkg packages and
-the same prebuilt Qt kit as the MSVC build. See
-[The compiler is pinned, not PATH-found](../building.md#the-compiler-is-pinned-not-path-found)
-for the mechanics.
+Each Windows preset uses a toolchain file that finds `cl.exe` or `clang-cl.exe`, and `link.exe`. It uses `vswhere` and `vcvarsall.bat` for this. Thus you can configure from any shell, and a Developer Command Prompt is not necessary. See [The compiler is pinned, not PATH-found](../building.md#the-compiler-is-pinned-not-path-found).
+
+clang-cl has the same ABI as MSVC, so it links the same vcpkg packages and the same Qt kit.
 
 ## Audio backend: WASAPI
 
-On Windows, the five pieces that touch sound hardware are all implemented over **WASAPI**:
+Five parts of the library use **WASAPI** on Windows:
 
-- **`iclforge::audio`** — live input/loopback capture through a lock-free SPSC ring.
-- **`iclforge::containers::iec61937::PassthroughDetector`** — recognising, from that same capture, that the
-  endpoint is handing over IEC 61937 bursts (AC-3, E-AC-3 or AC-4) rather than PCM.
-- **`iclforge::audio::PassthroughSink`** — exclusive-mode/direct bitstream output, for both AC-3 and
-  E-AC-3 burst framing (IEC 61937). AC-4 (IEC 61937-14) is refused here with
-  `kUnsupportedFormat`: WASAPI asks for a compressed format by its `KSDATAFORMAT_SUBTYPE_IEC61937_*`
-  subformat, and the Windows SDK (`ksmedia.h`, 10.0.26100) defines none for AC-4.
-- **`iclforge::audio::MonitorSink`** — shared-mode PCM playback: a non-bitstreamed preview/monitor
-  path that decodes what is being encoded and plays it back on an ordinary output. It is also
-  where `forge monitor` and `forge play` send an AC-4 stream, decoded, and where an AC-4
-  stream's objects arrive rendered to speakers by the layout renderer.
-- **`iclforge::audio::SpatialObjectSink`** — `ISpatialAudioObjectRenderStream`: decoded
-  Atmos objects go out as dynamic objects at their real OAMD positions, and the bed's LFE (never
-  a JOC output, TS 103 420 §6.3.2.2) as a static one. Behind `forge spatial`. This is the one
-  path that lets Dolby's own renderer engage with this project's reconstructed objects at all — a
-  licensed decoder otherwise refuses object decoding without a signing key this project doesn't
-  ship (see [Object signing](../concepts/object-signing.md)) — and needs nothing but a spatial-
-  sound-capable endpoint to do it, no AVR and no key. It takes E-AC-3 only: `forge spatial`
-  reads no AC-4 stream (on a spatial-enabled endpoint it answers "not a valid E-AC-3 stream", exit
-  code 2).
+| Part | Function | Accepts | Does not accept |
+|---|---|---|---|
+| Capture (`iclforge::audio`) | Live input and loopback, through a lock-free ring | PCM from an input, from the loopback of an output device, or from one process tree | |
+| `iclforge::containers::iec61937::PassthroughDetector` | Finds IEC 61937 bursts in that capture | AC-3, E-AC-3 and AC-4 bursts | |
+| `iclforge::audio::MonitorSink` | Shared-mode PCM playback | Decoded AC-3, E-AC-3 (the bed of an Atmos stream) and AC-4 (objects rendered to speakers) | A bitstream |
+| `iclforge::audio::PassthroughSink` | Exclusive-mode bitstream output | AC-3, E-AC-3 with its JOC objects, and TrueHD as MAT | AC-4 (`kUnsupportedFormat`) |
+| `iclforge::audio::SpatialObjectSink` | Object output through `ISpatialAudioObjectRenderStream` | E-AC-3 object streams: dynamic objects, and a static LFE | AC-4 objects |
 
-What each can carry:
+**AC-4 passthrough.** WASAPI selects a compressed format by its `KSDATAFORMAT_SUBTYPE_IEC61937_*` value. The Windows SDK (`ksmedia.h`, 10.0.26100) has no value for AC-4. Thus `forge monitor` and `forge play` decode AC-4 and use `MonitorSink`.
 
-| Path | Carries | Does not carry |
-|---|---|---|
-| Capture (`iclforge::audio`) | PCM from an input, an endpoint's loopback or one process tree; IEC 61937 bursts that arrive as PCM, which the detector recognises for AC-3, E-AC-3 and AC-4 | |
-| `MonitorSink` | PCM the library decoded: AC-3, E-AC-3 (an Atmos stream's bed) and AC-4, whose objects the layout renderer puts on speakers | A bitstream |
-| `PassthroughSink` | IEC 61937 bursts of AC-3 and E-AC-3, the latter with its JOC objects | AC-4, refused with `kUnsupportedFormat` |
-| `SpatialObjectSink` | E-AC-3 object streams, as dynamic objects and a static LFE | AC-4 objects |
+**Spatial output.** `forge spatial` sends each decoded Atmos object to its OAMD position. The LFE of the bed is a static object, because it is never a JOC output (TS 103 420 §6.3.2.2). With this output, the renderer of Dolby can use the objects without a signing key ([Object signing](../concepts/object-signing.md)). An AVR is not necessary, but the output device must have a spatial format. `forge spatial` refuses an AC-4 stream with "not a valid E-AC-3 stream" and exit code 2.
 
-These five are not equally verified on hardware, and the project's own documentation
-is explicit about the difference.
+The hardware evidence is different for each part:
 
 !!! note "MonitorSink is confirmed on hardware"
-    `forge monitor` and `forge live`'s monitor leg have played decoded AC-3 and E-AC-3
-    (including an Atmos stream's 5.1 bed) through a Realtek output in real time, and a live
-    microphone capture→encode→monitor session has run end to end. Building this path on
-    hardware surfaced two bugs that neither unit tests nor silent/synthetic input
-    would have caught — a fixed submit-readiness threshold smaller than one chunk, which
-    let the ring buffer silently perform a partial write while reporting failure, and the live
-    pipeline's Atmos metering step writing past the end of a buffer sized for the object count
-    rather than the bed's fixed six channels. Both are fixed; see
-    `libs/audio/src/backend/windows/monitor.cpp` and `run_live` in
-    `apps/forge/cli/src/commands/live_audio.cpp`.
+    `forge monitor` and the monitor output of `forge live` played AC-3 and E-AC-3 through a Realtek output in real time. One of the streams was the 5.1 bed of an Atmos stream. A live session from the microphone, through the encoder, to the monitor also worked.
 
 !!! note "MonitorSink: a format refusal is told apart from a WASAPI failure, and any rate plays"
-    `MonitorSink::start()` reports `MonitorError::kFormatRejected` for `AUDCLNT_E_UNSUPPORTED_FORMAT`
-    (`0x88890008`), checked on both the `IAudioClient3` low-latency path and the ordinary
-    fallback; every other failure in `start()` still reports `kComFailure`. That was added on
-    2026-09-22, debugging why `iclforge-audio-tests "[monitor-unplug]"` would not open the "AV Receiver
-    (NVIDIA High Definition Audio)" HDMI endpoint the exclusive-mode passthrough confirmation
-    below used: `start()` had no way to say why beyond "a Windows audio (WASAPI/COM) call
-    failed", and a standalone WASAPI probe written outside this codebase found the refusal at
-    48 kHz on an endpoint whose shared-mode engine ran at 192 kHz, its Advanced-tab "Default
-    Format", while the same formats at 192 kHz opened.
+    `MonitorSink::start()` gives `MonitorError::kFormatRejected` when WASAPI answers `AUDCLNT_E_UNSUPPORTED_FORMAT` (`0x88890008`). All other failures give `kComFailure`.
 
-    On 2026-09-26 Hearth would not play a 44.1 kHz AC-3 file on a machine whose only output,
-    "Speakers (Realtek(R) Audio)", runs its shared-mode engine at 48 kHz: every play ended in
-    `kFormatRejected`. The earlier reading, that such an endpoint "converts bit depth but not
-    sample rate", was incomplete. That is what WASAPI's shared mode does for a client that asks
-    for nothing more: it takes the mix format's own rate and channel count and refuses any other
-    with `AUDCLNT_E_UNSUPPORTED_FORMAT`, unless the stream is initialised with
-    `AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM`, which puts the engine's own resampler and channel
-    matrixer in front of the mix (`AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY` picks its better
-    filter). `start()` set neither flag, so every rate but the endpoint's own was refused, and a
-    caller that opens at each item's own rate - Hearth - could not play a song there at all.
-    A probe of that Realtek endpoint gave `0x88890008` at 44.1 kHz and at 96 kHz without the
-    flag and success at both with it; 48 kHz opened either way. `start()` now sets both flags on
-    its ordinary shared-mode initialise. The `IAudioClient3` low-latency path is unchanged, and
-    still falls back to that initialise when the engine will not run the format at its smallest
-    period, so a format that needs converting plays through the fallback. `kFormatRejected`
-    stays for what the converter cannot take. `"[monitor-live]"` opens at 44.1, 48 and 96 kHz on
-    the default output, with silence, and needs each to play; `"[hearth-device]"` does the same
-    through Hearth's own output sink, which no other test opens on a real device.
+    In shared mode, WASAPI accepts only the rate and the channel count of the device, unless the program asks for a conversion. `start()` sets `AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM` and `AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY`, so WASAPI converts other formats. For example, a 44.1 kHz file plays on a device that runs at 48 kHz.
+
+    The low-latency path (`IAudioClient3`) does no conversion. If it refuses the format, `start()` uses the usual path. The `"[monitor-live]"` tests play silence at 44.1, 48 and 96 kHz on the default output. The `"[hearth-device]"` tests do the same through the output of Hearth.
 
 !!! note "Playback position, pause and flush are confirmed; a multichannel patch is not"
-    `MonitorSink`'s playback position, `pause()`/`resume()` and `flush()` have been exercised
-    against the default Realtek endpoint by `iclforge-audio-tests "[monitor-live]"` — a hidden case, since it
-    needs a sound card and makes a noise: the position advances with the device's own clock, a
-    pause holds it while the queue goes on taking frames, a flush drops both buffers and the
-    count restarts, and playback resumes from the next submit. `forge identify` walked the tone
-    across that endpoint's own speakers, over a 5.1 layout it can place only two channels of, and
-    with the pair swapped.
+    `iclforge-audio-tests "[monitor-live]"` tested these functions on the default Realtek output. It is a hidden test, because it needs a sound card and makes a sound:
 
-    What that machine cannot show is a **multichannel** patch: both its endpoints are stereo, and
-    which speaker an output actually reaches is exactly what a two-channel device cannot
-    disprove. That check needs an 8-channel endpoint — an AVR over HDMI as LPCM — and is
-    `forge identify 0 7.1.4 3` heard from the speaker each printed line names, then the same
-    command with a patch that swaps two channels heard to swap those two speakers and nothing
-    else.
+    - The position moves with the clock of the device.
+    - A pause holds the position while the queue accepts frames.
+    - A flush clears the two buffers, and the count starts again.
+
+    `forge identify` played its tone on each speaker of that stereo output, and also with the pair exchanged.
+
+    There is no recorded test of a **multichannel** patch, because the outputs of that computer are stereo. The test needs an 8-channel output, for example an AVR over HDMI with LPCM. Run `forge identify 0 7.1.4 3`, and compare each speaker with the printed line. Then exchange two channels in the patch, and make sure that only those two speakers change.
 
 !!! note "SpatialObjectSink is confirmed against a real spatial endpoint"
-    `forge spatial` has activated `ISpatialAudioObjectRenderStream` and rendered a real Atmos
-    stream (4 orbiting objects, 8 s, this project's own encoder) against the default Realtek
-    output after Windows Sonic for Headphones was enabled on it — 250 access units, zero
-    underruns, clean shutdown. The `kNoSpatialFormat` refusal was confirmed the same session
-    against a second endpoint that still had no spatial format enabled, and against the very
-    endpoint used for the successful run, probed *before* Windows Sonic was turned on
-    (`GetMaxDynamicObjectCount` read 0 everywhere on this machine at that point). What is not yet
-    checked: a listening pass confirming the rendered audio actually arrives from where the OAMD
-    positions say it should — nobody running this had ears in the loop, only the OS's own
-    accept-and-render behaviour — and the "bed as static objects" branch beyond the LFE, since
-    every stream this project's own encoder produces is dynamic-object-only (`oamd.hpp`'s own
-    documented shape); a third-party bed-plus-objects Annex E stream would be needed to
-    exercise the rest of `oba::bed_labels()` against a verified coded-channel-order mapping.
+    `forge spatial` played an Atmos stream (4 moving objects, 8 s) on the default Realtek output with Windows Sonic for Headphones. It sent 250 access units with no underruns.
+
+    Without a spatial format on the device, the sink refuses with `kNoSpatialFormat`. This is confirmed on two devices.
+
+    There is no recorded test of these two items:
+
+    - A person who listens and compares the sound with the OAMD positions.
+    - Bed channels other than the LFE as static objects. The encoder of this project makes streams with dynamic objects only, so a third-party stream with a bed and objects is necessary.
 
 !!! note "Exclusive-mode passthrough bitstreaming is confirmed against a real receiver on Windows"
-    An Onkyo TX-RZ740 was cabled to a Windows workstation via an Nvidia GPU's HDMI audio
-    endpoint ("AV Receiver (NVIDIA High Definition Audio)"). `IsFormatSupported`
-    answered yes for both `KSDATAFORMAT_SUBTYPE_IEC61937_DOLBY_DIGITAL` and
-    `..._DOLBY_DIGITAL_PLUS` — the first real device this has ever happened on — and `forge
-    play` through `PassthroughSink` itself, not the PCM16-WAV workaround, locked the receiver
-    onto AC-3 (Dolby Digital 5.1), then E-AC-3 (Dolby Digital Plus 5.1), then a signed Atmos
-    stream (`forge atmos ... sign-objects`), which the receiver decoded as **Atmos/DD+, 48 kHz
-    in, 5.0.4 out**, with the object's motion confirmed audible — the same result the Shield app
-    got on this same receiver (see `docs/platforms/android.md`). Clean delivery throughout
-    (0 underruns on the confirming Atmos run).
+    An Onkyo TX-RZ740 was connected to the HDMI audio of an Nvidia GPU ("AV Receiver (NVIDIA High Definition Audio)"). `IsFormatSupported` accepted `KSDATAFORMAT_SUBTYPE_IEC61937_DOLBY_DIGITAL` and `..._DOLBY_DIGITAL_PLUS`. With `forge play`, the receiver identified these streams:
 
-    Getting there surfaced two real defects in `PassthroughSink`, both fixed: a cross-thread
-    WASAPI crash (`Activate`/`Initialize` on the caller's thread, `Start`/`GetBuffer` on a
-    worker thread — fine for `MonitorSink`'s shared-mode path, fatal deep inside `AUDIOSES.DLL`
-    for a real exclusive-mode bitstream client) and a stats bug where the per-callback
-    "bursts rendered" counter truncated to zero almost every WASAPI callback, hanging the CLI's
-    drain-wait loop forever after real playback had already finished. See
-    `libs/audio/src/backend/windows/passthrough.cpp`.
+    - AC-3 as Dolby Digital 5.1
+    - E-AC-3 as Dolby Digital Plus 5.1
+    - signed Atmos (`forge atmos ... sign-objects`) as **Atmos/DD+, 48 kHz in, 5.0.4 out**, with audible movement of the object and 0 underruns.
 
-    The AC-3 bursts are byte-exact against FFmpeg's `spdif` muxer, and the E-AC-3 burst framing
-    (data type 0x15, the 24576-byte/4x-carrier-rate burst, multi-syncframe accumulation, `Pd`
-    in bytes not bits) is independently verified against both FFmpeg's `spdif_header_eac3` and
-    Microsoft's own "Representing Formats for IEC 61937 Transmissions" documentation, plus
-    round-trip and real-audio unit tests — all of which held up against the real device too.
+    The Shield application gave the same result on this receiver ([Android](android.md)).
+
+    The AC-3 bursts are byte-exact against the `spdif` muxer of FFmpeg. The E-AC-3 bursts have data type 0x15, 24,576 bytes and four times the carrier rate. They agree with FFmpeg and with the Microsoft document "Representing Formats for IEC 61937 Transmissions".
 
 !!! note "An endpoint that goes away mid-stream"
-    Unplugging the cable, switching the receiver off or disabling the endpoint invalidates the
-    stream: WASAPI answers `AUDCLNT_E_DEVICE_INVALIDATED` to the render thread's next call, and
-    stops signalling the event it waits on, so a wait that times out asks the endpoint for its
-    padding rather than waiting again. Either answer stops the sink — `running()` turns false,
-    `position()` reports nothing, `submit()` refuses — and `start()` opens again with no
-    `stop()` first, on the same endpoint once it is back. `iclforge-audio-tests "[passthrough-unplug]"` and
-    `"[monitor-unplug]"` are hidden cases that take a person through it.
+    A stream becomes invalid when a person removes the cable, sets the receiver to off, or disables the device. WASAPI then answers `AUDCLNT_E_DEVICE_INVALIDATED`, or stops the event that the render thread waits for. In the two cases the sink stops:
 
-    **`[passthrough-unplug]` is confirmed**, against the same AV Receiver endpoint the exclusive-
-    mode validation above used: the cable was pulled mid-stream, and the sink noticed on its own —
-    `running()` false, `position()`/`can_submit()`/`submit()`/`paused()` all answering as a stopped
-    sink would, `flush()` returning at once, `pause()`/`resume()` both refusing with `kNotRunning`
-    — then a second `start()`, with no `stop()` in between, reopened the same endpoint and played
-    real frames once the cable went back in. `[monitor-unplug]` (`MonitorSink`'s shared-mode path)
-    has not yet been reported from this workstation's own receiver — its own hidden case opens the
-    system's current *default* render endpoint rather than a named one, so what it actually
-    exercises depends on whatever that is at the time.
+    - `running()` becomes false.
+    - `position()` gives nothing.
+    - `submit()` refuses.
 
-    `SpatialObjectSink` answers the same way, over its own two calls:
-    `BeginUpdatingAudioObjects` failing outright, or — a removed endpoint need never signal the
-    render-ready event again either — a wait that times out reading back
-    `GetMaxDynamicObjectCount` on the `ISpatialAudioClient` instead of `GetCurrentPadding`. Not
-    the stream's own `GetAvailableDynamicObjectCount`: Microsoft's reference for that call says
-    not to use it once streaming has started, since `BeginUpdatingAudioObjects` already provides
-    the same count from then on - the client-level call carries no such restriction.
-    `iclforge-audio-tests "[spatial-unplug]"` is its own hidden case, not yet run against real hardware.
+    When the device is available again, `start()` opens it. A call to `stop()` is not necessary. Three hidden tests in `iclforge-audio-tests` guide a person through this:
+
+    | Test | Result |
+    |---|---|
+    | `"[passthrough-unplug]"` | **Confirmed** with the receiver above. The sink stopped when the cable was removed. A second `start()` played after the cable was back |
+    | `"[monitor-unplug]"` | No recorded result with a receiver. The test opens the *default* output |
+    | `"[spatial-unplug]"` | No recorded run on hardware |
+
+    `SpatialObjectSink` finds the loss in one of two ways. `BeginUpdatingAudioObjects` fails, or a wait reaches its time limit and the sink then reads `GetMaxDynamicObjectCount` from `ISpatialAudioClient`. Microsoft says not to call `GetAvailableDynamicObjectCount` while a stream runs.
 
 !!! note "No EDID/ELD backend on Windows"
-    `forge play` asks a chosen sink what it actually accepts before committing to a format —
-    see [CLI → Following the sink](../forge/cli/commands.md#following-the-sink) — and that read
-    (`iclforge::audio::sink_capabilities`) exists today for ALSA and for PipeWire (see
-    [Linux](linux.md#reading-a-sinks-own-edideld)). WASAPI answers "will this
-    endpoint accept this format" (`IsFormatSupported`, what `enumerate_render_devices()` already
-    uses) but does not re-expose the sink's own raw EDID-carried Short Audio Descriptors to
-    user-mode code — the driver consumes them internally to decide what to offer and no
-    documented public API was found that hands the source data back. `play` falls back to the
-    same `IsFormatSupported` probe here, exactly as it always has.
+    On ALSA and PipeWire, `forge play` can read which formats a sink accepts ([Following the sink](../forge/cli/commands.md#following-the-sink), [Linux](linux.md#reading-a-sinks-own-edideld)). WASAPI answers if a device accepts a format (`IsFormatSupported`), but does not give the Short Audio Descriptors of the sink. There is no documented public API for them. `play` uses `IsFormatSupported`.
 
-    The one avenue checked and ruled out: WMI's `root\wmi` monitor provider
-    (`WmiMonitorID`/`WmiMonitorDescriptor`) does expose raw EDID bytes on Windows, but it is a
-    *display* API keyed to the desktop/monitor topology, not an audio one. Tried against the
-    Onkyo TX-RZ740 used for the passthrough confirmation above:
-    `Get-CimInstance -Namespace root\wmi -ClassName WmiMonitorID` sees only the two actual
-    desktop monitors on this machine (an Acer and a Samsung, both on DisplayPort); the receiver,
-    despite having a live HDMI audio endpoint WASAPI opens and plays through, is not registered
-    as a display Windows extends onto at all, so there is no WMI monitor entry to read its SADs
-    from even if this project wired one up.
+    The WMI monitor classes (`WmiMonitorID`, `WmiMonitorDescriptor` in `root\wmi`) give EDID data, but only for displays that Windows uses as a desktop. On the test computer, they did not list the Onkyo TX-RZ740, although its HDMI audio device worked.
 
 ### TrueHD (MAT)
 
-!!! warning "Not run on any platform"
-    TrueHD over HDMI (MAT) has been **built, and tested against software devices, and has not been run against a receiver on
-    Windows**. Nothing here says a receiver names the stream TrueHD. The code does what the carrier decision of 2026-10-29
-    says, which is itself provisional ([libs/containers/ERRATA.md](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/containers/ERRATA.md),
-    question 7): eight channels of 16 bits at 192 kHz for content in the 48 kHz family and 176.4 kHz for the 44.1 kHz family,
-    3,840 frames to a 61,440-byte burst. The list of what has been run is `apps/hearth/engine/src/mat_status.hpp`, and
-    the output decision quotes it.
+!!! warning "No recorded run on Windows"
+    TrueHD over HDMI (MAT) is **written, and tested without a device**. There is no recorded run with a receiver on Windows. The same receiver accepted TrueHD from [Linux](linux.md#truehd-mat) and Android. `apps/hearth/engine/src/mat_status.hpp` lists the recorded runs.
 
-Exclusive mode asks for TrueHD by `KSDATAFORMAT_SUBTYPE_IEC61937_DOLBY_MLP` (`{0000000c-0cea-0010-8000-00aa00389b71}`, taken from
-`ksmedia.h` in the 10.0.26100 SDK, and compared with the SDK's own initialiser in a test), on **eight channels** of 16 bits at the link
-rate, with the 7.1 speaker mask and the encoded fields as the other two families have them (the content rate and eight channels). Those
-last fields, and the mask, are what Microsoft's description of the MLP format would settle and this project has not seen a driver accept or
-refuse: it is why the format builders are in their own header (`libs/audio/src/backend/windows/iec61937_format.hpp`) with a test
-of every field (`test_windows_formats.cpp`). `enumerate_render_devices` asks `IsFormatSupported` for it and sets
-`supports_mat_passthrough` on a yes; nothing has opened it.
+A MAT burst has 3,840 frames of eight 16-bit channels, which is 61,440 bytes. The link rate is 192 kHz for content in the 48 kHz family, and 176.4 kHz for the 44.1 kHz family. This carrier decision is provisional ([libs/containers/ERRATA.md](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/containers/ERRATA.md), question 7).
+
+In exclusive mode, the sink asks for `KSDATAFORMAT_SUBTYPE_IEC61937_DOLBY_MLP` (`{0000000c-0cea-0010-8000-00aa00389b71}`). A test compares this value with `ksmedia.h` of the 10.0.26100 SDK. The format has **eight channels** of 16 bits at the link rate, the 7.1 speaker mask, and the content rate in the encoded fields.
+
+No driver has a recorded answer to the mask and the encoded fields. For this reason, the format code is in its own header (`libs/audio/src/backend/windows/iec61937_format.hpp`), and `test_windows_formats.cpp` tests each field. `enumerate_render_devices` calls `IsFormatSupported` for this format, and sets `supports_mat_passthrough` if the answer is yes.
 
 ### When a packet was captured, and a requested period
 
-A microphone is only useful to an application that knows *when* each sample was captured, so that
-a take or a score can be placed against a playback position. `Capture` gives that, alongside the
-samples, and stays what it was for a caller that does not ask:
+Some applications must know *when* the microphone captured each sample, for example to compare a recording with a playback position. `Capture` gives this information in a separate path:
 
-- **`Capture::stamps()`** is a second lock-free ring, one `CaptureStamp` per packet: the index of
-  the packet's first frame in the stream the ring carries (silence fill included), and the time it
-  was captured, in nanoseconds on `std::chrono::steady_clock`'s clock. WASAPI's own packet position
-  (`GetBuffer`'s QPC position, in 100 ns) is read from the performance counter, which the MSVC
-  standard library's steady clock counts from the same zero; a test holds the two to that. A
-  packet the driver flags as having a bad time gets no stamp. For a loopback the stamp is when the
-  endpoint will play the packet, a little after it arrives.
-- **`CaptureTimeline`** (`capture_timeline.hpp`) turns the last 64 stamps into the time of any
-  frame, and a frame's index back from a time, by a least-squares line through them: a driver reads
-  its clock when it gets round to it, so the mean of a run of stamps is better than the nearest.
-  It also reports the rate the device actually runs at.
-- **`Capture::start(device, kind, CaptureOptions)`** can ask for a packet period in frames. Where
-  the engine has a shared-mode period of that size (`IAudioClient3`) the stream opens at the nearest
-  it offers; otherwise it opens as before. **`Capture::timing()`** says what was given: the period
-  and the endpoint's buffer.
+- **`Capture::stamps()`** is a second lock-free ring, with one `CaptureStamp` for each packet. A stamp has the index of the first frame of the packet, and the capture time in nanoseconds on `std::chrono::steady_clock`. The time comes from the QPC position of `GetBuffer`. If the driver marks the time as incorrect, there is no stamp. For a loopback, the stamp is the time when the device will play the packet.
+- **`CaptureTimeline`** (`capture_timeline.hpp`) converts a frame index to a time, and a time to a frame index. It fits a line through the last 64 stamps, which is more accurate than one stamp. It also gives the true rate of the device.
+- **`Capture::start(device, kind, CaptureOptions)`** can ask for a packet period in frames. If the device supports shared-mode periods (`IAudioClient3`), the stream opens at the nearest one. If not, it opens at the default period. **`Capture::timing()`** gives the period and the buffer size.
 
-What this does *not* tell a caller is the delay between a sound and the microphone's stamp: the
-device and its driver add some. On the development workstation (a webcam's microphone and the
-motherboard's speakers, Windows 11 build 26200) a click handed to the render stream reached the
-application through the microphone about 130 ms later, with less than a millisecond of spread, and
-the engine's smallest shared-mode period (10 ms for both endpoints) bought nothing. A caller that
-needs the figure for its own equipment has to measure it.
+The stamps do *not* include the delay between the sound and the stamp, which comes from the device and its driver. On the development workstation, a click reached the application through the microphone after about 130 ms, with a variation of less than 1 ms. The smallest shared-mode period of the two devices is 10 ms, so a shorter period was not available. An application that needs this delay must measure it.
 
 ### Per-process loopback and device notifications
 
-Two more WASAPI paths, added to the shared audio layer for [Crucible](../crucible/index.md)
-and available to anything else that links it, both Windows-only in the backend tree:
+Two more WASAPI functions are in the shared audio layer. [Crucible](../crucible/index.md) uses them:
 
-- **`Capture::start_process_loopback(pid, mode, format)`** — `ActivateAudioInterfaceAsync`
-  with `AUDIOCLIENT_ACTIVATION_TYPE_PROCESS_LOOPBACK`, which captures what one process tree
-  renders and nothing else, whichever endpoint it renders to. Needs Windows 10 build 20348 or
-  later; `process_loopback_available()` asks the kernel (`RtlGetVersion`, not the manifest-bound
-  `GetVersionEx`) and `audio_backend().process_loopback` reports the same answer. A
-  process-loopback client has no `GetMixFormat`, so the caller states the format and the engine
-  converts — 48 kHz float at two or eight channels is confirmed. The tap is polled and
-  silence-filled exactly like endpoint loopback, because a quiet process delivers no packets.
-  The library refuses a process id nobody owns (`kProcessNotFound`) because the OS does not: such
-  a tap activates and delivers zeros forever, as does a tap whose process has since exited.
-- **`DeviceWatcher`** — `IMMNotificationClient` registered with the MMDevice enumerator on a
-  worker thread that owns the COM apartment. Default-changed events are delivered for the
-  console role only (the one every sink in this tree opens; the other two roles would report
-  the same change twice more), and property-value changes (a volume nudge, a rename) are
-  dropped as noise. The listener is hand-rolled `IUnknown` rather than a WRL `RuntimeClass`,
-  for the same include-order reason `capture.cpp` spells its GUIDs out by hand.
+- **`Capture::start_process_loopback(pid, mode, format)`** captures the sound of one process tree on any output device, in the format that the caller gives. It must have Windows 10 build 20348 or later (`process_loopback_available()` reports this). Two and eight channels of 48 kHz float are confirmed. When the process is silent, the function fills the gap with silence. It refuses a process id that does not exist (`kProcessNotFound`), because Windows accepts such an id and gives zeros.
+- **`DeviceWatcher`** reports device changes through `IMMNotificationClient`, on a worker thread. It reports a new default device for the console role only, which is the role that all outputs in this tree use. It does not report changes of properties, such as the volume or the name.
 
 !!! note "Both confirmed on the development workstation, 2026-09-03"
-    Through the raw WASAPI spike first (`apps/crucible/spikes/README.md`, S1: sixteen taps at
-    once, exact separation, the mute and exclusive-mode hazards) and then through these library
-    entry points themselves (`s1_library_tap`), on Windows 11 build 26200. Not yet exercised on
-    a hosted CI runner beyond the device-free contract in `libs/audio/tests/test_audio_backend.cpp`,
-    which does start and stop a real watcher wherever the backend exists.
+    The tests were on Windows 11 build 26200, first with WASAPI directly (`apps/crucible/spikes/README.md`, S1) and then with these library functions. Sixteen taps at the same time gave fully separate sound. In CI, `libs/audio/tests/test_audio_backend.cpp` starts and stops a watcher, and tests nothing more of these functions.
 
-`MonitorSink::start` also takes a `low_latency` flag, added for the demo's one-block mode: it
-asks `IAudioClient3::GetSharedModeEnginePeriod` for the engine's smallest shared-mode period
-for the stream's format and opens with `InitializeSharedAudioStream` at that, falling back to
-the default period where the interface is missing or the engine refuses the format at that
-size; the other backends take the flag and ignore it. On the workstation's Realtek endpoint
-it changes nothing, and the spike's `period_probe` (`apps/crucible/spikes/s5_latency/`) says
-why: the engine answers 480 frames, 10 ms, for the default, fundamental, minimum and maximum
-period alike, for the demo's float format and for the mix format both. `IAudioClient`'s
-"minimum 3 ms" device period is the exclusive-mode floor, not a shared-mode offer. A device
-that offers 2.7 ms will get it; this one does not.
+**Low latency.** `MonitorSink::start` has a `low_latency` option. It gets the smallest shared-mode period from `IAudioClient3::GetSharedModeEnginePeriod`, and opens the stream at that period. If this is not possible, it uses the default period. The other backends ignore the option.
+
+On the Realtek device of the workstation, the option changes nothing. The default, fundamental, minimum and maximum periods are all 480 frames (10 ms), as `period_probe` shows (`apps/crucible/spikes/s5_latency/`). The "minimum 3 ms" period of `IAudioClient` is for exclusive mode.
 
 ### Passthrough capture
 
-The reverse direction — a WASAPI endpoint *delivering* IEC 61937 rather than PCM, which is what
-an HDMI or S/PDIF capture card gives, and what a render-endpoint loopback gives when the app
-playing into it is bitstreaming — is the same framing read backwards, and the same facts govern
-it. The bursts arrive as ordinary PCM16 samples: `IAudioClient` has no way to say "this is
-Dolby Digital", and `Capture` converts them to float by dividing by 32768, which loses nothing.
+An HDMI or S/PDIF capture card can give IEC 61937 bursts in the place of PCM. The loopback of an output device can also do this, if an application sends a bitstream to it. WASAPI gives the bursts as PCM16 samples, and does not identify the codec. `Capture` converts them to float with a division by 32768, which loses no data.
 
-`iclforge::containers::iec61937::PassthroughDetector` recognises the framing from those floats — a `Pa`/`Pb`
-preamble at a repetition period with a syncframe behind it (`0x0B77` for AC-3 and E-AC-3, the
-AC-4 sync word for AC-4) — and `forge record`
-switches to writing the elementary stream instead of encoding the bursts as audio; `forge
-live` stops with an error instead. `forge unspdif` does the same job on a capture already
-saved to disk. `carrier_from_capture` is the conversion back to PCM16 words, exact for all
-65536 of them.
+`iclforge::containers::iec61937::PassthroughDetector` finds the bursts in those samples. It looks for a `Pa`/`Pb` preamble at a constant period. A sync word must be after the preamble: `0x0B77` for AC-3 and E-AC-3, or the AC-4 sync word. `carrier_from_capture` converts the samples back to PCM16, and is exact for all 65,536 values.
+
+| Command | Result |
+|---|---|
+| `forge record` | Writes the elementary stream |
+| `forge live` | Stops with an error |
+| `forge unspdif` | Does the same work as `record`, on a file |
 
 !!! warning "Passthrough capture has never been confirmed against a real capture device"
-    No HDMI or S/PDIF capture card, and no loopback of a bitstreaming player, has been
-    available during development — the same gap the passthrough *output* side has, from the same
-    missing hardware. What is verified: the burst de-framing itself round-trips byte-exactly
-    against both this project's own wrapper and FFmpeg's `spdif` muxer, for AC-3 and E-AC-3 and
-    for both 16-bit word orders; the float→PCM16 recovery is exact for every int16 value; and
-    the detector reaches "not a bitstream" on real audio and silence alike. What is not: that a
-    real device's samples reach `Capture` unmodified in the first place. A shared-mode endpoint
-    that resamples or mixes would destroy the bursts before anything here saw them, which shows
-    up as no detection rather than as wrong output.
+    No capture card, and no loopback of a player that sends a bitstream, was available for a test. These items are confirmed without hardware:
+
+    - The burst code is byte-exact in the two directions against the wrapper of this project and the `spdif` muxer of FFmpeg. This is for AC-3 and E-AC-3, with the two 16-bit word orders.
+    - The conversion from float to PCM16 is exact.
+    - The detector finds no bitstream in music or silence.
+
+    It is not known if the samples of a real device arrive with no change. A shared-mode device that converts the rate or mixes sounds destroys the bursts. The detector then finds nothing.
 
 ## Qt (the windows: GUI, Hearth, Crucible)
 
-`forge-gui` needs a **prebuilt Qt 6.5+ kit**, discovered by `cmake/icl/FindQt6.cmake` — never from
-vcpkg. Hearth's and Crucible's windows need Qt 6.8 or later; on an older kit each is skipped with
-a warning and its engine still builds. CI installs Qt 6.10.3. `ICLFORGE_BUILD_GUI` defaults **ON**
-on Windows. `FindQt6.cmake` widens
-`CMAKE_PREFIX_PATH` to the usual install roots (`C:/Qt`, `%USERPROFILE%/Qt`, `D:/Qt`); to point
-at a specific kit explicitly:
+`forge-gui` must have a **prebuilt Qt kit, 6.5 or later**. `cmake/icl/FindQt6.cmake` finds it. Qt never comes from vcpkg. The windows of Hearth and Crucible need Qt 6.8 or later. With an older kit, the build gives a warning, and builds only their engines. CI uses Qt 6.10.3.
+
+`ICLFORGE_BUILD_GUI` is **ON** by default on Windows. `FindQt6.cmake` looks in `C:/Qt`, `%USERPROFILE%/Qt` and `D:/Qt`. To select a kit:
 
 ```bash
 cmake --preset config-windows-msvc-debug -DICLFORGE_QT_ROOT=D:/Qt/6.8.3/msvc2022_64
 ```
 
-See [Qt](../building.md#qt) for the full discovery order and options.
+[Qt](../building.md#qt) has the full search order and the options.
 
 ## Building
 
@@ -362,9 +189,7 @@ cmake --build --preset build-windows-msvc-debug
 ctest --preset test-windows-msvc-debug
 ```
 
-Drop `-debug` for a Release build. The window of Hearth builds by default (`ICLFORGE_BUILD_HEARTH`
-is on); Crucible is opt-in with `-DICLFORGE_BUILD_CRUCIBLE=ON`. Swap `msvc` for `llvm`
-throughout to build with clang-cl instead:
+For a Release build, remove `-debug`. Hearth builds by default (`ICLFORGE_BUILD_HEARTH` is on). To build Crucible, add `-DICLFORGE_BUILD_CRUCIBLE=ON`. To build with clang-cl, use `llvm` in the place of `msvc`:
 
 ```bash
 cmake --preset config-windows-llvm-debug
@@ -372,12 +197,13 @@ cmake --build --preset build-windows-llvm-debug
 ctest --preset test-windows-llvm-debug
 ```
 
-A vcpkg checkout is needed (`ICL_VCPKG_STORE` makes one on the first configure, or `VCPKG_ROOT`
-names yours; see [building.md](../building.md#which-vcpkg-a-configure-uses)). It supplies Catch2 and {fmt}, mbedTLS, cpp-httplib,
-libFLAC, Opus and mdns through the `hearth` feature the desktop presets select, and Boost and
-Tracy only if you opt into the `adm`/`profiling` features; see [building.md](../building.md). See
-[Presets](../building.md#presets) for the full preset table and the `ci-windows-msvc` /
-`ci-windows-llvm` workflow presets that chain all three steps.
+A vcpkg checkout is necessary. `ICL_VCPKG_STORE` makes one at the first configure, or `VCPKG_ROOT` gives the path of yours ([which vcpkg](../building.md#which-vcpkg-a-configure-uses)). It supplies these packages:
+
+- Catch2 and {fmt}
+- mbedTLS, cpp-httplib, libFLAC, Opus and mdns, through the `hearth` feature that the desktop presets select
+- Boost and Tracy, only if you select the `adm` and `profiling` features.
+
+[Presets](../building.md#presets) has the full table. The workflow presets `ci-windows-msvc` and `ci-windows-llvm` do the three steps with one command.
 
 ## Packaging
 
@@ -385,122 +211,59 @@ Tracy only if you opt into the `adm`/`profiling` features; see [building.md](../
 cpack --preset pack-windows-msvc
 ```
 
-Produces a ZIP, plus an NSIS installer on top if `makensis` is on `PATH` (CI's `windows-msvc` leg
-installs it via Chocolatey automatically and fails the leg if the installer doesn't come out the
-other end — see [releasing.md](../releasing.md#winget-manifest); locally, install NSIS yourself
-or `cpack` falls back to ZIP-only with a `message(WARNING ...)` explaining why).
-`pack-windows-llvm` is the clang-cl equivalent, and `pack-windows-msvc-arm64` the ARM64 one
-(below). `windows-msvc` is the only leg packaged in ordinary runs — CI packages it in every run
-that builds it (the run after a merge, the nightly run) and uploads the result as a workflow
-artifact, a standing smoke test of the packaging path; a tagged release packages every
-`release_package` leg (Windows x64 and ARM64, Linux x64 and arm64, macOS). See
-[Packaging](../building.md#packaging).
+This makes a ZIP. If `makensis` is on `PATH`, it also makes an NSIS installer. If not, `cpack` gives a warning. For clang-cl, use `pack-windows-llvm`. For ARM64, use `pack-windows-msvc-arm64`.
 
-An x64 installer built from main (`iclforge-<version>-win64.exe`) carries `forge`, `forge-gui` and
-`hearth`; the one in v0.10.0-beta.1, the latest release, predates Hearth's packaging and
-carries the first two. The Start Menu folder has an entry for `forge-gui`, one for `hearth`, and
-a "forge command prompt" with the install's `bin` on `PATH`. The ZIP splits by component: the
-runtime archive, an `iclforge-dev-*` library archive, an `iclforge-hearth-*` archive and an
-`iclforge-crucible-*` archive, of which the release has the first two. Crucible stays out of the
-installer while its driver is test-signed (`cmake/CPackProjectConfig.cmake`).
+CI packages `windows-msvc` in each run that builds it, as a test of the packaging. That leg installs NSIS, and fails if there is no installer. A release packages all `release_package` legs: Windows x64 and ARM64, Linux x64 and arm64, and macOS. See [Packaging](../building.md#packaging) and [the winget manifest](../releasing.md#winget-manifest).
 
-The NSIS installer also registers `.ac3` and `.ec3` as `IclForge.Stream`, pointing
-`shell\open\command` at the installed `hearth.exe` (`forge-gui.exe` in a build with no Hearth)
-and nudging Explorer to pick up the change with `SHChangeNotify`, and reverses both keys on
-uninstall — `CPACK_NSIS_EXTRA_INSTALL_COMMANDS`/`_UNINSTALL_COMMANDS` in `cmake/Packaging.cmake`.
-Nothing registers `.ac4`. The installer and every binary in it are unsigned (Authenticode signing
-waits on a certificate), so SmartScreen may warn on install. CI builds and verifies the installer
-itself in every run that packages Windows; running it and double-clicking a `.ac3` file to confirm the file association
-end to end is still a manual, unautomated check.
+**The x64 installer** (`iclforge-<version>-win64.exe`) contains `forge`, `forge-gui` and `hearth`. The Start Menu folder has an entry for `forge-gui`, an entry for `hearth`, and a "forge command prompt" with the `bin` folder on `PATH`. Crucible is not in the installer, because its driver has a test signature only (`cmake/CPackProjectConfig.cmake`).
+
+**The ZIP archives** are one for each component: the runtime, `iclforge-dev-*` (the library), `iclforge-hearth-*` and `iclforge-crucible-*`. v0.11.0-beta.1 has all four for x64.
+
+**File types.** The installer registers `.ac3` and `.ec3` as `IclForge.Stream`, and opens them with `hearth.exe`. In a build without Hearth, it uses `forge-gui.exe`. The uninstaller removes the two keys. The commands are in `cmake/Packaging.cmake`. Nothing registers `.ac4`.
+
+The installer and its programs have no signature, because the project has no certificate. Thus SmartScreen can give a warning. CI builds the installer and examines it, but does not install it. The test of a file that opens from Explorer is manual.
 
 ## Windows Firewall
 
-`hearth` and `hearth-testsink` each open a socket a Windows Firewall rule has to allow:
-`hearth`'s mDNS browse for `_sendspin._tcp` players, and `hearth-testsink`'s own Sendspin
-listener and mDNS advertisement. Rather than leave this to Windows' own "these features have been
-blocked" prompt, `iclforge::sendspin::firewall::ensure_inbound_rule()`
-(`libs/sendspin/include/iclforge/sendspin/firewall.hpp`) adds the rule itself, through the same
-`INetFwPolicy2` COM policy object the Settings app's firewall page edits, the first time it finds
-none already there for that executable and port.
+`hearth` and `hearth-testsink` each open a socket that Windows Firewall must permit. `hearth` looks for `_sendspin._tcp` players with mDNS. `hearth-testsink` has a Sendspin listener and an mDNS announcement.
 
-Adding a rule needs an elevated token. `ensure_inbound_rule()` adds it directly when the calling
-process is already elevated; otherwise, on an interactive desktop session, it relaunches its own
-executable once with a UAC prompt (`--ac3-sendspin-firewall-helper`,
-`maybe_run_as_firewall_helper_and_exit()` in the same header) to make just that one COM call, then
-returns to running unelevated. A non-interactive session - a service, a CI runner - is left for
-Windows' own prompt instead, same as before this existed. Every rule is scoped to the private and
-domain network profiles only, never public, and to `LocalSubnet`: this only ever opens LAN
-discovery/streaming traffic to the executable that is actually listening, never to the internet or
-to a different program.
+`iclforge::sendspin::firewall::ensure_inbound_rule()` (`libs/sendspin/include/iclforge/sendspin/firewall.hpp`) adds the rule if there is no rule for that program and port. It uses the `INetFwPolicy2` COM object, as the Settings application does. A program must have administrator rights to add a rule:
 
-A loopback-only bind needs none of this - Windows does not gate loopback traffic - and is skipped
-before `ensure_inbound_rule()` is ever called. `hearth-testserver`'s own `ServerHost` and
-reference sink are loopback-only today and so never reach it; the Sendspin and Hearth test binaries' own `ServerHost`
-fixtures are the same. Linux and macOS build a no-op implementation of the same two functions and
-never show a prompt of any kind.
+- **If the program has the rights**, the function adds the rule.
+- **If not, in a desktop session**, the function starts the same program again, with a UAC prompt (`--ac3-sendspin-firewall-helper`). That second process adds the rule and stops. The first process continues without administrator rights.
+- **In a session without a desktop**, for example a service or a CI runner, the function does nothing. The prompt of Windows applies.
+
+Each rule is only for the private and domain network profiles, and only for `LocalSubnet`. Thus it opens the program to the local network, and never to the internet.
+
+A program that uses only the loopback address needs no rule, and does not call the function. This is the case for `hearth-testserver` and for the test programs of Sendspin and Hearth. On Linux and macOS, the two functions do nothing.
 
 ## ARM64
 
-A third Windows leg, `windows-msvc-arm64`, runs on GitHub's hosted `windows-11-vs2026-arm` runner,
-an ARM64 host. It shares every file the two x64 legs above use; only
-the vcpkg triplet and the resolved MSVC tools directory differ. It is `experimental: true`
-(`continue-on-error`, so a failure fails no run) and belongs to the nightly tier, so it runs in
-the nightly run and in a release, not after each merge (`.github/ci/legs.jsonc`). Its packages
-have shipped since v0.10.0-beta.1.
+The `windows-msvc-arm64` leg runs on the `windows-11-vs2026-arm` runner of GitHub, which is an ARM64 computer. It uses the same files as the x64 legs, but a different vcpkg triplet and MSVC directory. The leg is experimental (`continue-on-error`), so its failure does not stop a run. It runs each night and in a release (`.github/ci/legs.jsonc`).
 
-**Toolchain.** `cmake/vcpkg/triplets/arm64-windows-msvc.cmake` sets `VCPKG_TARGET_ARCHITECTURE
-arm64` (same CRT/library linkage policy as `x64-windows-msvc.cmake`).
-`cmake/toolchains/windows.msvc.toolchain.cmake` resolves the target-appropriate MSVC tools
-subdirectory the same way `linux.gcc.toolchain.cmake`/`macos.llvm.toolchain.cmake` already resolve
-their own arm64 legs — generically, not hardcoded — and, for the arm64 case specifically, tries
-more than one candidate directory: `bin/Hostarm64/arm64` (a native ARM64-hosted toolset) first,
-falling back to `bin/Hostx64/arm64` (the x64-hosted cross toolset, which also produces ARM64
-binaries, via x64 tools running under Windows' x64 emulation).
-`cmake/toolchains/windows.msvc.environment.cmake`'s `vcvarsall.bat` bootstrap and
-icl-common-infra's `setup-msvc-env` CI-side environment loader probe the same pair of
-`vcvarsall.bat` arguments (`arm64` native, then `amd64_arm64` cross), since the target
-architecture's CRT/Windows SDK library directories have to match whichever compiler actually got
-picked, or linking fails outright with a machine-type mismatch.
+**Toolchain.** The triplet is `cmake/vcpkg/triplets/arm64-windows-msvc.cmake`. The toolchain file looks for the compiler in this order:
 
-On the runner's `windows-11-vs2026-arm64` image (version 20260920.164.1) the first candidate
-wins. The leg's log of 2026-09-28 shows `vcvarsall.bat arm64` succeeding and MSVC toolset
-14.51.36231 under `bin\HostARM64\ARM64`, the toolset version the x64 legs report. That run built
-the CLI and passed all 2,984 ctest cases. The image before it, `windows-11-arm`, carried MSVC
-14.44.35207 (VS2022), which is why the "Report and assert toolchain versions" step in
-`.github/actions/build-leg/action.yml` only prints the toolset for this leg instead of asserting
-the pin the x64 legs share; the exception is still in place.
+1. `bin/Hostarm64/arm64`, the native ARM64 tools.
+2. `bin/Hostx64/arm64`, the x64 tools that make ARM64 programs. Windows runs them with its x64 emulation.
 
-**CLI-only, for now.** Unlike every other packageable Windows/Linux/macOS leg, `windows-msvc-arm64`
-does not build `forge-gui` — `ICLFORGE_BUILD_GUI` is off in `CMakePresets.json`'s
-`windows-msvc-arm64` preset. Qt's only Windows ARM64 kit for the pinned 6.10.3 (Qt has offered one
-since 6.8) is `win64_msvc2022_arm64_cross_compiled` (`python -m aqt list-qt windows desktop --arch
-6.10.3`) — a cross-compile kit that expects a paired `win64_msvc2022_64` install to supply its
-host build tools (`moc`/`uic`/`rcc`), and `aqtinstall`/`jurplel/install-qt-action` have a
-documented CI bug against exactly that combination (`qtpaths.bat` pointing at the wrong x64
-setup). That is complexity a *native*-ARM64-host build doesn't need for a first pass, so this
-leg stays CLI-only. Revisiting this is a natural fast-follow once Qt ships a native-hosted ARM64
-Windows kit.
+`vcvarsall.bat` has the same two options (`arm64`, then `amd64_arm64`). The compiler and the libraries must agree, or the link fails.
 
-**Gold-reference gate.** `choco`'s `ffmpeg` package is x64-only, so this leg installs a static
-`win-arm64` FFmpeg build from
-[BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds/releases) (a dated `autobuild-*`
-release, pinned in the "Install ffmpeg (Windows ARM64)" step of `_ci-windows.yml`) instead of
-`choco install ffmpeg`.
+The run of 2026-09-28 used the native tools, MSVC 14.51.36231, which is the version of the x64 legs. It built the CLI and passed all 2,984 tests. In `.github/actions/build-leg/action.yml`, the version check prints the version for this leg and does not compare it with the pinned version.
 
-**Unsigned binaries.** Like every other Windows binary this project ships today, this leg's output
-is unsigned — Authenticode signing is blocked project-wide on acquiring a
-certificate, not on code, and that applies here exactly as it does to the x64 legs. It is worth
-stating plainly for ARM64 specifically: SmartScreen will warn on install, and an ARM64 user has
-fewer alternative trusted sources to fall back on than an x64 user does.
+**CLI only.** `ICLFORGE_BUILD_GUI` is off in the `windows-msvc-arm64` preset. The Windows ARM64 kit of Qt 6.10.3 (`win64_msvc2022_arm64_cross_compiled`) is for cross-compilation, and must have a second x64 kit for its tools. `aqtinstall` has a documented problem with that pair. A native ARM64 kit from Qt can change this.
+
+**Gold-reference gate.** The `ffmpeg` package of Chocolatey is x64 only. This leg installs a static `win-arm64` build from [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds/releases). The version is pinned in the "Install ffmpeg (Windows ARM64)" step of `_ci-windows.yml`.
+
+**No signature.** The programs of this leg have no signature, as on x64. SmartScreen gives a warning at installation.
 
 ## CI
 
-`windows-msvc` and `windows-llvm` run in the run after a merge to main, and `windows-msvc-arm64`
-in the nightly run; Windows MSVC also builds in the merge queue. The stages are set out in
-[CI for many agents](../ci-agentic.md#the-stages), and the full matrix, including the Linux and
-macOS legs and the coverage and FFmpeg-validation jobs, is in
-[Verified configuration](../building.md#verified-configuration). CI runs the CLI and GUI on both
-x64 Windows legs; the ARM64 leg runs the CLI only (see above) and fails no run while it proves
-itself out. A separate `windows-driver` job builds Crucible's null-sink driver, test-signed, on
-GitHub's `windows-latest` whenever the Windows lane runs, and alone when a `ci.yml` dispatch names
-it (`-f legs=windows-driver`; see [the driver page](windows-driver-acx.md)).
+| Run | Windows legs |
+|---|---|
+| Merge queue | `windows-msvc` |
+| After a merge to main | `windows-msvc`, `windows-llvm` |
+| Nightly | `windows-msvc-arm64` also |
+
+The x64 legs test the CLI and the GUI. The ARM64 leg tests the CLI only. [The stages](../ci-agentic.md#the-stages) and [Verified configuration](../building.md#verified-configuration) show the full matrix.
+
+The `windows-driver` job builds the null-sink driver of Crucible with a test signature. It runs on `windows-latest` each time the Windows legs run. To run only this job, start `ci.yml` with `-f legs=windows-driver`. See [the driver page](windows-driver-acx.md).

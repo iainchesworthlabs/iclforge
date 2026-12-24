@@ -101,6 +101,7 @@ struct Recording {
     std::vector<m::PlayerStream> started;
     std::vector<std::vector<std::uint8_t>> chunks;
     std::vector<std::int64_t> chunk_times;
+    std::vector<std::int64_t> cleared_from;
     int ended = 0;
     // _iclforge_player@v1
     std::vector<ac::StreamStart> burst_started;
@@ -138,6 +139,10 @@ class FakeStream final : public iclforge::sink::StreamOutput {
         return true;
     }
     void clear() override {}
+    void clear_from(std::int64_t local_time) override {
+        const std::lock_guard lock(recording_->mutex);
+        recording_->cleared_from.push_back(local_time);
+    }
     void end() override {
         const std::lock_guard lock(recording_->mutex);
         ++recording_->ended;
@@ -302,7 +307,7 @@ struct Dialled {
     std::unique_ptr<iclforge::sendspin::SessionDriver> driver;
 
     Dialled(const iclforge::sink::Sink& sink, const iclforge::sendspin::noise::KeyPair& identity)
-        : server({.identity = identity, .name = "Test server", .languages = {}, .max_message_bytes = 1 << 22}, keys,
+        : server({.identity = identity, .name = "Test server", .languages = {}, .source_codecs = {}, .max_message_bytes = 1 << 22}, keys,
                  events, clock) {
         auto dialled = websocket::connect("ws://127.0.0.1:" + std::to_string(sink.port()) + "/sendspin");
         REQUIRE(dialled.has_value());
@@ -337,12 +342,12 @@ struct Dialled {
         });
     }
 
-    bool pair(m::PairMethod method, std::optional<m::CodeFormat> format, std::int32_t pin_length) {
+    bool pair(m::PairMethod method, std::optional<m::CodeFormat> format) {
         return call([&] {
             return server.activate({.activities = {m::Activity::kPairing},
                                     .active_roles = std::vector<std::string>{},
                                     .pairing = m::PairingActivation{
-                                        .method = method, .format = format, .pin_length = pin_length, .languages = {}}});
+                                        .method = method, .format = format}});
         });
     }
 };
@@ -766,7 +771,7 @@ TEST_CASE("sink: what the server says is playing names an item with no lyrics, a
     CHECK(frame.artist == "The document");
 
     // The server clears it: the document's tags are what is left.
-    REQUIRE(server.call([&] { return server.server.send_state({.metadata = std::optional<iclforge::sendspin::metadata::State>{}}); }));
+    REQUIRE(server.call([&] { return server.server.send_state({.metadata = iclforge::sendspin::metadata::State{}}); }));
     REQUIRE(log.wait("metadata cleared"));
     frame = (*sink)->lyric_frame();
     CHECK(frame.title == "Test song");
@@ -881,7 +886,7 @@ TEST_CASE("sink: the status says who is connected, for what, and the code a serv
     const iclforge::sendspin::noise::KeyPair identity = generated();
     Dialled server(**sink, identity);
     // A server that asks to pair by a code: the sink shows one, and says so in its status.
-    REQUIRE(server.pair(m::PairMethod::kDynamicCode, m::CodeFormat::kDigits, 6));
+    REQUIRE(server.pair(m::PairMethod::kDynamicCode, m::CodeFormat::kDigits));
     REQUIRE(log.wait("PAIRING CODE"));
     iclforge::sink::Sink::Status pairing = (*sink)->status();
     REQUIRE(pairing.connections.size() == 1);
@@ -962,7 +967,7 @@ TEST_CASE("sink: a server pairs by the dynamic code the sink shows, and is then 
 
     const iclforge::sendspin::noise::KeyPair identity = generated();
     Dialled server(**sink, identity);
-    REQUIRE(server.pair(m::PairMethod::kDynamicCode, m::CodeFormat::kDigits, 6));
+    REQUIRE(server.pair(m::PairMethod::kDynamicCode, m::CodeFormat::kDigits));
     REQUIRE(server.events.wait([&] { return server.events.code_wanted; }));
     REQUIRE(log.wait("PAIRING CODE "));
     std::string shown = log.code().value_or("");

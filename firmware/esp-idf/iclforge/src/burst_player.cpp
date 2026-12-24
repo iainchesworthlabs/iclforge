@@ -52,6 +52,7 @@
 #include "iclforge/decoder_keep.hpp"
 #include "iclforge/object_limit.hpp"
 #include "iclforge/pcm_unpack.hpp"
+#include "iclforge/stream_cuts.hpp"
 
 namespace iclforge {
 namespace {
@@ -123,7 +124,8 @@ struct Header {
     std::uint8_t data_type = 0;
     std::uint16_t pc = 0;
     std::uint16_t pd = 0;
-    std::uint16_t reserved = 0;
+    // A PCM chunk's: the cuts made before it was queued (StreamCuts).
+    std::uint16_t cuts = 0;
     std::uint32_t generation = 0;
     std::int32_t sample_rate = 0;
     std::int32_t channels = 0;
@@ -205,6 +207,7 @@ struct BurstPlayer::Impl {
     std::uint8_t* receive_buffer = nullptr;
     std::size_t entry_bytes = 0;
     std::atomic<std::uint32_t> generation{1};
+    StreamCuts cuts;
 
     TaskHandle_t task = nullptr;
     // Whether the stack was made with caps (BurstPlayerConfig::stack_in_psram): freed only by
@@ -1742,6 +1745,12 @@ struct BurstPlayer::Impl {
             invalid_chunks.fetch_add(1);
             return;
         }
+        const std::size_t frames =
+            cuts.kept(header.cuts, header.server_us, samples.size() / frame_bytes, pcm_format.sample_rate);
+        if (frames == 0) {
+            // Taken back since it was queued.
+            return;
+        }
         if (!have_origin) {
             have_origin = true;
             origin_server_us = header.server_us;
@@ -1750,7 +1759,6 @@ struct BurstPlayer::Impl {
         mark(first, local_of(header));
         decoded_frame = first;
         ++bursts_played;
-        const std::size_t frames = samples.size() / frame_bytes;
         const iclforge::ac3::eac3::chanmap::Layout bed =
             iclforge::ac3::eac3::chanmap::expand(iclforge::ac3::eac3::chanmap::acmod_map(channels == 1 ? iclforge::ac3::Acmod::k1_0 : iclforge::ac3::Acmod::k2_0, false));
         if (!serving.fold && (!renderer_bed || !same_layout(*renderer_bed, bed))) {
@@ -2211,6 +2219,8 @@ void BurstPlayer::clear() {
     impl_->send(header, {}, true);
 }
 
+void BurstPlayer::clear_pcm_from(std::int64_t server_us) { impl_->cuts.cut(server_us); }
+
 void BurstPlayer::end() {
     Header header;
     header.kind = Kind::kEnd;
@@ -2233,6 +2243,7 @@ void BurstPlayer::burst(const ss::BurstChunk& chunk, std::int64_t local_us) {
 void BurstPlayer::pcm(std::span<const std::uint8_t> frame, std::int64_t server_us, std::int64_t local_us) {
     Header header;
     header.kind = Kind::kPcm;
+    header.cuts = impl_->cuts.count();
     header.generation = impl_->generation.load();
     header.local_us = local_us;
     header.server_us = server_us;

@@ -388,6 +388,7 @@ class Profile:
     early_cut_ratio: float
     early_cut_end_db: float
     cut_ratio: float
+    max_cut_db: float
     attack_ms: float
     release_ms: float
     def __init__(self, **kwargs: float) -> None: ...

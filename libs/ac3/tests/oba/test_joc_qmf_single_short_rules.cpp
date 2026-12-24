@@ -21,13 +21,13 @@
 // one (ReconstructionState::qmf_single_precision, what a decoder built with a float decode
 // scalar runs - the ESP32-S3 and ESP32-P4 images) and the short syncframe one. Both now settle
 // §6.6.5's rule once for an object and a timeslot and run one loop for it (joc_qmf_mix.hpp), where
-// they used to decide it for every band or every subband. These tests hold them to the code they
-// replaced, to the bit:
+// they used to decide it for every band or every subband. These tests hold them to that plainer
+// form, to the bit:
 //
 //   - each row loop against the per-element expression it stands for, on the intermediate values
 //     (a mixing coefficient that differs in its last bit seldom survives the rounding to the
 //     decoded float, so a comparison of the decoded samples alone cannot see it);
-//   - the whole reconstruction against a plain transcription of the old function, over every
+//   - the whole reconstruction against a function that decides it for every subband, over every
 //     rule, frame after frame (the state each frame leaves the next is checked too).
 //
 // The coefficients and the sums are the same IEEE operations in the same order, so a reciprocal
@@ -142,28 +142,9 @@ TEST_CASE("the single precision mixing rows match the per band expression to the
                 static_cast<float>(dsp::kQmfSlotsPerFrame);
             got.fill(kGuard);
             want.fill(kGuard);
-            mix::single::tail_blend<true, true>(got.data(), dq0.data(), previous.data(),
-                                                older.data(), tail_frac, bands);
+            mix::single::blend(got.data(), older.data(), previous.data(), tail_frac, bands);
             for (std::size_t b = 0; b < bands; ++b) {
                 want[b] = older[b] + tail_frac * (previous[b] - older[b]);
-            }
-            check();
-
-            got.fill(kGuard);
-            want.fill(kGuard);
-            mix::single::tail_blend<true, false>(got.data(), dq0.data(), previous.data(), nullptr,
-                                                 tail_frac, bands);
-            for (std::size_t b = 0; b < bands; ++b) {
-                want[b] = previous[b] + tail_frac * (previous[b] - previous[b]);
-            }
-            check();
-
-            got.fill(kGuard);
-            want.fill(kGuard);
-            mix::single::tail_blend<false, false>(got.data(), dq0.data(), nullptr, nullptr,
-                                                  tail_frac, bands);
-            for (std::size_t b = 0; b < bands; ++b) {
-                want[b] = dq0[b] + tail_frac * (dq0[b] - dq0[b]);
             }
             check();
         }
@@ -177,8 +158,7 @@ TEST_CASE("the single precision mixing rows match the per band expression to the
             for (const float fraction : {whole, first}) {
                 got.fill(kGuard);
                 want.fill(kGuard);
-                mix::single::smooth_from_previous(got.data(), dq0.data(), previous.data(),
-                                                  fraction, bands);
+                mix::single::blend(got.data(), previous.data(), dq0.data(), fraction, bands);
                 for (std::size_t b = 0; b < bands; ++b) {
                     want[b] = previous[b] + fraction * (dq0[b] - previous[b]);
                 }
@@ -186,7 +166,7 @@ TEST_CASE("the single precision mixing rows match the per band expression to the
             }
             got.fill(kGuard);
             want.fill(kGuard);
-            mix::single::smooth_between(got.data(), dq0.data(), dq1.data(), second, bands);
+            mix::single::blend(got.data(), dq0.data(), dq1.data(), second, bands);
             for (std::size_t b = 0; b < bands; ++b) {
                 want[b] = dq0[b] + second * (dq1[b] - dq0[b]);
             }
@@ -194,6 +174,35 @@ TEST_CASE("the single precision mixing rows match the per band expression to the
         }
     }
     CHECK(compared > 0);
+}
+
+TEST_CASE("the single precision mixing rows meet across two band mappings to the bit",
+          "[atmos][joc][qmf]") {
+    // Two matrices sent in different bands: a coefficient per subband, each side read through its
+    // own mapping.
+    Noise noise{161803U};
+    for (int from_idx = 0; from_idx < 8; ++from_idx) {
+        for (int to_idx = 0; to_idx < 8; ++to_idx) {
+            CAPTURE(from_idx, to_idx);
+            const auto& from_map = joc::kSubbandToBand[static_cast<std::size_t>(from_idx)];
+            const auto& to_map = joc::kSubbandToBand[static_cast<std::size_t>(to_idx)];
+            std::vector<float> from(
+                static_cast<std::size_t>(joc::kNumBands[static_cast<std::size_t>(from_idx)]));
+            std::vector<float> to(
+                static_cast<std::size_t>(joc::kNumBands[static_cast<std::size_t>(to_idx)]));
+            fill(from, noise, 4.0F);
+            fill(to, noise, 4.0F);
+            const float fraction = 0.5F * (noise.nextf() + 1.0F);
+            std::array<float, kSub> got{};
+            std::array<float, kSub> want{};
+            mix::single::blend_subbands(got.data(), from.data(), from_map.data(), to.data(),
+                                        to_map.data(), fraction);
+            for (std::size_t k = 0; k < kSub; ++k) {
+                want[k] = from[from_map[k]] + fraction * (to[to_map[k]] - from[from_map[k]]);
+            }
+            CHECK(differing(got.data(), want.data(), kSub) == 0);
+        }
+    }
 }
 
 TEST_CASE("the single precision combination matches the per subband loop to the bit",
@@ -367,7 +376,7 @@ TEST_CASE("the short syncframe combination sums the five channels in order to th
 }
 
 // ---------------------------------------------------------------------------------------------
-// The whole reconstructions, against the functions as they were before the rules moved out.
+// The whole reconstructions, against functions with the rules inside their loops.
 // ---------------------------------------------------------------------------------------------
 
 // A set of objects that, over a run of frames, reaches every rule: smooth over one data point and
@@ -388,7 +397,7 @@ joc::FrameParameters make_params(int frame, int seq_count, int slots, Noise& noi
     params.shapes[2] = {.present = true, .num_bands_idx = 3, .steep = true, .data_points = 1,
                         .offset_ts = {third, 0}};
     params.shapes[3] = {.present = true, .num_bands_idx = 7, .steep = true, .data_points = 2,
-                        .offset_ts = {third - 1, (2 * third) + 1}};
+                        .offset_ts = {third - 1, (2 * third) + (frame % 2 == 1 ? 3 : 1)}};
     params.shapes[4] = {.present = frame != 2, .num_bands_idx = frame % 2 == 0 ? 0 : 6,
                         .steep = false, .data_points = 2};
     params.shapes[5] = {.present = true, .num_bands_idx = 2, .steep = frame % 2 == 1,
@@ -526,9 +535,9 @@ private:
     int previous_objects_ = 0;
 };
 
-// reconstruct_qmf_single before the rule moved out of its loop: the rule decided for every band,
-// the coefficient formed for the band and copied to its subbands, the sum a subband at a time,
-// all of it in float, over the single-precision banks.
+// reconstruct_qmf_single with nothing moved out of its loop: the rule decided for every subband,
+// the coefficient formed for the subband, the sum a subband at a time, all of it in float, over
+// the single-precision banks.
 class SingleReference {
 public:
     std::vector<std::vector<float>> reconstruct(std::span<const std::span<const float>> bed,
@@ -543,7 +552,7 @@ public:
         const std::size_t previous_size = static_cast<std::size_t>(objects) * kChannels * kSub;
         const bool has_previous = params.seq_count != 0 && previous_objects_ == objects &&
                                   previous_.size() == previous_size;
-        const bool has_older = has_previous && older_.size() == previous_size;
+        const bool has_tail = previous_objects_ == objects;
         if (previous_.size() != previous_size) {
             previous_.assign(previous_size, 0.0F);
         }
@@ -569,97 +578,99 @@ public:
             }
         }
 
+        const auto blend = [](float from, float to, int numerator, int denominator) {
+            const float fraction =
+                static_cast<float>(numerator) / static_cast<float>(denominator);
+            return from + fraction * (to - from);
+        };
+        // The previous frame's coefficient at its timeslot ts.
+        const auto tail = [&](const joc::ObjectShape& shape, int ts, std::size_t index) {
+            const float older = older_.empty() ? 0.0F : older_[index];
+            const float first = previous_first_[index];
+            const float last = previous_[index];
+            if (!ramped_) {
+                return last;
+            }
+            if (shape.steep) {
+                if (ts < shape.offset_ts[0]) {
+                    return older;
+                }
+                return shape.data_points > 1 && ts < shape.offset_ts[1] ? first : last;
+            }
+            return shape.data_points == 1
+                       ? blend(older, last, ts + 1, joc::kQmfTimeslots)
+                       : blend(first, last, ts - kHalfWindow + 1, joc::kQmfTimeslots - kHalfWindow);
+        };
+        // This frame's, at its own.
+        const auto own = [&](const joc::ObjectShape& shape, int ts, float previous, float dq0,
+                             float dq1) {
+            const float last = shape.data_points > 1 ? dq1 : dq0;
+            if (!has_previous) {
+                return last;
+            }
+            if (shape.steep) {
+                if (ts < shape.offset_ts[0]) {
+                    return previous;
+                }
+                return shape.data_points > 1 && ts < shape.offset_ts[1] ? dq0 : last;
+            }
+            if (shape.data_points == 1) {
+                return blend(previous, dq0, ts + 1, joc::kQmfTimeslots);
+            }
+            return ts < kHalfWindow
+                       ? blend(previous, dq0, ts + 1, kHalfWindow)
+                       : blend(dq0, dq1, ts - kHalfWindow + 1, joc::kQmfTimeslots - kHalfWindow);
+        };
+
         for (int object = 0; object < objects; ++object) {
             const auto shape = params.shape(object);
-            const int bands = shape.bands();
-            const auto& mapping = joc::kSubbandToBand[static_cast<std::size_t>(shape.num_bands_idx)];
-            const auto dq = [&](int data_point, int ch, int band) {
-                return static_cast<float>(params.at(object, data_point, ch, band));
-            };
-            const std::size_t object_row =
-                static_cast<std::size_t>(object) * kChannels * kSub;
-            std::array<int, 32> first_subband{};
-            for (int k = dsp::kQmfSubbands - 1; k >= 0; --k) {
-                first_subband[static_cast<std::size_t>(mapping[static_cast<std::size_t>(k)])] = k;
-            }
-            std::array<std::array<float, 32>, kChannels> band_mix{};
-            std::array<std::array<float, kSub>, kChannels> mix_rows{};
-            std::array<float, kSub> object_real{};
-            std::array<float, kSub> object_imag{};
+            const auto& mapping =
+                joc::kSubbandToBand[static_cast<std::size_t>(shape.num_bands_idx)];
             for (int slot = 0; slot < kSlots; ++slot) {
+                const bool in_tail = slot < dsp::kQmfDelaySlots;
+                const joc::ObjectShape slot_shape =
+                    in_tail && has_tail ? shapes_[static_cast<std::size_t>(object)] : shape;
                 const std::span<float, dsp::kQmfHop> emitted{
                     out[static_cast<std::size_t>(object)].data() + slot * dsp::kQmfHop,
                     static_cast<std::size_t>(dsp::kQmfHop)};
-                if (!shape.present) {
-                    std::uint8_t& silent = silent_[static_cast<std::size_t>(object)];
-                    if (silent >= 10) {
-                        continue;
+                std::array<float, kSub> object_real{};
+                std::array<float, kSub> object_imag{};
+                auto& silent = silent_[static_cast<std::size_t>(object)];
+                if (!slot_shape.present) {
+                    if (silent < 10) {
+                        ++silent;
+                        synthesis_[static_cast<std::size_t>(object)].pull(object_real, object_imag,
+                                                                          emitted);
                     }
-                    ++silent;
-                    object_real.fill(0.0F);
-                    object_imag.fill(0.0F);
-                    synthesis_[static_cast<std::size_t>(object)].pull(object_real, object_imag,
-                                                                      emitted);
                     continue;
                 }
-                silent_[static_cast<std::size_t>(object)] = 0;
-                const bool previous_frame = slot < dsp::kQmfDelaySlots;
-                const float tail_frac =
-                    static_cast<float>(dsp::kQmfSlotsPerFrame - dsp::kQmfDelaySlots + slot + 1) /
-                    static_cast<float>(dsp::kQmfSlotsPerFrame);
-                const int ts = slot - dsp::kQmfDelaySlots;
-                const float frac_whole =
-                    static_cast<float>(ts + 1) / static_cast<float>(joc::kQmfTimeslots);
-                const float frac_first = static_cast<float>(ts + 1) / static_cast<float>(kHalfWindow);
-                const float frac_second = static_cast<float>(ts - kHalfWindow + 1) /
-                                          static_cast<float>(joc::kQmfTimeslots - kHalfWindow);
-                for (int ch = 0; ch < kChannels; ++ch) {
-                    const std::size_t row =
-                        object_row + (static_cast<std::size_t>(ch) * kSub);
-                    for (int band = 0; band < bands; ++band) {
-                        const std::size_t index =
-                            row + static_cast<std::size_t>(first_subband[static_cast<std::size_t>(band)]);
-                        const float dq0 = dq(0, ch, band);
-                        float m = 0.0F;
-                        if (previous_frame) {
-                            const float previous_val = has_previous ? previous_[index] : dq0;
-                            const float older_val = has_older ? older_[index] : previous_val;
-                            m = older_val + tail_frac * (previous_val - older_val);
-                        } else if (!has_previous) {
-                            m = shape.data_points > 1 ? dq(1, ch, band) : dq0;
-                        } else if (!shape.steep) {
-                            if (shape.data_points == 1) {
-                                m = previous_[index] + frac_whole * (dq0 - previous_[index]);
-                            } else if (ts < kHalfWindow) {
-                                m = previous_[index] + frac_first * (dq0 - previous_[index]);
-                            } else {
-                                m = dq0 + frac_second * (dq(1, ch, band) - dq0);
-                            }
-                        } else if (ts < shape.offset_ts[0]) {
-                            m = previous_[index];
-                        } else if (shape.data_points == 1 || ts < shape.offset_ts[1]) {
-                            m = dq0;
-                        } else {
-                            m = dq(1, ch, band);
-                        }
-                        band_mix[static_cast<std::size_t>(ch)][static_cast<std::size_t>(band)] = m;
-                    }
-                    for (int k = 0; k < dsp::kQmfSubbands; ++k) {
-                        mix_rows[static_cast<std::size_t>(ch)][static_cast<std::size_t>(k)] =
-                            band_mix[static_cast<std::size_t>(ch)]
-                                    [mapping[static_cast<std::size_t>(k)]];
-                    }
-                }
-                const float* const slot_spectra =
-                    spectra.data() + (static_cast<std::size_t>(slot) * kChannels * 2U * kSub);
+                silent = 0;
                 for (std::size_t k = 0; k < kSub; ++k) {
                     float real = 0.0F;
                     float imag = 0.0F;
-                    for (std::size_t c = 0; c < static_cast<std::size_t>(kChannels); ++c) {
-                        const float m = mix_rows[c][k];
-                        const float* const channel = slot_spectra + (c * 2U * kSub);
-                        real += m * channel[k];
-                        imag += m * channel[kSub + k];
+                    for (int ch = 0; ch < kChannels; ++ch) {
+                        const std::size_t index = (static_cast<std::size_t>(object) * kChannels +
+                                                   static_cast<std::size_t>(ch)) *
+                                                      kSub +
+                                                  k;
+                        const auto point = [&](int which) {
+                            return static_cast<float>(params.at(object, which, ch, mapping[k]));
+                        };
+                        float m = 0.0F;
+                        if (in_tail && has_tail) {
+                            m = tail(slot_shape, kSlots - dsp::kQmfDelaySlots + slot, index);
+                        } else if (in_tail) {
+                            m = point(0);
+                        } else {
+                            m = own(shape, slot - dsp::kQmfDelaySlots, previous_[index], point(0),
+                                    shape.data_points > 1 ? point(1) : 0.0F);
+                        }
+                        const float* const at =
+                            spectra.data() + ((static_cast<std::size_t>(slot) * kChannels +
+                                               static_cast<std::size_t>(ch)) *
+                                              2U * kSub);
+                        real += m * at[k];
+                        imag += m * at[kSub + k];
                     }
                     object_real[k] = real;
                     object_imag[k] = imag;
@@ -671,8 +682,12 @@ public:
 
         older_ = std::move(previous_);
         previous_.assign(previous_size, 0.0F);
+        previous_first_.assign(previous_size, 0.0F);
+        shapes_.clear();
+        ramped_ = has_previous;
         for (int object = 0; object < objects; ++object) {
             const auto shape = params.shape(object);
+            shapes_.push_back(shape);
             if (!shape.present) {
                 continue;
             }
@@ -688,6 +703,8 @@ public:
                     previous_[index] = static_cast<float>(
                         params.at(object, shape.data_points - 1, ch,
                                   mapping[static_cast<std::size_t>(subband)]));
+                    previous_first_[index] = static_cast<float>(
+                        params.at(object, 0, ch, mapping[static_cast<std::size_t>(subband)]));
                 }
             }
         }
@@ -701,6 +718,9 @@ private:
     std::vector<std::uint8_t> silent_{};
     std::vector<float> previous_{};
     std::vector<float> older_{};
+    std::vector<float> previous_first_{};
+    std::vector<joc::ObjectShape> shapes_{};
+    bool ramped_ = false;
     int previous_objects_ = 0;
 };
 
@@ -745,8 +765,8 @@ TEST_CASE("the single precision QMF reconstruction matches the per band loop to 
 
 TEST_CASE("the single precision QMF reconstruction matches the per band loop mid stream",
           "[atmos][joc][qmf]") {
-    // seq_count is not zero but there is nothing to ramp from: the flat rule, and the delayed
-    // tail with the first data point standing in for both snapshots.
+    // seq_count is not zero but there is nothing to ramp from: the flat rule, and the first data
+    // point for the delayed tail.
     SingleReference reference;
     joc::ReconstructionState state;
     state.qmf_single_precision = true;

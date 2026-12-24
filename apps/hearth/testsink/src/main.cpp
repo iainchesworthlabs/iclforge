@@ -13,6 +13,7 @@
 #include <thread>
 #include <vector>
 
+#include "iclforge/base/crypto/x509.hpp"
 #include "iclforge/sendspin/firewall.hpp"
 #include "iclforge/sendspin/state_roles.hpp"
 #include "iclforge/sendspin/stream_roles.hpp"
@@ -59,11 +60,13 @@ status, quit; and with --roles controller, the controller commands play,
 pause, stop, next, previous, mute, unmute and volume N.
 )";
 
+// A line can hold a name or an error that a server on the network sent, so it is escaped: it cannot
+// move the cursor or begin a line of its own.
 class ConsoleLog final : public testsink::SinkLog {
    public:
     void line(std::string_view text) override {
         const std::lock_guard lock(mutex_);
-        std::cout << text << std::endl;
+        std::cout << iclforge::base::crypto::escape_text(text) << std::endl;
     }
 
    private:
@@ -253,7 +256,7 @@ int main(int argc, char** argv) {
     ConsoleLog log;
     auto sink = testsink::Sink::start(options, log);
     if (!sink) {
-        std::cerr << "hearth-testsink: " << sink.error() << "\n";
+        std::cerr << "hearth-testsink: " << iclforge::base::crypto::escape_text(sink.error()) << "\n";
         return EXIT_FAILURE;
     }
     log.line("listening on " + options.address + ":" + std::to_string((*sink)->port()) + " as \"" + options.name + "\"");

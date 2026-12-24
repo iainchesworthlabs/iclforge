@@ -1,74 +1,40 @@
 # Homebrew formula and cask
 
-`Formula/iclforge.rb` packages `forge` — the CLI only, built from the release source
-tarball. `Casks/iclforge.rb` packages `forge-gui` — the GUI, as the prebuilt `.app` bundle from a
-release's DragNDrop `.dmg`. Both live here first and are copied into the personal tap
-[`iainchesworthlabs/homebrew-iclforge`](https://github.com/iainchesworthlabs/homebrew-iclforge),
-which is public. Until the tap repository has been renamed from `homebrew-ac3forge` and a release made
-after the rename has reached it, the tap holds the formula `ac3forge` and the cask `ac3gui` at
-`v0.10.0-beta.1`. Neither is submitted to `homebrew-core`.
+| File | What it installs | Source |
+|---|---|---|
+| `Formula/iclforge.rb` | `forge`, the command-line program | It builds the source archive of a release. |
+| `Casks/iclforge.rb` | `forge-gui.app`, the graphical program | The `.dmg` of a release |
+
+The files are first in this directory. A pull request then copies them to the public tap [`iainchesworthlabs/homebrew-iclforge`](https://github.com/iainchesworthlabs/homebrew-iclforge). We did not send them to `homebrew-core`.
 
 ```bash
 brew install iainchesworthlabs/iclforge/iclforge          # forge, built from source
 brew install --cask iainchesworthlabs/iclforge/iclforge   # forge-gui.app, prebuilt
 ```
 
-The formula and the cask are named `iclforge` from the first release made after the rename of
-the family. `tap_migrations.json` here maps the old names
-(`ac3forge`, `ac3gui`) to them, and goes to the root of the tap, which `manifest-bump.yml`
-copies it to with the formula and the cask, removing `Formula/ac3forge.rb` and `Casks/ac3gui.rb`
-in the same pull request (Homebrew reads the map for a name that has no file).
+The files here are for `v0.11.0-beta.1`. The tap still has the old formula `ac3forge` and the old cask `ac3gui`, at `v0.10.0-beta.1`. The commands above operate only after the tap gets the new files.
 
-After a release, [`manifest-bump.yml`](../../.github/workflows/manifest-bump.yml) rewrites both
-files for the new tag and, when `HOMEBREW_TAP_TOKEN` is set, opens a pull request on the tap. The
-tap's `main` accepts only pull requests, and a person merges each one after validating on a macOS
-machine; the tap's pull requests #1 to #3 are the bumps to `v0.8.0-beta.2`, `v0.9.0-beta.1` and
-`v0.10.0-beta.1`. See [docs/releasing.md](../../docs/releasing.md#homebrew-formula-and-cask).
+`tap_migrations.json` maps the old names to the new ones. `manifest-bump.yml` copies it to the tap with the formula and the cask, and removes `Formula/ac3forge.rb` and `Casks/ac3gui.rb`.
+
+After a release, [`manifest-bump.yml`](../../.github/workflows/manifest-bump.yml) writes the new version and hashes into the two files. If `HOMEBREW_TAP_TOKEN` is set, it also opens a pull request on the tap. A person must test the files on macOS and then merge it. See [Releasing](../../docs/releasing.md#homebrew-formula-and-cask).
 
 ## Why a personal tap, not `homebrew-core`
 
-`homebrew-core` has its own bar a submission has to clear on top of the formula being
-technically correct: notability (real, sustained usage — GitHub stars/forks/watchers, not
-just "it exists"), a track record of maintenance, and a formula that needs no unusual
-patching to build cleanly with Homebrew's own toolchain on every supported macOS version.
-ICL Forge does not clear that bar yet. A personal tap (`iainchesworthlabs/iclforge`, i.e. a
-`homebrew-iclforge` repo) has none of those requirements — anyone can `brew tap` it and
-`brew install` from it immediately — and is the right home for the formula until a
-`homebrew-core` submission is worth making on its own merits. See [Homebrew's Acceptable
-Formulae criteria](https://docs.brew.sh/Acceptable-Formulae) for the full bar; that PR, if
-and when it happens, is a separate decision from staging the formula here.
+`homebrew-core` accepts only programs with many users and a history of maintenance ([Acceptable Formulae](https://docs.brew.sh/Acceptable-Formulae)). ICL Forge does not have these yet. A personal tap has no such conditions.
 
 ## What gets packaged
 
-**The formula:** just `forge` — `ICLFORGE_BUILD_CLI=ON`, GUI/tests/examples/fuzzers off, same
-reasoning as the vcpkg port ([`packaging/vcpkg-port/iclforge/`](../vcpkg-port/iclforge/))
-staying library-only but pointed the other way: Homebrew formulae are for end-user tools, not
-`find_package()`-consumed libraries, so this ships the thing vcpkg deliberately does not.
+**The formula** builds only `forge` (`ICLFORGE_BUILD_CLI=ON`), without the GUI, the tests, the examples and the fuzzers. Homebrew formulae are for programs. For the libraries, use the [vcpkg port](../vcpkg-port/iclforge/).
 
-**The cask:** just `forge-gui.app`, the prebuilt bundle from a tagged release's
-`iclforge-*-Darwin.dmg` (`cmake/Packaging.cmake`). A Cask, not a Formula, is the right shape
-for a bundled `.app` — Homebrew formulae build from source, and a Qt6 GUI app is idiomatically
-distributed prebuilt and signed (or, here, prebuilt and *not* Apple-signed — see the cask's own
-`caveats` block). `Casks/iclforge.rb` names one release: `version` is its tag and `sha256` is the
-digest of its `iclforge-*-Darwin.dmg` (the digest GitHub reports for that asset). Its `url` names the
-file the way a release made after the rename does, and `v0.10.0-beta.1` has it as
-`ac3forge-0.10.0-Darwin.dmg`, so the staged cask cannot download the release it names until the first
-bump after the rename. `v0.8.0-beta.2`
-was the first tag whose `macos-llvm` CI leg builds `ICLFORGE_BUILD_GUI=ON` (see
-[docs/platforms/macos.md](../../docs/platforms/macos.md#gui-on-macos)), so it was the first
-`iclforge-*-Darwin.dmg` that contains `forge-gui.app`.
+**The cask** installs the `forge-gui.app` from `iclforge-*-Darwin.dmg` (`cmake/Packaging.cmake`). Apple did not sign this program, and the `caveats` block of the cask tells the user about it. `version` is the tag, and `sha256` is the hash of the `.dmg`.
 
-Each release needs the same bump the sibling Formula gets (the Formula's `url` and `sha256`, the
-cask's `version` and `sha256`). [`manifest-bump.yml`](../../.github/workflows/manifest-bump.yml)
-makes it after a release publishes: it opens a PR here with the bump and, when
-`HOMEBREW_TAP_TOKEN` is set, a PR on the live tap,
-[`iainchesworthlabs/homebrew-iclforge`](https://github.com/iainchesworthlabs/homebrew-iclforge),
-for a person to merge after the local validation below. See
-[docs/releasing.md](../../docs/releasing.md#homebrew-formula-and-cask) for the flow.
+Each release needs a new `url` and `sha256` in the formula, and a new `version` and `sha256` in the cask. `manifest-bump.yml` writes them.
 
 ## Validating locally
 
-From a macOS machine with Homebrew installed:
+No CI job runs `brew`. Do this test on a Mac with Homebrew before you merge the pull request on the tap.
+
+For the formula:
 
 ```bash
 brew install --build-from-source ./packaging/homebrew/Formula/iclforge.rb
@@ -77,16 +43,7 @@ brew audit --formula ./packaging/homebrew/Formula/iclforge.rb
 brew uninstall iclforge
 ```
 
-`brew audit` catches most style/metadata issues before they'd surface in a tap or a
-`homebrew-core` PR review. No CI job runs `brew audit`, `brew install` or `brew test` on either
-file, so this validation is manual, macOS-only, and not automated —
-see [docs/releasing.md](../../docs/releasing.md#homebrew-formula-and-cask) for the per-release update
-flow. The formula's `sha256` is that of a tag's source tarball, and GitHub names the top directory of
-a tarball after the repository, so after the repository rename a formula that still names a tag made
-before it fails its checksum until the first bump replaces the `sha256`.
-
-The cask points at a downloadable `.dmg`, so it can be validated the same way, from a macOS
-machine with Homebrew installed:
+For the cask:
 
 ```bash
 brew audit --cask ./packaging/homebrew/Casks/iclforge.rb
@@ -94,5 +51,4 @@ brew install --cask ./packaging/homebrew/Casks/iclforge.rb
 brew uninstall --cask iclforge
 ```
 
-No CI job runs it, same as the Formula above, so this is manual and macOS-only too. Run it
-before merging the bump PR on the tap.
+The directory at the top of a source archive has the name of the repository. If the repository gets a new name, the archives of the old tags change, and their `sha256` is then incorrect until the next release.

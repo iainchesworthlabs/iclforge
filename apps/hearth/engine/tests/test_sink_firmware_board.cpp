@@ -125,14 +125,17 @@ class FakeBoard {
                 ++uploads_;
                 if (drops_ > 0) {
                     // Cut off: none of the image is read, and the connection
-                    // closes under a client still sending it, which finds it
-                    // reset. What that did to the board is the test's to say.
+                    // closes under a client still sending it, in the middle of
+                    // an answer, since the client takes a whole one that comes
+                    // before the image is sent. What that did to the board is
+                    // the test's to say.
                     --drops_;
                     if (after_drop_) {
                         after_drop_(status_);
                     }
-                    response.status = 503;
                     response.set_header("Connection", "close");
+                    response.set_content_provider(
+                        1, "text/plain", [](std::size_t, std::size_t, httplib::DataSink&) { return false; });
                     return;
                 }
             }

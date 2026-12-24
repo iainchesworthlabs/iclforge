@@ -30,6 +30,7 @@
 #include <utility>
 #include <vector>
 
+#include "iclforge/base/crypto/x509.hpp"
 #include "iclforge/base/number_parse.hpp"
 #include "iclforge/render/layout.hpp"
 #include "decoder_settings.hpp"
@@ -408,7 +409,7 @@ int main(int argc, char** argv) {
     for (std::uint64_t pumps = 0; player.active(); ++pumps) {
         const iclforge::hearth::PumpReport report = player.pump();
         if (!report.note.empty() && report.note != last_note) {
-            std::cerr << "hearth-render: " << report.note << "\n";
+            std::cerr << "hearth-render: " << iclforge::base::crypto::escape_text(report.note) << "\n";
             last_note = report.note;
         }
         // Every pump moves a block while an item plays; this many and more
@@ -419,7 +420,7 @@ int main(int argc, char** argv) {
         }
     }
     if (!player.last_error().empty()) {
-        std::cerr << "hearth-render: " << player.last_error() << "\n";
+        std::cerr << "hearth-render: " << iclforge::base::crypto::escape_text(player.last_error()) << "\n";
         status = 1;
     }
     if (player.history().size() != 1) {

@@ -1,324 +1,245 @@
 # CI for many agents
 
-*Maintainer notes - CI structure; not a build or contribution guide.*
+*These are notes for the maintainer about the structure of CI. They are not a guide to build or contribute.*
 
-Many agents open, update and merge pull requests here at the same time: about 26 merges a
-day, from a few dozen branches. This page describes how CI is arranged for that load, what
-runs at each stage, and what an agent should expect to see. The change classifier behind the
-full matrix is in [CI lane partitions](ci-lanes.md), and the runner fleet is in
-[Self-hosted CI runners](ci-self-hosted-runners.md).
+Many agents open, update and merge pull requests at the same time: about 26 merges a day, from some dozens of branches. This page describes the stages of CI and what an agent sees. [CI lane partitions](ci-lanes.md) describes how CI selects its jobs, and [Self-hosted CI runners](ci-self-hosted-runners.md) describes the runners.
 
 ## Why it changed
 
-Measured over 3.5 days in September 2026, across 300 runs of `ci.yml` and about 15,000 jobs:
+These are measurements of 3.5 days in September 2026, with 300 runs of `ci.yml` and about 15,000 jobs:
 
-- One full run asked for 6 to 10 runner-hours. Every change paid for that three times: on each
-  push to its pull request, in the merge queue, and again on main.
-- About 1,750 runner-hours were requested, roughly 500 a day. 51% went into runs that were
-  cancelled, 19% into runs that failed and 27% into runs that passed. In the failed runs, 57%
-  of the compute ran after the first failing job had already finished.
-- GitHub Free allows 20 hosted jobs at once, organisation-wide, and 5 for macOS. The macOS limit
-  is the same on Free, Pro and Team; only Enterprise raises it. The self-hosted fleet was
-  saturated too, and the AWS spot overflow sat at its cap of 10 instances for the whole period.
-- A Linux GCC build with every ctest case would have caught 20 of the 28 failures that pull
-  requests and queue entries actually had (71%). Of the other eight, four were Windows MSVC.
-- Nothing enabled ccache, so every job compiled the whole tree, and ctest ran its 3,000 cases
-  one at a time.
+- A full run used 6 to 10 runner-hours. Each change paid for it three times: on each push, in the merge queue and on `main`.
+- The runs used about 1,750 runner-hours. 51% was for runs that stopped early, 19% for runs that failed, and 27% for runs that passed.
+- In the runs that failed, 57% of the time was after the first job failed.
+- GitHub Free permits 20 hosted jobs at the same time for the organisation, and 5 for macOS. The self-hosted runners were also full.
+- A Linux GCC build with all the tests found 20 of the 28 real failures (71%). Four of the other eight were in Windows MSVC.
+- No job used ccache, and ctest ran its 3,000 tests one at a time.
 
 ## The stages
 
-| Stage | Runs | What | Where |
+| Stage | When | What | Where |
 |---|---|---|---|
-| Before a push | by hand | `python tools/ci/precheck.py`: the static checks that need no build, and the gate's plan for the diff | your machine |
-| Pull request | every push to the branch | [`pr-gate.yml`](https://github.com/iainchesworthlabs/iclforge/blob/main/.github/workflows/pr-gate.yml): static checks, then Linux GCC build, every ctest case and the gold-reference gate; and, when the change touches the ESP32 sinks' profiles, Kconfig or fragments, every profile configured in the IDF image and held to its definition (`_profiles.yml`, no compile); and, when the change touches what an ESP32 image is compiled from (the sink, the component, the profile tools, a library), the 4 MB ESP32-C6 image built in the same image and held to its OTA slot and to 10 KiB of room under it (`_esp_size.yml`, about six minutes of one runner on a cold one, beside the profile guard and the GCC job: an image over its slot cannot be flashed, and ESP-IDF fails the build; a change that leaves less than 10 KiB free fails too, so the next feature does not) | GitHub-hosted |
-| Merge queue | each queue entry | the same on the merged tree, with the Qt GUI always built, plus Windows MSVC | GitHub-hosted |
-| After a merge | every push to main, one at a time | [`ci.yml`](https://github.com/iainchesworthlabs/iclforge/blob/main/.github/workflows/ci.yml), tier `t2`: the legs and lanes a merge can break (see [The tiers](#the-tiers)), then [`main-health.yml`](https://github.com/iainchesworthlabs/iclforge/blob/main/.github/workflows/main-health.yml) | the fleet, plus hosted for macOS, arm64 and the satellites |
-| Nightly | about 19:47 UTC (05:47 in Sydney until daylight saving starts, 06:47 after), and on request | `ci.yml`, tier `all`: every leg with every extra pass, every lane | the same |
+| Before a push | You start it. | `python tools/ci/precheck.py`: the static checks that need no build, and the plan of the gate for your change | Your computer |
+| Pull request | On each push to the branch | [`pr-gate.yml`](https://github.com/iainchesworthlabs/iclforge/blob/main/.github/workflows/pr-gate.yml): the static checks, then a Linux GCC build, all the tests and the gold-reference gate. Two ESP32 checks also run for some changes (see below). | GitHub-hosted |
+| Merge queue | For each entry | The same on the merged tree, always with the Qt GUI, and also Windows MSVC | GitHub-hosted |
+| After a merge | On each push to `main`, one run at a time | [`ci.yml`](https://github.com/iainchesworthlabs/iclforge/blob/main/.github/workflows/ci.yml) with tier `t2`: the builds that a merge can break ([The tiers](#the-tiers)). Then [`main-health.yml`](https://github.com/iainchesworthlabs/iclforge/blob/main/.github/workflows/main-health.yml). | The self-hosted runners. macOS, arm64 and the satellites use GitHub-hosted runners. |
+| Each night | At about 19:47 UTC (05:47 or 06:47 in Sydney), and when you start it | `ci.yml` with tier `all`: all the builds, all the extra passes and all the lanes | The same |
 
-A Linux gate cannot see another compiler, another operating system, an architecture, the
-sanitizers or a QEMU board. The run after a merge covers the first three and the nightly run the
-rest. The trade is deliberate: the gate finishes in minutes and stays cheap, and a failure only a
-later stage finds is attributed to the merges that could have caused it.
+These are the two ESP32 checks of a pull request:
+
+| Check | When | What it does |
+|---|---|---|
+| `_profiles.yml` | The change is in the profiles, the Kconfig or the fragments of the ESP32 sinks | It configures each profile in the IDF image and compares it with its definition. It does not compile. |
+| `_esp_size.yml` | The change is in the code of an ESP32 image: the sink, the component, the profile tools or a library | It builds the 4 MB image for the ESP32-C6. The check fails if the image is too large for its OTA slot, or if less than 10 KiB is free. It uses one runner for about six minutes. |
+
+A Linux gate cannot see a different compiler, operating system or architecture. It also cannot see the sanitizers and the QEMU boards. The run after a merge finds the first three, and the nightly run finds the others. Thus the gate is fast and uses few runners. If a later stage fails, it names the merges that can be the cause.
 
 ## The pull-request gate
 
-`pr-gate.yml` produces the required checks `Branch Name` and `CI Status`. `CI Status` fails if
-any job the plan asked for did not succeed. A job that was skipped but was needed counts as a
-failure, so a wiring mistake cannot turn it green.
+`pr-gate.yml` makes the mandatory checks `Branch Name` and `CI Status`. `CI Status` fails if a job in the plan does not pass. A job that is in the plan but did not run is also a failure.
 
-A planner ([`tools/ci/plan_gate.py`](https://github.com/iainchesworthlabs/iclforge/blob/main/tools/ci/plan_gate.py))
-reads the changed files and decides:
+The planner ([`tools/ci/plan_gate.py`](https://github.com/iainchesworthlabs/iclforge/blob/main/tools/ci/plan_gate.py)) reads the changed files:
 
-- **Documentation only** (`docs/`, `docs-snippets/`, `overrides/`, `assets/`,
-  `product-pages/`, any
-  `.md` file, `LICENSE`, `mkdocs.yml`): the static checks run, nothing is built.
-- **Nothing a Linux C++ build reads** (`bindings/python/`, `bindings/rust/`, `bindings/js/`, `firmware/esp-idf/`, `firmware/esphome/`,
-  `apps/demos/android/`, `apps/demos/wasm/`, `firmware/baremetal/`, `apps/crucible/linux/`, `packaging/`, `requirements/`,
-  the scripts under `tools/ci/`, `tools/hearth/`, `tools/packaging/` and `tools/release/`, other
-  workflows, editor and lint configuration): the static checks run, nothing is built. Those lanes
-  run after the merge.
-- **Anything else builds Linux GCC**, and installs Qt and builds the GUI only when the change is
-  in `apps/forge/gui`, `apps/hearth`, `apps/crucible`, `apps/shared/media/src`, their tests, `cmake/`, or the
-  top-level CMake and vcpkg files. A path the planner does not recognise builds everything.
-- **The gate's own files** (`pr-gate.yml`, `_static.yml`, `.github/actions/`, the toolchain
-  scripts) build everything, because they are proven by running.
+| Change | Result |
+|---|---|
+| Only documentation: `docs/`, `docs-snippets/`, `overrides/`, `assets/`, `product-pages/`, each `.md` file, `LICENSE`, `mkdocs.yml` | Only the static checks |
+| Only files that a Linux C++ build does not read. These are the bindings, the ESP firmware, `firmware/baremetal/`, and the Android and WASM demos. They are also `apps/crucible/linux/`, `packaging/`, `requirements/`, the other workflows, and the scripts in `tools/` for CI, Hearth, packaging and releases. | Only the static checks. The lanes for these files run after the merge. |
+| `apps/forge/gui`, `apps/hearth`, `apps/crucible`, `apps/shared/media/src`, their tests, `cmake/`, or the CMake and vcpkg files at the root | Linux GCC with Qt and the GUI |
+| Other known files | Linux GCC without the GUI |
+| A path that the planner does not know | Everything |
+| The files of the gate: `pr-gate.yml`, `_static.yml`, `.github/actions/` and the toolchain scripts | Everything |
 
-The planner knows the projects of the tree from the rows of
-[`tools/checks/projects.json`](https://github.com/iainchesworthlabs/iclforge/blob/main/tools/checks/projects.json),
-the table `check_layering.py` holds the tree to, and not from directory lists of its own: the
-projects no Linux lane builds (the bindings, the firmware, the Android and WASM demos) are the ones
-whose rows name neither the `core` nor the `linux` lane, the comparisons are asked for by the
-kinds `library` and `vendored`, and a new project is known to the planner when it is a row. The
-table also names the files an excused edge reaches: a header of the ESP-IDF component that a
-library's tests or Hearth's engine include is built, though the component is not, because the
-files that include it are.
+The planner gets the projects from [`tools/checks/projects.json`](https://github.com/iainchesworthlabs/iclforge/blob/main/tools/checks/projects.json), and has no list of its own:
+
+- A project does not have a Linux build if its row has no `core` lane and no `linux` lane.
+- The comparisons of speed and memory run for the kinds `library` and `vendored`.
+- An exception in the table gives the files that it uses. The gate builds a change to such a file. An example is a header of the ESP-IDF component that a test of a library includes.
 
 The static checks are one job, [`_static.yml`](https://github.com/iainchesworthlabs/iclforge/blob/main/.github/workflows/_static.yml):
-ruff, shellcheck, actionlint, the unit tests of the oracle scripts, the documentation path check,
-the platform-matrix and generated-support-matrix checks, packaging consistency, the fixture
-corpus, the quarantine check, the no-preprocessor-conditional rule, the ESP-IDF settings that
-would stop USB recovery, and patch attribution (pull requests only). Every check runs even when
-an earlier one failed, so one run lists every failure. They run on pull requests and queue
-entries and are not repeated after the merge, because the queue ran them on the merged tree.
 
-The build goes through ccache and runs ctest in three phases. The Catch2 cases run in parallel.
-The Qt Quick suites (`*_qml_tests_*`) then run in a phase of their own, `ctest-qml-jobs` at a time.
-They drive a software-rendered window with mouse clicks and timed waits, so the default is one at
-a time; nothing has shown that overlapping them breaks them, and the gate currently runs them at
-the CPU count to find out, because that phase is the longest part of a warm run. The throughput
-guards (label `Performance`) run alone last. A failing case is retried once, and a
-case that fails and then passes is reported as a warning, since that can be two tests sharing a
-resource. A parallel phase that still has failures runs them again one at a time: a test that
-passes alone passes the phase, with a warning that names it, and one that fails alone is a
-failure. That rule exists because a concurrency test whose threads had not started when its main
-thread finished failed on every hosted Windows run, twice in a row in some of them, and refused a
-queue entry for a change that broke nothing. The repeat runs the tests by name, from the list
-of failures the phase printed (`ctest --tests-from-file`), and the leg fails unless the tests it
-started are exactly the tests that failed. It does not use `--rerun-failed`, which reads test
-numbers: `ctest -E` numbers a filtered run differently from the full list, so the repeat once
-ran other tests, passed them, and let a failing leg go green. When a run fails, its summary page
-lists the compiler errors or the failed tests and the
-command that reproduces them. The checks that only need the built binaries (the gold-reference
-gate, the GUI smoke test, the translation checks) run whenever the build succeeded, even if a test
-failed, so one run reports every failure.
+- `ruff`, `shellcheck` and `actionlint`.
+- The unit tests of the scripts.
+- The paths in the documentation, and the generated tables and pages.
+- The packages, the fixtures and the list of tests in quarantine.
+- The rule against preprocessor conditions, and the ESP-IDF settings that stop USB recovery.
+- The attribution rule, for pull requests only.
 
-To get more than the gate before merging (an ESP-IDF, Android or WASM change, a sanitizer
-question), dispatch the full matrix on the branch: `gh workflow run ci.yml --ref <branch>`. A full
-run holds a dozen or more hosted runners for most of an hour, and the gate of every other pull
-request waits behind them, so when a change touches only how some builds are made, name the
-legs instead: `gh workflow run ci.yml --ref <branch> -f legs=linux-llvm,macos-llvm`. Only those
-builds run. The names are the presets in `.github/ci/legs.jsonc`, and `windows-driver`, which runs
-the Windows null-sink driver job (it is not a leg of the matrix).
-`gh workflow run pr-gate.yml --ref <branch> -f windows=true` adds Windows MSVC to a gate run.
+All the checks run, also after one fails, so one run gives all the failures. They run on pull requests and queue entries, and not again after the merge.
 
-A pull request that was open when this arrived still shows the old `CI Status`. The merge queue
-runs the gate on its own ref regardless. For a branch that needs the new check without a change,
-dispatch `pr-gate.yml` on it.
+The build uses ccache. ctest then runs in three phases:
+
+1. The Catch2 tests run in parallel.
+2. The Qt Quick tests (`*_qml_tests_*`) run in their own phase, with `ctest-qml-jobs` at the same time. The gate uses the number of CPUs.
+3. The speed tests (label `Performance`) run alone.
+
+CI runs a failed test again one time. If it then passes, CI gives a warning. If a parallel phase has failures, CI runs the failed tests again one at a time:
+
+- A test that passes alone is a pass with a warning.
+- A test that fails alone is a failure.
+- The job also fails if the second run does not start exactly the tests that failed. It uses their names (`ctest --tests-from-file`), and not `--rerun-failed`, because the numbers of the tests change with `ctest -E`.
+
+The summary of a failed run gives the compiler errors or the failed tests, and the command to repeat them. If the build passes, the checks of the programs run also after a failed test. These are the gold-reference gate, the smoke test of the GUI and the checks of the translations.
+
+To run more before the merge, use one of these commands:
+
+| Command | Result |
+|---|---|
+| `gh workflow run ci.yml --ref <branch>` | The full matrix. It uses more than 12 hosted runners for almost an hour, and the other pull requests wait. |
+| `gh workflow run ci.yml --ref <branch> -f legs=linux-llvm,macos-llvm` | Only these builds. The names are the presets in `.github/ci/legs.jsonc`, and `windows-driver` for the null-sink driver of Windows. |
+| `gh workflow run pr-gate.yml --ref <branch> -f windows=true` | The gate with Windows MSVC |
+
+If a pull request shows an old `CI Status`, start `pr-gate.yml` on its branch.
 
 ## The merge queue
 
-Each queue entry runs the gate on its merged tree. Qt is always built there, because the queue is
-where a library change and a GUI caller written against the old API first meet. Windows MSVC runs
-once per entry, on GitHub's `windows-latest`. Entries build in parallel and merge in groups, per
-the `merge-queue-main` ruleset (see [branch protection](https://github.com/iainchesworthlabs/iclforge/blob/main/.github/branch-protection.md)).
+The gate runs on the merged tree of each entry. It always builds Qt, because a change in a library and a change in the GUI can first come together there. Windows MSVC runs one time for each entry, on `windows-latest`. The entries build in parallel and merge in groups (the `merge-queue-main` ruleset, see [branch protection](https://github.com/iainchesworthlabs/iclforge/blob/main/.github/branch-protection.md)).
 
-An entry that changes `src/` also runs two comparisons ([`_compare.yml`](https://github.com/iainchesworthlabs/iclforge/blob/main/.github/workflows/_compare.yml)):
-the encoder's speed (`iclforge-bench` and `iclforge-kernelbench`) and its heap churn (`iclforge-membench`), built and
-measured at the commit the entry is queued on, which is main or the entry ahead of it, and at the
-entry's head. A workload that takes twice as long, or whose heap churn at least doubles, fails the
-entry, unless its pull request carries the `perf-regression-approved` or
-`memory-regression-approved` label. The gate reads the label when it runs, so add it before the
-entry gets there, or after a failure and queue the pull request again. A comparison that cannot
-measure, such as a build that flaked, blocks nothing. The comparison runs beside the Windows job and
-take less time than it, so a queue entry waits no longer for them. They took 5 to 10 minutes each on
-the fleet before the gate replaced `ci.yml` on pull requests. Its tables are in the summary of
-the job, and the trend jobs after a merge fail at the same +100% thresholds, after the fact.
+If the change is in the code of a library, two comparisons also run ([`_compare.yml`](https://github.com/iainchesworthlabs/iclforge/blob/main/.github/workflows/_compare.yml)). They build and measure the commit before the entry and the entry itself:
+
+| Comparison | Programs | Label that accepts a failure |
+|---|---|---|
+| Speed of the encoder | `iclforge-bench`, `iclforge-kernelbench` | `perf-regression-approved` |
+| Heap traffic | `iclforge-membench` | `memory-regression-approved` |
+
+The entry fails if a workload takes two times as long, or has two times the heap traffic. The gate reads the label when it runs, so add the label first, or add it after a failure and queue the pull request again. A comparison that cannot measure does not stop the entry.
+
+The comparisons take less time than the Windows job, which runs at the same time. The summary of the job shows the tables. The trend jobs after a merge fail at the same limits.
 
 ## After the merge
 
-`ci.yml` runs on every push to main, but only one run executes at a time and at most one waits,
-and the waiting place goes to the newest push. A burst of merges is verified as one batch. When
-merges are rare, each is verified alone. When they are frequent, the newest commit's run covers
-everything merged before it.
+`ci.yml` runs on each push to `main`. One run is active, and a maximum of one waits. The newest push takes the place that waits. Thus one run can test many merges.
 
-A green run moves the `verified` branch to that commit. It only moves forward. `git log
-verified..main` lists what has merged since main was last proven, and `verified` is a safe commit
-to branch or release from.
+If the run passes, the `verified` branch moves to its commit. `verified` moves only forward, and is a safe commit for a branch or a release. `git log verified..main` shows the merges that CI did not test yet.
 
-[`main-health.yml`](https://github.com/iainchesworthlabs/iclforge/blob/main/.github/workflows/main-health.yml)
-reads each finished run:
+[`main-health.yml`](https://github.com/iainchesworthlabs/iclforge/blob/main/.github/workflows/main-health.yml) reads each completed run:
 
-- **Failed jobs that all match a signature** in
-  [`tools/ci/known_flakes.json`](https://github.com/iainchesworthlabs/iclforge/blob/main/tools/ci/known_flakes.json)
-  are rerun once (`gh run rerun --failed`). The signatures are error strings that were diagnosed as
-  infrastructure: a lost runner, an apt mirror mid-sync, Launchpad 503, a truncated Android SDK
-  download, a QEMU segfault at restart, hdiutil busy. When a new flake is diagnosed, add its
-  string and the job it belongs to.
-- **Any other failure** opens the single `main-red` issue, or adds to it if one is open. The issue
-  lists the failed jobs with a log excerpt, the merges since `verified`, the command that
-  reproduces each failed leg, and either the revert command (one merge in the range) or a
-  `git bisect` recipe. Each suspect pull request gets one comment.
-- **A green run** closes the issue.
+- **All the failures are known problems of the infrastructure.** The jobs run again one time (`gh run rerun --failed`). [`tools/ci/known_flakes.json`](https://github.com/iainchesworthlabs/iclforge/blob/main/tools/ci/known_flakes.json) has the error texts, such as a lost runner, a 503 from Launchpad or a QEMU crash at a restart. If you find a new problem of this type, add its text and its job.
+- **Other failures.** The workflow opens the `main-red` issue, or adds to it. Each pull request that can be the cause gets one comment.
+- **The run passes.** The workflow closes the issue.
 
-A scheduled run (the nightly run, described under [The tiers](#the-tiers)) keeps its own books,
-because it runs legs the run after a merge leaves out. A green one moves `verified-nightly` as well as `verified` and closes
-both issues, since it proves everything the other run does. A red one is blamed on the merges since
-the last green nightly, not since `verified` (a sanitizer failure can come from a merge the run
-after it passed without running the sanitizers), goes to its own `main-red-nightly` issue, and
-comments on no pull request, because a day of merges is too wide a range to name anyone. A green
-run after a merge closes only `main-red`.
+The `main-red` issue contains these items:
 
-Nothing is reverted automatically. Opening a revert pull request that CI will then run needs a
-token that can start workflows, which the built-in one cannot.
+- The failed jobs, with a part of the log.
+- The merges since `verified`.
+- The command to repeat each failure.
+- A revert command if there was only one merge, or the steps for `git bisect`.
 
-If a comment names your pull request, read the issue and decide: revert with the command it
-gives, or push a fix. A fix goes through the gate like any other change.
+The nightly run has its own records, because it runs more builds:
+
+| | Run after a merge | Nightly run |
+|---|---|---|
+| If it passes, it moves | `verified` | `verified` and `verified-nightly` |
+| If it passes, it closes | `main-red` | `main-red` and `main-red-nightly` |
+| If it fails, it uses | `main-red`, with a comment on each pull request | `main-red-nightly`, with no comments |
+| The merges that it names | Since `verified` | Since `verified-nightly` |
+
+CI does not revert a merge automatically. A pull request from the built-in token cannot start CI.
+
+If a comment names your pull request, read the issue. Then revert the merge with its command, or push a correction through the gate.
 
 ## The tiers
 
-`ci.yml` has two tiers. The run after a merge (`t2`) has to be cheap enough to run for every batch
-of merges, so it keeps what a merge can break on the platforms and compilers the project ships,
-and leaves out what is slow or rarely changes. The nightly run (`all`) runs everything, so what
-the first leaves out is found within a day.
+`ci.yml` has two tiers. The run after a merge (`t2`) must be cheap, because it runs for each group of merges. The nightly run (`all`) runs everything, so it finds the other failures in one day.
 
-| | After a merge | Nightly only |
+| | After a merge | Only each night |
 |---|---|---|
-| Build legs | Linux GCC and LLVM (x64), Linux GCC (arm64), Windows MSVC and LLVM, macOS arm64 | Linux LLVM (arm64), ASan+UBSan, TSan, Windows MSVC (arm64), macOS x64 |
-| Extra passes inside a leg | | The no-ALSA pass of Linux GCC (x64 and arm64), Linux GCC's float32 and fixed-point variants, Linux LLVM's shared-library pass, macOS packaging |
-| Core jobs | ADM module, Hearth Sendspin | coverage, ABI gate, FFmpeg Validate and the two trend publishers that read it |
-| Trend | the performance, kernel and memory series, and the gold-reference series of the legs that ran | the same, for every leg |
-| Other jobs | the lane's own build, when the lane's own tree changed | Linux AppImage, and each satellite (Android, WASM, ESP-IDF, Rust, wheels, npm) whatever changed |
+| Builds | Linux GCC and LLVM (x64), Linux GCC (arm64), Windows MSVC and LLVM, macOS arm64 | Linux LLVM (arm64), ASan and UBSan, TSan, Windows MSVC (arm64), macOS x64 |
+| Extra passes in a build | | Linux GCC without ALSA (x64 and arm64), the float32 and fixed-point variants of Linux GCC, the shared libraries of Linux LLVM, the macOS package |
+| Core jobs | The ADM module, Hearth Sendspin | The coverage, the build without TrueHD, the ABI gate, FFmpeg Validate and its two trend jobs |
+| Trend | Speed, kernels, memory, and the gold-reference results of the builds that ran | The same, for all the builds |
+| Other jobs | The build of a lane, if its own files changed | The Linux AppImage, and all the satellites (Android, WASM, ESP-IDF, Rust, wheels, npm) |
 
 ### Which runs record the trend
 
-One rule, decided by `ci.yml`'s `changes` job (`record_trend`) and read by every publisher: a run
-of `main`'s own matrix records what it measures. That is the run after a merge, the nightly run,
-and a dispatch on `main` that names no legs (`gh workflow run ci.yml --ref main`), which is how a
-full set of records is taken by hand. A branch never writes to the trend, and a dispatch that
-names legs measures nothing. Each append script records a commit once, so a second run of a
-commit adds only what the first did not have.
+A run on `main` with the usual matrix records its measurements. This is the run after a merge, the nightly run, or a manual run on `main` without `legs`. The `changes` job of `ci.yml` decides this (`record_trend`). A branch never writes to the trend. Each commit has one record, so a second run adds only the missing data.
 
-A publisher depends on the job that measured its figures and on nothing else:
+Each job that records data needs only the job that measured it:
 
-- `persist-performance-trend` and `performance-trend-arm64` build the benchmarks and run them
-  themselves, and do not wait for `build-and-test` or read its result.
-- `quality-trend` records the legs whose gold-reference gates passed, whatever the other legs
-  did. A leg uploads its results only after its own gates, so a broken leg has none to record.
-- The two publishers below record what `FFmpeg Validate` scored.
+| Job | Condition |
+|---|---|
+| `persist-performance-trend`, `performance-trend-arm64` | None. They build and run the benchmarks themselves. |
+| `quality-trend` | It records each build with a gold-reference gate that passed, also if other builds failed. |
+| `persist-external-comparison-trend` (with the AC-4 series) | It also runs after a failed `FFmpeg Validate`, and records the scores that exist. A score below its limit is also a record. |
+| `persist-object-quality-trend` | `FFmpeg Validate` must pass, because its scores come from the last step. |
 
-Until 2026-10-13 the first two needed the whole build matrix green. `main` was red from
-2026-10-12 02:12Z on jobs that measure nothing (a browser test, the wheels, an ESP32 image, a
-macOS test), and none of the 19 runs after a merge that finished in the next day recorded a speed
-or memory figure, though the Linux leg they measure passed in every one. The pages now say how
-old their newest record is ([Performance & quality](performance-quality.md#where-each-number-comes-from)).
+The pages say how old their newest record is. See [Performance & quality](performance-quality.md#where-each-number-comes-from).
 
-The two trend publishers that read FFmpeg Validate differ in what they need of it.
-`persist-external-comparison-trend`, which carries the AC-4 decode and encode series, also runs
-after an FFmpeg Validate that failed and publishes what that run uploaded: the scoring steps come
-before several gates, and a gate that fails after them leaves what they measured as it was.
-The AC-4 scores are uploaded after a scorer that failed a floor as well, because a breach
-is a point on the trend like any other. The object-reconstruction publisher needs a run that
-passed: its scores come from the job's last step, so a run that failed has none.
+The run after a merge selects its lanes from the files since `verified`:
 
-The run after a merge also picks its lanes from what changed. It lists the files merged since
-`verified` (the range a failure is blamed on) and runs the lanes they touch, so a batch of
-documentation or a Python-only change builds little or nothing. A satellite lane runs only when a
-path in its own tree changed: a change to the core library lights the desktop platforms and reaches
-the satellites in the nightly run. The ESP-IDF lane also lights for the trees its component ships
-(`libs/ac3/`, `libs/base/`, `cmake/` and the root `CMakeLists.txt`), because a change there is
-what breaks its package and its QEMU images. Anything the classifier does not recognise, and any change to
-the workflows themselves, lights every lane. With no `verified` ref yet, every lane runs.
+- A change to only the documentation or the Python code builds little or nothing.
+- A satellite lane runs only for a change in its own files. A change to a library gets to the satellites in the nightly run.
+- The ESP-IDF lane also runs for the files that its component contains.
+- An unknown path, or a change to a workflow, starts all the lanes. All the lanes also run if there is no `verified` branch.
 
-The nightly run is wanted at about 19:47 UTC. GitHub starts this repository's scheduled workflows
-four to six and a half hours after their cron time: over the two weeks to 29 September 2026,
-CodeQL's cron said 02:17 and its run began between 07:20 and 08:50 UTC. So `ci.yml` sets the cron
-6.5 hours earlier, at 13:17 UTC. When the delay changes, move the cron by the difference.
+GitHub starts the scheduled workflows of this repository 4 to 6.5 hours after their cron time (measured in September 2026). Thus the cron of `ci.yml` is 13:17 UTC, for a start at about 19:47 UTC. If the delay changes, move the cron.
 
-To get the nightly tier on a branch before it merges, label the pull request `ci:deep`, or run
-`gh workflow run ci.yml --ref <branch>` (the default tier is `all`). `-f tier=t2` runs the legs the
-run after a merge uses. To run a few legs, name them: `-f legs=linux-llvm-asan-ubsan`. Naming legs
-with `-f tier=t2` runs each as the run after a merge would, without its nightly-only passes, which
-is a cheap way to see what that run will cost a change.
+To run the nightly tier on a branch before the merge, add the label `ci:deep` to the pull request, or run `gh workflow run ci.yml --ref <branch>`. These options change what runs:
 
-The leg and job placement is a decision, and it is in three places: `tier` and `deep_only` in
-`.github/ci/legs.jsonc`, the `inputs.tier` conditions in `_ci-core.yml` and `_build.yml`, and the
-satellite rule in `classify_changes.py`. Moving something between tiers is a change to one of them.
-A change to either planner is held to what it replaces by `tools/ci/compare_planners.py`, which
-replays every tracked file and the last pull requests merged through the old and the new version
-and says where the answers differ, and in which direction ([Changing a
-planner](ci-lanes.md#changing-a-planner)).
+| Option | Result |
+|---|---|
+| `-f tier=t2` | The builds of the run after a merge |
+| `-f legs=linux-llvm-asan-ubsan` | Only this build, with its extra passes |
+| `-f legs=… -f tier=t2` | Only these builds, without the extra passes |
+
+Three places decide the tier of a job:
+
+- `tier` and `deep_only` in `.github/ci/legs.jsonc`.
+- The conditions with `inputs.tier` in `_ci-core.yml` and `_build.yml`.
+- The rule for satellites in `classify_changes.py`.
+
+If you change a planner, compare it with the old one. See [Changing a planner](ci-lanes.md#changing-a-planner).
 
 ## The legs
 
-The build matrix is data. [`.github/ci/legs.jsonc`](https://github.com/iainchesworthlabs/iclforge/blob/main/.github/ci/legs.jsonc)
-lists every leg of the Linux, Windows and macOS builds, with the flags its steps read and the
-comments that used to sit beside the matrices. [`tools/ci/plan_legs.py`](https://github.com/iainchesworthlabs/iclforge/blob/main/tools/ci/plan_legs.py)
-picks the legs a run needs. The `plan-legs` job in `_build.yml` runs it and passes each platform's
-list to `_ci-linux.yml`, `_ci-windows.yml` or `_ci-macos.yml`, which run it as their matrix. A
-platform with no leg in the run is skipped, because Actions rejects an empty matrix.
+A leg is one build of the matrix. [`.github/ci/legs.jsonc`](https://github.com/iainchesworthlabs/iclforge/blob/main/.github/ci/legs.jsonc) has all the legs for Linux, Windows and macOS, with their options. [`tools/ci/plan_legs.py`](https://github.com/iainchesworthlabs/iclforge/blob/main/tools/ci/plan_legs.py) selects the legs of a run. The `plan-legs` job in `_build.yml` gives each platform its list, and `_ci-linux.yml`, `_ci-windows.yml` or `_ci-macos.yml` uses it as its matrix. A platform without a leg does not run.
 
-Each leg has a `tier`: `t2` for the legs of the run on main after a merge, `deep` for the legs only
-the nightly run has. A `t2` leg can list `deep_only` flags, the slow extra passes its steps test,
-and the run after a merge drops them from the leg. The planner's inputs are `TIER` (`all`, `t2` or
-`deep`) and `LEGS`, a comma-separated list of presets such as `linux-gcc,windows-msvc` that runs
-exactly those legs whatever their tier, with all their passes unless `TIER` is `t2`. `LEGS` can
-also name a job that is not a leg, listed in `SATELLITES` in `plan_legs.py`: today `windows-driver`,
-the Windows null-sink driver job. The planner prints a `windows_driver` output that is `true` unless
-`LEGS` names something and does not name it, and `--lanes` turns the Windows lane on for a run that
-names only that job, so `build-windows` is skipped for want of a leg and the driver job runs.
+Each leg has a `tier`. `t2` is for the run after a merge, and `deep` is for the nightly run only. A `t2` leg can have `deep_only` options. These are slow passes that the run after a merge does not do.
 
-To add a leg, add it to the catalogue with either `runner` (labels as written) or `runner_slot` (a
-`check-runners` output, for a leg that may run on the fleet). `python3 tools/ci/plan_legs.py
---check` validates the file. The unit tests also check that the platform workflows read no field the
-catalogue lacks and that no leg sets a field the workflows never read, which `actionlint` can no
-longer check now that the matrix arrives at run time.
+The planner has two inputs:
+
+| Input | Values |
+|---|---|
+| `TIER` | `all`, `t2` or `deep` |
+| `LEGS` | A list of presets with commas, such as `linux-gcc,windows-msvc`. Exactly these run, with all their passes unless `TIER` is `t2`. It also accepts the jobs in `SATELLITES`, which has only `windows-driver`. |
+
+To add a leg, do these steps:
+
+1. Add it to `legs.jsonc`. Use `runner` for fixed labels, or `runner_slot` for a leg that can use the self-hosted runners.
+2. Run `python3 tools/ci/plan_legs.py --check`.
+
+The unit tests make sure that the workflows and the file use the same fields. `actionlint` cannot check this, because the matrix arrives during the run.
 
 ## Caches
 
-The gate, the queue and the legs of the run on main restore compiler caches (ccache); only a
-push to main saves them. GitHub cache entries are immutable and evicted against a 10 GB budget
-shared by the whole repository, so pull-request pushes that each saved a copy would push out the
-entry every other run restores from. A cache saved on main is visible to pull requests and to
-queue entries; one saved on a branch is not. That is why Linux GCC and Windows MSVC also run in
-the gate when a push reaches main: the run exists to save the cache.
+The gate, the queue and the run on `main` read the compiler caches (ccache). Only a push to `main` saves them. The repository has 10 GB for all its caches, and caches from pull requests would remove the ones that all the runs use. For this reason, Linux GCC and Windows MSVC of the gate also run on a push to `main`.
 
-In the run on main the plain legs use it: Linux GCC and LLVM on x64 and arm64, Windows MSVC on
-x64 and arm64, and both macOS legs. Each of them also runs ctest in the three phases described
-above. A leg saves its cache when it compiled at least 25 objects the restored cache did not
-have, so a push that changed two files does not upload another copy. The sanitizer legs use
-neither, because their test presets carry label filters the phases would replace. Windows LLVM
-(clang-cl) runs its tests in phases and compiles without the cache. A release build
-(`do_package`) uses neither. The first cache saved for Linux GCC was 51 MB.
+These legs use the cache: Linux GCC and LLVM on x64 and arm64, Windows MSVC on x64 and arm64, and macOS. They also use the three phases of ctest.
 
-Each cache is keyed by leg, operating system and architecture, and ccache is configured to hash
-the compiler binary rather than its file time, because each job installs a fresh copy of the
-compiler. The directory is in the job's temp directory. The runner empties that around each job,
-so a persistent fleet machine does not add every leg it has ever built to the upload, and GitHub
-versions a cache by its path relative to the workspace, which is the same for a hosted and a
-fleet runner there and differs under the home directory. A runner that cannot install ccache
-builds without it and says so in a warning.
+| Leg | Cache | Three phases |
+|---|---|---|
+| Sanitizers | No | No, because their presets have label filters |
+| Windows LLVM (clang-cl) | No | Yes |
+| A release build (`do_package`) | No | No |
+
+A leg saves its cache only if it compiled 25 or more new objects. The key has the leg, the operating system and the architecture. ccache uses a hash of the compiler, because each job installs a new copy. The cache is in the temporary directory of the job, which the runner clears. A runner that cannot install ccache builds without it and gives a warning.
 
 ## Settings
 
 | Setting | Effect |
 |---|---|
-| repository variable `GATE_RUNNER_JSON` | Runner labels for the gate's Linux and control jobs, e.g. `["self-hosted","Linux","X64"]`. Unset means `ubuntu-latest`. Fork pull requests stay hosted regardless. |
-| repository variable `GATE_WINDOWS_RUNNER_JSON` | Runner labels for the Windows job. Unset means `windows-latest`. |
-| repository variable `GATE_COMPARE_RUNNER_JSON` | Runner labels for the queue's performance and memory comparisons. Unset means `GATE_RUNNER_JSON`, then `ubuntu-latest`. They time two builds against each other, which a dedicated fleet machine does with less noise. |
-| repository variable `CONTROL_RUNNER_JSON` | Control jobs of `ci.yml`, as before, and the `Scan dependency diff` check of `dependency-review.yml`, which every pull request and every queue entry waits on. |
-| repository variable `PAUSE_NONESSENTIAL_CI` | `true` skips the pull-request runs of OSV-Scanner, Zizmor and Fuzz Regress, which are not required checks, to free hosted runners for the ones that gate merging; runs on main and scheduled runs are unaffected. It has been set to `true` since 2026-09-25. |
-| `pr-gate.yml` input `windows` | Adds Windows MSVC to a dispatched run. |
-| `pr-gate.yml` input `save_cache` | Saves the compiler caches from a dispatched run. |
-| `pr-gate.yml` inputs `compare`, `compare_base`, `compare_pr` | Runs the performance and memory comparisons on a dispatched run, against `compare_base` (empty means main), reading the approval labels of pull request `compare_pr` (empty means none does). |
-| `ci.yml` input `legs` | Comma-separated presets, and `windows-driver` for the driver job. A dispatch runs exactly those and nothing else. |
-| `ci.yml` input `tier` | `all` (the default) or `t2`: the legs of the run after a merge, without their nightly-only passes. With `legs`, `t2` runs those legs that way. |
-| label `ci:deep` on a pull request | Runs `ci.yml` (tier `all`) on the pull request's branch. Add it again to run it again. The label has to exist in the repository. |
+| Variable `GATE_RUNNER_JSON` | The runner labels for the Linux and control jobs of the gate, such as `["self-hosted","Linux","X64"]`. The default is `ubuntu-latest`. A pull request from a fork always uses GitHub-hosted runners. |
+| Variable `GATE_WINDOWS_RUNNER_JSON` | The runner labels for the Windows job of the gate. The default is `windows-latest`. |
+| Variable `GATE_COMPARE_RUNNER_JSON` | The runner labels for the comparisons in the queue. The default is `GATE_RUNNER_JSON`, and then `ubuntu-latest`. A self-hosted computer gives more stable times. |
+| Variable `CONTROL_RUNNER_JSON` | The runner labels for the control jobs of `ci.yml`, and for `Scan dependency diff` |
+| Variable `PAUSE_NONESSENTIAL_CI` | `true` stops the pull-request runs of OSV-Scanner, Zizmor and Fuzz Regress, which are not mandatory. The runs on `main` and the scheduled runs continue. |
+| `pr-gate.yml` input `windows` | It adds Windows MSVC. |
+| `pr-gate.yml` input `save_cache` | It saves the compiler caches. |
+| `pr-gate.yml` inputs `compare`, `compare_base`, `compare_pr` | They run the comparisons against `compare_base` (the default is `main`), with the labels of pull request `compare_pr`. |
+| `ci.yml` input `legs` | Only these legs run, and `windows-driver` for the driver job. |
+| `ci.yml` input `tier` | `all` (the default) or `t2` |
+| Label `ci:deep` on a pull request | It runs `ci.yml` with tier `all` on the branch. Add it again for a second run. |
 
 ## Not built yet
 
-Test-level impact selection, from a per-test coverage map built by the nightly coverage run. It
-needs the map first, and the nightly run now produces the coverage it would be built from.
-
-The ABI gate rebuilds the last release tag on every run, and that build is identical until the
-next release. It runs nightly, where one build a day costs little; a cached baseline is worth
-adding only if the gate moves back to the run after a merge.
+- **A selection of the tests from the changed files.** It needs a table of the coverage of each test, which the nightly coverage run can make.
+- **A cache for the ABI gate.** The gate builds the last release for each run. It runs one time each night, so a cache is useful only if the gate moves to the run after a merge.

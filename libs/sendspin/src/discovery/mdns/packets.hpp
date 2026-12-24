@@ -113,7 +113,10 @@ class BrowseState {
     // At most this many instances and hosts are remembered, whatever the network sends.
     static constexpr std::size_t kMaxEntries = 64;
 
-    explicit BrowseState(std::string_view service);
+    // An address no other host can reach, unspecified or loopback, is not one to connect to
+    // (connection.md, Establishing a connection), so a record naming one is ignored. `loopback`
+    // takes loopback ones: for a browser on the loopback interface, which hears only this host.
+    explicit BrowseState(std::string_view service, bool loopback = false);
 
     struct Changes {
         std::vector<Service> found;
@@ -148,6 +151,7 @@ class BrowseState {
     [[nodiscard]] Changes report(std::int64_t now);
 
     std::string service_;
+    bool loopback_ = false;
     // Keyed by name in lower case.
     std::map<std::string, Instance> instances_;
     std::map<std::string, std::vector<Address>> hosts_;

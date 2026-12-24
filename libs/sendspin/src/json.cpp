@@ -160,9 +160,7 @@ struct Scan {
     } else {
         return {Error::kBadNumber, i, 0};
     }
-    std::uint8_t flags = kFlagInteger;
     if (i < text.size() && text[i] == '.') {
-        flags = 0;
         ++i;
         if (i >= text.size()) {
             return {Error::kTruncated, i, 0};
@@ -173,7 +171,6 @@ struct Scan {
         digits();
     }
     if (i < text.size() && (text[i] == 'e' || text[i] == 'E')) {
-        flags = 0;
         ++i;
         if (i < text.size() && (text[i] == '+' || text[i] == '-')) {
             ++i;
@@ -186,7 +183,7 @@ struct Scan {
         }
         digits();
     }
-    return {Error::kNone, i, flags};
+    return {Error::kNone, i, 0};
 }
 
 [[nodiscard]] Scan scan_literal(std::string_view text, std::size_t pos) {
@@ -707,30 +704,75 @@ std::optional<bool> Value::as_bool() const {
 
 std::optional<std::int64_t> Value::as_int() const {
     const Token* t = token();
-    if (t == nullptr || t->type != Type::kNumber || (t->flags & kFlagInteger) == 0) {
+    if (t == nullptr || t->type != Type::kNumber) {
         return std::nullopt;
     }
-    std::string_view digits = source();
-    const bool negative = digits.front() == '-';
+    std::string_view text = source();
+    const bool negative = text.front() == '-';
     if (negative) {
-        digits.remove_prefix(1);
+        text.remove_prefix(1);
     }
+    // The significand's digits as one integer, and the power of ten that scales it.
+    const std::size_t exponent_at = text.find_first_of("eE");
+    const std::string_view significand = text.substr(0, exponent_at);
+    constexpr std::int64_t kMaxExponent = 1'000'000'000;
+    std::int64_t exponent = 0;
+    if (exponent_at != std::string_view::npos) {
+        std::string_view digits = text.substr(exponent_at + 1);
+        if (digits.front() == '+') {
+            digits.remove_prefix(1);
+        }
+        const auto [end, error] = std::from_chars(digits.data(), digits.data() + digits.size(), exponent);
+        if (error != std::errc{} || exponent > kMaxExponent || exponent < -kMaxExponent) {
+            // Past any integer: only a zero significand is still one.
+            const bool zero = significand.find_first_not_of("0.") == std::string_view::npos;
+            return zero ? std::optional<std::int64_t>{0} : std::nullopt;
+        }
+    }
+    constexpr std::uint64_t kLimit = static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max()) + 1U;
     std::uint64_t magnitude = 0;
-    const auto [end, error] =
-        std::from_chars(digits.data(), digits.data() + digits.size(), magnitude);
-    if (error != std::errc{} || end != digits.data() + digits.size()) {
-        return std::nullopt;
-    }
-    constexpr auto limit = static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max());
-    if (negative) {
-        if (magnitude > limit + 1U) {
+    // Zeros held back until a digit other than zero follows, so that 48000.0 drops its last one.
+    std::int64_t zeros = 0;
+    bool fraction = false;
+    const auto scale = [&magnitude](std::int64_t count) {
+        for (; count > 0; --count) {
+            if (magnitude > kLimit / 10U) {
+                return false;
+            }
+            magnitude *= 10U;
+        }
+        return true;
+    };
+    for (const char c : significand) {
+        if (c == '.') {
+            fraction = true;
+            continue;
+        }
+        exponent -= fraction ? 1 : 0;
+        if (c == '0') {
+            ++zeros;
+            continue;
+        }
+        const auto digit = static_cast<std::uint64_t>(c - '0');
+        if (magnitude != 0 && !scale(zeros + 1)) {
             return std::nullopt;
         }
-        return magnitude == limit + 1U ? std::numeric_limits<std::int64_t>::min()
-                                       : -static_cast<std::int64_t>(magnitude);
+        zeros = 0;
+        magnitude += digit;
+        if (magnitude > kLimit) {
+            return std::nullopt;
+        }
     }
-    if (magnitude > limit) {
+    if (magnitude == 0) {
+        return 0;
+    }
+    exponent += zeros;
+    if (exponent < 0 || !scale(exponent) || magnitude > (negative ? kLimit : kLimit - 1U)) {
         return std::nullopt;
+    }
+    if (negative) {
+        return magnitude == kLimit ? std::numeric_limits<std::int64_t>::min()
+                                   : -static_cast<std::int64_t>(magnitude);
     }
     return static_cast<std::int64_t>(magnitude);
 }

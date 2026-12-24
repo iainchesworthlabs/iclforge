@@ -85,6 +85,33 @@ TEST_CASE("a restart header needs a known sync and sane channels", "[truehd][syn
     CHECK(read_restart_header(again, bytes).error().kind == ErrorKind::kBadParameter);
 }
 
+TEST_CASE("a restart header may give a substream no channel of its own", "[truehd][syntax]") {
+    const auto read_range = [](int min_chan, int max_chan, int max_matrix_chan) {
+        RestartHeader header = sample_restart();
+        header.min_chan = static_cast<std::uint8_t>(min_chan);
+        header.max_chan = static_cast<std::uint8_t>(max_chan);
+        header.max_matrix_chan = static_cast<std::uint8_t>(max_matrix_chan);
+        for (std::size_t ch = 0; ch < header.ch_assign.size(); ++ch) {
+            header.ch_assign[ch] = static_cast<std::uint8_t>(ch);
+        }
+        iclforge::BitWriter writer;
+        write_restart_header(writer, header);
+        const std::vector<std::byte> bytes = writer.take();
+        iclforge::BitReader reader(bytes);
+        return read_restart_header(reader, bytes);
+    };
+    // A mono stream's second substream (ERRATA.md entry 102): no channel after the two of
+    // substream 0, and one matrix channel.
+    const auto mono = read_range(2, 1, 0);
+    REQUIRE(mono.has_value());
+    CHECK(mono->min_chan == 2);
+    CHECK(mono->max_chan == 1);
+    CHECK(mono->matrix_channels() == 1);
+    // Any other range that runs backwards, and a coded channel above max_matrix_chan, are refused.
+    CHECK(read_range(3, 1, 1).error().kind == ErrorKind::kBadParameter);
+    CHECK(read_range(0, 1, 0).error().kind == ErrorKind::kBadParameter);
+}
+
 TEST_CASE("a block header round-trips with every group present", "[truehd][syntax]") {
     BlockContext context;
     context.min_chan = 0;
