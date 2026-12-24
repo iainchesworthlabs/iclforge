@@ -2,11 +2,11 @@
 
 # esp-idf-host-tests
 
-The TrueHD player of the ESP-IDF component, built for a computer. It uses replacements for the kernel, the heap and the clock of the chip. It has the Catch2 tests, the block-path bench and the stage bench. It is not in firmware/esp-idf, because ESP-IDF looks for components there.
+The AC-4 and TrueHD players of the ESP-IDF component, built for a computer. It uses replacements for the kernel, the heap and the clock of the chip. It has the Catch2 tests, the block-path bench and the stage bench. It is not in firmware/esp-idf, because ESP-IDF looks for components there.
 
 A firmware.
 
-- **Uses:** `ac3`, `base`, `device`, `dsp`, `esp-idf`, `objects`, `render`, `sendspin`, `truehd`
+- **Uses:** `ac3`, `ac4`, `base`, `device`, `dsp`, `esp-idf`, `objects`, `render`, `sendspin`, `truehd`
 - **Used by:** nothing
 - **CI lanes:** core
 
