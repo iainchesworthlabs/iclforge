@@ -152,6 +152,8 @@ KaraokeController::KaraokeController(QObject* parent)
     delay_ms_ = std::clamp(settings.value(QLatin1StringView(kDelayKey), 0).toInt(), -kMaxDelayMs, kMaxDelayMs);
     reaction_ms_ = std::clamp(settings.value(QLatin1StringView(kReactionKey), kDefaultReactionMs).toInt(), 0,
                               kMaxReactionMs);
+    embedded_timer_.setInterval(30);
+    connect(&embedded_timer_, &QTimer::timeout, this, &KaraokeController::take_embedded);
 }
 
 KaraokeController::~KaraokeController() = default;
@@ -181,6 +183,8 @@ void KaraokeController::setReactionMs(int reaction_ms) {
 }
 
 void KaraokeController::clear_lyrics() {
+    embedded_timer_.stop();
+    embedded_.cancel();
     state_->lyrics = Lyrics{};
     disc_.clear();
     picture_file_name_.clear();
@@ -227,6 +231,40 @@ void KaraokeController::setSecondSingerName(const QString& name) {
     emit singerNamesChanged();
 }
 
+void KaraokeController::show_lyrics(Lyrics read) {
+    state_->lyrics = std::move(read);
+    const Lyrics& lyrics = state_->lyrics;
+    status_ = lyrics.timed ? QStringLiteral("timed") : QStringLiteral("plain");
+    title_ = from_utf8(lyrics.title);
+    artist_ = from_utf8(lyrics.artist);
+    file_first_name_ = from_utf8(lyrics.first_singer_name);
+    file_second_name_ = from_utf8(lyrics.second_singer_name);
+    has_singers_ = iclforge::lyrics::has_singers(lyrics);
+    lines_.reserve(static_cast<qsizetype>(lyrics.lines.size()));
+    for (const LyricLine& line : lyrics.lines) {
+        word_timed_ = word_timed_ || line.word_timed();
+        lines_.push_back(line_to_map(line));
+    }
+}
+
+void KaraokeController::take_embedded() {
+    auto inside = embedded_.take();
+    if (!inside) {
+        return;
+    }
+    embedded_timer_.stop();
+    if (!*inside) {
+        return;
+    }
+    error_text_.clear();
+    // The file the words came from is the item. A disc's picture beside it stays the other choice.
+    file_name_ = from_utf8(std::filesystem::path{item_path_.toStdString()}.filename().string());
+    show_lyrics(std::move(**inside));
+    emit lyricsChanged();
+    emit singerNamesChanged();
+    emit pictureShownChanged();
+}
+
 void KaraokeController::load(const QString& itemPath, qlonglong durationMs) {
     if (itemPath == item_path_ && durationMs == duration_ms_) {
         return;
@@ -243,19 +281,7 @@ void KaraokeController::load(const QString& itemPath, qlonglong durationMs) {
             const std::optional<std::int64_t> duration =
                 durationMs > 0 ? std::optional<std::int64_t>{durationMs} : std::nullopt;
             if (auto read = read_lyrics(*file, duration)) {
-                state_->lyrics = std::move(*read);
-                const Lyrics& lyrics = state_->lyrics;
-                status_ = lyrics.timed ? QStringLiteral("timed") : QStringLiteral("plain");
-                title_ = from_utf8(lyrics.title);
-                artist_ = from_utf8(lyrics.artist);
-                file_first_name_ = from_utf8(lyrics.first_singer_name);
-                file_second_name_ = from_utf8(lyrics.second_singer_name);
-                has_singers_ = iclforge::lyrics::has_singers(lyrics);
-                lines_.reserve(static_cast<qsizetype>(lyrics.lines.size()));
-                for (const LyricLine& line : lyrics.lines) {
-                    word_timed_ = word_timed_ || line.word_timed();
-                    lines_.push_back(line_to_map(line));
-                }
+                show_lyrics(std::move(*read));
             } else {
                 status_ = QStringLiteral("error");
                 // A file in a code page is refused by name, and says where one is made readable.
@@ -269,7 +295,15 @@ void KaraokeController::load(const QString& itemPath, qlonglong durationMs) {
                     picture_file_name_ = from_utf8(disc->filename().string());
                 }
             }
-        } else if (const std::optional<std::filesystem::path> disc = find_cdg_file(path)) {
+        } else {
+            // They may be inside the item's own file. A long one takes a while to look through, so
+            // that is done on a thread, and embedded_timer_ asks for the answer.
+            embedded_.start(path, durationMs > 0 ? std::optional<std::int64_t>{durationMs}
+                                                 : std::nullopt);
+            embedded_timer_.start();
+        }
+        if (const std::optional<std::filesystem::path> disc = find_cdg_file(path);
+            disc && file_name_.isEmpty()) {
             // No lyrics file, and the picture of a disc: its words are pixels, so what is shown
             // is the picture, against the position.
             file_name_ = from_utf8(disc->filename().string());

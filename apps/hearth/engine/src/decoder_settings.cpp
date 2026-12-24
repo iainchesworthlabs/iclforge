@@ -213,10 +213,9 @@ DecoderSetup decoder_setup(const DecoderSettings& settings, const render::Output
                                      : ac3::DownmixTarget::kLoRo;
     // The associated service is mixed into the channels, which a reconstruction of the objects does
     // not play.
-    setup.serving = ac3::render::serve(layout, stereo,
-                                       settings.associated_service
-                                           ? ac3::render::ObjectsPolicy::kNever
-                                           : settings.objects);
+    setup.serving = ac3::render::serve(
+        layout, stereo,
+        settings.associated_service ? ac3::render::ObjectsPolicy::kNever : settings.objects);
 
     ac3::DecoderConfig& config = setup.config;
     // The custom switches go in whatever the mode: the decoders ignore them

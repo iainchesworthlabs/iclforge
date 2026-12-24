@@ -98,6 +98,12 @@ class MicrophoneController : public QObject {
     // no audio: a file with no description of this program's is not a take. Read again by
     // refreshTakes(), and when a take is kept or deleted or the folder is changed.
     Q_PROPERTY(QVariantList takes READ takes NOTIFY takesChanged)
+    // Saving a take as a karaoke stream: "none", "saving", "saved" or "error"; how far it has got,
+    // from 0 to 1; the stream's path once it is saved; and the reason it was not.
+    Q_PROPERTY(QString performanceStatus READ performanceStatus NOTIFY performanceChanged)
+    Q_PROPERTY(double performanceProgress READ performanceProgress NOTIFY performanceChanged)
+    Q_PROPERTY(QString performancePath READ performancePath NOTIFY performanceChanged)
+    Q_PROPERTY(QString performanceError READ performanceError NOTIFY performanceChanged)
 
     // The live view: voiced, hz, referenceHz, centsFromReference (absent where there is no note or
     // the singer is not voiced), itemMs.
@@ -185,6 +191,10 @@ class MicrophoneController : public QObject {
     [[nodiscard]] QString takeError() const { return take_error_; }
     [[nodiscard]] QVariantMap lastTake() const { return last_take_; }
     [[nodiscard]] QVariantList takes() const { return takes_; }
+    [[nodiscard]] QString performanceStatus() const { return performance_status_; }
+    [[nodiscard]] double performanceProgress() const { return performance_progress_; }
+    [[nodiscard]] QString performancePath() const { return performance_path_; }
+    [[nodiscard]] QString performanceError() const { return performance_error_; }
     [[nodiscard]] QString takesFolder() const { return takes_folder_; }
 
     // Lists the inputs again.
@@ -209,6 +219,11 @@ class MicrophoneController : public QObject {
     Q_INVOKABLE void showTakes();
     // Reads the folder again.
     Q_INVOKABLE void refreshTakes();
+    // Saves one take of the list, or the last one, as a karaoke stream: the song it was sung to with
+    // the singer's voice in the place of the vocal, an AC-3 file beside the take, and the song's words
+    // beside that. False, with performanceStatus "error", when it cannot be begun. One at a time.
+    Q_INVOKABLE bool savePerformance(const QString& path);
+    Q_INVOKABLE void cancelPerformance();
     // Removes one take of the list, its file and its description. False for a path that is not
     // in the list: another folder's file, or one that was never a take, is never touched.
     Q_INVOKABLE bool deleteTake(const QString& path);
@@ -275,6 +290,7 @@ class MicrophoneController : public QObject {
     void recordingChanged();
     void takesFolderChanged();
     void takesChanged();
+    void performanceChanged();
     void summaryChanged();
 
    private:
@@ -326,6 +342,10 @@ class MicrophoneController : public QObject {
     QString take_error_;
     QVariantMap last_take_;
     QVariantList takes_;
+    QString performance_status_ = QStringLiteral("none");
+    double performance_progress_ = 0.0;
+    QString performance_path_;
+    QString performance_error_;
     QString takes_folder_;
     QString item_path_;
     QString prefer_;

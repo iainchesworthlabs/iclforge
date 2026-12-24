@@ -1,0 +1,1 @@
+**Hearth reads lyrics from a text track in the item.** It reads SubRip, ASS and WebVTT in Matroska, and 3GPP timed text and WebVTT in MP4, with the times of the words where the track has them. A lyrics file adjacent to the item goes first.

@@ -1,0 +1,1 @@
+**Hearth saves a performance as a karaoke stream in one step.** **Save as a karaoke stream** puts a take into the song that you sang to, at its position and at the level of the vocal that it replaces. The result is an AC-3 karaoke stream with its lyrics adjacent to it.

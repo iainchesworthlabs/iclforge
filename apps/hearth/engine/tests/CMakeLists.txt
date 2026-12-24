@@ -37,6 +37,8 @@ iclforge_add_test_binary(iclforge-hearth-tests PROJECT hearth SOURCES
     test_silent_sink.cpp
     test_sink_form.cpp
     test_stream_decoder.cpp
+    test_item_lyrics.cpp
+    test_performance_stream.cpp
     test_take_recorder.cpp
     test_transport.cpp
     test_truehd_playback.cpp

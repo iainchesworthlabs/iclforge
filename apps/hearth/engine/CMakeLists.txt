@@ -12,6 +12,7 @@ add_library(hearth_engine STATIC
     src/diagnostic_log.cpp
     src/diagnostics_report.cpp
     src/engine_thread.cpp
+    src/item_lyrics.cpp
     src/media_info.cpp
     src/media_inspector.cpp
     src/microphone_input.cpp
@@ -22,6 +23,7 @@ add_library(hearth_engine STATIC
     src/output_watch.cpp
     src/passthrough_sink.cpp
     src/performance.cpp
+    src/performance_stream.cpp
     src/play_meters.cpp
     src/player.cpp
     src/queue.cpp

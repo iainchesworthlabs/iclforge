@@ -21,6 +21,7 @@
 #include "bitstream_sink.hpp"
 #include "decoder_settings.hpp"
 #include "diagnostic_log.hpp"
+#include "item_lyrics.hpp"
 #include "network_group_sink.hpp"
 #include "output_decision.hpp"
 #include "pcm_sink.hpp"
@@ -217,6 +218,9 @@ public:
     // output. An item's lyric file is read when the clock reaches it, or when the output is opened
     // again (a new stream: its members' lyrics went with the old one).
     void follow_lyrics();
+    // Gives the group the words of the item at `at`, and what is playing with them.
+    void send_lyrics(const PlayPosition& at, const std::string& document, const std::string& title,
+                     const std::string& artist, const std::string& album);
 
     // The newest meter snapshot the device's clock has reached since the last
     // call, copied into `latest`; false when there is none. The meters run on
@@ -820,6 +824,8 @@ private:
     std::size_t lyrics_queue_item_ = Queue::kNone;
     std::uint32_t lyrics_opens_ = 0;
     std::int64_t lyrics_serial_ = 0;
+    // The lyrics inside the item's file, on their way, where there are none beside it.
+    EmbeddedLyricsReader embedded_lyrics_;
     std::vector<PlayedItem> history_;
     std::vector<Segment> segments_;
     // Built for the output's layout and rate; the history entry whose blocks

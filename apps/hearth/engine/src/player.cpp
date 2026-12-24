@@ -1357,21 +1357,11 @@ struct LyricItem {
     std::string album{};
 };
 
-[[nodiscard]] LyricItem lyric_item(const std::string& path, std::chrono::milliseconds duration) {
-    const std::optional<std::filesystem::path> file = lyrics::find_lyrics_file(path);
-    if (!file) {
-        return {};
-    }
-    const std::optional<std::int64_t> length =
-        duration.count() > 0 ? std::optional<std::int64_t>{duration.count()} : std::nullopt;
-    const auto read = lyrics::read_lyrics(*file, length);
-    if (!read) {
-        return {};
-    }
-    return LyricItem{.document = lyrics::write_lrc(*read),
-                     .title = read->title,
-                     .artist = read->artist,
-                     .album = read->album};
+[[nodiscard]] LyricItem lyric_item(const lyrics::Lyrics& read) {
+    return LyricItem{.document = lyrics::write_lrc(read),
+                     .title = read.title,
+                     .artist = read.artist,
+                     .album = read.album};
 }
 
 }  // namespace
@@ -1388,25 +1378,46 @@ void Player::follow_lyrics() {
         lyrics_queue_item_ = at.item;
         lyrics_opens_ = opens_;
         ++lyrics_serial_;
-        const QueueItem& item = queue_.items()[at.item];
-        const LyricItem lyric = lyric_item(item.path, at.duration);
-        group_->set_lyrics(lyrics_serial_, lyric.document);
-        // What is playing, for the members that show it (D7). The file's own name is what the engine
-        // shows for the item; a lyrics file that names the song, its artist or its album says it
-        // better, and nothing else is known, so nothing else is sent.
-        NowPlaying now;
-        now.title = lyric.title.empty() ? item.title : lyric.title;
-        if (!lyric.artist.empty()) {
-            now.artist = lyric.artist;
+        const std::string& path = queue_.items()[at.item].path;
+        const std::optional<std::int64_t> length =
+            at.duration.count() > 0 ? std::optional<std::int64_t>{at.duration.count()} : std::nullopt;
+        LyricItem lyric;
+        embedded_lyrics_.cancel();
+        if (const auto file = lyrics::find_lyrics_file(path)) {
+            if (const auto read = lyrics::read_lyrics(*file, length)) {
+                lyric = lyric_item(*read);
+            }
+        } else {
+            // They may be inside the file, which is read away from here: the sound does not wait.
+            embedded_lyrics_.start(path, length);
         }
-        if (!lyric.album.empty()) {
-            now.album = lyric.album;
-        }
-        now.duration_ms = at.duration.count();
-        group_->set_now_playing(lyrics_serial_, now);
+        send_lyrics(at, lyric.document, lyric.title, lyric.artist, lyric.album);
+    } else if (const auto inside = embedded_lyrics_.take(); inside && *inside) {
+        ++lyrics_serial_;  // A number is new with every document (NetworkGroup::set_lyrics()).
+        const LyricItem lyric = lyric_item(**inside);
+        send_lyrics(at, lyric.document, lyric.title, lyric.artist, lyric.album);
     }
     group_->follow_lyrics(lyrics_serial_, at.heard.count());
     group_->follow_now_playing(lyrics_serial_, at.heard.count());
+}
+
+void Player::send_lyrics(const PlayPosition& at, const std::string& document,
+                         const std::string& title, const std::string& artist,
+                         const std::string& album) {
+    group_->set_lyrics(lyrics_serial_, document);
+    // What is playing, for the members that show it (D7). The file's own name is what the engine
+    // shows for the item; lyrics that name the song, its artist or its album say it better, and
+    // nothing else is known, so nothing else is sent.
+    NowPlaying now;
+    now.title = title.empty() ? queue_.items()[at.item].title : title;
+    if (!artist.empty()) {
+        now.artist = artist;
+    }
+    if (!album.empty()) {
+        now.album = album;
+    }
+    now.duration_ms = at.duration.count();
+    group_->set_now_playing(lyrics_serial_, now);
 }
 
 TransportOutcome Player::play() {
