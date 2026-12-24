@@ -2235,6 +2235,9 @@ bool Player::played_out() {
         // (ac3/audio/playback_counter.hpp).
         drain_target_ =
             position->frames_played + position->frames_queued + position->latency_frames;
+        if (mode_ == OutputMode::kNetworkGroup) {
+            group_->finish();
+        }
     }
     return position->frames_played >= *drain_target_;
 }

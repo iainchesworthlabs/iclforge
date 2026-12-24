@@ -1696,6 +1696,7 @@ int main(int argc, char** argv) {
     if (failure.empty() && !error.empty()) {
         failure = error;
     }
+    group->finish();
     const std::optional<std::int64_t> start_server_us = group->start_time();
     // The group sends ahead of play, and stream/end has a player drop what it has not played yet:
     // the end waits for the last burst to have

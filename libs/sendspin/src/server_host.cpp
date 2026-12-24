@@ -1107,6 +1107,9 @@ struct Group::State {
         // Which of the programme's PCM variants the member plays: 0 is `pcm`, n is `more_pcm[n-1]`.
         std::size_t variant = 0;
         std::unique_ptr<codec::Encoder> encoder;
+        codec::EncoderOptions encoder_options;
+        // The encoder has given its last units (Group::finish()); audio after them needs a new one.
+        bool finished = false;
         std::int64_t joined_frame = 0;
         std::uint64_t capacity = 0;
         // Each chunk sent and not yet played: when it has played, and its bytes.
@@ -1666,6 +1669,8 @@ struct Group::State {
             member.format = *chosen;
             member.variant = chosen_variant;
             member.encoder = std::move(encoder);
+            member.encoder_options = options;
+            member.finished = false;
             member.capacity = client.player_support->buffer_capacity;
             member.joined_frame = frames_pushed;
         }
@@ -1761,11 +1766,69 @@ struct Group::State {
         return true;
     }
 
+    // Sends `units` from `member`'s encoder, each at its first frame's time on the group's timeline,
+    // earlier by its codec's look-ahead.
+    void send_units(Member& member, HostConnection& connection, const std::vector<codec::Unit>& units) {
+        for (const codec::Unit& unit : units) {
+            const std::int64_t timestamp =
+                time_of(member.joined_frame + unit.first_frame - member.encoder->delay_frames());
+            if (!connection.driver().call([&] { return connection.session().send_audio(timestamp, unit.bytes); })) {
+                continue;
+            }
+            // The sink holds a unit until its samples have played. A PCM unit lasts what its
+            // bytes make; another codec's is counted at the longest a unit lasts. Counting a
+            // PCM unit as kLongestUnit, as every codec's once was, filled a small sink's
+            // buffer with units that had already played, and the group then sent each
+            // chunk after its play time (a board's ring holds 125 ms of 24-bit stereo, which
+            // is less than that tail).
+            std::int64_t held_us = kLongestUnit;
+            if (member.format->codec == m::Codec::kPcm) {
+                const std::int64_t frame_bytes = static_cast<std::int64_t>(member.format->channels) *
+                                                 (member.format->bit_depth / 8);
+                if (frame_bytes > 0 && member.format->sample_rate > 0) {
+                    held_us = (static_cast<std::int64_t>(unit.bytes.size()) / frame_bytes) * 1'000'000 /
+                              member.format->sample_rate;
+                }
+            }
+            const std::size_t bytes = kAudioChunkHeaderBytes + unit.bytes.size();
+            member.queued.emplace_back(timestamp + held_us, bytes);
+            member.queued_bytes += bytes;
+        }
+    }
+
+    // Sends what each member's encoder still holds: audio that fills no whole unit, and a codec's
+    // look-ahead. A member whose rest would arrive after its play time is sent none of it.
+    void finish_encoders() {
+        if (!start_time) {
+            return;
+        }
+        for (Member& member : members) {
+            if (!member.started || member.bursts || member.finished) {
+                continue;
+            }
+            const std::shared_ptr<HostConnection> connection = host->find(member.client_id);
+            if (!connection) {
+                continue;
+            }
+            member.finished = true;
+            std::optional<std::vector<codec::Unit>> units = member.encoder->finish();
+            if (!units) {
+                continue;
+            }
+            const std::int64_t now = host->clock.now_us();
+            std::erase_if(*units, [&](const codec::Unit& unit) {
+                return time_of(member.joined_frame + unit.first_frame - member.encoder->delay_frames()) <= now;
+            });
+            send_units(member, *connection, *units);
+        }
+    }
+
     static void forget(Member& member) {
         member.started = false;
         member.moving = false;
         member.bursts = false;
         member.encoder.reset();
+        member.finished = false;
         member.queued.clear();
         member.queued_bytes = 0;
     }
@@ -2109,6 +2172,17 @@ std::size_t Group::push_variants(std::span<const std::span<const std::int32_t>> 
             State::forget(member);
             continue;
         }
+        if (member.finished) {
+            // More audio after finish(): a new encoder takes it from the frame the group has reached.
+            std::unique_ptr<codec::Encoder> encoder =
+                codec::make_encoder(*member.format, member.encoder_options);
+            if (!encoder) {
+                continue;
+            }
+            member.encoder = std::move(encoder);
+            member.joined_frame = state.frames_pushed;
+            member.finished = false;
+        }
         const std::int32_t depth = member.format->codec == m::Codec::kOpus ? 16 : member.format->bit_depth;
         std::vector<std::int32_t> samples(taken.begin(), taken.end());
         if (depth != state.pcm->bit_depth) {
@@ -2120,33 +2194,7 @@ std::size_t Group::push_variants(std::span<const std::span<const std::int32_t>> 
         if (!units) {
             continue;
         }
-        for (const codec::Unit& unit : *units) {
-            // Each unit at its first frame's time on the group's timeline, earlier by its codec's
-            // look-ahead.
-            const std::int64_t timestamp =
-                state.time_of(member.joined_frame + unit.first_frame - member.encoder->delay_frames());
-            if (connection->driver().call([&] { return connection->session().send_audio(timestamp, unit.bytes); })) {
-                // The sink holds a unit until its samples have played. A PCM unit lasts what its
-                // bytes make; another codec's is counted at the longest a unit lasts. Counting a
-                // PCM unit as kLongestUnit, as every codec's once was, filled a small sink's
-                // buffer with units that had already played, and the group then sent each
-                // chunk after its play time (a board's ring holds 125 ms of 24-bit stereo, which
-                // is less than that tail).
-                std::int64_t held_us = kLongestUnit;
-                if (member.format->codec == m::Codec::kPcm) {
-                    const std::int64_t frame_bytes =
-                        static_cast<std::int64_t>(member.format->channels) *
-                        (member.format->bit_depth / 8);
-                    if (frame_bytes > 0 && member.format->sample_rate > 0) {
-                        held_us = (static_cast<std::int64_t>(unit.bytes.size()) / frame_bytes) *
-                                  1'000'000 / member.format->sample_rate;
-                    }
-                }
-                const std::size_t bytes = kAudioChunkHeaderBytes + unit.bytes.size();
-                member.queued.emplace_back(timestamp + held_us, bytes);
-                member.queued_bytes += bytes;
-            }
-        }
+        state.send_units(member, *connection, *units);
     }
     state.frames_pushed += static_cast<std::int64_t>(frames);
     return frames;
@@ -2185,12 +2233,20 @@ bool Group::push_burst(const Burst& burst) {
     return true;
 }
 
+void Group::finish() {
+    const std::lock_guard lock(state_->mutex);
+    if (state_->playing()) {
+        state_->finish_encoders();
+    }
+}
+
 void Group::stop() {
     State& state = *state_;
     const std::lock_guard lock(state.mutex);
     if (!state.playing()) {
         return;
     }
+    state.finish_encoders();
     for (State::Member& member : state.members) {
         if (!member.started) {
             continue;
@@ -2199,14 +2255,6 @@ void Group::stop() {
             if (member.bursts) {
                 (void)connection->driver().call([&] { return connection->session().end_burst_stream(); });
             } else {
-                if (std::optional<std::vector<codec::Unit>> units = member.encoder->finish()) {
-                    for (const codec::Unit& unit : *units) {
-                        const std::int64_t timestamp =
-                            state.time_of(member.joined_frame + unit.first_frame - member.encoder->delay_frames());
-                        (void)connection->driver().call(
-                            [&] { return connection->session().send_audio(timestamp, unit.bytes); });
-                    }
-                }
                 (void)connection->driver().call([&] { return connection->session().end_stream(); });
             }
         }

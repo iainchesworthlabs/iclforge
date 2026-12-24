@@ -59,6 +59,7 @@ class Player final : public ss::PlayerListener {
     struct Chunk {
         std::int64_t arrived = 0;
         std::int64_t plays = 0;
+        std::size_t frames = 0;
     };
 
     Player(std::string name, std::int32_t required_lead_ms, std::int32_t min_buffer_ms) {
@@ -137,10 +138,11 @@ class Player final : public ss::PlayerListener {
     void on_stream_clear() override {}
     void on_stream_clear_from(std::int64_t /*local_time*/) override {}
     void on_stream_end() override {}
-    void on_audio(std::span<const std::uint8_t> /*frame*/, std::int64_t local_time) override {
+    void on_audio(std::span<const std::uint8_t> frame, std::int64_t local_time) override {
         const std::int64_t now = clock_.now_us();
         const std::lock_guard lock(mutex_);
-        chunks_.push_back({.arrived = now, .plays = local_time});
+        const auto frame_bytes = static_cast<std::size_t>(kPcm.channels * (kPcm.bit_depth / 8));
+        chunks_.push_back({.arrived = now, .plays = local_time, .frames = frame.size() / frame_bytes});
     }
     void on_command(const m::PlayerCommandMessage& /*command*/) override {}
     void on_group(const m::GroupUpdate& /*update*/) override {}
@@ -360,4 +362,53 @@ TEST_CASE("group: a buffered programme is read further ahead for a joining membe
         REQUIRE(all[i].plays - all[i - 1].plays < 40'000);
     }
     rig.group->stop();
+}
+
+TEST_CASE("group: the end of a programme that fills no whole chunk is sent before it plays",
+          "[hearth][group][websocket]") {
+    constexpr std::size_t kRest = 100;
+    Player only("Only", 0, 200);
+    Rig rig;
+    rig.group->add(rig.connect(only, "Only"));
+    REQUIRE(rig.group->start({.pcm = kPcm, .bursts = std::nullopt, .buffered = true}));
+    const auto push = [&](std::size_t frames) {
+        const std::vector<std::int32_t> block(frames * 2, 0);
+        const auto until = std::chrono::steady_clock::now() + 10s;
+        while (rig.group->push(block) == 0) {
+            REQUIRE(std::chrono::steady_clock::now() < until);
+            std::this_thread::sleep_for(1ms);
+        }
+    };
+    const auto received = [&](std::size_t count) {
+        const auto until = std::chrono::steady_clock::now() + 10s;
+        while (only.chunks().size() < count && std::chrono::steady_clock::now() < until) {
+            std::this_thread::sleep_for(1ms);
+        }
+        return only.chunks();
+    };
+
+    push(kUnitFrames + kRest);
+    CHECK(received(1).size() == 1);
+    rig.group->finish();
+    rig.group->finish();
+    std::vector<Player::Chunk> chunks = received(2);
+    REQUIRE(chunks.size() == 2);
+    CHECK(chunks[1].frames == kRest);
+    CHECK(chunks[1].plays > chunks[1].arrived);
+
+    // An item added while the end is heard goes on from there.
+    push(kUnitFrames + kRest);
+    chunks = received(3);
+    REQUIRE(chunks.size() == 3);
+    CHECK(chunks[2].frames == kUnitFrames);
+    const auto rest_us = static_cast<std::int64_t>(kRest * 1'000'000 / 48000);
+    CHECK(std::abs(chunks[2].plays - chunks[1].plays - rest_us) < 2'000);
+
+    // With its play time gone by, the rest is not sent at the stop: a player would count it late.
+    while (ss::SteadyClock().now_us() < chunks[2].plays + 100'000) {
+        std::this_thread::sleep_for(10ms);
+    }
+    rig.group->stop();
+    std::this_thread::sleep_for(200ms);
+    CHECK(only.chunks().size() == 3);
 }

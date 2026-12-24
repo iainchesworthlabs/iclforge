@@ -165,6 +165,7 @@ public:
             group_->stop();
         }
         group_.reset();
+        finishing_ = false;
         variants_.clear();
         converters_.clear();
         pending_.clear();
@@ -231,6 +232,7 @@ public:
         if (!group_) {
             return 0;
         }
+        finishing_ = false;
         if (!variants_.empty()) {
             // A group that carries variants takes a block of each; a caller
             // that has none for them sends them silence, which keeps the
@@ -253,6 +255,7 @@ public:
         if (!group_) {
             return 0;
         }
+        finishing_ = false;
         if (variants_.empty()) {
             return submit_pcm(slots, frames);
         }
@@ -340,6 +343,7 @@ public:
     // has nothing more to submit, and what is still waiting would otherwise never be sent.
     void push_pending() const {
         if (pending_frames_ == 0 || !group_) {
+            finish_group();
             return;
         }
         std::vector<std::span<const std::int32_t>> blocks;
@@ -359,6 +363,15 @@ public:
                 pending_[index].begin() + static_cast<std::ptrdiff_t>(pushed * width));
         }
         pending_frames_ -= pushed;
+        finish_group();
+    }
+
+    // Tells the group that it has all of the audio, once finish() was called and nothing waits here.
+    void finish_group() const {
+        if (finishing_ && pending_frames_ == 0 && group_) {
+            finishing_ = false;
+            group_->finish();
+        }
     }
 
     [[nodiscard]] std::optional<audio::MonitorPosition> position() const override {
@@ -382,7 +395,13 @@ public:
         return audio::MonitorPosition{.frames_played = played, .frames_queued = taken_ - played, .latency_frames = 0};
     }
 
+    void finish() override {
+        finishing_ = true;
+        push_pending();
+    }
+
     void flush() override {
+        finishing_ = false;
         // The group's own frame count goes on from where it was: the next
         // frame taken is frame flushed_ of its timeline.
         flushed_ += taken_;
@@ -463,6 +482,8 @@ private:
     std::vector<dsp::StreamResampler> converters_;
     mutable std::vector<std::vector<std::int32_t>> pending_;
     mutable std::size_t pending_frames_ = 0;
+    // finish() was called, and the group has not been told yet.
+    mutable bool finishing_ = false;
     std::vector<std::vector<float>> converted_;
     std::uint64_t taken_ = 0;
     // Frames taken before the last flush() since open().

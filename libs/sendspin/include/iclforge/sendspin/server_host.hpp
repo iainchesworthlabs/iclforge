@@ -370,7 +370,12 @@ class Group {
     // Sends one burst to every member playing _iclforge_player@v1; false, taking nothing, on the
     // same terms as push().
     [[nodiscard]] bool push_burst(const Burst& burst);
-    // Ends the programme: the last units, then stream/end.
+    // The last of the programme has been pushed: sends what the members' encoders still hold, which
+    // is audio short of a whole unit and a codec's look-ahead. Call it then, and stop() once the
+    // programme has played, since a player drops what it has not played at stream/end. More audio
+    // can be pushed after it.
+    void finish();
+    // Ends the programme: finish(), less any unit whose play time has passed, then stream/end.
     void stop();
 
     // What the group shows to members with the other roles. Each reaches the members whose role is
