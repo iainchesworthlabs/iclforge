@@ -3,10 +3,11 @@
 A rehearsal of A4's exit with Music Assistant:
 Music Assistant's Sendspin provider runs aiosendspin's SendspinServer, and this script drives
 one the way the provider does, except that this one refuses a client that departs from the
-specification, which the provider tolerates and logs. For each codec it starts hearth-testsink on a loopback port,
-offering only that codec and player@v1, dials it, pairs by the sink's SP:0 token or by the dynamic
-code the sink shows, and plays it three seconds of two tones. It then stops the sink and checks the
-WAV file the sink wrote against the programme: PCM and FLAC sample for sample, Opus within 20 dB.
+specification, which the provider tolerates and logs. For each codec it starts hearth-testsink on a
+loopback port, offering only that codec and player@v1, dials it, pairs by the sink's SP:0 token or
+by the dynamic code the sink shows, and plays it three seconds of two tones. It then stops the sink
+and checks the WAV file the sink wrote against the programme: PCM and FLAC sample for sample, Opus
+within 20 dB.
 
 Usage: python tools/sendspin/aiosendspin_server.py --testsink PATH [--pair token|code]
                                                    [--codecs pcm,flac,opus] [--out DIR]
@@ -223,8 +224,8 @@ async def play(sink: TestSink, pair: str, samples: array) -> None:
         # the first chunks race the sink's first client/state and its first clock exchange.
 
         stream = client.group.start_stream()
-        # aiosendspin joins a player to a stream once it reports itself available, which the sink does
-        # when its clock has converged (C14), and replays only about a second of history to a
+        # aiosendspin joins a player to a stream once it reports itself available, which the sink
+        # does when its clock has converged (C14), and replays only about a second of history to a
         # player that joins late; sleep_to_limit_buffer paces nothing before one has joined. So
         # wait out the convergence before the first commit.
         await sink.wait_for(r"activated for playback", timeout=10.0)

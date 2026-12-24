@@ -7,9 +7,9 @@ takes player@v1 in the one codec it offers, and decodes every chunk with the SDK
 the server goes, it writes what it decoded to a WAV file and each chunk's timestamp and frame count
 to a CSV file.
 
-aiosendspin's client decodes PCM and FLAC only, and refuses Opus in the formats a player offers. With
---codec opus this player widens the SDK's list of decodable codecs before the client is made, and
-decodes Opus with the SDK's own PyAV decoder.
+aiosendspin's client decodes PCM and FLAC only, and refuses Opus in the formats a player offers.
+With --codec opus this player widens the SDK's list of decodable codecs before the client is made,
+and decodes Opus with the SDK's own PyAV decoder.
 
 Needs Python 3.12 or later and tools/sendspin/requirements.txt.
 """
