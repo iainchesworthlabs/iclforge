@@ -1,29 +1,41 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 # ---------------------------------------------------------------------------
 # FindQt6.cmake - wrapper picked up automatically by find_package(Qt6 ...)
-# because cmake/ is on CMAKE_MODULE_PATH (CMake tries Module mode, i.e. a
+# because this directory is on CMAKE_MODULE_PATH (CMake tries Module mode, a
 # Find<Pkg>.cmake, before Config mode).
 #
-# It never replaces Qt6Config.cmake: it only widens CMAKE_PREFIX_PATH with the
-# standard prebuilt-Qt install layouts (C:/Qt, ~/Qt, /opt/Qt, Homebrew,
-# MacPorts, ...) when Qt6 isn't already discoverable, then defers to Qt's own
-# config package for the real work.
+# It never replaces Qt6Config.cmake. It widens CMAKE_PREFIX_PATH with the
+# standard prebuilt-Qt install layouts when Qt6 is not already discoverable,
+# then defers to Qt's own config package.
+#
+# Set ICL_PROJECT_PREFIX (for example MYPROJECT) before find_package so the
+# project-specific variable <P>_QT_ROOT is honoured.
 #
 # Precedence, highest first:
-#   1. -DCMAKE_PREFIX_PATH=... / -DQt6_DIR=... / -DQt6_ROOT=..., which the
-#      plain find_package below honours, so this module never gets a say;
-#   2. -DICLFORGE_QT_ROOT=..., or the ICLFORGE_QT_ROOT, QT_ROOT_DIR or QTDIR
-#      environment variables (QT_ROOT_DIR is what aqtinstall and
-#      install-qt-action export, QTDIR is the long-standing Qt convention);
-#   3. the per-platform default install roots below, newest version first.
+#   1. -DCMAKE_PREFIX_PATH=... / -DQt6_DIR=... / -DQt6_ROOT=..., which the plain
+#      find_package below honours, so this module never gets a say;
+#   2. <P>_QT_ROOT (CMake variable or environment), then ICL_QT_ROOT (the shared
+#      per-machine setting, for example C:/repos/common). A value that holds no
+#      kit is an error;
+#   3. QT_ROOT_DIR or QTDIR in the environment (QT_ROOT_DIR is what aqtinstall
+#      and install-qt-action export). A miss here falls through;
+#   4. the per-platform default install roots, newest version first.
 #
-# Qt is deliberately NOT a vcpkg dependency here - building it from source
-# costs hours and gigabytes for no benefit over the official prebuilt kits.
-# A machine with no Qt kit at all builds everything else with
-# -DICLFORGE_BUILD_GUI=OFF; the error at the bottom of this file says so.
+# Qt is never a vcpkg dependency. A machine with no Qt kit builds everything
+# else with the project's GUI option off; the error at the bottom says so.
 # ---------------------------------------------------------------------------
 
-set(ICLFORGE_QT_ROOT "" CACHE PATH
-    "Prebuilt Qt6 kit (e.g. C:/Qt/6.8.3/msvc2022_64) or Qt install root (e.g. /opt/Qt)")
+set(ICL_QT_ROOT "" CACHE PATH
+    "Prebuilt Qt6 kit (for example C:/repos/common/6.12.0/msvc2022_64) or Qt install root")
+if(ICL_PROJECT_PREFIX)
+    set(${ICL_PROJECT_PREFIX}_QT_ROOT "" CACHE PATH "Prebuilt Qt6 kit or Qt install root for this project")
+    set(_qt6_pfx_root "${${ICL_PROJECT_PREFIX}_QT_ROOT}")
+    set(_qt6_pfx_env "$ENV{${ICL_PROJECT_PREFIX}_QT_ROOT}")
+else()
+    set(_qt6_pfx_root "")
+    set(_qt6_pfx_env "")
+endif()
+set(_qt6_pfx_name "${ICL_PROJECT_PREFIX}_QT_ROOT")
 
 # Respect anything the caller already pointed CMake at.
 find_package(Qt6 ${Qt6_FIND_VERSION} CONFIG QUIET COMPONENTS ${Qt6_FIND_COMPONENTS})
@@ -35,18 +47,25 @@ if(NOT Qt6_FOUND)
     set(_qt6_roots "")
     set(_qt6_root_labels "")
 
-    # ICLFORGE_QT_ROOT is this project's own knob, so setting it is always
-    # deliberate and a value that yields no kit is an error rather than a cue
-    # to go looking elsewhere. QT_ROOT_DIR and QTDIR are shared with the rest
-    # of the Qt world and are routinely left stale in a shell profile, so a
-    # miss on those falls through to the defaults instead.
-    if(ICLFORGE_QT_ROOT)
-        list(APPEND _qt6_roots "${ICLFORGE_QT_ROOT}")
-        list(APPEND _qt6_root_labels "from -DICLFORGE_QT_ROOT")
+    # <P>_QT_ROOT and ICL_QT_ROOT are deliberate settings, so a value that
+    # yields no kit is an error rather than a cue to look elsewhere.
+    # QT_ROOT_DIR and QTDIR are shared with the rest of the Qt world and are
+    # routinely left stale in a shell profile, so a miss on those falls through.
+    if(_qt6_pfx_root)
+        list(APPEND _qt6_roots "${_qt6_pfx_root}")
+        list(APPEND _qt6_root_labels "from -D${_qt6_pfx_name}")
     endif()
-    if(NOT "$ENV{ICLFORGE_QT_ROOT}" STREQUAL "")
-        list(APPEND _qt6_roots "$ENV{ICLFORGE_QT_ROOT}")
-        list(APPEND _qt6_root_labels "from the ICLFORGE_QT_ROOT environment variable")
+    if(NOT "${_qt6_pfx_env}" STREQUAL "")
+        list(APPEND _qt6_roots "${_qt6_pfx_env}")
+        list(APPEND _qt6_root_labels "from the ${_qt6_pfx_name} environment variable")
+    endif()
+    if(ICL_QT_ROOT)
+        list(APPEND _qt6_roots "${ICL_QT_ROOT}")
+        list(APPEND _qt6_root_labels "from -DICL_QT_ROOT")
+    endif()
+    if(NOT "$ENV{ICL_QT_ROOT}" STREQUAL "")
+        list(APPEND _qt6_roots "$ENV{ICL_QT_ROOT}")
+        list(APPEND _qt6_root_labels "from the ICL_QT_ROOT environment variable")
     endif()
     list(LENGTH _qt6_roots _qt6_strict_count)
 
@@ -66,7 +85,7 @@ if(NOT Qt6_FOUND)
         set(_qt6_default_roots "C:/Qt" "$ENV{USERPROFILE}/Qt" "D:/Qt")
         set(_qt6_arch_dirs "msvc2022_64" "msvc2019_64" "mingw_64" "llvm-mingw_64")
         set(_qt6_arm_arch_dirs "msvc2022_arm64")
-        set(_qt6_example "C:/Qt/6.8.3/msvc2022_64")
+        set(_qt6_example "C:/Qt/6.12.0/msvc2022_64")
     elseif(APPLE)
         # The "macos" kit is a universal binary, so one name serves both Intel
         # and Apple silicon; "clang_64" is the Qt 6.1-and-earlier spelling.
@@ -79,7 +98,7 @@ if(NOT Qt6_FOUND)
             "/opt/local/libexec/qt6")
         set(_qt6_arch_dirs "macos" "clang_64")
         set(_qt6_arm_arch_dirs "")
-        set(_qt6_example "$ENV{HOME}/Qt/6.8.3/macos")
+        set(_qt6_example "$ENV{HOME}/Qt/6.12.0/macos")
     else()
         # Distro packages (apt's qt6-base-dev, Fedora's qt6-qtbase-devel) land
         # on CMake's own default prefixes, so the plain find_package above
@@ -90,7 +109,7 @@ if(NOT Qt6_FOUND)
             "/usr/lib/qt6" "/usr/lib64/qt6" "/usr/lib/x86_64-linux-gnu/qt6")
         set(_qt6_arch_dirs "gcc_64" "linux_gcc_64")
         set(_qt6_arm_arch_dirs "linux_gcc_arm64" "gcc_arm64")
-        set(_qt6_example "$ENV{HOME}/Qt/6.8.3/gcc_64")
+        set(_qt6_example "$ENV{HOME}/Qt/6.12.0/gcc_64")
     endif()
 
     if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64|ARM64)$" AND _qt6_arm_arch_dirs)
@@ -158,7 +177,7 @@ if(NOT Qt6_FOUND)
         list(SUBLIST _qt6_roots 0 ${_qt6_strict_count} _qt6_strict_roots)
         string(REPLACE ";" "\n    " _qt6_strict_text "${_qt6_strict_roots}")
         message(FATAL_ERROR
-            "ICLFORGE_QT_ROOT is set but holds no Qt6 kit:\n"
+            "A Qt root setting (${_qt6_pfx_name} or ICL_QT_ROOT) holds no Qt6 kit:\n"
             "    ${_qt6_strict_text}\n"
             "Expected lib/cmake/Qt6/Qt6Config.cmake under it, or a 6.x/<kit>/ "
             "subdirectory containing one. Point it at a kit such as "
@@ -169,7 +188,7 @@ if(NOT Qt6_FOUND)
     if(_qt6_candidates)
         list(GET _qt6_candidates 0 _qt6_chosen)
 
-        message(STATUS "FindQt6: auto-detected prebuilt Qt6 at ${_qt6_chosen} (pass -DICLFORGE_QT_ROOT to override)")
+        message(STATUS "FindQt6: auto-detected prebuilt Qt6 at ${_qt6_chosen} (pass -DICL_QT_ROOT to override)")
         list(APPEND CMAKE_PREFIX_PATH "${_qt6_chosen}")
 
         set(_qt6_args CONFIG)
@@ -196,22 +215,24 @@ if(NOT Qt6_FOUND)
         endif()
 
         message(FATAL_ERROR
-            "Qt6 was not found, so the iclforge GUI cannot be configured.\n"
+            "Qt6 was not found, so the GUI cannot be configured.\n"
             "Qt is a prebuilt dependency, never a vcpkg port. Searched, in order:\n"
             "${_qt6_report}"
             "  In each of those: lib/cmake/Qt6/Qt6Config.cmake, lib64/cmake/Qt6/Qt6Config.cmake, "
             "and <root>/6.x/<kit>/lib/cmake/Qt6/Qt6Config.cmake for kit in: ${_qt6_arch_text}\n"
             "${_qt6_hint_note}"
             "Point at a Qt kit with any one of:\n"
-            "  cmake --preset <preset> -DICLFORGE_QT_ROOT=${_qt6_example}\n"
-            "  ICLFORGE_QT_ROOT, QT_ROOT_DIR or QTDIR in the environment\n"
+            "  cmake --preset <preset> -DICL_QT_ROOT=${_qt6_example}\n"
+            "  ICL_QT_ROOT, QT_ROOT_DIR or QTDIR in the environment\n"
             "  cmake --preset <preset> -DCMAKE_PREFIX_PATH=${_qt6_example}\n"
-            "Or build the CLI and tests without it:\n"
-            "  cmake --preset <preset> -DICLFORGE_BUILD_GUI=OFF\n")
+            "Or configure with the project's GUI option off.\n")
     elseif(NOT Qt6_FIND_QUIETLY)
-        message(STATUS "FindQt6: no prebuilt Qt6 kit found; configure with -DICLFORGE_QT_ROOT=<kit> to use one")
+        message(STATUS "FindQt6: no prebuilt Qt6 kit found; configure with -DICL_QT_ROOT=<kit> to use one")
     endif()
 
+    unset(_qt6_pfx_root)
+    unset(_qt6_pfx_env)
+    unset(_qt6_pfx_name)
     unset(_qt6_arch_dirs)
     unset(_qt6_arch_text)
     unset(_qt6_arm_arch_dirs)

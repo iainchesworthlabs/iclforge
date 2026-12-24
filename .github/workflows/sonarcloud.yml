@@ -7,7 +7,7 @@
 # it is the maintainability and duplication view - cognitive complexity,
 # duplicated blocks, coverage on new code - rather than a second defect
 # scanner. It runs nightly for the same reason the other three do, and its
-# findings surface the same way, through .github/actions/report-nightly-failure.
+# findings surface the same way, through icl-common-infra's actions/report-nightly-failure.
 # docs/ci-self-hosted-runners.md "Nightly analysis window" has the cron table.
 #
 # Free for this repository because it is public; SonarQube Cloud charges for
@@ -145,7 +145,7 @@ jobs:
       - name: Install GCC 16
         run: bash .github/toolchain/02-gcc-toolchain.sh
 
-      - uses: ./.github/actions/setup-vcpkg
+      - uses: iainchesworthlabs/icl-common-infra/actions/setup-vcpkg@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
         with:
           vcpkg-commit: ${{ needs.toolchain-versions.outputs.vcpkg_commit }}
           # This preset turns on the adm manifest feature, whose boost tree
@@ -350,11 +350,11 @@ jobs:
       # Saved even when a step above failed, so the packages vcpkg had already
       # built survive for the next attempt (actions/cache's own post-job save
       # runs only on success). continue-on-error: a cache that cannot be saved
-      # must never be what fails the job. See .github/actions/save-vcpkg-cache.
+      # must never be what fails the job. See icl-common-infra's save-vcpkg-cache.
       - name: Save vcpkg caches
         if: always()
         continue-on-error: true
-        uses: ./.github/actions/save-vcpkg-cache
+        uses: iainchesworthlabs/icl-common-infra/actions/save-vcpkg-cache@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
 
   # A job of its own, on a runner with no container - the same shape
   # codeql.yml, msvc-analysis.yml and static-analysis.yml all use. It cannot
@@ -391,7 +391,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: ./.github/actions/report-nightly-failure
+      - uses: iainchesworthlabs/icl-common-infra/actions/report-nightly-failure@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
         with:
           engine: SonarCloud
           detail: "The SonarCloud quality gate failed on new code, or the build or scan itself failed. BUG and VULNERABILITY findings are also in Security > Code scanning; everything else, and the gate status itself, is only in the project dashboard: https://sonarcloud.io/project/overview?id=iainchesworthlabs_ac3forge"

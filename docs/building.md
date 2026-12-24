@@ -72,7 +72,7 @@ with C++" workload if you hit that.
 
 ## Which vcpkg a configure uses
 
-`cmake/VcpkgRoot.cmake` decides this before `project()` and sets `CMAKE_TOOLCHAIN_FILE`; the
+`cmake/icl/IclVcpkgRoot.cmake`, called through `cmake/VcpkgRoot.cmake`, decides this before `project()` and sets `CMAKE_TOOLCHAIN_FILE`; the
 presets do not. The first match wins:
 
 1. A `CMAKE_TOOLCHAIN_FILE` you pass (`-D`, or an IDE that sets it) is used as it is. A
@@ -83,8 +83,8 @@ presets do not. The first match wins:
    an error. There is no organisation-wide equivalent on purpose: one directory cannot be at the
    commit every repository pins.
 3. A shared **store**, `ICLFORGE_VCPKG_STORE`, else `ICL_VCPKG_STORE`. This is the one to set.
-4. `VCPKG_ROOT` in the environment, which is what CI does (`.github/actions/setup-vcpkg` checks
-   out the baseline and exports it). A store beats it, so a stale `VCPKG_ROOT` left in your
+4. `VCPKG_ROOT` in the environment, which is what CI does (icl-common-infra's `setup-vcpkg`
+   action checks out the baseline and exports it). A store beats it, so a stale `VCPKG_ROOT` left in your
    environment does no harm once a store is set.
 
 With none of them, a configure that asks for vcpkg (any preset that inherits `core` sets a
@@ -107,7 +107,7 @@ export ICL_VCPKG_STORE=$HOME/.cache/icl/vcpkg
 ```
 
 `ICL_VCPKG_STORE` is read by every Iain Chesworth Labs repository that carries the same
-`cmake/VcpkgRoot.cmake`, so they all share the one directory. `ICLFORGE_VCPKG_STORE` overrides it
+shared module, so they all share the one directory. `ICLFORGE_VCPKG_STORE` overrides it
 for this repository alone.
 
 The first configure clones the labs' vcpkg fork (`https://github.com/iainchesworthlabs/vcpkg.git`,
@@ -457,7 +457,7 @@ run to see a failing case's output.
 | `ICLFORGE_DECODE_SCALAR` | `double` | The arithmetic the AC-3 and E-AC-3 decoders carry their coefficients in: `double`, `float`, or `fixed` (`iclforge::internal::Fixed32`, Q7.24 in an `int32`, for a part with no FPU). The AC-4 decoder follows it: `float` builds its kernels in single precision, and `fixed` builds them on `Fixed32` with a block exponent per transform block and per QMF slot. The AC-4 encoder is `double` in every build. The minimum-footprint profile takes `float` unless it is given `fixed`, and the ESP-IDF component picks `float` or `fixed` from the part. See [A float32-only path](#gaps) and the fixed-point section there. A `float` or `fixed` build evaluates the AC-4 sample rate converter's tables while it compiles `libs/dsp/src/tiered/resampler.cpp`, which takes the compiler 5 to 14 seconds more (MSVC the longest), with its limit on constant evaluation raised for that file in `libs/ac4/CMakeLists.txt`. |
 | `ICLFORGE_ENCODE_SCALAR` | `double` | The arithmetic of the AC-3 and E-AC-3 encoders' analysis front end (transient detection, the forward transform and the coefficient store through the coupling, spectral-extension and enhanced-coupling fits): `double` or `float`. The AC-4 encoder always runs in `double`. The minimum-footprint profile takes `float`. |
 | `ICLFORGE_INSTALL_BOTH_LINKAGES` | `ON` | Install and export both the static and the shared variant of each library. `OFF` installs only the one `BUILD_SHARED_LIBS` selects, which is what the vcpkg port and the Conan recipe pass. See `cmake/InstallLibrary.cmake` and [Releasing](releasing.md#vcpkg-port). |
-| `ICLFORGE_QT_ROOT` | empty | Path to a Qt kit or a Qt install root, searched before the default install roots `cmake/FindQt6.cmake` looks in; a value that yields no kit is an error. The `ICLFORGE_QT_ROOT`, `QT_ROOT_DIR` and `QTDIR` environment variables work the same way (a stale `QT_ROOT_DIR` or `QTDIR` falls through to the defaults instead), and `-DCMAKE_PREFIX_PATH` and `-DQt6_DIR` take priority over all of them. See [Qt](#qt). |
+| `ICLFORGE_QT_ROOT` | empty | Path to a Qt kit or a Qt install root, searched before the default install roots `cmake/icl/FindQt6.cmake` looks in; a value that yields no kit is an error. `ICL_QT_ROOT`, the setting every Iain Chesworth Labs repository reads, comes after it. The `ICLFORGE_QT_ROOT`, `ICL_QT_ROOT`, `QT_ROOT_DIR` and `QTDIR` environment variables work the same way (a stale `QT_ROOT_DIR` or `QTDIR` falls through to the defaults instead), and `-DCMAKE_PREFIX_PATH` and `-DQt6_DIR` take priority over all of them. See [Qt](#qt). |
 
 The ESP-IDF component and the bare-metal probes read further variables and Kconfig symbols (`ICLFORGE_ESP_PROFILE`, `ICLFORGE_MINIMAL_HOT_O2`, `ICLFORGE_BAREMETAL_CLOCK`, `CONFIG_ICLFORGE_AC4`, `CONFIG_ICLFORGE_SENDSPIN`, and others); the Kconfig symbols are in `firmware/esp-idf/iclforge/Kconfig`, and the rest are described in [`firmware/esp-idf/iclforge/README.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/firmware/esp-idf/iclforge/README.md) and on the [ESP32-S3](platforms/bare-metal/esp32-s3.md), [ESP32-P4](platforms/bare-metal/esp32-p4.md) and [Cortex-M3](platforms/bare-metal/cortex-m3.md) pages.
 
@@ -902,7 +902,7 @@ this platform). Any path works — there is nothing Linux-specific about vcpkg h
 ### GUI on Linux
 
 Both Linux presets default `ICLFORGE_BUILD_GUI` to `OFF`. That is not because the GUI cannot be
-built on Linux — `cmake/FindQt6.cmake` resolves a Linux Qt kit the same way it resolves a
+built on Linux — `cmake/icl/FindQt6.cmake` resolves a Linux Qt kit the same way it resolves a
 Windows one (distro packages land on CMake's own prefixes; relocated or `aqtinstall` kits are
 searched under `~/Qt`, `/opt/Qt` and friends), and `forge-gui` builds clean and passes its headless
 `--smoke` run under both Linux presets. It defaults off because, unlike on Windows/macOS, a Qt
@@ -1063,7 +1063,7 @@ receiver.
 Qt is a **prebuilt dependency and never a vcpkg port**. Building Qt from source through vcpkg
 takes hours and produces a kit that is harder to debug against than the official one.
 
-`cmake/FindQt6.cmake` widens `CMAKE_PREFIX_PATH` to the usual prebuilt-kit install roots — on
+`cmake/icl/FindQt6.cmake` widens `CMAKE_PREFIX_PATH` to the usual prebuilt-kit install roots — on
 Windows `C:/Qt`, `%USERPROFILE%/Qt`, `D:/Qt`; on Linux and macOS `~/Qt`, `/opt/Qt`, Homebrew and
 MacPorts prefixes, and so on — newest kit first, and then defers to Qt's own config package. Every
 Linux and macOS preset still forces `ICLFORGE_BUILD_GUI=OFF` by default — pass
@@ -1074,7 +1074,7 @@ macOS legs (the official kit via `install-qt-action`, not Homebrew's `qt` formul
 [macOS](platforms/macos.md#gui-on-macos)). See
 [Verified configuration](#verified-configuration). If your kit is somewhere else, say so explicitly and it
 wins over the search — the project's own `-DICLFORGE_QT_ROOT=` (or the `ICLFORGE_QT_ROOT`,
-`QT_ROOT_DIR` or `QTDIR` environment variables) is the preferred way:
+`ICL_QT_ROOT`, `QT_ROOT_DIR` or `QTDIR` environment variables) is the preferred way:
 
 ```bash
 cmake --preset config-windows-msvc-debug -DICLFORGE_QT_ROOT=D:/Qt/6.8.3/msvc2022_64
