@@ -273,10 +273,11 @@ struct MuxOptions {
     std::uint16_t pmt_pid = 0x1000;
     std::uint16_t audio_pid = 0x0100;
     // How often PAT+PMT repeat, in access units (always sent once before the
-    // very first one regardless of this value). Not a conformance
-    // requirement for a stream this simple - just how quickly a receiver
-    // that tunes in mid-stream finds the programme.
-    std::uint32_t psi_repeat_every_au = 20;
+    // very first one regardless of this value). 0 repeats them at least every
+    // 100 ms whatever an access unit lasts. ETSI TR 101 290 §5.2.1 counts more
+    // than 500 ms between two of either as an error in the stream, and a
+    // receiver that tunes in mid-stream plays nothing until it has both.
+    std::uint32_t psi_repeat_every_au = 0;
 };
 
 // Mux access units into a complete .ts, returned as bytes. No file I/O here,
