@@ -1552,23 +1552,19 @@ class Tolerance(unittest.TestCase):
 
 
 class CommandLine(unittest.TestCase):
-    def test_a_baseline_is_not_recorded_from_chosen_rows(self) -> None:
-        """The record would hold those rows alone, in the place of the whole baseline."""
-        error = io.StringIO()
-        command = ["run", "--profile", "c6-16mb", "--session", "t", "--record"]
-        with (
-            mock.patch.object(bs, "resolve_board", side_effect=AssertionError("went on")),
-            contextlib.redirect_stderr(error),
-        ):
-            self.assertEqual(bs.main([*command, "--only", "ac3-2.0-sendspin"]), 2)
-        self.assertIn("without --only", error.getvalue())
-
     def setUp(self) -> None:
         self.dir = tempfile.TemporaryDirectory()
         self.root = Path(self.dir.name)
         self.lock = self.root / "board.lock"
         self.out = self.root / "run.json"
         self.stand_in = StandIn("s3-n16r8", standard())
+        # The /play rows alone: the Sendspin rows need the test server, which these do not have.
+        suite = bs.load_suite()
+        spec = suite["profiles"]["s3-n16r8"]
+        spec["plays"] = [row for row in spec["plays"] if row["id"] in ("ac3-2.0", "eac3-2.0")]
+        patched = mock.patch.object(bs, "load_suite", return_value=suite)
+        patched.start()
+        self.addCleanup(patched.stop)
         self.saved = bs.BASELINES
         bs.BASELINES = self.root / "baselines"
 
@@ -1598,13 +1594,19 @@ class CommandLine(unittest.TestCase):
             str(self.out),
             "--play-timeout",
             "10",
-            # the /play rows: the Sendspin rows need the test server, which these do not have
-            "--only",
-            "ac3-2.0",
-            "--only",
-            "eac3-2.0",
             *extra,
         ]
+
+    def test_a_baseline_is_not_recorded_from_chosen_rows(self) -> None:
+        """The record would hold those rows alone, in the place of the whole baseline."""
+        error = io.StringIO()
+        command = ["run", "--profile", "c6-16mb", "--session", "t", "--record"]
+        with (
+            mock.patch.object(bs, "resolve_board", side_effect=AssertionError("went on")),
+            contextlib.redirect_stderr(error),
+        ):
+            self.assertEqual(bs.main([*command, "--only", "ac3-2.0-sendspin"]), 2)
+        self.assertIn("without --only", error.getvalue())
 
     def test_a_run_books_plays_writes_the_run_and_releases(self) -> None:
         code, out, err = self.run_cli(
