@@ -137,8 +137,7 @@
         {
           "id": "truehd-2.0-sendspin",
           "stream": "truehd-2.0",
-          "via": "sendspin",
-          "unrecorded": true
+          "via": "sendspin"
         }
       ]
     },
@@ -205,8 +204,7 @@
           "id": "ac3-5.1-tdm8",
           "stream": "ac3-5.1",
           "layout": "7.1",
-          "slots": 8,
-          "unrecorded": true
+          "slots": 8
         },
         {
           "id": "ac4-20-music",
@@ -247,14 +245,12 @@
         {
           "id": "truehd-2.0-sendspin",
           "stream": "truehd-2.0",
-          "via": "sendspin",
-          "unrecorded": true
+          "via": "sendspin"
         },
         {
           "id": "truehd-5.1-sendspin",
           "stream": "truehd-5.1",
-          "via": "sendspin",
-          "unrecorded": true
+          "via": "sendspin"
         }
       ]
     },
