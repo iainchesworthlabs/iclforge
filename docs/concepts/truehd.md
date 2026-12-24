@@ -1,20 +1,25 @@
 # TrueHD and MLP
 
-This page covers **TrueHD** and **MLP** as ICL Forge implements them. It assumes the
-[AC-3 & E-AC-3](ac3-eac3.md) page for the ideas every multichannel format shares: channels, the LFE,
-bit rate and frames.
+This page explains **TrueHD** and **MLP** as ICL Forge implements them. Read the
+[AC-3 & E-AC-3](ac3-eac3.md) page first. It explains the ideas that all multichannel formats use:
+channels, the LFE, bit rate and frames.
 
 ## A lossless codec
 
-AC-3, E-AC-3 and AC-4 are lossy: they throw away what a listener is least likely to miss, and a
-decoder returns something close to the original. TrueHD and MLP are **lossless**. A decoder returns
-exactly the samples the encoder was given, bit for bit. The price is size: the rate is far higher than
-E-AC-3's and varies with the material (the encoder's default ceiling is 18 Mbps, Blu-ray's).
+AC-3, E-AC-3 and AC-4 are lossy. They remove the parts of the sound that a listener is least likely to
+notice, and a decoder gives back something near the original. TrueHD and MLP are **lossless**. A
+decoder gives back exactly the samples that the encoder received, bit for bit.
 
-The two names are one family. **MLP** (Meridian Lossless Packing) is the older form, used on
-DVD-Audio. **TrueHD** is Dolby's variant, used on Blu-ray and HD DVD. They share the
-same structure and differ in a marker at the start of the stream (`0xF8726FBA` for TrueHD,
-`0xF8726FBB` for MLP). The library reads both and writes TrueHD.
+The disadvantage is the
+size. The bit rate is much higher than that of E-AC-3, and it changes with the material. The default
+maximum of the encoder is 18 Mbps, which is the Blu-ray maximum.
+
+The two names are one family. **MLP** (Meridian Lossless Packing) is the older format, for DVD-Audio.
+**TrueHD** is Dolby's version, for Blu-ray and HD DVD.
+
+They have the same structure. The difference is a
+marker at the start of the stream: `0xF8726FBA` for TrueHD and `0xF8726FBB` for MLP. The library reads
+both and writes TrueHD.
 
 ```mermaid
 graph LR
@@ -26,40 +31,48 @@ graph LR
     HF --> AU["Access units<br/>with a restart header now and then"]
 ```
 
-Every step can be undone exactly, so a decoder runs the chain backwards. The residual is small when
-the filters predict well, and that is where the saving comes from.
+Each step is exactly reversible, so a decoder does the steps in the opposite order. When the filters
+predict well, the residual is small. This is how the codec makes the stream smaller.
 
 ## Access units, restarts and substreams
 
-A TrueHD stream is a run of **access units**. Each holds a fixed number of samples per channel (40 at
-44.1 and 48 kHz, 80 at 96 kHz, 160 at 192 kHz) and begins with a short header that gives its length and a check value.
-Some access units begin with a **major sync**, which names the sample rate, the channels and the
-substreams. A decoder that joins a stream partway puts out nothing until the next major sync and the
-next **restart header**, which resets the filters. The encoder places a restart every 128 access
-units by default, and a shorter interval seeks sooner and costs more space.
+A TrueHD stream is a sequence of **access units**. Each access unit holds a fixed number of samples for
+each channel: 40 at 44.1 and 48 kHz, 80 at 96 kHz, and 160 at 192 kHz. It starts with a short header
+that gives its length and a check value.
 
-The channels are split across up to four **substreams**, and a substream's channels build on the ones
-before it. The first carries a 2 channel presentation, the second brings it to 6 channels and the third to 8,
-so a player that wants stereo reads only the first. A fourth substream carries 16 channels. The
-decoder reads the first three by default.
+Some access units start with a **major sync**, which gives the sample rate, the channels and the
+substreams. A **restart header** resets the filters. If a decoder starts in the middle of a stream, it
+gives no output until the next major sync and the next restart header. The default encoder setting puts
+a restart in the stream every 128 access units. With a shorter interval, a player can seek more
+quickly, but the stream is larger.
 
-Every unit carries parity and CRC checks, and each restart interval carries a **lossless check**: a
-value the decoder compares with the samples it reconstructed. A stream that fails any of them is
-damaged, and the decoder says so rather than guessing.
+The stream divides the channels into a maximum of four **substreams**. Each substream adds to the
+channels of the substreams before it.
+
+The first substream carries a 2 channel presentation. The second
+increases it to 6 channels, and the third to 8. Thus a player that plays only stereo reads only the
+first substream. A fourth substream carries 16 channels. As a default, the decoder reads the first
+three.
+
+Each access unit has parity and CRC checks. Each restart interval has a **lossless check**, which is a
+value that the decoder compares with the samples that it reconstructed. If one of these checks fails,
+the stream is damaged. The decoder then reports the error and does not guess the samples.
 
 ## No published standard
 
-AC-3, E-AC-3 and AC-4 are published by ATSC and ETSI. TrueHD and MLP are not. ICL Forge's TrueHD
-library, `iclforge::truehd`, is written from a specification the project's owner supplied, which
-is not in the repository. The specification contradicts itself and the real streams in places and is
-silent in others, so the library records each such place in
-[`libs/truehd/ERRATA.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/truehd/ERRATA.md)
-and takes the reading that FFmpeg's decoder takes where a stream forces one. This codec is therefore
-not covered by the clean-room statement the other codecs make
+ATSC and ETSI publish the standards for AC-3, E-AC-3 and AC-4. There is no such publication for TrueHD
+and MLP. ICL Forge's TrueHD library, `iclforge::truehd`, comes from a specification that the owner of
+the project supplied. This specification is not in the repository.
+
+In some places the specification does not agree with itself or with real streams. In other places it
+gives no information. The library records each of these places in
+[`libs/truehd/ERRATA.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/truehd/ERRATA.md).
+If a stream makes a decision necessary, the library does the same as FFmpeg's decoder. Thus the
+clean-room statement for the other codecs does not apply to this codec
 ([Why this project exists](index.md#why-this-project-exists)).
 
-Because the codec is lossless, checking it is simple: a decode either equals the source sample for
-sample or is wrong. FFmpeg's `truehd` and `mlp` encoders and its decoder are the independent check
+It is easy to check a lossless codec. The decoded samples are equal to the source samples, or the
+result is incorrect. FFmpeg's `truehd` and `mlp` encoders and its decoder are the independent check
 ([Validation: TrueHD](../verification.md#truehd-and-mlp)).
 
 ## Where a TrueHD stream travels
@@ -70,21 +83,27 @@ sample or is wrong. FFmpeg's `truehd` and `mlp` encoders and its decoder are the
 | MP4 | An `mlpa` sample entry with a `dmlp` box, in both directions |
 | Matroska | An `A_TRUEHD` track, in both directions |
 | MPEG-2 transport stream | Blu-ray's `stream_type` `0x83`, in both directions |
-| HDMI and S/PDIF | **MAT** (Metadata-enhanced Audio Transport): 24 access units packed into one burst of IEC 61937 data type 22. The library packs and unpacks the bursts; nothing has been played into a receiver |
+| HDMI and S/PDIF | **MAT** (Metadata-enhanced Audio Transport): one burst of IEC 61937 data type 22 holds 24 access units. The library packs and unpacks the bursts. There is no test with a receiver at this time |
 
-The specification gives no byte layout for any of these. Each is what FFmpeg's muxer writes, so each
-has one outside reference. [TrueHD in the containers](../library/muxing-and-sinks.md#truehd-in-the-containers)
-has the detail.
+The specification gives no byte layout for these containers. The library writes the same layout as
+FFmpeg's muxer, so each container has one external reference.
+[TrueHD in the containers](../library/muxing-and-sinks.md#truehd-in-the-containers) gives the details.
 
 ## Atmos in TrueHD
 
-Dolby Atmos reaches TrueHD differently from E-AC-3. E-AC-3 carries Atmos as [JOC side
-information](atmos-joc.md) inside the ordinary stream. TrueHD carries it as a 16 channel substream
-and an **evolution frame** holding the object audio metadata, with an optional content signature.
-ICL Forge decodes the 16 channel substream as 16 channels and reads the evolution frame into plain
-structures, provisionally, because the owner's specification gives two accounts of the frame's layout and
-neither has been checked against a stream; nothing renders the objects, and no Atmos stream is written. See
-[Capabilities](../library/capabilities.md#truehd-and-mlp) for what is and is not built.
+TrueHD and E-AC-3 carry Dolby Atmos in different ways. E-AC-3 carries Atmos as [JOC side
+information](atmos-joc.md) in the usual stream. TrueHD carries it as a 16 channel substream and an
+**evolution frame**. The evolution frame holds the object audio metadata, and it can also hold a content
+signature.
+
+ICL Forge decodes the 16 channel substream, and it reads the positions of the objects from the evolution
+frame. `forge decode` can write the objects to files or put them on a speaker layout. `forge
+truehd-atmos` writes an Atmos stream with a 7.1 bed and a maximum of 16 object channels.
+
+This part is provisional. The owner's specification gives two different layouts for the evolution
+frame, and substream 3 of the owner's discs does not decode at this time. See
+[Capabilities](../library/capabilities.md#truehd-and-mlp) for the parts that are complete and the parts
+that are not.
 
 ## Where to go next
 

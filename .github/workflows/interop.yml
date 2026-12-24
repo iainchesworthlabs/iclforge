@@ -116,10 +116,12 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install LLVM 21
-        run: bash .github/toolchain/03-llvm-toolchain.sh
+      - name: Install LLVM
+        uses: iainchesworthlabs/icl-common-infra/actions/setup-llvm@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
+        with:
+          export-compiler: "false"
 
-      - uses: iainchesworthlabs/icl-common-infra/actions/setup-vcpkg@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
+      - uses: iainchesworthlabs/icl-common-infra/actions/setup-vcpkg@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
         with:
           vcpkg-commit: ${{ needs.toolchain-versions.outputs.vcpkg_commit }}
 
@@ -266,4 +268,4 @@ jobs:
       - name: Save vcpkg caches
         if: always()
         continue-on-error: true
-        uses: iainchesworthlabs/icl-common-infra/actions/save-vcpkg-cache@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
+        uses: iainchesworthlabs/icl-common-infra/actions/save-vcpkg-cache@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49

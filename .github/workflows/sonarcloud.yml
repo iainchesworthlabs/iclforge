@@ -142,10 +142,12 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
-      - name: Install GCC 16
-        run: bash .github/toolchain/02-gcc-toolchain.sh
+      - name: Install GCC
+        uses: iainchesworthlabs/icl-common-infra/actions/setup-gcc@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
+        with:
+          export-compiler: "false"
 
-      - uses: iainchesworthlabs/icl-common-infra/actions/setup-vcpkg@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
+      - uses: iainchesworthlabs/icl-common-infra/actions/setup-vcpkg@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
         with:
           vcpkg-commit: ${{ needs.toolchain-versions.outputs.vcpkg_commit }}
           # This preset turns on the adm manifest feature, whose boost tree
@@ -304,7 +306,7 @@ jobs:
       # fails on missing sonar.projectKey/sonar.organization. Every other
       # property below is relative and resolves against the base dir.
       - name: Run SonarCloud scan
-        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
         env:
           GITHUB_TOKEN: ${{ github.token }}
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
@@ -343,7 +345,7 @@ jobs:
       # msvc-analysis.yml's upload gives for PREfast.
       - name: Upload SARIF to GitHub
         if: ${{ !cancelled() }}
-        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: ${{ env.BUILD_DIR }}/sonarqube.sarif
 
@@ -354,7 +356,7 @@ jobs:
       - name: Save vcpkg caches
         if: always()
         continue-on-error: true
-        uses: iainchesworthlabs/icl-common-infra/actions/save-vcpkg-cache@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
+        uses: iainchesworthlabs/icl-common-infra/actions/save-vcpkg-cache@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
 
   # A job of its own, on a runner with no container - the same shape
   # codeql.yml, msvc-analysis.yml and static-analysis.yml all use. It cannot
@@ -391,7 +393,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: iainchesworthlabs/icl-common-infra/actions/report-nightly-failure@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
+      - uses: iainchesworthlabs/icl-common-infra/actions/report-nightly-failure@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
         with:
           engine: SonarCloud
           detail: "The SonarCloud quality gate failed on new code, or the build or scan itself failed. BUG and VULNERABILITY findings are also in Security > Code scanning; everything else, and the gate status itself, is only in the project dashboard: https://sonarcloud.io/project/overview?id=iainchesworthlabs_ac3forge"

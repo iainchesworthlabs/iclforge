@@ -261,7 +261,7 @@ runs:
     # these legs left to key apart. See setup-vcpkg's own cache-key-suffix description for why a
     # distinct key still matters for a job whose install set genuinely differs from this one -
     # adm-validate and hearth-validate (_ci-core.yml) each still pass their own.
-    - uses: iainchesworthlabs/icl-common-infra/actions/setup-vcpkg@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
+    - uses: iainchesworthlabs/icl-common-infra/actions/setup-vcpkg@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
       with:
         vcpkg-commit: ${{ inputs.vcpkg-commit }}
 
@@ -646,4 +646,4 @@ runs:
     - name: Save vcpkg caches
       if: always()
       continue-on-error: true
-      uses: iainchesworthlabs/icl-common-infra/actions/save-vcpkg-cache@43e1c7732054387ad060e68ba971abb89648cd0e # v0.1.48
+      uses: iainchesworthlabs/icl-common-infra/actions/save-vcpkg-cache@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49

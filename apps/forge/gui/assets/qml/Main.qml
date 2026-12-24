@@ -473,8 +473,8 @@ ApplicationWindow {
         const tabs = [{ key: "format", label: qsTr("Format"), badge: "" }];
         if (ac4Selected && tier !== "guided") {
             tabs.push({ key: "ac4", label: qsTr("AC-4"),
-                        badge: EncoderController.ac4Tokens.length > 0
-                               ? String(EncoderController.ac4Tokens.split(" ").length) : "" });
+                        badge: EncoderController.ac4OptionTokens.length > 0
+                               ? String(EncoderController.ac4OptionTokens.length) : "" });
         } else if (tier === "expert") {
             const toolsOn = (EncoderController.coupling ? 1 : 0)
                           + (EncoderController.spx ? 1 : 0)
@@ -695,9 +695,8 @@ ApplicationWindow {
     // EncoderController::openLiveOutputWriters's own comment), and the two
     // forge's own `live` accepts. A live session with MP4 selected falls
     // through to a plain elementary stream below, exactly like S/PDIF and
-    // MPEG-TS do — the GUI records those two in their own containers, but
-    // `forge live` has no token for them, so the command bar cannot claim
-    // one it would refuse.
+    // MPEG-TS do. An AC-4 session is the exception: it writes S/PDIF and
+    // MPEG-TS as it runs, as `forge live codec=ac4` does, so it names them.
     readonly property string cliLine: {
         // Object mode is E-AC-3's, or AC-4's where that is the codec.
         const eac3Stream = (EncoderController.atmosEnabled && !EncoderController.ac4Objects)
@@ -708,8 +707,14 @@ ApplicationWindow {
             // EncoderController.outputIsFolder() distinction the save dialog
             // makes, carried into the copyable command.
             const liveFmp4 = EncoderController.containerIndex === 4;
+            const liveAc4 = window.ac4Selected && !EncoderController.ac4Objects;
+            const liveSpdif = liveAc4 && EncoderController.containerIndex === 2;
+            const liveTs = liveAc4 && EncoderController.containerIndex === 5;
             const liveOut = liveMkv ? "out.mkv"
                           : liveFmp4 ? "out_dir"
+                          : liveSpdif ? "out.wav"
+                          : liveTs ? "out.ts"
+                          : liveAc4 ? "out.ac4"
                           : "out." + (eac3Stream ? "ec3" : "ac3");
             const liveCmd = ["forge", "live", liveOut,
                              String(Math.max(window.liveMasterCaptureIndex, 0)), "10",
@@ -728,6 +733,13 @@ ApplicationWindow {
                 liveCmd.push("container=mkv");
             } else if (liveFmp4) {
                 liveCmd.push("container=fmp4");
+            } else if (liveSpdif) {
+                liveCmd.push("container=spdif");
+            } else if (liveTs) {
+                liveCmd.push("container=ts");
+            }
+            if (liveAc4) {
+                liveCmd.push(EncoderController.ac4TakeTokens);
             }
             return liveCmd.join(" ");
         }
@@ -6781,32 +6793,58 @@ ApplicationWindow {
                                     }
 
                                     // ---- positions=: a real live object-position
-                                    // source over OSC (live OSC object positions), instead of
-                                    // dragging objects by hand. Object mode only -
-                                    // a channel session has no objects to drive.
+                                    // source, instead of dragging objects by hand.
+                                    // Object mode only - a channel session has no
+                                    // objects to drive.
                                     RowLayout {
                                         Layout.fillWidth: true
                                         visible: EncoderController.atmosEnabled
                                         spacing: Theme.space2
 
-                                        CheckBox {
-                                            id: liveOscCheck
-                                            objectName: "liveOscCheck"
-                                            text: qsTr("Drive objects from OSC")
-                                            checked: EncoderController.liveOscEnabled
+                                        Text {
+                                            text: qsTr("Move objects with")
+                                            color: Theme.neutral600
                                             font.pixelSize: Theme.fontSmall
-                                            onToggled: EncoderController.liveOscEnabled = checked
+                                        }
+                                        ComboBox {
+                                            id: livePositionBox
+                                            objectName: "livePositionBox"
+                                            readonly property var schemes: ["", "osc", "midi", "gamepad"]
+                                            readonly property string scheme: EncoderController.livePositionScheme
+                                            model: [qsTr("the mouse"), qsTr("OSC"), qsTr("MIDI"), qsTr("a game controller")]
+                                            currentIndex: schemes.indexOf(scheme)
+                                            onActivated: index => EncoderController.livePositionScheme = schemes[index]
+                                            Accessible.name: qsTr("Move objects with")
+                                        }
+                                        ComboBox {
+                                            id: livePositionDeviceBox
+                                            objectName: "livePositionDeviceBox"
+                                            visible: livePositionBox.scheme === "midi" || livePositionBox.scheme === "gamepad"
+                                            Layout.fillWidth: true
+                                            Layout.maximumWidth: 320
+                                            enabled: EncoderController.livePositionDevices.length > 0
+                                            model: EncoderController.livePositionDevices
+                                            currentIndex: EncoderController.livePositionDeviceIndex
+                                            displayText: enabled ? currentText : qsTr("none found")
+                                            onActivated: index => EncoderController.livePositionDeviceIndex = index
+                                            Accessible.name: qsTr("Device")
+                                        }
+                                        Button {
+                                            objectName: "livePositionRefresh"
+                                            visible: livePositionDeviceBox.visible
+                                            text: qsTr("Look again")
+                                            onClicked: EncoderController.refreshLivePositionDevices()
                                         }
                                         Text {
                                             text: qsTr("port")
-                                            visible: liveOscCheck.checked
+                                            visible: liveOscPortField.visible
                                             color: Theme.neutral600
                                             font.pixelSize: Theme.fontSmall
                                         }
                                         SpinBox {
                                             id: liveOscPortField
                                             objectName: "liveOscPortField"
-                                            visible: liveOscCheck.checked
+                                            visible: livePositionBox.scheme === "osc"
                                             from: 1
                                             to: 65535
                                             editable: true
@@ -6817,7 +6855,7 @@ ApplicationWindow {
                                         CheckBox {
                                             id: liveOscAnyCheck
                                             objectName: "liveOscAnyCheck"
-                                            visible: liveOscCheck.checked
+                                            visible: livePositionBox.scheme === "osc"
                                             text: qsTr("any interface")
                                             checked: EncoderController.liveOscAnyInterface
                                             font.pixelSize: Theme.fontSmall
@@ -6826,9 +6864,15 @@ ApplicationWindow {
                                         Item { Layout.fillWidth: true }
                                     }
                                     Text {
-                                        visible: window.showExplanations && liveOscCheck.checked
+                                        objectName: "livePositionHelp"
+                                        visible: window.showExplanations && EncoderController.atmosEnabled
+                                                 && livePositionBox.scheme !== ""
                                         Layout.fillWidth: true
-                                        text: qsTr("Objects an OSC message addresses (/object/<n>/xyz, 0-based) move live; anything it never addresses stays where you left it. \"any interface\" opens the port beyond this machine — leave it off unless you mean to.")
+                                        text: livePositionBox.scheme === "osc"
+                                              ? qsTr("Objects an OSC message addresses (/object/<n>/xyz, 0-based) move live; anything it never addresses stays where you left it. \"any interface\" opens the port beyond this machine — leave it off unless you mean to.")
+                                              : livePositionBox.scheme === "midi"
+                                              ? qsTr("MIDI channel 1 is the first object, channel 2 the second. Controllers 16, 17 and 18 are x, y and height, 7 the gain, 19 the LFE send; 121 gives the object back. An object with no message stays where you left it.")
+                                              : qsTr("The left stick moves one object across the room and the right stick moves it up and down. The shoulder buttons choose the object; B (circle) gives it back.")
                                         wrapMode: Text.WordWrap
                                         font.pixelSize: Theme.fontMono
                                         color: Theme.textMuted
@@ -6886,15 +6930,24 @@ ApplicationWindow {
                                     }
 
                                     ColumnLayout {
-                                        objectName: "liveOscStatsColumn"
-                                        visible: EncoderController.liveOscListening
+                                        objectName: "livePositionStatsColumn"
+                                        visible: EncoderController.livePositionsActive
                                         spacing: 2
-                                        Text { text: qsTr("OSC"); color: Theme.neutral600; font.pixelSize: Theme.fontMicro }
+                                        Text { text: qsTr("POSITIONS"); color: Theme.neutral600; font.pixelSize: Theme.fontMicro }
                                         Text {
-                                            text: qsTr("%1 updates, %2 dropped")
-                                                  .arg(EncoderController.groupDigits(EncoderController.liveOscUpdatesApplied))
-                                                  .arg(EncoderController.groupDigits(EncoderController.liveOscDropped))
-                                            color: EncoderController.liveOscDropped > 0 ? Theme.accent700 : Theme.text
+                                            objectName: "livePositionStats"
+                                            readonly property bool trouble: !EncoderController.livePositionConnected
+                                                                            || EncoderController.livePositionsDropped > 0
+                                            text: !EncoderController.livePositionConnected
+                                                  ? qsTr("device unplugged")
+                                                  : EncoderController.livePositionObject >= 0
+                                                  ? qsTr("object %1, %2 updates")
+                                                        .arg(EncoderController.livePositionObject + 1)
+                                                        .arg(EncoderController.groupDigits(EncoderController.livePositionUpdates))
+                                                  : qsTr("%1 updates, %2 dropped")
+                                                        .arg(EncoderController.groupDigits(EncoderController.livePositionUpdates))
+                                                        .arg(EncoderController.groupDigits(EncoderController.livePositionsDropped))
+                                            color: trouble ? Theme.accent700 : Theme.text
                                             font.pixelSize: Theme.fontSmall
                                             font.family: Theme.monoFamily
                                         }
@@ -7055,8 +7108,9 @@ ApplicationWindow {
                                                 : qsTr("The encode is a 5.1 bed with %1 objects; the receiver leg is that Dolby Digital Plus 5.1 bed. Every object move is visible on the meters and the soundfield, but a consumer decoder gates object decoding — the amplifier plays the bed, not the motion.")
                                                       .arg(EncoderController.objectCount);
                                         }
-                                        return qsTr("The encode is %1; the receiver leg is a Dolby Digital 5.1 downmix — everything past it is visible on the meters, not audible on the amplifier.")
-                                              .arg(EncoderController.channelShapeName);
+                                        return qsTr("The encode is %1; the receiver leg is a Dolby Digital %2 downmix — everything past it is visible on the meters, not audible on the amplifier.")
+                                              .arg(EncoderController.channelShapeName)
+                                              .arg(EncoderController.liveLegShapeName);
                                     }
                                     color: Theme.accent800
                                     font.pixelSize: Theme.fontSmall
@@ -7307,7 +7361,7 @@ ApplicationWindow {
                                                     if (list[i].index === sel) { selected = list[i]; break; }
                                                 }
                                                 if (!selected || selected.networkDriven) {
-                                                    // OSC is driving this object right
+                                                    // Something else is driving this object right
                                                     // now (positions=) - a click/drag
                                                     // here would only be overwritten by
                                                     // the next update anyway, so it is
@@ -7502,6 +7556,8 @@ ApplicationWindow {
                                                         EncoderController.liveReconnecting
                                                         || EncoderController.liveWritingToDisk
                                                         || !EncoderController.liveActive
+                                                        // AC-4 is written up to 5.1.
+                                                        || (window.ac4Selected && modelData !== "5.1")
 
                                                     objectName: "liveLayout-" + modelData
                                                     Layout.fillWidth: true
@@ -7540,6 +7596,7 @@ ApplicationWindow {
 
                                         RowLayout {
                                             visible: !EncoderController.atmosEnabled
+                                                     && !window.ac4Selected
                                                      && EncoderController.livePassthrough
                                                      && !EncoderController.liveReceiverEac3
                                             Layout.fillWidth: true
@@ -7566,8 +7623,21 @@ ApplicationWindow {
                                             }
                                         }
                                         Text {
+                                            objectName: "liveLayoutLegendAc4"
+                                            visible: window.ac4Selected
+                                                     && EncoderController.livePassthrough
+                                            Layout.fillWidth: true
+                                            text: qsTr("Receivers do not take AC-4 over this link yet, so %1 gets the same channels as Dolby Digital.")
+                                                  .arg(EncoderController.liveReceiverName)
+                                            color: Theme.textMuted
+                                            font.pixelSize: Theme.fontMicro
+                                            font.family: Theme.monoFamily
+                                            wrapMode: Text.WordWrap
+                                        }
+                                        Text {
                                             objectName: "liveLayoutLegendFull"
                                             visible: !EncoderController.atmosEnabled
+                                                     && !window.ac4Selected
                                                      && EncoderController.livePassthrough
                                                      && EncoderController.liveReceiverEac3
                                             Layout.fillWidth: true
@@ -7631,7 +7701,8 @@ ApplicationWindow {
                                                 text: !EncoderController.livePassthrough ? "—"
                                                       : (EncoderController.atmosEnabled
                                                          || EncoderController.liveDownmixLeg)
-                                                        ? qsTr("5.1") : EncoderController.channelShapeName
+                                                        ? EncoderController.liveLegShapeName
+                                                        : EncoderController.channelShapeName
                                                 color: Theme.text
                                                 font.pixelSize: Theme.fontNormal
                                                 font.family: Theme.monoFamily

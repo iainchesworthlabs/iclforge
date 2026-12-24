@@ -3414,7 +3414,8 @@ def _carried_for(a, oc):
 
 def apply_ims_rule(toc):
     """The observed rule (libs/ac4/ERRATA.md): in a presentation_version 2 presentation,
-    channel_mode 0b1111000 or 0b1111001 is read as stereo (ch_mode 1)."""
+    channel_mode 0b1111000 or 0b1111001 is read as stereo (ch_mode 1), and so it is in any other
+    group whose substream one group gives as stereo."""
     for p in toc['presentations']:
         if p.get('presentation_version') != 2:
             continue
@@ -3423,6 +3424,17 @@ def apply_ims_rule(toc):
                 for s in g['substreams']:
                     if s['info']['channel_mode'] in IMS_STEREO_CODES:
                         s['info']['ch_mode'] = 1
+    infos = [
+        s['info']
+        for p in toc['presentations']
+        for g in _groups_of(toc, p)
+        if g['b_channel_coded']
+        for s in g['substreams']
+    ]
+    stereo = {i.get('substream_index') for i in infos if i.get('ch_mode') == 1} - {None}
+    for info in infos:
+        if info['channel_mode'] in IMS_STEREO_CODES and info.get('substream_index') in stereo:
+            info['ch_mode'] = 1
 
 
 def _derive_assoc_dialog(p, info):

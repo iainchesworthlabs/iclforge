@@ -1,110 +1,112 @@
 # Install and first run
 
-Crucible suppresses each application's original output while it plays the combined mix. Windows
-uses a silent virtual audio device; Linux creates a temporary PipeWire node; macOS process taps
-mute captured applications.
+Crucible plays the combined mix and stops the usual output of each application. Each platform does this in
+a different way. Windows uses a silent virtual audio device. Linux makes a temporary PipeWire node. macOS
+process taps mute the applications that Crucible captures.
 
 ## Windows
 
 ### Get it
 
-`iclforge-crucible-<version>-win64.zip`, from the releases page. No release has carried it yet:
-`v0.10.0-beta.1` is older than the Crucible packages, so the first release made after the rename is
-the first that can, and until then a checkout builds the same file (`cpack -D
-CPACK_COMPONENTS_ALL=crucible` in the build directory). It carries the window, the
-console runner, its own Qt runtime, the driver's install and remove scripts, the third-party
-notices (`NOTICES.txt`) and the licence (`LICENSE.txt`). It does not carry the driver those
-scripts install — the next section says why, and what that means before you change any security
-setting. Unpack it somewhere and run `crucible.exe`. About > Licences… shows the same notices
-from inside the window.
+Download `iclforge-crucible-<version>-win64.zip` from the
+[releases page](https://github.com/iainchesworthlabs/iclforge/releases). Release `v0.11.0-beta.1` is the
+first one with this file. The file contains:
 
-It is a separate download from the main `iclforge` package, and stays one while its driver is
-test-signed.
+- the window (`crucible.exe`) and the console runner
+- the Qt runtime
+- the scripts that install and remove the driver
+- the third-party notices (`NOTICES.txt`) and the licence (`LICENSE.txt`).
+
+1. Extract the file to a folder.
+2. Start `crucible.exe`.
+
+The file does not contain the driver. The next section tells you why. Read it before you change a security
+setting. In the window, **About > Licences…** shows the same notices.
+
+Crucible has its own download, not the main `iclforge` package, while its driver is test-signed.
 
 ### The silent device
 
-Crucible needs a virtual output device that discards what it is given. On Windows that is a
-kernel driver, and **the download does not carry it**. The zip has the driver's install and
-remove scripts, because the Settings page runs them; the driver they install is not in it. That
-driver is **test-signed**, so it would not load on a normal machine, and shipping it waits on an
-EV certificate and an attestation submission.
+Crucible must have a virtual output device that discards its audio. On Windows this device is a kernel
+driver, and **the download does not contain it**. The driver is **test-signed**, so a normal computer does
+not load it. The project can supply the driver only after it gets an EV certificate and Microsoft
+attestation signs the driver.
 
-So on a packaged copy there is nothing to install. **Install driver** is greyed, and the note
-beside it says there is no built driver package in the driver folder. Turning test signing on
-will not change that, so leave both security settings where they are unless you have built the
-driver yourself.
+If you use the download, there is no driver to install. The **Install driver** button is not available, and
+a note tells you that the driver folder has no driver package. Test signing does not change this. Do not
+change the two security settings below unless you built the driver.
 
-Building it takes a checkout and the WDK: `apps/crucible/windows/driver` holds the sources, the solution
-and the install and remove scripts, and the build writes its package underneath. Crucible run
-from that same checkout already looks there; a packaged copy has to be pointed at it under
-Settings → Advanced → Driver folder. With a package in that folder, **Install driver** un-greys
-and runs the package's install script elevated. A test-signed driver then loads only on a machine
-that has test signing on and memory integrity off, which is what the Settings page asks for once
-a package is in the folder and the device still is not there:
+To build the driver, you must have a checkout and the WDK. The sources, the solution and the scripts are in
+`apps/crucible/windows/driver`, and the build writes the package below that folder.
+
+1. Build the driver.
+2. If you use the download, set **Settings > Advanced > Driver folder** to that folder. Crucible in the
+   same checkout finds it automatically.
+3. Click **Install driver**. This runs the install script as an administrator.
+
+Windows loads a test-signed driver only if test signing is on and memory integrity is off. To set test
+signing to on, run this command and then restart the computer:
 
 ```
 bcdedit /set testsigning on
 ```
-then restart. Memory integrity is under Windows Security → Device security → Core isolation.
 
-Both are machine-wide security settings, appropriate for a development machine but not a machine
-you depend on. Once the driver is attestation-signed, it travels in the package, installs with
-the application, and needs neither setting.
+Memory integrity is in **Windows Security > Device security > Core isolation**.
 
-With the driver installed, "Speakers (Crucible Silent Output)" appears in your sound settings.
-Crucible's Settings page then shows the silent device as present.
+!!! warning "These settings decrease the security of the full computer"
+    Change them only on a development computer. Do not change them on a computer that must be safe. After
+    Microsoft signs the driver, the package will contain it, and these settings will not be necessary.
+
+After you install the driver, "Speakers (Crucible Silent Output)" is in the sound settings of Windows. The
+Settings page of Crucible then shows that the silent device is present.
 
 ### Without the driver
 
-This is where a packaged copy starts, and where it stays until the driver is signed. Crucible
-still runs: taps, placements and every output mode work, and you will hear the direct mix as
-well, because applications are still playing to a device you can hear. Two ways around it short
-of building and installing the driver:
+The download starts in this condition. Crucible operates correctly: you can use the taps, the positions and
+all the output modes. But you also hear the direct sound of the applications, because they play to a device
+that you can hear. If you do not want to build the driver, do one of these:
 
-- make some endpoint you cannot hear the default — a monitor with no speakers, an idle virtual
-  cable, a muted device — and point Crucible's silent-device filter at it under Settings →
-  Advanced;
-- or accept the doubling while you try it out.
+- Set the default output to a device that you cannot hear, for example a monitor without speakers or a
+  muted device. Then set the silent-device filter in **Settings > Advanced** to the name of that device.
+- Accept the double sound while you try Crucible.
 
-The window says which of these you are in rather than leaving you to work it out.
+The window shows which of these conditions applies.
 
 ## Linux
 
 ### Requirements
 
-- **PipeWire.** Crucible cannot use the ALSA backend — it exists to tap each application
-  separately, and ALSA has no per-application concept at all. A build configured against ALSA is
-  refused at configure time with a message saying so.
-- `libpipewire-0.3-dev` to build, `pipewire` and a session manager (WirePlumber) to run.
-- `libxcb1-dev` for the full-screen rule on X11 (optional; without it the rule is off and the
-  Room page says why).
-- `qt6-svg-dev` to build and `libqt6svg6` to run, for application icons that exist only as
-  SVG in the icon theme (`org.gnome.*` applications, most Flatpaks). Qt SVG is optional: without
-  it the configure log says so and those applications show the monogram.
+- **PipeWire.** Crucible captures each application separately, and ALSA cannot do this. If you configure a
+  build with ALSA, CMake stops and tells you why.
+- `libpipewire-0.3-dev` to build. `pipewire` and a session manager (WirePlumber) to run.
+- `libxcb1-dev` for the full-screen rule on X11. This is optional. Without it the rule is off, and the Room
+  page tells you why.
+- `qt6-svg-dev` to build and `libqt6svg6` to run. This is optional. Some applications have only an SVG icon
+  (`org.gnome.*` applications and most Flatpaks). Without Qt SVG, these applications show a letter.
 
 ### Get it
 
-`iclforge-crucible-<version>-Linux-x86_64.tar.gz`, or the `iclforge-crucible_<version>_amd64.deb`
-beside it, from the releases page; on a Raspberry Pi 4 or 5, or any other 64-bit ARM Debian or
-Ubuntu machine, the `-Linux-aarch64.tar.gz` and the `_arm64.deb` beside those. No release has
-carried them yet (the first release made after the rename is the first that can; [Build
-it](#build-it) makes the same files). All four come off
-the same Crucible pass on the two Linux LLVM legs — the CI legs that build against PipeWire,
-which is the only backend Crucible accepts, one per architecture — and are collected into the
-release with every other package ([docs/releasing.md](../releasing.md#what-gets-published) says
-how). None of them carries Qt; the system's own loader finds it.
+Download one of these files from the
+[releases page](https://github.com/iainchesworthlabs/iclforge/releases). Release `v0.11.0-beta.1` is the
+first one with these files.
 
-Nothing in the release gates on those files being there. The x86_64 leg skips the window and its
-package with a warning if the Qt it finds is older than the 6.8 the window needs, and the release
-publishes without them; the leg's log says when that happened. The arm64 leg does not skip: a
-step beside the pass fails that leg when the window is missing, and reads the architecture off
-the binary and the `.deb` rather than trusting their filenames.
+| Computer | Archive | Debian package |
+|---|---|---|
+| 64-bit Intel or AMD | `iclforge-crucible-<version>-Linux-x86_64.tar.gz` | `iclforge-crucible_<version>_amd64.deb` |
+| 64-bit ARM, for example a Raspberry Pi 4 or 5 | `iclforge-crucible-<version>-Linux-aarch64.tar.gz` | `iclforge-crucible_<version>_arm64.deb` |
+
+These packages do not contain Qt. They use the Qt of the system. CI builds them against PipeWire, and
+[Releasing](../releasing.md#what-gets-published) explains how they go into a release.
+
+A release can be without the x86_64 files. If the Qt on the build computer is older than 6.8, CI does not
+build the window, shows a warning, and continues with the release. For arm64, CI stops with an error if the
+window is missing.
 
 ### Build it
 
-A checkout produces the same files — `cpack -D CPACK_COMPONENTS_ALL=crucible` in the build
-directory — and is the route for anything you have changed, and for a distribution whose Qt or
-PipeWire is older than the one the packages were built against. From a checkout:
+Build Crucible from a checkout if you changed the source. Also do this if the Qt or PipeWire of your system
+is older than the version that CI uses. To make the same packages as a release, run `cpack -D
+CPACK_COMPONENTS_ALL=crucible` in the build directory. To build only the programs:
 
 ```bash
 cmake --preset config-linux-gcc -B build/crucible -DICLFORGE_BUILD_CRUCIBLE=ON -DICLFORGE_WITH_ALSA=OFF -DICLFORGE_WITH_PIPEWIRE=ON
@@ -114,40 +116,44 @@ cmake --preset config-linux-gcc -B build/crucible -DICLFORGE_BUILD_CRUCIBLE=ON -
 cmake --build build/crucible --target crucible crucible-run
 ```
 
-`-DICLFORGE_WITH_ALSA=OFF` is not optional. With ALSA headers present the library selects ALSA,
-and Crucible refuses to build against it.
+You must set `-DICLFORGE_WITH_ALSA=OFF`. If the ALSA headers are present, the library selects ALSA, and
+Crucible does not build against it.
 
-The tarball and the `.deb` carry the notices under `share/doc/iclforge-crucible/`:
-`NOTICES.txt` (what the build links and embeds, with each licence), `LICENSE.txt`, and the
-notices once more as `copyright`, the name Debian tools look for. About > Licences… shows the
-same text.
+The packages put the notices in `share/doc/iclforge-crucible/`. `NOTICES.txt` lists the software in the
+build and its licences. `LICENSE.txt` is the licence of Crucible. `copyright` is a copy of the notices with
+the name that Debian tools use. **About > Licences…** shows the same text.
 
 ### The silent device
 
-Nothing to install. Crucible creates a PipeWire node called **"Crucible (silent)"** while it
-runs, and it disappears when Crucible exits. No driver, no signing, no password, nothing left on
-your machine. The Settings page's silent-device block says as much on Linux — its button reads
-**Create device** rather than Install driver, and there is no driver folder under Advanced,
-because there is nothing to point at.
+You do not install a device on Linux. Crucible makes a PipeWire node with the name **"Crucible (silent)"**,
+and removes it when you quit. There is no driver and no password. On Linux, the button on the Settings page
+is **Create device**, and there is no driver folder in **Advanced**.
 
-Send applications — from the first-run dialog, the Room rail or the Signal path page — creates
-the node if it is not there yet, in the same press; Settings' Create device makes it ahead of
-time. Crucible sets it as your default sink through PipeWire's `default.audio.sink` metadata,
-the same key `wpctl set-default` writes, and restores your previous default on exit.
+If the node does not exist when you send applications to Crucible, Crucible makes it. You can send
+applications from the first-run dialog, the Room page or the Signal path page. **Create device** in Settings
+makes the node before that.
+
+Crucible sets the node as your default output through the `default.audio.sink` metadata of PipeWire. This is
+the same key that `wpctl set-default` writes. When you quit, Crucible sets the previous default output
+again.
 
 ### What you get, and what you do not
 
-The window builds and runs on Linux (`crucible`), and so does `crucible-run`, a console
-runner over the same engine that lists the applications it can see, takes positions, and reports
-which output it chose and why. Building the window needs Qt 6.8 or later with Quick, Quick
-Controls 2, Widgets and Linguist Tools; Quick 3D is optional and adds the 3D room, Qt SVG is
-optional and adds the SVG-only icons.
+There are two programs on Linux: the window (`crucible`) and a console runner (`crucible-run`). The runner
+uses the same engine. It lists the applications, sets their positions, and reports the output that it
+selected and the reason.
 
-Application icons come from the icon theme. An application gets one when it names an icon
-through PipeWire (`application.icon-name`), when a `.desktop` entry matches it — by its Flatpak
-application id, or by `Exec`, `TryExec`, `StartupWMClass` or `Name` — or when the theme has an
-icon named after its binary. A script, an interpreter or a command-line player (`python3`, `sh`,
-`aplay`) has none of those, and shows the monogram.
+To build the window, you must have Qt 6.8 or newer with Quick, Quick Controls 2, Widgets and Linguist Tools.
+Quick 3D is optional and adds the 3D room. Qt SVG is optional and adds the SVG icons.
+
+The icons come from the icon theme. An application has an icon in these conditions:
+
+- it gives an icon name through PipeWire (`application.icon-name`)
+- a `.desktop` file agrees with it, by its Flatpak application ID or by `Exec`, `TryExec`,
+  `StartupWMClass` or `Name`
+- the theme has an icon with the same name as the program.
+
+A script or a command-line player (`python3`, `sh`, `aplay`) has none of these, and shows a letter.
 
 ```
 crucible-run [--null-sink SUBSTR] [--key PATH] [--pin MODE] [--low-latency]
@@ -179,42 +185,37 @@ Commands:
   quit | exit              stop the runner
 ```
 
-Two things worth knowing before you start:
+Before you start, read these two notes:
 
-- **The full-screen rule is off under Wayland.** The rule makes the full-screen application the
-  bed. Under X11 it is on: Crucible reads the active window's `_NET_WM_STATE` and `_NET_WM_PID`
-  through libxcb. No Wayland client can ask which window is full-screen — that is Wayland's
-  security model — so there the rule is off, and the Room page says which reason applies
-  (Wayland, no display, or a build without libxcb) rather than silently dropping the rule.
-- **The bitstream path has been read off a receiver, on one machine.** WirePlumber enables a
-  sink's compressed codecs from the display's own EDID (the `iec958.codecs` property), so on a
-  receiver that advertises them nothing needs configuring by hand — and Crucible only offers a
-  bitstream mode on a sink that has them. On 2026-09-05, on a Raspberry Pi 4B, the receiver's own
-  front panel read **5.1 DD+** from a pre-encoded fixture and **Atmos/DD+** at 7.1 from
-  Crucible's engine with a key loaded and an application placed. That is one machine and one
-  receiver; nothing says how another behaves.
+- **The full-screen rule is off on Wayland.** This rule makes the full-screen application the bed. On X11,
+  Crucible reads `_NET_WM_STATE` and `_NET_WM_PID` of the active window through libxcb. On Wayland, no
+  application can find out which window is full-screen, because of the security model. The Room page shows the
+  reason that applies: Wayland, no display, or a build without libxcb.
+- **There is a test of the bitstream output on only one computer and one receiver.** WirePlumber reads the
+  codecs from the EDID of the receiver (the `iec958.codecs` property). Crucible shows a bitstream mode only
+  for a sink that has these codecs, so you do not have to configure them. The test was on 2026-09-05, on a
+  Raspberry Pi 4B. The receiver showed **5.1 DD+** for a pre-encoded file. With a key and one application in
+  the scene, it showed **Atmos/DD+** at 7.1.
 
 ## macOS
 
-Builds, and no release publishes it. The library's Core Audio process tap and device watcher, and
-Crucible's macOS platform half, are in the tree and build. Both macOS CI legs compile and link
-them, run the test suites, the window's Qt Quick suites among them, and package the application
-as `iclforge-crucible-<version>-Darwin.zip`, whose contents `tools/ci/check_crucible_package.py`
-checks. That archive is a CI artifact and no release asset: a release's macOS package is the
-universal disk image of the runtime component. Beyond that nothing has run on a Mac. A hosted
-runner has a virtual sound device and a window session, and on the Apple Silicon one the first
-process tap never returned from `AudioDeviceCreateIOProcID`. The backend now refuses the tap
-unless `ICLFORGE_MACOS_PROCESS_TAP` is set in the environment, so on macOS Crucible lists the
-applications using sound and taps none of them. Nothing has been captured, played or launched on a
-desktop Mac. The route is a source build with `-DICLFORGE_BUILD_CRUCIBLE=ON`, the same as those
-two CI legs use, or that CI archive.
+There is no macOS package in the releases, and there is no recorded run on a real Mac. The Core Audio
+process tap, the device watcher and the macOS parts of Crucible are in the source, and they build. The two
+macOS CI jobs build them and run the tests. They also make `iclforge-crucible-<version>-Darwin.zip`, which
+`tools/ci/check_crucible_package.py` checks. You can get this file only from CI.
 
-It needs no driver when it runs: macOS process taps mute an application where they capture it, so
-there's no silent device to install and no default output to move. What's still needed: a Mac
-with a desktop and an audio device, and a run to find out whether the consent prompt needs a
-Developer ID certificate. On a hosted runner an unsigned binary was given a tap with no prompt.
+On the Apple Silicon CI computer, the first process tap did not return from `AudioDeviceCreateIOProcID`. Thus
+the default setting refuses the tap. Crucible on macOS lists the applications that use sound but does not
+capture them. To try the tap, set `ICLFORGE_MACOS_PROCESS_TAP` in the environment.
 
-[The plan](design/promotion.md) has the detail.
+To get Crucible for macOS, build it from source with `-DICLFORGE_BUILD_CRUCIBLE=ON`, or use the CI archive.
+
+A driver is not necessary on macOS. A process tap mutes the application when it captures it, so there is no
+silent device and Crucible does not change the default output. A test on a Mac with a desktop and an audio
+device is still necessary. It must also show if the consent prompt needs a Developer ID certificate. On the
+CI computer, an unsigned program got a tap without a prompt.
+
+[The plan](design/promotion.md) gives the details.
 
 ## First run
 
@@ -222,56 +223,55 @@ Developer ID certificate. On a hosted runner an unsigned binary was given a tap 
 
 *The dialog on a computer with no silent device, where the last button reads "No silent device yet".*
 
-The first time Crucible opens, a dialog says what it is about to do to your sound settings
-before it does it. It names the silent device this platform uses ("Crucible Silent Output" on
-Windows, "Crucible (silent)" on Linux), says that your default output will move to it so that every
-application plays into it and Crucible taps each one there, and that the previous default is put
-back when Crucible quits. If there is no silent device yet, it says how this platform gets one,
-and on Windows repeats what stands in the way of loading the driver.
+When you open Crucible for the first time, a dialog tells you what it will do to your sound settings. The
+dialog gives these facts:
 
-Three ways out:
+- the name of the silent device: "Crucible Silent Output" on Windows, "Crucible (silent)" on Linux
+- your default output will change to that device. All applications then play to it, and Crucible captures
+  each one there.
+- Crucible sets the previous default output again when you quit.
 
-- **Send applications to …** moves the default output now. On Linux this also creates the node
-  if it is not there yet.
-- **Not now** changes nothing; the same button on the Room rail and the Signal path page does
-  the move later.
-- **Open Settings** goes to the Settings page, where the silent device's state and the install
-  tools live.
+If there is no silent device, the dialog tells you how to get one. On Windows it also tells you why the
+driver cannot load.
 
-A tick in the dialog, "Do this every time Crucible starts", is the Behaviour setting *Move the
-default output to the silent device on launch*, and can be changed in Settings at any time. The
-dialog is shown once per user; closing it by any route, Escape included, counts as seen. A
-machine whose settings were carried over from the Desktop Atmos demo sees it once too, and the
-dialog says so, because the demo never explained this.
+There are three buttons:
 
-The header then shows the path as a single line, in capitals — `APPS → STEREO · YOUR RECEIVER ·
-5.1 BED ONLY`, or `⚠ APPS HEARD DIRECT → …` while the default output is still a device you can
-hear — and the Room rail carries the one button that fixes it.
+- **Send applications to …** changes the default output now. On Linux it also makes the node, if necessary.
+- **Not now** changes nothing. You can use the same button later on the Room page and the Signal path page.
+- **Open Settings** opens the Settings page. It shows the condition of the silent device and has the install
+  tools.
 
-Quitting restores the previous default output when Crucible moved it; a default you moved by
-hand is left where you put it. Quitting means quitting from the tray, or closing the window with
-"Keep running in the tray" off — closing it while that setting is on only hides the window, so
-applications stay on the silent device until you quit or press Restore. On a session with no
-tray there is no such setting and closing the window is quitting; see
-[Troubleshooting](troubleshooting.md#there-is-no-tray-icon).
+**Do this every time Crucible starts** is the same as the setting *Move the default output to the silent
+device on launch*. You can change it in Settings at any time. Each user sees the dialog only one time, and it
+does not matter how you close it. If your settings came from the Desktop Atmos demo, you also see the dialog
+one time.
 
-On a platform that never moves the default, the dialog says that nothing in the sound settings
-changes and offers no Send. macOS is written to be that platform — the dialog already computed
-this case, and a macOS CI suite reads that answer, so no QML changed for it — but no Mac has
-shown the dialog to anybody.
+After that, the top of the window shows the signal path in one line. For example, `APPS → STEREO · YOUR
+RECEIVER · 5.1 BED ONLY`. If the default output is a device that you can hear, the line is `⚠ APPS HEARD
+DIRECT → …`. The button to correct this is on the Room page.
+
+When you quit, Crucible sets the previous default output again. If you changed the default output yourself,
+Crucible does not change it.
+
+To quit, use the tray icon. You can also close the window if **Keep running in the tray** is off. If that
+setting is on, the window closes but Crucible continues, and the applications stay on the silent device. Some
+sessions have no tray. In that condition the setting is not there, and Crucible quits when you close the
+window. See [Troubleshooting](troubleshooting.md#there-is-no-tray-icon).
+
+On macOS, Crucible does not change the default output. The dialog tells you this and has no **Send** button.
+The tests check this text, but there is no recorded run of the dialog on a Mac.
 
 ## A signing key, on any platform
 
-Without one, Crucible streams 5.1 and your placements pan within the bed; height does nothing.
-With one, you get Atmos objects.
+Without a key, Crucible sends 5.1. Your positions move the sound in the bed, but the height has no effect.
+With a key, you get Atmos objects.
 
-Point Settings at a key file, or set the same environment variable `forge` reads:
+In Settings, select a key file. As an alternative, set the environment variable that `forge` also reads:
 
 ```bash
 export ICLFORGE_SIGNING_KEY_FILE=/path/to/key
 ```
 
-Crucible stores the *path*, never the key material. Plaintext key material never reaches a
-settings file, a log or a crash dump, and the diagnostics file Settings can save carries neither
-the key nor the path to it (see
+Crucible keeps the *path* of the file, not the key. It does not write the key to a settings file, a log or a
+crash dump. The diagnostics file does not contain the key or its path (see
 [Saving a diagnostics file](troubleshooting.md#saving-a-diagnostics-file)).

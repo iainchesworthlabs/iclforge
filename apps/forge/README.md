@@ -2,7 +2,7 @@
 
 # forge
 
-Forge: the command-line tool (forge) and the desktop application (forge-gui) for encoding, decoding, analysis and QC of AC-3, E-AC-3 and AC-4, and, in the command-line tool only, for decoding, analysis, wrapping and encoding of TrueHD.
+Forge: the command-line tool (forge) and the desktop application (forge-gui) for encoding, decoding, analysis and QC of AC-3, E-AC-3, AC-4 and TrueHD.
 
 A app.
 
@@ -17,8 +17,8 @@ cmake --preset config-linux-gcc && cmake --build --preset build-linux-gcc
 ctest --preset test-linux-gcc -L forge
 ```
 
-All the projects are in the one CMake build; `ctest -L` runs this project's tests alone.
+All the projects are in one CMake build. `ctest -L` runs only the tests of this project.
 
-The table of projects, what each uses and the rules it is held to:
+For the table of the projects and their rules, see
 [`tools/checks/projects.json`](../../tools/checks/projects.json) and the
 [projects page](../../docs/projects.md).

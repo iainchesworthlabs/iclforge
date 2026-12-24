@@ -23,10 +23,10 @@
 // samples have to agree to the bit - not to a tolerance - and a reciprocal in place of a
 // division, a reassociated sum or a fused multiply-add fails them.
 //
-// The frames below reach all eight rules: the delayed tail and the flat frame in the first
-// frame (nothing to ramp from), the delayed tail again with two snapshots from the second
-// frame on, a smooth ramp over one data point, a smooth one over two (its first and second
-// half), and a steep one before, at and after each of its steps.
+// The frames below reach every rule: the flat frame in the first one (nothing to ramp from), a
+// smooth ramp over one data point, a smooth one over two (its first and second half), and a steep
+// one before, at and after each of its steps - each of them both in the frame it belongs to and
+// in the delayed tail the next frame emits for it.
 
 namespace {
 
@@ -61,14 +61,17 @@ joc::FrameParameters make_params(int frame, int seq_count, Noise& noise) {
     // steep, one data point, a step at slot 8
     params.shapes[2] = {.present = true, .num_bands_idx = 3, .steep = true, .data_points = 1,
                         .offset_ts = {8, 0}};
-    // steep, two data points, steps at 4 and 10 (the ordinary frame shows slots 0 to 14)
+    // steep, two data points, steps at 4 and 10, then at 4 and 20: a frame's own slots 0 to 14
+    // are in the call that parses it and 15 to 23 in the next one
     params.shapes[3] = {.present = true, .num_bands_idx = 7, .steep = true, .data_points = 2,
-                        .offset_ts = {4, 10}};
+                        .offset_ts = {4, frame % 2 == 1 ? 20 : 10}};
     // one band for the whole spectrum, and then an absent object in the third frame
     params.shapes[4] = {.present = frame != 2, .num_bands_idx = 0, .steep = false,
                         .data_points = 2};
-    params.shapes[5] = {.present = true, .num_bands_idx = 2, .steep = frame % 2 == 1,
-                        .data_points = frame % 2 == 1 ? 2 : 1, .offset_ts = {2, 14}};
+    // steps at 18 and 21 every other frame, in other bands from the frames between
+    params.shapes[5] = {.present = true, .num_bands_idx = frame % 2 == 1 ? 6 : 2,
+                        .steep = frame % 2 == 1, .data_points = frame % 2 == 1 ? 2 : 1,
+                        .offset_ts = {18, 21}};
     params.matrix.assign(params.coefficient_count(), 0.0);
     for (auto& value : params.matrix) {
         value = noise.next() * 3.0;
@@ -90,7 +93,7 @@ public:
                                           joc::kNumChannels5X * joc::kQmfSubbands;
         const bool has_previous = params.seq_count != 0 && previous_objects_ == objects &&
                                   previous_.size() == previous_size;
-        const bool has_older = has_previous && older_.size() == previous_size;
+        const bool has_tail = previous_objects_ == objects;
         if (previous_.size() != previous_size) {
             previous_.assign(previous_size, 0.0F);
         }
@@ -112,18 +115,19 @@ public:
                     bed_imag[static_cast<std::size_t>(ch)]);
             }
             const bool previous_frame = slot < dsp::kQmfDelaySlots;
-            const double tail_frac =
-                static_cast<double>(dsp::kQmfSlotsPerFrame - dsp::kQmfDelaySlots + slot + 1) /
-                static_cast<double>(dsp::kQmfSlotsPerFrame);
             const int ts = slot - dsp::kQmfDelaySlots;
 
             for (int object = 0; object < objects; ++object) {
                 const auto shape = params.shape(object);
+                // The tail is the frame before's, by its shape.
+                const auto tail_shape =
+                    has_tail ? shapes_[static_cast<std::size_t>(object)] : shape;
+                const int tail_ts = dsp::kQmfSlotsPerFrame + ts;
                 auto& synth = synthesis_[static_cast<std::size_t>(object)];
                 const std::span<float, dsp::kQmfHop> emitted{
                     out[static_cast<std::size_t>(object)].data() + slot * dsp::kQmfHop,
                     static_cast<std::size_t>(dsp::kQmfHop)};
-                if (!shape.present) {
+                if (!(previous_frame ? tail_shape : shape).present) {
                     object_real.fill(0.0);
                     object_imag.fill(0.0);
                     synth.pull(object_real, object_imag, emitted);
@@ -142,14 +146,21 @@ public:
                              static_cast<std::size_t>(ch)) *
                                 joc::kQmfSubbands +
                             static_cast<std::size_t>(k);
-                        const double dq0 = params.at(object, 0, ch, band);
                         const double previous = static_cast<double>(previous_[index]);
+                        if (previous_frame && has_tail) {
+                            const double m =
+                                tail(tail_shape, tail_ts, static_cast<double>(older_[index]),
+                                     static_cast<double>(previous_first_[index]), previous);
+                            real += m * bed_real[static_cast<std::size_t>(ch)]
+                                                [static_cast<std::size_t>(k)];
+                            imag += m * bed_imag[static_cast<std::size_t>(ch)]
+                                                [static_cast<std::size_t>(k)];
+                            continue;
+                        }
+                        const double dq0 = params.at(object, 0, ch, band);
                         double m = 0.0;
                         if (previous_frame) {
-                            const double previous_val = has_previous ? previous : dq0;
-                            const double older_val =
-                                has_older ? static_cast<double>(older_[index]) : previous_val;
-                            m = older_val + tail_frac * (previous_val - older_val);
+                            m = dq0;
                         } else if (!has_previous) {
                             m = shape.data_points > 1 ? params.at(object, 1, ch, band) : dq0;
                         } else if (!shape.steep) {
@@ -185,8 +196,12 @@ public:
 
         older_ = std::move(previous_);
         previous_.assign(previous_size, 0.0F);
+        previous_first_.assign(previous_size, 0.0F);
+        shapes_.clear();
+        ramped_ = has_previous;
         for (int object = 0; object < objects; ++object) {
             const auto shape = params.shape(object);
+            shapes_.push_back(shape);
             const auto& mapping =
                 joc::kSubbandToBand[static_cast<std::size_t>(shape.num_bands_idx)];
             for (int ch = 0; ch < joc::kNumChannels5X; ++ch) {
@@ -201,6 +216,10 @@ public:
                             ? params.at(object, shape.data_points - 1, ch,
                                         mapping[static_cast<std::size_t>(subband)])
                             : 0.0);
+                    previous_first_[index] = static_cast<float>(
+                        shape.present ? params.at(object, 0, ch,
+                                                  mapping[static_cast<std::size_t>(subband)])
+                                      : 0.0);
                 }
             }
         }
@@ -209,10 +228,37 @@ public:
     }
 
 private:
+    // The previous frame's coefficient at its timeslot ts, from what it ramped from and its first
+    // and last data points.
+    [[nodiscard]] double tail(const joc::ObjectShape& shape, int ts, double older, double first,
+                              double last) const {
+        constexpr int kHalfWindow = joc::kQmfTimeslots / 2;
+        if (!ramped_) {
+            return last;
+        }
+        if (shape.steep) {
+            if (ts < shape.offset_ts[0]) {
+                return older;
+            }
+            return shape.data_points > 1 && ts < shape.offset_ts[1] ? first : last;
+        }
+        if (shape.data_points == 1) {
+            const double fraction =
+                static_cast<double>(ts + 1) / static_cast<double>(joc::kQmfTimeslots);
+            return older + fraction * (last - older);
+        }
+        const double fraction = static_cast<double>(ts - kHalfWindow + 1) /
+                                static_cast<double>(joc::kQmfTimeslots - kHalfWindow);
+        return first + fraction * (last - first);
+    }
+
     std::array<dsp::QmfAnalysis, joc::kNumChannels5X> analysis_{};
     std::vector<dsp::QmfSynthesis> synthesis_{};
     std::vector<float> previous_{};
     std::vector<float> older_{};
+    std::vector<float> previous_first_{};
+    std::vector<joc::ObjectShape> shapes_{};
+    bool ramped_ = false;
     int previous_objects_ = 0;
 };
 
@@ -264,8 +310,8 @@ TEST_CASE("the QMF reconstruction matches the per element loop to the bit over e
 
 TEST_CASE("the QMF reconstruction matches the per element loop when decoding starts mid stream",
           "[atmos][joc][qmf]") {
-    // seq_count is not zero but there is nothing to ramp from: the flat rule, and the delayed
-    // tail with the first data point standing in for both snapshots.
+    // seq_count is not zero but there is nothing to ramp from: the flat rule, and the first data
+    // point for the delayed tail.
     Noise noise{777U};
     joc::ReconstructionState state;
     Reference reference;
@@ -343,36 +389,19 @@ TEST_CASE("the QMF mixing rows match the per element expression to the bit on th
         std::array<double, kSub> got{};
         std::array<double, kSub> want{};
 
-        // the delayed tail, nine slots, with each of its three sets of snapshots
+        // the delayed tail's blend, over its nine slots
         for (int slot = 0; slot < dsp::kQmfDelaySlots; ++slot) {
             const double tail_frac =
                 static_cast<double>(dsp::kQmfSlotsPerFrame - dsp::kQmfDelaySlots + slot + 1) /
                 static_cast<double>(dsp::kQmfSlotsPerFrame);
-            mix::tail_blend<true, true>(got.data(), dq0.data(), map.data(), previous.data(),
-                                        older.data(), tail_frac);
+            mix::tail_blend(got.data(), older.data(), previous.data(), tail_frac);
             for (std::size_t k = 0; k < kSub; ++k) {
                 const double p = static_cast<double>(previous[k]);
                 const double o = static_cast<double>(older[k]);
                 want[k] = o + tail_frac * (p - o);
             }
             CHECK(differing(got.data(), want.data(), kSub) == 0);
-
-            mix::tail_blend<true, false>(got.data(), dq0.data(), map.data(), previous.data(),
-                                         nullptr, tail_frac);
-            for (std::size_t k = 0; k < kSub; ++k) {
-                const double p = static_cast<double>(previous[k]);
-                want[k] = p + tail_frac * (p - p);
-            }
-            CHECK(differing(got.data(), want.data(), kSub) == 0);
-
-            mix::tail_blend<false, false>(got.data(), dq0.data(), map.data(), nullptr, nullptr,
-                                          tail_frac);
-            for (std::size_t k = 0; k < kSub; ++k) {
-                const double d = dq0[map[k]];
-                want[k] = d + tail_frac * (d - d);
-            }
-            CHECK(differing(got.data(), want.data(), kSub) == 0);
-            compared += 3 * kSub;
+            compared += kSub;
         }
 
         // the ramps and the steps, for each of the frame's own fifteen slots

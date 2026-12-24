@@ -1,112 +1,92 @@
 # ESP32-C6
 
-The minimum-footprint decoder on an Espressif ESP32-C6: one 160 MHz RISC-V core (RV32IMAC) with
-no floating-point unit, 512 KB of SRAM shared with WiFi 6, Bluetooth LE and 802.15.4, and no
-external PSRAM, which ESP-IDF does not support on this part. It decodes in the fixed-point tier,
-as the [ESP32-C3](esp32-c3.md) does, from the same `firmware/esp-idf/iclforge/` component, whose manifest
-lists `esp32c6` beside `esp32s3`, `esp32c3` and `esp32p4`.
+The ESP32-C6 has one RISC-V core at 160 MHz (RV32IMAC) and no floating-point unit. Its 512 KB of SRAM is shared with Wi-Fi 6, Bluetooth LE and 802.15.4. ESP-IDF does not support PSRAM on this part. The decoder uses the fixed-point tier, from the same component as the [ESP32-C3](esp32-c3.md).
 
-Every figure on this page was measured on a board on 2026-09-15, with no network and again with
-WiFi connected and a TCP stream arriving while the decoder ran. The I2S section's sink figures are
-from 2026-09-16.
+The measurements on this page come from a board on 2026-09-15, without a network and with Wi-Fi and a TCP stream in use. The I2S figures are from 2026-09-16.
 
-The decoder has used less memory since. On the fixed tier the CI probe now reports a peak of
-195,505 bytes at most across the fourteen fixtures on the Cortex-M3 leg, the same figures on the
-[ESP32-C3](esp32-c3.md)'s QEMU leg for the twelve it runs, and 174,850 and 181,258 bytes for the two
-7.1.4 fixtures, where the tables below have 227,662 and 234,070. This part has not been measured
-again, so the memory and fit figures below are those of 2026-09-15.
+The decoder uses less memory now. In CI, the highest peak of the fourteen fixtures is 195,505 bytes. The two 7.1.4 fixtures use 174,850 and 181,258 bytes, where the tables below have 227,662 and 234,070. There is no recorded new measurement on this part.
 
 ## Status
 
 | | |
 |---|---|
-| Decode | Correct: all fourteen fixtures, every channel's level within the probe's tolerance, and every fixed-tier PCM hash equal to the values the x86-64 host, the Cortex-M3 leg and the ESP32-C3 leg are held to (`testdata/fixed-probe-pcm-hashes.json`). A fourth architecture on one set of hashes |
-| Real time, no network | AC-3 5.1 (0.64x), E-AC-3 5.1 with AHT, spectral extension and coupling (0.75x), an Atmos stream's bed (0.59x), E-AC-3 7.1 (0.87x), and every stereo and mono row. Not the folds to stereo (1.03x and 1.62x), E-AC-3 line mode (1.15x), enhanced coupling (1.71x), 7.1.4 (1.88x) or the Atmos objects rows |
-| Real time, with WiFi and a stream | AC-3 5.1 (0.82x), E-AC-3 5.1 with AHT, spectral extension and coupling (0.96x), the Atmos bed (0.71x), a 192 kbit/s E-AC-3 5.1 stream (0.64x), and stereo and mono (0.17x to 0.41x). Not E-AC-3 7.1 (1.09x), the folds, line mode, enhanced coupling or the Atmos objects rows |
-| Memory, no network | Every fixture fits: 383,416 bytes free before the decode, largest block 352,256, against a largest peak of 234,070 (7.1.4 folded to stereo) |
-| Memory, with WiFi and a stream | About 236,000 bytes free before the decode, largest block 217,088 to 221,184. Everything up to the Atmos objects rows (212,253 bytes of peak) fits, and leaves 18,152 bytes free at the lowest; 7.1.4 (227,662) does not. With ESP-IDF's WiFi IRAM options off every fixture fits, 7.1.4 included, and the decode is slower |
-| Encode | Not measured. Both encoders are floating-point, which on this part is software floating point |
-| AC-4 | Builds, in the fixed-point tier (`CONFIG_ICLFORGE_AC4`). The decoder peaks at 286,365 bytes at 2.0, against about 236,000 free with WiFi up in ESP-IDF's default configuration and 285,408 with WiFi's code kept in flash, and 383,416 with no network. On the board with WiFi and the Hearth sink up it has 117 KB of heap when a play starts and a play is refused, as it must be: no AC-4 stream decodes here beside the network. See [AC-4](#ac-4). No ESP32 sink takes AC-4 in a Sendspin group |
-| QEMU | Not emulated, see [QEMU](#qemu) |
-| CI | The component pack builds for `esp32c6` from its archive, and the `build-esp32c3` job builds this probe with both network loads and `hearth_sink` for the part with 4 MB and with 16 MB of flash. Nothing runs. Both are in the `esp` lane of `ci.yml`, which runs after a merge to main that changes the ESP32 trees or a tree its component ships (the [lane table](../../ci-lanes.md#lane-table) lists them), and nightly ([CI for many agents](../../ci-agentic.md#the-tiers)) |
+| Decode | Correct for all fourteen fixtures. The PCM is identical to the PCM of the x86-64 host, the Cortex-M3 leg and the ESP32-C3 leg (`testdata/fixed-probe-pcm-hashes.json`) |
+| Real time, no network | AC-3 5.1 (0.64), E-AC-3 5.1 with AHT, spectral extension and coupling (0.75), an Atmos bed (0.59), E-AC-3 7.1 (0.87), and all stereo and mono rows. The other rows are too slow |
+| Real time, with Wi-Fi and a stream | AC-3 5.1 (0.82), E-AC-3 5.1 with the same tools (0.96) and an Atmos bed (0.71). E-AC-3 5.1 at 192 kbit/s (0.64), and stereo and mono (0.17 to 0.41), are also in real time. E-AC-3 7.1 (1.09) and the other rows are too slow |
+| Memory, no network | Each fixture fits. 383,416 bytes are free, and the largest peak is 234,070 |
+| Memory, with Wi-Fi and a stream | About 236,000 bytes are free. All fixtures fit, other than 7.1.4 (227,662), which needs one large block. With the Wi-Fi code in flash, 7.1.4 also fits, but the decode is slower |
+| Encode | Not measured. The two encoders use floating point, which is slow on this part |
+| AC-4 | Builds (`CONFIG_ICLFORGE_AC4`), but does not fit beside Wi-Fi. The player refuses it ([AC-4](#ac-4)) |
+| QEMU | Does not emulate this part ([QEMU](#qemu)) |
+| CI | Builds the component, this probe and `hearth_sink` (4 MB and 16 MB flash), and runs none of them. The jobs run each night, and after a merge that changes the ESP32 code ([lane table](../../ci-lanes.md#lane-table), [CI for many agents](../../ci-agentic.md#the-tiers)) |
+
+On this page, a number such as 0.64 is the decode time divided by the frame time (32 ms). A number above 1 is too slow for real time.
 
 ## What the part carries
 
-With WiFi connected and a 1,536 kbit/s TCP stream arriving, in the fixed-point tier:
+These figures are for the fixed-point tier, with Wi-Fi and a TCP stream of 1,536 kbit/s:
 
-| Stream | Decodes in real time | Fits in memory |
+| Stream | Real time | Fits in memory |
 |---|---|---|
-| AC-3 2/0 and 1/0 | Yes: 0.28x and 0.17x | Yes: 49,328 and 47,608 bytes of peak |
-| E-AC-3 2/0 | Yes: 0.41x | Yes: 108,094 |
-| AC-3 5.1 | Yes: 0.82x. Folded to stereo, no: 1.25x | Yes: 56,685 |
-| E-AC-3 5.1 | Yes: 0.96x with AHT, spectral extension and coupling, 0.71x for an Atmos stream's bed and 0.64x for a 192 kbit/s stream. No with enhanced coupling (2.09x), in line mode (1.38x) or folded to stereo (1.92x) | Yes: 164,066, 121,139 and 120,978 |
-| E-AC-3 7.1 | No: 1.09x for a 288 kbit/s stream with no Annex E tools | Yes: 152,926 |
-| E-AC-3 7.1.4 | No: 1.88x with no network | Not with ESP-IDF's default WiFi configuration: 227,662 bytes, where an earlier run that tried it had a largest free block of 217,088. Yes with WiFi's code kept in flash, [below](#wifis-code-kept-in-flash) |
-| Atmos objects, reconstructed or placed onto 7.1.4 | No: 6.52x and 6.71x | Yes, 18,152 bytes left at the lowest |
+| AC-3 2/0 and 1/0 | Yes: 0.28 and 0.17 | Yes: 49,328 and 47,608 bytes of peak |
+| E-AC-3 2/0 | Yes: 0.41 | Yes: 108,094 |
+| AC-3 5.1 | Yes: 0.82. Folded to stereo, no: 1.25 | Yes: 56,685 |
+| E-AC-3 5.1 | Yes: 0.96 with AHT, spectral extension and coupling, 0.71 for an Atmos bed, 0.64 at 192 kbit/s. No with enhanced coupling (2.09), in line mode (1.38) or folded to stereo (1.92) | Yes: 164,066, 121,139 and 120,978 |
+| E-AC-3 7.1 | No: 1.09 at 288 kbit/s with no Annex E tools | Yes: 152,926 |
+| E-AC-3 7.1.4 | No: 1.88 without a network | No with the default Wi-Fi configuration. Yes with [the Wi-Fi code in flash](#wifis-code-kept-in-flash) |
+| Atmos objects, reconstructed or on 7.1.4 | No: 6.52 and 6.71 | Yes, with a minimum of 18,152 bytes free |
 
-In the float tier, with the network up, mono is the only row in real time (0.52x).
+In the float tier with the network, only mono is in real time (0.52).
 
 ### 2/0, 5.1 and 7.1 from one generator
 
-The probe has no 7.1 fixture, so the stream set's three layout streams,
-`firmware/hearth-sink/www/layout-20.ec3`, `layout-51.ec3` and `layout-71.ec3`,
-were decoded on the same board by a copy of the probe with them added as rows. They come from one
-generator, use no Annex E tools and hold 32 access units each; 2/0 and 5.1 are 192 kbit/s, and
-7.1, a 5.1 substream and a dependent one, is 288 kbit/s. That copy measured time and heap, and did
-not check levels. Fixed-point tier; the WiFi column is the slower of two runs.
+The probe has no 7.1 fixture. A copy of the probe decoded three streams from `firmware/hearth-sink/www/`. They have no Annex E tools and 32 access units each. The run measured time and heap, and did not check levels. The table has microseconds for each frame:
 
-| Stream | No network | WiFi and a stream | Peak heap |
+| Stream | No network | Wi-Fi and a stream | Peak heap |
 |---|---:|---:|---:|
-| `layout-20.ec3` 2/0 | 7,487 (0.23x) | 9,872 (0.31x) | 93,270 |
-| `layout-51.ec3` 5.1 | 16,492 (0.52x) | 20,322 (0.64x) | 120,978 |
-| `layout-71.ec3` 7.1 | 27,816 (0.87x) | 34,755 (1.09x) | 152,926 |
+| `layout-20.ec3` 2/0, 192 kbit/s | 7,487 (0.23) | 9,872 (0.31) | 93,270 |
+| `layout-51.ec3` 5.1, 192 kbit/s | 16,492 (0.52) | 20,322 (0.64) | 120,978 |
+| `layout-71.ec3` 7.1, 288 kbit/s | 27,816 (0.87) | 34,755 (1.09) | 152,926 |
 
 ## Measured, on a board
 
-An ESP32-C6 in the QFN40 package, chip revision v0.2, with 16 MB of flash read in DIO mode at
-80 MHz, reached over its USB-Serial/JTAG port. ESP-IDF v6.1 and GCC esp-15.2.0_20251204, `-Os`
-with the decode-critical sources at `-O2` (`ICLFORGE_MINIMAL_HOT_O2`, the project's default),
-the task watchdog off, and 160 MHz as the probe measures it against `esp_timer`.
+| | |
+|---|---|
+| Board | ESP32-C6, QFN40, chip revision v0.2, 16 MB of flash (DIO, 80 MHz) |
+| Tools | ESP-IDF v6.1, GCC esp-15.2.0_20251204 |
+| Options | `-Os`, with `-O2` for the important decoder files (`ICLFORGE_MINIMAL_HOT_O2`, the default) |
+| Other | Task watchdog off, 160 MHz |
 
-The probe decodes six frames of each fixture. Its timing is the decoder's own: the level and hash
-accumulation it runs inside the decoder's block callback is timed and subtracted.
+The probe decodes six frames of each fixture. The time does not include the level and hash checks.
 
 ### Decode time
 
-Microseconds per frame, and that as a fraction of the 32,000 microseconds a frame lasts. With no
-network, two runs of the fixed-point build agreed within 3 microseconds on every row. With WiFi,
-three runs of the same build varied by up to 16% on the stereo and mono rows and 12% on the
-others, and each WiFi cell is the slowest run.
+The table has microseconds for each frame, and the fraction of the 32,000 microseconds of a frame. Without a network, two runs agreed to 3 microseconds. With Wi-Fi, three runs were different by up to 16 %, and the table has the slowest run.
 
-| Fixture | Fixed | Fixed, WiFi | Float | Float, WiFi |
+| Fixture | Fixed | Fixed, Wi-Fi | Float | Float, Wi-Fi |
 |---|---:|---:|---:|---:|
-| `ac3` 5.1 | 20,500 (0.64x) | 26,164 (0.82x) | 83,324 (2.60x) | 100,056 (3.13x) |
-| `ac3_fold` 5.1 to Lo/Ro | 33,002 (1.03x) | 40,100 (1.25x) | 87,152 (2.72x) | 104,083 (3.25x) |
-| `ac3_stereo` 2/0 | 6,436 (0.20x) | 8,822 (0.28x) | 28,631 (0.89x) | 34,454 (1.08x) |
-| `ac3_mono` 1/0 | 3,486 (0.11x) | 5,332 (0.17x) | 13,389 (0.42x) | 16,518 (0.52x) |
-| `eac3` 5.1, AHT, spectral extension, coupling | 23,941 (0.75x) | 30,613 (0.96x) | 105,618 (3.30x) | 122,993 (3.84x) |
-| `eac3_ecpl` 5.1, enhanced coupling | 54,629 (1.71x) | 67,036 (2.09x) | 231,125 (7.22x) | 270,525 (8.45x) |
-| `eac3_atmos_bed` 5.1 bed | 18,970 (0.59x) | 22,674 (0.71x) | 73,246 (2.29x) | 86,377 (2.70x) |
-| `eac3_atmos_objects` | 178,686 (5.58x) | 208,748 (6.52x) | 223,255 (6.98x) | 258,915 (8.09x) |
-| `eac3_stereo` 2/0 | 10,193 (0.32x) | 13,133 (0.41x) | 40,417 (1.26x) | 48,418 (1.51x) |
-| `eac3_714` 7.1.4 | 60,240 (1.88x) | not run | 275,780 (8.62x) | not run |
-| `eac3_fold` 5.1 to Lo/Ro | 51,902 (1.62x) | 61,512 (1.92x) | 117,682 (3.68x) | 136,404 (4.26x) |
-| `eac3_714_fold` 7.1.4 to Lo/Ro | 103,183 (3.22x) | not run | 294,249 (9.20x) | not run |
-| `eac3_line` 5.1, line mode | 36,650 (1.15x) | 44,294 (1.38x) | 111,316 (3.48x) | 131,286 (4.10x) |
-| `eac3_atmos_render` onto 7.1.4 | 184,477 (5.76x) | 214,565 (6.71x) | 231,213 (7.23x) | 269,475 (8.42x) |
+| `ac3` 5.1 | 20,500 (0.64) | 26,164 (0.82) | 83,324 (2.60) | 100,056 (3.13) |
+| `ac3_fold` 5.1 to Lo/Ro | 33,002 (1.03) | 40,100 (1.25) | 87,152 (2.72) | 104,083 (3.25) |
+| `ac3_stereo` 2/0 | 6,436 (0.20) | 8,822 (0.28) | 28,631 (0.89) | 34,454 (1.08) |
+| `ac3_mono` 1/0 | 3,486 (0.11) | 5,332 (0.17) | 13,389 (0.42) | 16,518 (0.52) |
+| `eac3` 5.1, AHT, spectral extension, coupling | 23,941 (0.75) | 30,613 (0.96) | 105,618 (3.30) | 122,993 (3.84) |
+| `eac3_ecpl` 5.1, enhanced coupling | 54,629 (1.71) | 67,036 (2.09) | 231,125 (7.22) | 270,525 (8.45) |
+| `eac3_atmos_bed` 5.1 bed | 18,970 (0.59) | 22,674 (0.71) | 73,246 (2.29) | 86,377 (2.70) |
+| `eac3_atmos_objects` | 178,686 (5.58) | 208,748 (6.52) | 223,255 (6.98) | 258,915 (8.09) |
+| `eac3_stereo` 2/0 | 10,193 (0.32) | 13,133 (0.41) | 40,417 (1.26) | 48,418 (1.51) |
+| `eac3_714` 7.1.4 | 60,240 (1.88) | not run | 275,780 (8.62) | not run |
+| `eac3_fold` 5.1 to Lo/Ro | 51,902 (1.62) | 61,512 (1.92) | 117,682 (3.68) | 136,404 (4.26) |
+| `eac3_714_fold` 7.1.4 to Lo/Ro | 103,183 (3.22) | not run | 294,249 (9.20) | not run |
+| `eac3_line` 5.1, line mode | 36,650 (1.15) | 44,294 (1.38) | 111,316 (3.48) | 131,286 (4.10) |
+| `eac3_atmos_render` onto 7.1.4 | 184,477 (5.76) | 214,565 (6.71) | 231,213 (7.23) | 269,475 (8.42) |
 
-"Not run" is the WiFi build's heap budget (`ICLFORGE_PROBE_HEAP_BUDGET_BYTES`, 215,000) skipping
-a fixture: `eac3_714` ran out of heap on a 1,692-byte request in the first WiFi run made without
-one.
+"Not run" is a fixture above the heap limit of the Wi-Fi build (`ICLFORGE_PROBE_HEAP_BUDGET_BYTES`, 215,000).
 
-The fixed-point tier is 2.3x to 4.6x faster than float here, except on the two rows that
-reconstruct objects (1.25x), where JOC's transform is float in every build. With the network up
-the fixed-point decode takes 16% to 53% longer, the smallest fixtures the most.
+The fixed-point tier is 2.3 to 4.6 times faster than float. For the two rows with objects it is 1.25 times faster, because the JOC transform is always float. With the network, the fixed-point decode takes 16 % to 53 % longer.
 
 ### Where the time goes
 
-Self time per frame in microseconds, fixed-point tier, no network, from a build with
-`-DICLFORGE_STAGE_TIMERS=ON`. A pair of stage markers costs 3.0 microseconds on this part.
+This is the time of each stage in microseconds for each frame, in the fixed-point tier without a network (`-DICLFORGE_STAGE_TIMERS=ON`):
 
 | Stage | `ac3` 5.1 | `ac3_stereo` | `eac3` 5.1 | `eac3_atmos_bed` | `eac3_stereo` |
 |---|---:|---:|---:|---:|---:|
@@ -120,71 +100,45 @@ Self time per frame in microseconds, fixed-point tier, no network, from a build 
 | everything else | 2,254 | 983 | 2,628 | 3,259 | 2,231 |
 | total | 20,812 | 6,764 | 24,314 | 19,191 | 10,530 |
 
-The transform and overlap-add are 64% of an AC-3 5.1 frame, 48% of E-AC-3 5.1 and 60% of the
-Atmos bed. An AC-3 5.1 frame is 36 blocks of transform and overlap-add, six channels in each of
-six blocks, about 370 microseconds each here. On the [ESP32-S3](esp32-s3.md#where-the-time-went),
-in float with its FPU at 240 MHz, the same stage measured 4.8 ms of an AC-3 5.1 frame and 3.4 ms
-of an E-AC-3 one.
+The transform and the overlap-add take 64 % of an AC-3 5.1 frame and 48 % of an E-AC-3 5.1 frame. The [ESP32-S3](esp32-s3.md#where-the-time-went) takes 4.8 ms and 3.4 ms for the same stage, with its FPU at 240 MHz.
 
 ### The fixed-point arithmetic on this core
 
-Before the changes below, the same stage was 25,326 of 34,490 microseconds of an AC-3 5.1 frame,
-about 700 a block. Disassembled (`riscv32-esp-elf-objdump` on the `-O2` objects), each of the
-2,436 Q7.24 products in a long block's IMDCT was the two halves of a 64-bit multiply (`mul` and
-`mulh`), a carry for the rounding and a shift, then four branches on the high word for
-`Fixed32`'s saturation, two of them taken on every product. The overlap-add after it converted
-each sample with the ROM's `__floatsisf`, scaled it with `__mulsf3`, and shifted on 64 bits
-through `__ashldi3` and `__ashrdi3` whenever the two halves' exponents differed. The E-AC-3 tools
-added a 64-bit division (`__divdi3`) for each AHT mantissa and about six (`__udivdi3`) for each
-square root of a spectral extension band.
+A Q7.24 product on this core uses the two halves of a 64-bit multiply. The changes in the table made the arithmetic faster, and did not change the PCM of any fixture. The tests are `libs/ac3/tests/core/test_fixed32.cpp`, `libs/ac3/tests/core/test_mdct_fixed.cpp` and `libs/ac3/tests/decoder/test_block_norm.cpp`.
 
-Each change below leaves the fixed-point tier's PCM identical on every fixture: the pinned hashes
-(`testdata/fixed-probe-pcm-hashes.json`) do not move, and `libs/ac3/tests/core/test_fixed32.cpp`,
-`libs/ac3/tests/core/test_mdct_fixed.cpp` and `libs/ac3/tests/decoder/test_block_norm.cpp` hold each new form to
-the arithmetic it replaces. Microseconds per frame, no network, two runs of each build, which
-agreed within 3 microseconds; each row includes the ones above it:
+The figures are microseconds for each frame, without a network. Each row includes the rows above it:
 
 | Change | `ac3` 5.1 | `eac3` 5.1 |
 |---|---:|---:|
-| None: the starting build | 34,619 | 38,673 |
-| The IMDCT pair's products without the saturation, which a value below 90.5 times a factor of at most one cannot reach: seven instructions and no branch (`mdct_fixed.hpp`) | 27,981 | 32,331 |
-| The overlap-add on 32 bits, with the power of two applied to the converted sample's exponent field (`block_norm.hpp`) | 24,382 | 28,847 |
-| The transform's functions placed in IRAM by a linker fragment | 24,088 | 28,894 |
-| The output float built from the integer's bits instead of by `__floatsisf` | 22,102 | 27,505 |
-| `Fixed32`'s product testing its saturation once, marked likely: ten instructions and a branch not taken (`fixed32.hpp`) | 21,713 | 26,257 |
-| `Fixed32`'s power-of-two and integer scaling on 32 bits | 20,491 | 25,658 |
-| The IRAM fragment taken out again | 20,531 | 25,838 |
-| The AHT inverse's and the spectral extension blend's products without the saturation, and ratios of small integers in two 32-bit divisions | 20,495 | 24,237 |
-| The integer square root started from the root of its top 32 bits | 20,499 | 23,941 |
+| The first build | 34,619 | 38,673 |
+| Products of the IMDCT without the saturation test, which their values cannot need (`mdct_fixed.hpp`) | 27,981 | 32,331 |
+| The overlap-add with 32 bits (`block_norm.hpp`) | 24,382 | 28,847 |
+| The transform in IRAM | 24,088 | 28,894 |
+| The float output made from the bits of the integer | 22,102 | 27,505 |
+| One saturation test in the product of `Fixed32` (`fixed32.hpp`) | 21,713 | 26,257 |
+| The scaling of `Fixed32` with 32 bits | 20,491 | 25,658 |
+| The transform moved out of IRAM again | 20,531 | 25,838 |
+| AHT and spectral extension without the saturation test, and with 32-bit divisions | 20,495 | 24,237 |
+| A better start value for the integer square root | 20,499 | 23,941 |
 
-The same source as the starting build, built in another tree, measured 34,725 and 38,681: code
-placement alone moves a build by about 100 microseconds. The IRAM placement bought 294
-microseconds of AC-3 5.1 and none of E-AC-3 when it went in, 40 and 180 when it came out, and
-costs 5,056 bytes of heap at boot, so the probe does not carry it. A product taken from the high
-word of a 32x32 multiply alone would lose the rounding bit in the low word and change the
-output, so every product keeps both halves.
+The position of the code in flash changes a build by about 100 microseconds. The transform is not in IRAM, because the gain was small and the cost was 5,056 bytes of heap.
 
 ### Memory
 
-Bytes. The WiFi column's ranges span three runs of the fixed-point build.
+All figures are bytes. The Wi-Fi column has the range of three runs.
 
-| | No network | WiFi and a stream |
+| | No network | Wi-Fi and a stream |
 |---|---:|---:|
 | Free at boot | 383,416 | 295,104 |
-| Free after joining the network | - | 241,432 to 241,636 |
-| Free before the decode, the stream arriving | 383,416 | 236,080 to 236,580 |
+| Free after the connection to the network | - | 241,432 to 241,636 |
+| Free before the decode, with the stream | 383,416 | 236,080 to 236,580 |
 | Largest block before the decode | 352,256 | 217,088 to 221,184 |
 | Lowest free during the run | 145,364 | 18,152 to 19,084 |
 | Main task stack left of 32,768 | 10,520 | 10,512 |
 
-The WiFi image leaves 88,312 fewer bytes free at boot, before WiFi starts: `idf.py size` puts
-59,728 more bytes of code in RAM, where ESP-IDF's defaults place parts of the WiFi and PHY code,
-and 28,509 more of data and bss. Joining the network and taking an address uses about 53,500
-more, and the receiving task's 4,096-byte stack, its socket and the first segments about 5,000 to
-7,000.
+The Wi-Fi image has 88,312 fewer bytes free at boot, because parts of the Wi-Fi code are in RAM. The connection uses about 53,500 bytes more, and the receive task uses 5,000 to 7,000.
 
-Peak heap per fixture, the same with and without the network, since the decoder allocates the
-same bytes whatever else runs:
+This is the peak heap for each fixture. It is the same with and without the network:
 
 | Fixture | Fixed | Float |
 |---|---:|---:|
@@ -205,50 +159,29 @@ same bytes whatever else runs:
 
 ### The network load
 
-`CONFIG_ICLFORGE_PROBE_NETWORK_WIFI` (`firmware/baremetal/platform/esp32c6/main/net/wifi/`) joins the
-access point, turns modem sleep off, listens on TCP port 4953 and reads what arrives from a task
-at priority 5: above the decode on the main task at priority 1, below WiFi and lwIP. That is the
-load a Sendspin player carries, since the Sendspin server connects to the player. The probe
-starts once 32,768 bytes have arrived, and the bytes are counted and dropped.
+`CONFIG_ICLFORGE_PROBE_NETWORK_WIFI` (`firmware/baremetal/platform/esp32c6/main/net/wifi/`) gives the probe the load of a Sendspin player. It connects to the access point with modem sleep off, and listens on TCP port 4953. A task at priority 5 reads the data and discards it. The decoder runs at priority 1, and starts after the first 32,768 bytes.
 
-A host sent 1,536 kbit/s in 32 ms chunks, the rate of 48 kHz 16-bit stereo PCM, cycling the bytes
-of `apps/demos/wasm/assets/demo.ec3`. During the decode the part received 1,500 to 1,537 kbit/s, and
-the longest gap between two reads was 81 to 114 ms. The access point negotiated 802.11n on
-channel 1 at -61 dBm, so the part's WiFi 6 was not exercised.
+A host sent 1,536 kbit/s, the rate of 48 kHz 16-bit stereo PCM. The part received 1,500 to 1,537 kbit/s during the decode. The longest gap was 81 to 114 ms. The link was 802.11n on channel 1 at -61 dBm, not Wi-Fi 6.
 
 ### PCM from a server
 
-A server that sends the board PCM (Hearth does, as `player@v1`, for a stream the board cannot
-decode) fills the player's ring to three quarters of its 48 KB: 36,864 bytes, **192 ms** of 16-bit
-stereo at 48 kHz (128 ms of 24-bit), where the same ring holds 1.65 s of 192 kbit/s AC-3. The
-board plays it, and drops out whenever the stream stalls for longer than that.
+If the board cannot decode a stream, Hearth sends PCM (`player@v1`). The player fills three quarters of its 48 KB ring. That is 36,864 bytes, or **192 ms** of 16-bit stereo. The same ring holds 1.65 s of AC-3 at 192 kbit/s. Thus a gap of more than 192 ms in the PCM stream is audible.
 
-Measured on a board at -60 dBm, `hearth-testserver --pcm --tone` sending a 15 s tone, with
-temporary traces in the firmware (one afternoon; the link's quality moved from minute to minute, so
-each row is a count of runs and not a figure):
+These results are from one afternoon at -60 dBm, with `hearth-testserver --pcm --tone` and a 15 s tone. The quality of the link changed from minute to minute:
 
-| What | Measured |
+| Test | Result |
 |---|---|
-| The player's time per 1,000-frame chunk | 1.8 to 2.0 ms (9% of the core); 5.4 ms (27%) before the unpack and the level meter ran on integers (`iclforge/pcm_unpack.hpp`) |
-| Underruns in 15 s, 16-bit, 4,000-byte (1,000-frame) chunks, 15 runs on six images | 10 to 65, median 22; each is about 200 ms of the stream skipped |
-| The same with 2,000-byte (500-frame) chunks, 6 runs | 1, 1, 2, 2, 9, 35 |
-| The same with the 24-bit format listed first (666-frame chunks in 4,000 bytes), 5 runs | 1, 1, 1, 4, 4 |
-| 4,000-byte chunks, TCP window 5,760 -> 11,520 bytes and receive mailbox 6 -> 16, 3 runs | 5, 7, 7; the heap's least 96 KB -> 75 KB |
-| The CPU through a 320 ms stall | idle for 70 to 90 ms of every 100 |
-| A message's payload, after its header | 30 to 60 ms in a bad minute, 200 to 320 ms about twice a second |
-| Ping from a wired PC to the ESP32 boards on that SSID, idle | 2 ms least, 8 to 18 ms mean, 35 to 90 ms most; the wired router, 0 to 1 ms |
+| Time of the player for 1,000 frames | 1.8 to 2.0 ms, which is 9 % of the core |
+| Underruns in 15 s, 16-bit, 1,000 frames for each chunk, 15 runs | 10 to 65, median 22 |
+| The same with 500 frames for each chunk, 6 runs | 1, 1, 2, 2, 9, 35 |
+| The same with 24-bit samples, 666 frames for each chunk, 5 runs | 1, 1, 1, 4, 4 |
+| 1,000 frames, with a larger TCP window and mailbox, 3 runs | 5, 7, 7. The lowest free heap changed from 96 KB to 75 KB |
+| The CPU during a 320 ms gap | Idle for 70 to 90 ms of each 100 |
+| Ping from a wired PC to the ESP32 boards | 2 ms minimum, 8 to 18 ms mean, 35 to 90 ms maximum |
 
-So the part is not CPU-bound on PCM. The server's task is blocked in the read of a message's
-payload while the bytes are not there: a segment held up or lost and retransmitted, in the middle
-of a message, with the CPU idle. The window and the mailbox are about two thirds of it and cost 22
-KB of the heap the coded paths need, so they are not raised. The rest is the link, and a ring of
-192 ms has no slack for it. The ring cannot be deepened on this part (a 64 KB ring failed on the
-heap, above); 1.65 s of PCM would take 317 KB.
+**The cause is the link, not the CPU.** The player waits for the remaining part of a message. A larger window helps, but uses 22 KB of heap that the decoder needs. A larger ring does not fit.
 
-What costs nothing is a shorter chunk. The stalls fall with the chunk's duration (and a board that
-lists 24-bit first is sent shorter ones at the same byte limit, which is why it did better), so
-Hearth sends a sink whose buffer holds under a second of the stream PCM in units of at most
-10 ms, 2,000 bytes of 16-bit stereo, where it used to fill the board's 4,096-byte limit.
+**The solution is a shorter chunk.** If the buffer of a sink holds less than one second, Hearth sends PCM in chunks of 10 ms or less.
 
 aiosendspin, which Music Assistant uses, cuts PCM into 25 ms chunks and has no field for a board's
 limit. A chunk of 16-bit stereo is 4,813 bytes with its header, so the board takes chunks of up to
@@ -257,202 +190,114 @@ would take 4.7 KB more of the heap that the coded paths need, so the board lists
 
 ### Opus from a server
 
-libopus 1.6.1 in fixed point (`FIXED_POINT`, no float API, `-O2`), decoding 48 kHz stereo 20 ms
-packets of a music clip in the Hearth sink's image with WiFi up and nothing playing, 200 packets a
-set, three sets:
+libopus 1.6.1 decoded 48 kHz stereo music in 20 ms packets, in fixed point, with Wi-Fi on. There were three sets of 200 packets:
 
-| What | 128 kbit/s | 64 kbit/s |
+| Item | 128 kbit/s | 64 kbit/s |
 |---|---|---|
-| Decode time per 20 ms packet, mean | 7.5 to 7.8 ms, 37 to 38% of the core | 6.4 to 7.2 ms, 32 to 36% |
-| Worst packet | 11 ms (one of 600 at 51 ms, under WiFi) | 9.4 to 11.5 ms |
-| Decoder state | 27,060 bytes of internal heap | the same |
-| Stack | about 16.4 KB (a 16 KB task overflowed) | the same |
+| Mean decode time for a packet | 7.5 to 7.8 ms, 37 to 38 % of the core | 6.4 to 7.2 ms, 32 to 36 % |
+| Slowest packet | 11 ms (one of 600 took 51 ms) | 9.4 to 11.5 ms |
+| Decoder state | 27,060 bytes of heap | the same |
+| Stack | about 16.4 KB | the same |
 
-At 16,000 bytes a second the ring holds a twelfth of PCM's rate: about 2.3 s, as much as AC-3.
-The price is 27 KB of heap for the decoder while an Opus stream plays, and a 17 KB stack, which the
-24 KB decode task already has, against about 120 KB free in the idle image (79 KB with the
-benchmark's own 40 KB stack, under which these were taken); and that Opus is lossy.
+The ring holds about 2.3 s of Opus at 128 kbit/s. The cost is 27 KB of heap, a 17 KB stack, and lossy audio.
 
-**Through a stream** (`CONFIG_ICLFORGE_SENDSPIN_OPUS`, `hearth-testserver --pcm --opus --tone`
-to the C6, 30 s of tone, 1,500 packets a run): 0 underruns, 0 late, 0 dropped and 0 invalid in
-each of three runs. The player's time for a packet, the decode with the render and the meter, was
-11.8 ms (59% of the core; worst 28 ms); the decode task's stack had 7.9 KB to spare of its 24 KB;
-and the internal heap's least was 51 KB, where a PCM stream's is 96 KB. Alternated with 15 s PCM
-streams in the same minutes, two Opus runs had 0 underruns each and the two PCM ones 14 and 17.
+**In a stream** (`CONFIG_ICLFORGE_SENDSPIN_OPUS`, `hearth-testserver --pcm --opus --tone`), three runs of 1,500 packets had no underruns and no late, dropped or invalid packets. The player used 11.8 ms for a packet, which is 59 % of the core. The lowest free heap was 51 KB, against 96 KB for PCM. PCM streams in the same minutes had 14 and 17 underruns.
 
 ### WiFi's code kept in flash
 
-ESP-IDF's defaults put parts of the WiFi and PHY code in RAM (`CONFIG_ESP_WIFI_IRAM_OPT`,
-`CONFIG_ESP_WIFI_EXTRA_IRAM_OPT`, `CONFIG_ESP_WIFI_RX_IRAM_OPT`, `CONFIG_ESP_WIFI_SLP_IRAM_OPT`
-and `CONFIG_ESP_PHY_IRAM_OPT`). With all five off, the same fixed-point WiFi build was run twice
-with no heap budget:
+By default, ESP-IDF puts parts of the Wi-Fi code in RAM. These five options control it: `CONFIG_ESP_WIFI_IRAM_OPT`, `CONFIG_ESP_WIFI_EXTRA_IRAM_OPT`, `CONFIG_ESP_WIFI_RX_IRAM_OPT`, `CONFIG_ESP_WIFI_SLP_IRAM_OPT` and `CONFIG_ESP_PHY_IRAM_OPT`. This table compares the default with all five off:
 
-| | Defaults | IRAM options off |
+| | Default | Options off |
 |---|---:|---:|
 | Code in RAM (`idf.py size`) | 93,190 | 44,804 |
 | Free at boot | 295,104 | 343,968 |
 | Free before the decode | 236,080 to 236,580 | 285,408 to 285,428 |
 | Largest block before the decode | 217,088 to 221,184 | 262,144 to 270,336 |
 | Lowest free during the run | 18,152 to 19,084 | 37,528 to 38,588 |
-| `eac3_714` 7.1.4 | out of heap | 95,547 (2.99x) |
-| `eac3_714_fold` 7.1.4 to Lo/Ro | not run | 155,716 (4.87x) |
-| `ac3` 5.1 | 26,164 (0.82x) | 34,871 (1.09x) |
-| `eac3` 5.1 | 30,613 (0.96x) | 39,716 (1.24x) |
-| `eac3_atmos_bed` 5.1 bed | 22,674 (0.71x) | 33,526 (1.05x) |
-| `ac3_stereo` 2/0 | 8,822 (0.28x) | 14,978 (0.47x) |
-| `eac3_stereo` 2/0 | 13,133 (0.41x) | 17,444 (0.55x) |
-| `ac3_mono` 1/0 | 5,332 (0.17x) | 6,555 (0.20x) |
+| `eac3_714` 7.1.4 | out of heap | 95,547 (2.99) |
+| `eac3_714_fold` 7.1.4 to Lo/Ro | not run | 155,716 (4.87) |
+| `ac3` 5.1 | 26,164 (0.82) | 34,871 (1.09) |
+| `eac3` 5.1 | 30,613 (0.96) | 39,716 (1.24) |
+| `eac3_atmos_bed` 5.1 bed | 22,674 (0.71) | 33,526 (1.05) |
+| `ac3_stereo` 2/0 | 8,822 (0.28) | 14,978 (0.47) |
+| `eac3_stereo` 2/0 | 13,133 (0.41) | 17,444 (0.55) |
+| `ac3_mono` 1/0 | 5,332 (0.17) | 6,555 (0.20) |
 
-Every fixture fits with the options off, and the stream still arrived at 1,536 and 1,537 kbit/s.
-The WiFi code then runs from flash, as the decoder's does. The decode is slower and varies more
-between runs, up to 41% on the stereo and mono rows and 19% on the others; each time is the
-slowest run. Stereo and mono stay in real time either way, and 5.1 does not with the options
-off.
+With the options off, each fixture fits, and the stream still arrives at its full rate. But the decode is slower, and 5.1 is not in real time.
 
 ## I2S
 
-The part has one I2S controller. ESP-IDF v6.1 holds a TDM slot configuration to
-`I2S_LL_SLOT_FRAME_BIT_MAX`, 128 bits a frame on this part as on the ESP32-S3
-(`components/esp_driver_i2s/i2s_tdm.c`), so one line carries eight 16-bit slots or four 32-bit
-ones and nothing wider. On the board, a scratch application opened a master TDM channel for
-every slot count from 2 to 16 at 16, 24 and 32 bits and wrote a second of 48 kHz frames to each
-one the driver accepted, timing how long the writes took to drain:
+The part has one I2S controller. ESP-IDF v6.1 permits 128 bits for each TDM frame (`I2S_LL_SLOT_FRAME_BIT_MAX`). Thus one line carries a maximum of eight 16-bit slots or four 32-bit slots.
 
-| Slot width | Accepted | Drained a second of frames in 999 ms | 937 ms |
+A test opened each slot count from 2 to 16, and wrote one second of 48 kHz frames:
+
+| Slot width | Accepted | Correct speed (999 ms) | Too fast (937 ms) |
 |---|---|---|---|
-| 16 bits | 2 to 8 slots; 9 to 16 refused (`ESP_ERR_INVALID_ARG`) | 2, 4, 6, 7 and 8 slots | 3 and 5 slots |
-| 24 bits | 2 to 5 slots; 6 to 16 refused | 2 and 4 slots | 3 and 5 slots |
-| 32 bits | 2 to 4 slots; 5 to 16 refused | 2, 3 and 4 slots | - |
+| 16 bits | 2 to 8 slots | 2, 4, 6, 7 and 8 slots | 3 and 5 slots |
+| 24 bits | 2 to 5 slots | 2 and 4 slots | 3 and 5 slots |
+| 32 bits | 2 to 4 slots | 2, 3 and 4 slots | - |
 
-The 937 ms shapes play 6.7% fast. The driver's clock setup (`i2s_tdm_calculate_clock` in the same
-file) divides the MCLK by the bit clock in integers and only logs a warning when it does not
-divide: with the default MCLK of 256 times the sample rate, three 16-bit slots need 5.33 and get
-5, and the frame runs at 51,200 Hz. A divider of 2 or less is raised to 3 with the MCLK adjusted
-to match, which is why six, seven and eight slots come out exact. So a TDM line on this part runs
-correctly at the full 128-bit frame, eight 16-bit slots or four 32-bit ones, with the slots a
-layout leaves unused written as zeros. Nothing was connected to the pins; a DAC on the line is
-not part of this measurement.
+With 3 or 5 slots, the driver divides the clock by an integer that is not exact, so the output is 6.7 % fast. **Use the full frame of 128 bits: eight 16-bit slots or four 32-bit slots.** Write zeros to the slots that you do not use. No DAC was connected for this test.
 
-Getting samples onto those slots costs time here too. The decoder hands a sink planar `float`
-blocks, and the component's interleaves
-(`libs/device/include/iclforge/interleave.hpp`) turn each sample into a slot. Scaling,
-clipping and converting one in `float` is four calls into the software floating-point routines
-on a part with no FPU, so the component computes the same integers from the sample's IEEE-754
-bits wherever `CONFIG_SOC_CPU_HAS_FPU` is unset, which is this part. Both forms are timed below.
-The bits column is what a sink here runs; the float one is the same interleave converting in
-`float`, which is what a part with an FPU runs and what this part ran before the component chose
-by capability. One build at `-Os`, one frame of six 256-sample blocks, best of five runs:
+**Conversion.** The decoder gives planar `float` blocks, and `libs/device/include/iclforge/interleave.hpp` converts them to slots. If the part has no FPU (`CONFIG_SOC_CPU_HAS_FPU` is not set), the component makes the integers directly from the bits of the float. These are microseconds for each frame, with `-Os`:
 
-| Work per frame | In float | From the bits |
+| Work for each frame | In float | From the bits |
 |---|---:|---:|
-| Eight interleaved 16-bit slots (`interleave_16in16`) | 12,052 | 3,839 |
-| Four interleaved 32-bit slots (`interleave_24in32`) | 5,197 | 1,428 |
+| Eight 16-bit slots (`interleave_16in16`) | 12,052 | 3,839 |
+| Four 32-bit slots (`interleave_24in32`) | 5,197 | 1,428 |
 | A stereo pair (`interleave_16`) | 2,879 | 770 |
-| A float level meter over eight slots, squares summed sixteen at a time | 9,153 | - |
+| A float level meter on eight slots | 9,153 | - |
 
-That is about a microsecond a sample in `float` against 0.3 from the bits. The level meter in
-front of the sink is `float` either way, at about 0.7 a sample, so it is now the larger half of
-what a sink spends on eight 16-bit slots: 9,153 microseconds against 3,839.
+**A full play.** The streaming example played onto eight 16-bit slots from flash, without a network. These are microseconds for each frame of 32,000:
 
-Those two add to 12,992 in isolation, which is the figure to hold a whole sink against. The
-streaming example playing a 7.1 stream onto eight 16-bit slots on this board reports
-`sink_us_per_frame` of 12,309, where the same sink converting in `float` reported 20,875. The
-end-to-end figure comes in under the sum because a plain build compiles the sink's own source at
-`-O2` (`ICLFORGE_MINIMAL_HOT_O2`) and the conversion inlines into the interleave's loop, where
-this benchmark at `-Os` called it once a sample. That is the general rule for these numbers: a
-conversion's cost depends on whether it inlines where it is called, and in this benchmark the
-24-in-32 form inlined and the 16-bit one did not.
+| Stream | Decode | Render | Sink | Total |
+|---|---:|---:|---:|---:|
+| 7.1 | 28,923 | 3,617 | 12,309 | 44,849 (1.40) |
+| 5.1 | 17,131 | 2,762 | 11,982 | 31,875 (0.996) |
 
-The sink is no longer the largest piece of that play. The same run takes 44,849 microseconds a
-frame against the frame's 32,000 - 28,923 of decode, 3,617 of render and the sink's 12,309 - so
-a 7.1 stream on eight slots is 1.40 times real time here, and the decode is what would have to
-give.
-
-What the stream carries decides that, not what the sink opens. The same eight 16-bit slots fed
-from a 5.1 stream, with the two slots it has nothing for zeroed, come to 31,875 microseconds a
-frame over eight laps: 17,131 of decode, 2,762 of render, 11,982 of sink. That is 0.996 of real
-time, and it plays, with 24 of its 1,536 writes finding the queue empty - 16 milliseconds in all,
-against 2,086 for the 7.1 stream. Both runs are the same build of the streaming example from the
-same board, `CONFIG_ICLFORGE_EXAMPLE_I2S_SLOT_BITS=16` onto `7.1`, from the FAT partition with no
-network.
+The 5.1 stream plays, with 24 of 1,536 writes that found an empty queue (16 ms in total). The 7.1 stream is too slow.
 
 ## AC-4
 
-The AC-4 decoder's fixed-point tier (D14d)
-builds for this part from the same component, with `CONFIG_ICLFORGE_AC4`. Measured on 2026-10-03
-on the host and under QEMU, with the decoder's memory work of
-D14f in. The board ran it on 2026-10-10 (below).
+The fixed-point tier of the AC-4 decoder builds for this part with `CONFIG_ICLFORGE_AC4`. These figures come from the host and QEMU on 2026-10-03:
 
 | | Fixed | Float |
 |---|---:|---:|
-| An image of the AC-4 decoder alone (`idf.py size`, `-Os`) | 1,164,592 bytes | 942,464 bytes (before D14f) |
-| Its static RAM | 48,560 bytes | - |
-| The frame-rate converter's tables, in flash | 196,464 bytes, Q1.30 | 196,464 bytes, `float` |
-| The inverse transform's tables for a 2048-sample frame, in flash | about 69 KB, Q7.24 | about 53 KB, `float` |
+| Image with only the AC-4 decoder (`idf.py size`, `-Os`) | 1,164,592 bytes | 942,464 bytes (an older build) |
+| Static RAM | 48,560 bytes | - |
+| Tables of the frame-rate converter, in flash | 196,464 bytes, Q1.30 | 196,464 bytes, `float` |
+| Tables of the inverse transform, in flash | about 69 KB, Q7.24 | about 53 KB, `float` |
 
-The fixed image links the Q1.30 tables and no `float` one. The 1001/960 table, 188,376 bytes, is
-read in place from flash; the two smaller ones are copied into the filter.
+This is the memory of a decode, from the AC-4 probe on the Cortex-M3 leg:
 
-What a decode holds, from the AC-4 probe on the Cortex-M3 leg, whose peaks RV32IMC gives too
-(its stack is a few hundred bytes larger); D14d's figures beside them:
+| Fixture | Peak heap | Stack |
+|---|---:|---:|
+| `ac4_20_music` 2.0, A-SPX | 286,365 | 18,380 |
+| `ac4_20_companding` 2.0, A-SPX with companding | 329,147 | 21,064 |
+| `ac4_20_acpl` 2.0, A-CPL | 426,918 | 21,064 |
+| `ac4_51_music` 5.1 | 704,311 | 21,064 |
+| `ac4_51_acpl` 5.1, A-CPL | 868,424 | 21,064 |
+| `ac4_514_tones` 5.1.4 | 1,502,903 | 21,064 |
 
-| Fixture | Peak heap | At D14d | Stack |
-|---|---:|---:|---:|
-| `ac4_20_music` 2.0, A-SPX | 286,365 | 429,667 | 18,380 |
-| `ac4_20_companding` 2.0, A-SPX with companding | 329,147 | 486,331 | 21,064 |
-| `ac4_20_acpl` 2.0, A-CPL | 426,918 | 626,368 | 21,064 |
-| `ac4_51_music` 5.1 | 704,311 | 970,430 | 21,064 |
-| `ac4_51_acpl` 5.1, A-CPL | 868,424 | 1,172,502 | 21,064 |
-| `ac4_514_tones` 5.1.4 | 1,502,903 | 1,825,056 | 21,064 |
-
-With WiFi up in ESP-IDF's default configuration the part had about 236,000 bytes free and a
-largest block of 217,088 to 221,184 ([Memory](#memory)): less than the smallest peak. With WiFi's
-code kept in flash it had 285,408, level with 2.0's 286,365, and with no network 383,416, which
-holds 2.0 with about 97,000 bytes to spare. The largest single allocation at 2.0 is a frame's two
-parsed tracks, 31,168 bytes, so the largest free block is not what limits it. The Sendspin player's ring,
-WebSocket server and WiFi buffers leave less than the probe's network image does, so a C6 sink
-takes AC-4 programmes from Hearth as PCM. The fixed tier's PCM
-hashes are those of the x86-64 host and the Cortex-M3 leg
-(`testdata/ac4-fixed-probe-pcm-hashes.json`).
+With Wi-Fi, the part has about 236,000 bytes free, which is less than the smallest peak. Without a network it has 383,416, which is sufficient for 2.0 only. The PCM is identical to the PCM of the x86-64 host (`testdata/ac4-fixed-probe-pcm-hashes.json`).
 
 ### On the board
 
-Run on 2026-10-10 on `hearth-db4c40` (ESP32-C6, 160 MHz, 16 MB of flash) with `hearth_sink` built from
-the tree of that day with `sdkconfig.ac4` and a 24 KB decode stack, WiFi up and the Sendspin player
-idle, a null sink, and DEE's 2.0 music streams (`20-music-192`, SIMPLE; `20-music-96`, A-SPX) served
-from a desktop over HTTP and played with `POST /play`.
+The board `hearth-db4c40` (16 MB of flash) ran `hearth_sink` with `sdkconfig.ac4` on 2026-10-10, with Wi-Fi on:
 
-- **It does not fit.** A play starts with 117,328 bytes of heap free (largest block 96,256) and, with
-  the player's 32 KB ring and the decode task's stack taken, 26,420 when the decoder is made. The
-  decoder asked for a 27,264-byte block with 7,952 free and the board called `abort()` and restarted
-  (the console of the first play shows it). The first run's four plays, 2.0 SIMPLE and A-SPX and
-  core decoding of the SIMPLE stream and of a 5.1 one, each ended with a restarted board. The 2.0
-  SIMPLE stream needs at least 286,365 bytes of peak heap and the part has 117 KB beside the network,
-  so the 285,408 bytes above, which are with WiFi's code in flash, are not what the Hearth sink
-  leaves: its WebSocket server, player and WiFi buffers take the rest.
-- **It is refused, not aborted.** Before it makes a decoder the player now compares the heap it has
-  with the least any AC-4 stream has asked for (286,365 bytes, the 2.0 fixtures' peak since D14f)
-  and fails the play with `why: "memory"` and
-  `player: AC-4 needs at least 286365 bytes of heap and 26420 are free: refused`; the board keeps
-  running and an AC-3 or E-AC-3 play after it plays as before. The check is a floor, not a fit: a
-  wider stream asks for more.
-- **Not measured: time.** With no network the 2.0 decode would fit (383,416 bytes free), but a sink
-  without the network is not a product here, and a decode time against the 42.7 ms frame is not
-  measured. Nothing in this section says the part could keep up.
+- **AC-4 does not fit.** A play starts with 117,328 bytes free. After the ring and the stack, 26,420 bytes remain, and a 2.0 stream needs 286,365.
+- **The player refuses it.** Before it makes a decoder, it compares the free heap with 286,365 bytes. The play then fails with `why: "memory"`, and the board continues to run. A wider stream needs more memory than this limit.
+- **There is no recorded decode time.** 2.0 can fit only without the network, and such a sink is not a product here.
 
-AC-4 reaches a C6 sink as PCM from Hearth, which was the plan (decision 32) and, since the board run, an accepted
-limit (decision 42).
+Thus Hearth sends AC-4 programmes to a C6 sink as PCM. This is an accepted limit.
 
 ## QEMU
 
-ESP-IDF v6.1's `qemu-system-riscv32` (esp_develop_9.2.2_20260417) emulates one Espressif machine,
-`esp32c3`, and `idf.py qemu` refuses this target with "QEMU is not supported for target
-esp32c6". There is no emulated leg for the part: CI builds it, and every figure here comes from
-the board.
+QEMU from ESP-IDF v6.1 emulates only the `esp32c3` of the RISC-V parts. `idf.py qemu` refuses this part with "QEMU is not supported for target esp32c6". CI builds for the part, and all figures come from a board.
 
 ## Building
 
-`firmware/baremetal/platform/esp32c6/` is the probe target:
+`firmware/baremetal/platform/esp32c6/` is the probe:
 
 ```bash
 . $IDF_PATH/export.sh
@@ -463,16 +308,14 @@ idf.py -DICLFORGE_DECODE_SCALAR=float build   # the float tier
 idf.py -p <PORT> flash monitor
 ```
 
-The WiFi load is `sdkconfig.wifi`, with the credentials (`CONFIG_ICLFORGE_PROBE_WIFI_SSID` and
-`CONFIG_ICLFORGE_PROBE_WIFI_PASSWORD`) in a file of their own outside the repository:
+For the Wi-Fi load, use `sdkconfig.wifi`. Put the credentials (`CONFIG_ICLFORGE_PROBE_WIFI_SSID` and `CONFIG_ICLFORGE_PROBE_WIFI_PASSWORD`) in a separate file that is not in the repository:
 
 ```bash
 idf.py -B build-wifi -DSDKCONFIG=build-wifi/sdkconfig \
   "-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.wifi;/path/to/credentials" build
 ```
 
-It prints `net.ip=` once it has an address and waits up to two minutes for a stream. Anything that
-connects and sends will do; the figures above came from a sender paced like this one:
+The probe prints `net.ip=` when it has an address, and waits for a stream for a maximum of two minutes. Any program that connects and sends data is sufficient. The figures above used this sender:
 
 ```python
 import socket, sys, time
@@ -492,20 +335,15 @@ with socket.create_connection((host, port)) as s:
 
 ## What was not measured
 
-- Levels for the three stream-set rows, which ran in a copy of the probe with no reference
-  levels for them.
-- WiFi 6, stream rates other than 1,536 kbit/s, and modem sleep on.
-- The float tier with WiFi's code kept in flash.
+- The levels of the three streams from `firmware/hearth-sink/www/`.
+- Wi-Fi 6, other stream rates, and modem sleep.
+- The float tier with the Wi-Fi code in flash.
 - Encode.
 
-Playback (I2S, a DMA queue, underruns) and a second board are outside this probe's own scope, but
-both are covered on the part now: `hearth_sink`'s Sendspin player runs on this board, and its
-[README, "On the ESP32-C6"](https://github.com/iainchesworthlabs/iclforge/blob/main/firmware/hearth-sink/README.md#on-the-esp32-c6)
-has the clock, memory and two-board figures.
+The probe does not play sound. `hearth_sink` runs on this board, and [its README](https://github.com/iainchesworthlabs/iclforge/blob/main/firmware/hearth-sink/README.md#on-the-esp32-c6) has the clock, the memory and the results with two boards.
 
 ## Where to go next
 
-- [ESP32-C3](esp32-c3.md): the same tier under `qemu-riscv32` in CI, and why a part with no FPU
-  wants it.
-- [ESP32-S3](esp32-s3.md): the part with an FPU, where every fixture decodes in real time.
+- [ESP32-C3](esp32-c3.md): the same tier under QEMU in CI.
+- [ESP32-S3](esp32-s3.md): the part with an FPU, where each fixture decodes in real time.
 - [Bare metal overview](index.md): how the pages in this section relate.

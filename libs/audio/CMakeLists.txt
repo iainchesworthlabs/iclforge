@@ -1,6 +1,7 @@
 # ---------------------------------------------------------------------------
 # iclforge::audio - live capture, IEC 61937 passthrough delivery, shared-mode
-# monitor playback, and a live object-position source over OSC.
+# monitor playback, and a live object-position source (OSC, MIDI, a
+# game controller).
 # Almost all the OS-specific code in the project lives here rather than
 # in iclforge::ac3: WASAPI/ALSA/PipeWire/CoreAudio for the three capabilities
 # above, and (a second, independent platform axis - see the net/ block below)
@@ -13,7 +14,7 @@
 # without this library existing for their platform yet. iclforge::audio is what
 # forge/forge-gui link for their live-capture/monitor/passthrough commands
 # (record, live, devices, outputs, play, monitor) and for `live`'s
-# `positions=osc:<port>` - it is not part of the distributed iclforge-dev
+# `positions=` - it is not part of the distributed iclforge-dev
 # package (see docs/library/index.md).
 #
 # PUBLIC-links iclforge::ac3: live_positions.hpp names iclforge::objects::oba::SceneCursor in
@@ -532,6 +533,25 @@ if(WIN32)
 else()
     target_sources(iclforge_audio PRIVATE src/net/posix/udp_socket.cpp)
 endif()
+
+# ---------------------------------------------------------------------------
+# MIDI ports and game controllers, for the position source's other two inputs: an axis of its own
+# for the reason src/net/ has one (src/control/control_input.hpp). control_mapping.cpp, what a
+# control change or a stick does, is the same everywhere.
+# ---------------------------------------------------------------------------
+target_sources(iclforge_audio PRIVATE src/control/control_mapping.cpp)
+if(WIN32)
+    target_sources(iclforge_audio PRIVATE src/control/windows/control_input.cpp)
+    target_link_libraries(iclforge_audio PRIVATE winmm xinput)
+elseif(APPLE)
+    target_sources(iclforge_audio PRIVATE src/control/macos/control_input.cpp)
+    target_link_libraries(iclforge_audio PRIVATE "-framework CoreMIDI" "-framework IOKit")
+elseif(LINUX)
+    target_sources(iclforge_audio PRIVATE src/control/linux/control_input.cpp)
+else()
+    target_sources(iclforge_audio PRIVATE src/control/none/control_input.cpp)
+endif()
+set(ICLFORGE_AUDIO_CONTROL_DIR "${CMAKE_CURRENT_SOURCE_DIR}/src/control" PARENT_SCOPE)
 
 # Published the same way ICLFORGE_AUDIO_BACKEND_DIR is (see above):
 # libs/audio/tests/CMakeLists.txt puts this on iclforge-tests' own include path so

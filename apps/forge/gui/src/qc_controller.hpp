@@ -51,6 +51,8 @@ struct RawProgramme {
 struct RawResult {
     QString codec_label = QString();
     QString layout_label = QString();
+    // Which programme was measured, of an E-AC-3 stream with several; empty for one with one.
+    QString programme_note = QString();
     QString unit_label = QString();
     std::uint32_t sample_rate_hz = 0;
     std::size_t unit_count = 0;
@@ -142,6 +144,10 @@ class QcController : public QObject {
     Q_PROPERTY(QStringList presentationNames READ presentationNames NOTIFY resultChanged)
     Q_PROPERTY(int presentationIndex READ presentationIndex WRITE setPresentationIndex NOTIFY
                    presentationChanged)
+    // What the last saveReport() did, for the panel to show: where the report went, or why it did
+    // not. Empty before one, and again once another file is measured.
+    Q_PROPERTY(QString reportText READ reportText NOTIFY reportChanged)
+    Q_PROPERTY(bool reportFailed READ reportFailed NOTIFY reportChanged)
     // The presentation the last measurement decoded, by position; -1 before one.
     Q_PROPERTY(int measuredPresentation READ measuredPresentation NOTIFY resultChanged)
 
@@ -168,6 +174,8 @@ class QcController : public QObject {
     }
     [[nodiscard]] int presentationIndex() const { return presentation_index_; }
     void setPresentationIndex(int index);
+    [[nodiscard]] QString reportText() const { return report_text_; }
+    [[nodiscard]] bool reportFailed() const { return report_failed_; }
     [[nodiscard]] int measuredPresentation() const {
         return result_ && result_->ac4 ? static_cast<int>(result_->presentation) : -1;
     }
@@ -182,15 +190,23 @@ class QcController : public QObject {
     // while already busy.
     Q_INVOKABLE void measureFile(const QUrl& url);
 
+    // Writes the measurement on show, judged against the chosen preset, to `url`: the report
+    // `forge qc report=` writes (apps/shared/media/src/qc_report.hpp), JSON or HTML by its name.
+    // Off the GUI thread too, since the file measured is read again for its hash. Nothing to do
+    // while busy or before a measurement.
+    Q_INVOKABLE void saveReport(const QUrl& url);
+
    signals:
     void filePathChanged();
     void busyChanged();
     void resultChanged();
     void presetChanged();
     void presentationChanged();
+    void reportChanged();
 
    private:
     void measurePath(const QString& path);
+    void setReportText(const QString& text, bool failed);
 
     QString file_path_;
     bool busy_ = false;
@@ -198,6 +214,8 @@ class QcController : public QObject {
     std::optional<qc_detail::RawResult> result_;
     int preset_index_ = 0;
     int presentation_index_ = -1;
+    QString report_text_;
+    bool report_failed_ = false;
 
     // Where the measurement runs. ~QcController() waits for it before any
     // member above is destroyed; declared last, so ~BackgroundJobs() would

@@ -22,5 +22,5 @@ middle_code_swapped="\xC1\xC3\x49\x42\xFA\x3B\x83\x82\x80\x49\xE0\x77"
 end_code="\xC3\xC2\xC0\xC4\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x97\x11"
 end_code_swapped="\xC2\xC3\xC4\xC0\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x11\x97"
 
-# The TrueHD major sync an access unit in a slot opens with (the unit's 4-byte header comes first).
+# The TrueHD major sync an access unit opens with (the unit's 4-byte header comes first).
 major_sync_truehd="\xF8\x72\x6F\xBA"

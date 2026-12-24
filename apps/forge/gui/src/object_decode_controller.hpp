@@ -167,8 +167,8 @@ class ObjectDecodeController : public QObject {
         return result_ ? result_->ac4_dynamic_objects : 0;
     }
 
-    // Reads `url`, decodes it as E-AC-3 (AC-3's bsid <= 8 never carries OAMD
-    // - Annex E only) and collects every access unit's object metadata/
+    // Reads `url`, decodes it as E-AC-3 (plain AC-3 never carries OAMD -
+    // Annex E only) and collects every access unit's object metadata/
     // audio - off the GUI thread via QtConcurrent, the same worker pattern
     // QcController::measureFile already uses. Refused while already busy.
     Q_INVOKABLE void inspectFile(const QUrl& url);

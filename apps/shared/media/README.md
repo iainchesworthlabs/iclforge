@@ -2,11 +2,11 @@
 
 # app-media
 
-The media code the programs compile in: container input, stream playback, recording sinks, the AC-4 object renderer. Internal; compiled into Forge, Hearth and Crucible.
+The media code the programs compile in: container input, stream playback, recording sinks, the AC-4 object renderer, the QC report, the content signer. Internal; compiled into Forge, Hearth and Crucible.
 
 A app library, internal to the repository.
 
-- **Uses:** `ac3`, `ac4`, `containers`, `objects`, `render`, `truehd`
+- **Uses:** `ac3`, `ac4`, `base`, `containers`, `objects`, `render`, `truehd`
 - **Used by:** `forge`, `hearth`
 - **CI lanes:** windows, linux, macos
 
@@ -17,8 +17,8 @@ cmake --preset config-linux-gcc && cmake --build --preset build-linux-gcc
 ctest --preset test-linux-gcc -L app-media
 ```
 
-All the projects are in the one CMake build; `ctest -L` runs this project's tests alone.
+All the projects are in one CMake build. `ctest -L` runs only the tests of this project.
 
-The table of projects, what each uses and the rules it is held to:
+For the table of the projects and their rules, see
 [`tools/checks/projects.json`](../../../tools/checks/projects.json) and the
 [projects page](../../../docs/projects.md).

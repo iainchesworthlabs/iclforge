@@ -1,12 +1,8 @@
 # Phase 0 spikes: Windows Crucible
 
-Throwaway experiments for [docs/platforms/windows-demo.md](../../../docs/platforms/windows-demo.md),
-one question each. They are standalone (not part of the root CMake build; the raw spikes use
-WASAPI directly, while `s1_library_tap` links `iclforge::audio` and S4 links `iclforge::ac3` by
-pulling the repo root in) and their answers are recorded here and on that page. Nothing in
-this directory is reused as code.
+These are small experiments for [Crucible on Windows](../../../docs/platforms/windows-demo.md). Each one answers one question, and this page has the answers. They are not part of the build, and no other code uses them.
 
-From the repository root, in PowerShell:
+In PowerShell, from the repository root:
 
 ```powershell
 cmake -S apps/crucible/spikes -B D:/aa-wt-builds/spikes -G Ninja `
@@ -15,19 +11,13 @@ cmake -S apps/crucible/spikes -B D:/aa-wt-builds/spikes -G Ninja `
 cmake --build D:/aa-wt-builds/spikes
 ```
 
-The toolchain path has to be absolute: from the repository root, the relative path
-`cmake/toolchains/windows.msvc.toolchain.cmake` is not found. `ICLFORGE_BUILD_HEARTH=OFF` is
-needed because the spikes configure the repository root, where Hearth is on by default and
-asks for libraries that only the vcpkg `hearth` feature supplies (MbedTLS is the first it
-misses). With `-DICLFORGE_SPIKES_WITH_LIBRARY=OFF` the repository root is not configured and
-only the four raw spikes (`tone_player`, `s1_taps`, `s5_latency` and `period_probe`) build.
+- The path of the toolchain must be absolute.
+- `ICLFORGE_BUILD_HEARTH=OFF` is necessary, because the vcpkg libraries of Hearth are not there.
+- With `-DICLFORGE_SPIKES_WITH_LIBRARY=OFF`, only `tone_player`, `s1_taps`, `s5_latency` and `period_probe` build. They use WASAPI directly.
 
 ## S1: process-loopback taps (`s1_taps`, `tone_player`)
 
-`tone_player <hz> [device-substring] [seconds]` renders one sine through WASAPI shared mode.
-`s1_taps` spawns several of them at 250 Hz, 500 Hz, 750 Hz and so on, opens one Windows 11
-process-loopback capture per PID, and reports each tap's frames per second, RMS and estimated
-frequency once a second, so separation is proven by the frequency each tap sees. Flags:
+`tone_player <hz> [device-substring] [seconds]` plays one sine. `s1_taps` starts some of them with different frequencies (250 Hz, 500 Hz, 750 Hz and so on), and captures each process separately. It prints the frames each second, the RMS and the frequency of each capture. Thus you can see that the captures do not mix.
 
 ```
 s1_taps --list                          audio sessions on every active render endpoint
@@ -43,55 +33,46 @@ s1_taps --spawn N [--device SUBSTR]     tap N players (rendering to SUBSTR, defa
 
 ### Results, 2026-09-03
 
-Windows 11 Pro for Workstations 10.0.26200, Realtek analogue endpoint as default, FxSound's
-virtual endpoint present and idle.
+The computer had Windows 11 Pro for Workstations 10.0.26200. The default output was a Realtek analogue output, and the virtual output of FxSound was not in use.
 
-| Question | Run | Answer |
+| Question | Arguments | Answer |
 |---|---|---|
-| Do N taps separate N processes? | `--spawn 4`, `--spawn 16 --device FxSound` | **Yes.** Every tap read exactly its process's tone (250 Hz through 4000 Hz), 48 000 frames/s each, 16 taps at once with no drops. First packet within 20 ms of opening. |
-| What format arrives? | all | Whatever the tap asks for; 48 kHz float32 stereo was granted, and an 8-channel request was granted too. `GetMixFormat` is not available on a process-loopback client, the caller states the format. |
-| Does a tap survive the session being muted? | `--mute-at 3 --unmute-at 6` | **No.** RMS fell to silence within a second of muting and came back on unmute. Session mute is not a way to silence the direct path while tapping. |
-| Does a tap survive the app rendering to another endpoint? | `--device FxSound` | **Yes.** Players rendering to the idle FxSound virtual device were tapped identically. This is the null-sink model the plan relies on. |
-| Do taps survive us holding a *different* endpoint exclusively? | `--device FxSound --exclusive-at 4` | **Yes.** Exclusive Initialize on Realtek returned S_OK while the players rendered to FxSound, and the taps did not flinch. This is the demo's real configuration. |
-| What happens if we open exclusive on the endpoint the apps are using? | `--exclusive-at 4` | **Refused with `AUDCLNT_E_DEVICE_IN_USE`, and the players' streams were invalidated anyway.** Both players exited, the taps ran on delivering silence. A refused exclusive open is destructive to whatever shares that endpoint. |
-| Is the exclusive-mode *probe* safe on a live endpoint? | `--probe-at 3` | **Yes.** `IsFormatSupported(EXCLUSIVE)` for six PCM shapes answered (48k/16, 48k/24, 44.1k/16, 44.1k/24 yes; 32-bit no) and the players kept running. Only `Initialize` is destructive. |
-| Does a tap opened before the app plays pick it up? | `--taps-first` | **Yes.** Players spawned suspended, taps opened, players resumed; first packet within 10 ms. |
+| Can we capture each process separately? | `--spawn 4`, `--spawn 16 --device FxSound` | **Yes.** Each capture had only the tone of its process, with 16 captures at the same time and no lost data. The first packet came in less than 20 ms. |
+| What is the format? | All | The format that you ask for. Float32 at 48 kHz operated with 2 and with 8 channels. `GetMixFormat` is not available. |
+| Does the capture continue if the session is muted? | `--mute-at 3 --unmute-at 6` | **No.** The capture was silent also. |
+| Does it continue if the application plays to a different output? | `--device FxSound` | **Yes.** The silent device of Crucible uses this. |
+| Does it continue if we open a *different* output in exclusive mode? | `--device FxSound --exclusive-at 4` | **Yes.** This is the usual configuration of Crucible. |
+| What occurs if we open the output of the applications in exclusive mode? | `--exclusive-at 4` | **Windows refuses with `AUDCLNT_E_DEVICE_IN_USE`, and also stops the streams of the applications.** |
+| Is it safe to ask if the exclusive mode is available? | `--probe-at 3` | **Yes.** `IsFormatSupported(EXCLUSIVE)` does not stop the applications. Only `Initialize` does. |
+| Can the capture start before the application plays? | `--taps-first` | **Yes.** The first packet came in less than 10 ms. |
 
 ### What this means for the plan
 
-- Per-application separation needs no driver and scales past the encoder's 15-object budget.
-- The direct path cannot be silenced by muting sessions. The null-sink endpoint is the way, and
-  FxSound's idle endpoint stood in for it until [the null-sink driver](../../../docs/platforms/windows-driver-acx.md)
-  existed.
-- The output stage must **never call `Initialize` in exclusive mode on an endpoint that carries
-  live shared streams**. Probing with `IsFormatSupported` is fine and is what
-  `enumerate_render_devices()` does. Before taking HDMI exclusively the app must confirm the
-  default has moved to the null sink and the sessions have followed it.
-- Taps can be opened for a session the moment it appears in the session list, before it plays.
+- It is not necessary to have a driver to capture each application, and the number is not a limit.
+- Crucible cannot mute the applications, because their captures are then silent. It needs a silent output, which is [the null-sink driver](../../../docs/platforms/windows-driver-acx.md).
+- **Do not call `Initialize` in exclusive mode on an output that is in use.** First make sure that the default output is the silent device and that the applications use it.
+- Crucible can start the capture when a session appears in the list, before it plays.
 
 ### Through the library (`s1_library_tap`), 2026-09-03
 
-Once Phase 1 landed, the same check through `iclforge::audio::Capture::start_process_loopback` and
-`iclforge::audio::DeviceWatcher` rather than raw WASAPI. `audio_backend()` reported both available;
-a process id nobody owns was refused with "no process has the requested id" before anything was
-opened (the raw spike had shown the OS itself activates such a tap and delivers zeros); the
-spawned 440 Hz player read back at -15.1 dBFS and an estimated 434 Hz over four seconds,
-48 000 frames/s, zero ring drops, 991 frames of silence synthesised across the first packet gap;
-and the watcher started, ran, and stopped with `running()` following it.
+The same test with `iclforge::audio::Capture::start_process_loopback` and `iclforge::audio::DeviceWatcher` passed:
+
+| Check | Result |
+|---|---|
+| A process id that does not exist | The library refused it: "no process has the requested id". |
+| A tone of 440 Hz, for four seconds | -15.1 dBFS, about 434 Hz, 48 000 frames each second, no lost data |
+| The time before the first packet | The library added 991 frames of silence. |
+| The device watcher | It started and stopped correctly. |
 
 ## S4: encoder throughput (`s4_throughput`)
 
-Links the real `iclforge::ac3` (the spike CMake pulls the repo root in the way the Android app
-does) and runs, per frame, what the demo engine will run: fold 16 synthetic taps (15 stereo,
-one 7.1) into 10 positioned mono objects and a 5-slot speaker-pinned bed, move the positioned
-objects, `AtmosEncoder::encode_frame` with 15 objects, and wrap the access unit through
-`Eac3BurstPacker`. Wall time per frame, sorted, for 20 s of audio per mode.
+This spike does the work of Crucible for each frame, with `iclforge::ac3`. It mixes 16 inputs (15 stereo and one 7.1) into 10 objects and a bed of 5 speakers. It moves the objects, encodes 15 objects with `AtmosEncoder::encode_frame`, and packs the result with `Eac3BurstPacker`. Each mode has 20 s of audio.
 
 ### Results, 2026-09-03
 
-Quiet machine (the full-repo build had just finished), RelWithDebInfo, MSVC 14.51.
+The build was RelWithDebInfo with MSVC 14.51, and no other work was in progress on the computer.
 
-| Mode | Frame budget | p50 | p99 | max | p99 of budget | Stream |
+| Mode | Time available | p50 | p99 | Maximum | p99, part of the time | Stream |
 |---|---|---|---|---|---|---|
 | 6 blocks, 448 kb/s (the default) | 32.00 ms | 1.09 ms | 1.79 ms | 1.86 ms | 5.6 % | 448 kb/s |
 | 6 blocks, 640 kb/s | 32.00 ms | 1.54 ms | 1.90 ms | 1.98 ms | 5.9 % | 640 kb/s |
@@ -101,76 +82,38 @@ Quiet machine (the full-repo build had just finished), RelWithDebInfo, MSVC 14.5
 | 1 block, 2048 kb/s | 5.33 ms | 0.44 ms | 0.73 ms | 0.98 ms | 13.7 % | 2046 kb/s |
 | 1 block, 3072 kb/s | 5.33 ms | 0.43 ms | 0.70 ms | 0.79 ms | 13.1 % | 3072 kb/s |
 
-A 1-block frame at 640 kb/s was **refused at frame 0**: the per-frame EMDF/OAMD/JOC container
-for 15 objects does not fit a 256-sample frame at that rate. The floor lies somewhere between
-640 and 1536 kb/s. Low-latency mode defaults to 1536 kb/s, the lowest rate in this table that
-worked.
+The encoder **refused** one block at 640 kb/s, because the metadata of 15 objects does not fit into so short a frame. The lowest rate that operated is 1536 kb/s, so the low-latency mode uses it.
 
 ### What this means for the plan
 
-- Real-time is not in question on this class of machine: the whole per-frame job is well
-  under a tenth of the budget in normal mode, and the encoder is not the place to optimise.
-- Low-latency mode is feasible at the encoder, at the cost of bitrate: the 1-block frame
-  needs on the order of 1.5 Mb/s to carry 15 objects' metadata every 5.3 ms. Over HDMI that is
-  fine (E-AC-3 bursts carry up to 6.144 Mb/s); it is the receiver's decode latency and the
-  capture buffer, not the encoder, that will dominate what the user hears.
+- The encoder is sufficiently fast. In the usual mode, it needs less than a tenth of the time.
+- The low-latency mode needs about 1.5 Mb/s. HDMI can carry it, because E-AC-3 bursts have up to 6.144 Mb/s. The receiver and the capture cause most of the latency, and not the encoder.
 
 ## S5: end-to-end latency (`s5_latency`, `period_probe`, `Measure-Latency.ps1`)
 
-Run under Phase 5 rather than Phase 0, and kept here with the others. `s5_latency
-<runner-pid> [null-sink-substring] [seconds]` is an "application": it renders 5 ms tone
-bursts on a pseudo-random schedule (180 to 320 ms apart, so a burst cannot pair with the
-wrong one) into the null sink from its own process, while the demo's runner (`crucible-run`,
-the given pid) taps it, encodes, and plays its output on a real endpoint. A process-loopback
-tap on the runner captures what it rendered, and both sides sit on the QPC clock
-(`IAudioClock` on the render side, the capture packet position on the tap side), so each
-burst's delay is the difference; the `RESULT` line carries the mean, median, spread and
-count. `self` in place of the pid taps this process itself and measures the
-render-to-loopback path alone. Neither the endpoint's DAC delay nor a receiver's decode is
-included.
+`s5_latency <runner-pid> [null-sink-substring] [seconds]` measures the latency of Crucible. It plays tones of 5 ms into the silent device, at random intervals of 180 to 320 ms. `crucible-run` (the given pid) captures, encodes and plays them.
 
-`Measure-Latency.ps1 -Runner <crucible-run.exe> -Spike <s5_latency.exe> [-NullSink FxSound]
-[-Seconds 20] [-Pin stereo]` runs the four configurations: normal and low-latency frames,
-each with the codec in the loop and bypassed (`bypass on` on the runner's stdin), and prints
-one row per configuration with the runner's last status line beside the result.
+The spike also captures the output of `crucible-run`, and compares the times with the same clock. The `RESULT` line has the mean, the median, the spread and the count. With `self` as the pid, it measures only the capture. The result does not include the DAC and the receiver.
 
-`period_probe [device-name-substring] [channels]` asks an endpoint what shared-mode periods
-the audio engine offers for the demo's float format (`IAudioClient3::GetSharedModeEnginePeriod`)
-and whether it will open a stream at the smallest, which is what `MonitorSink`'s low-latency
-option depends on.
+`Measure-Latency.ps1 -Runner <crucible-run.exe> -Spike <s5_latency.exe> [-NullSink FxSound] [-Seconds 20] [-Pin stereo]` measures four configurations: the usual and the low-latency mode, each one with and without the codec.
+
+`period_probe [device-name-substring] [channels]` shows the buffer periods that an output offers in shared mode (`IAudioClient3::GetSharedModeEnginePeriod`). The low-latency option of `MonitorSink` uses them.
 
 ### Results, 2026-09-03
 
-Workstation, FxSound's idle endpoint as the null sink, the runner pinned to stereo on the
-Realtek endpoint, 20 s and 77 bursts per run. The measuring tap alone (`self`) is 15 ms on
-the FxSound endpoint and 19 ms on Realtek, jitter-free.
+The silent device was the FxSound output, and Crucible played to the Realtek output in stereo. Each run had 77 tones in 20 s. The capture alone (`self`) needs 15 ms on FxSound and 19 ms on Realtek.
 
-| Configuration | Tap to tap |
+| Configuration | Capture to capture |
 |---|---|
-| Normal frames, codec in the loop | about 127 ms |
-| Normal frames, bypass | about 125 ms |
-| Low latency, codec in the loop | 110 to 114 ms |
-| Low latency, bypass | 102 to 112 ms |
+| Usual frames, with the codec | About 127 ms |
+| Usual frames, without the codec | About 125 ms |
+| Low latency, with the codec | 110 to 114 ms |
+| Low latency, without the codec | 102 to 112 ms |
 
-Repeated runs of one configuration spread by about 15 ms, which is the phase of the sink's
-22 ms buffer and the tap's packets against the frame clock; the plan page's table records
-one run of each (127, 128, 110 and 110 ms) with the breakdown of the terms. The first runs,
-before the engine flushed its taps on an output switch and bounded the sink's queue, put
-both modes at about 125 ms: what the taps gathered while a sink opened sat in the sink's
-one-second queue for the whole session.
-
-`period_probe` on the Realtek endpoint: `GetSharedModeEnginePeriod` answers 480 frames
-(10 ms, with a 22 ms buffer) for the default, fundamental, minimum and maximum period alike,
-for the demo's float format and for the mix format both, so the low-latency period has no
-travel there. `IAudioClient::GetDevicePeriod`'s "minimum 3 ms" is the exclusive-mode floor,
-not a shared-mode offer.
+Two runs of the same configuration can be 15 ms different. The Realtek output offers only one period in shared mode: 480 frames (10 ms), with a buffer of 22 ms.
 
 ### What this means for the plan
 
-- The encoder is not on the path (1 to 2 ms of a frame); two terms are structural, the
-  process-loopback delivery (about 15 ms, the OS's) and the frame itself.
-- The render period would move if the endpoint offered a smaller shared-mode one, and this
-  one does not; exclusive-mode PCM output would, and that is a new sink, not a flag.
-- The AVR path leaves through the exclusive-mode bitstream sink with none of the PCM-side
-  terms; its unknown was the receiver's decode, which waited on S2. S2 has since been confirmed
-  on a receiver, through `forge` ([the Windows demo page](../../../docs/platforms/windows-demo.md)).
+- The encoder adds only 1 to 2 ms. The capture (about 15 ms) and the length of the frame cause a fixed part.
+- A shorter period needs an output that offers one, or PCM in exclusive mode, which would need new code.
+- The path to a receiver does not have the delays of the PCM output. The latency of the receiver itself is not known. A receiver played such a stream correctly ([Crucible on Windows](../../../docs/platforms/windows-demo.md)).

@@ -8,8 +8,7 @@ python3 tools/checks/build_product_pages.py --out build/product-pages/forge
 node product-pages/kit/check-palette.mjs --shell product-pages/kit/icl.css build/product-pages/forge/theme.css
 ```
 
-The first command builds the pages and fails if one of them is wrong: a link with no target, an image with no text, a script, or a file
-loaded from another site. It uses the Python standard library only. The second command checks the contrast of the colours, and wants
+The first command builds the pages. It fails if a page has a link with no target, an image with no text, a script, or a file from another site. It uses the Python standard library only. The second command checks the contrast of the colours, and wants
 the directory to have the name of the app.
 
 | Path | Contents |

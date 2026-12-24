@@ -414,12 +414,13 @@ ICLFORGE_C_EXPORT iclforge_status_t iclforge_decoder_decode_frame(iclforge_decod
  * ICLFORGE_DECODER_MAX_CHANNELS pointers, each exactly
  * ICLFORGE_SAMPLES_PER_FRAME samples - always six spans, regardless of what
  * this particular frame codes, since that is only known once its header is
- * parsed; a trailing span this frame's acmod/lfe do not need is left
- * untouched. On success, *out_frame carries every field decode_frame()
- * would EXCEPT the PCM itself (its channel_count() reports 0 - the samples
- * went to the caller's spans instead, in AC-3 channel order with LFE last).
- * On an error return the spans' contents are unspecified, exactly as
- * discarded as the value form's partial frame is. */
+ * parsed; a trailing span that neither this frame's acmod/lfe nor the
+ * decoder's own stereo output needs is left untouched. On success, *out_frame
+ * carries every field decode_frame() would EXCEPT the PCM itself (its
+ * channel_count() reports 0 - the samples went to the caller's spans instead,
+ * in AC-3 channel order with LFE last). On an error return the spans'
+ * contents are unspecified, exactly as discarded as the value form's partial
+ * frame is. */
 ICLFORGE_C_EXPORT iclforge_status_t iclforge_decoder_decode_frame_into(
     iclforge_decoder_t* decoder, const uint8_t* frame, size_t frame_size, float* const* channels,
     size_t channel_count, size_t samples_per_channel, iclforge_decoded_frame_t** out_frame);

@@ -484,7 +484,7 @@ void OutputStage::submit_raw(const RawFrame& raw) {
 }
 
 // The TrueHD 5.1 leg: the bed rounded to 24 bits in WAVE order, encoded, and
-// the access units packed 24 to a MAT burst. The encoder takes any whole
+// the access units packed into MAT bursts, which last 24 units each. The encoder takes any whole
 // number of frames and holds a restart interval before it emits anything, so
 // a call may return no units, and the first calls after a switch return none
 // until the interval is full; then a few bursts leave together.

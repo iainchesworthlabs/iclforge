@@ -4,19 +4,26 @@
 #include <cstdint>
 #include <expected>
 #include <memory>
+#include <optional>
+#include <span>
+#include <string>
 #include <string_view>
+#include <vector>
 
 #include "iclforge/objects/scene.hpp"
 
-// A live object-position source over OSC (live OSC object positions): a UDP listener on
-// its own thread, feeding an iclforge::objects::oba::SceneCursor once per encoder frame.
+// A live object-position source: OSC over UDP, a MIDI input port or a game controller, read on
+// its own thread and feeding an iclforge::objects::oba::SceneCursor once per encoder frame.
 // This is the socket-and-thread half; the OSC 1.0 wire form itself
 // (iclforge::objects::oba::parse_osc_packet/apply, libs/ac3) is pure and portable, and
 // lives in the distributed library instead - see that header's own comment
 // for why the split falls where it does.
 //
-// The seam both front ends share: `forge live mode=atmos positions=osc:
-// <port>` (apps/forge/cli/src/commands/live_audio.cpp) and the GUI's live room
+// MIDI and a game controller produce the same updates OSC does (src/control/), so all three are
+// merged and applied by the one path below.
+//
+// The seam both front ends share: `forge live mode=atmos positions=`
+// (apps/forge/cli/src/commands/live_audio.cpp) and the GUI's live room
 // (apps/forge/gui/src/encoder_controller.cpp) each construct one of these and call
 // drain_into() once per encode frame, exactly the way the GUI's live room
 // already drains its own mutex-guarded manual-placement snapshot every
@@ -30,6 +37,9 @@ enum class PositionSourceError : std::uint8_t {
     kSocketFailed,    // the OS socket layer itself failed
     kBindFailed,      // the OS refused the bind (port in use, permission, ...)
     kAlreadyRunning,  // start() called on an instance that is already listening
+    kUnsupported,     // this build has no MIDI or game-controller layer
+    kNoDevice,        // no such MIDI port or controller, or it has been unplugged
+    kDeviceFailed,    // the OS refused to open it (in use, permission, ...)
 };
 
 [[nodiscard]] std::string_view describe(PositionSourceError error);
@@ -40,15 +50,37 @@ enum class PositionSourceError : std::uint8_t {
 // malformed or unaddressed datagram is exactly what these count, not a
 // fault the session needs to know about any other way.
 struct PositionSourceStats {
-    std::uint64_t datagrams = 0;          // UDP datagrams received
+    // What has arrived: UDP datagrams, MIDI control changes, or steps of a controller that moved
+    // or released an object.
+    std::uint64_t datagrams = 0;
     std::uint64_t packets_rejected =
         0;  // iclforge::objects::oba::OscParseStats::packets_rejected, summed
     std::uint64_t messages_dropped =
         0;  // iclforge::objects::oba::OscParseStats::messages_dropped, summed
     std::uint64_t updates_applied = 0;    // SceneCursor::push calls this source has made
+    // Which object the controller is moving; nullopt for the other two sources, which name the
+    // object in every message.
+    std::optional<std::size_t> selected_object{};
+    // False while a MIDI port or controller is unplugged. The source keeps trying to open it, and
+    // every object keeps the last position it was given.
+    bool connected = true;
 };
 
-// Owns a UDP socket and a receiver thread. Objects are addressed 0-based, up
+// A MIDI input port or a game controller, as midi_inputs() and game_controllers() list it.
+struct ControlInput {
+    std::string id;    // names it to the operating system
+    std::string name;  // names it to a person
+};
+
+[[nodiscard]] std::vector<ControlInput> midi_inputs();
+[[nodiscard]] std::vector<ControlInput> game_controllers();
+
+// Which of `inputs` a person's words name: its place in the list ("0"), its id, or part of its name
+// in either case, the first that matches. An absolute path names a device node that is not listed.
+[[nodiscard]] std::optional<ControlInput> find_control_input(std::span<const ControlInput> inputs,
+                                                             std::string_view selector);
+
+// Owns a UDP socket or a device, and a receiver thread. Objects are addressed 0-based, up
 // to `objects - 1` (the count the session was built with - the same fixed
 // slot budget `live mode=atmos` resolves once at session start, per
 // resolve_object_slots' own comment on why that count cannot change
@@ -72,7 +104,24 @@ public:
     [[nodiscard]] std::expected<void, PositionSourceError> start(std::string_view bind_address,
                                                                   std::uint16_t port);
 
-    // Joins the receiver thread and closes the socket. Safe to call whether
+    // As start(), from a MIDI input port (midi_inputs()) or a game controller (game_controllers()).
+    // `initial` is where each object is before anything moves it: a control moves one axis at a
+    // time, and the others have to come from somewhere. An object past its end starts at the centre
+    // of the room.
+    //
+    // MIDI channel n is object n - 1. Controllers 16, 17 and 18 are x, y and z over the room's own
+    // range (48, 49 and 50 are their least significant halves), 19 the LFE send, 7 the gain, and
+    // 121 (Reset All Controllers) hands the object back.
+    //
+    // A game controller moves one object at a time: the left stick moves it across the room, the
+    // right stick up and down, the shoulder buttons choose the object, and the right-hand face
+    // button hands it back.
+    [[nodiscard]] std::expected<void, PositionSourceError> start_midi(
+        const std::string& id, std::span<const iclforge::objects::oba::Position> initial);
+    [[nodiscard]] std::expected<void, PositionSourceError> start_game_controller(
+        const std::string& id, std::span<const iclforge::objects::oba::Position> initial);
+
+    // Joins the receiver thread and closes the socket or the device. Safe to call whether
     // or not start() succeeded; the destructor calls this too.
     void stop();
 

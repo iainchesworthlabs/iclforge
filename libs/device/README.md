@@ -2,7 +2,7 @@
 
 # device
 
-The device-side logic of the ESP32 sinks and players that needs no SDK, so that the host tests it: the interleave and the slot conversion, the playout and DAC queue models, the sink planner, the Improv provisioning protocol, the pairing records and the firmware image rules. Header-only. Internal; never installed.
+The logic of the ESP32 sinks and players that does not need an SDK, so tests can run on a computer. It has the interleave, the slot conversion, the models of the playout and the DAC queue, and the sink planner. It also has the Improv protocol, the pairing records and the rules for a firmware image. It has only headers. Internal; never installed.
 
 A library, internal to the repository.
 
@@ -15,8 +15,8 @@ A library, internal to the repository.
 
 - `include/iclforge/device/`: the public headers
 - `src/`: the implementation and its private headers
-- `tests/`: its tests, one binary
-- `fuzz/`: its libFuzzer harnesses, with their seeds and regressions
+- `tests/`: the tests, in one program
+- `fuzz/`: the libFuzzer harnesses, with their seeds and regressions
 
 ## Build and test
 
@@ -25,8 +25,8 @@ cmake --preset config-linux-gcc && cmake --build --preset build-linux-gcc
 ctest --preset test-linux-gcc -L device
 ```
 
-All the projects are in the one CMake build; `ctest -L` runs this project's tests alone.
+All the projects are in one CMake build. `ctest -L` runs only the tests of this project.
 
-The table of projects, what each uses and the rules it is held to:
+For the table of the projects and their rules, see
 [`tools/checks/projects.json`](../../tools/checks/projects.json) and the
 [projects page](../../docs/projects.md).

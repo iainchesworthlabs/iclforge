@@ -276,10 +276,10 @@ TEST_CASE("a malformed coding, decoding or routing option is refused with its ow
         {"asvc=0x100", "asvc must be 0-255 or 0x00-0xFF (got 'asvc=0x100')"},
         {"capture2=-1", "capture2= needs a non-negative device index"},
         {"container=avi", "container must be raw, mkv, ts, spdif or fmp4 (got 'container=avi')"},
-        {"positions=osc", "positions= needs a scheme (positions=osc:<port>)"},
-        {"positions=midi:1",
-         "positions= scheme must be 'osc' (got 'midi'; MIDI and a game "
-         "controller are not implemented yet)"},
+        {"positions=osc", "positions= needs a scheme (positions=osc:<port>, "},
+        {"positions=midi:", "positions=midi: needs a device: its index in 'forge devices'"},
+        {"positions=gamepad:", "positions=gamepad: needs a device: its index in 'forge devices'"},
+        {"positions=serial:1", "positions= scheme must be 'osc', 'midi' or 'gamepad' (got 'serial"},
         {"positions=osc:local:x",
          "positions=osc:[local|any|<ipv4>:]<port> needs a port from 1 to 65535"},
     };

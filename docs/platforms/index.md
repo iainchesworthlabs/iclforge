@@ -1,111 +1,87 @@
 # Platforms
 
-Where ICL Forge runs, and which page holds the detail. Where this page and a platform page
-disagree, the platform page is right.
+This page shows where ICL Forge runs, and which page has the detail. If this page and a platform page disagree, the platform page is correct.
 
-The overview compares products across platform families. The routing table below it is organised
-by what you have, followed by one organised by how you want to call the code. The evidence claims
-are not all the same strength; [Reading the evidence](#reading-the-evidence) sets out the four
-levels that appear.
+The first tables compare products across platform families. [Which page](#which-page) is for the hardware that you have. [Which interface](#which-interface) is for the way that you want to call the code. The claims do not all have the same strength. [Reading the evidence](#reading-the-evidence) describes the four levels.
 
 ## Feature support at a glance
 
-This table compares the broad feature set across platform families. **Source** means the feature
-is available to code or applications built from this tree; **Limited** identifies a family where
-variants differ. The evidence line says whether the claim rests on hardware, a build and test run
-in CI, an experimental CI leg, a build alone, or emulation. Select the platform heading for its variant-level table.
+This table compares the main features across platform families.
+
+- **Source** means that the feature is available to code or applications that you build from this tree.
+- **Limited** means that the variants in the family are different.
+- The evidence line gives the source of the claim: hardware, CI, an experimental CI leg, a build only, or emulation.
+
+Select a platform heading to see its table of variants.
 
 --8<-- "docs-snippets/generated/platform-feature-overview.md"
 
 ## Product availability at a glance
 
-**Published** means there is a package to download now; **Next release** means packaging is wired
-but has not appeared on a tagged release. **Source** and **In development** do not promise a
-downloadable application. The [home-page selector](../index.md) routes a product, platform and
-variant to its release or build instructions.
+- **Published** means that you can download a package now.
+- **Next release** means that the packaging is ready, but no tagged release has the package.
+- **Source** and **In development** do not promise an application that you can download.
+
+The [home-page selector](../index.md) gives the release or the build instructions for a product, a platform and a variant.
 
 --8<-- "docs-snippets/generated/platform-product-overview.md"
 
 ## Which page
 
-| You have | Read | What runs there | Where it stands |
+| You have | Read | What runs there | Current status |
 |---|---|---|---|
-| **A Windows PC** (x64; ARM64 has the CLI only) | [Windows](windows.md) | The library, `forge`, `forge-gui`, Hearth and Crucible | Windows MSVC builds and tests in the merge queue, and the run after a merge to main builds it and clang-cl too. Live capture, decoded monitor playback, `spatial` rendering and exclusive-mode IEC 61937 passthrough (AC-3, E-AC-3 and signed Atmos) are all confirmed on real hardware, an Onkyo TX-RZ740 over HDMI. AC-4 is decoded and encoded; WASAPI has no IEC 61937 format for it, so it reaches an output as decoded PCM. |
-| **A Linux PC** (x64 or arm64) | [Linux](linux.md) | The library, `forge`, `forge-gui` and Crucible; Hearth builds and is packaged, and has not been run | The pull-request gate builds and tests Linux GCC; the run after a merge to main adds Linux LLVM (x64) and Linux GCC (arm64). ALSA or PipeWire. `forge-gui` is opt-in at build time (`-DICLFORGE_BUILD_GUI=ON`). Bitstream output has reached a real receiver on [one machine](raspberry-pi.md#live-hdmi-passthrough-to-a-real-receiver). AC-4 bursts go out over ALSA, tested against ALSA's null device; PipeWire has no AC-4 codec, and no receiver is known to accept AC-4. |
-| **A Mac** (Apple Silicon or Intel) | [macOS](macos.md) | The library, `forge`, `forge-gui`; Hearth and Crucible compile | The Apple Silicon leg builds and tests in the run after a merge to main, and the Intel leg in the nightly run. No Mac host is available to this project: nothing on macOS has captured or played a sound, and the [Core Audio process tap](macos.md#per-application-capture-the-core-audio-process-tap) has never been created. Core Audio defines no AC-4 format, so AC-4 can reach an output only as decoded PCM. |
-| **A Raspberry Pi 4B** | [Raspberry Pi](raspberry-pi.md) | Everything Linux arm64 runs — there is no Pi-specific code | Run for real on a Pi 4B: as recorded on 2026-08-15 the full suite (440 tests then) passed on both compilers, including the hard real-time encode gate, and Atmos went out over HDMI to a powered AVR. The Pi 5 is expected to behave the same and is **not** validated; the Pi 3 is not a supported target. No Pi has run the AC-4 code. |
-| **An NVIDIA Shield** (Android TV) | [Android](android.md) | Shield Atmos Demo, a demo app — not `forge`/`forge-gui` ported | Encodes Atmos/JOC live and plays it out the Shield's HDMI passthrough to a receiver, with a controller moving objects; confirmed on real 2017 Shield hardware. Sideload only, never the Play Store. It captures nothing and does nothing with AC-4: the NDK build compiles the AC-4 library and the app links none of them. |
-| **A browser** | [WebAssembly](wasm.md) | Decode and encode modules over the same library, an Atmos object-authoring page, and an AC-4 module (decode and encode, objects included) that has no demo page | The demo pages are built and [published live](../wasm-demo.md). The `iclforge-wasm-decoder` npm package (AC-3 and E-AC-3 decode, and an `./ac4` wrapper over the AC-4 module) **has never been released to npm** — building it from `bindings/js/` is the only way to get it. |
-| **An ESP32-S3** (ESP-IDF, FreeRTOS) | [ESP32-S3](bare-metal/esp32-s3.md) | `iclforge::ac3_minimal` as a reusable ESP-IDF component, decode-only or encode-only | The standalone probe decodes AC-3 and E-AC-3 **correctly** — every layout to 7.1.4, every coding tool, the output stage's folds, Atmos objects reconstructed **and placed onto 7.1.4** by their positions — every level exact against baked-in fixtures, inside internal SRAM with no PSRAM. The networked Hearth Sendspin sink requires a board with 8 MB of PSRAM. AC-3 and E-AC-3 encode 2/0 and 5.1 byte-exact with the host. Two [example players](bare-metal/esp32-s3.md#examples) drive I2S, one of them streaming from flash, SD or HTTP. **Real time on the board** for every decode fixture, from 0.07x for AC-3 mono to 0.92x for E-AC-3 7.1.4 folded to stereo, with objects placed onto 7.1.4 at 0.78x, at 240 MHz on an ESP32-S3-DevKitC-1 — see [Timing](bare-metal/esp32-s3.md#timing). **AC-3 2/0 and E-AC-3 2/0 encode in real time** (0.35x, 0.73x) with the encoders in `float` end to end and the search made cheaper; AC-3 5.1 (1.01x) sits at the line, the other rows 1.3x to 1.7x over, what remains being the exponent-run planner and the allocation candidates. AC-4 has not been measured on the S3. CI runs under QEMU, which cannot answer either. [What the part can and cannot do](bare-metal/esp32-s3.md#what-the-part-can-and-cannot-do) is the full table. |
-| **An ESP32-C3** (ESP-IDF, FreeRTOS) | [ESP32-C3](bare-metal/esp32-c3.md) | The same `iclforge::ac3_minimal` component - its manifest lists `esp32c3` beside `esp32s3` - decoding in the fixed-point tier, since the part has no floating-point unit at all | **Decode is correct, and that is all this row claims.** `firmware/baremetal/platform/esp32c3/` is a probe target CI runs under `qemu-riscv32`: twelve of the fourteen fixtures decode, and every one of them produces PCM **identical to the x86 host's and the Cortex-M3 leg's** - three architectures, three compilers, one pinned set of hashes. The two 7.1.4 rows do not fit in 400 KB of SRAM: they need 238,094 and 244,502 bytes of heap where the part reports 249,180 free in a heap whose largest block is 114,688. **Speed on a C3 is unmeasured** - QEMU is not cycle-accurate and no board has run this. Encode is not validated here at all: both encoders are floating-point, which on this part means software floating point. The AC-4 decoder builds in the fixed-point tier and does not fit: 2.0 peaks at 286,365 bytes. |
-| **An ESP32-C6** (ESP-IDF, FreeRTOS) | [ESP32-C6](bare-metal/esp32-c6.md) | The same `iclforge::ac3_minimal` component, whose manifest lists `esp32c6`, decoding in the fixed-point tier: one 160 MHz RISC-V core with no floating-point unit, 512 KB of SRAM shared with WiFi, no PSRAM | **Measured on a board**, with no network and with WiFi connected and a 1,536 kbit/s TCP stream arriving. Decode is correct on all fourteen fixtures, the PCM identical to the host's, the Cortex-M3 leg's and the C3 leg's. With the network up, AC-3 and E-AC-3 5.1 decode in real time (0.82x and 0.96x), as do stereo and mono (0.17x to 0.41x), and E-AC-3 7.1 takes 1.09x; every fixture but 7.1.4 fits the heap. The AC-4 decoder builds in the fixed-point tier and does not fit beside WiFi: 2.0 peaks at 286,365 bytes, where the part has about 236,000 free (285,408 with WiFi's code in flash). QEMU does not emulate the part, so CI builds it and runs nothing. |
-| **An ESP32-P4** (ESP-IDF, FreeRTOS) | [ESP32-P4](bare-metal/esp32-p4.md) | The same `iclforge::ac3_minimal` component, decoding in the float tier, with the AC-4 decoder behind `CONFIG_ICLFORGE_AC4`; `hearth_sink` for boards of silicon revision v1.x | **Measured on a board** (a DFRobot FireBeetle 2, chip revision v1.3), with no network, at 360 MHz, the ceiling of that revision. Decode is correct on all fourteen fixtures and real time on every one. The AC-4 decoder is off by default and real time for stereo only; [its section](bare-metal/esp32-p4.md#ac-4) has the plays, the hash agreement with the host and the memory. QEMU does not emulate the part, so CI builds it and runs nothing. |
-| **An ESP32 dev kit to build the Hearth sink for** | [ESP32 build profiles](bare-metal/build-profiles.md) | `hearth_sink`, built from one locked ESP-IDF configuration for each board and codec set | CI builds every profile and fails a build that differs from it, and plays the ESP32-S3 release profile under QEMU. The ESP32-C6 and ESP32-P4 images are built and not run in CI; their figures come from boards. |
-| **A board with no operating system at all** | [Bare metal](bare-metal/cortex-m3.md) | `iclforge::ac3_minimal`: one static library, decode-only or encode-only, no exceptions, no RTTI | Cross-compiled `arm-none-eabi` and run on QEMU's `mps2-an385` (Cortex-M3, no FPU). A probe decodes six frames each of fourteen fixtures and gates on exact per-channel levels, image size, heap peak, retained bytes and allocation counts. CI runs it twice: in the default arithmetic, and in the [fixed-point tier](bare-metal/cortex-m3.md) (`-DICLFORGE_DECODE_SCALAR=fixed`, Q7.24 integers under a per-block exponent) which is what a part with no FPU wants and costs 0.37x the default build's instructions on the same leg. A third probe (`--ac4`) decodes six AC-4 streams, decode only, in float and in the fixed-point tier, with PCM bit-identical to the x86-64 host's in each. Correctness under emulation; no real silicon. |
+| **A Windows PC** (x64; ARM64 has the CLI only) | [Windows](windows.md) | The library, `forge`, `forge-gui`, Hearth and Crucible | CI builds and tests MSVC and clang-cl. Live capture, monitor playback, `spatial` output and exclusive-mode passthrough (AC-3, E-AC-3 and signed Atmos) are confirmed on hardware. The receiver was an Onkyo TX-RZ740 over HDMI. WASAPI has no IEC 61937 format for AC-4, so AC-4 goes to an output as decoded PCM. |
+| **A Linux PC** (x64 or arm64) | [Linux](linux.md) | The library, `forge`, `forge-gui` and Crucible. Hearth builds and has packages, but there is no recorded run of its window | CI builds and tests GCC and Clang. The audio backend is ALSA or PipeWire. `forge-gui` is optional at build time (`-DICLFORGE_BUILD_GUI=ON`). Bitstream output is confirmed from [one machine](raspberry-pi.md#live-hdmi-passthrough-to-a-real-receiver) to a receiver. AC-4 bursts go out over ALSA only, and no receiver is known to accept AC-4. |
+| **A Mac** (Apple Silicon or Intel) | [macOS](macos.md) | The library, `forge` and `forge-gui`. Hearth and Crucible compile | CI builds and tests Apple Silicon and Intel. The project has no Mac, so nothing on macOS has a recorded capture or playback. The [Core Audio process tap](macos.md#per-application-capture-the-core-audio-process-tap) is off by default, because its one run on Apple Silicon did not return. Core Audio has no AC-4 format, so AC-4 can go to an output only as decoded PCM. |
+| **A Raspberry Pi 4B** | [Raspberry Pi](raspberry-pi.md) | All that Linux arm64 runs. There is no code that is only for the Pi | The full suite passed on a Pi 4B on 2026-08-15 with two compilers, with the real-time encode gate. Atmos and TrueHD went over HDMI to a receiver. The Pi 5 has no recorded run, and the Pi 3 is not a supported target. There is no recorded run of the AC-4 code on a Pi. |
+| **An NVIDIA Shield** (Android TV) | [Android](android.md) | Shield Atmos Demo and Hearth for Android. `forge` and `forge-gui` do not run there | The demo encodes Atmos live, and sends it through HDMI passthrough to a receiver. A game controller moves the objects. This is confirmed on 2017 Shield hardware. You sideload the applications; they are not in the Play Store. |
+| **A browser** | [WebAssembly](wasm.md) | Decode and encode modules, an Atmos object page, and an AC-4 module that has no demo page | The demo pages are [published](../wasm-demo.md). npm does not have the `iclforge-wasm-decoder` package. To get it, build it from `bindings/js/`. |
+| **An ESP32-S3** (ESP-IDF, FreeRTOS) | [ESP32-S3](bare-metal/esp32-s3.md) | `iclforge::ac3_minimal` as an ESP-IDF component, for decode or for encode, and the Hearth sink | AC-3 and E-AC-3 decode is correct, and is in real time for each fixture at 240 MHz ([Timing](bare-metal/esp32-s3.md#timing)). AC-3 and E-AC-3 stereo encode is in real time; 5.1 encode is not. AC-4 plays 2.0 and 5.1, with its state in PSRAM. The Hearth sink must have a board with 8 MB of PSRAM. See [What the part can and cannot do](bare-metal/esp32-s3.md#what-the-part-can-and-cannot-do). |
+| **An ESP32-C3** (ESP-IDF, FreeRTOS) | [ESP32-C3](bare-metal/esp32-c3.md) | The same component, which decodes in the fixed-point tier because the part has no floating-point unit | CI runs a probe under QEMU. Twelve of the fourteen fixtures decode, with PCM that is identical to the PCM of the x86 host. The two 7.1.4 fixtures do not fit in the SRAM. There is no recorded speed on a C3 board. AC-4 builds, but does not fit in the memory of the part. |
+| **An ESP32-C6** (ESP-IDF, FreeRTOS) | [ESP32-C6](bare-metal/esp32-c6.md) | The same component in the fixed-point tier, on one 160 MHz RISC-V core with 512 KB of SRAM | Measured on a board, without a network and with Wi-Fi in use. The PCM of all fourteen fixtures is identical to the PCM of the host. With Wi-Fi in use, AC-3 5.1 takes 0.82 of real time and E-AC-3 5.1 takes 0.96. E-AC-3 7.1 takes 1.09, which is too slow. The AC-4 decoder does not fit beside Wi-Fi. |
+| **An ESP32-P4** (ESP-IDF, FreeRTOS) | [ESP32-P4](bare-metal/esp32-p4.md) | The same component in the float tier, with the AC-4 decoder, and the Hearth sink | Measured on boards at 360 MHz. All fourteen AC-3 and E-AC-3 fixtures decode correctly and in real time. AC-4 plays 2.0 and 5.1 in real time, but not 5.1.4 ([AC-4](bare-metal/esp32-p4.md#ac-4)). QEMU does not emulate the part, so CI builds the firmware and does not run it. |
+| **An ESP32 development kit for a Hearth sink** | [ESP32 build profiles](bare-metal/build-profiles.md) | `hearth_sink`, from one locked ESP-IDF configuration for each board and codec set | CI builds each profile, and stops if the build is different from the profile. CI plays the ESP32-S3 release profile under QEMU. The figures for the ESP32-C6 and the ESP32-P4 come from boards. |
+| **A board with no operating system** | [Bare metal](bare-metal/cortex-m3.md) | `iclforge::ac3_minimal`: one static library for decode or for encode, with no exceptions and no RTTI | CI runs it on the `mps2-an385` machine of QEMU (Cortex-M3, no FPU). A probe checks the levels, the image size and the memory use of fourteen fixtures. CI runs the default arithmetic and the fixed-point tier. A third probe decodes six AC-4 streams, with PCM that is identical to the PCM of the x86-64 host. There is no recorded run on a real board. |
 
-**Windows kernel driver.** Crucible uses a kernel driver to provide its silent output device on
-Windows. The Crucible archive carries the scripts that install it and not the driver, which is
-built from source. It is **test-signed only** today and a Windows machine with default settings
-refuses to load it, which is why [Crucible's install page](../crucible/install.md#without-the-driver)
-covers running without it. [The null-sink driver on ACX](windows-driver-acx.md) has the detail, and
-[the Windows demo page](windows-demo.md) has the phase record of the demo it grew out of.
+**Windows kernel driver.** On Windows, Crucible uses a kernel driver for its silent output device. The Crucible archive has the scripts that install the driver, but does not have the driver. You build the driver from source.
+
+The driver has a **test signature only**, so a Windows machine with default settings does not load it. To run Crucible without the driver, see [Crucible's install page](../crucible/install.md#without-the-driver). [The null-sink driver on ACX](windows-driver-acx.md) has the detail. [The Windows demo page](windows-demo.md) is the record of the demo that came before Crucible.
 
 ## Which interface
 
 | You want to call it from | Where that runs | Read |
 |---|---|---|
-| **A shell** — `forge` | Windows, Linux (including the Pi), macOS | [CLI reference](../forge/cli/index.md), [Forge](../forge/index.md) |
-| **A window** — `forge-gui` | Windows, Linux and macOS. Shipped prebuilt on all three (the Windows installer and ZIP, the Linux packages and an x86_64 AppImage, the macOS universal DMG); from source, only the Windows presets default it on (`-DICLFORGE_BUILD_GUI=ON` elsewhere, and Qt is needed either way) | [GUI guide](../forge/gui/index.md) |
-| **A desktop app** — Crucible | Windows and Linux; the macOS half compiles but has never been run | [Crucible](../crucible/index.md) |
-| **A desktop player** — Hearth (`hearth`) | Windows, where it has been built and run; Linux and macOS, where it builds in CI. The next release packages it for Windows and Linux; the macOS release DMG does not carry it | [Hearth](../hearth/index.md) |
-| **A Hearth sink** — `hearth_sink` | ESP32-S3 network player. Two boards as a group. Also runs on an ESP32-C6, stereo only ([setup guide](https://github.com/iainchesworthlabs/iclforge/blob/main/firmware/hearth-sink/README.md#on-the-esp32-c6)); CI builds the C6 player, which QEMU cannot run. CI also builds the ESP32-P4 sink firmware, for chip revisions v1.x and v3.x, the latter with a lyric screen for a 7-inch panel (not yet run on one) | [Hearth](../hearth/index.md), [An ESP32-S3 sink](../hearth/sink-esp32-s3.md), [An ESP32-P4 sink](../hearth/sink-esp32-p4.md) |
-| **C++** | Every desktop platform above, plus WebAssembly and [bare metal](bare-metal/index.md) | [Library conventions](../library/index.md) |
-| **C** | Wherever the C++ library builds | [C API](../library/c-api.md) |
-| **Python** | `pip install iclforge` from the first release made after the rename; the pre-release on PyPI (0.10.0b1) is `pip install ac3forge`. Wheels for Windows x64, macOS arm64 and Linux x86_64. The Linux aarch64 and macOS x86_64 wheels build in CI and reach PyPI with the next release | [Python bindings](../library/python-api.md) |
-| **Rust** | In-tree at `bindings/rust/`, over the C API; not published to crates.io | [Rust bindings](../library/rust-api.md) |
-| **An ESP-IDF component** | An ESP32-S3, decode-only or encode-only; ESP32-C3 and ESP32-C6 decode in the fixed-point tier (C3 under QEMU, C6 timed on a board); ESP32-P4 decodes in the float tier, timed on a board at 360 MHz — this chip revision's ceiling, not the part's 400 MHz maximum. The AC-4 decoder is in the component behind `CONFIG_ICLFORGE_AC4`, timed on a P4 and on an S3, the S3 with its state in PSRAM. ESP-IDF owns the build, so there is no ICL Forge preset | [ESP32-S3](bare-metal/esp32-s3.md), [ESP32-C3](bare-metal/esp32-c3.md), [ESP32-C6](bare-metal/esp32-c6.md), [ESP32-P4](bare-metal/esp32-p4.md) |
-| **An ESPHome component** | AC-3 and E-AC-3 through ESPHome's own media player | [ESPHome](bare-metal/esphome.md) |
-| **JavaScript** | A browser, through WebAssembly; the npm package is unpublished | [WebAssembly](wasm.md) |
-| **Shield Atmos Demo** | An NVIDIA Shield, sideloaded | [Android](android.md) |
+| **A shell** (`forge`) | Windows, Linux (also the Pi) and macOS | [CLI reference](../forge/cli/index.md), [Forge](../forge/index.md) |
+| **A window** (`forge-gui`) | Windows, Linux and macOS, with packages for all three. From source, only the Windows presets build it by default. On the others, set `-DICLFORGE_BUILD_GUI=ON`. Qt is necessary on all of them | [GUI guide](../forge/gui/index.md) |
+| **A desktop application** (Crucible) | Windows and Linux, with packages in each release. The macOS code compiles, but there is no recorded run of the application | [Crucible](../crucible/index.md) |
+| **A desktop player** (`hearth`) | Windows and Linux, with packages in each release. On macOS it builds in CI, but the release DMG does not contain it. There is a recorded run of the window only on Windows | [Hearth](../hearth/index.md) |
+| **A Hearth sink** (`hearth_sink`) | The ESP32-S3, as one player or as two boards in a group. The ESP32-C6, in stereo only ([setup guide](https://github.com/iainchesworthlabs/iclforge/blob/main/firmware/hearth-sink/README.md#on-the-esp32-c6)). The ESP32-P4, chip revisions v1.x and v3.x. The v3.x image has a lyric screen for a 7-inch panel | [Hearth](../hearth/index.md), [An ESP32-S3 sink](../hearth/sink-esp32-s3.md), [An ESP32-P4 sink](../hearth/sink-esp32-p4.md) |
+| **C++** | Each desktop platform above, WebAssembly and [bare metal](bare-metal/index.md) | [Library conventions](../library/index.md) |
+| **C** | Each place where the C++ library builds | [C API](../library/c-api.md) |
+| **Python** | `pip install iclforge`. There are wheels for Windows x64, macOS (Apple Silicon and Intel) and Linux (x86_64 and aarch64) | [Python bindings](../library/python-api.md) |
+| **Rust** | In the tree at `bindings/rust/`, on the C API. It is not published to crates.io | [Rust bindings](../library/rust-api.md) |
+| **An ESP-IDF component** | ESP32-S3 (decode or encode), ESP32-C3 and ESP32-C6 (fixed-point decode) and ESP32-P4 (float decode). The AC-4 decoder is an option, `CONFIG_ICLFORGE_AC4`, with timing from a P4 and an S3. ESP-IDF controls the build, so there is no ICL Forge preset | [ESP32-S3](bare-metal/esp32-s3.md), [ESP32-C3](bare-metal/esp32-c3.md), [ESP32-C6](bare-metal/esp32-c6.md), [ESP32-P4](bare-metal/esp32-p4.md) |
+| **An ESPHome component** | AC-3 and E-AC-3 through the media player of ESPHome | [ESPHome](bare-metal/esphome.md) |
+| **JavaScript** | A browser, through WebAssembly. The npm package is not published | [WebAssembly](wasm.md) |
+| **Shield Atmos Demo** | An NVIDIA Shield, by sideload | [Android](android.md) |
 
 ## Reading the evidence
 
-Four strengths of claim appear throughout these tables, and the distance between them matters:
+These tables use four levels of evidence:
 
-- **Confirmed on hardware.** Somebody connected it and it worked: Windows passthrough, the
-  Pi 4B driving an AVR, the Shield playing to a receiver.
-- **Built and tested in CI.** The code builds and its tests pass on hosted runners. The
-  pull-request gate builds Linux GCC, the merge queue adds Windows MSVC, the run after a merge to
-  main adds the other legs a merge can break, and the nightly run adds the rest (see
-  [CI for many agents](../ci-agentic.md#the-stages)). This is where macOS sits in full and where
-  every desktop platform sits for anything that does not touch sound hardware. A leg whose
-  failure fails no run is "experimental CI" in the tables.
-- **Built, run under emulation.** The [bare-metal profile](bare-metal/cortex-m3.md) decodes correctly on
-  QEMU, and so does the ESP32-S3 build. Correct output; nothing about timing on real silicon,
-  which emulation cannot answer — the ESP32-S3's timing comes from a board, see
-  [Timing](bare-metal/esp32-s3.md#timing), and so does the ESP32-C6's, which QEMU does not
-  emulate at all.
-- **Written, never exercised.** The macOS process tap, and the macOS half of Crucible. The code
-  compiles and one test checks a version gate. Nothing more than that.
+- **Confirmed on hardware.** A person connected the hardware, and it worked. Examples are the Windows passthrough, the Pi 4B with a receiver, and the Shield with a receiver.
+- **Built and tested in CI.** The code builds and its tests pass on hosted runners. [CI for many agents](../ci-agentic.md#the-stages) shows which legs run in each stage. This is the level of all macOS code that has a test. It is also the level of each desktop platform for code that does not use sound hardware. In the tables, "experimental CI" is a leg whose failure does not stop a run.
+- **Built, and run under emulation.** The [bare-metal profile](bare-metal/cortex-m3.md), the ESP32-C3 build and the ESP32-S3 build decode correctly on QEMU. Emulation gives no data about speed. The times for the ESP32-S3, the ESP32-C6 and the ESP32-P4 come from boards.
+- **Written, with no complete run.** Examples are capture through the macOS process tap, and the Crucible application on macOS. The code compiles, and tests check some of its parts.
 
-A target can sit at different levels for different things, and several do. macOS builds and tests
-under the second level while its process tap sits at the fourth. Read the platform page before
-depending on any of it.
+One target can have different levels for different features. For example, macOS has the second level for its build and the fourth level for its process tap. Read the platform page before you depend on a feature.
 
-For the ESP32 boards, [Testing and benchmarking the ESP32 boards](bare-metal/board-bench.md) says
-which checks run on the host, under QEMU and in CI, which need a board, and what the boards
-measured.
+[Testing and benchmarking the ESP32 boards](bare-metal/board-bench.md) shows which checks run on the host, under QEMU, in CI and on a board. It also has the measurements from the boards.
 
 ## Codec detail
 
-[Capabilities and limitations](../library/capabilities.md) lists every coding mode, layout,
-sample rate, metadata field and Annex E tool with its spec citation. Desktop and WebAssembly
-builds expose the full AC-3 and E-AC-3 codec, and the AC-4 decoder and encoder ([AC-4 decoding
-and encoding](../library/ac4.md)). Minimum-footprint and fixed-point builds narrow that surface for
-memory, arithmetic and timing constraints; the variant tables above and the individual bare-metal
-pages record those limits, and [ESP32 memory layout](bare-metal/memory-layout.md) sets the flash
-and RAM of the three ESP32 kits side by side. The AC-4 decoder is an option of the ESP-IDF component
-(`CONFIG_ICLFORGE_AC4`, for parts with an FPU) that has been measured on the ESP32-P4 only.
-The [application coverage
-matrix](../library/application-coverage.md) shows which broad library capabilities each
-application exposes.
+[Capabilities and limitations](../library/capabilities.md) lists each coding mode, layout, sample rate, metadata field and Annex E tool, with its specification reference. Desktop and WebAssembly builds have the full AC-3 and E-AC-3 codec, and the AC-4 decoder and encoder ([AC-4 decoding and encoding](../library/ac4.md)).
+
+Minimum-footprint and fixed-point builds have fewer features, because of memory, arithmetic and speed limits. The tables of variants and the bare-metal pages record those limits. [ESP32 memory layout](bare-metal/memory-layout.md) compares the flash and RAM of three ESP32 kits.
+
+The AC-4 decoder is an option of the ESP-IDF component (`CONFIG_ICLFORGE_AC4`, for parts with an FPU). It has measurements on the ESP32-P4 and the ESP32-S3. The [application coverage matrix](../library/application-coverage.md) shows which library features each application uses.

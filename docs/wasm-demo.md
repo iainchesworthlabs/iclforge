@@ -1,9 +1,6 @@
 # Live decode demo (WASM)
 
-`iclforge::ac3`'s decoder, compiled to WebAssembly, decoding an E-AC-3
-elementary stream entirely in your browser — no server-side decode, no
-upload. This is the same C++ decode path `forge decode` uses, running as
-WASM instead of a native binary.
+This page decodes an E-AC-3 stream in your browser. It uses the decoder of `iclforge::ac3`, compiled to WebAssembly. This is the same C++ code as in `forge decode`. No server decodes the stream, and the page uploads nothing.
 
 <!-- The iframe src below is raw HTML (md_in_html), which mkdocs passes through
      verbatim rather than rewriting the way it rewrites real markdown links -
@@ -25,85 +22,46 @@ WASM instead of a native binary.
 
 ## What this demonstrates
 
-The decode and the audio both come from `iclforge::ac3`'s own decode path, running as WASM.
-The per-channel bed energy drives the two speaker rings (solid = ear-level, dashed = ceiling —
-ported from the desktop GUI's `SoundfieldView.qml`). For a stream carrying Atmos objects, each
-object's decoded position (OAMD,
-[`iclforge#168`](https://github.com/iainchesworthlabs/iclforge/pull/168)) moves in the
-top-down/elevation room view, and a "solo object" control plays that object's own
-JOC-reconstructed audio ([`iclforge#169`](https://github.com/iainchesworthlabs/iclforge/pull/169)) —
-its isolated waveform, decoded from the bitstream, rather than a re-panned approximation of its
-slice of the bed. Drop in your own `.ac3`, `.ec3` or `.eac3` file to decode something other than
-the bundled fixture; a plain (non-Atmos) stream simply has zero objects.
+- **Speaker rings.** They show the energy of each bed channel. The solid ring is at ear level, and the dashed ring is the ceiling.
+- **Room view.** For an Atmos stream, it shows the decoded position (OAMD) of each object from above and from the side.
+- **Solo object.** This control plays the audio of one object, from the JOC data in the stream.
 
-The page decodes AC-3 and E-AC-3 only. The AC-4 decoder is a separate WebAssembly module,
-`iclforge_wasm_ac4`, built in the same CI job; it has no demo page yet. See
-[WebAssembly → AC-4 module](platforms/wasm.md#ac-4-module).
+To decode another file, drop an `.ac3`, `.ec3` or `.eac3` file on the page. A stream without Atmos has no objects.
+
+The page decodes AC-3 and E-AC-3 only. The AC-4 decoder is a separate module, `iclforge_wasm_ac4`, and has no demo page ([AC-4 module](platforms/wasm.md#ac-4-module)).
 
 ## Sing along (karaoke streams)
 
-Drop in a karaoke stream (Annex C: a guide melody where a centre would be, and the vocals where
-the surrounds would be; the repository's `examples/karaoke/` has two) and the page gains a
-**Microphone** card. It shows how close your pitch is to the tune while you sing:
+A karaoke stream (Annex C) has a guide melody in the centre channel, and the vocals in the surround channels. `examples/karaoke/` in the repository has two examples. When you open such a stream, the page shows a **Microphone** card. The card shows how near your pitch is to the tune:
 
-- **The tune** is the guide melody's channel as coded, read by the library's pitch tracker, compiled
-  into this page's module. It is drawn as a ribbon of notes, with your voice as a line over it.
-- **The microphone is off until you turn it on.** The browser asks you first; nothing is recorded
-  and nothing leaves the page. Closing it ends the tracks.
-- **The score is shown only when you say you are wearing headphones**, because through open
-  speakers the microphone hears the backing as well as you and the score reads as nearly perfect
-  for no singing. The browser's own echo cancellation is asked for either way.
-- **It counts how much of the tune's time your pitch was within a semitone of it, in any octave.**
-  It hears pitch only, not timing, words or feeling.
-- **Each line gets a small mark when you have sung it**: three dots and a percentage, or "not sung"
-  where you did not. A line the tune has no notes in has none.
-- **A delay and a timing slider** are for the rest: the microphone's own latency (the browser's
-  figure where it gives one) and where you want to move your timing.
+- **The tune** comes from the guide melody. The page draws it as a ribbon of notes, with your voice as a line above it.
+- **The microphone is off until you set it to on.** The browser asks for your permission. The page records nothing and sends nothing.
+- **The score needs headphones.** Without headphones, the microphone also hears the music, and the score is too high. Thus the page shows a score only after you say that you wear headphones.
+- **The score is the part of the time when your pitch is within a semitone of the tune, in any octave.** It does not include timing, words or feeling.
+- **Each line gets a mark**: three dots and a percentage, or "not sung". A line without notes has no mark.
+- **The delay slider** corrects the latency of the microphone. **The timing slider** moves your timing.
 
-The tracker and scorer are `libs/pitch`, the library Hearth's microphone is built on, so a number
-here and a number there mean the same thing. [WebAssembly → Microphone in the decode demo](platforms/wasm.md#microphone-in-the-decode-demo)
-has how it is put together and what has and has not been checked.
+The page uses `libs/pitch`, the same library as Hearth, so the scores have the same meaning. [Microphone in the decode demo](platforms/wasm.md#microphone-in-the-decode-demo) describes the design and the tests.
 
 ## Third-party notices
 
-The module this page loads carries more than `iclforge::ac3`. It statically links **{fmt}**
-(`cmake/Fmt.cmake` pins 12.2.0, and the committed `iclforge_decode.wasm` carries
-`fmt::v12::format_error`'s mangled RTTI name), which is distributed under the MIT licence, whose
-text is in this repository at
-[`notices/licences/MIT-fmt.txt`](https://github.com/iainchesworthlabs/iclforge/blob/main/notices/licences/MIT-fmt.txt).
-The module also carries the Emscripten runtime and the C++ standard library that toolchain
-supplies, each under its own licence.
+The module on this page contains **{fmt}** (version 12.2.0, from `cmake/Fmt.cmake`), which has the MIT licence. The text is in [`notices/licences/MIT-fmt.txt`](https://github.com/iainchesworthlabs/iclforge/blob/main/notices/licences/MIT-fmt.txt). The module also contains the Emscripten runtime and its C++ standard library, each with its own licence.
 
-Crucible's packages carry a generated `NOTICES.txt` for this reason; the servable demo directory
-does not yet, so this section stands in for one.
+The demo directory has no `NOTICES.txt` file, so this section gives the notices.
 
 ## Source and how it's built
 
-Source: [`apps/demos/wasm/`](https://github.com/iainchesworthlabs/iclforge/tree/main/apps/demos/wasm) —
-see [WebAssembly](platforms/wasm.md) for the build/toolchain details and what's reused vs. new. CI
-rebuilds this embed fresh from source on every deploy to `main`; see
-[Release / CI](platforms/wasm.md#release-ci).
+The source is in [`apps/demos/wasm/`](https://github.com/iainchesworthlabs/iclforge/tree/main/apps/demos/wasm). [WebAssembly](platforms/wasm.md) describes the build and the toolchain. CI builds this demo from source for each deployment from `main` ([Release / CI](platforms/wasm.md#release-ci)).
 
-This page is a consumer of `iclforge-wasm-decoder`
-(source: [`bindings/js/`](https://github.com/iainchesworthlabs/iclforge/tree/main/js)) rather
-than a parallel implementation of its own: the decode, the §7.8 fold and (in the demo's realtime
-section further down) the AudioWorklet playback pipeline all come from that package.
+This page uses the `iclforge-wasm-decoder` package ([`bindings/js/`](https://github.com/iainchesworthlabs/iclforge/tree/main/bindings/js)). The decode, the §7.8 fold and the AudioWorklet pipeline all come from it.
 
-**`iclforge-wasm-decoder` has never been published to npm.** The `publish` job in
-`.github/workflows/npm.yml` is restricted to a manual `workflow_dispatch`, so pushing a release
-tag packs the tarball as a CI artefact and stops there; there is no release of it to install. No
-date is set for that changing, and [WebAssembly →
-Publishing](platforms/wasm.md#publishing) has the two things that must be cleared
-first.
+**`iclforge-wasm-decoder` is not in npm.** [Publishing](platforms/wasm.md#publishing) gives the two items that must be complete first. To use the package, build it from source:
 
-So what a reader can do today is one of two things. Use the demo above, which runs the decoder in
-your browser with nothing to install. Or build the package from source: clone the repository, then
-`cd bindings/js && npm ci && npm run build` — the same install and build CI runs in `bindings/js/` on every pull
-request that touches it — and point your project at the resulting `bindings/js/dist/`. The package ships no
-compiled `.wasm` of its own: `decodeFile()` and `PushDecoder` take the instantiated Embind module
-as their first argument, and `IclForgeDecoderNode` takes a `wasmGlueUrl` pointing at the Emscripten
-glue, so you also need the module built from `apps/demos/wasm/`; [WebAssembly](platforms/wasm.md) covers
-that build. The [README](https://github.com/iainchesworthlabs/iclforge/blob/main/bindings/js/README.md) is
-the package's own API documentation. The package exists at all because a browser cannot be
-relied on to decode EC-3: [Chrome reports a decoder error](https://github.com/videojs/http-streaming/issues/1297)
-when an EC-3 track turns up in an MPD, in a report that has been open since 2023.
+1. Clone the repository.
+2. Run `cd bindings/js && npm ci && npm run build`.
+3. Use `bindings/js/dist/` in your project.
+4. Build the decoder module from `apps/demos/wasm/` ([WebAssembly](platforms/wasm.md#build-and-run)). The package contains no `.wasm` file.
+
+`decodeFile()` and `PushDecoder` take the module as their first argument, and `IclForgeDecoderNode` takes a `wasmGlueUrl`. The [README](https://github.com/iainchesworthlabs/iclforge/blob/main/bindings/js/README.md) has the API.
+
+The package exists because a browser cannot always decode E-AC-3. For example, [Chrome reports a decoder error](https://github.com/videojs/http-streaming/issues/1297) for an E-AC-3 track in an MPD file.
