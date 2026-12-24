@@ -1095,6 +1095,8 @@ struct Group::State {
     struct Member {
         std::string client_id;
         bool started = false;
+        // The connection (HostConnection::id()) its stream was started on.
+        std::uint64_t connection = 0;
         // The client left or became unavailable: it takes no part until the group next starts
         // (messaging.md, Server behavior when a client becomes unavailable).
         bool away = false;
@@ -1676,6 +1678,7 @@ struct Group::State {
         }
         member.bursts = client.bursts;
         member.started = true;
+        member.connection = connection->id();
         host->log(client.name + " joined group " + name);
     }
 
@@ -1697,8 +1700,20 @@ struct Group::State {
 
     // Starts every member whose client can play, and the timeline once one has and none that the
     // host has moved is still moving: the time now, or nothing while no member plays or one is
-    // about to.
-    [[nodiscard]] std::optional<std::int64_t> begin() {
+    // about to. `frame` is the programme frame about to be sent.
+    [[nodiscard]] std::optional<std::int64_t> begin(std::int64_t frame) {
+        // A member whose client has gone starts afresh if it comes back. One that came back since
+        // the last push is on another connection, which has no stream yet and refuses its audio.
+        for (Member& member : members) {
+            if (member.started) {
+                const std::shared_ptr<HostConnection> connection = host->find(member.client_id);
+                if (!connection || connection->id() != member.connection) {
+                    forget(member);
+                }
+            }
+        }
+        const bool heard =
+            std::any_of(members.begin(), members.end(), [](const Member& member) { return member.started; });
         for (Member& member : members) {
             if (!member.started) {
                 try_start(member);
@@ -1719,6 +1734,11 @@ struct Group::State {
             start_time = now + lead;
         }
         follow_lead();
+        // With no member playing, nothing was sent, and the timeline ran on. The programme goes on
+        // from where it stopped: sent on the old timeline, all of it up to now would be late.
+        if (!heard) {
+            *start_time += std::max<std::int64_t>(0, now + lead - time_of(frame));
+        }
         return now;
     }
 
@@ -2154,7 +2174,7 @@ std::size_t Group::push_variants(std::span<const std::span<const std::int32_t>> 
     if (frames == 0) {
         return 0;
     }
-    const std::optional<std::int64_t> now = state.begin();
+    const std::optional<std::int64_t> now = state.begin(state.frames_pushed);
     if (!now || !state.may_send(state.frames_pushed, *now, false, 0, frames)) {
         return 0;
     }
@@ -2207,7 +2227,7 @@ bool Group::push_burst(const Burst& burst) {
         return false;
     }
     const std::size_t bytes = kBurstChunkHeaderBytes + burst.payload.size();
-    const std::optional<std::int64_t> now = state.begin();
+    const std::optional<std::int64_t> now = state.begin(burst.frame);
     if (!now || !state.may_send(burst.frame, *now, true, bytes, 0)) {
         return false;
     }
