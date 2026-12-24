@@ -23,7 +23,7 @@
 | Core Audio process tap | Written, and **off by default**. In its one run on Apple Silicon, a Core Audio call did not return |
 | Crucible | Compiles, and its tests run in CI. There is no recorded run of the application on a Mac |
 | AC-4 | `forge` and `forge-gui` decode and encode it with the same code as on other platforms. Core Audio has no AC-4 format, so AC-4 can go to an output only as decoded PCM |
-| Packages | A universal `.dmg` with `forge` and `forge-gui`, a Homebrew cask for the GUI and a source formula for the CLI. There is no recorded install of the cask on a Mac. Hearth and Crucible each have a universal zip from the next release. **The programs in the `.dmg` of v0.11.0-beta.1 do not start** ([Packaging](#packaging)) |
+| Packages | A universal `.dmg` with `forge` and `forge-gui`, a Homebrew cask for the GUI and a source formula for the CLI. There is no recorded install of the cask on a Mac. Hearth, [hearth-player](../hearth/player.md) and Crucible each have a universal zip from the next release. **The programs in the `.dmg` of v0.11.0-beta.1 do not start** ([Packaging](#packaging)) |
 
 The two builds make one universal package. The entries **Source** and **In development** have no confirmation on sound hardware.
 
@@ -42,12 +42,12 @@ The macOS packages of a release are **universal (arm64 + x86_64)**: a `.dmg` wit
 1. `macos-llvm` and `macos-llvm-x64` each build for one architecture, and install a tree for each package.
 2. The `package-macos-universal` job joins each Mach-O file of the two trees with `lipo -create` (`tools/ci/merge_macos_trees.py`). These files are the programs and the Qt libraries in each application.
 3. The job signs each application again, without a certificate.
-4. The job makes the image with `hdiutil`, and the two zip files.
+4. The job makes the image with `hdiutil`, and the zip files of Hearth and Crucible. It also joins `hearth-player`, and makes its zip file.
 5. The job opens the packages, and starts `forge`, `forge-gui` and Hearth from them.
 
 The script examines the result. It stops the release if a program does not have the two architectures or the execute permission. It also stops if a framework does not have its symbolic links.
 
-v0.10.0-beta.1 (2026-09-01) was the first release from this job. The releases until v0.11.0-beta.1 have no package for Hearth or Crucible.
+v0.10.0-beta.1 (2026-09-01) was the first release from this job. The releases until v0.11.0-beta.1 have no package for Hearth, `hearth-player` or Crucible.
 
 Each leg also makes a `.dmg` for its own architecture in the nightly run. This is a test of the packaging, and a release does not publish it. See [Packaging](#packaging) and [What gets published](../releasing.md#what-gets-published).
 

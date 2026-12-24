@@ -781,17 +781,17 @@
         "windows": [
           "published",
           "ci",
-          "Hearth engine, Network page and test tools"
+          "Hearth engine, Network page, hearth-player and test tools"
         ],
         "linux": [
           "published",
           "ci",
-          "Hearth engine, Network page and test tools"
+          "Hearth engine, Network page, hearth-player and test tools"
         ],
         "macos": [
           "development",
           "ci",
-          "Hearth engine, Network page and test tools"
+          "Hearth engine, Network page, hearth-player and test tools"
         ],
         "browser": [
           "unavailable",
@@ -799,9 +799,9 @@
           ""
         ],
         "android": [
-          "development",
+          "configured",
           "hardware",
-          "Hearth for Android sink: AC-3 and E-AC-3 passed to the receiver"
+          "Hearth for Android sink: passed to the receiver, or decoded on the device"
         ],
         "esp32": [
           "source",
@@ -1027,19 +1027,19 @@
       "page": "hearth/sink-esp32-s3.md",
       "cells": {
         "windows": [
-          "unavailable",
-          "not-applicable",
-          ""
+          "configured",
+          "ci",
+          "hearth-player: every format Hearth sends, to a chosen layout, words in the terminal; package from the next release"
         ],
         "linux": [
-          "unavailable",
-          "not-applicable",
-          ""
+          "configured",
+          "ci",
+          "hearth-player: every format Hearth sends, to a chosen layout, words in the terminal; package from the next release"
         ],
         "macos": [
-          "unavailable",
-          "not-applicable",
-          ""
+          "configured",
+          "ci",
+          "hearth-player, as on Windows and Linux; no project maintainer has run it on a Mac"
         ],
         "browser": [
           "unavailable",
@@ -1047,9 +1047,9 @@
           ""
         ],
         "android": [
-          "development",
+          "configured",
           "hardware",
-          "Hearth for Android, an Android TV sink. It sends AC-3 and E-AC-3 to the receiver, and shows karaoke lyrics. One recorded Shield run. Built from source."
+          "Hearth for Android, an Android TV sink. It sends AC-3, E-AC-3 and TrueHD to the receiver, or decodes them if the receiver refuses them. It also decodes AC-4, PCM, FLAC, Opus and karaoke, and shows the lyrics. One recorded Shield run, with no decode. APK from the next release."
         ],
         "esp32": [
           "source",
@@ -1212,6 +1212,19 @@
             "published",
             "hardware",
             "Qt/QML window with six pages, built and run; ZIP and installer"
+          ],
+          [
+            "unavailable",
+            "not-applicable",
+            ""
+          ]
+        ],
+        [
+          "hearth-player (Sendspin sink)",
+          [
+            "configured",
+            "ci",
+            "network sink with no window; ZIP"
           ],
           [
             "unavailable",
@@ -1395,6 +1408,19 @@
             "published",
             "ci",
             "Qt/QML window with six pages, built in CI; TGZ, DEB and RPM"
+          ]
+        ],
+        [
+          "hearth-player (Sendspin sink)",
+          [
+            "configured",
+            "ci",
+            "network sink with no window; TGZ, DEB and RPM"
+          ],
+          [
+            "configured",
+            "ci",
+            "network sink with no window; TGZ, DEB and RPM"
           ]
         ],
         [
@@ -1589,6 +1615,24 @@
           ]
         ],
         [
+          "hearth-player (Sendspin sink)",
+          [
+            "configured",
+            "ci",
+            "network sink with no window; tests run in CI, not run on a Mac"
+          ],
+          [
+            "configured",
+            "ci",
+            "network sink with no window; tests run in CI, not run on a Mac"
+          ],
+          [
+            "configured",
+            "ci",
+            "one universal ZIP"
+          ]
+        ],
+        [
           "Live capture and PCM monitor",
           [
             "source",
@@ -1757,9 +1801,9 @@
         [
           "Hearth for Android (Sendspin sink)",
           [
-            "development",
+            "configured",
             "hardware",
-            "Sends AC-3 and E-AC-3 from a Hearth server to the receiver, and shows karaoke lyrics. It does not decode. CI builds a debug APK, and no release has one."
+            "Sends AC-3, E-AC-3 and TrueHD from a Hearth server to the receiver, or decodes them if the receiver refuses them. It also decodes AC-4, PCM, FLAC, Opus and karaoke. There is no run of the decode on a TV box. APK from the next release."
           ]
         ],
         [
@@ -2304,7 +2348,7 @@
         "Encode `bsmod=voiceover` at 3/0 to 3/2; probe; decode as an aware decoder (`karaoke`) or a capable one (`karaoke=none|v1|v2|v1+v2`)",
         "The Karaoke flow makes a stream from a backing, a guide melody and one or two vocals. It can play each reproduction before you save.",
         "No",
-        "Desktop: the Karaoke page has a selection of vocals, lyrics with word times, and a full-screen singer view. It also has a microphone, with a pitch score and takes. The Android TV sink shows the lyrics."
+        "Desktop: the Karaoke page has a selection of vocals, lyrics with word times, and a full-screen singer view. It also has a microphone, with a pitch score and takes. hearth-player and the Android TV sink decode it with the selected vocals, and show the lyrics."
       ],
       [
         "AC-4 decode",
@@ -2312,11 +2356,11 @@
         "File, play and monitor: channels to 7.1.4, and objects (A-JOC, direct-coded). It plays one presentation, with all output and presentation controls.",
         "File: QC and playback of a chosen presentation; objects shown and exported",
         "No",
-        "Desktop: channels and immersive to 7.1.4, full or core decoding, and objects on speakers. In a group, an ESP32 sink with the AC-4 option decodes it (P4 to 5.1, S3 at 2.0). All other sinks get PCM."
+        "Desktop: channels and immersive to 7.1.4, full or core decoding, and objects on speakers. In a group, an ESP32 sink with the AC-4 option decodes it (P4 to 5.1, S3 at 2.0), and so do hearth-player and Hearth for Android. All other sinks get PCM."
       ],
       [
         "TrueHD encode",
-        "Public API (C++ and C): 1 to 8 channels, 44.1 to 192 kHz, 16, 20 and 24 bits. It does not write MLP. C++: also 1 to 16 object channels, a 7.1 bed and an Atmos substream (provisional).",
+        "Public API (C++ and C): 1 to 8 channels, 44.1 to 192 kHz, 16, 20 and 24 bits. C++: also MLP with 1 to 6 channels, and 1 to 16 object channels, a 7.1 bed and an Atmos substream (provisional).",
         "File: `truehd-encode` to a bare stream, MP4, Matroska, MPEG-TS or `.m2ts` (with an AC-3 core if you want it). `truehd-atmos` writes a 7.1 bed and up to 16 object channels with their metadata (provisional).",
         "File: 1 to 8 channels from WAV files, to a bare stream, Matroska, MP4 or MPEG-TS",
         "Pinned mode: the 5.1 bed rounded to 24 bits, tested over scripted devices only",
@@ -2416,7 +2460,7 @@
         "Test server only",
         "No",
         "No",
-        "Desktop engine, ESP32 sinks and the Android TV sink"
+        "Desktop engine, hearth-player, ESP32 sinks and the Android TV sink"
       ]
     ]
   },
@@ -2550,6 +2594,46 @@
       "action": "Read Hearth status",
       "url": "hearth/",
       "note": "The Qt/QML window has seven pages and builds in CI. The release DMG has only forge and forge-gui. There is no recorded use of the window on a Mac."
+    },
+    {
+      "product": "hearth-player",
+      "platform": "Windows",
+      "variant": "x64",
+      "state": "configured",
+      "artifact": "ZIP (iclforge-hearth-player)",
+      "action": "Read hearth-player",
+      "url": "hearth/player/",
+      "note": "A network sink with no window. Packaging is wired, but no release has carried it yet."
+    },
+    {
+      "product": "hearth-player",
+      "platform": "Linux",
+      "variant": "x86_64",
+      "state": "configured",
+      "artifact": "TGZ, DEB or RPM (iclforge-hearth-player)",
+      "action": "Read hearth-player",
+      "url": "hearth/player/",
+      "note": "A network sink with no window. Packaging is wired, but no release has carried it yet."
+    },
+    {
+      "product": "hearth-player",
+      "platform": "Linux",
+      "variant": "aarch64",
+      "state": "configured",
+      "artifact": "TGZ, DEB or RPM (iclforge-hearth-player)",
+      "action": "Read hearth-player",
+      "url": "hearth/player/",
+      "note": "A network sink with no window. Packaging is wired, but no release has carried it yet."
+    },
+    {
+      "product": "hearth-player",
+      "platform": "macOS",
+      "variant": "Universal (Apple Silicon + Intel)",
+      "state": "configured",
+      "artifact": "ZIP (iclforge-hearth-player)",
+      "action": "Read hearth-player",
+      "url": "hearth/player/",
+      "note": "A network sink with no window. Packaging is wired, but no release has carried it yet. No project maintainer has run it on a Mac."
     },
     {
       "product": "Hearth",
@@ -2715,11 +2799,11 @@
       "product": "Hearth",
       "platform": "Android",
       "variant": "Android TV arm64 (NVIDIA Shield)",
-      "state": "development",
-      "artifact": "No package; a debug APK built from source",
+      "state": "configured",
+      "artifact": "APK (iclforge-hearth-android)",
       "action": "Read Hearth for Android",
       "url": "hearth/android/",
-      "note": "Hearth for Android is a Sendspin sink. A Hearth server sends it AC-3 or E-AC-3. It sends the stream to the receiver, and shows karaoke lyrics. It does not decode, and no release has an APK."
+      "note": "Hearth for Android is a Sendspin sink. A Hearth server sends it a stream. It sends the stream to the receiver, or decodes it, and shows karaoke lyrics. No release has the APK at this time. Install it with adb."
     },
     {
       "product": "Shield Atmos Demo",

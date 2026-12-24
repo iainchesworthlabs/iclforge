@@ -35,6 +35,12 @@ inline constexpr std::string_view kCodecAc3 = "A_AC3";
 // Dolby TrueHD: no CodecPrivate, one access unit (its 4-byte header included) to a SimpleBlock, as
 // FFmpeg's muxer writes it (libs/containers/ERRATA.md, entry C7).
 inline constexpr std::string_view kCodecTruehd = "A_TRUEHD";
+// Read only. Two older names for AC-3 at a half and a quarter of the coded sample rate (bsid 9 and
+// 10), which the registry tells a writer not to use, and MLP, which it registers with one frame to
+// a block as A_TRUEHD has.
+inline constexpr std::string_view kCodecAc3Bsid9 = "A_AC3/BSID9";
+inline constexpr std::string_view kCodecAc3Bsid10 = "A_AC3/BSID10";
+inline constexpr std::string_view kCodecMlp = "A_MLP";
 
 enum class MuxError : std::uint8_t {
     kNoFrames,

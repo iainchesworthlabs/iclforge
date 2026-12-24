@@ -79,7 +79,7 @@ result is incorrect. FFmpeg's `truehd` and `mlp` encoders and its decoder are th
 
 | Carriage | What ICL Forge does |
 |---|---|
-| A bare `.thd` or `.mlp` file | Reads and writes TrueHD, reads MLP |
+| A bare `.thd` or `.mlp` file | Reads and writes TrueHD and MLP |
 | MP4 | An `mlpa` sample entry with a `dmlp` box, in both directions |
 | Matroska | An `A_TRUEHD` track, in both directions |
 | MPEG-2 transport stream | Blu-ray's `stream_type` `0x83`, in both directions |

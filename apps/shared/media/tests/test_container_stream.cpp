@@ -188,6 +188,77 @@ TEST_CASE("index_container_track reads the same track whatever the window", "[co
     }
 }
 
+TEST_CASE("index_container_track unpacks a compressed Matroska track", "[containers][stream]") {
+    using namespace mt::detail;
+    const Streams streams;
+    const auto units = mt::split_truehd(streams.truehd_stream);
+    // Header stripping of one byte that every one of these units is given, and zlib's own format
+    // with the bytes stored: ContentCompAlgo 3 and 0.
+    for (const bool zlib : {false, true}) {
+        CAPTURE(zlib);
+        const Bytes lead{std::byte{0xF8}, std::byte{0x72}};
+        Bytes compression = ebml_uint(0x4254, zlib ? 0 : 3);
+        if (!zlib) {
+            put_bytes(compression, ebml(0x4255, lead));
+        }
+        const Bytes encodings = ebml(0x6D80, ebml(0x6240, ebml(0x5034, compression)));
+        Bytes entry = ebml_uint(0xD7, 1);
+        put_bytes(entry, ebml_uint(0x83, 2));
+        put_bytes(entry, ebml_text(0x86, "A_TRUEHD"));
+        put_bytes(entry, encodings);
+        Bytes cluster = ebml_uint(0xE7, 0);
+        Bytes expected;
+        for (const auto& unit : units) {
+            Bytes block;
+            put_u8(block, 0x81);
+            put_u16(block, 0);
+            put_u8(block, 0x80);
+            if (zlib) {
+                std::uint32_t a = 1;
+                std::uint32_t b = 0;
+                for (const std::byte byte : unit) {
+                    a = (a + std::to_integer<std::uint32_t>(byte)) % 65521;
+                    b = (b + a) % 65521;
+                }
+                const auto size = static_cast<std::uint32_t>(unit.size());
+                put_u16(block, 0x7801);
+                put_u8(block, 1);
+                put_u8(block, static_cast<std::uint8_t>(size & 0xFF));
+                put_u8(block, static_cast<std::uint8_t>(size >> 8));
+                put_u8(block, static_cast<std::uint8_t>(~size & 0xFF));
+                put_u8(block, static_cast<std::uint8_t>((~size >> 8) & 0xFF));
+                put_bytes(block, unit);
+                put_u32(block, (b << 16) | a);
+            } else {
+                put_bytes(expected, lead);
+                put_bytes(block, unit);
+            }
+            put_bytes(expected, unit);
+            put_bytes(cluster, ebml(0xA3, block));
+        }
+        Bytes segment = ebml(0x1654AE6B, ebml(0xAE, entry));
+        put_bytes(segment, ebml(0x1F43B675, cluster));
+        Bytes file = ebml(0x1A45DFA3, ebml_text(0x4282, "matroska"));
+        put_bytes(file, ebml(0x18538067, segment));
+
+        const auto source = std::make_shared<iclforge::apps::MemoryByteSource>(file);
+        auto streamed = iclforge::apps::index_container_track(*source, CodecSet{.truehd = true},
+                                                              {.window_bytes = 5000});
+        REQUIRE(streamed.error.empty());
+        CHECK(streamed.codec == iclforge::apps::TrackCodec::kTruehd);
+        CHECK(streamed.container.samples == units.size());
+        CHECK(streamed.extents.size() == 0);
+        CHECK(iclforge::apps::read_track_bytes(*source, streamed) == expected);
+        CHECK(iclforge::apps::elementary_stream_from_bytes(file, CodecSet{.truehd = true}).bytes ==
+              expected);
+        const auto stream = iclforge::apps::track_source(source, std::move(streamed));
+        REQUIRE(stream->size() == expected.size());
+        Bytes some(100);
+        REQUIRE(stream->read(1000, some) == some.size());
+        CHECK(std::equal(some.begin(), some.end(), expected.begin() + 1000));
+    }
+}
+
 TEST_CASE("index_container_track leaves a bare stream and a transport stream alone",
           "[containers][stream]") {
     const Streams streams;

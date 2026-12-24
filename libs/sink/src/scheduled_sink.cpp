@@ -1,4 +1,4 @@
-#include "scheduled_sink.hpp"
+#include "iclforge/sink/scheduled_sink.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -12,7 +12,7 @@
 #include <utility>
 #include <vector>
 
-namespace iclforge::hearth::player {
+namespace iclforge::sink {
 
 namespace {
 
@@ -46,25 +46,25 @@ ScheduledPcmSink::~ScheduledPcmSink() {
 }
 
 bool ScheduledPcmSink::open(std::uint32_t sample_rate, std::uint16_t channels) {
+    return channels == options_.layout.slots() && open(sample_rate, options_.layout);
+}
+
+bool ScheduledPcmSink::open(std::uint32_t sample_rate, const render::OutputLayout& layout) {
     const std::lock_guard lock(mutex_);
-    if (sample_rate == 0 || channels == 0) {
+    if (sample_rate == 0 || layout.slots() == 0) {
         return false;
     }
-    if (device_open_) {
-        if (!finalized_) {
-            total_underruns_ += counted_underruns();
-        }
-        device_->close();
-        device_open_ = false;
-    }
-    ignored_underruns_ = 0;
-    idle_ = false;
+    close_device_locked();
+    failed_at_us_.reset();
     ended_ = false;
     finalized_ = false;
     stream_bursts_ = 0;
     smoothed_error_us_ = 0.0;
     rate_ = sample_rate;
-    channels_ = channels;
+    layout_ = layout;
+    channels_ = layout.slots();
+    // Nothing is playing for a ramp to be heard over.
+    volume_now_ = volume_target_;
     pending_.clear();
     pending_offset_ = 0;
     next_frame_ = 0;
@@ -167,14 +167,96 @@ bool ScheduledPcmSink::pump() {
     return pump_locked();
 }
 
-bool ScheduledPcmSink::submit_locked(std::span<const float> frames) {
-    if (!device_open_) {
-        if (!device_->open(rate_, channels_)) {
-            return false;
-        }
-        device_open_ = true;
+void ScheduledPcmSink::set_volume(std::int32_t volume, bool muted) {
+    const std::lock_guard lock(mutex_);
+    const double level = static_cast<double>(std::clamp(volume, 0, 100)) / 100.0;
+    volume_target_ = muted ? 0.0F : static_cast<float>(std::pow(level, 1.5));
+}
+
+void ScheduledPcmSink::set_paused(bool paused) {
+    const std::lock_guard lock(mutex_);
+    if (paused_ == paused) {
+        return;
     }
-    return device_->submit(frames);
+    paused_ = paused;
+    if (paused) {
+        close_device_locked();
+    } else {
+        failed_at_us_.reset();
+        drop_due_locked();
+    }
+}
+
+bool ScheduledPcmSink::open_device_locked() {
+    if (device_open_) {
+        return true;
+    }
+    const std::int64_t now = now_us_();
+    if (failed_at_us_ && now - *failed_at_us_ < options_.reopen_period_us) {
+        return false;
+    }
+    if (!device_->open(rate_, layout_)) {
+        failed_at_us_ = now;
+        return false;
+    }
+    failed_at_us_.reset();
+    device_open_ = true;
+    return true;
+}
+
+void ScheduledPcmSink::close_device_locked() {
+    if (device_open_) {
+        if (!finalized_) {
+            total_underruns_ += counted_underruns();
+        }
+        device_->close();
+        device_open_ = false;
+    }
+    ignored_underruns_ = 0;
+    idle_ = false;
+    // The next burst played places the stream again.
+    aligned_ = false;
+    stream_bursts_ = 0;
+    smoothed_error_us_ = 0.0;
+}
+
+void ScheduledPcmSink::drop_due_locked() {
+    if (channels_ == 0) {
+        return;
+    }
+    const std::int64_t now = now_us_();
+    while (!anchors_.empty() && anchors_.front().due_us <= now) {
+        anchors_.pop_front();
+    }
+    const std::uint64_t to =
+        anchors_.empty() ? written_frames_ : std::max(next_frame_, anchors_.front().first_frame);
+    pending_offset_ += static_cast<std::size_t>(to - next_frame_) * channels_;
+    next_frame_ = to;
+}
+
+bool ScheduledPcmSink::submit_locked(std::span<const float> frames) {
+    if (!open_device_locked()) {
+        return false;
+    }
+    if (volume_now_ == volume_target_ && volume_now_ == 1.0F) {
+        return device_->submit(frames);
+    }
+    const float step = 1.0F / std::max(1.0F, static_cast<float>(options_.volume_ramp_us) *
+                                                 static_cast<float>(rate_) / 1e6F);
+    scaled_.assign(frames.begin(), frames.end());
+    float gain = volume_now_;
+    for (std::size_t at = 0; at < scaled_.size(); at += channels_) {
+        gain = gain < volume_target_ ? std::min(volume_target_, gain + step)
+                                     : std::max(volume_target_, gain - step);
+        for (std::size_t channel = 0; channel < channels_; ++channel) {
+            scaled_[at + channel] *= gain;
+        }
+    }
+    if (!device_->submit(scaled_)) {
+        return false;
+    }
+    volume_now_ = gain;
+    return true;
 }
 
 std::uint64_t ScheduledPcmSink::counted_underruns() const {
@@ -184,12 +266,22 @@ std::uint64_t ScheduledPcmSink::counted_underruns() const {
 
 bool ScheduledPcmSink::pump_locked() {
     bool worked = false;
+    if (paused_) {
+        drop_due_locked();
+    } else if (device_open_ && !device_->running()) {
+        // The device went away under the stream: its queue went with it.
+        close_device_locked();
+        failed_at_us_ = now_us_();
+    }
+    if (!device_open_ && failed_at_us_) {
+        drop_due_locked();
+    }
     if (device_open_ && idle_ && pending_.size() > pending_offset_) {
         ignored_underruns_ += device_->underruns() - idle_mark_;
         idle_ = false;
     }
     const std::size_t channels = channels_;
-    while (channels != 0 && pending_.size() > pending_offset_) {
+    while (!paused_ && channels != 0 && pending_.size() > pending_offset_) {
         const std::int64_t now = now_us_();
         const std::size_t available = (pending_.size() - pending_offset_) / channels;
         if (!anchors_.empty() && anchors_.front().first_frame <= next_frame_) {
@@ -200,10 +292,9 @@ bool ScheduledPcmSink::pump_locked() {
             }
             // Opened now, so that the delay it adds is in the measure; the silence or the frames
             // that follow are queued at once.
-            if (!device_open_ && !device_->open(rate_, channels_)) {
+            if (!open_device_locked()) {
                 break;
             }
-            device_open_ = true;
             const std::uint64_t held = device_->pending_frames();
             const std::int64_t heard_at = now + static_cast<std::int64_t>(held * 1'000'000 / rate_);
             const std::int64_t error = heard_at - anchor.due_us;
@@ -311,4 +402,4 @@ bool ScheduledPcmSink::pump_locked() {
     return worked;
 }
 
-}  // namespace iclforge::hearth::player
+}  // namespace iclforge::sink

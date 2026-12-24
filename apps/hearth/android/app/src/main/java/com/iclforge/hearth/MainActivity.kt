@@ -13,7 +13,7 @@ import kotlin.math.max
 /**
  * The app's one screen. It is the lyric view (S2 to S8, which takes
  * the whole surface) while lyrics are held or a stream is playing, and otherwise the status screen:
- * starting (S0: waiting for the network or the receiver), idle (S1: the name, the address, who it is
+ * starting (S0: waiting for the network), idle (S1: the name, the address, who it is
  * paired with or waiting for, the code a server asked to pair by) or attention (S10: the sink did not
  * start, the receiver would not take a stream, the link dropped). It reads the native sink by polling,
  * as Hearth's own live view does: the sink calls no one back.
@@ -185,9 +185,8 @@ class MainActivity : Activity() {
                 running = running,
                 startError = startError,
                 address = network?.address,
-                routeReady = formats.isNotEmpty(),
                 linkNews = LinkHealth.news(SystemClock.uptimeMillis()),
-                streaming = streaming,
+                decoding = status.playingFor?.output == "pcm",
             ),
         )
         val port = if (running) NativeSink.port() else 0

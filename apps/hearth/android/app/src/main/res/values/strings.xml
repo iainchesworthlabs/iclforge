@@ -40,12 +40,10 @@
     <string name="vocals_v1">V1</string>
     <string name="vocals_v2">V2</string>
     <string name="vocals_none">None</string>
-    <string name="sheet_vocals_note">Goes to the server.\nTV plays as coded.</string>
+    <string name="sheet_vocals_note">The server decides.\nThen decoded here.</string>
     <!-- The starting, idle and attention screens (S0, S1, S10). -->
     <string name="starting_network">Waiting for the network</string>
     <string name="starting_network_hint">Check that the box is connected to your network.</string>
-    <string name="starting_receiver">Waiting for the receiver</string>
-    <string name="starting_receiver_hint">Turn the receiver on and check that the box\'s HDMI output goes to it.</string>
     <string name="paired_with">Paired with %1$s</string>
     <string name="a_server">a server</string>
     <string name="waiting_server">Waiting for a server</string>
@@ -54,6 +52,8 @@
     <!-- A paired sink that has never played: pairing is not yet a group (the desktop's first-run dialog). -->
     <string name="group_hint">To play, add this sink to a group on Hearth\'s Network page: a group of one plays to a single sink.</string>
     <string name="passes_through">Passes through %1$s</string>
+    <!-- Under it, or in its place, when the HDMI route takes no coded format. -->
+    <string name="decodes_here">Decodes every format here</string>
     <string name="attention">Attention</string>
     <string name="attention_not_started_hint">Quit and open Hearth again. If it keeps happening, restart the box.</string>
     <string name="attention_refused">The receiver did not accept this stream.</string>

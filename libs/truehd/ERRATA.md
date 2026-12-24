@@ -1669,3 +1669,29 @@ before it, and the limit of `max_chan` to `max_matrix_chan` holds only for a sub
 refused. Evidence: with this reading all 805 access units of the sample decode, the 12 lossless checks pass, and the 32,200 samples are those of FFmpeg
 9.1's decode, bit for bit; `tools/references/truehd_syntax.py`, which does not check the range, gives the same samples. Tests: `test_syntax.cpp` and
 `test_decoder.cpp` build such a header and such a stream.
+
+**103. The MLP streams the encoder writes (TH spec §1.4, §5.2, App. D; entries 16, 17 and 40).** With `EncoderConfig::kind` = `kMlp` the encoder writes
+0xF8726FBB: one substream of 1 to 6 channels, 16, 20 or 24 bit words, at the six sample rates. The segments, restart headers, filters, matrices, codebooks and
+checks are those of a TrueHD substream 0; only the major sync differs. `format_info` is §5.2's: the word length and the rate of group 1, 0xF for both fields of
+group 2 (absent), and the arrangement of App. D. The specification does not describe three fields, so their values are the ones that FFmpeg 6.1.1's `mlp` encoder,
+run as a program over 6 rates, 14 layouts and 2 word lengths, puts in its streams:
+
+| Field | Value |
+|---|---|
+| `flags` | 0x4000 |
+| `substream_info` | 0x04, plus 1 for one or two channels, plus 2 at 176.4 and 192 kHz |
+| byte 0 after it | a rate code in the high five bits (9, 13, 17 at 44.1, 88.2, 176.4 kHz; 10, 14, 18 at 48, 96, 192), then 4 + the word length code |
+| byte 1 | one bit for each channel, from bit 0 |
+| bytes 2, 3 and 6 | 0 |
+| bytes 4 and 5 | 0x80 |
+| byte 7 | by arrangement: 0x1F for 0, 2, 8 and 11; 0x1B for 1; 0x19 for 3; 0x03 for 4; 0x1A for 7; 0x18 for 9; 0x02 for 10; 0x00 for 12 |
+
+The arrangements are the 11 that this encoder writes too; the other ten of App. D put the channels in another order, and are refused. **Provisional:** the 20 bit
+code in byte 0, which no FFmpeg stream has, and whether a DVD-Audio player asks for anything more (the disc allows two channels at 176.4 and 192 kHz). There is no
+downmix presentation: a stream of two substreams needs a `substream_info` that no MLP stream here shows. **Checked:** FFmpeg's strict decode returns the source of
+the 11 `mlp-` cases of `verify_truehd_encode_interop.py`, sample for sample. The last unit has no end-of-stream marker (entry 14): FFmpeg writes none
+in MLP, and its MLP decoder refuses a unit that has one. A source that does not fill the last unit is thus followed by up to one unit of zero samples. `test_encoder_mlp.cpp` holds the fields and the round trip.
+
+**Tools that stay unwritten.** The IIR filter: question 91 measured no gain on real recordings. The LSB bypass outside `kBedMatrices`: it carries the low bit that a
+matrix with a gain of 2 on its own channel loses, and the pair matrices have a gain of 1. A negative output shift: it gains headroom (question 7), which the encoder finds
+by lowering the gains of a downmix instead, and FFmpeg's decoder does not apply it, so every player that uses FFmpeg would give other samples than the source.

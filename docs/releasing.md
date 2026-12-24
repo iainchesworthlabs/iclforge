@@ -397,6 +397,10 @@ A release has one package for each operating system and architecture. If two com
 | Linux | aarch64, such as Raspberry Pi 4 and 5 | linux-gcc-arm64 | `.tar.gz`, `.zip`, `.deb`, `.rpm` | The same as x86_64 |
 | macOS | arm64 and x86_64 (universal) | macos-llvm and macos-llvm-x64, joined by `package-macos-universal` | `.dmg` | `.zip`, which can be missing |
 | Android (Shield) | arm64 | build-android | `.apk` | None |
+| Android TV (Hearth for Android) | arm64 | build-android-hearth | `iclforge-hearth-android-*.apk` | None |
+| hearth-player, Windows | x64 | windows-msvc | `iclforge-hearth-player-*-win64.zip` | None |
+| hearth-player, Linux | x86_64 and aarch64 | linux-gcc and linux-gcc-arm64 | `iclforge-hearth-player-*-Linux-<arch>.tar.gz` and `.zip`, `iclforge-hearth-player_*.deb`, `.rpm` | None |
+| hearth-player, macOS | arm64 and x86_64 (universal) | `package-macos-universal` | `iclforge-hearth-player-*-Darwin.zip` | None |
 | Crucible, Windows | x64 | windows-msvc | `iclforge-crucible-*-win64.zip` | None |
 | Crucible, macOS | arm64 and x86_64 (universal) | `package-macos-universal` | `iclforge-crucible-*-Darwin.zip` | None |
 | Hearth, macOS | arm64 and x86_64 (universal) | `package-macos-universal` | `iclforge-hearth-*-Darwin.zip` | None |
@@ -414,6 +418,10 @@ A release also has the packages of Hearth ([Hearth](hearth/index.md)), a `forge-
 Then the job opens the packages and starts `forge`, `forge-gui` and Hearth. If one of these steps fails, the release stops. The job also tries to make the library archive, but the release continues if that fails.
 
 The two builds send their files as a tar file. GitHub artifacts do not keep the execute permission or the symbolic links, and an application without them does not start. The `.dmg` of `v0.11.0-beta.1` has this fault.
+
+**hearth-player.** [The sink with no window](hearth/player.md) has its own package, because it does not need Qt. `tools/ci/check_hearth_package.py` reads the archive on each platform. It refuses an archive that has Qt or has no licence notices.
+
+**Hearth for Android.** The job that makes this APK can fail without a stop of the run (`continue-on-error`). But the release needs the APK, and stops if it is not there.
 
 **Linux packages.** Each Linux library has three packages, like other C libraries:
 

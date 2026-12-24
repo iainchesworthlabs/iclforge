@@ -178,6 +178,8 @@ int main(int argc, char** argv) {
         const std::string_view arg = argv[i];
         if (option(arg, "bits", value)) {
             config.bits = std::atoi(value.c_str());
+        } else if (option(arg, "kind", value)) {
+            config.kind = value == "mlp" ? StreamKind::kMlp : StreamKind::kTrueHd;
         } else if (option(arg, "restart", value)) {
             config.restart_interval_units = std::atoi(value.c_str());
         } else if (option(arg, "order", value)) {

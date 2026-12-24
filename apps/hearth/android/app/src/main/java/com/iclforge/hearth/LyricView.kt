@@ -467,12 +467,12 @@ class LyricView(context: Context) : View(context) {
                 button(entry.first, RectF(x, y, edge, y + target), context.getString(entry.second.second),
                     askedVocals == entry.second.first)
             }
-            // What the request can and cannot do here: the stream is handed on as it is coded.
+            // The stream is handed on as it is coded, so a press is heard only once the server has answered it.
             if (route == "passthrough") {
                 val room = (right - edge - 24f * u).toInt()
                 if (room > 0) {
-                    // Two short lines: the one thing the row cannot say with a button is that this sink
-                    // plays the stream as it is coded.
+                    // Two short lines: the one thing the row cannot say with a button is that the server
+                    // decides, and that the stream is then decoded here.
                     val note = layoutOf(context.getString(R.string.sheet_vocals_note), Tokens.SMALL_U, u, room, 400, 2)
                     note.paint.color = Tokens.MUTED
                     canvas.save()

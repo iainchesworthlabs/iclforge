@@ -131,6 +131,14 @@ std::unique_ptr<sink::BurstLink> SharedAudio::make_link() {
     return std::make_unique<Link>(*this, id);
 }
 
+void SharedAudio::release() {
+    const std::lock_guard lock(mutex_);
+    if (track_.running()) {
+        track_.stop();
+    }
+    owner_ = 0;
+}
+
 std::vector<sendspin::player::DataType> SharedAudio::routes() const {
     std::vector<sendspin::player::DataType> types;
     const std::expected<std::vector<audio::RenderDeviceInfo>, audio::PassthroughError> devices =
@@ -148,8 +156,7 @@ std::vector<sendspin::player::DataType> SharedAudio::routes() const {
             types.push_back(sendspin::player::DataType::kEac3);
         }
         // TrueHD only where the route takes the eight-channel track: the bridge's isLinkSupported()
-        // said yes. A server then sends its access units; where it does not, it sends PCM (the
-        // fallback chain), and nothing is transcoded.
+        // said yes. Where it does not, the access units are decoded here.
         if (device.supports_mat_passthrough &&
             std::ranges::find(types, sendspin::player::DataType::kTruehd) == types.end()) {
             types.push_back(sendspin::player::DataType::kTruehd);

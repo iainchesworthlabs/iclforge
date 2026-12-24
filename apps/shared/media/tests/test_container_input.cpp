@@ -80,6 +80,20 @@ TEST_CASE("sniff_container does not mistake a repetitive elementary stream for M
     CHECK(iclforge::apps::sniff_container(stream) == iclforge::apps::ContainerKind::kUnknown);
 }
 
+TEST_CASE("sniff_container knows an MP4 by any box that can lead one", "[containers][io2]") {
+    for (const std::string_view type : {"ftyp", "styp", "moov", "moof", "mdat", "free", "skip",
+                                        "wide", "sidx", "ssix", "emsg", "prft", "pdin"}) {
+        CAPTURE(type);
+        Bytes head(64, std::byte{0x00});
+        head[3] = std::byte{0x10};
+        std::ranges::copy(std::as_bytes(std::span{type}), head.begin() + 4);
+        CHECK(iclforge::apps::sniff_container(head) == iclforge::apps::ContainerKind::kMp4);
+    }
+    Bytes other(64, std::byte{0x00});
+    std::ranges::copy(std::as_bytes(std::span{std::string_view{"trak"}}), other.begin() + 4);
+    CHECK(iclforge::apps::sniff_container(other) == iclforge::apps::ContainerKind::kUnknown);
+}
+
 TEST_CASE("sniff_container still finds a real MPEG-TS packet grid", "[containers][io2]") {
     // The negative case beside the one above: a plain 0x47 recurrence with
     // no valid frame header anywhere in it (the read_frame_header check

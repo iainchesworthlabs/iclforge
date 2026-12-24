@@ -345,7 +345,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 The project gives the NDK path to vcpkg with `ANDROID_NDK_HOME`. It does not build the desktop applications of Hearth (`ICLFORGE_BUILD_HEARTH_APPS=OFF`), and builds only the `iclforge_hearth_jni` target. The first build takes about 25 minutes, because it builds the packages. With a full cache it takes about 2 minutes. The debug APK is 4.3 MB, and the release APK is 3.5 MB.
 
-These are the results on a 2017 Shield (Android 11) on 2026-10-12:
+These are the results of the first build on a 2017 Shield (Android 11) on 2026-10-12. For what the app plays now, see [Hearth for Android](../hearth/android.md):
 
 - The application starts a foreground service, and announces `Hearth on SHIELD` as `_sendspin._tcp` on port 8928.
 - `hearth-testserver` paired with it by the code on the screen, and played an AC-3 5.1 file two times. **158 of 158 bursts played, with no underruns and no late, dropped or invalid bursts.** That build counted the bursts and did not send them to HDMI.

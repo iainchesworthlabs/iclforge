@@ -358,6 +358,46 @@ TEST_CASE("passthrough: the link is kept alive after a stream ends, then closed,
     CHECK_FALSE(run.link.is_open());
 }
 
+TEST_CASE(
+    "passthrough: a muted stream goes out as null bursts, and its bursts come back with the sound",
+    "[sink][passthrough]") {
+    Run run;
+    REQUIRE(run.out.start({.data_type = ac::DataType::kAc3, .sample_rate = 48000}));
+    std::size_t next = 0;
+    for (; run.clock.now <= 2'600'000; run.clock.now += 4'000) {
+        if (run.clock.now == 1'000'000) {
+            run.out.set_volume(100, true);
+        } else if (run.clock.now == 1'400'000) {
+            run.out.set_volume(100, false);
+        }
+        for (; next < 40; ++next) {
+            const std::int64_t due = 600'000 + static_cast<std::int64_t>(next) * kPeriodUs;
+            if (due - 500'000 > run.clock.now) {
+                break;
+            }
+            write_burst(run.out, payload_of(next), due);
+        }
+        run.out.pump();
+    }
+
+    const auto slots = run.slots_of(0, 40);
+    std::size_t heard = 0;
+    for (std::size_t index = 0; index < slots.size(); ++index) {
+        INFO("burst " << index);
+        // Due 600 ms in and every 32 ms: the mute covers 400 ms of them, moved on by what the
+        // device had taken when it came.
+        if (index < 12 || index >= 34) {
+            CHECK(slots[index].has_value());
+        }
+        heard += slots[index] ? 1U : 0U;
+    }
+    CHECK(heard >= 25);
+    CHECK(heard <= 30);
+    // The receiver was never left without bursts.
+    CHECK(run.link.closes == 0);
+    CHECK(run.out.counts().units == 40);
+}
+
 TEST_CASE("passthrough: a format the link refuses is not written, and what is sent for it is dropped",
           "[sink][passthrough]") {
     Run run;

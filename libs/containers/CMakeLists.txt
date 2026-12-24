@@ -21,7 +21,10 @@
 set(_containers_sources src/iec61937/iec61937.cpp src/iec61937/mat.cpp)
 set(_containers_not_built "")
 if(ICLFORGE_BUILD_MATROSKA)
-    list(APPEND _containers_sources src/matroska/matroska.cpp src/matroska/reader.cpp
+    list(APPEND _containers_sources
+        src/matroska/inflate.cpp
+        src/matroska/matroska.cpp
+        src/matroska/reader.cpp
         src/matroska/text.cpp)
 else()
     list(APPEND _containers_not_built matroska)

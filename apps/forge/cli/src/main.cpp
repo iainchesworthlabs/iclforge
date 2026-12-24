@@ -393,14 +393,15 @@ constexpr std::array<Command, 50> kCommands{{
      topic::kStdio | topic::kAc4Encode | topic::kContentSignature,
      Needs::kNothing,
      [](const Args& x) { return run_ac4_encode(x.str(1), x.str(2), x.u32(3, 192), x.meta); }},
-    {"truehd-encode", 3, "<in.wav> <out.thd|out.mkv|out.mp4|out.ts|out.m2ts>",
+    {"truehd-encode", 3, "<in.wav> <out.thd|out.mlp|out.mkv|out.mp4|out.ts|out.m2ts>",
      "Encodes 1 to 8 channels of 16 or 24 bit PCM to a lossless TrueHD stream. The rate is 44.1, "
      "48, 88.2, 96, 176.4 or 192 kHz. The speakers come from the channel mask of the WAV. Without "
      "a mask, the order is that of TrueHD (L R C LFE Ls Rs Lrs Rrs). src=, map= and offset= put "
      "the channels of more than one WAV at TrueHD channels. The output is a bare stream, or "
-     "Matroska, MP4 or a Blu-ray transport stream for a .mkv, .mp4, .ts or .m2ts name. A decode gives "
-     "the same samples, bit for bit, and the strict decode of FFmpeg does too. Each restart "
-     "interval (truehd-restart=, default 128 access units) has FIR prediction (truehd-fir-order=) "
+     "Matroska, MP4 or a Blu-ray transport stream for a .mkv, .mp4, .ts or .m2ts name. A .mlp name "
+     "gives an MLP stream of 1 to 6 channels, with a peak rate of 9600 kbit/s and no downmix or "
+     "channel meaning. A decode gives the same samples, bit for bit, and the strict decode of "
+     "FFmpeg does too. Each restart interval (truehd-restart=, default 128 access units) has FIR prediction (truehd-fir-order=) "
      "and a pair matrix where it helps (truehd-matrix=). The encoder uses the shortest of three "
      "codebooks or raw residuals. With truehd-downmix=standard, the 2 and 6 channel presentations "
      "are a stereo and a 5.1 downmix of the source (truehd-downmix-gains=). With none, they are "

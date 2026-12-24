@@ -201,7 +201,8 @@ We wrote this library from the TrueHD (MLP) Reference Specification, which is no
 | Category | Feature | Status | Priority | Criticality | Notes |
 |---|---|---|---|---|---|
 | **Codec** | TrueHD and MLP decoder (`iclforge::truehd`) | 🟢 | Medium | Important | Substreams 0 to 3, all the tools and all the checks. The same samples as FFmpeg on 25 streams ([TrueHD and MLP](truehd.md)) |
-| | TrueHD encoder (`iclforge::truehd::Encoder`, `forge truehd-encode`, `iclforge_truehd_encoder_*`) | 🟢 | Medium | Important | 1 to 8 channels, 44.1 to 192 kHz, 16, 20 and 24 bits. FFmpeg returns each sample (43 cases and a fuzz test). It does not write MLP, IIR, LSB bypass, heavy DRC or noise ([TrueHD and MLP](truehd.md)) |
+| | TrueHD encoder (`iclforge::truehd::Encoder`, `forge truehd-encode`, `iclforge_truehd_encoder_*`) | 🟢 | Medium | Important | 1 to 8 channels, 44.1 to 192 kHz, 16, 20 and 24 bits. FFmpeg returns each sample (43 cases and a fuzz test). It does not write IIR, LSB bypass, heavy DRC or noise ([TrueHD and MLP](truehd.md)) |
+| | MLP encoder (`EncoderConfig::kind`, `forge truehd-encode` with a `.mlp` output) | 🟢 | Low | Nice-to-have | 1 to 6 channels in one substream. FFmpeg returns each sample (11 cases). The C API, the bindings and the GUI do not write it ([TrueHD and MLP](truehd.md)) |
 | | IIR, LSB bypass, block data length, permuted `ch_assign`, extra data, 16-channel substream | 🟡 | Medium | Important | Decoded. FFmpeg agrees for the first four and for extra data. There is no external reference for the layout of the extra data, the terminators and the substream with 16 channels. [Validation](../verification.md#truehd-and-mlp) has the result for each function |
 | | Noise generators 0 and 1 | 🟡 | Low | Nice-to-have | FFmpeg agrees with both on streams that we made, and three DEE streams are correct. Some values come from FFmpeg, and not from the specification (ERRATA question 5, entry 44 and question 43) |
 | | Heavy DRC | 🔴 | Low | Nice-to-have | Not read: the specification does not tell you where the bits are (ERRATA open question 10) |
@@ -300,7 +301,7 @@ We wrote this library from the TrueHD (MLP) Reference Specification, which is no
 | | MP4 `moov`-after-`mdat` demux from a pipe | 🔴🔵 | Low | Optional | Refused with the reason. Accepted: a pipe cannot go back. Use a file, or `demux()` with all the data |
 | | MP4 protected tracks (Common Encryption, `enca`) | 🔴🔵 | Low | Optional | Refused with the method, the original format and the default KID (`DemuxError::kProtectedTrack`). Accepted: nothing decrypts |
 | | Fragmented MP4 / CMAF | 🟢 | High | Essential | With AC-4 of TS 103 190-2 Annex H |
-| | Matroska | 🟢 | Medium | Important | Write and read: AC-3, E-AC-3 and TrueHD (`A_TRUEHD`) |
+| | Matroska | 🟢 | Medium | Important | Write and read: AC-3, E-AC-3 and TrueHD (`A_TRUEHD`). Read only: MLP (`A_MLP`), the older names of AC-3 (`A_AC3/BSID9` and `A_AC3/BSID10`), and tracks compressed with zlib or header stripping |
 | | Matroska AC-4 | 🔴🔵 | Low | Out-of-scope | Refused. Accepted: Matroska has no codec ID for AC-4 (examined 2026-10-10) |
 | | Matroska AC-3 core + E-AC-3 extension | 🔴🔵 | Low | Optional | Refused. Accepted: no codec ID names a stream that is both. `forge decode` reads it, and MP4 and MPEG-TS can contain it |
 | | MPEG-TS (DVB and ATSC for AC-3/E-AC-3; Blu-ray and M2TS for these and TrueHD) | 🟢 | High | Essential | Write and read. The descriptors come from `scan`. TrueHD is `stream_type` 0x83 |

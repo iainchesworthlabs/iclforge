@@ -620,7 +620,7 @@ TEST_CASE("every TrueHD fixture decoded, encoded and decoded again through the C
     const nlohmann::json fixtures = manifest()["fixtures"];
     for (const nlohmann::json& fixture : fixtures) {
         if (fixture["codec"] != "truehd") {
-            continue;  // the encoder writes TrueHD, not MLP
+            continue;  // this case is about TrueHD
         }
         const std::string name = fixture["name"];
         DYNAMIC_SECTION(name) {

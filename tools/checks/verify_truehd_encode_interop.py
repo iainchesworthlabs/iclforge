@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Holds the TrueHD encoder to FFmpeg's strict decode, and to FFmpeg's own encoder for size.
+"""Holds the TrueHD and MLP encoder to FFmpeg's strict decode, and to FFmpeg's own encoder for size.
 
 For each case of a matrix of rates, channel counts, widths and signals (real music, speech and
 5.1 programme material from testdata/audio, tones, noise, silence, full-scale squares, impulses):
@@ -11,8 +11,8 @@ For each case of a matrix of rates, channel counts, widths and signals (real mus
   * FFmpeg's strict decode of the stream (-v error -xerror -err_detect
     crccheck+bitstream+buffer+explode) must give back the source samples exactly. The codec is
     lossless, so this is a comparison of bytes, not an SNR;
-  * where FFmpeg's TrueHD encoder writes the same layout, its stream's size is recorded beside
-    ours, and --max-size-ratio turns a larger stream into a failure.
+  * where FFmpeg's TrueHD (or MLP) encoder writes the same layout, its stream's size is recorded
+    beside ours, and --max-size-ratio turns a larger stream into a failure.
 
 Channel order: FFmpeg's decoder may return the channels of a layout in its own order; a case whose
 only difference is a permutation of channels is reported as such, with the permutation, and fails
@@ -63,12 +63,16 @@ def write_wav(path, rate, samples, container_bits):
     path.write_bytes(header + body)
 
 
+# The argument of a case that is written as MLP (0xF8726FBB).
+MLP = "kind=mlp"
+
 # The encoder tool's key=value arguments, as `forge truehd-encode` spells them. `bits=` has no
 # counterpart: forge reads the width from the WAV file (a 20 bit source is a 24 bit file whose low
 # bits are clear, which the encoder sends as an output shift).
 FORGE_ARGUMENTS = {
     "downmix=standard": ["truehd-downmix=standard"],
     "rate-violations=1": ["truehd-rate-check=lenient"],
+    MLP: [],  # forge takes it from the name of the output, .mlp
 }
 FORGE_PREFIXES = {"restart=": "truehd-restart=", "order=": "truehd-fir-order="}
 
@@ -88,9 +92,26 @@ def forge_arguments(extra):
     return out
 
 
+def codec_of(path):
+    return "mlp" if path.suffix == ".mlp" else "truehd"
+
+
+def without_mlp_fill(pcm, expected, channels, rate):
+    # An MLP stream has no end-of-stream marker, so its last access unit keeps the zero samples that
+    # fill it (libs/truehd/ERRATA.md entry 103). Anything else after the source stays, and differs.
+    frame = 4 * channels
+    unit = 40 * (rate // 44100)
+    length = len(expected) // frame
+    fill = -length % unit * frame
+    if len(pcm) == len(expected) + fill and pcm.endswith(bytes(fill)):
+        return pcm[: len(expected)]
+    return pcm
+
+
 def ffmpeg_decode(path):
+    codec = codec_of(pathlib.Path(path))
     result = subprocess.run(
-        ["ffmpeg", "-hide_banner", *STRICT, "-f", "truehd", "-i", str(path), "-f", "s32le", "-"],
+        ["ffmpeg", "-hide_banner", *STRICT, "-f", codec, "-i", str(path), "-f", "s32le", "-"],
         capture_output=True,
         check=False,
     )
@@ -99,8 +120,8 @@ def ffmpeg_decode(path):
     return result.stdout, ""
 
 
-def ffmpeg_reference_size(wav, scratch):
-    out = scratch / "reference.thd"
+def ffmpeg_reference_size(wav, scratch, codec="truehd"):
+    out = scratch / f"reference.{codec}"
     result = subprocess.run(
         [
             "ffmpeg",
@@ -111,11 +132,11 @@ def ffmpeg_reference_size(wav, scratch):
             "-i",
             str(wav),
             "-c:a",
-            "truehd",
+            codec,
             "-strict",
             "-2",
             "-f",
-            "truehd",
+            codec,
             str(out),
         ],
         capture_output=True,
@@ -250,6 +271,17 @@ def cases(full):
         ("synth-st48-nomatrix", ("synth", "tone"), 48000, 2, 24, 1.0, []),
         ("synth-st48-oddlength", ("synth", "mixed"), 48000, 2, 24, 0.5017, []),
         ("synth-st48-tiny", ("synth", "noise"), 48000, 2, 24, 0.0009, []),
+        ("mlp-music-st48-s24", ("flac", "programme_music_stereo.flac"), 48000, 2, 24, 3.0, [MLP]),
+        ("mlp-music-st44-s16", ("flac", "programme_music_stereo.flac"), 44100, 2, 16, 3.0, [MLP]),
+        ("mlp-speech-mono96", ("flac", "programme_speech_stereo.flac"), 96000, 1, 24, 2.0, [MLP]),
+        ("mlp-music-st192-s24", ("flac", "programme_music_stereo.flac"), 192000, 2, 24, 1.0, [MLP]),
+        ("mlp-3ch-48-s20", ("synth", "mixed"), 48000, 3, 20, 1.0, [MLP]),
+        ("mlp-4ch-48-s16", ("synth", "sweep"), 48000, 4, 16, 1.0, [MLP]),
+        ("mlp-5ch-88-s24", ("synth", "tone"), 88200, 5, 24, 1.0, [MLP]),
+        ("mlp-ref51-48-s24", ("ref51",), 48000, 6, 24, 3.0, [MLP]),
+        ("mlp-ref51-96-s16", ("ref51",), 96000, 6, 16, 2.0, [MLP]),
+        ("mlp-st48-square", ("synth", "square"), 48000, 2, 24, 1.0, [MLP]),
+        ("mlp-st48-oddlength", ("synth", "mixed"), 48000, 2, 24, 0.5017, [MLP]),
     ]
     if not full:
         return quick
@@ -352,7 +384,8 @@ def main():
             note = ""
             source = build_source(spec, rate, channels, bits, seconds, args.seed)
             wav = scratch / f"{name}.wav"
-            stream = scratch / f"{name}.thd"
+            codec = "mlp" if MLP in extra else "truehd"
+            stream = scratch / f"{name}.{'mlp' if codec == 'mlp' else 'thd'}"
             # A 16 bit source is a 16 bit file; a 20 bit one is a 24 bit file whose low 4 bits are
             # clear, which the encoder tool is told to read as 20 bits wide.
             if bits == 16:
@@ -384,6 +417,8 @@ def main():
                 pcm, error = ffmpeg_decode(stream)
                 ordered = source[:, FFMPEG_ORDER[channels]] if channels in FFMPEG_ORDER else source
                 expected = (ordered.astype(np.int64) << (32 - bits)).astype("<i4").tobytes()
+                if pcm is not None and codec == "mlp":
+                    pcm = without_mlp_fill(pcm, expected, channels, rate)
                 if pcm is None:
                     problems.append(f"ffmpeg strict decode failed: {error}")
                 elif pcm != expected:
@@ -400,7 +435,7 @@ def main():
                             f"{len(pcm)} vs {len(expected)} bytes)"
                         )
                 ours = stream.stat().st_size
-                reference = ffmpeg_reference_size(wav, scratch) if channels <= 6 else None
+                reference = ffmpeg_reference_size(wav, scratch, codec) if channels <= 6 else None
                 size = f"{ours:>9d} B"
                 if reference:
                     ratio = ours / reference
