@@ -31,15 +31,15 @@ std::vector<char32_t> points(std::string_view text) {
 
 }  // namespace
 
-TEST_CASE("a name is 1 to 32 bytes of text with nothing invisible and no space at either end", "[devname]") {
+TEST_CASE("a name is 1 to 64 bytes of text with nothing invisible and no space at either end", "[devname]") {
     CHECK(check_name("hearth-a1b2c3").ok());
     CHECK(check_name("Sitting room").ok());
     CHECK(check_name("Dad's study (TV) #2").ok());
     CHECK(check_name("K\xC3\xBC" "che").ok());  // Kuche with an umlaut
-    CHECK(check_name(std::string(32, 'x')).ok());
+    CHECK(check_name(std::string(64, 'x')).ok());
 
     CHECK(check_name("").problem == Problem::empty);
-    CHECK(check_name(std::string(33, 'x')).problem == Problem::too_long);
+    CHECK(check_name(std::string(65, 'x')).problem == Problem::too_long);
     CHECK(check_name(" Attic").problem == Problem::edge_space);
     CHECK(check_name("Attic ").problem == Problem::edge_space);
     CHECK(check_name(" ").problem == Problem::edge_space);
@@ -67,13 +67,19 @@ TEST_CASE("a name that is not well-formed UTF-8 is refused", "[devname]") {
 }
 
 TEST_CASE("the limit is bytes, so an accented letter costs two", "[devname]") {
-    // Sixteen two-byte letters fill the 32 bytes exactly.
+    // Thirty-two two-byte letters fill the 64 bytes exactly.
     std::string full;
-    for (int i = 0; i < 16; ++i) {
+    for (int i = 0; i < 32; ++i) {
         full += "\xC3\xA9";
     }
     CHECK(check_name(full).ok());
     CHECK(check_name(full + "x").problem == Problem::too_long);
+}
+
+TEST_CASE("an mDNS instance holds a byte less than a name, and is cut between letters", "[devname]") {
+    CHECK(iclforge::devname::instance_label("Kitchen") == "Kitchen");
+    CHECK(iclforge::devname::instance_label(std::string(64, 'x')) == std::string(63, 'x'));
+    CHECK(iclforge::devname::instance_label(std::string(62, 'x') + "\xC3\xA9") == std::string(62, 'x'));
 }
 
 TEST_CASE("every problem has words for the screen and the route", "[devname]") {
@@ -230,16 +236,16 @@ TEST_CASE("the editor refuses keys that would not fit or are not offered", "[dev
     CHECK_FALSE(editor.press(""));
     CHECK(editor.text().empty());
 
-    for (int i = 0; i < 32; ++i) {
+    for (int i = 0; i < 64; ++i) {
         CHECK(editor.press("a"));
     }
     CHECK(editor.bytes_left() == 0);
     CHECK_FALSE(editor.press("a"));
     CHECK_FALSE(editor.can_press("\xC3\xA9"));
-    CHECK(editor.text().size() == 32);
+    CHECK(editor.text().size() == 64);
 
     // One byte left cannot take a two-byte letter, but takes an ASCII one.
-    Editor nearly(std::string(31, 'a'));
+    Editor nearly(std::string(63, 'a'));
     CHECK(nearly.bytes_left() == 1);
     CHECK_FALSE(nearly.can_press("\xC3\xA9"));
     CHECK(nearly.can_press("b"));

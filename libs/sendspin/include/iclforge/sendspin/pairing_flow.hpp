@@ -1,7 +1,9 @@
 #pragma once
 
 #include <array>
+#include <atomic>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <string>
@@ -17,9 +19,9 @@
 #include "iclforge/sendspin/noise.hpp"
 #include "iclforge/sendspin/pairing_messages.hpp"
 
-// Sendspin's pairing flows (pairing.md): the Pairing PSK Flow, the Dynamic Pairing Code Flow
-// with its rounds, and the Static Pairing Code Flow with its window, from the client's side
-// (ClientPairing) and the server's (ServerPairing).
+// Sendspin's pairing flows (pairing.md): the Pairing PSK Flow, and the Dynamic and Static Pairing
+// Code Flows, which a window opened on the client gates, from the client's side (ClientPairing) and
+// the server's (ServerPairing).
 //
 // Each object is one pairing attempt on one connection. It is given the pairing messages the
 // peer sends and the operator's or device's actions, and answers with the message texts to
@@ -50,54 +52,92 @@ using Code = std::variant<std::string, std::array<std::uint8_t, 24>>;
 
 // --- The client -----------------------------------------------------------------------
 
-// What outlives one attempt on the client (pairing.md, Rounds and Pairing Window): the rounds
-// since the last verified server_kc, counted across attempts and servers, and the static
-// code's window. One per client, shared by its connections, which the client's owner
-// serialises as it does every call on them.
-struct ClientPairingState {
-    // The Dynamic Pairing Code Flow's round limit. A round counts from its server/pair-init,
-    // when the code is emitted, whether it ends in a failed server_kc, with the attempt or
-    // abandoned; a verified server_kc resets the count.
-    static constexpr std::uint32_t kRoundLimit = 20;
-    std::uint32_t rounds_since_verified = 0;
+// Whether a client's outputs are held for pairing (pairing.md, Pairing Window, Out-channel hold): a
+// client that offers a dynamic code emits nothing a server drives while its window is open or an
+// attempt the window admitted is in progress, so that no server can show or speak a code of its
+// own. Written where the pairing state changes, read by the outputs, from any thread.
+class OutputHold {
+   public:
+    // `now` is the clock the pairing state is given.
+    [[nodiscard]] bool held(std::int64_t now) const {
+        return attempts_.load(std::memory_order_relaxed) > 0 || now < until_.load(std::memory_order_relaxed);
+    }
 
-    // The static code's window: open from a gesture until kWindowLifetime passes, five
-    // failed attempts, a completed pairing, the operator closing it, or the drop of the
-    // connection that carried its first attempt, which alone may carry more.
+   private:
+    friend struct ClientPairingState;
+    std::atomic<std::int64_t> until_{std::numeric_limits<std::int64_t>::min()};
+    std::atomic<std::int32_t> attempts_{0};
+};
+
+// What outlives one attempt on the client (pairing.md, Pairing Window): the window that admits every
+// attempt by a code, and what it has counted. One per client, shared by its connections, which the
+// client's owner serialises as it does every call on them.
+struct ClientPairingState {
+    // Open from a gesture until kWindowLifetime passes, a completed pairing, the operator closing it
+    // or another gesture. It admits attempts on the connection that carried its first, until that
+    // drops, and none once it has counted kAttemptLimit static attempts, each from its
+    // server/pair-auth, or kRoundLimit dynamic rounds, each from its server/pair-init.
     static constexpr std::int64_t kWindowLifetime = 300'000'000;
-    static constexpr std::uint32_t kWindowFailures = 5;
+    static constexpr std::uint32_t kAttemptLimit = 5;
+    static constexpr std::uint32_t kRoundLimit = 20;
     std::optional<std::int64_t> window_opened_at;
-    std::uint32_t window_failures = 0;
+    std::uint32_t window_attempts = 0;
+    std::uint32_t window_rounds = 0;
     std::optional<std::uint64_t> window_connection;
+    // Attempts by a code in progress, which outlast the window's own end.
+    std::int32_t attempts_running = 0;
+    // Told of every change, by a client that offers a dynamic code; it must outlive this.
+    OutputHold* hold = nullptr;
 
     // The identifier the next connection takes (ClientPairingConfig::connection).
     std::uint64_t next_connection = 1;
 
-    // The round limit holds attempts back until the operator acts.
-    [[nodiscard]] bool holding_back() const { return rounds_since_verified >= kRoundLimit; }
-
+    [[nodiscard]] bool window_open(std::int64_t now) const {
+        return window_opened_at && now - *window_opened_at < kWindowLifetime;
+    }
+    [[nodiscard]] bool exhausted() const {
+        return window_attempts >= kAttemptLimit || window_rounds >= kRoundLimit;
+    }
     // Whether an attempt on `connection` may start now.
-    [[nodiscard]] bool window_open(std::int64_t now, std::uint64_t connection) const {
-        return window_opened_at && now - *window_opened_at < kWindowLifetime && window_failures < kWindowFailures &&
-               (!window_connection || *window_connection == connection);
+    [[nodiscard]] bool admits(std::int64_t now, std::uint64_t connection) const {
+        return window_open(now) && !exhausted() && (!window_connection || *window_connection == connection);
     }
 
     // The operator's gesture: a new window, bound to no connection yet.
     void open_window(std::int64_t now) {
         window_opened_at = now;
-        window_failures = 0;
+        window_attempts = 0;
+        window_rounds = 0;
         window_connection.reset();
+        publish();
     }
     void close_window() {
         window_opened_at.reset();
         window_connection.reset();
+        publish();
     }
-    // The operator's action at the round limit.
-    void reset_rounds() { rounds_since_verified = 0; }
-    // `connection` dropped.
+    // `connection` dropped, which frees the window for another's.
     void dropped(std::uint64_t connection) {
         if (window_connection == connection) {
-            close_window();
+            window_connection.reset();
+        }
+    }
+    void attempt_began() {
+        ++attempts_running;
+        publish();
+    }
+    void attempt_ended() {
+        --attempts_running;
+        publish();
+    }
+
+   private:
+    void publish() const {
+        if (hold != nullptr) {
+            hold->until_.store(window_opened_at ? *window_opened_at + kWindowLifetime
+                                                : std::numeric_limits<std::int64_t>::min(),
+                               std::memory_order_relaxed);
+            hold->attempts_.store(attempts_running, std::memory_order_relaxed);
         }
     }
 };
@@ -114,6 +154,9 @@ struct ClientPairingConfig {
     std::string static_code;
     // This connection, as ClientPairingState::next_connection numbered it.
     std::uint64_t connection = 0;
+    // What the operator does on this client to open the window, for client/pair-pending: a sentence
+    // of at most 200 bytes, or nothing.
+    std::string gesture;
 };
 
 class ClientPairingEvents {
@@ -127,8 +170,7 @@ class ClientPairingEvents {
 
     // Show or speak the dynamic code; called again on each round, which uses the same code.
     virtual void on_code(const Code& code) = 0;
-    // The attempt is held back until the operator acts: a gesture for the static code, a reset
-    // of the round limit for the dynamic one. ClientPairing::resume() follows the action.
+    // The attempt is held back until the operator opens a window: ClientPairing::resume() follows.
     virtual void on_held_back() = 0;
     // Persist the pairing record (pairing.md, Pairing Records), and hold the PSK among the
     // key ring's candidates for the re-handshake that follows.
@@ -150,10 +192,10 @@ class ClientPairing {
                              std::int64_t now);
     // A pairing message from the server: `type` and its payload.
     [[nodiscard]] Step receive(std::string_view type, json::Value payload, std::int64_t now);
-    // The operator acted on the shared state (a gesture, or a reset of the round limit): a
-    // held-back attempt starts if it now may.
+    // The operator opened a window, or another connection freed it: a held-back attempt starts if
+    // it now may.
     [[nodiscard]] Step resume(std::int64_t now);
-    // The operator cancelled the attempt on the device.
+    // The operator cancelled the attempt on the device, which closes the window.
     [[nodiscard]] Step cancel();
     // Ends the attempt with pair/abort `reason`, as a client refusing a concurrent attempt does.
     [[nodiscard]] Step abort(pairing_messages::AbortReason reason);
@@ -186,6 +228,8 @@ class ClientPairing {
     [[nodiscard]] Step hold_back();
     [[nodiscard]] Step begin_attempt(std::int64_t now);
     [[nodiscard]] Step protocol_error();
+    // The attempt is over.
+    void finish();
     [[nodiscard]] std::vector<std::uint8_t> prs() const;
 
     ClientPairingConfig config_;
@@ -197,6 +241,8 @@ class ClientPairing {
     std::optional<messages::CodeFormat> format_;
     std::uint32_t pairing_index_ = 0;
     std::uint32_t round_ = 0;
+    // Counted in ClientPairingState::attempts_running.
+    bool running_ = false;
     std::optional<std::int64_t> attempt_started_;
     Key32 nonce_b_{};
     std::optional<Code> code_;

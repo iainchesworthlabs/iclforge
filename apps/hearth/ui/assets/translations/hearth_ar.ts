@@ -3491,7 +3491,7 @@
         <translation>مشغّل Sendspin قياسي: يقبل الستيريو فقط، وليست له هنا إعدادات خاصة بمكبرات الصوت أو المفكّك. أضفه إلى مجموعة من القائمة على اليسار، أو أنشئ مجموعة جديدة.</translation>
     </message>
     <message>
-        <location filename="../qml/Network.qml" line="380"/>
+        <location filename="../qml/Network.qml" line="381"/>
         <source>Forget this pairing</source>
         <translation>انسَ هذا الإقران</translation>
     </message>
@@ -3662,63 +3662,73 @@
 <context>
     <name>NetworkPairing</name>
     <message>
-        <location filename="../qml/NetworkPairing.qml" line="39"/>
+        <location filename="../qml/NetworkPairing.qml" line="41"/>
         <source>Pair %1</source>
         <translation>إقران %1</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkPairing.qml" line="50"/>
+        <location filename="../qml/NetworkPairing.qml" line="52"/>
         <source>%1 is not paired with this computer. Pairing makes a key that both keep. After that, the sink accepts streams from Hearth without a code.</source>
         <translation>لم يُقترن %1 بهذا الحاسوب. يُنشئ الإقران مفتاحًا يحتفظ به الطرفان؛ وبعده يأخذ المشغّل البث من Hearth دون رمز.</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkPairing.qml" line="62"/>
+        <location filename="../qml/NetworkPairing.qml" line="64"/>
         <source>%1 Pairing takes it from the other server.</source>
         <translation>%1 يأخذه الإقران من الخادم الآخر.</translation>
     </message>
     <message>
         <location filename="../qml/NetworkPairing.qml" line="75"/>
+        <source>First, allow pairing on the sink: on its screen, on its own page (%1) or on its console. Then type the six-digit code that it shows. Do not use a code that shows when you did not allow pairing on the sink.</source>
+        <translation>اسمح أولًا بالإقران على المشغّل: على شاشته أو في صفحته (%1) أو على وحدة التحكم لديه. ثم اكتب الرمز المكوّن من ستة أرقام الذي يعرضه. لا تستخدم رمزًا يظهر دون أن تكون قد سمحت بالإقران على المشغّل.</translation>
+    </message>
+    <message>
+        <location filename="../qml/NetworkPairing.qml" line="78"/>
+        <source>First, allow pairing on the sink: on its screen, on its own page or on its console. Then type the six-digit code that it shows. Do not use a code that shows when you did not allow pairing on the sink.</source>
+        <translation>اسمح أولًا بالإقران على المشغّل: على شاشته أو في صفحته أو على وحدة التحكم لديه. ثم اكتب الرمز المكوّن من ستة أرقام الذي يعرضه. لا تستخدم رمزًا يظهر دون أن تكون قد سمحت بالإقران على المشغّل.</translation>
+    </message>
+    <message>
+        <location filename="../qml/NetworkPairing.qml" line="92"/>
         <source>Pair with this computer</source>
         <translation>إقران مع هذا الحاسوب</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkPairing.qml" line="95"/>
+        <location filename="../qml/NetworkPairing.qml" line="113"/>
+        <source>%1 waits until you allow pairing on it.</source>
+        <translation>ينتظر %1 حتى تسمح بالإقران عليه.</translation>
+    </message>
+    <message>
+        <location filename="../qml/NetworkPairing.qml" line="114"/>
         <source>Asking %1 to pair…</source>
         <translation>يُطلب من %1 الإقران…</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkPairing.qml" line="108"/>
+        <location filename="../qml/NetworkPairing.qml" line="131"/>
+        <source>The sink says: “%1”</source>
+        <translation>يقول المشغّل: «%1»</translation>
+    </message>
+    <message>
+        <location filename="../qml/NetworkPairing.qml" line="139"/>
         <source>THE CODE THE SINK SHOWS</source>
         <translation>الرمز الذي يعرضه المشغّل</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkPairing.qml" line="135"/>
+        <location filename="../qml/NetworkPairing.qml" line="166"/>
         <source>Digit %1 of %2</source>
         <translation>الرقم %1 من %2</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkPairing.qml" line="181"/>
+        <location filename="../qml/NetworkPairing.qml" line="199"/>
         <source>Pair</source>
         <translation>إقران</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkPairing.qml" line="100"/>
-        <location filename="../qml/NetworkPairing.qml" line="187"/>
+        <location filename="../qml/NetworkPairing.qml" line="119"/>
+        <location filename="../qml/NetworkPairing.qml" line="205"/>
         <source>Cancel</source>
         <translation>إلغاء</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkPairing.qml" line="156"/>
-        <source>The sink shows a new six-digit code each time, on its own page (%1) and on its serial console.</source>
-        <translation>يعرض المشغّل رمزًا جديدًا من ستة أرقام لكل محاولة، في صفحته (%1) وعلى وحدة التحكم التسلسلية لديه.</translation>
-    </message>
-    <message>
-        <location filename="../qml/NetworkPairing.qml" line="158"/>
-        <source>The sink shows a new six-digit code each time, on its own page and on its serial console.</source>
-        <translation>يعرض المشغّل رمزًا جديدًا من ستة أرقام لكل محاولة، في صفحته وعلى وحدة التحكم التسلسلية لديه.</translation>
-    </message>
-    <message>
-        <location filename="../qml/NetworkPairing.qml" line="196"/>
+        <location filename="../qml/NetworkPairing.qml" line="214"/>
         <source>✓ The connection to the sink is encrypted before any code is typed.</source>
         <translation>✓ يُشفَّر الاتصال بالمشغّل قبل كتابة أي رمز.</translation>
     </message>
@@ -4187,45 +4197,54 @@
     </message>
 </context>
 <context>
+    <name>NetworkSinkName</name>
+    <message>
+        <location filename="../qml/NetworkSinkName.qml" line="22"/>
+        <source>Name</source>
+        <translation>الاسم</translation>
+    </message>
+</context>
+<context>
     <name>NetworkSinkOnlyOnSink</name>
     <message>
-        <location filename="../qml/NetworkSinkOnlyOnSink.qml" line="20"/>
+        <location filename="../qml/NetworkSinkOnlyOnSink.qml" line="21"/>
+        <location filename="../qml/NetworkSinkOnlyOnSink.qml" line="26"/>
         <source>Name</source>
         <translation>الاسم</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkSinkOnlyOnSink.qml" line="22"/>
+        <location filename="../qml/NetworkSinkOnlyOnSink.qml" line="23"/>
         <source>Slot width</source>
         <extracomment>Row: the width in bits of one slot of the sink&apos;s I2S frame. Not a firmware slot.</extracomment>
         <translation>عرض الفتحة</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkSinkOnlyOnSink.qml" line="23"/>
+        <location filename="../qml/NetworkSinkOnlyOnSink.qml" line="24"/>
         <source>Network</source>
         <translation>الشبكة</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkSinkOnlyOnSink.qml" line="24"/>
+        <location filename="../qml/NetworkSinkOnlyOnSink.qml" line="25"/>
         <source>Firmware</source>
         <translation>البرنامج الثابت</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkSinkOnlyOnSink.qml" line="35"/>
+        <location filename="../qml/NetworkSinkOnlyOnSink.qml" line="36"/>
         <source>Only on the sink</source>
         <translation>على المشغّل فقط</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkSinkOnlyOnSink.qml" line="67"/>
+        <location filename="../qml/NetworkSinkOnlyOnSink.qml" line="68"/>
         <source>—</source>
         <translation>—</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkSinkOnlyOnSink.qml" line="80"/>
+        <location filename="../qml/NetworkSinkOnlyOnSink.qml" line="81"/>
         <source>Set on the sink&apos;s page, together with its wiring and pairing.</source>
         <translation>يُضبط في صفحة المشغّل، مع توصيلاته وإقرانه.</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkSinkOnlyOnSink.qml" line="90"/>
+        <location filename="../qml/NetworkSinkOnlyOnSink.qml" line="91"/>
         <source>🔗 Open %1</source>
         <translation>🔗 افتح %1</translation>
     </message>
@@ -4331,7 +4350,7 @@
         <translation>ما يشغّله المشغّل، كما يبلّغ عنه عبر خادم الويب الخاص به، وتحديث يُرسَل بالطريقة التي ترسله بها صفحته.</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkSinkSettings.qml" line="92"/>
+        <location filename="../qml/NetworkSinkSettings.qml" line="94"/>
         <source>Add this sink to a group from the list on the left, or make a new one, to play to it.</source>
         <translation>أضف هذا المشغّل إلى مجموعة من القائمة على اليسار، أو أنشئ مجموعة جديدة، لتشغّل عليه.</translation>
     </message>
@@ -6404,12 +6423,12 @@ Drop AC-3, E-AC-3, AC-4, TrueHD or MLP files (raw, MP4, Matroska or MPEG-TS) or 
 <context>
     <name>iclforge::hearth::ui::NetworkController</name>
     <message>
-        <location filename="../../src/network_controller.cpp" line="941"/>
+        <location filename="../../src/network_controller.cpp" line="950"/>
         <source>it could not be read: %1</source>
         <translation>تعذّرت قراءته: %1</translation>
     </message>
     <message>
-        <location filename="../../src/network_controller.cpp" line="944"/>
+        <location filename="../../src/network_controller.cpp" line="953"/>
         <source>it is %1 bytes, more than any sink&apos;s app slot holds</source>
         <translation>حجمه %1 بايت، أكبر مما تتّسع له فتحة التطبيق في أي مشغّل</translation>
     </message>

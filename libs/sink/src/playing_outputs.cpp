@@ -386,6 +386,7 @@ std::unique_ptr<ScheduledPcmSink> PlayingOutputs::make_sink(
     ScheduledPcmSink::Options options;
     options.gain = settings_.gain;
     options.layout = layout;
+    options.hold = settings_.hold != nullptr ? settings_.hold : &hold();
     return std::make_unique<ScheduledPcmSink>(settings_.device(), steady_now_us, options);
 }
 

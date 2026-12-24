@@ -402,7 +402,8 @@ void PassthroughOutput::fill_slots_locked(std::int64_t now_us) {
         }
         const bool due = placing && !pending_.empty() && pending_.front().due_us <= slot_us + period_us / 2;
         if (due) {
-            if (!link_->submit(muted_ ? null_burst_ : pending_.front().burst)) {
+            const bool held = options_.hold != nullptr && options_.hold->held(now_us);
+            if (!link_->submit(held || muted_ ? null_burst_ : pending_.front().burst)) {
                 break;
             }
             if (!first_placed_) {

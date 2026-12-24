@@ -81,7 +81,6 @@ class Player {
     [[nodiscard]] std::string client_id() const;
     [[nodiscard]] std::string pairing_token() const;
     void open_window();
-    void reset_rounds();
     void cancel_pairing();
     [[nodiscard]] sink::Sink::Totals totals() const;
     [[nodiscard]] PlayerStatus status() const;

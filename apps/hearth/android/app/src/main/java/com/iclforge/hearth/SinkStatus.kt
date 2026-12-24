@@ -10,6 +10,12 @@ data class SinkStatus(
     val connections: List<Peer>,
     val pairingCode: String?,
     val pairedServers: Int,
+    /** A server can pair by a code now: the person allowed it, and five minutes have not passed. */
+    val pairingAllowed: Boolean = false,
+    /** A server asks to pair by a code, and waits until the person allows it. */
+    val pairingWaiting: Boolean = false,
+    /** What servers call the sink: the name it was started with, or the one a server gave it since. */
+    val name: String = "",
 ) {
     data class Peer(
         val id: Long,
@@ -71,6 +77,9 @@ data class SinkStatus(
                     },
                     pairingCode = if (json.isNull("pairing_code")) null else json.optString("pairing_code"),
                     pairedServers = json.optInt("paired_servers", 0),
+                    pairingAllowed = json.optBoolean("pairing_window", false),
+                    pairingWaiting = json.optBoolean("pairing_waiting", false),
+                    name = json.optString("name"),
                 )
             } catch (_: Exception) {
                 EMPTY

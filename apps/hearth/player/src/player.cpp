@@ -52,7 +52,6 @@ std::uint16_t Player::port() const { return core_->port(); }
 std::string Player::client_id() const { return core_->client_id(); }
 std::string Player::pairing_token() const { return core_->pairing_token(); }
 void Player::open_window() { core_->open_window(); }
-void Player::reset_rounds() { core_->reset_rounds(); }
 void Player::cancel_pairing() { core_->cancel_pairing(); }
 sink::Sink::Totals Player::totals() const { return core_->totals(); }
 PlayerStatus Player::status() const { return outputs_->status(); }

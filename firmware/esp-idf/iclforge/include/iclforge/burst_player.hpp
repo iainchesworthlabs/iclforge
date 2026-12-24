@@ -166,6 +166,9 @@ struct BurstPlayerConfig {
     // none, a clock update reaches the playout only with the chunks sent
     // after it.
     std::function<std::optional<std::int64_t>(std::int64_t)> local_time;
+    // Whether to play silence in place of the stream now (SendspinHost::outputs_held()); asked once a
+    // block on the player's task. None: never.
+    std::function<bool()> outputs_held;
 
     // The layout until a server sends one, and the decoder settings under
     // it: the server's settings replace these whole, as the extension page

@@ -57,8 +57,8 @@ FLAC and Opus arrive over player@v1. All play through the output device.
                          is sung), live (a view that follows the words, on a terminal) or off
   --run-for SECONDS      exit after this long instead of waiting for 'quit'
 
-Commands on standard input: window (open the static code's pairing window), reset (reset the
-dynamic code's round limit), cancel (cancel pairing), status, quit.
+Commands on standard input: window (open a pairing window: a server can pair by a code for the next
+five minutes, and what servers send is not played), cancel (close it), status, quit.
 )";
 
 // A line can hold a name or an error that a server on the network sent, so it is escaped: it cannot
@@ -243,6 +243,7 @@ int main(int argc, char** argv) {
     if (options.name.empty()) {
         options.name = player::default_player_name();
     }
+    options.pairing_gesture = "In the hearth-player console, type window and press Enter.";
 
     if (lyric_mode == LyricMode::kOff) {
         options.lyrics_max_bytes = 0;
@@ -273,14 +274,12 @@ int main(int argc, char** argv) {
             }
             if (command == "window") {
                 hearth.open_window();
-            } else if (command == "reset") {
-                hearth.reset_rounds();
             } else if (command == "cancel") {
                 hearth.cancel_pairing();
             } else if (command == "status") {
                 log.line(hearth.status_line());
             } else if (!command.empty()) {
-                log.line("commands: window, reset, cancel, status, quit");
+                log.line("commands: window, cancel, status, quit");
             }
         }
         // Standard input closed, as it is when run in the background: keep playing until killed.

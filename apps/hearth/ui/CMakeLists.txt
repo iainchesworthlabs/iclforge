@@ -163,6 +163,7 @@ else()
         "${CMAKE_CURRENT_SOURCE_DIR}/assets/qml/NetworkSinkSpeakers.qml"
         "${CMAKE_CURRENT_SOURCE_DIR}/assets/qml/NetworkSinkDecoder.qml"
     "${CMAKE_CURRENT_SOURCE_DIR}/assets/qml/NetworkSinkFirmware.qml"
+        "${CMAKE_CURRENT_SOURCE_DIR}/assets/qml/NetworkSinkName.qml"
         "${CMAKE_CURRENT_SOURCE_DIR}/assets/qml/NetworkSinkReport.qml"
         "${CMAKE_CURRENT_SOURCE_DIR}/assets/qml/NetworkSinkOnlyOnSink.qml"
         "${CMAKE_CURRENT_SOURCE_DIR}/assets/qml/NetworkGroupEdit.qml"

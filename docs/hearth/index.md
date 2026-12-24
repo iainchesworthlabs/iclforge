@@ -339,7 +339,7 @@ For such a board, set **Audio decoded here** to Opus on the Decoder tab of its p
 
 The window has English, German, Spanish, French, Arabic, Hebrew and Yiddish. Select one in Settings. The language changes the words of each page, the typeface and the direction of the layout (Arabic, Hebrew and Yiddish go from right to left).
 
-The catalogues are `apps/hearth/ui/assets/translations/hearth_<code>.ts`. Each has all 1191 strings of the window, with a translation for each one. If a catalogue does not have a string, Qt shows it in English. The English file, `hearth_en.ts`, contains only the messages with a count (see below).
+The catalogues are `apps/hearth/ui/assets/translations/hearth_<code>.ts`. Each has all 1194 strings of the window, with a translation for each one. If a catalogue does not have a string, Qt shows it in English. The English file, `hearth_en.ts`, contains only the messages with a count (see below).
 
 ![Hearth's Karaoke page in German](screenshots/karaoke-de.png)
 

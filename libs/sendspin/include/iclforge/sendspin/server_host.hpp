@@ -71,7 +71,9 @@ struct ServerHostOptions {
 struct ClientView {
     crypto::Key32 client_key{};
     std::string client_id;
+    // The client's latest name, and whether it lets this host change it: ServerHost::rename().
     std::string name;
+    bool takes_name = false;
     std::string peer;
     // The URL the host dialled for the client; empty for a client that dialled the host.
     std::string url;
@@ -90,6 +92,11 @@ struct ClientView {
     bool pairing = false;
     bool pairing_attempt = false;
     bool wants_code = false;
+    // The client holds the attempt back until its operator opens a pairing window on it, and the
+    // sentence it sent for this host's operator, if any: what to do there. The client is not
+    // authenticated yet, so a caller shows the sentence as the device's own.
+    bool pairing_held_back = false;
+    std::optional<std::string> pairing_message;
     // How many times the attempts on this connection have asked for a code: once a round
     // (pairing.md, rounds). A code entered and then another request means it did not match -
     // whichever of the two a caller hears about first.
@@ -252,6 +259,11 @@ class ServerHost {
     // not one the host can take.
     bool start_source(const std::string& client_id);
     bool stop_source(const std::string& client_id, bool unsupported_format = false);
+    // The operator's new name for a client (ClientView::takes_name), and for a source's input, empty
+    // to remove it, where ClientView::source_state lists the command. The client keeps the name and
+    // reports it. Of a longer name, the first 64 bytes are sent. False when the client does not take it.
+    bool rename(const std::string& client_id, const std::string& name);
+    bool name_source(const std::string& client_id, const std::string& name);
 
     [[nodiscard]] std::shared_ptr<Group> make_group(std::string name);
 
@@ -358,7 +370,12 @@ class Group {
     // Sends one burst to every member playing _iclforge_player@v1; false, taking nothing, on the
     // same terms as push().
     [[nodiscard]] bool push_burst(const Burst& burst);
-    // Ends the programme: the last units, then stream/end.
+    // The last of the programme has been pushed: sends what the members' encoders still hold, which
+    // is audio short of a whole unit and a codec's look-ahead. Call it then, and stop() once the
+    // programme has played, since a player drops what it has not played at stream/end. More audio
+    // can be pushed after it.
+    void finish();
+    // Ends the programme: finish(), less any unit whose play time has passed, then stream/end.
     void stop();
 
     // What the group shows to members with the other roles. Each reaches the members whose role is

@@ -428,6 +428,19 @@ TEST_CASE("network view: what the page may offer for a sink", "[hearth][network-
     CHECK(to_detail(unpaired).pairing == "active");
     unpaired.wants_code = true;
     CHECK(to_detail(unpaired).pairing == "code");
+    CHECK(to_detail(unpaired).pairing_message.empty());
+
+    // The sink waits for its own operator: the page shows what the sink says of how, until the attempt goes on.
+    unpaired.wants_code = false;
+    unpaired.pairing_waits = true;
+    unpaired.pairing_message = "Press the button on the back.";
+    detail = to_detail(unpaired);
+    CHECK(detail.pairing == "waiting");
+    CHECK(detail.pairing_message == "Press the button on the back.");
+    unpaired.link = SinkLink::kConnected;
+    CHECK(mentions(to_detail(unpaired).link_text, "waiting for the sink"));
+    unpaired.pairing_waits = false;
+    CHECK(to_detail(unpaired).pairing_message.empty());
 
     // A sink that offers no code the page can take cannot be paired from it.
     SinkFacts fixed = hearth_sink();

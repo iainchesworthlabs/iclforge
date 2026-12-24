@@ -54,9 +54,9 @@ its speaker layout.
   --mdns-interface ADDR  advertise on this IPv4 interface only; repeatable
   --run-for SECONDS      exit after this long instead of waiting for 'quit'
 
-Commands on standard input: window (open the static code's pairing window),
-reset (reset the dynamic code's round limit), cancel (cancel pairing),
-status, quit; and with --roles controller, the controller commands play,
+Commands on standard input: window (open a pairing window, which a server
+needs to pair by a code, for five minutes), cancel (close it), status,
+quit; and with --roles controller, the controller commands play,
 pause, stop, next, previous, mute, unmute and volume N.
 )";
 
@@ -276,8 +276,6 @@ int main(int argc, char** argv) {
             (*sink)->send_controller_command(*message);
         } else if (command == "window") {
             (*sink)->open_window();
-        } else if (command == "reset") {
-            (*sink)->reset_rounds();
         } else if (command == "cancel") {
             (*sink)->cancel_pairing();
         } else if (command == "status") {
@@ -287,7 +285,7 @@ int main(int argc, char** argv) {
                      " frames; " + std::to_string(totals.burst_streams) + " burst streams, " +
                      std::to_string(totals.bursts) + " bursts, " + std::to_string(totals.burst_frames) + " frames");
         } else if (!command.empty()) {
-            log.line("commands: window, reset, cancel, status, quit; play, pause, stop, next, previous, mute, unmute, "
+            log.line("commands: window, cancel, status, quit; play, pause, stop, next, previous, mute, unmute, "
                      "volume N");
         }
     }

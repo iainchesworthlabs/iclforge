@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "iclforge/render/layout.hpp"
+#include "iclforge/sendspin/pairing_flow.hpp"
 #include "iclforge/sink/decoding_output.hpp"
 #include "iclforge/sink/frame_device.hpp"
 
@@ -72,6 +73,9 @@ class ScheduledPcmSink final : public PcmSink {
         // Linear gain on every sample played (--gain-db).
         float gain = 1.0F;
         std::int64_t pump_interval_us = 4'000;
+        // The sink's Outputs::hold(): while it holds, silence is played in place of every frame.
+        // What the device already has queued (horizon_us) still plays.
+        const sendspin::pairing_flow::OutputHold* hold = nullptr;
         // How long a change of volume from silence to full takes; a smaller change takes its share.
         std::int64_t volume_ramp_us = 20'000;
         // How often a device that went away, or did not open, is tried again.

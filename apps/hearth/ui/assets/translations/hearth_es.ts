@@ -3471,7 +3471,7 @@
         <translation>Un reproductor Sendspin estándar: solo admite estéreo, sin ajustes propios de altavoces ni de decodificador que mostrar aquí. Añádelo a un grupo desde la lista de la izquierda o crea uno nuevo.</translation>
     </message>
     <message>
-        <location filename="../qml/Network.qml" line="380"/>
+        <location filename="../qml/Network.qml" line="381"/>
         <source>Forget this pairing</source>
         <translation>Olvidar este emparejamiento</translation>
     </message>
@@ -3642,63 +3642,73 @@
 <context>
     <name>NetworkPairing</name>
     <message>
-        <location filename="../qml/NetworkPairing.qml" line="39"/>
+        <location filename="../qml/NetworkPairing.qml" line="41"/>
         <source>Pair %1</source>
         <translation>Emparejar %1</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkPairing.qml" line="50"/>
+        <location filename="../qml/NetworkPairing.qml" line="52"/>
         <source>%1 is not paired with this computer. Pairing makes a key that both keep. After that, the sink accepts streams from Hearth without a code.</source>
         <translation>%1 no se ha emparejado con este equipo. El emparejamiento crea una clave que ambos conservan; después, el reproductor recibe flujos de Hearth sin código.</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkPairing.qml" line="62"/>
+        <location filename="../qml/NetworkPairing.qml" line="64"/>
         <source>%1 Pairing takes it from the other server.</source>
         <translation>%1 El emparejamiento se lo quita al otro servidor.</translation>
     </message>
     <message>
         <location filename="../qml/NetworkPairing.qml" line="75"/>
+        <source>First, allow pairing on the sink: on its screen, on its own page (%1) or on its console. Then type the six-digit code that it shows. Do not use a code that shows when you did not allow pairing on the sink.</source>
+        <translation>Primero, permite el emparejamiento en el reproductor: en su pantalla, en su propia página (%1) o en su consola. Después, escribe el código de seis dígitos que muestra. No uses un código que aparezca sin que hayas permitido el emparejamiento en el reproductor.</translation>
+    </message>
+    <message>
+        <location filename="../qml/NetworkPairing.qml" line="78"/>
+        <source>First, allow pairing on the sink: on its screen, on its own page or on its console. Then type the six-digit code that it shows. Do not use a code that shows when you did not allow pairing on the sink.</source>
+        <translation>Primero, permite el emparejamiento en el reproductor: en su pantalla, en su propia página o en su consola. Después, escribe el código de seis dígitos que muestra. No uses un código que aparezca sin que hayas permitido el emparejamiento en el reproductor.</translation>
+    </message>
+    <message>
+        <location filename="../qml/NetworkPairing.qml" line="92"/>
         <source>Pair with this computer</source>
         <translation>Emparejar con este equipo</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkPairing.qml" line="95"/>
+        <location filename="../qml/NetworkPairing.qml" line="113"/>
+        <source>%1 waits until you allow pairing on it.</source>
+        <translation>%1 espera hasta que permitas el emparejamiento en él.</translation>
+    </message>
+    <message>
+        <location filename="../qml/NetworkPairing.qml" line="114"/>
         <source>Asking %1 to pair…</source>
         <translation>Pidiendo a %1 que se empareje…</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkPairing.qml" line="108"/>
+        <location filename="../qml/NetworkPairing.qml" line="131"/>
+        <source>The sink says: “%1”</source>
+        <translation>El reproductor dice: «%1»</translation>
+    </message>
+    <message>
+        <location filename="../qml/NetworkPairing.qml" line="139"/>
         <source>THE CODE THE SINK SHOWS</source>
         <translation>EL CÓDIGO QUE MUESTRA EL REPRODUCTOR</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkPairing.qml" line="135"/>
+        <location filename="../qml/NetworkPairing.qml" line="166"/>
         <source>Digit %1 of %2</source>
         <translation>Dígito %1 de %2</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkPairing.qml" line="181"/>
+        <location filename="../qml/NetworkPairing.qml" line="199"/>
         <source>Pair</source>
         <translation>Emparejar</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkPairing.qml" line="100"/>
-        <location filename="../qml/NetworkPairing.qml" line="187"/>
+        <location filename="../qml/NetworkPairing.qml" line="119"/>
+        <location filename="../qml/NetworkPairing.qml" line="205"/>
         <source>Cancel</source>
         <translation>Cancelar</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkPairing.qml" line="156"/>
-        <source>The sink shows a new six-digit code each time, on its own page (%1) and on its serial console.</source>
-        <translation>El reproductor muestra un código nuevo de seis dígitos en cada intento, en su propia página (%1) y en su consola serie.</translation>
-    </message>
-    <message>
-        <location filename="../qml/NetworkPairing.qml" line="158"/>
-        <source>The sink shows a new six-digit code each time, on its own page and on its serial console.</source>
-        <translation>El reproductor muestra un código nuevo de seis dígitos en cada intento, en su propia página y en su consola serie.</translation>
-    </message>
-    <message>
-        <location filename="../qml/NetworkPairing.qml" line="196"/>
+        <location filename="../qml/NetworkPairing.qml" line="214"/>
         <source>✓ The connection to the sink is encrypted before any code is typed.</source>
         <translation>✓ La conexión con el reproductor se cifra antes de escribir ningún código.</translation>
     </message>
@@ -4163,45 +4173,54 @@
     </message>
 </context>
 <context>
+    <name>NetworkSinkName</name>
+    <message>
+        <location filename="../qml/NetworkSinkName.qml" line="22"/>
+        <source>Name</source>
+        <translation>Nombre</translation>
+    </message>
+</context>
+<context>
     <name>NetworkSinkOnlyOnSink</name>
     <message>
-        <location filename="../qml/NetworkSinkOnlyOnSink.qml" line="20"/>
+        <location filename="../qml/NetworkSinkOnlyOnSink.qml" line="21"/>
+        <location filename="../qml/NetworkSinkOnlyOnSink.qml" line="26"/>
         <source>Name</source>
         <translation>Nombre</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkSinkOnlyOnSink.qml" line="22"/>
+        <location filename="../qml/NetworkSinkOnlyOnSink.qml" line="23"/>
         <source>Slot width</source>
         <extracomment>Row: the width in bits of one slot of the sink&apos;s I2S frame. Not a firmware slot.</extracomment>
         <translation>Anchura de ranura</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkSinkOnlyOnSink.qml" line="23"/>
+        <location filename="../qml/NetworkSinkOnlyOnSink.qml" line="24"/>
         <source>Network</source>
         <translation>Red</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkSinkOnlyOnSink.qml" line="24"/>
+        <location filename="../qml/NetworkSinkOnlyOnSink.qml" line="25"/>
         <source>Firmware</source>
         <translation>Firmware</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkSinkOnlyOnSink.qml" line="35"/>
+        <location filename="../qml/NetworkSinkOnlyOnSink.qml" line="36"/>
         <source>Only on the sink</source>
         <translation>Solo en el reproductor</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkSinkOnlyOnSink.qml" line="67"/>
+        <location filename="../qml/NetworkSinkOnlyOnSink.qml" line="68"/>
         <source>—</source>
         <translation>—</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkSinkOnlyOnSink.qml" line="80"/>
+        <location filename="../qml/NetworkSinkOnlyOnSink.qml" line="81"/>
         <source>Set on the sink&apos;s page, together with its wiring and pairing.</source>
         <translation>Se ajusta en la página del reproductor, junto con su cableado y su emparejamiento.</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkSinkOnlyOnSink.qml" line="90"/>
+        <location filename="../qml/NetworkSinkOnlyOnSink.qml" line="91"/>
         <source>🔗 Open %1</source>
         <translation>🔗 Abrir %1</translation>
     </message>
@@ -4307,7 +4326,7 @@
         <translation>Lo que ejecuta el reproductor, tal como lo informa por su propio servidor web, y una actualización enviada como la envía su página.</translation>
     </message>
     <message>
-        <location filename="../qml/NetworkSinkSettings.qml" line="92"/>
+        <location filename="../qml/NetworkSinkSettings.qml" line="94"/>
         <source>Add this sink to a group from the list on the left, or make a new one, to play to it.</source>
         <translation>Añade este reproductor a un grupo desde la lista de la izquierda, o crea uno nuevo, para reproducir en él.</translation>
     </message>
@@ -6344,12 +6363,12 @@ Suelta aquí archivos AC-3, E-AC-3, AC-4, TrueHD o MLP (sin procesar, MP4, Matro
 <context>
     <name>iclforge::hearth::ui::NetworkController</name>
     <message>
-        <location filename="../../src/network_controller.cpp" line="941"/>
+        <location filename="../../src/network_controller.cpp" line="950"/>
         <source>it could not be read: %1</source>
         <translation>no se pudo leer: %1</translation>
     </message>
     <message>
-        <location filename="../../src/network_controller.cpp" line="944"/>
+        <location filename="../../src/network_controller.cpp" line="953"/>
         <source>it is %1 bytes, more than any sink&apos;s app slot holds</source>
         <translation>tiene %1 bytes, más de lo que cabe en la ranura de aplicación de cualquier reproductor</translation>
     </message>

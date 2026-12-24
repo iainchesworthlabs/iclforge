@@ -31,6 +31,7 @@ constexpr std::string_view kIdentityFile = "identity.key";
 constexpr std::string_view kPairingPskFile = "pairing.psk";
 constexpr std::string_view kRecordsFile = "records.txt";
 constexpr std::string_view kLastPlaybackFile = "last-playback.txt";
+constexpr std::string_view kNameFile = "name.txt";
 
 [[nodiscard]] std::optional<std::string> read_text(const fs::path& path) {
     std::ifstream in(path, std::ios::binary);
@@ -171,6 +172,11 @@ std::expected<std::unique_ptr<Store>, std::string> Store::open(const fs::path& d
     if (const std::optional<std::string> text = read_text(directory / kLastPlaybackFile)) {
         store->last_playback_ = key_from_hex(trimmed(*text));
     }
+    if (const std::optional<std::string> text = read_text(directory / kNameFile)) {
+        std::istringstream lines(*text);
+        std::getline(lines, store->given_name_);
+        std::getline(lines, store->name_);
+    }
     return store;
 }
 
@@ -239,6 +245,22 @@ void Store::set_last_playback(const Key32& server_key) {
     }
     last_playback_ = server_key;
     (void)write_text(directory_ / kLastPlaybackFile, hex_of(server_key) + "\n");
+}
+
+std::optional<std::string> Store::name(std::string_view given) const {
+    const std::lock_guard lock(mutex_);
+    return name_.empty() || given_name_ != given ? std::nullopt : std::optional(name_);
+}
+
+bool Store::set_name(std::string_view given, std::string_view name) {
+    // A name is plain text on one line; what is not is no name.
+    if (name.find_first_of("\r\n") != std::string_view::npos || given.find_first_of("\r\n") != std::string_view::npos) {
+        return false;
+    }
+    const std::lock_guard lock(mutex_);
+    given_name_ = given;
+    name_ = name == given ? std::string_view{} : name;
+    return write_text(directory_ / kNameFile, given_name_ + "\n" + name_ + "\n");
 }
 
 }  // namespace iclforge::sink

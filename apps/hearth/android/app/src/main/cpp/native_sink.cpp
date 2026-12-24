@@ -121,7 +121,8 @@ class AppOutputs final : public sink::Outputs {
     explicit AppOutputs(SharedAudio& audio)
         : audio_(&audio),
           playing_({.device = [&audio] { return std::make_unique<RouteDevice>(audio); },
-                    .layout = render::OutputLayout::stereo()}) {}
+                    .layout = render::OutputLayout::stereo(),
+                    .hold = &hold()}) {}
 
     [[nodiscard]] std::unique_ptr<sink::StreamOutput> stream(std::uint64_t connection) override {
         return playing_.stream(connection);
@@ -195,8 +196,9 @@ class AppOutputs final : public sink::Outputs {
     bool paused_ = false;
 };
 
-[[nodiscard]] sink::PassthroughOptions app_options() {
+[[nodiscard]] sink::PassthroughOptions app_options(const AppOutputs& owner) {
     sink::PassthroughOptions options;
+    options.hold = &owner.hold();
     options.note = [](std::string_view text) {
         __android_log_print(ANDROID_LOG_INFO, "HearthPassthrough", "%.*s", static_cast<int>(text.size()), text.data());
     };
@@ -204,7 +206,7 @@ class AppOutputs final : public sink::Outputs {
 }
 
 AppBurstOutput::AppBurstOutput(AppOutputs& owner, std::unique_ptr<sink::BurstLink> link)
-    : LinkHolder(std::move(link)), PassthroughOutput(*this->link, steady_now_us, app_options()), owner_(&owner) {
+    : LinkHolder(std::move(link)), PassthroughOutput(*this->link, steady_now_us, app_options(owner)), owner_(&owner) {
     owner_->add(this);
 }
 
@@ -241,6 +243,7 @@ std::string NativeSink::start(const std::string& state_directory, const std::str
     // NsdManager advertises (the service's own), and a pairing code is shown, not typed on the box.
     options.advertise = false;
     options.code_method = sink::CodeMethod::kDynamic;
+    options.pairing_gesture = "On the TV, choose Allow pairing.";
     options.unpaired_access = false;
     // PCM first, which a server on the same network sends without loss and without work.
     options.codecs = {sendspin::messages::Codec::kPcm, sendspin::messages::Codec::kFlac,
@@ -352,6 +355,20 @@ void NativeSink::request_vocals(std::int32_t vocals) {
     const std::lock_guard lock(impl_->mutex);
     if (impl_->sink) {
         impl_->sink->send_request(sink::vocals_request(choice));
+    }
+}
+
+void NativeSink::allow_pairing() {
+    const std::lock_guard lock(impl_->mutex);
+    if (impl_->sink) {
+        impl_->sink->open_window();
+    }
+}
+
+void NativeSink::cancel_pairing() {
+    const std::lock_guard lock(impl_->mutex);
+    if (impl_->sink) {
+        impl_->sink->cancel_pairing();
     }
 }
 

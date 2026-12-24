@@ -20,24 +20,6 @@ The player uses the same sink code as Hearth for Android and `hearth-testsink` (
 
 The release workflow makes these packages, but no release has them at this time. Until then, build the target `hearth-player` from the source with `ICLFORGE_BUILD_HEARTH` on ([Building](../building.md)). The macOS program has no Developer ID signature. Thus macOS asks you before it runs a copy that you downloaded.
 
-!!! note "Status as of 2026-12-24"
-    The tests run the player on Linux, over the loopback, against a model of a sound device and the
-    null device. It has not been run on a Mac. A run of the wide layouts through a multichannel
-    receiver has not been recorded.
-
-## Install
-
-| System | Package |
-|---|---|
-| Windows x64 | `iclforge-hearth-player-<version>-win64.zip` |
-| Linux x86_64 and aarch64 | `iclforge-hearth-player_<version>_<arch>.deb`, an `.rpm`, or `iclforge-hearth-player-<version>-Linux-<arch>.tar.gz` |
-| macOS, Apple silicon and Intel | `iclforge-hearth-player-<version>-Darwin.zip` |
-
-The release workflow makes these packages. No release has carried them yet, so build from source until
-one does: the target is `hearth-player`, in any build with `ICLFORGE_BUILD_HEARTH` on
-([Building](../building.md)). The macOS program has no Developer ID signature, so macOS asks before it
-runs a downloaded copy.
-
 ## Run it
 
 ```bash
@@ -48,7 +30,7 @@ hearth-player --layout 5.1 --lyrics live
 hearth-player --device null --address 127.0.0.1 --port 0 --no-mdns
 ```
 
-With no options, the player advertises `_sendspin._tcp` on port 8928 as `hearth-pc-<computer name>`, and plays to the default output. It shows its `client_id` and a pairing token. When a server asks to pair, it also shows the code.
+With no options, the player advertises `_sendspin._tcp` on port 8928 as `hearth-pc-<computer name>`, and plays to the default output. It shows its `client_id` and a pairing token. To pair with a code, type `window` on the standard input, and then start the pairing on the server. The player shows the code. It accepts a code for five minutes, and plays silence during that time. `cancel` stops this.
 
 | Option | Function |
 |---|---|
@@ -61,15 +43,9 @@ With no options, the player advertises `_sendspin._tcp` on port 8928 as `hearth-
 | `--state` | Sets a different folder for the identity and the pairing key |
 | `--help` | Lists the other options |
 
-The player keeps its identity and its pairing key. Thus a paired server can connect again without a code.
+The player keeps its identity and its pairing key. Thus a paired server can connect again without a code. It also keeps the name that a paired server gives it, until you give a different name with `--name`.
 
 | System | Folder |
-|---|---|
-| Windows | `%LOCALAPPDATA%\hearth-player` |
-| Linux | `$XDG_DATA_HOME/hearth-player`, or `~/.local/share/hearth-player` |
-| macOS | `~/Library/Application Support/hearth-player` |
-
-| System | Where they are kept |
 |---|---|
 | Windows | `%LOCALAPPDATA%\hearth-player` |
 | Linux | `$XDG_DATA_HOME/hearth-player`, or `~/.local/share/hearth-player` |
@@ -132,7 +108,9 @@ A server connects to TCP port 8928, and finds the player with mDNS (UDP 5353).
 
 **Linux** does not ask. If the firewall is on, open the two ports. **macOS** can ask about connections and about devices on the local network. Permit the two.
 
-**Windows** asks the first time that a program listens on a network. The first time that `hearth-player` starts on an address that is not a loopback address, it starts again one time with administrator rights. It then adds an inbound rule for its own executable. The User Account Control prompt asks you for this. If you refuse, the player operates on this computer only, and other computers cannot connect to it. `--address 127.0.0.1` never asks. The player makes no other change to the settings of Windows.
+**Windows** asks the first time that a program listens on a network. The first time that `hearth-player` starts on an address that is not a loopback address, it starts again one time with administrator rights. It then adds an inbound rule for its own executable. The User Account Control prompt asks you for this.
+
+If you refuse, the player operates on this computer only, and other computers cannot connect to it. `--address 127.0.0.1` never asks. The player makes no other change to the settings of Windows.
 
 ## How Music Assistant sees it
 

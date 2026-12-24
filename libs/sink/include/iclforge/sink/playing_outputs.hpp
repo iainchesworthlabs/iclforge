@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "iclforge/render/layout.hpp"
+#include "iclforge/sendspin/pairing_flow.hpp"
 #include "iclforge/sink/decoding_output.hpp"
 #include "iclforge/sink/frame_device.hpp"
 #include "iclforge/sink/scheduled_sink.hpp"
@@ -67,6 +68,9 @@ class PlayingOutputs final : public Outputs {
         render::OutputLayout layout = render::OutputLayout::stereo();
         // Linear gain on every sample played, under the volume a server sets.
         float gain = 1.0F;
+        // The Outputs::hold() of the outputs the sink was given, for a program whose own Outputs
+        // hands these on. Null where the sink was given these.
+        const sendspin::pairing_flow::OutputHold* hold = nullptr;
     };
 
     explicit PlayingOutputs(Settings settings);

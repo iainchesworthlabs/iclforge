@@ -38,10 +38,11 @@ The first build also builds the native libraries, which takes about 25 minutes. 
 *The idle screen with the code for a server.*
 
 1. Start the app on the box. The screen shows the name of the sink (`Hearth on <the box's name>`), its address and its port. It also tells you that the sink is not paired.
-2. In Hearth, open the [Network page](desktop-player.md#network), select the sink and click **Pair with this computer**. The TV shows a code of six digits. If the server asks for a QR code, the TV also shows one.
-3. Type the code in Hearth.
-4. On the Network page, make a group with this sink in it. A group can have only one sink. Without a group, Hearth cannot play to the sink, and the idle screen tells you so.
-5. Select the group in the [output picker](desktop-player.md#where-it-plays) of Hearth, and play a file.
+2. On the TV, select <!-- ste-off -->**Allow pairing**<!-- ste-on --> and press OK. A server can pair during the next five minutes, and the sink does not play during that time.
+3. In Hearth, open the [Network page](desktop-player.md#network), select the sink and click **Pair with this computer**. The TV shows a code of six digits. If the server asks for a QR code, the TV also shows one.
+4. Type the code in Hearth. Do not use a code that shows when you did not select <!-- ste-off -->**Allow pairing**<!-- ste-on -->.
+5. On the Network page, make a group with this sink in it. A group can have only one sink. Without a group, Hearth cannot play to the sink, and the idle screen tells you so.
+6. Select the group in the [output picker](desktop-player.md#where-it-plays) of Hearth, and play a file.
 
 ![The idle screen of a paired sink that has not played yet: "To play, add this sink to a group on Hearth's Network page"](screenshots/android-idle-first-run.png)
 
@@ -107,7 +108,7 @@ The app keeps the delay and the text size.
 | Screen | When it shows | What it tells you |
 |---|---|---|
 | **Starting** | The sink did not start yet, or the box has no network address | The name, what the app waits for, and what to examine |
-| **Idle** | Nothing plays | The name, the address, the paired server, a pairing code if a server asks for one, and the formats that the output accepts, or that the app decodes all formats |
+| **Idle** | Nothing plays | The name, the address and the paired server. A pairing code, while you permit pairing. The formats that the output accepts, or that the app decodes all formats |
 | **Attention** | The sink did not start, or the receiver refused a stream. Also if the HDMI link stopped and did not come back in 20 seconds. | What occurred and what to do, in one sentence. Above lyrics, it is a banner at the bottom. |
 
 ![An attention banner at the foot of the lyric screen, with the line being sung dimmed above it](screenshots/android-status-attention.png)

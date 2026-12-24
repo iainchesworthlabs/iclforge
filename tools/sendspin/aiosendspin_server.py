@@ -208,6 +208,8 @@ async def play(sink: TestSink, pair: str, samples: array) -> None:
                 client_id=parsed.client_id,
             )
         else:
+            # The sink takes a code only in a pairing window, which a person there opens first.
+            await sink.command("window")
 
             async def entered_code() -> str:
                 code = await sink.wait_for(r"PAIRING CODE (\d+)-?(\d*)")
@@ -251,7 +253,7 @@ async def play(sink: TestSink, pair: str, samples: array) -> None:
 
 
 async def show_roles(client: Any, sink: TestSink) -> None:
-    """What Music Assistant shows a player's other roles, and a volume command back from the sink.
+    """What Music Assistant shows a player's other roles, a volume command back, and a new name.
 
     The metadata, colour and controller state go out through aiosendspin's group roles, as the
     provider sets them; the sink logs each. A volume the sink asks for goes to the server's
@@ -288,6 +290,9 @@ async def show_roles(client: Any, sink: TestSink) -> None:
     await sink.wait_for(r"state:.*controller volume", timeout=10.0)
     await sink.command("volume 40")
     await sink.wait_for(r"^\[\d+\] volume 40$", timeout=10.0)
+    client.set_name("Kitchen")
+    await sink.wait_for(r"^renamed Kitchen$", timeout=10.0)
+    await wait_until(lambda: client.name == "Kitchen", "the sink reporting its new name")
 
 
 async def wait_until(check: Callable[[], Any], what: str, timeout: float = 30.0) -> Any:

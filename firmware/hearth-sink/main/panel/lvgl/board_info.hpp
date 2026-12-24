@@ -36,6 +36,9 @@ struct BoardInfo {
     std::string stream;
     // The dynamic pairing code while an attempt shows one.
     std::string pairing_code;
+    // A pairing window is open, and a server's attempt waits for one.
+    bool pairing_window = false;
+    bool pairing_waiting = false;
     std::string firmware;
     unsigned paired = 0;
     unsigned connections = 0;

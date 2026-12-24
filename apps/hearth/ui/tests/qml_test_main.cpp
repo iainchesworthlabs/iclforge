@@ -557,6 +557,13 @@ public:
                               : QString::fromStdString(iclforge::hearth::uitest::pairing_code(*sinks_.back()));
     }
 
+    // The person at the newest test sink allows pairing on it, or takes that back.
+    Q_INVOKABLE void allowTestSinkPairing(bool allowed) {
+        if (!sinks_.empty()) {
+            iclforge::hearth::uitest::allow_pairing(*sinks_.back(), allowed);
+        }
+    }
+
     Q_INVOKABLE QStringList testSinkLog() const {
         QStringList lines;
         if (!sinks_.empty()) {

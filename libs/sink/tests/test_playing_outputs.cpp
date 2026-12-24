@@ -1,4 +1,5 @@
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <algorithm>
 #include <array>
@@ -6,6 +7,8 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <expected>
+#include <fstream>
 #include <functional>
 #include <iterator>
 #include <memory>
@@ -17,12 +20,19 @@
 #include <utility>
 #include <vector>
 
+#include "iclforge/ac3/io/elementary.hpp"
+#include "iclforge/containers/iec61937/iec61937.hpp"
 #include "iclforge/render/layout.hpp"
+#include "iclforge/sendspin/chunks.hpp"
 #include "iclforge/sendspin/codec.hpp"
+#include "iclforge/sendspin/iclforge_player.hpp"
 #include "iclforge/sendspin/messages.hpp"
+#include "iclforge/sendspin/pairing_flow.hpp"
 #include "iclforge/sendspin/session_driver.hpp"
 #include "iclforge/sink/frame_device.hpp"
+#include "iclforge/sink/passthrough.hpp"
 #include "iclforge/sink/playing_outputs.hpp"
+#include "iclforge/sink/route_output.hpp"
 
 // The outputs that play, over a device that keeps what it was given: which speaker each channel of
 // a player@v1 stream is played on, for every form of it a server sends, and what the board of them
@@ -91,10 +101,53 @@ class KeepingDevice final : public sink::FrameDevice {
     return false;
 }
 
+// One burst of an E-AC-3 stream: whole, and as a server sends it.
+struct Coded {
+    std::vector<std::byte> burst;
+    std::vector<std::uint8_t> payload;
+    std::uint16_t pc = 0;
+    std::uint16_t pd = 0;
+};
+
+// The first `count` bursts of the repository's demo.
+[[nodiscard]] std::vector<Coded> coded_bursts(std::size_t count) {
+    std::ifstream in(std::string(ICLFORGE_REPO_ROOT) + "/firmware/hearth-sink/www/demo.ec3",
+                     std::ios::binary);
+    const std::vector<char> file{std::istreambuf_iterator<char>(in), {}};
+    const auto scanned = iclforge::ac3::io::scan(std::as_bytes(std::span(file)));
+    REQUIRE(scanned.has_value());
+    iclforge::containers::iec61937::Eac3BurstPacker packer;
+    std::vector<Coded> bursts;
+    Coded next;
+    for (const std::span<const std::byte> unit : scanned->access_units) {
+        for (const std::byte b : unit) {
+            next.payload.push_back(std::to_integer<std::uint8_t>(b));
+        }
+        auto packed = packer.push(unit);
+        REQUIRE(packed.has_value());
+        if (!*packed) {
+            continue;
+        }
+        next.burst = std::move(**packed);
+        const auto word = [&next](std::size_t at) {
+            return static_cast<std::uint16_t>(std::to_integer<unsigned>(next.burst[at]) |
+                                              (std::to_integer<unsigned>(next.burst[at + 1]) << 8U));
+        };
+        next.pc = word(4);
+        next.pd = word(6);
+        bursts.push_back(std::exchange(next, {}));
+        if (bursts.size() == count) {
+            break;
+        }
+    }
+    return bursts;
+}
+
 struct Rig {
     explicit Rig(const std::string& layout)
         : outputs({.device = [this] { return std::make_unique<KeepingDevice>(heard); },
-                   .layout = *OutputLayout::parse(layout)}) {}
+                   .layout = *OutputLayout::parse(layout),
+                   .hold = &hold}) {}
 
     // Plays 100 ms of a stream whose channel n holds (n + 1) / 16 all through, and returns the
     // level each of the device's channels settled at.
@@ -104,6 +157,10 @@ struct Rig {
         const std::unique_ptr<codec::Encoder> encoder =
             codec::make_encoder(format, {.frames = 960});
         REQUIRE(encoder);
+        const int opened = [&] {
+            const std::lock_guard lock(heard.mutex);
+            return heard.opens;
+        }();
         const std::unique_ptr<sink::StreamOutput> output = outputs.stream(1);
         if (!output->start({.format = format, .codec_header = encoder->codec_header()})) {
             return {};
@@ -126,7 +183,7 @@ struct Rig {
         // The end lets what was sent play out, and then the device go.
         CHECK(wait_for([&] {
             const std::lock_guard lock(heard.mutex);
-            return heard.opens > 0 && !heard.open;
+            return heard.opens > opened && !heard.open;
         }));
         CHECK(output->counts().frames == 4800);
         const std::lock_guard lock(heard.mutex);
@@ -137,7 +194,49 @@ struct Rig {
 
     // Declared first: the device refers to it until the outputs have gone.
     Heard heard;
+    iclforge::sendspin::pairing_flow::OutputHold hold;
     sink::PlayingOutputs outputs;
+};
+
+// A receiver's link that takes every burst and keeps it.
+class KeepingLink final : public sink::BurstLink {
+   public:
+    [[nodiscard]] std::expected<void, std::string> open(
+        const sink::LinkFormat& /*format*/) override {
+        open_ = true;
+        opened_us_ = iclforge::sendspin::SteadyClock{}.now_us();
+        return {};
+    }
+    void close() override { open_ = false; }
+    [[nodiscard]] bool is_open() const override { return open_; }
+    [[nodiscard]] bool submit(std::span<const std::byte> burst) override {
+        if (bursts.size() - (played() / kBurstLinkFrames) >= 8) {
+            return false;
+        }
+        bursts.emplace_back(burst.begin(), burst.end());
+        return true;
+    }
+    [[nodiscard]] std::optional<sink::LinkPosition> position() const override {
+        const std::uint64_t given = bursts.size() * kBurstLinkFrames;
+        return sink::LinkPosition{.frames_played = played(), .frames_queued = given - played()};
+    }
+    void flush() override {}
+    void pause(bool /*paused*/) override {}
+    [[nodiscard]] std::uint64_t underruns() const override { return 0; }
+
+    std::vector<std::vector<std::byte>> bursts;
+
+   private:
+    // An E-AC-3 burst is 6,144 frames at 192 kHz.
+    static constexpr std::uint64_t kBurstLinkFrames = 6144;
+    [[nodiscard]] std::uint64_t played() const {
+        const std::int64_t since = iclforge::sendspin::SteadyClock{}.now_us() - opened_us_;
+        return std::min(static_cast<std::uint64_t>(since) * 192 / 1000,
+                        bursts.size() * kBurstLinkFrames);
+    }
+
+    bool open_ = false;
+    std::int64_t opened_us_ = 0;
 };
 
 [[nodiscard]] float level(int channel) {
@@ -160,6 +259,77 @@ TEST_CASE("playing outputs: one and two channels are the front speakers", "[sink
     CHECK(near(stereo.play(m::Codec::kFlac, 2), {level(1), level(2)}));
     CHECK(stereo.heard.layout == "2.0");
     CHECK(stereo.outputs.status().codec == "flac");
+}
+
+TEST_CASE("playing outputs: what a server sends is silent while the outputs are held for pairing",
+          "[sink][play]") {
+    Rig rig("5.1");
+    iclforge::sendspin::pairing_flow::ClientPairingState pairing;
+    pairing.hold = &rig.hold;
+    pairing.open_window(iclforge::sendspin::SteadyClock{}.now_us());
+    const auto silent = [&] {
+        const std::lock_guard lock(rig.heard.mutex);
+        return std::ranges::all_of(rig.heard.samples, [](float sample) { return sample == 0.0F; });
+    };
+
+    SECTION("PCM and FLAC") {
+        CHECK(near(rig.play(m::Codec::kPcm, 2), {0.0F, 0.0F}));
+        CHECK(near(rig.play(m::Codec::kFlac, 6), std::vector<float>(6, 0.0F)));
+        CHECK(silent());
+        pairing.close_window();
+        CHECK(near(rig.play(m::Codec::kPcm, 2), {level(1), level(2)}));
+    }
+    SECTION("a coded stream, passed through and decoded") {
+        namespace ac = iclforge::sendspin::player;
+        // hearth's own demo, two seconds of it, on each way a stream can take.
+        const bool passed = GENERATE(true, false);
+        KeepingLink link;
+        sink::PassthroughOptions options;
+        options.hold = &rig.hold;
+        auto coded = std::make_unique<sink::PassthroughOutput>(
+            link, [] { return iclforge::sendspin::SteadyClock{}.now_us(); },
+            options);
+        sink::PassthroughOutput* const receiver = coded.get();
+        sink::RouteOutput output(
+            std::move(coded), rig.outputs.bursts(1),
+            [passed](const ac::StreamStart&) { return passed; },
+            [] { return iclforge::sendspin::SteadyClock{}.now_us(); });
+        const std::vector<Coded> bursts = coded_bursts(60);
+        const auto play = [&] {
+            REQUIRE(output.start({.data_type = ac::DataType::kEac3}));
+            const std::int64_t due = iclforge::sendspin::SteadyClock{}.now_us() + 700'000;
+            for (std::size_t i = 0; i < bursts.size(); ++i) {
+                iclforge::sendspin::BurstChunk chunk;
+                chunk.chunk.data = bursts[i].payload;
+                chunk.pc = bursts[i].pc;
+                chunk.pd = bursts[i].pd;
+                output.write(chunk, due + (static_cast<std::int64_t>(i) * 32'000));
+            }
+            const std::int64_t until = due + 2'000'000;
+            while (iclforge::sendspin::SteadyClock{}.now_us() < until) {
+                receiver->pump();
+                std::this_thread::sleep_for(4ms);
+            }
+            output.end();
+        };
+        const auto carried = [&] {
+            return std::ranges::any_of(link.bursts, [&](const std::vector<std::byte>& burst) {
+                return std::ranges::any_of(bursts, [&](const Coded& one) { return one.burst == burst; });
+            });
+        };
+        const auto heard = [&] {
+            const std::lock_guard lock(rig.heard.mutex);
+            return rig.heard.samples.size();
+        };
+        play();
+        CHECK((passed ? link.bursts.size() : heard()) > 0);
+        CHECK_FALSE(carried());
+        CHECK(silent());
+        pairing.close_window();
+        play();
+        CHECK(carried() == passed);
+        CHECK(silent() == passed);
+    }
 }
 
 TEST_CASE("playing outputs: PCM as wide as the layout is the layout's own slots", "[sink][play]") {

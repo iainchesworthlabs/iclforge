@@ -28,6 +28,7 @@ struct SinkOptions : sink::Options {
         name = "Hearth test sink";
         product_name = "hearth-testsink";
         layout = "7.1.4";
+        pairing_gesture = "Type window on the test sink's standard input.";
     }
 
     // WAV files and play-time logs; empty to count what is played and write nothing.
@@ -53,10 +54,9 @@ class Sink {
     [[nodiscard]] std::string client_id() const { return core_->client_id(); }
     [[nodiscard]] std::string pairing_token() const { return core_->pairing_token(); }
 
-    // The operator's actions on the device: a gesture opening the static code's window, a reset
-    // of the round limit, and cancelling the attempt in progress.
+    // The operator's actions on the device: a gesture that opens the pairing window, and one that
+    // closes it and cancels the attempt in progress.
     void open_window() { core_->open_window(); }
-    void reset_rounds() { core_->reset_rounds(); }
     void cancel_pairing() { core_->cancel_pairing(); }
 
     // Totals over every connection, for tests.

@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "iclforge/render/layout.hpp"
+#include "iclforge/sendspin/pairing_flow.hpp"
 #include "iclforge/sink/frame_device.hpp"
 #include "iclforge/sink/scheduled_sink.hpp"
 
@@ -81,6 +82,7 @@ struct Rig {
         sink::ScheduledPcmSink::Options options;
         options.thread = false;
         options.settle_bursts = 1;
+        options.hold = &hold;
         sink = std::make_unique<sink::ScheduledPcmSink>(
             std::move(owned), [this] { return now_us; }, options);
         REQUIRE(sink->open(kRate, kChannels));
@@ -104,6 +106,7 @@ struct Rig {
     double skew = 1.0;
     double owed = 0.0;
     std::int64_t now_us = 1'000'000;
+    iclforge::sendspin::pairing_flow::OutputHold hold;
     ModelDevice* device = nullptr;
     std::unique_ptr<sink::ScheduledPcmSink> sink;
 };
@@ -119,6 +122,27 @@ TEST_CASE("scheduled sink: nothing reaches the device before its horizon", "[sin
     rig.advance(rig.now_us + 900'000);
     CHECK(rig.sink->pump());
     CHECK(rig.sink->idle());
+}
+
+TEST_CASE("scheduled sink: a stream is silent, in its own time, while the outputs are held for pairing",
+          "[sink][play]") {
+    Rig rig;
+    iclforge::sendspin::pairing_flow::ClientPairingState pairing;
+    pairing.hold = &rig.hold;
+    pairing.open_window(rig.now_us);
+    const std::int64_t due = rig.now_us;
+    rig.burst(due, 0);
+    CHECK(rig.sink->pump());
+    CHECK(rig.device->frames == 1536);
+    CHECK(rig.device->zero_samples == 1536 * kChannels);
+
+    pairing.close_window();
+    rig.burst(due + 32'000, 1536);
+    CHECK(rig.sink->pump());
+    CHECK(rig.device->frames == 2 * 1536);
+    CHECK(rig.device->zero_samples == 1536 * kChannels);
+    CHECK(rig.sink->stats().corrected == 0);
+    CHECK(rig.sink->stats().silence_frames == 0);
 }
 
 TEST_CASE("scheduled sink: the first burst is placed by silence and later bursts need none",

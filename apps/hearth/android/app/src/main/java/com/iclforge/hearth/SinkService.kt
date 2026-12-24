@@ -189,7 +189,10 @@ class SinkService : Service() {
         }
         lastError = null
         val created = SinkAdvertiser(this)
-        created.register(name, NativeSink.port())
+        // A server may have renamed the sink on an earlier run.
+        val kept = SinkStatus.parse(NativeSink.statusJson()).name.ifEmpty { name }
+        displayName = kept
+        created.register(kept, NativeSink.port())
         advertiser = created
         advertiserState = created
     }

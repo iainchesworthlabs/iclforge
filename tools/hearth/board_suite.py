@@ -268,6 +268,11 @@ class Board:
             raise SuiteError("forget needs a server id: a bare forget drops every pairing record")
         return self._request("POST", "/pairing", f"forget {server_id.strip()}".encode())[0]
 
+    def allow_pairing(self) -> int:
+        """POST /pairing `open`: a server can pair by a code for the next five minutes, in which
+        the board plays nothing until one has."""
+        return self._request("POST", "/pairing", b"open")[0]
+
     def restart(self, wait: float = 120.0, sleep: float = 2.0) -> None:
         """POST /restart, then wait for the board to answer again and to be stopped."""
         self._request("POST", "/restart")

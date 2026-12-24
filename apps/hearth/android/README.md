@@ -63,11 +63,11 @@ If there are no words to show, `StatusScreens.choose()` selects one of these scr
 |---|---|---|
 | **S10 attention** | The sink did not start, the receiver refused a stream, or the connection was lost for 20 s | What occurred, and what you can do. If there are lyrics, it is a banner below them. |
 | **S0 starting** | The sink did not start, or there is no network address | The name, the item that it waits for, and what to examine |
-| **S1 idle** | In all other conditions | The name, the address, the port and the network. It also shows the paired server, the formats of the receiver (or "Decodes every format here"), and **the pairing code** when a server asks for it. |
+| **S1 idle** | In all other conditions | The name, the address, the port and the network. It also shows the paired server, the formats of the receiver (or "Decodes every format here"), and **the pairing code** while you permit pairing. |
 
-The data comes from `Sink::status()` (`NativeSink.statusJson()`), `ConnectivityManager`, `AudioTrack.isDirectPlaybackSupported` (two times each second) and `LinkHealth`. **Quit** is the only control on these screens.
+The data comes from `Sink::status()` (`NativeSink.statusJson()`), `ConnectivityManager`, `AudioTrack.isDirectPlaybackSupported` (two times each second) and `LinkHealth`. The idle screen has the controls <!-- ste-off -->**Allow pairing**<!-- ste-on --> and **Quit**. The other screens have only **Quit**.
 
-**The first run.** The idle screen tells a new user what to do. Without a pairing, it says that you must choose this sink on the Network page of Hearth. After the pairing, it says that you must add the sink to a group. This text goes away after the first stream (`has_played`).
+**The first run.** The idle screen tells a new user what to do. Without a pairing, it says that you must first choose <!-- ste-off -->**Allow pairing**<!-- ste-on -->, and then pair the sink on the Network page of Hearth. After the pairing, it says that you must add the sink to a group. This text goes away after the first stream (`has_played`).
 
 ![A paired sink that has never played: "To play, add this sink to a group on Hearth's Network page" under the formats it passes through](../../../docs/hearth/screenshots/android-idle-first-run.png)
 
@@ -76,6 +76,8 @@ The data comes from `Sink::status()` (`NativeSink.statusJson()`), `ConnectivityM
 ![An attention banner over the dimmed lyric](../../../docs/hearth/screenshots/android-status-attention.png)
 
 `StatusScreenTest` examines the selection, the 20 seconds, the data from the native library, and the pixels of each screen at 1080p.
+
+<!-- ste-off -->**Allow pairing (S1).**<!-- ste-on --> A server can pair with a code only after you choose this control. The time is five minutes, for one pairing (`sink::Sink::open_window()`). The sink does not play or show the data of a server during that time, and the control is then **Cancel pairing**. If a server asks at a different time, it waits, and the screen says "A server asks to pair".
 
 **The pairing code as a QR (S1).** A server can ask for the QR form of the code, the `SP:1` token. The screen then shows a QR code, with the token below it. `QrCode.kt` makes the code: byte mode, error correction level M, versions 1 to 6 (106 bytes maximum). If a token is too long, the screen shows only the text.
 
@@ -178,6 +180,7 @@ To do the test again, write the logcat of the app (the `HearthSink` lines) to a 
 hearth-testserver --player ws://<the Shield>:8928/sendspin --label shield --code-log <that file> \
     --play testdata/external-baseline/ac3-51-448/dee.ac3 --seconds 120 --state <a new directory> \
     --report report.json
+adb shell input keyevent KEYCODE_DPAD_CENTER   # Allow pairing, when the server says that the sink waits
 ```
 
 The server reads the pairing code from the first new `PAIRING CODE` line in that file. If the line comes too early, the server does not see it, so add a delay of half a second. The last line has the result: `N bursts played of M, K underruns, L late, D dropped`.

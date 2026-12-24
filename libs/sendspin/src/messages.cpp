@@ -70,6 +70,10 @@ constexpr std::array<Named<Codec>, 3> kCodecs{{
     {Codec::kPcm, "pcm"},
 }};
 
+constexpr std::array<Named<ClientLevelCommand>, 1> kClientLevelCommands{{
+    {ClientLevelCommand::kSetName, "set_name"},
+}};
+
 constexpr std::array<Named<PlayerCommand>, 3> kPlayerCommands{{
     {PlayerCommand::kVolume, "volume"},
     {PlayerCommand::kMute, "mute"},
@@ -690,6 +694,11 @@ std::expected<ServerTime, MessageError> read_server_time(json::Value payload) {
 std::string write_client_state(const ClientState& state) {
     return envelope("client/state", [&](json::Writer& w) {
         w.member("available", state.available);
+        if (state.client) {
+            w.key("client").begin_object();
+            write_names(w, "supported_commands", kClientLevelCommands, state.client->supported_commands);
+            w.member("name", clip_utf8(state.client->name, kMaxNameBytes)).end_object();
+        }
         if (state.player) {
             const PlayerState& player = *state.player;
             w.key("player").begin_object();
@@ -738,6 +747,14 @@ std::expected<ClientState, MessageError> read_client_state(json::Value payload, 
     }
     state.available = *available;
 
+    if (const json::Value object = payload["client"]; object.exists()) {
+        auto commands = read_names(object["supported_commands"], kClientLevelCommands);
+        std::optional<std::string> name = read_text(object["name"], kMaxNameBytes);
+        if (!object.is_object() || !commands || !name) {
+            return malformed();
+        }
+        state.client = ClientObject{.supported_commands = std::move(*commands), .name = std::move(*name)};
+    }
     if (const json::Value object = payload["source"]; object.exists() && roles.reads(source::kRole)) {
         state.source = source::read_state(object);
         if (!state.source) {
@@ -809,6 +826,13 @@ std::expected<ClientState, MessageError> read_client_state(json::Value payload, 
 
 std::string write_server_command(const ServerCommand& command) {
     return envelope("server/command", [&](json::Writer& w) {
+        if (command.client) {
+            w.key("client")
+                .begin_object()
+                .member("command", find_name(kClientLevelCommands, command.client->command))
+                .member("name", clip_utf8(command.client->name, kMaxNameBytes))
+                .end_object();
+        }
         if (command.player) {
             const PlayerCommandMessage& player = *command.player;
             w.key("player").begin_object().member("command", find_name(kPlayerCommands, player.command));
@@ -838,6 +862,18 @@ std::string write_server_command(const ServerCommand& command) {
 
 std::expected<ServerCommand, MessageError> read_server_command(json::Value payload, const RoleFilter& roles) {
     ServerCommand command;
+    if (const json::Value object = payload["client"]; object.exists()) {
+        if (!object.is_object() || !object["command"].is_string()) {
+            return malformed();
+        }
+        if (const std::optional<ClientLevelCommand> which = find_value(kClientLevelCommands, object["command"])) {
+            std::optional<std::string> name = read_text(object["name"], kMaxNameBytes);
+            if (!name) {
+                return malformed();
+            }
+            command.client = ClientLevelCommandMessage{.command = *which, .name = std::move(*name)};
+        }
+    }
     if (const json::Value object = payload["source"]; object.exists() && roles.reads(source::kRole)) {
         if (!source::read_command(object, command.source)) {
             return malformed();

@@ -89,9 +89,18 @@ object NativeSink {
     external fun requestVocals(vocals: Int)
 
     /**
+     * Allows a server to pair by a code for five minutes, for a person who pressed the control on the
+     * screen and for nothing else. The sink plays and shows nothing a server sends meanwhile.
+     */
+    external fun allowPairing()
+
+    /** Takes [allowPairing] back, and ends an attempt in progress. */
+    external fun cancelPairing()
+
+    /**
      * What the idle, starting and attention screens say of the sink: one JSON object as UTF-8 bytes
-     * (`connections`, each with `address`, `server_name`, `activity` and `streaming`; `pairing_code`;
-     * `paired_servers`). Read with [SinkStatus.parse].
+     * (`connections`, each with `address`, `server_name`, `activity` and `streaming`; `pairing_code`,
+     * `pairing_window`, `pairing_waiting`; `paired_servers`). Read with [SinkStatus.parse].
      */
     external fun statusJson(): ByteArray
 }

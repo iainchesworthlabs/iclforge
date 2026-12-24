@@ -274,7 +274,10 @@
     $('ss-digits').textContent = spaced;
     $('ss-code').hidden = !c;
     const server = str(p.server);
-    const note = p.pairing_held === true ? 'Pairing is held back after codes that did not match.'
+    const open = p.pairing_window === true;
+    const note = c ? ''
+      : p.pairing_held === true ? 'A server asks to pair. If you started that, choose Allow pairing.'
+      : open ? 'Pairing is allowed for five minutes. Start it on the server. Nothing plays meanwhile.'
       : server ? '' : 'No server is connected. Servers on this network find this board by its name.';
     put('ss-note', note);
     $('ss-note').hidden = !note;
@@ -293,8 +296,8 @@
     const rms = Array.isArray(p.rms_db) ? p.rms_db : [];
     $('ss-levels').hidden = !peaks.length;
     $('ss-rows').replaceChildren(...peaks.map((peak, i) => levelRow(peak, rms[i], i)));
-    $('ss-cancel').hidden = !c;
-    $('ss-reset').hidden = p.pairing_held !== true;
+    $('ss-cancel').hidden = !c && !open;
+    $('ss-allow').hidden = !!c || open;
     listServers(p);
   }
 
@@ -709,7 +712,7 @@
       { after: true, key: 'layout' });
   }
 
-  // POST /pairing's bodies: reset, cancel, forget, and forget with a server_id.
+  // POST /pairing's bodies: open, cancel, forget, and forget with a server_id.
   const pairing = (label, body, done) => act(label, 'POST', 'pairing', body, () => say(done));
 
   const reveal = (on) => {
@@ -806,7 +809,7 @@
 
   $('ss-cancel').addEventListener('click', () => pairing('Cancel pairing', 'cancel', 'Pairing cancelled.'));
 
-  $('ss-reset').addEventListener('click', () => pairing('Allow pairing', 'reset', 'A server may ask to pair again.'));
+  $('ss-allow').addEventListener('click', () => pairing('Allow pairing', 'open', 'A server can pair for the next five minutes.'));
 
   // What cannot be taken back asks first: forgetting servers, and what the
   // firmware section does. The dialog keeps the last answer it closed with;

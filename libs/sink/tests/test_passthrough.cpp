@@ -189,7 +189,14 @@ void write_burst(sink::PassthroughOutput& out, const std::vector<std::uint8_t>& 
 struct Run {
     Clock clock;
     ModelLink link{clock};
-    sink::PassthroughOutput out{link, [this] { return clock.now; }};
+    iclforge::sendspin::pairing_flow::OutputHold hold;
+    sink::PassthroughOutput out{link, [this] { return clock.now; }, options()};
+
+    [[nodiscard]] sink::PassthroughOptions options() const {
+        sink::PassthroughOptions made;
+        made.hold = &hold;
+        return made;
+    }
 
     void play(std::size_t count, std::int64_t first_due_us, std::int64_t lead_us, std::int64_t until_us,
               std::size_t first_index = 0) {
@@ -423,6 +430,32 @@ TEST_CASE("passthrough: another source holding the device pauses the link, and w
         run.out.pump();
     }
     CHECK(run.link.accepted().size() > before);
+}
+
+TEST_CASE("passthrough: outputs held for pairing play null bursts in the time of a stream's",
+          "[sink][passthrough]") {
+    Run run;
+    iclforge::sendspin::pairing_flow::ClientPairingState pairing;
+    pairing.hold = &run.hold;
+    REQUIRE(run.out.start({.data_type = ac::DataType::kAc3, .sample_rate = 48000}));
+    pairing.open_window(0);
+    run.play(14, 600'000, 500'000, 1'200'000);
+    for (const std::optional<std::size_t>& slot : run.slots_of(0, 14)) {
+        CHECK_FALSE(slot.has_value());
+    }
+    CHECK(run.out.counts().units > 0);
+    CHECK(run.out.counts().dropped == 0);
+
+    // Let go, the stream is heard from what is due, in its own slots.
+    pairing.close_window();
+    run.play(20, 1'800'000, 500'000, 2'400'000, 40);
+    const auto slots = run.slots_of(40, 20);
+    for (std::size_t index = 0; index < 10; ++index) {
+        INFO("burst " << index);
+        REQUIRE(slots[index].has_value());
+        const std::int64_t due = 1'800'000 + static_cast<std::int64_t>(index) * kPeriodUs;
+        CHECK(std::abs(run.link.play_time(*slots[index]) - due) <= 26'000);
+    }
 }
 
 TEST_CASE("passthrough: a link that goes away under a stream is opened again when the route returns",

@@ -353,6 +353,7 @@ void append_sendspin(std::string& out, const ControlSendspin& s) {
     append_number(out, "connections", s.connections);
     append_string(out, "client_id", s.client_id);
     append_number(out, "paired", s.paired);
+    append_bool(out, "pairing_window", s.pairing_window);
     append_string(out, "pairing_code", s.pairing_code);
     append_bool(out, "pairing_held", s.pairing_held);
     append_number(out, "pairing_rounds", s.pairing_rounds);
@@ -521,7 +522,7 @@ struct Control::Impl {
             "POST /identify      body: off, all, a speaker such as Ls or LFE, or a speaker and loop\n"
             "GET  /panel-stats   what the panel and the Meters view cost, as JSON, on a board with a screen\n"
             "GET  /pairing       the servers this board is paired with, as JSON\n"
-            "POST /pairing       body: reset, cancel, forget, or forget and a server_id "
+            "POST /pairing       body: open, cancel, forget, or forget and a server_id "
             "(Sendspin pairing)\n"
             "GET  /firmware      both app slots, a trial, an upload and the last "
             "update, as JSON\n"
@@ -854,7 +855,7 @@ struct Control::Impl {
         }
         if (!h.set_name(body)) {
             return send_text(req, "409 Conflict",
-                             "not a name this player can hold: 1 to 32 bytes of text, with no control "
+                             "not a name this player can hold: 1 to 64 bytes of text, with no control "
                              "character in it and no space at either end, or it could not be stored\n");
         }
         return send_text(req, "200 OK", "ok\n");
@@ -1468,9 +1469,9 @@ struct Control::Impl {
             }
             return send_text(req, "200 OK", "ok\n");
         }
-        if (body != "reset" && body != "cancel" && body != "forget") {
+        if (body != "open" && body != "reset" && body != "cancel" && body != "forget") {
             return send_text(req, "400 Bad Request",
-                             "POST /pairing wants reset, cancel, forget, or forget and a server_id\n");
+                             "POST /pairing wants open, cancel, forget, or forget and a server_id\n");
         }
         if (!h.pairing || !h.pairing(body)) {
             return send_text(req, "409 Conflict", "this board is not a Sendspin player\n");

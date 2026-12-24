@@ -69,6 +69,12 @@ class StubBoard:
             ],
         }
 
+    windows = 0
+
+    def allow_pairing(self) -> int:
+        self.windows += 1
+        return 200
+
     def forget(self, server_id: str) -> int:
         self.forgotten.append(server_id)
         self.table.pop(server_id, None)
@@ -275,11 +281,13 @@ class Playing(unittest.TestCase):
         self.assertEqual(ss.judge(run, {"units": 938}), [])
         # the relay put the code the board showed in the file the server reads
         self.assertIn("PAIRING CODE 482-913", seen[0]["codes"])
+        self.assertEqual(board.windows, 1)
 
     def test_without_the_code_log_there_is_no_relay(self) -> None:
         board = StubBoard()
         seen: list[dict[str, Any]] = []
         self.play(board, fake_popen(report(), 0, seen), use_code=False)
+        self.assertEqual(board.windows, 0)
         self.assertNotIn("--code-log", seen[0]["argv"])
         self.assertNotIn("codes", seen[0])
 
