@@ -77,7 +77,7 @@ if [[ ${#winget_dirs[@]} -gt 0 ]]; then
         esac
 
         sha="$(grep -m1 'InstallerSha256:' "$installer" | sed 's/^[[:space:]]*InstallerSha256:[[:space:]]*//')"
-        if ! echo "$sha" | grep -qE '^[0-9A-Fa-f]{64}$'; then
+        if ! [[ "$sha" =~ ^[0-9A-Fa-f]{64}$ ]]; then
             note "winget $version: InstallerSha256 is not 64 hex characters ($sha)"
         fi
 
@@ -141,7 +141,7 @@ if [[ -f "$conandata" ]]; then
                 ;;
             *sha256:*)
                 sha="$(echo "$line" | sed -E 's/^[[:space:]]*sha256:[[:space:]]*"?([^"]*)"?[[:space:]]*$/\1/')"
-                if ! echo "$sha" | grep -qE '^[0-9A-Fa-f]{64}$'; then
+                if ! [[ "$sha" =~ ^[0-9A-Fa-f]{64}$ ]]; then
                     note "conan $version: sha256 is not 64 hex characters ($sha)"
                 fi
                 ;;
@@ -176,7 +176,7 @@ fi
 portfile="$root/packaging/vcpkg-port/iclforge/portfile.cmake"
 if [[ -f "$portfile" ]]; then
     sha="$(grep -m1 -oE 'SHA512 [0-9A-Fa-f]+' "$portfile" | awk '{print $2}')"
-    if ! echo "$sha" | grep -qE '^[0-9A-Fa-f]{128}$'; then
+    if ! [[ "$sha" =~ ^[0-9A-Fa-f]{128}$ ]]; then
         note "vcpkg port: SHA512 is not 128 hex characters ($sha)"
     fi
 else
