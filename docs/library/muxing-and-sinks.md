@@ -572,10 +572,11 @@ If its device goes away, it stops itself, as `PassthroughSink` does (hidden test
 | Platform | Method | Limits |
 |---|---|---|
 | Windows 10 build 20348 or later | Process loopback | Also the child processes. A muted application gives silence. After the process ends, there are zeros. |
-| Linux with PipeWire | A stream that is linked to each output stream of one process, by channel name | Only this process, with 1, 2, 4, 6 or 8 channels. Streams that the process opens later are included. If the process has no stream, the samples are silence. |
+| Linux with PipeWire | A stream that is linked to all the streams of one application | Only this process, with 1, 2, 4, 6 or 8 channels |
 | macOS 14.2 or later | A Core Audio process tap | Only this process, mono or stereo, at its own rate. Off by default. |
 
 - **The format.** You select it, because there is no device that has one. The default is 48 kHz float stereo. On Windows, you can also use eight channels.
+- **PipeWire** makes the links by the name of the channel. A stream that the process opens later also goes into the capture. If the process has no stream, the capture gives silence.
 - **The end of the playback.** On Windows, use the list of audio sessions to know when a process stops, and not the samples.
 - **macOS** has this off since 2026-09-06. On the one computer that ran it, `AudioDeviceCreateIOProcID` did not return. `ICLFORGE_MACOS_PROCESS_TAP` turns it on ([macOS](../platforms/macos.md)).
 - **Errors.** `kProcessLoopbackUnavailable` means that the platform or its version does not have it. `kProcessNotFound` means that there is no such process. `process_loopback_available()` and `audio_backend().process_loopback` tell you before you start.
@@ -585,7 +586,7 @@ If its device goes away, it stops itself, as `PassthroughSink` does (hidden test
 - **Windows** uses `IMMNotificationClient`, with one event for each change. Only Windows has `kStateChanged`.
 - **PipeWire** uses its registry and the keys `default.audio.sink` and `default.audio.source`.
 - **macOS** uses property listeners, and compares the list of devices.
-- **ALSA** uses inotify on `/dev/snd`, and then examines the cards. A display or receiver that you connect to an HDMI output gives no event, because the card does not change. `RenderDeviceWatch` also reads the list of devices at intervals, and finds it.
+- **ALSA** looks at `/dev/snd`, where the kernel makes and removes the files of a card, and then makes a list of the cards. A display that you connect to an HDMI output is not an event, because the card does not change. `RenderDeviceWatch` also makes a list of the devices at regular intervals, and finds the display.
 - **posix and Android** do not have it, and `start()` returns `kNoBackend`.
 
 Your function runs on a thread of the platform. Do only a small quantity of work there, and never stop the watcher from it. After `stop()` returns, there are no more calls.
