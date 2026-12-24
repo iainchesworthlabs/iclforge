@@ -89,6 +89,7 @@ class StandIn:
         # what PUT /layout says after the ok for a layout it takes with a limit on it
         self.layout_notes: dict[str, str] = {}
         self.restarts = 0
+        self.close_gets = 0  # the next GETs whose connection is closed with no answer
         self.log = bytearray(
             b"boot line\n"
             b"budget: when=boot net=1 internal_free=86231 largest=31744 ask_ring=0 "
@@ -114,6 +115,10 @@ class StandIn:
 
             def do_GET(self) -> None:
                 path, _, query = self.path.partition("?")
+                if stand_in.close_gets > 0:
+                    stand_in.close_gets -= 1
+                    self.close_connection = True
+                    return
                 if path == "/hardware":
                     self._send(200, json.dumps(stand_in.hardware).encode())
                 elif path == "/status":
@@ -700,6 +705,16 @@ class Run(unittest.TestCase):
         self.assertTrue(any(self.CHIP in n for n in results[0].notes))
         self.assertEqual(stand_in.layout_puts, [], "a skipped row does not touch the board")
         self.assertEqual(stand_in.plays, [])
+
+    def test_a_get_the_board_closes_is_asked_again_once(self) -> None:
+        stand_in = self.board("p4-rev3", {})
+        board = bs.Board("127.0.0.1", stand_in.port, 5.0)
+        stand_in.close_gets = 1
+        self.assertEqual(board.status()["state"], "stopped")
+        self.assertEqual(board.closed, 1)
+        stand_in.close_gets = 2
+        with self.assertRaises(bs.SuiteError):
+            board.status()
 
     def test_a_layout_carried_with_a_limit_is_played_and_the_limit_is_noted(self) -> None:
         stand_in = self.board("p4-rev3", {"ffmpeg.ac3": Behaviour(units=79)})

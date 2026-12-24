@@ -41,7 +41,7 @@ This table shows the result with the initial settings of each board. The host te
 | ESP32-S3 N16R8 | 32-bit slots, one line | 4 | `1.0` and `2.0` are supported, and `2.1` is not verified. `5.0` to `7.1` need 16-bit slots. `5.1.4` and wider need 16-bit slots and a second line. |
 | ESP32-S3 | 16-bit slots, two lines | 16 | It accepts each layout. There is a test of `2.0` only. Layouts with more than eight slots need the second line. |
 | ESP32-C6 | 16-bit slots, one line | 8 | `1.0` and `2.0` are supported. Layouts up to `7.1` have the two-channel limit of the build. Wider layouts are unavailable, and no setting changes this. |
-| ESP32-P4 before v3.0 | 32-bit slots | 8 | `1.0` and `2.0` are supported. `2.1` to `7.1` are not verified. Wider layouts need 16-bit slots, which give 16 slots. |
+| ESP32-P4 before v3.0 | 32-bit slots | 8 | `1.0` to `7.1` are supported. Wider layouts need 16-bit slots, which give 16 slots, and are then supported. |
 | ESP32-P4 v3.x (the P4X kit) | 32-bit slots | 16 | All thirteen are supported. A 5.1 stream at `9.1.6` used sixteen slots in real time without an underrun. |
 
 A test here is a play in the board suite without an underrun. It is not a listening test.

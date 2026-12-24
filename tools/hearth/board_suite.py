@@ -181,8 +181,24 @@ class Board:
         self.host = host
         self.port = port
         self.timeout = timeout
+        self.closed = 0  # GETs the board closed with no answer, each asked again once
 
     def _request(
+        self, method: str, path: str, body: bytes | None = None
+    ) -> tuple[int, dict[str, str], bytes]:
+        """One request. A GET whose connection the board closes with no answer is asked again once,
+        and said: a GET changes nothing, and one of them must not end a suite of an hour. A second
+        one in a row, and any other request, is an error."""
+        try:
+            return self._request_once(method, path, body)
+        except SuiteError as error:
+            if method != "GET" or not isinstance(error.__cause__, ConnectionResetError):
+                raise
+            self.closed += 1
+            print(f"{error}: asked again (closed connections so far: {self.closed})")
+            return self._request_once(method, path, body)
+
+    def _request_once(
         self, method: str, path: str, body: bytes | None = None
     ) -> tuple[int, dict[str, str], bytes]:
         connection = http.client.HTTPConnection(self.host, self.port, timeout=self.timeout)

@@ -30,7 +30,7 @@ The P4 has two silicon generations. **You cannot use the firmware image of one o
 | Image | `hearth-sink-esp32p4-rev1` | `hearth-sink-esp32p4-rev3` |
 | Example board | DFRobot FireBeetle 2 (v1.3) | ESP32-P4X-Function-EV-Board, 7-inch panel |
 | CPU | 360 MHz (at 400 MHz, its boot stops with an assert) | 400 MHz |
-| I2S clock source | APLL, 125 MHz maximum: TDM at 8 × 32 or 16 × 16 bits. There is no recorded test on a board | The 160 MHz PLL: TDM at the full 16 × 32 bits |
+| I2S clock source | APLL, 125 MHz maximum: TDM at 8 × 32 or 16 × 16 bits | The 160 MHz PLL: TDM at the full 16 × 32 bits |
 | Screen | None | The 7-inch panel of 1024 by 600, with touch |
 | Tests | On a board | On a v3.2 kit, 2026-10-20: the screen, the touch, TDM with 16 slots in real time, a karaoke play with lyrics, and AC-4 5.1. **There is no measurement of the clocks on the TDM pins.** |
 
@@ -73,7 +73,7 @@ The released images of the two revisions decode AC-3, E-AC-3 and AC-4 (`p4-rev3`
 
 This board plays AC-3 and E-AC-3 at 2.0 in a paired Sendspin session. It decodes AC-4 to 5.1 in real time ([ESP32-P4](../platforms/bare-metal/esp32-p4.md)).
 
-Its TDM frame has 256 bits: eight 32-bit slots or sixteen 16-bit slots (`PUT /slot-width`). Before v3, the controller has no PLL clock source and uses the audio PLL. The audio PLL has a maximum of 125 MHz, but the 512-bit frame of a v3.x chip needs about 147 MHz at 48 kHz. `GET /hardware` tells you so. Set a TDM DAC on this board for the 256-bit frame. There is no recorded test of this frame on a board.
+Its TDM frame has 256 bits: eight 32-bit slots or sixteen 16-bit slots (`PUT /slot-width`). Before v3, the controller has no PLL clock source and uses the audio PLL. The audio PLL has a maximum of 125 MHz, but the 512-bit frame of a v3.x chip needs about 147 MHz at 48 kHz. `GET /hardware` tells you so. Set a TDM DAC on this board for the 256-bit frame. On a v1.3 board (2026-12-24), AC-3 5.1 and E-AC-3 2.0 played at 5.1 and 7.1 with 32-bit slots, and at 7.1.4 and 9.1.6 with 16-bit slots. Each played three times without an underrun. There is no measurement of the clocks on the pins.
 
 ### Karaoke on the v1.x board
 
