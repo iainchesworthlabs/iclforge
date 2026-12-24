@@ -5597,8 +5597,8 @@
     </message>
     <message>
         <location filename="../qml/TruehdEncodeDialog.qml" line="193"/>
-        <source>Codes a WAV file losslessly as TrueHD: the stream decodes to exactly the samples that went in. The WAV&apos;s channel mask names the speakers; a file with none is taken in the order forge decode writes. The output is a bare .thd stream, or Matroska (.mkv), MP4 (.mp4) or a Blu-ray transport stream (.m2ts, .ts), whichever its name asks for.</source>
-        <translation>Code un fichier WAV sans perte en TrueHD : le flux se décode exactement en les échantillons d’origine. Le masque de canaux du WAV nomme les enceintes ; un fichier sans masque est pris dans l’ordre où forge decode écrit. La sortie est un flux .thd brut, ou du Matroska (.mkv), du MP4 (.mp4) ou un flux de transport Blu-ray (.m2ts, .ts), selon ce que demande son nom.</translation>
+        <source>Codes a WAV file losslessly as TrueHD: the stream decodes to exactly the samples that went in. The WAV&apos;s channel mask names the speakers; a file with none is taken in the order L R C LFE Ls Rs Lrs Rrs. The output is a bare .thd stream, or Matroska (.mkv), MP4 (.mp4) or a Blu-ray transport stream (.m2ts, .ts), whichever its name asks for.</source>
+        <translation>Code un fichier WAV sans perte en TrueHD : le flux se décode exactement en les échantillons d’origine. Le masque de canaux du WAV nomme les enceintes ; un fichier sans masque est pris dans l’ordre L R C LFE Ls Rs Lrs Rrs. La sortie est un flux .thd brut, ou du Matroska (.mkv), du MP4 (.mp4) ou un flux de transport Blu-ray (.m2ts, .ts), selon ce que demande son nom.</translation>
     </message>
     <message>
         <location filename="../qml/TruehdEncodeDialog.qml" line="202"/>

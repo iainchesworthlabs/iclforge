@@ -592,8 +592,9 @@ TEST_CASE(
     REQUIRE(run_cli("truehd-atmos " + quoted(wav) + " " + quoted(stream), log) == 0);
     REQUIRE(run_cli("decode " + quoted(stream) + " " + quoted(dir / "atmos_bed_best.wav"), log) ==
             0);
+    // The feeds in the order a 7.1 WAV has them, which is the order the bed is written in.
     REQUIRE(run_cli("decode " + quoted(stream) + " " + quoted(dir / "atmos_bed_fed.wav") +
-                        " truehd-presentation=all truehd-render=L,R,C,LFE,Ls,Rs,Lrs,Rrs",
+                        " truehd-presentation=all truehd-render=L,R,C,LFE,Lrs,Rrs,Ls,Rs",
                     log) == 0);
     // A decoder that plays the 7.1 bed and one that renders the objects play the same programme.
     const Pcm24 best = read_pcm24(dir / "atmos_bed_best.wav");
@@ -621,6 +622,33 @@ TEST_CASE(
     REQUIRE(given.samples.size() == best.samples.size());
     CHECK(given.samples.front() == 2097152);  // 0.25 of full scale, 24 bit
     CHECK(given.samples != best.samples);
+    // A mask names the bed's speakers, so a 7.1 WAV comes back as it went in; with no mask the
+    // channels are L R C LFE Ls Rs Lrs Rrs, and the last two pairs change places in the WAV.
+    for (std::size_t c = 0; c < bed.size(); ++c) {
+        std::ranges::fill(bed[c], static_cast<float>(c + 1) / 16.0F);
+    }
+    const auto first_frame = [&](std::uint32_t mask) {
+        REQUIRE(
+            iclforge::ac3::io::write_wav_f32(bed_wav.string(), bed, 48000, {}, mask).has_value());
+        REQUIRE(run_cli("truehd-atmos " + quoted(wav) + " " + quoted(with_bed) +
+                            " truehd-bed=" + quoted(bed_wav),
+                        log) == 0);
+        REQUIRE(run_cli("decode " + quoted(with_bed) + " " + quoted(dir / "atmos_with_bed.wav"),
+                        log) == 0);
+        const Pcm24 back = read_pcm24(dir / "atmos_with_bed.wav");
+        std::vector<std::int32_t> sixteenths;
+        for (std::size_t c = 0; c < 8; ++c) {
+            sixteenths.push_back(back.samples.at(c) / (1 << 19));
+        }
+        return sixteenths;
+    };
+    CHECK(first_frame(0x63F) == std::vector<std::int32_t>{1, 2, 3, 4, 5, 6, 7, 8});
+    CHECK(first_frame(0) == std::vector<std::int32_t>{1, 2, 3, 4, 7, 8, 5, 6});
+    REQUIRE(iclforge::ac3::io::write_wav_f32(bed_wav.string(), bed, 48000, {}, 0xFF).has_value());
+    CHECK(run_cli("truehd-atmos " + quoted(wav) + " " + quoted(with_bed) +
+                      " truehd-bed=" + quoted(bed_wav),
+                  log) == kExitInput);
+    CHECK(read_text(log).find("does not name the speakers of the bed") != std::string::npos);
     bed.pop_back();
     REQUIRE(iclforge::ac3::io::write_wav_f32(bed_wav.string(), bed, 48000).has_value());
     CHECK(run_cli("truehd-atmos " + quoted(wav) + " " + quoted(with_bed) +
