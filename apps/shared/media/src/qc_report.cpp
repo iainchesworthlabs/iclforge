@@ -105,8 +105,9 @@ std::string render_json(const QcReport& report) {
         if (programme.integrated_lkfs && programme.dialnorm_lkfs) {
             delta = *programme.integrated_lkfs - *programme.dialnorm_lkfs;
         }
-        entry["dialnorm_check"] = {{"delta_db", json_of(delta)},
-                                   {"derived_dialnorm_lkfs", json_of(programme.derived_dialnorm_lkfs)}};
+        entry["dialnorm_check"] = {
+            {"delta_db", json_of(delta)},
+            {"derived_dialnorm_lkfs", json_of(programme.derived_dialnorm_lkfs)}};
         auto& gates = entry["gates"] = nlohmann::ordered_json::array();
         if (programme.gated) {
             for (const meta::QcPresetId id : report.presets) {
@@ -161,13 +162,15 @@ std::string mark(bool pass) {
 }
 
 void html_programme(std::string& out, const QcReport& report, const QcReportProgramme& programme) {
-    out += fmt::format("<h2>{}</h2>\n",
-                       programme.label.empty() ? "Programme"
-                                               : fmt::format("Programme {}", escaped(programme.label)));
+    out +=
+        fmt::format("<h2>{}</h2>\n", programme.label.empty()
+                                         ? "Programme"
+                                         : fmt::format("Programme {}", escaped(programme.label)));
     out += "<table>\n";
     row(out, "Integrated loudness",
-        programme.integrated_lkfs ? figure(programme.integrated_lkfs, "LKFS")
-                                  : std::string{"not measured, or no audio above the -70 LKFS gate"});
+        programme.integrated_lkfs
+            ? figure(programme.integrated_lkfs, "LKFS")
+            : std::string{"not measured, or no audio above the -70 LKFS gate"});
     row(out, "Loudness range", figure(programme.loudness_range_lu, "LU", false));
     row(out, "True peak", figure(programme.true_peak_dbtp, "dBTP"));
     row(out, "Method", programme.method);
@@ -185,9 +188,9 @@ void html_programme(std::string& out, const QcReport& report, const QcReportProg
     }
     if (programme.derived_dialnorm_lkfs) {
         row(out, "Dialnorm the measurement gives",
-            fmt::format("{:g} LKFS{}", *programme.derived_dialnorm_lkfs,
-                        programme.derived_dialnorm_lkfs == programme.dialnorm_lkfs ? " (matches)"
-                                                                                   : ""));
+            fmt::format(
+                "{:g} LKFS{}", *programme.derived_dialnorm_lkfs,
+                programme.derived_dialnorm_lkfs == programme.dialnorm_lkfs ? " (matches)" : ""));
     }
     out += "</table>\n";
     if (report.presets.empty()) {
@@ -197,9 +200,10 @@ void html_programme(std::string& out, const QcReport& report, const QcReportProg
         out += "<p>Measured only: the gates are judged on another presentation.</p>\n";
         return;
     }
-    out += "<table class=\"gates\">\n<thead><tr><th scope=\"col\">Gate</th>"
-           "<th scope=\"col\">Loudness</th><th scope=\"col\">True peak</th>"
-           "<th scope=\"col\">Result</th></tr></thead>\n<tbody>\n";
+    out +=
+        "<table class=\"gates\">\n<thead><tr><th scope=\"col\">Gate</th>"
+        "<th scope=\"col\">Loudness</th><th scope=\"col\">True peak</th>"
+        "<th scope=\"col\">Result</th></tr></thead>\n<tbody>\n";
     for (const meta::QcPresetId id : report.presets) {
         const meta::QcPreset preset = meta::qc_preset(id);
         const meta::QcVerdict verdict = verdict_of(programme, id);
@@ -219,10 +223,11 @@ void html_programme(std::string& out, const QcReport& report, const QcReportProg
 std::string render_html(const QcReport& report) {
     const QcOutcome outcome = qc_outcome(report);
     std::string out;
-    out += fmt::format("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n"
-                       "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
-                       "<title>QC report: {}</title>\n",
-                       escaped(report.file_name));
+    out += fmt::format(
+        "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n"
+        "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
+        "<title>QC report: {}</title>\n",
+        escaped(report.file_name));
     out += R"(<style>
 :root { color-scheme: light dark; --rule: #b8b8b8; --pass: #1a7f37; --fail: #b42318; }
 @media (prefers-color-scheme: dark) { :root { --rule: #555; --pass: #57c878; --fail: #ff8b80; } }
@@ -241,10 +246,10 @@ small { display: block; font-weight: 400; opacity: .75; }
 <body>
 )";
     out += fmt::format("<h1>QC report: {}</h1>\n", escaped(report.file_name));
-    out += fmt::format("<p>Result: {}</p>\n",
-                       outcome == QcOutcome::kNotGated
-                           ? std::string{"measured only, no gate was requested"}
-                           : mark(outcome == QcOutcome::kPass));
+    out +=
+        fmt::format("<p>Result: {}</p>\n", outcome == QcOutcome::kNotGated
+                                               ? std::string{"measured only, no gate was requested"}
+                                               : mark(outcome == QcOutcome::kPass));
     out += "<table>\n";
     if (report.file_bytes) {
         row(out, "Size", fmt::format("{} bytes", *report.file_bytes));
@@ -255,8 +260,8 @@ small { display: block; font-weight: 400; opacity: .75; }
     row(out, "Codec", report.codec);
     row(out, "Layout", report.layout);
     row(out, "Sample rate", fmt::format("{} Hz", report.sample_rate_hz));
-    row(out, "Length", fmt::format("{:.2f} s, {} {}", report.seconds, report.units,
-                                   report.unit_label));
+    row(out, "Length",
+        fmt::format("{:.2f} s, {} {}", report.seconds, report.units, report.unit_label));
     row(out, "Measured", report.measured_at);
     row(out, "Measured with", report.tool);
     out += "</table>\n";
@@ -286,9 +291,8 @@ std::optional<QcReportFormat> qc_report_format(std::string_view path) {
         return std::nullopt;
     }
     std::string suffix{path.substr(dot)};
-    std::ranges::transform(suffix, suffix.begin(), [](unsigned char c) {
-        return static_cast<char>(std::tolower(c));
-    });
+    std::ranges::transform(suffix, suffix.begin(),
+                           [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
     if (suffix == ".json") {
         return QcReportFormat::kJson;
     }

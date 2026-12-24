@@ -189,8 +189,8 @@ int run_cut_truehd(std::span<const std::byte> stream, std::string_view in_path,
 int run_cat_truehd(std::string_view out_path, std::span<const std::string_view> in_paths,
                    const Options& meta);
 
-// `transcode` of a TrueHD or MLP stream to AC-3, E-AC-3 or AC-4 (truehd_transcode.cpp): the decode of
-// the presentation truehd-presentation= names, encoded as the target codec's WAV encode does, so
+// `transcode` of a TrueHD or MLP stream to AC-3, E-AC-3 or AC-4 (truehd_transcode.cpp): the decode
+// of the presentation truehd-presentation= names, encoded as the target codec's WAV encode does, so
 // that layout, bitrate and metadata options mean what they mean there. A 7.1 stream gives AC-3 and
 // AC-4 its own 6 channel presentation. The stream's dialogue norm is carried (stored_dialnorm).
 int run_transcode_truehd(std::span<const std::byte> stream, std::string_view in_path,

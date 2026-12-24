@@ -342,7 +342,7 @@ Dialog {
                             }
                             Text {
                                 objectName: "qcDeltaLine"
-                                visible: programmeCard.modelData.hasLoudness
+                                visible: programmeCard.modelData.hasLoudness && programmeCard.modelData.hasDialnorm
                                 text: qsTr("delta %1 dB  (measured − claimed; derived dialnorm would be %2%3)")
                                           .arg(programmeCard.modelData.deltaDb.toFixed(2))
                                           .arg(programmeCard.modelData.impliedDialnorm)

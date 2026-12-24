@@ -1007,9 +1007,9 @@ iclforge::apps::QcReportProgramme reported_figures(const QcProgrammeResult& p,
     }
     if (p.integrated_lkfs.has_value() && out.dialnorm_lkfs.has_value()) {
         out.derived_dialnorm_lkfs =
-            p.ac4 ? ac4_dialnorm_from_lkfs(*p.integrated_lkfs)
-                  : -static_cast<double>(
-                        iclforge::ac3::meta::dialnorm_from_lkfs(*p.integrated_lkfs));
+            p.ac4
+                ? ac4_dialnorm_from_lkfs(*p.integrated_lkfs)
+                : -static_cast<double>(iclforge::ac3::meta::dialnorm_from_lkfs(*p.integrated_lkfs));
     }
     return out;
 }
@@ -1416,9 +1416,9 @@ int run_qc(std::string_view in_path, const Options& meta) {
     // Which algorithm the figures below came out of. Two different BS.1770
     // algorithms over the same stream are both correct and need not agree, so
     // a loudness figure that does not say which one produced it is ambiguous.
-    const std::string_view method =
-        result->rendered ? "BS.1770-5 Annex 3, weighted by channel position"
-                         : "BS.1770 Annex 1, Table 3 weights over the Table 5.8 bed";
+    const std::string_view method = result->rendered
+                                        ? "BS.1770-5 Annex 3, weighted by channel position"
+                                        : "BS.1770 Annex 1, Table 3 weights over the Table 5.8 bed";
     fmt::println("  layout={}  ({})", result->rendered ? "rendered" : "bed", method);
     iclforge::apps::QcReport report{.codec = std::string{result->codec_label},
                                     .layout = result->layout_label,

@@ -377,8 +377,8 @@ class EncoderController : public QObject {
     Q_PROPERTY(bool ac4Sign READ ac4Sign WRITE setAc4Sign NOTIFY planChanged)
     Q_PROPERTY(QString ac4SignKeyName READ ac4SignKeyName NOTIFY planChanged)
     Q_PROPERTY(QString ac4SignChainName READ ac4SignChainName NOTIFY planChanged)
-    Q_PROPERTY(QString ac4SignPublisher READ ac4SignPublisher WRITE setAc4SignPublisher NOTIFY
-                   planChanged)
+    Q_PROPERTY(
+        QString ac4SignPublisher READ ac4SignPublisher WRITE setAc4SignPublisher NOTIFY planChanged)
     // The same for a take: `forge live`'s codec=ac4, layout=, dialnorm= and drc=.
     Q_PROPERTY(QString ac4TakeTokens READ ac4TakeTokens NOTIFY planChanged)
     // The layout of a live session's AC-3 receiver leg: the bed's own.
@@ -741,32 +741,40 @@ class EncoderController : public QObject {
     // also makes true (the leg always carries less than the main encode).
     Q_PROPERTY(bool liveDownmixLeg READ liveDownmixLeg NOTIFY liveActiveChanged)
 
-    // ---- live object-position source over OSC (live OSC object positions) ----------------
+    // ---- live object-position source: OSC, MIDI or a game controller ---------------------
     // A real live position source for the live room's objects instead of
     // manual placement - iclforge::audio::LivePositionSource drained into an
     // iclforge::objects::oba::SceneCursor once per encode frame, the same seam
-    // 'forge live mode=atmos positions=osc:<port>' lands on. Pre-flight
+    // 'forge live mode=atmos positions=' lands on. Pre-flight
     // only, same reasoning as liveWavSafetyCopy above: startLiveSession
     // reads these once, at session start, and they are fixed for that
-    // session's lifetime - the toggle re-enables for the NEXT session.
-    Q_PROPERTY(bool liveOscEnabled READ liveOscEnabled WRITE setLiveOscEnabled NOTIFY
-                   liveOscConfigChanged)
-    Q_PROPERTY(int liveOscPort READ liveOscPort WRITE setLiveOscPort NOTIFY liveOscConfigChanged)
+    // session's lifetime - a change is for the NEXT session.
+    //
+    // "" (place by hand), or the command line's scheme: "osc", "midi", "gamepad".
+    Q_PROPERTY(QString livePositionScheme READ livePositionScheme WRITE setLivePositionScheme NOTIFY
+                   livePositionConfigChanged)
+    // The MIDI inputs or controllers present when the scheme was chosen or
+    // refreshLivePositionDevices() last ran, by name; -1 when there are none.
+    Q_PROPERTY(
+        QStringList livePositionDevices READ livePositionDevices NOTIFY livePositionConfigChanged)
+    Q_PROPERTY(int livePositionDeviceIndex READ livePositionDeviceIndex WRITE
+                   setLivePositionDeviceIndex NOTIFY livePositionConfigChanged)
+    Q_PROPERTY(
+        int liveOscPort READ liveOscPort WRITE setLiveOscPort NOTIFY livePositionConfigChanged)
     // Off by default: the bind address is loopback (127.0.0.1) unless this
     // is explicitly turned on, matching 'forge live positions=osc:local:...'
     // vs '...osc:any:...' - see docs/threat-model.md.
-    Q_PROPERTY(bool liveOscAnyInterface READ liveOscAnyInterface WRITE setLiveOscAnyInterface
-                   NOTIFY liveOscConfigChanged)
-    Q_PROPERTY(bool liveOscListening READ liveOscListening NOTIFY liveActiveChanged)
-    // Empty while listening; a bind failure's message otherwise - the same
-    // "explain rather than silently do nothing" idiom liveReceiverPlanText
-    // already uses for the passthrough leg.
-    Q_PROPERTY(QString liveOscStatus READ liveOscStatus NOTIFY liveActiveChanged)
-    Q_PROPERTY(qint64 liveOscDatagrams READ liveOscDatagrams NOTIFY liveStatsChanged)
-    Q_PROPERTY(qint64 liveOscUpdatesApplied READ liveOscUpdatesApplied NOTIFY liveStatsChanged)
-    Q_PROPERTY(qint64 liveOscDropped READ liveOscDropped NOTIFY liveStatsChanged)
+    Q_PROPERTY(bool liveOscAnyInterface READ liveOscAnyInterface WRITE setLiveOscAnyInterface NOTIFY
+                   livePositionConfigChanged)
+    Q_PROPERTY(bool livePositionsActive READ livePositionsActive NOTIFY liveActiveChanged)
+    Q_PROPERTY(qint64 livePositionUpdates READ livePositionUpdates NOTIFY liveStatsChanged)
+    Q_PROPERTY(qint64 livePositionsDropped READ livePositionsDropped NOTIFY liveStatsChanged)
+    // The object a game controller holds now, -1 for the other two sources.
+    Q_PROPERTY(int livePositionObject READ livePositionObject NOTIFY liveStatsChanged)
+    // False while the MIDI port or controller is unplugged.
+    Q_PROPERTY(bool livePositionConnected READ livePositionConnected NOTIFY liveStatsChanged)
 
-public:
+   public:
     explicit EncoderController(QObject* parent = nullptr);
     ~EncoderController() override;
 
@@ -894,9 +902,7 @@ public:
     [[nodiscard]] QVariantList ac4Presentations() const;
     [[nodiscard]] bool ac4Sign() const { return ac4_sign_; }
     [[nodiscard]] QString ac4SignKeyName() const { return QFileInfo(ac4_sign_key_).fileName(); }
-    [[nodiscard]] QString ac4SignChainName() const {
-        return QFileInfo(ac4_sign_chain_).fileName();
-    }
+    [[nodiscard]] QString ac4SignChainName() const { return QFileInfo(ac4_sign_chain_).fileName(); }
     [[nodiscard]] QString ac4SignPublisher() const { return ac4_sign_publisher_; }
     void setAc4ExperimentalLayouts(bool on);
     void setAc4SevenXIndex(int index);
@@ -1056,17 +1062,22 @@ public:
     [[nodiscard]] bool livePassthrough() const { return live_passthrough_; }
     [[nodiscard]] bool liveWritingToDisk() const { return live_writing_to_disk_; }
     [[nodiscard]] bool liveWavSafetyCopy() const { return live_wav_safety_copy_; }
-    [[nodiscard]] bool liveOscEnabled() const { return live_osc_enabled_; }
-    void setLiveOscEnabled(bool enabled);
+    [[nodiscard]] QString livePositionScheme() const { return live_position_scheme_; }
+    void setLivePositionScheme(const QString& scheme);
+    [[nodiscard]] QStringList livePositionDevices() const;
+    [[nodiscard]] int livePositionDeviceIndex() const { return live_position_device_; }
+    void setLivePositionDeviceIndex(int index);
+    // A MIDI port or controller plugged in since is offered after this.
+    Q_INVOKABLE void refreshLivePositionDevices();
     [[nodiscard]] int liveOscPort() const { return live_osc_port_; }
     void setLiveOscPort(int port);
     [[nodiscard]] bool liveOscAnyInterface() const { return live_osc_any_interface_; }
     void setLiveOscAnyInterface(bool any_interface);
-    [[nodiscard]] bool liveOscListening() const { return live_osc_listening_; }
-    [[nodiscard]] QString liveOscStatus() const { return live_osc_status_; }
-    [[nodiscard]] qint64 liveOscDatagrams() const { return live_osc_datagrams_; }
-    [[nodiscard]] qint64 liveOscUpdatesApplied() const { return live_osc_updates_applied_; }
-    [[nodiscard]] qint64 liveOscDropped() const { return live_osc_dropped_; }
+    [[nodiscard]] bool livePositionsActive() const { return live_positions_active_; }
+    [[nodiscard]] qint64 livePositionUpdates() const { return live_position_updates_; }
+    [[nodiscard]] qint64 livePositionsDropped() const { return live_positions_dropped_; }
+    [[nodiscard]] int livePositionObject() const { return live_position_object_; }
+    [[nodiscard]] bool livePositionConnected() const { return live_position_connected_; }
     void setLiveWavSafetyCopy(bool on);
     [[nodiscard]] QString liveReceiverPlanText() const { return live_receiver_plan_text_; }
     [[nodiscard]] bool liveGap() const { return live_gap_; }
@@ -1551,7 +1562,7 @@ signals:
     void liveStatsChanged();
     void liveReconnectingChanged();
     void liveWavSafetyCopyChanged();
-    void liveOscConfigChanged();
+    void livePositionConfigChanged();
     void motionPreviewActiveChanged();
     void motionPreviewTimeChanged();
     void sourceLevelsChanged();
@@ -1807,7 +1818,7 @@ private:
     [[nodiscard]] std::vector<int> liveSlotChannels() const;
     // Parallel to liveObjectSnapshot, same guard: which slots
     // iclforge::audio::LivePositionSource is currently driving. Empty (never
-    // true) whenever liveOscEnabled was off at session start.
+    // true) whenever livePositionScheme was empty at session start.
     [[nodiscard]] std::vector<bool> liveObjectNetworkDriven() const;
 
     // Writes an elementary stream, or muxes Matroska/MP4/MPEG-TS, or wraps
@@ -2254,20 +2265,22 @@ private:
     double live_drift_ppm_ = 0.0;
     // ---- parallel downmix receiver leg -----------------------------------
     bool live_downmix_leg_ = false;
-    // ---- live object-position source over OSC (live OSC object positions) -------------
+    // ---- live object-position source: OSC, MIDI or a game controller ------------------
     // Pre-flight, same convention as live_wav_safety_copy_ above.
-    bool live_osc_enabled_ = false;
+    QString live_position_scheme_;
+    std::vector<iclforge::audio::ControlInput> live_position_devices_;
+    int live_position_device_ = -1;
     int live_osc_port_ = 9000;
     bool live_osc_any_interface_ = false;
-    bool live_osc_listening_ = false;
-    QString live_osc_status_;
-    qint64 live_osc_datagrams_ = 0;
-    qint64 live_osc_updates_applied_ = 0;
-    qint64 live_osc_dropped_ = 0;
+    bool live_positions_active_ = false;
+    qint64 live_position_updates_ = 0;
+    qint64 live_positions_dropped_ = 0;
+    int live_position_object_ = -1;
+    bool live_position_connected_ = true;
     // Genuinely shared with the live worker thread (dragging the Live
     // session's room, or the Objects tab's, while a live Atmos session is
     // running): every read and write goes through live_object_mutex_. With
-    // liveOscEnabled on, the DIRECTION reverses for whichever objects are
+    // livePositionScheme set, the DIRECTION reverses for whichever objects are
     // network-driven - the worker writes live_object_snapshot_ (the
     // position iclforge::audio::LivePositionSource most recently pushed) instead
     // of only reading it, and the GUI thread's setObjectPosition/
@@ -2282,7 +2295,7 @@ private:
     // nothing has since released it. Read by objectModel() (which object to
     // take from the snapshot instead of object_configs_) and by
     // setObjectPosition/setObjectLfeSend (which object a manual drag must
-    // refuse). Empty, or all false, whenever liveOscEnabled is off - every
+    // refuse). Empty, or all false, whenever livePositionScheme is empty - every
     // object is manually placed exactly as before this existed.
     std::vector<bool> live_object_network_driven_;
     // Slot -> capture-channel bindings (see liveSlotChannels' own comment);
@@ -2297,8 +2310,8 @@ private:
     // Same convention as live_capture_ immediately above: opened on the GUI
     // thread before the worker starts (startLiveSession), only
     // drain_into()/stats() called from the worker while running, closed on
-    // the GUI thread once the session ends. Null whenever liveOscEnabled
-    // was off at session start - the orbit (or manual placement) path is
+    // the GUI thread once the session ends. Null whenever livePositionScheme
+    // was empty at session start - the orbit (or manual placement) path is
     // then unchanged from before this existed.
     std::unique_ptr<iclforge::audio::LivePositionSource> live_position_source_;
     // The slave device, when a two-device session opened one - same

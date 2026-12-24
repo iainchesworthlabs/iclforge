@@ -134,7 +134,7 @@ pseudo-locale either never went through `qsTr()`, or was added after the fixture
 generated.
 
 The fixture is not in `ICLFORGE_TS_FILES`, so `forge-gui_lupdate` does not touch it and CI's drift check
-cannot see it going stale. It matches the six languages today, at 1019 messages, and the
+cannot see it going stale. It matches the six languages today, at 1140 messages, and the
 `[gui][translations]` case above holds it to the same no-unfinished rule. Regenerate it after
 `forge-gui_lupdate` picks up new source strings:
 

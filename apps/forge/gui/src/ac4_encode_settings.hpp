@@ -109,15 +109,20 @@ inline constexpr std::array<Ac4Choice, 2> kAc4ObjectCodings{{
 
 // The additional pair of a 7.0 or 7.1 source, as experimental= names it: a file of 7
 // or 8 channels does not say which it holds.
-inline constexpr std::array<Ac4Choice, 3> kAc4SevenX{{
-    {"7x-back", "Back"}, {"7x-wide", "Wide"}, {"7x-top-front", "Top front"}}};
+inline constexpr std::array<Ac4Choice, 3> kAc4SevenX{
+    {{"7x-back", "Back"}, {"7x-wide", "Wide"}, {"7x-top-front", "Top front"}}};
 
 // Part 2 clause 6.2.9.8 (height-downmix=) and Table 129 (height-gain=).
-inline constexpr std::array<Ac4Choice, 3> kAc4HeightDownmixes{{
-    {"front", "Front"}, {"surround", "Surround"}, {"front-and-surround", "Front and surround"}}};
-inline constexpr std::array<Ac4Choice, 8> kAc4HeightGains{{
-    {"0", "0 dB"}, {"-1.5", "-1.5 dB"}, {"-3", "-3 dB"}, {"-4.5", "-4.5 dB"}, {"-6", "-6 dB"},
-    {"-9", "-9 dB"}, {"-12", "-12 dB"}, {"off", "Off"}}};
+inline constexpr std::array<Ac4Choice, 3> kAc4HeightDownmixes{
+    {{"front", "Front"}, {"surround", "Surround"}, {"front-and-surround", "Front and surround"}}};
+inline constexpr std::array<Ac4Choice, 8> kAc4HeightGains{{{"0", "0 dB"},
+                                                           {"-1.5", "-1.5 dB"},
+                                                           {"-3", "-3 dB"},
+                                                           {"-4.5", "-4.5 dB"},
+                                                           {"-6", "-6 dB"},
+                                                           {"-9", "-9 dB"},
+                                                           {"-12", "-12 dB"},
+                                                           {"off", "Off"}}};
 
 // Part 1 Table 91's content classifiers, as substreamN-content= names them.
 inline constexpr std::array<Ac4Choice, 8> kAc4Contents{{
@@ -153,9 +158,9 @@ struct Ac4SubstreamSettings {
 
 // One presentation: presentationN=, -config=, -name= and -dialnorm=.
 struct Ac4PresentationSettings {
-    std::vector<int> substreams;  // from 1, in the order its configuration gives them roles
-    std::size_t config = 0;       // into kAc4PresentationConfigs
-    std::string name;             // an alternative presentation's, UTF-8
+    std::vector<int> substreams;        // from 1, in the order its configuration gives them roles
+    std::size_t config = 0;             // into kAc4PresentationConfigs
+    std::string name;                   // an alternative presentation's, UTF-8
     std::optional<double> dialnorm_db;  // dB below full scale; unset, the stream's
 };
 
@@ -272,9 +277,9 @@ enum class Ac4OptionResult : std::uint8_t { kApplied, kNotHeld, kBadValue };
                                                     int bitrate_kbps);
 
 // The same for sources of these channel counts, the first the programme and a substream each.
-[[nodiscard]] iclforge::ac4::EncoderConfig ac4_encoder_config(
-    const Ac4EncodeSettings& settings, std::span<const std::size_t> channels, int sample_rate_hz,
-    int bitrate_kbps);
+[[nodiscard]] iclforge::ac4::EncoderConfig ac4_encoder_config(const Ac4EncodeSettings& settings,
+                                                              std::span<const std::size_t> channels,
+                                                              int sample_rate_hz, int bitrate_kbps);
 
 // --- A take from a capture device -----------------------------------------------
 //

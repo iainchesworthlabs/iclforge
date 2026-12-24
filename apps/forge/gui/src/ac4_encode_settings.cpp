@@ -177,7 +177,8 @@ iclforge::ac3::plan::Metadata ac4_take_metadata(const Ac4EncodeSettings& s) {
     iclforge::ac3::plan::Metadata meta;
     meta.dialnorm = ac4_object_dialnorm(s).value_or(31);
     if (s.drc) {
-        meta.drc = iclforge::ac3::meta::profile(kTakeProfiles[within(*s.drc, kTakeProfiles.size())]);
+        meta.drc =
+            iclforge::ac3::meta::profile(kTakeProfiles[within(*s.drc, kTakeProfiles.size())]);
     }
     return meta;
 }
@@ -358,13 +359,31 @@ std::optional<int> whole_of(std::string_view text) {
 }  // namespace
 
 const std::vector<std::string_view>& ac4_option_keys() {
-    static const std::vector<std::string_view> keys{
-        "frame-rate",  "rate-mode", "codec-mode", "dialnorm",         "loudness",
-        "drc",         "cmixlev",   "surmixlev",  "dmixmod",          "dialogue-channels",
-        "dialogue-method", "dialogue-max-gain", "iframe-interval", "crc", "height-downmix",
-        "height-gain", "experimental", "substream1-content", "substream1-language",
-        "substream1-bitrate", "presentation1", "presentation1-config", "presentation1-name",
-        "presentation1-dialnorm", "coding"};
+    static const std::vector<std::string_view> keys{"frame-rate",
+                                                    "rate-mode",
+                                                    "codec-mode",
+                                                    "dialnorm",
+                                                    "loudness",
+                                                    "drc",
+                                                    "cmixlev",
+                                                    "surmixlev",
+                                                    "dmixmod",
+                                                    "dialogue-channels",
+                                                    "dialogue-method",
+                                                    "dialogue-max-gain",
+                                                    "iframe-interval",
+                                                    "crc",
+                                                    "height-downmix",
+                                                    "height-gain",
+                                                    "experimental",
+                                                    "substream1-content",
+                                                    "substream1-language",
+                                                    "substream1-bitrate",
+                                                    "presentation1",
+                                                    "presentation1-config",
+                                                    "presentation1-name",
+                                                    "presentation1-dialnorm",
+                                                    "coding"};
     return keys;
 }
 
@@ -385,9 +404,8 @@ std::optional<std::pair<std::size_t, std::string_view>> numbered_key(std::string
     if (!n || *n < 1 || static_cast<std::size_t>(*n) > most || digits.front() == '0') {
         return std::nullopt;
     }
-    return std::pair{static_cast<std::size_t>(*n), dash == std::string_view::npos
-                                                       ? std::string_view{}
-                                                       : rest.substr(dash + 1)};
+    return std::pair{static_cast<std::size_t>(*n),
+                     dash == std::string_view::npos ? std::string_view{} : rest.substr(dash + 1)};
 }
 
 // Part 1 clause 4.3.12.2.1: 0 to 31.75 dB below full scale in steps of 0.25.
@@ -719,9 +737,10 @@ std::optional<std::string> ac4_settings_refusal(const Ac4EncodeSettings& setting
         return tool.empty()
                    ? fmt::format("source {} has {} channels, and AC-4 has no layout of that many",
                                  n + 1, channels[n])
-                   : fmt::format("source {} has {} channels, {}, a layout no other decoder has "
-                                 "checked; allow experimental layouts to write it",
-                                 n + 1, channels[n], ac4_source_layout(settings, channels[n]));
+                   : fmt::format(
+                         "source {} has {} channels, {}, a layout no other decoder has "
+                         "checked; allow experimental layouts to write it",
+                         n + 1, channels[n], ac4_source_layout(settings, channels[n]));
     }
     if (sample_rate_hz == 44100 && within(settings.frame_rate, kAc4FrameRates.size()) !=
                                        kAc4NativeFrameRate) {

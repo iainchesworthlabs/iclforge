@@ -145,8 +145,7 @@ constexpr int kTsSyncRuns = 5;
     const std::string_view text{reinterpret_cast<const char*>(tag.data()), tag.size()};
     const std::size_t owner = text.find(kOwner);
     if (owner == std::string_view::npos || owner < kFrameHeader ||
-        text.substr(owner - kFrameHeader, 4) != "PRIV" ||
-        tag.size() - owner < kOwner.size() + 8) {
+        text.substr(owner - kFrameHeader, 4) != "PRIV" || tag.size() - owner < kOwner.size() + 8) {
         return std::nullopt;
     }
     std::uint64_t ticks = 0;
@@ -165,8 +164,7 @@ constexpr int kTsSyncRuns = 5;
     if (bytes.size() >= 7 && at(0) == 0xAC && (at(1) == 0x40 || at(1) == 0x41)) {
         const std::size_t crc = at(1) == 0x41 ? 2 : 0;
         const std::size_t size = (at(2) << 8U) | at(3);
-        return size != 0xFFFF ? 4 + size + crc
-                              : 7 + ((at(4) << 16U) | (at(5) << 8U) | at(6)) + crc;
+        return size != 0xFFFF ? 4 + size + crc : 7 + ((at(4) << 16U) | (at(5) << 8U) | at(6)) + crc;
     }
     const auto header = iclforge::ac3::io::read_frame_header(bytes);
     return header.has_value() ? header->bytes : 0;
@@ -548,9 +546,8 @@ ElementaryStreamResult elementary_stream_from_bytes(std::span<const std::byte> f
     switch (sniff_container(file)) {
         case ContainerKind::kUnknown:
             if (auto packed = strip_packed_audio(file)) {
-                return {.bytes = std::move(packed->bytes),
-                        .error = {},
-                        .packed_audio = packed->facts};
+                return {
+                    .bytes = std::move(packed->bytes), .error = {}, .packed_audio = packed->facts};
             }
             return {.bytes = std::vector<std::byte>(file.begin(), file.end()), .error = {}};
         case ContainerKind::kMatroska: {

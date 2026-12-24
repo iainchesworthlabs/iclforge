@@ -403,7 +403,8 @@ int run_qc_truehd(std::span<const std::byte> stream, std::string_view in_path,
                   const Options& meta) {
     // preset= and the presentation the gates are judged on are applied; layout=, objects=,
     // programme= and the rest describe E-AC-3's or AC-4's soundfield and are refused by name.
-    if (const int refused = check_options_applied(meta, {"preset=", "report=", "truehd-presentation="});
+    if (const int refused =
+            check_options_applied(meta, {"preset=", "report=", "truehd-presentation="});
         refused != kExitOk) {
         return refused;
     }

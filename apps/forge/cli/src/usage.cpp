@@ -211,7 +211,7 @@ constexpr std::array<OptionToken, 167> kOptionTokens{{
     {"bed-only", "decode: render an Atmos stream's 5.1 bed and skip its objects (§6 JOC "
                  "reconstruction needs ~233 KB of state; the bed does not)"},
     {"objects=", "live mode=atmos: the object-slot budget, 1..15"},
-    {"positions=", "live mode=atmos: osc:[<bind>:]<port> - a real live object-position source"},
+    {"positions=", "live mode=atmos: osc:[<bind>:]<port>, midi:<device> or gamepad:<device>"},
     {"downmix=", "live: off refuses an AC-3-only receiver instead of capping to 5.1 - "
                 "decode/monitor: loro, ltrt or mono fold the §7.8 output stage, auto follows "
                 "the stream's dmixmod"},
@@ -335,8 +335,14 @@ void print_live_topic() {
     fmt::println("       'any' (0.0.0.0, explicit opt-in) or a dotted-quad IPv4 literal - never");
     fmt::println("       a hostname, so starting a session never blocks on DNS. A bind failure");
     fmt::println("       refuses the session outright rather than silently falling back to the");
-    fmt::println("       orbit. MIDI and a game controller are follow-ons under the same token");
-    fmt::println("       (positions=midi:..., positions=gamepad:...), not implemented yet.");
+    fmt::println("       orbit.");
+    fmt::println("live positions=midi:<device>: from MIDI control changes. MIDI channel n is");
+    fmt::println("       object n-1; controllers 16, 17 and 18 are x, y and z (48, 49 and 50");
+    fmt::println("       their fine halves), 7 the gain, 19 the LFE send, and 121 hands the");
+    fmt::println("       object back. <device> is an index or part of a name from 'devices'.");
+    fmt::println("live positions=gamepad:<device>: from a game controller, one object at a time.");
+    fmt::println("       The left stick moves it across the room, the right stick up and down;");
+    fmt::println("       the shoulder buttons choose the object, and B (circle) hands it back.");
     fmt::println("live capture2=<index>: the capture_device positional stays the session's");
     fmt::println("       clock master, paced exactly as it always has been; capture2= adds a");
     fmt::println("       second, independently-clocked device whose stream is resampled to");
@@ -1109,9 +1115,9 @@ void print_option_blocks(std::uint32_t mask) {
         fmt::println("  capture2=<index>  a second capture device, clock-conformed to the first "
                      "(see 'devices')");
         fmt::println("  objects=<N>       the object-slot budget for mode=atmos (1..15)");
-        fmt::println("  positions=osc:<port>");
+        fmt::println("  positions=osc:<port> | midi:<device> | gamepad:<device>");
         fmt::println("                    mode=atmos only: a real live object-position source "
-                     "(see 'help live' for the OSC address space)");
+                     "(see 'help live' for what each one sends)");
         fmt::println("  downmix=off       refuse an AC-3-only passthrough endpoint instead of "
                      "running the parallel 5.1 AC-3 leg");
     }

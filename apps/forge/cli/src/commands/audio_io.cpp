@@ -30,6 +30,7 @@
 #include "iclforge/ac3/encoder/plan.hpp"
 #include "iclforge/ac3/io/wav.hpp"
 #include "iclforge/audio/capture.hpp"
+#include "iclforge/audio/live_positions.hpp"
 #include "iclforge/audio/monitor.hpp"
 #include "iclforge/audio/passthrough.hpp"
 #include "iclforge/audio/pcm_output.hpp"
@@ -59,6 +60,27 @@ namespace forge_cli::commands {
 
 namespace plan = iclforge::ac3::plan;
 
+namespace {
+
+// What 'live positions=' can name, each kind only when there is one: most machines have neither.
+void print_control_inputs() {
+    const auto print = [](std::string_view heading, std::string_view scheme,
+                          std::span<const iclforge::audio::ControlInput> inputs) {
+        if (inputs.empty()) {
+            return;
+        }
+        fmt::println("");
+        fmt::println("{} (live mode=atmos positions={}:<idx>)", heading, scheme);
+        for (std::size_t i = 0; i < inputs.size(); ++i) {
+            fmt::println("{:>3}  {}", i, inputs[i].name);
+        }
+    };
+    print("MIDI inputs", "midi", iclforge::audio::midi_inputs());
+    print("game controllers", "gamepad", iclforge::audio::game_controllers());
+}
+
+}  // namespace
+
 int run_devices() {
     const auto devices = iclforge::audio::enumerate_devices();
     if (!devices.has_value()) {
@@ -67,6 +89,7 @@ int run_devices() {
     }
     if (devices->empty()) {
         fmt::println("no active capture endpoints found");
+        print_control_inputs();
         return 0;
     }
     fmt::println("{:>3}  {:<9} {:>7}  {:>3}  {}", "idx", "kind", "rate", "ch", "name");
@@ -76,6 +99,7 @@ int run_devices() {
                      d.kind == iclforge::audio::DeviceKind::kInput ? "input" : "loopback",
                      d.sample_rate, d.channels, d.name, d.is_default ? "  [default]" : "");
     }
+    print_control_inputs();
     return 0;
 }
 
@@ -1069,8 +1093,7 @@ int play_via_ac3_transcode(std::string_view in_path, const std::string& device_i
                               "it transcodes one programme to AC-3 for the receiver without mixing");
     // An E-AC-3 or a TrueHD stream comes here, transcoded to AC-3 for a receiver, which reproduces
     // what it is sent (the transcode carries an E-AC-3 stream's bsmod).
-    warn_karaoke_not_applied(meta, "play",
-                             "it transcodes the stream to AC-3 for the receiver");
+    warn_karaoke_not_applied(meta, "play", "it transcodes the stream to AC-3 for the receiver");
     const auto temp_path = make_temp_ac3_path();
     if (!claim_temp_path(temp_path)) {
         fmt::println(stderr, "error: could not claim temp path {}", temp_path.string());
@@ -1153,8 +1176,8 @@ int play_truehd(std::span<const std::byte> stream, std::string_view in_path, int
         }
         chosen = &(*devices)[static_cast<std::size_t>(device_index)];
     } else if (devices.has_value()) {
-        const auto found = std::ranges::find_if(
-            *devices, [](const auto& device) { return device.is_default; });
+        const auto found =
+            std::ranges::find_if(*devices, [](const auto& device) { return device.is_default; });
         chosen = found != devices->end() ? &*found : nullptr;
     }
     if (chosen != nullptr) {
@@ -1219,12 +1242,12 @@ int play_truehd(std::span<const std::byte> stream, std::string_view in_path, int
         fmt::println(stderr, "error: {}", iclforge::audio::describe(started.error()));
         return kExitUnavailable;
     }
-    status_println(status_stream(),
-                   "streaming {} TrueHD access units to \"{}\" as MAT ({} Hz, eight-channel "
-                   "carrier at {} Hz)…",
-                   units.size(), device_name, info->sample_rate,
-                   iclforge::audio::link_rate(iclforge::audio::BitstreamFormat::kMat,
-                                              info->sample_rate));
+    status_println(
+        status_stream(),
+        "streaming {} TrueHD access units to \"{}\" as MAT ({} Hz, eight-channel "
+        "carrier at {} Hz)…",
+        units.size(), device_name, info->sample_rate,
+        iclforge::audio::link_rate(iclforge::audio::BitstreamFormat::kMat, info->sample_rate));
     int result = kExitOk;
     for (std::span<const std::byte> rest{*bursts}; !rest.empty() && result == kExitOk;
          rest = rest.subspan(iec::kMatBurstBytes)) {

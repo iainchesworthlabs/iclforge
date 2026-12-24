@@ -126,8 +126,7 @@ int run_transcode_truehd(std::span<const std::byte> stream, std::string_view in_
             return kExitUsage;
         }
         decode_meta.truehd_presentation = named;
-    } else if (meta.truehd_presentation.empty() && layout.empty() &&
-               target != plan::Codec::kEac3) {
+    } else if (meta.truehd_presentation.empty() && layout.empty() && target != plan::Codec::kEac3) {
         if (info && info->channels[2] > 6 && info->channels[1] != 0) {
             decode_meta.truehd_presentation = "6ch";
             if (!quiet_mode()) {

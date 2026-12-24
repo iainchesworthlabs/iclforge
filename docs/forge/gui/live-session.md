@@ -55,16 +55,18 @@ run entry a real session opens says so too — its rate text is always the fixed
 
 ### AC-4
 
-A live session encodes AC-3 or E-AC-3. With AC-4 chosen as the codec on the
-[Format tab](format-and-channels.md#ac-4), **Start session** and the rail's **Monitor** both refuse,
-with a status line saying a live session encodes AC-3 or E-AC-3, and nothing starts; pick one of
-those codecs first. The command line goes further here: `forge live` takes `codec=ac4` (mono,
-stereo, 5.0 or 5.1), monitors the AC-4 it encodes and hands a receiver the parallel 5.1 AC-3 leg,
-since no receiver found takes AC-4 over IEC 61937 — see
-[CLI → Commands → Live & hardware](../cli/commands.md#live-hardware). The GUI has no AC-4 live
-path, and the rail's **Record…** has no AC-4 encoder behind it either (it builds the AC-3 and
-E-AC-3 encoders only); record an AC-4 take with `forge record … codec=ac4`. TrueHD is not a live
-codec in either program: `forge record` refuses `codec=truehd`.
+With AC-4 chosen as the codec on the [Format tab](format-and-channels.md#ac-4), a live session and
+**Record…** encode AC-4 in mono, stereo, 5.0 or 5.1, and the rail's **Monitor** plays that AC-4,
+decoded again. The AC-4 tab's DRC profile and a dialnorm in whole dB (1 to 31) apply. The tab's
+other settings are refused by name before anything starts, as `forge live` and `forge record` have
+no option for them, and so are AC-4 objects: a live object session writes E-AC-3.
+
+The take is a raw `.ac4`, an MPEG-TS, a fragmented MP4 folder or an IEC 61937 WAV, and **Record…**
+also writes an MP4. Matroska has no codec ID for AC-4 and is refused. A receiver gets a parallel
+AC-3 stream as wide as the bed, since no receiver found takes AC-4 over IEC 61937 — see
+[CLI → Commands → Live & hardware](../cli/commands.md#live-hardware).
+
+TrueHD is not a live codec in the window; `forge record codec=truehd` takes one.
 
 ## Two-device capture: clock-master model
 
@@ -206,40 +208,44 @@ land on, and a finished take has a **Show in folder**. Monitor-only checks delib
 of the history, watchdog failures included: only a take on disk or a receiver leg opens the entry
 in the first place.
 
-## Live position input over OSC
+## Live position input
 
 Object mode's pre-flight card (the same idle Card [Starting a capture](#starting-a-capture)
 describes above, visible only while `atmosEnabled` — a channel session has no objects to drive)
-carries three more controls: a **Drive objects from OSC** checkbox, a **port** field (default
-9000), and an **any interface** checkbox, off by default — loopback only, the same security
-posture as the CLI's `local`/`any` split (see [CLI → Commands → Live &
-hardware](../cli/commands.md#live-hardware) for why that default matters and the full OSC address
-space). All three are pre-flight-only, exactly like **Also write the take to disk** and **Raw-WAV
-safety copy** on the same Card: **Start session** reads them once, and they are fixed for that
-session's lifetime — toggling the checkbox mid-session does nothing until the *next* session
-starts.
+has a **Move objects with** list: **the mouse** (the default), **OSC**, **MIDI** or **a game
+controller**.
 
-Once a session with OSC on is running:
+- **OSC** shows a **port** field (default 9000) and an **any interface** checkbox, off by default —
+  loopback only, the same security posture as the CLI's `local`/`any` split.
+- **MIDI** and **a game controller** show the devices that are connected. **Look again** reads the
+  list again after you plug one in.
 
-- The transport row (Stop session, RUNNING/FRAMES/DROPPED) gains an **OSC** counter reading
-  `N updates, N dropped`.
-- In the Live room, an object a live OSC update currently owns is drawn greyed out and stops
+**Start session** reads these once, and they are fixed for that session's lifetime. A port in use or
+a device that is not there refuses the session, and the status line says why.
+
+Once a session with one of these sources is running:
+
+- The transport row (Stop session, RUNNING/FRAMES/DROPPED) gains a **POSITIONS** counter: the
+  updates and the messages dropped, or, for a game controller, the object it holds and the updates.
+  It reads `device unplugged` while a MIDI port or a controller is gone.
+- In the Live room, an object the source currently owns is drawn greyed out and stops
   responding to drag — a click or drag there is refused outright rather than fought over — and its
-  marker instead tracks whatever the network feed most recently sent. An object nothing has
+  marker instead tracks what the source most recently sent. An object nothing has
   addressed is still an ordinary, draggable, manually-placed object exactly as before this feature
-  existed, so one session can freely mix network-driven and manually-placed objects.
-- `/object/<n>/release` from the network side hands that object back to manual control — its
+  existed, so one session can freely mix driven and manually-placed objects.
+- `/object/<n>/release`, MIDI controller 121 or the controller's B (circle) button hands that
+  object back to manual control — its
   marker un-greys and starts responding to drag again.
 
-!!! note "No screenshot of OSC-driven markers here"
+!!! note "No screenshot of driven markers here"
     The same reasoning as [the running transport's own note](#starting-a-capture) applies: showing
-    a network-driven marker mid-session would mean recording actual network traffic into a
+    a driven marker mid-session would mean recording actual network traffic into a
     screenshot just to illustrate a UI state, so the grey-and-undraggable marker behaviour is
     described from the implementation rather than photographed.
 
-This page's job is the GUI controls; the wire protocol behind them — the `positions=` grammar, the
-`/object/<n>/xyz|gain|lfe|release` address space, and the loopback-vs-any-interface security
-note — is identical on both front ends and documented once, on the CLI side: see
+This page's job is the GUI controls; what is behind them — the `positions=` grammar, the
+`/object/<n>/xyz|gain|lfe|release` address space, the MIDI controllers, the sticks and buttons, and
+the loopback-vs-any-interface security note — is identical on both front ends and documented once, on the CLI side: see
 [CLI → Commands → Live & hardware](../cli/commands.md#live-hardware).
 
 ## Take durability
@@ -451,8 +457,7 @@ page describes — the soundfield view, the chips, the banners. A command line h
 input, so a hot-swap has nothing to be triggered by; `forge live` resolves its receiver once, at
 session start, including whether the downmix leg runs.
 
-**What is CLI-only**: an AC-4 take. `forge record` and `forge live` take `codec=ac4`; the GUI's
-live session and Monitor refuse it, and its Record has no AC-4 encoder (see [AC-4](#ac-4) above).
+**What is CLI-only**: a TrueHD take (`forge record … codec=truehd`).
 
 ## Next
 

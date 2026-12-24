@@ -98,19 +98,17 @@ void set_verbosity(bool quiet, bool verbose);
 // already account for it.
 [[nodiscard]] bool quiet_mode();
 
-// 'live' mode=atmos only: positions=<scheme>:[<bind>:]<port>, parsed from the
-// command line by parse_options. Scheme-prefixed deliberately - the
-// MIDI and game-controller follow-ons land as new schemes under this
-// same token ("midi:<port name>", "gamepad:<n>") rather than a new token or
-// a grammar change; only "osc" exists today. bind is "127.0.0.1" (the
-// default - see run_live's own comment on why loopback, not any-interface,
-// is what a bare positions=osc:<port> gets) or "0.0.0.0" (positions=
-// osc:any:<port>, explicit opt-in) or a dotted-quad IPv4 literal - never a
-// hostname, so starting a session never blocks on DNS.
+// 'live' mode=atmos only: positions=<scheme>:<where>, parsed from the command line by
+// parse_options. For "osc", <where> is [<bind>:]<port>: bind is "127.0.0.1" (the default - see
+// run_live's own comment on why loopback, not any-interface, is what a bare positions=osc:<port>
+// gets) or "0.0.0.0" (positions=osc:any:<port>, explicit opt-in) or a dotted-quad IPv4 literal -
+// never a hostname, so starting a session never blocks on DNS. For "midi" and "gamepad" it is a
+// device, as iclforge::audio::find_control_input reads one.
 struct PositionSourceSpec {
     std::string scheme;
     std::string bind;
     std::uint16_t port = 0;
+    std::string device;
 };
 
 // What a decode lost after the first frame or unit had decoded, for `decode strict`. A frame that

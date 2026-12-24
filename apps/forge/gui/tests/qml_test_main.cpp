@@ -177,9 +177,9 @@ public:
             // The fourth channel is the LFE of the layouts that have one.
             const double hz = c == 3 ? 50.0 : 200.0 + 90.0 * static_cast<double>(c);
             for (std::size_t f = 0; f < frames; ++f) {
-                planes[c][f] = static_cast<float>(
-                    0.05 * std::sin(2.0 * std::numbers::pi * hz * static_cast<double>(f) /
-                                    48000.0));
+                planes[c][f] =
+                    static_cast<float>(0.05 * std::sin(2.0 * std::numbers::pi * hz *
+                                                       static_cast<double>(f) / 48000.0));
             }
         }
         const QString path = QDir(folder_).filePath(name);
@@ -203,8 +203,8 @@ public:
             bundle += iclforge::base::crypto::pem_encode("CERTIFICATE", certificate);
         }
         return write("signer.key", chain.leaf_key.scalar()) && write("chain.pem", bundle) &&
-               write("root.pem", iclforge::base::crypto::pem_encode("CERTIFICATE",
-                                                                    chain.certificates[0]));
+               write("root.pem",
+                     iclforge::base::crypto::pem_encode("CERTIFICATE", chain.certificates[0]));
     }
 
     // The same tones as the raw 32-bit float file the software capture device replays
@@ -221,9 +221,9 @@ public:
         samples.reserve(frames * static_cast<std::size_t>(tones.size()));
         for (std::size_t f = 0; f < frames; ++f) {
             for (const QVariant& hz : tones) {
-                samples.push_back(static_cast<float>(
-                    0.1 * std::sin(2.0 * std::numbers::pi * hz.toDouble() *
-                                   static_cast<double>(f) / kRate)));
+                samples.push_back(
+                    static_cast<float>(0.1 * std::sin(2.0 * std::numbers::pi * hz.toDouble() *
+                                                      static_cast<double>(f) / kRate)));
             }
         }
         const auto bytes = static_cast<qint64>(samples.size() * sizeof(float));

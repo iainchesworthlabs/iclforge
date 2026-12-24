@@ -519,10 +519,12 @@ std::optional<RawResult> measure_truehd(const QString& path, QString& error) {
         // meaning is provisional, libs/truehd/ERRATA.md questions 51 to 55), read as -n dBFS. The 2
         // channel field holds the norm plus 6, which `forge qc` takes off too.
         const auto& meaning = sync.channel_meaning;
-        programme.dialnorm = sync.kind != th::StreamKind::kTrueHd ? 0
-                             : i == 0                              ? meaning.twoch_dialogue_norm - 6
-                             : i == 1                              ? meaning.sixch_dialogue_norm
-                                                                   : meaning.eightch_dialogue_norm;
+        // Outside 1 to 31 the stream states no norm, and 0 stands for that.
+        const int norm = sync.kind != th::StreamKind::kTrueHd ? 0
+                         : i == 0                             ? meaning.twoch_dialogue_norm - 6
+                         : i == 1                             ? meaning.sixch_dialogue_norm
+                                                              : meaning.eightch_dialogue_norm;
+        programme.dialnorm = norm >= 1 && norm <= 31 ? norm : 0;
         result.programmes.push_back(std::move(programme));
         result.unit_count = info.units;
         result.seconds = static_cast<double>(info.frames) / static_cast<double>(info.sample_rate);
@@ -650,14 +652,13 @@ double ac4_derived_dialnorm(double lkfs) {
 // The measurement as the report file holds it, judged as `forge qc` judges it: of a TrueHD stream's
 // presentations, the largest.
 iclforge::apps::QcReport report_of(const RawResult& result, int preset_index) {
-    iclforge::apps::QcReport report{
-        .tool = "Forge " + std::string{iclforge::ac3::version_full},
-        .codec = result.codec_label.toStdString(),
-        .layout = result.layout_label.toStdString(),
-        .sample_rate_hz = result.sample_rate_hz,
-        .units = result.unit_count,
-        .unit_label = result.unit_label.toStdString(),
-        .seconds = result.seconds};
+    iclforge::apps::QcReport report{.tool = "Forge " + std::string{iclforge::ac3::version_full},
+                                    .codec = result.codec_label.toStdString(),
+                                    .layout = result.layout_label.toStdString(),
+                                    .sample_rate_hz = result.sample_rate_hz,
+                                    .units = result.unit_count,
+                                    .unit_label = result.unit_label.toStdString(),
+                                    .seconds = result.seconds};
     if (result.integrity_checked) {
         report.checks.push_back({.name = "Integrity",
                                  .detail = result.integrity_text.toStdString(),
@@ -693,11 +694,14 @@ iclforge::apps::QcReport report_of(const RawResult& result, int preset_index) {
                 programme.derived_dialnorm_lkfs = ac4_derived_dialnorm(*p.integrated_lkfs);
             }
         } else {
-            programme.dialnorm_lkfs = 0.0 - static_cast<double>(p.dialnorm);
+            // A TrueHD presentation may state no norm; the report then leaves it out.
+            if (!result.integrity_checked || p.dialnorm != 0) {
+                programme.dialnorm_lkfs = 0.0 - static_cast<double>(p.dialnorm);
+            }
             if (p.integrated_lkfs) {
                 programme.derived_dialnorm_lkfs =
-                    0.0 -
-                    static_cast<double>(iclforge::ac3::meta::dialnorm_from_lkfs(*p.integrated_lkfs));
+                    0.0 - static_cast<double>(
+                              iclforge::ac3::meta::dialnorm_from_lkfs(*p.integrated_lkfs));
             }
             if (p.compr) {
                 programme.compr_db =
@@ -786,6 +790,8 @@ QVariantList QcController::programmes() const {
             p.compr ? iclforge::ac3::meta::to_db(iclforge::ac3::meta::compr_gain(*p.compr)) : 0.0;
         row[QStringLiteral("hasStatedLkfs")] = p.stated_lkfs.has_value();
         row[QStringLiteral("statedLkfs")] = p.stated_lkfs.value_or(0.0);
+        // A TrueHD presentation may state no norm, held as 0.
+        const bool states_dialnorm = !result_->integrity_checked || p.dialnorm != 0;
         if (p.ac4) {
             // AC-4's dialnorm in dB below full scale, in its steps of 0.25
             // (ETSI TS 103 190-1 clause 4.3.12.2.1), and the dialnorm the
@@ -805,15 +811,15 @@ QVariantList QcController::programmes() const {
                 has_loudness && has_dialnorm && implied == dialnorm;
         } else if (has_loudness) {
             const double claimed_lkfs = -static_cast<double>(p.dialnorm);
-            row[QStringLiteral("hasDialnorm")] = true;
+            row[QStringLiteral("hasDialnorm")] = states_dialnorm;
             row[QStringLiteral("dialnorm")] = p.dialnorm;
             row[QStringLiteral("claimedLkfs")] = claimed_lkfs;
             const int implied = iclforge::ac3::meta::dialnorm_from_lkfs(*p.integrated_lkfs);
             row[QStringLiteral("deltaDb")] = *p.integrated_lkfs - claimed_lkfs;
             row[QStringLiteral("impliedDialnorm")] = implied;
-            row[QStringLiteral("dialnormMatches")] = implied == p.dialnorm;
+            row[QStringLiteral("dialnormMatches")] = states_dialnorm && implied == p.dialnorm;
         } else {
-            row[QStringLiteral("hasDialnorm")] = true;
+            row[QStringLiteral("hasDialnorm")] = states_dialnorm;
             row[QStringLiteral("dialnorm")] = p.dialnorm;
             row[QStringLiteral("claimedLkfs")] = -static_cast<double>(p.dialnorm);
             row[QStringLiteral("deltaDb")] = 0.0;

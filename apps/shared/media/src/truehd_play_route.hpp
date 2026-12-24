@@ -9,16 +9,16 @@
 namespace iclforge::apps {
 
 enum class TruehdPlayRoute : std::uint8_t {
-    kPassthrough,    // MAT bursts (IEC 61937 data type 22), for the receiver to decode
-    kDecodePcm,      // decoded here, on the ordinary output
-    kTranscodeAc3,   // re-encoded as AC-3 and passed through
-    kUnavailable,    // nothing the output takes, or nothing the caller allows
+    kPassthrough,   // MAT bursts (IEC 61937 data type 22), for the receiver to decode
+    kDecodePcm,     // decoded here, on the ordinary output
+    kTranscodeAc3,  // re-encoded as AC-3 and passed through
+    kUnavailable,   // nothing the output takes, or nothing the caller allows
 };
 
 struct TruehdPlayFacts {
     // The stream.
-    bool mat_carriage = false;   // TrueHD at a rate MAT has a link for; MLP has none
-    int channels = 0;            // of its largest bed presentation
+    bool mat_carriage = false;  // TrueHD at a rate MAT has a link for; MLP has none
+    int channels = 0;           // of its largest bed presentation
     std::uint32_t sample_rate = 0;
     // The output. takes_mat is what opening the eight-channel link said, never a descriptor alone:
     // bursts sent to an output that is not a bitstream link play as full-scale noise.
@@ -41,8 +41,8 @@ struct TruehdPlayFacts {
         return TruehdPlayRoute::kUnavailable;
     }
     const bool ac3_can_carry = facts.takes_ac3 && facts.sample_rate <= 48000U;
-    const bool pcm_would_fold = facts.channels > 2 && facts.pcm_channels != 0 &&
-                                facts.pcm_channels <= 2;
+    const bool pcm_would_fold =
+        facts.channels > 2 && facts.pcm_channels != 0 && facts.pcm_channels <= 2;
     if (ac3_can_carry && (pcm_would_fold || !facts.takes_pcm)) {
         return TruehdPlayRoute::kTranscodeAc3;
     }

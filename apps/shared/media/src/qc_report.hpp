@@ -76,8 +76,7 @@ enum class QcReportFormat : std::uint8_t { kJson, kHtml };
 
 // Fills in file_name, file_bytes and sha256 from the file at `path`, and measured_at from the
 // clock. False when the file cannot be read. For "-", standard input, only the name and the time.
-[[nodiscard]] bool describe_qc_source(QcReport& report,
-                                      const std::filesystem::path& path);
+[[nodiscard]] bool describe_qc_source(QcReport& report, const std::filesystem::path& path);
 
 enum class QcOutcome : std::uint8_t { kPass, kFail, kNotGated };
 

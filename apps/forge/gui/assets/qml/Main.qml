@@ -6793,32 +6793,58 @@ ApplicationWindow {
                                     }
 
                                     // ---- positions=: a real live object-position
-                                    // source over OSC (live OSC object positions), instead of
-                                    // dragging objects by hand. Object mode only -
-                                    // a channel session has no objects to drive.
+                                    // source, instead of dragging objects by hand.
+                                    // Object mode only - a channel session has no
+                                    // objects to drive.
                                     RowLayout {
                                         Layout.fillWidth: true
                                         visible: EncoderController.atmosEnabled
                                         spacing: Theme.space2
 
-                                        CheckBox {
-                                            id: liveOscCheck
-                                            objectName: "liveOscCheck"
-                                            text: qsTr("Drive objects from OSC")
-                                            checked: EncoderController.liveOscEnabled
+                                        Text {
+                                            text: qsTr("Move objects with")
+                                            color: Theme.neutral600
                                             font.pixelSize: Theme.fontSmall
-                                            onToggled: EncoderController.liveOscEnabled = checked
+                                        }
+                                        ComboBox {
+                                            id: livePositionBox
+                                            objectName: "livePositionBox"
+                                            readonly property var schemes: ["", "osc", "midi", "gamepad"]
+                                            readonly property string scheme: EncoderController.livePositionScheme
+                                            model: [qsTr("the mouse"), qsTr("OSC"), qsTr("MIDI"), qsTr("a game controller")]
+                                            currentIndex: schemes.indexOf(scheme)
+                                            onActivated: index => EncoderController.livePositionScheme = schemes[index]
+                                            Accessible.name: qsTr("Move objects with")
+                                        }
+                                        ComboBox {
+                                            id: livePositionDeviceBox
+                                            objectName: "livePositionDeviceBox"
+                                            visible: livePositionBox.scheme === "midi" || livePositionBox.scheme === "gamepad"
+                                            Layout.fillWidth: true
+                                            Layout.maximumWidth: 320
+                                            enabled: EncoderController.livePositionDevices.length > 0
+                                            model: EncoderController.livePositionDevices
+                                            currentIndex: EncoderController.livePositionDeviceIndex
+                                            displayText: enabled ? currentText : qsTr("none found")
+                                            onActivated: index => EncoderController.livePositionDeviceIndex = index
+                                            Accessible.name: qsTr("Device")
+                                        }
+                                        Button {
+                                            objectName: "livePositionRefresh"
+                                            visible: livePositionDeviceBox.visible
+                                            text: qsTr("Look again")
+                                            onClicked: EncoderController.refreshLivePositionDevices()
                                         }
                                         Text {
                                             text: qsTr("port")
-                                            visible: liveOscCheck.checked
+                                            visible: liveOscPortField.visible
                                             color: Theme.neutral600
                                             font.pixelSize: Theme.fontSmall
                                         }
                                         SpinBox {
                                             id: liveOscPortField
                                             objectName: "liveOscPortField"
-                                            visible: liveOscCheck.checked
+                                            visible: livePositionBox.scheme === "osc"
                                             from: 1
                                             to: 65535
                                             editable: true
@@ -6829,7 +6855,7 @@ ApplicationWindow {
                                         CheckBox {
                                             id: liveOscAnyCheck
                                             objectName: "liveOscAnyCheck"
-                                            visible: liveOscCheck.checked
+                                            visible: livePositionBox.scheme === "osc"
                                             text: qsTr("any interface")
                                             checked: EncoderController.liveOscAnyInterface
                                             font.pixelSize: Theme.fontSmall
@@ -6838,9 +6864,15 @@ ApplicationWindow {
                                         Item { Layout.fillWidth: true }
                                     }
                                     Text {
-                                        visible: window.showExplanations && liveOscCheck.checked
+                                        objectName: "livePositionHelp"
+                                        visible: window.showExplanations && EncoderController.atmosEnabled
+                                                 && livePositionBox.scheme !== ""
                                         Layout.fillWidth: true
-                                        text: qsTr("Objects an OSC message addresses (/object/<n>/xyz, 0-based) move live; anything it never addresses stays where you left it. \"any interface\" opens the port beyond this machine — leave it off unless you mean to.")
+                                        text: livePositionBox.scheme === "osc"
+                                              ? qsTr("Objects an OSC message addresses (/object/<n>/xyz, 0-based) move live; anything it never addresses stays where you left it. \"any interface\" opens the port beyond this machine — leave it off unless you mean to.")
+                                              : livePositionBox.scheme === "midi"
+                                              ? qsTr("MIDI channel 1 is the first object, channel 2 the second. Controllers 16, 17 and 18 are x, y and height, 7 the gain, 19 the LFE send; 121 gives the object back. An object with no message stays where you left it.")
+                                              : qsTr("The left stick moves one object across the room and the right stick moves it up and down. The shoulder buttons choose the object; B (circle) gives it back.")
                                         wrapMode: Text.WordWrap
                                         font.pixelSize: Theme.fontMono
                                         color: Theme.textMuted
@@ -6898,15 +6930,24 @@ ApplicationWindow {
                                     }
 
                                     ColumnLayout {
-                                        objectName: "liveOscStatsColumn"
-                                        visible: EncoderController.liveOscListening
+                                        objectName: "livePositionStatsColumn"
+                                        visible: EncoderController.livePositionsActive
                                         spacing: 2
-                                        Text { text: qsTr("OSC"); color: Theme.neutral600; font.pixelSize: Theme.fontMicro }
+                                        Text { text: qsTr("POSITIONS"); color: Theme.neutral600; font.pixelSize: Theme.fontMicro }
                                         Text {
-                                            text: qsTr("%1 updates, %2 dropped")
-                                                  .arg(EncoderController.groupDigits(EncoderController.liveOscUpdatesApplied))
-                                                  .arg(EncoderController.groupDigits(EncoderController.liveOscDropped))
-                                            color: EncoderController.liveOscDropped > 0 ? Theme.accent700 : Theme.text
+                                            objectName: "livePositionStats"
+                                            readonly property bool trouble: !EncoderController.livePositionConnected
+                                                                            || EncoderController.livePositionsDropped > 0
+                                            text: !EncoderController.livePositionConnected
+                                                  ? qsTr("device unplugged")
+                                                  : EncoderController.livePositionObject >= 0
+                                                  ? qsTr("object %1, %2 updates")
+                                                        .arg(EncoderController.livePositionObject + 1)
+                                                        .arg(EncoderController.groupDigits(EncoderController.livePositionUpdates))
+                                                  : qsTr("%1 updates, %2 dropped")
+                                                        .arg(EncoderController.groupDigits(EncoderController.livePositionUpdates))
+                                                        .arg(EncoderController.groupDigits(EncoderController.livePositionsDropped))
+                                            color: trouble ? Theme.accent700 : Theme.text
                                             font.pixelSize: Theme.fontSmall
                                             font.family: Theme.monoFamily
                                         }
@@ -7320,7 +7361,7 @@ ApplicationWindow {
                                                     if (list[i].index === sel) { selected = list[i]; break; }
                                                 }
                                                 if (!selected || selected.networkDriven) {
-                                                    // OSC is driving this object right
+                                                    // Something else is driving this object right
                                                     // now (positions=) - a click/drag
                                                     // here would only be overwritten by
                                                     // the next update anyway, so it is

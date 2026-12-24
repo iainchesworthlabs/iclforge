@@ -1,8 +1,8 @@
 #pragma once
 
-// The encode half of a take, shared by `forge record`, `forge live` and `forge transcode` and by the
-// Forge GUI's recording and live session: a frame of coded channels in, the units it completes out,
-// in whichever codec the plan names. Compiled straight into each application, as the rest of
+// The encode half of a take, shared by `forge record`, `forge live` and `forge transcode` and by
+// the Forge GUI's recording and live session: a frame of coded channels in, the units it completes
+// out, in whichever codec the plan names. Compiled straight into each application, as the rest of
 // apps/shared/media/src is.
 
 #include <cstddef>

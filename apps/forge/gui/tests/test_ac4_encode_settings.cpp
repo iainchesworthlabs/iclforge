@@ -397,10 +397,10 @@ TEST_CASE("AC-4 layouts name the experimental tool each needs", "[gui]") {
         const char* token;
     };
     s.seven_x = 2;
-    for (const Row row : {Row{3, "experimental=three-zero"}, Row{7, "experimental=7x-top-front"},
-                          Row{8, "experimental=7x-top-front"}, Row{12, "experimental=back-pair"},
-                          Row{14, "experimental=nine-x-4"},
-                          Row{24, "experimental=twenty-two-two"}}) {
+    for (const Row row :
+         {Row{3, "experimental=three-zero"}, Row{7, "experimental=7x-top-front"},
+          Row{8, "experimental=7x-top-front"}, Row{12, "experimental=back-pair"},
+          Row{14, "experimental=nine-x-4"}, Row{24, "experimental=twenty-two-two"}}) {
         CAPTURE(row.channels);
         const std::vector<forge_gui::Ac4SourceShape> source{
             {.name = "a.wav", .channels = row.channels}};
@@ -439,9 +439,9 @@ TEST_CASE("AC-4 substreams and presentations read back from their tokens", "[gui
     for (const std::string& token : kept) {
         CAPTURE(token);
         const std::size_t equals = token.find('=');
-        CHECK(forge_gui::ac4_apply_option(back, token.substr(0, equals),
-                                          token.substr(equals + 1)) ==
-              forge_gui::Ac4OptionResult::kApplied);
+        CHECK(
+            forge_gui::ac4_apply_option(back, token.substr(0, equals), token.substr(equals + 1)) ==
+            forge_gui::Ac4OptionResult::kApplied);
     }
     CHECK(forge_gui::ac4_source_tokens(back, sources) == tokens);
 

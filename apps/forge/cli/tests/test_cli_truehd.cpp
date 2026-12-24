@@ -2380,7 +2380,8 @@ TEST_CASE("qc of a TrueHD stream holds the word that ends it to the rules of the
     }
 }
 
-TEST_CASE("fmp4 and transcode refuse by name what they do not do with a TrueHD stream", "[forge-cli][truehd][refusals]") {
+TEST_CASE("fmp4 and transcode refuse by name what they do not do with a TrueHD stream",
+          "[forge-cli][truehd][refusals]") {
     const ToneFiles& tone = tone_files();
     const fs::path log = tone.dir / "refusals.log";
     const fs::path out = tone.dir / "refused_out";

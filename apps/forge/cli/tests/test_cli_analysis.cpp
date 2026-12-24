@@ -363,8 +363,8 @@ TEST_CASE("qc report= writes the measurement and its verdicts to a file", "[cli]
     const auto json_path = dir / "qc_report.json";
     const auto html_path = dir / "qc_report.html";
     REQUIRE(run_cli("sine " + quoted(ac3_path) + " 1 192", log) == 0);
-    const std::string reports =
-        " " + quoted(fs::path{"report=" + json_path.string()}) + " " + quoted(fs::path{"report=" + html_path.string()});
+    const std::string reports = " " + quoted(fs::path{"report=" + json_path.string()}) + " " +
+                                quoted(fs::path{"report=" + html_path.string()});
 
     SECTION("both forms, with the figures the command prints") {
         REQUIRE(run_cli("qc " + quoted(ac3_path) + reports, log) == 0);
@@ -388,8 +388,8 @@ TEST_CASE("qc report= writes the measurement and its verdicts to a file", "[cli]
     }
     SECTION("a failed gate still leaves its report") {
         fs::remove(json_path);
-        CHECK_FALSE(run_failing("qc " + quoted(ac3_path) + " preset=netflix" + reports, log, 6)
-                        .empty());
+        CHECK_FALSE(
+            run_failing("qc " + quoted(ac3_path) + " preset=netflix" + reports, log, 6).empty());
         CHECK(read_log(json_path).find("\"result\": \"fail\"") != std::string::npos);
     }
     SECTION("a name that says no format is refused before anything is measured") {
@@ -414,9 +414,10 @@ TEST_CASE("decode, probe and qc read HLS packed audio of every codec as its fram
     const auto dir = scratch_dir();
     const auto log = dir / "packed.log";
     // An ID3v2.4 tag of one PRIV frame: HLS's segment timestamp, 90000 ticks.
-    std::string tag{"ID3\x04\x00\x00\x00\x00\x00\x3F"
-                    "PRIV\x00\x00\x00\x35\x00\x00",
-                    20};
+    std::string tag{
+        "ID3\x04\x00\x00\x00\x00\x00\x3F"
+        "PRIV\x00\x00\x00\x35\x00\x00",
+        20};
     tag += "com.apple.streaming.transportStreamTimestamp";
     tag += std::string{"\x00\x00\x00\x00\x00\x00\x01\x5F\x90", 9};
     REQUIRE(tag.size() == 73);
@@ -448,9 +449,7 @@ TEST_CASE("decode, probe and qc read HLS packed audio of every codec as its fram
             const auto from_packed = dir / ("packed_" + suffix + ".wav");
             const auto from_bare = dir / ("bare_" + suffix + ".wav");
             REQUIRE(run_cli("decode " + quoted(packed) + " " + quoted(from_packed), log) == 0);
-            REQUIRE(run_cli("decode " + quoted(joined_path) + " " +
-                                quoted(from_bare),
-                            log) == 0);
+            REQUIRE(run_cli("decode " + quoted(joined_path) + " " + quoted(from_bare), log) == 0);
             CHECK(read_raw(from_packed) == read_raw(from_bare));
         }
     }

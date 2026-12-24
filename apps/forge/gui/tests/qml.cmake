@@ -352,14 +352,18 @@ if(ICLFORGE_AUDIO_BACKEND STREQUAL "alsa" AND TARGET forge)
     set(ICLFORGE_GUI_LIVE_CAPTURE "${CMAKE_CURRENT_BINARY_DIR}/tests/live_capture.f32")
     configure_file("${CMAKE_CURRENT_SOURCE_DIR}/tests/live_null.conf.in"
         "${CMAKE_CURRENT_BINARY_DIR}/tests/live_null.conf" @ONLY)
-    add_test(NAME forge_gui_qml_tests_live_ac4
-        COMMAND forge_gui_qmltests
-            -input "${CMAKE_CURRENT_SOURCE_DIR}/tests/qml-live/tst_live_ac4.qml"
-            -platform offscreen)
-    set_tests_properties(forge_gui_qml_tests_live_ac4 PROPERTIES
-        ENVIRONMENT "${ICLFORGE_GUI_QMLTESTS_ENV};ALSA_CONFIG_PATH=${CMAKE_CURRENT_BINARY_DIR}/tests/live_null.conf;ICLFORGE_GUI_TEST_CAPTURE=${ICLFORGE_GUI_LIVE_CAPTURE}"
-        TIMEOUT 300
-        LABELS "gui")
+    foreach(suite IN ITEMS live_ac4 live_positions)
+        add_test(NAME forge_gui_qml_tests_${suite}
+            COMMAND forge_gui_qmltests
+                -input "${CMAKE_CURRENT_SOURCE_DIR}/tests/qml-live/tst_${suite}.qml"
+                -platform offscreen)
+        # One capture file between them, which each test writes.
+        set_tests_properties(forge_gui_qml_tests_${suite} PROPERTIES
+            ENVIRONMENT "${ICLFORGE_GUI_QMLTESTS_ENV};ALSA_CONFIG_PATH=${CMAKE_CURRENT_BINARY_DIR}/tests/live_null.conf;ICLFORGE_GUI_TEST_CAPTURE=${ICLFORGE_GUI_LIVE_CAPTURE}"
+            RESOURCE_LOCK forge_gui_live_capture
+            TIMEOUT 300
+            LABELS "gui")
+    endforeach()
 endif()
 
 # ---------------------------------------------------------------------------

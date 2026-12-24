@@ -3426,26 +3426,39 @@ bool parse_options(std::span<char*> tokens, Options& out, std::string_view comma
             continue;
         }
         if (key == "positions") {
-            // <scheme>:[<bind>:]<port> - see PositionSourceSpec's own
-            // comment in support.hpp for the grammar and why it is
-            // scheme-prefixed. Split on the FIRST ':' for the scheme, then
+            // <scheme>:<where> - see PositionSourceSpec's own comment in support.hpp for
+            // what each scheme takes. Split on the FIRST ':' for the scheme, then
             // (if a second ':' remains) the LAST ':' for bind vs port - an
             // IPv4 dotted-quad has no colons of its own, so this never
             // misreads one as part of the port.
             const auto scheme_end = value.find(':');
             if (scheme_end == std::string_view::npos) {
-                fmt::println(stderr, "error: positions= needs a scheme (positions=osc:<port>)");
+                fmt::println(stderr,
+                             "error: positions= needs a scheme (positions=osc:<port>, "
+                             "positions=midi:<device> or positions=gamepad:<device>)");
                 return false;
             }
             const auto scheme = value.substr(0, scheme_end);
+            const auto rest = value.substr(scheme_end + 1);
+            if (scheme == "midi" || scheme == "gamepad") {
+                if (rest.empty()) {
+                    fmt::println(stderr,
+                                 "error: positions={}: needs a device: its index in 'forge "
+                                 "devices', or part of its name",
+                                 scheme);
+                    return false;
+                }
+                out.positions = PositionSourceSpec{
+                    .scheme = std::string{scheme}, .bind = {}, .device = std::string{rest}};
+                continue;
+            }
             if (scheme != "osc") {
                 fmt::println(stderr,
-                             "error: positions= scheme must be 'osc' (got '{}'; MIDI and a "
-                             "game controller are not implemented yet)",
+                             "error: positions= scheme must be 'osc', 'midi' or 'gamepad' (got "
+                             "'{}')",
                              scheme);
                 return false;
             }
-            const auto rest = value.substr(scheme_end + 1);
             std::string_view bind_token = "local";
             std::string_view port_token = rest;
             if (const auto bind_end = rest.rfind(':'); bind_end != std::string_view::npos) {
@@ -3472,7 +3485,8 @@ bool parse_options(std::span<char*> tokens, Options& out, std::string_view comma
             }
             out.positions = PositionSourceSpec{.scheme = std::string{scheme},
                                                .bind = std::move(bind_address),
-                                               .port = static_cast<std::uint16_t>(port_value)};
+                                               .port = static_cast<std::uint16_t>(port_value),
+                                               .device = {}};
             continue;
         }
         if (key == "fmp4-window") {

@@ -1384,15 +1384,10 @@ int run_live(std::string_view out_path, int capture_device, std::uint32_t second
     // asked for, discovered only at playback.
     std::unique_ptr<iclforge::audio::LivePositionSource> position_source;
     std::optional<iclforge::objects::oba::SceneCursor> position_cursor;
+    std::optional<std::size_t> shown_object;
+    bool positions_connected = true;
     if (atmos && meta.positions.has_value()) {
-        position_source = std::make_unique<iclforge::audio::LivePositionSource>(nobjects);
-        const auto bound = position_source->start(meta.positions->bind, meta.positions->port);
-        if (!bound.has_value()) {
-            fmt::println(stderr, "error: positions={}:{}:{} - {}", meta.positions->scheme,
-                         meta.positions->bind, meta.positions->port,
-                         iclforge::audio::describe(bound.error()));
-            return kExitUnavailable;
-        }
+        const auto& spec = *meta.positions;
         // One default automation point per slot: the orbit's own t=0
         // position, so an object nothing has addressed yet holds where the
         // orbit would have started it - still spread apart from its
@@ -1416,15 +1411,59 @@ int run_live(std::string_view out_path, int capture_device, std::uint32_t second
                  .gain = 0.7 / std::sqrt(static_cast<double>(nobjects)),
                  .lfe_send = i == 0 ? 0.2 : 0.0});
         }
+        // Where a MIDI control or a stick starts from, since it moves one axis at a time.
+        std::vector<iclforge::objects::oba::Position> initial;
+        for (const auto& object : objects) {
+            initial.push_back(object.automation.front().position);
+        }
+        position_source = std::make_unique<iclforge::audio::LivePositionSource>(nobjects);
+        std::expected<void, iclforge::audio::PositionSourceError> bound;
+        std::string what;
+        if (spec.scheme == "osc") {
+            bound = position_source->start(spec.bind, spec.port);
+            if (!bound.has_value()) {
+                fmt::println(stderr, "error: positions=osc:{}:{} - {}", spec.bind, spec.port,
+                             iclforge::audio::describe(bound.error()));
+                return kExitUnavailable;
+            }
+            what = fmt::format("OSC on {}:{}, objects 0-{} (/object/<n>/xyz|gain|lfe|release)",
+                               spec.bind, position_source->local_port(), nobjects - 1);
+        } else {
+            const bool midi = spec.scheme == "midi";
+            const auto inputs =
+                midi ? iclforge::audio::midi_inputs() : iclforge::audio::game_controllers();
+            const auto input = iclforge::audio::find_control_input(inputs, spec.device);
+            if (!input) {
+                fmt::println(stderr,
+                             "error: positions={}:{} - {} {} found; 'forge devices' lists "
+                             "them",
+                             spec.scheme, spec.device, inputs.empty() ? "no" : "no such",
+                             midi ? "MIDI input" : "game controller");
+                return kExitUnavailable;
+            }
+            bound = midi ? position_source->start_midi(input->id, initial)
+                         : position_source->start_game_controller(input->id, initial);
+            if (!bound.has_value()) {
+                fmt::println(stderr, "error: positions={}:{} - {}: {}", spec.scheme, spec.device,
+                             input->name, iclforge::audio::describe(bound.error()));
+                return kExitUnavailable;
+            }
+            what = midi ? fmt::format(
+                              "MIDI from {}, channels 1-{} are objects 0-{} (controllers "
+                              "16, 17, 18: x, y, z)",
+                              input->name, nobjects, nobjects - 1)
+                        : fmt::format(
+                              "game controller {}, objects 0-{} (sticks move, shoulder "
+                              "buttons choose)",
+                              input->name, nobjects - 1);
+        }
         auto scene = iclforge::objects::oba::ObjectScene::create(std::move(objects));
         if (!scene.has_value()) {
             fmt::println(stderr, "error: internal: {}", scene.error().message);
             return kExitUsage;
         }
         position_cursor.emplace(std::move(*scene));
-        status_println(status,
-                       "positions: OSC on {}:{}, objects 0-{} (/object/<n>/xyz|gain|lfe|release)",
-                       meta.positions->bind, position_source->local_port(), nobjects - 1);
+        status_println(status, "positions: {}", what);
     }
 
     const auto channel_plan = atmos ? plan::ChannelPlan{} : plan::resolve(take->plan);
@@ -1806,6 +1845,21 @@ int run_live(std::string_view out_path, int capture_device, std::uint32_t second
             const double t = static_cast<double>(n0) / static_cast<double>(rate_hz);
             if (position_source) {
                 position_source->drain_into(*position_cursor, t);
+                // A controller says which object it holds nowhere else.
+                const auto now = position_source->stats();
+                if (now.selected_object != shown_object) {
+                    shown_object = now.selected_object;
+                    if (shown_object) {
+                        status_println(status, "positions: the controller moves object {}",
+                                       *shown_object);
+                    }
+                }
+                if (now.connected != positions_connected) {
+                    positions_connected = now.connected;
+                    status_println(
+                        status, "positions: the device {}",
+                        positions_connected ? "is back" : "is gone; objects stay where they are");
+                }
                 position_cursor->sample_into(t, placement);
             } else {
                 for (std::size_t i = 0; i < nobjects; ++i) {
@@ -2070,8 +2124,12 @@ int run_live(std::string_view out_path, int capture_device, std::uint32_t second
     }
     if (position_source) {
         const auto position_stats = position_source->stats();
-        status_println(status, "positions: {} datagrams, {} updates applied, {} dropped",
-                       position_stats.datagrams, position_stats.updates_applied,
+        status_println(status, "positions: {} {}, {} updates applied, {} dropped",
+                       position_stats.datagrams,
+                       meta.positions->scheme == "osc"    ? "datagrams"
+                       : meta.positions->scheme == "midi" ? "control changes"
+                                                          : "controller moves",
+                       position_stats.updates_applied,
                        position_stats.packets_rejected + position_stats.messages_dropped);
     }
     status_println(status, "captured {} frames, {} silence-filled, {} dropped",
