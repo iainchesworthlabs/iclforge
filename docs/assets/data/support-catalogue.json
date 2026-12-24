@@ -2370,7 +2370,7 @@
         "TrueHD and MLP decode",
         "Public API (C++, C, Python, Rust and JavaScript): substreams 0 to 2 and a 16-channel substream. The caller (`forge`) reads the metadata of the objects.",
         "File: `decode`, `probe`, `levels`, `loudness`, `qc`, `monitor`, `play` and `transcode` (to AC-3, E-AC-3 or AC-4), bare or from MP4, Matroska or MPEG-TS. `decode` also writes the objects of an Atmos stream, as WAV files, as an ADM master or on a speaker layout (provisional).",
-        "File: playback, WAV export, QC and the integrity gate",
+        "File: playback, WAV export, QC and the integrity gate, bare or from MP4, Matroska or MPEG-TS",
         "No",
         "Desktop: up to 8 channels. A sink that lists `truehd` decodes the stream, and all other sinks get PCM."
       ],

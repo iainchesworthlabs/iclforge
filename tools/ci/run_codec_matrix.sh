@@ -776,7 +776,7 @@ run_ffmpeg_check atmos_path.ec3
 # executable target - forge, iclforge-tests, and every examples/ program alike - lands in that same
 # flat bin/ directory regardless of which source subdirectory built it.
 ADM_FIXTURE_TOOL="$(dirname "$CLI")/encode_adm"
-if "$CLI" 2>&1 | grep -E '^  forge atmos-adm[[:space:]]' | grep -q 'UNAVAILABLE HERE'; then
+if grep -q 'UNAVAILABLE HERE' < <("$CLI" 2>&1 | grep -E '^  forge atmos-adm[[:space:]]'); then
     echo "    [skip] atmos-adm: this forge build has no -DICLFORGE_BUILD_ADM=ON (apps/forge/cli/src/adm/atmos_adm.hpp) - covered instead by the adm-validate CI job and apps/forge/cli/tests/test_cli_atmos_adm.cpp, which do build with it"
 elif [[ ! -x "$ADM_FIXTURE_TOOL" ]]; then
     echo "    [skip] atmos-adm: examples/encode_adm was not built alongside this forge (ICLFORGE_BUILD_EXAMPLES=OFF?), so its --write-fixture mode is unavailable to generate a real ADM file"
@@ -805,7 +805,7 @@ fi
 # real file the same way every other command in this matrix is. Same flat bin/ directory as $CLI
 # itself - see ADM_FIXTURE_TOOL's own comment above for why.
 IAB_FIXTURE_TOOL="$(dirname "$CLI")/encode_iab"
-if "$CLI" 2>&1 | grep -E '^  forge atmos-iab[[:space:]]' | grep -q 'UNAVAILABLE HERE'; then
+if grep -q 'UNAVAILABLE HERE' < <("$CLI" 2>&1 | grep -E '^  forge atmos-iab[[:space:]]'); then
     echo "    [skip] atmos-iab: this forge build has no -DICLFORGE_BUILD_ADM=ON (apps/forge/cli/src/adm/atmos_iab.hpp) - covered instead by apps/forge/cli/tests/test_cli_atmos_iab.cpp, which does build with it"
 elif [[ ! -x "$IAB_FIXTURE_TOOL" ]]; then
     echo "    [skip] atmos-iab: examples/encode_iab was not built alongside this forge (ICLFORGE_BUILD_EXAMPLES=OFF?), so its --write-fixture mode is unavailable to generate a real IAB file"
@@ -1070,7 +1070,7 @@ count=$((count + 1))
 echo "[$count] ffprobe no longer reports an object layer on the stripped stream"
 probe_profile="$(ffprobe -v error -show_entries stream=profile \
     -of default=noprint_wrappers=1:nokey=1 -f eac3 atmos_4_bed51.ec3 2>/dev/null || true)"
-if printf '%s' "$probe_profile" | grep -qi atmos; then
+if grep -qi atmos <<< "$probe_profile"; then
     echo "    FAIL: atmos_4_bed51.ec3 still probes as Dolby Atmos"
     exit 1
 fi

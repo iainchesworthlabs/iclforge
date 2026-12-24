@@ -70,6 +70,13 @@ class TruehdPcmSource {
 
     [[nodiscard]] const TruehdPcmInfo& info() const noexcept { return info_; }
 
+    // Delivers every sample of the stream from here on, the ones a container's edit list leaves out
+    // too: a measurement is of the stream, as `forge qc` makes it, and not of what a player plays.
+    void ignore_trim();
+
+    // Up to `bytes` from the start of the stream itself, taken out of its container.
+    [[nodiscard]] std::vector<std::byte> stream_head(std::size_t bytes);
+
     // Decodes up to `frames` samples per channel starting at sample `at` into `planar` (one vector
     // per channel, resized to what was delivered, scaled to +-1.0). Returns the number delivered:
     // fewer than asked only at the end of the stream, and 0 at or past it. A unit that does not
@@ -118,6 +125,10 @@ class TruehdPcmSource {
 }  // namespace forge_gui
 
 namespace forge_gui {
+
+// Whether TrueHD or MLP is what there is to measure in `path`, by the choice `forge qc` makes: a
+// bare stream, or a container whose audio is TrueHD with no AC-3, E-AC-3 or AC-4 track beside it.
+[[nodiscard]] bool measures_as_truehd(const std::filesystem::path& path);
 
 // Writes the whole decode of `source` as the 24-bit WAV `forge decode` writes (the same 68-byte
 // header, the same channel order and the same samples), a window at a time. An empty string, or a
