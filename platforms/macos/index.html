@@ -5766,7 +5766,7 @@
 </table>
 <h2 id="toolchain">Toolchain<a class="headerlink" href="#toolchain" title="Permanent link">&para;</a></h2>
 <p>The build uses LLVM from Homebrew, not the clang of Apple (<code>cmake/toolchains/macos.llvm.toolchain.cmake</code>). The vcpkg triplet is <code>arm64-macos-llvm</code> for Apple Silicon and <code>x64-macos-llvm</code> for Intel. The toolchain file gets the architecture from <code>VCPKG_TARGET_ARCHITECTURE</code>, or from <code>uname -m</code>.</p>
-<p>The LLVM version is not pinned, because the Homebrew <code>llvm</code> formula has no pinned version. CI installs the current version and reports it.</p>
+<p>The LLVM version is not pinned, because the Homebrew <code>llvm</code> formula has no pinned version. CI installs the current version and reports it. The Intel job of CI is different, because Homebrew makes no binary packages for Intel Macs any more: <code>tools/ci/install_macos_intel_tools.sh</code> installs LLVM 23.1.0, the last one that Homebrew made for them. On your own Intel Mac, <code>brew install llvm</code> compiles LLVM, which takes some hours.</p>
 <h2 id="universal-binaries">Universal binaries<a class="headerlink" href="#universal-binaries" title="Permanent link">&para;</a></h2>
 <p>The macOS packages of a release are <strong>universal (arm64 + x86_64)</strong>: a <code>.dmg</code> with <code>forge</code> and <code>forge-gui</code>, a zip with Hearth, and a zip with Crucible. CI makes them in these steps:</p>
 <ol>
