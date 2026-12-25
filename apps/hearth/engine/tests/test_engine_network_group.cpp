@@ -106,7 +106,10 @@ class HostEvents final : public iclforge::sendspin::ServerHostEvents {
     void on_paired(const std::string& /*client_id*/) override {}
     void on_pairing_ended(const std::string& /*client_id*/,
                           std::optional<iclforge::sendspin::pairing_messages::AbortReason> /*reason*/) override {}
-    void on_log(std::string_view /*line*/) override {}
+    void on_log(std::string_view line) override {
+        const std::lock_guard lock(mutex_);
+        said_ += std::string(line) + " | ";
+    }
 
     template <class Predicate>
     bool wait(Predicate&& predicate, std::chrono::milliseconds timeout) {
@@ -114,7 +117,14 @@ class HostEvents final : public iclforge::sendspin::ServerHostEvents {
         return changed_.wait_for(lock, timeout, [&] { return predicate(clients_); });
     }
 
+    // Everything the host has said, for a failure's message: a member that fell behind, say.
+    std::string said() {
+        const std::lock_guard lock(mutex_);
+        return said_;
+    }
+
    private:
+    std::string said_;
     std::mutex mutex_;
     std::condition_variable changed_;
     std::map<std::string, iclforge::sendspin::ClientView> clients_;
@@ -528,7 +538,10 @@ TEST_CASE("engine: from the app, a group of two test sinks plays one programme",
     const auto played_pcm = [&] { return pcm_sink->totals().frames; };
     const auto played_bursts = [&] { return burst_sink->totals().bursts; };
     const std::uint64_t expected_frames = static_cast<std::uint64_t>(kFrameCount) * 1536;
-    REQUIRE(eventually([&] { return played_pcm() >= expected_frames && played_bursts() >= 1; }));
+    INFO("host: " << events.said());
+    REQUIRE(eventually([&] {
+        return played_pcm() >= expected_frames && played_bursts() >= static_cast<std::uint64_t>(kFrameCount);
+    }));
 
     CHECK(played_pcm() == expected_frames);
     CHECK(played_bursts() == static_cast<std::uint64_t>(kFrameCount));
