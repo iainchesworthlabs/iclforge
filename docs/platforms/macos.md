@@ -23,7 +23,7 @@
 | Core Audio process tap | Written, and **off by default**. In its one run on Apple Silicon, a Core Audio call did not return |
 | Crucible | Compiles, and its tests run in CI. There is no recorded run of the application on a Mac |
 | AC-4 | `forge` and `forge-gui` decode and encode it with the same code as on other platforms. Core Audio has no AC-4 format, so AC-4 can go to an output only as decoded PCM |
-| Packages | A universal `.dmg` with `forge` and `forge-gui`, a Homebrew cask for the GUI and a source formula for the CLI. There is no recorded install of the cask on a Mac. Hearth, [hearth-player](../hearth/player.md) and Crucible each have a universal zip from the next release. **The programs in the `.dmg` of v0.11.0-beta.1 do not start** ([Packaging](#packaging)) |
+| Packages | A universal `.dmg` with `forge` and `forge-gui`, a Homebrew cask for the GUI and a source formula for the CLI. An automatic test installed the two on a macOS runner with v0.12.0-beta.1. There is no recorded test of the sound on a Mac. Hearth, [hearth-player](../hearth/player.md) and Crucible each have a universal zip from the next release. **The programs in the `.dmg` of v0.11.0-beta.1 do not start** ([Packaging](#packaging)) |
 
 The two builds make one universal package. The entries **Source** and **In development** have no confirmation on sound hardware.
 
@@ -196,7 +196,7 @@ A release uses the `package-macos-universal` job, which publishes the universal 
 
 **v0.11.0-beta.1 does not start.** The files in its `.dmg` have no execute permission, and its Qt frameworks have no symbolic links. The two builds went through GitHub artifacts, which keep neither. The next release has the correction. To use `forge` now, build it from source.
 
-The applications have no signature from Apple and no notarization, so Gatekeeper refuses them at the first start. To open one, use the context menu in Finder, or run `xattr -dr com.apple.quarantine` on it. There is no recorded install on a Mac.
+The applications have no signature from Apple and no notarization, so Gatekeeper refuses them at the first start. To open one, use the context menu in Finder, or run `xattr -dr com.apple.quarantine` on it. An automatic test on a macOS runner removes the block with `xattr` and starts `forge-gui.app`. There is no recorded test in which a person opens it.
 
 **File types.** `hearth.app` declares the types `.ac3` and `.ec3` in its own `Info.plist.in` (`apps/hearth/ui/`), with `LSHandlerRank Owner`. `forge-gui.app` does not declare them, because a type must have one owner. The `.dmg` does not contain Hearth, so it registers no handler. Nothing on macOS declares `.ac4`. There is no recorded test that opens an `.ac3` file from Finder.
 

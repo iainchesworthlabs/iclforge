@@ -16,7 +16,7 @@ The files here are for `v0.11.0-beta.1`. The tap still has the old formula `ac3f
 
 `tap_migrations.json` maps the old names to the new ones. `manifest-bump.yml` copies it to the tap with the formula and the cask, and removes `Formula/ac3forge.rb` and `Casks/ac3gui.rb`.
 
-After a release, [`manifest-bump.yml`](../../.github/workflows/manifest-bump.yml) writes the new version and hashes into the two files. If `HOMEBREW_TAP_TOKEN` is set, it also opens a pull request on the tap. A person must test the files on macOS and then merge it. See [Releasing](../../docs/releasing.md#homebrew-formula-and-cask).
+After a release, [`manifest-bump.yml`](../../.github/workflows/manifest-bump.yml) writes the new version and hashes into the two files. If `HOMEBREW_TAP_TOKEN` is set, it also opens a pull request on the tap. A person merges it when the [test on the tap](#validating-locally) passes. See [Releasing](../../docs/releasing.md#homebrew-formula-and-cask).
 
 ## Why a personal tap, not `homebrew-core`
 

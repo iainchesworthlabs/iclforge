@@ -233,9 +233,9 @@ jobs:
               echo "- vcpkg: a follow-up PR to the microsoft/vcpkg fork, once the port is merged upstream."
               echo "- Conan: a follow-up PR to the conan-center-index fork, once the recipe is merged upstream."
               echo "- winget: a follow-up PR to the microsoft/winget-pkgs fork."
-              echo "- Homebrew: \`brew audit\`/\`brew install --build-from-source\`/\`brew test\` and"
-              echo "  the cask equivalents, from a real macOS machine - there is no Homebrew on any"
-              echo "  of this project's CI runners."
+              echo "- Homebrew: merge the pull request on the tap when its Tap Test workflow passes."
+              echo "  Tap Test installs, tests and audits the formula and the cask on a macOS runner."
+              echo "  It cannot test the sound."
               if [ "$HAVE_TAP_TOKEN" != "true" ]; then
                 echo
                 echo "HOMEBREW_TAP_TOKEN is not set, so the live iainchesworthlabs/homebrew-iclforge"
@@ -270,10 +270,9 @@ jobs:
       # (to open the PR). Contents alone is what it needed for the old direct push and
       # is no longer sufficient. The built-in GITHUB_TOKEN cannot reach another repo.
       #
-      # The PR is left for a human to merge rather than auto-merged: a formula bump
-      # cannot be validated on this project's CI at all (no Homebrew on any runner -
-      # docs/releasing.md#homebrew-formula-and-cask), so `brew audit`/`brew test` on a
-      # real macOS machine is the only gate there is.
+      # The PR is left for a human to merge rather than auto-merged. The tap's own
+      # tap-test.yml installs, tests and audits the formula and the cask on a macOS runner
+      # for that PR (docs/releasing.md#homebrew-formula-and-cask). It cannot test the sound.
       - name: Open the Formula/Cask bump PR on the live tap
         if: env.DRY_RUN != 'true' && env.HAVE_TAP_TOKEN == 'true'
         env:
@@ -323,4 +322,4 @@ jobs:
             --title "iclforge (formula and cask): bump to ${VERSION_TAG}" \
             --body "Automated bump for [\`${VERSION_TAG}\`](https://github.com/${REPO}/releases/tag/${VERSION_TAG}), copied from that release run's own staged manifests.
 
-          Needs a human: \`brew audit\`, \`brew install --build-from-source\` and \`brew test\` (plus the cask equivalents) from a real macOS machine. There is no Homebrew on any of this project's CI runners, so nothing here validates the formula."
+          Merge this when the Tap Test workflow passes. It installs, tests and audits the formula and the cask on a macOS runner. It cannot test the sound."

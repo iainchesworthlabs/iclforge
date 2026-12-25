@@ -80,7 +80,8 @@ cask "iclforge" do
     blocks the app when you open it for the first time. To open it, go to
     System Settings > Privacy & Security and select "Open Anyway", or run:
       xattr -dr com.apple.quarantine "#{appdir}/forge-gui.app"
-    CI builds this app, but there is no recorded test of this cask on a Mac.
+    An automatic test installs and starts this app on a Mac. There is no
+    recorded test of its sound on a Mac.
     See docs/platforms/macos.md in the iclforge repository.
   EOS
 end

@@ -120,7 +120,7 @@ A dry run builds and packages all the platforms. It makes no tag, no signature a
 1. Examine the release page: the files must be complete and the text must be correct.
 2. Make sure that the [browser installer](hearth/sink-installer.md) shows the new version. The release publishes the documentation again, with the new sink firmware.
 3. Examine and merge the pull request of `manifest-bump.yml`.
-4. Test the formula and the cask on a Mac. Then merge the pull request on the Homebrew tap.
+4. Merge the pull request on the Homebrew tap when its Tap Test workflow passes ([Homebrew formula and cask](#homebrew-formula-and-cask)).
 5. For `v1.0.0` only: publish the first npm version manually ([Publishing to npm](#publishing-to-npm)). Then correct the pages that say that the package is not on npm (`docs/platforms/index.md`, `docs/platforms/wasm.md` and this page).
 
 **The release notes** come from `CHANGELOG.md` (`tools/release/render_release_notes.py`), with a link to the full comparison. To add text, use `gh release edit vX.Y.Z --notes-file notes.md`. Write the changelog as in [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), with a **bold** start for each item.
@@ -305,12 +305,14 @@ The two are at `v0.11.0-beta.1` in this repository. The tap [`iainchesworthlabs/
 **For each release:**
 
 1. Merge the pull request of [`manifest-bump.yml`](#post-release). It changes the version, the `url` and the `sha256`.
-2. Test the formula and the cask on a Mac (see below). No CI job does this.
+2. Make sure that the Tap Test workflow passes on the pull request of the tap. It installs, tests and audits the formula and the cask on a macOS runner, and starts the app.
 3. Merge the pull request on the tap. The `main` branch of the tap accepts only pull requests.
 
 If there is no pull request on the tap, make one with the two files.
 
-**To test the formula**, run these commands on a Mac with Homebrew:
+Tap Test first passed with `v0.12.0-beta.1` ([run](https://github.com/iainchesworthlabs/homebrew-iclforge/actions/runs/51792059989)). It uses one runner, with Apple Silicon. It cannot test the sound, or the first start by a person, when macOS blocks the app. There is no recorded test of the sound on a Mac.
+
+**To test the formula on your Mac**, run these commands with Homebrew:
 
 ```bash
 brew install --build-from-source ./packaging/homebrew/Formula/iclforge.rb
@@ -319,7 +321,7 @@ brew audit --formula ./packaging/homebrew/Formula/iclforge.rb
 brew uninstall iclforge
 ```
 
-**To test the cask**, run these commands:
+**To test the cask on your Mac**, run these commands:
 
 ```bash
 brew audit --cask ./packaging/homebrew/Casks/iclforge.rb
