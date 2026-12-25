@@ -15,7 +15,8 @@ namespace {
 
 // Multiplication by x in GF(2^8) with the polynomial x^8 + x^4 + x^3 + x + 1 (section 4.2.1).
 constexpr std::uint8_t xtime(std::uint8_t a) {
-    return static_cast<std::uint8_t>((a << 1U) ^ ((a & 0x80U) != 0 ? 0x1BU : 0U));
+    const unsigned int doubled = static_cast<unsigned int>(a) << 1U;
+    return static_cast<std::uint8_t>(doubled ^ ((a & 0x80U) != 0 ? 0x1BU : 0U));
 }
 
 constexpr std::uint8_t multiply(std::uint8_t a, std::uint8_t b) {

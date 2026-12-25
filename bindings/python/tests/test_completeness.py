@@ -2,6 +2,8 @@
 context manager - each through a real encode, never silence and never only frame 0 (see
 CONTRIBUTING.md's "Test with real audio")."""
 
+import pathlib
+
 import iclforge as ac3
 import numpy as np
 import pytest
@@ -113,6 +115,42 @@ def test_container_errors_are_python_errors() -> None:
         )
     with pytest.raises(ValueError):
         ac3.containers.demux_mp4(b"not an mp4 at all")
+
+
+PROTECTED = pathlib.Path(__file__).resolve().parents[3] / "testdata" / "protected"
+
+
+def test_protected_files_are_read_with_the_operators_keys() -> None:
+    keys = (PROTECTED / "keys.txt").read_text(encoding="utf-8")
+
+    mp4_file = (PROTECTED / "shaka-cbcs.mp4").read_bytes()
+    codec_id, _, samples = ac3.containers.demux_mp4(mp4_file, keys=keys)
+    assert codec_id == "ec-3"
+    assert b"".join(samples) == (PROTECTED / "clear-eac3.ec3").read_bytes()
+
+    ts_file = (PROTECTED / "shaka-sample-aes-ac3.ts").read_bytes()
+    codec, payloads = ac3.containers.demux_mpegts(ts_file, keys=keys)
+    assert codec == ac3.containers.TsCodec.kAc3
+    assert b"".join(payloads) == (PROTECTED / "clear-ac3.ac3").read_bytes()
+
+
+def test_a_protected_file_without_its_key_says_so_and_no_error_repeats_a_key() -> None:
+    mp4_file = (PROTECTED / "shaka-cbcs.mp4").read_bytes()
+    ts_file = (PROTECTED / "shaka-sample-aes-ac3.ts").read_bytes()
+    key_id = "a1b2c3d4-e5f6-0718-293a-4b5c6d7e8f90"
+    wrong = "0f0e0d0c0b0a09080706050403020100"
+
+    with pytest.raises(ValueError, match=r"track 1 .*no decryption key was given"):
+        ac3.containers.demux_mp4(mp4_file)
+    with pytest.raises(ValueError, match="SAMPLE-AES"):
+        ac3.containers.demux_mpegts(ts_file)
+    with pytest.raises(ValueError, match=f"for key ID {key_id} is not the right one") as caught:
+        ac3.containers.demux_mp4(mp4_file, keys=f"{key_id}:{wrong}")
+    assert wrong not in str(caught.value)
+    # A list that cannot be read is an error that names the line and not what is on it.
+    with pytest.raises(ValueError, match="keys, line 1") as caught:
+        ac3.containers.demux_matroska(b"", keys=wrong)
+    assert wrong not in str(caught.value)
 
 
 def test_decoder_context_manager_flushes_on_exit() -> None:

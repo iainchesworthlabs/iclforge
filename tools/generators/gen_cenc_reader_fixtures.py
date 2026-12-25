@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Writes the protected MP4s that the MP4 reader's tests and fuzz harness read.
 
-The reader refuses a protected track and names it (libs/containers/src/mp4/reader.cpp). Its
-tests build most of their boxes by hand; these files add the layouts real packagers write, made
-by tools/generators/cenc_make_protected.py from a short stream that `forge` encodes. Two sets,
-chosen with --set (the default is both):
+The reader decrypts a protected track with the operator's keys, and without them refuses it and
+names it (libs/containers/src/mp4/reader.cpp). Its tests build most of
+their boxes by hand; these files add the layouts real packagers write, made by
+tools/generators/cenc_make_protected.py from a short stream that `forge` encodes. Two sets, chosen with --set (the default is both):
 
 --set refusal: three files of E-AC-3, from Shaka Packager's and GPAC's layouts
 
@@ -32,7 +32,7 @@ fragment, a few KB: E-AC-3 stereo at 96 kbit/s (384 bytes each); AC-4 stereo at 
 `forge ac4-encode` of a generated 0.5 s WAV.
 
 The keys are the generator's fixed test values (KID a1b2c3d4-e5f6-0718-293a-4b5c6d7e8f90); they
-unlock nothing but these files, and the reader never reads a key. The files go in the MP4 fuzz
+unlock nothing but these files. testdata/protected/keys.txt has them. The files go in the MP4 fuzz
 harness's seed directory, where libs/containers/tests and apps/forge/cli/tests read them too.
 
     python3 tools/generators/gen_cenc_reader_fixtures.py --forge build/bin/forge

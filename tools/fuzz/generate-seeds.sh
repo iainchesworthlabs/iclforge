@@ -128,14 +128,15 @@ if command -v openssl >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1; the
     python3 "$SCRIPT_DIR/signature-seeds.py" "$OUT" --forge "$ICLFORGE_CLI"
 fi
 
-# Protected MP4s for the box walk and the sinf/frma/schm/tenc parse: TrueHD ('mlpa'), E-AC-3 and
-# AC-4 under the schemes and the clear-lead-in, clear-first-fragment and key-rotation layouts that
-# the committed seeds do not cover (the generator is tools/generators/cenc_make_protected.py).
+# Protected files, which the container harnesses read with their keys: MP4s with TrueHD ('mlpa'),
+# E-AC-3 and AC-4 under the schemes and the clear-lead-in, clear-first-fragment and key-rotation
+# layouts that the committed seeds do not cover, IAMF in protected MP4, an encrypted WebM, and
+# SAMPLE-AES and DVB-CISSA transport streams.
 if python3 -c "import cryptography" >/dev/null 2>&1; then
-    echo "==> Protected MP4: mlpa, ec-3 and ac-4 in more layouts"
-    python3 "$SCRIPT_DIR/protected-seeds.py" "$OUT/fuzz_mp4_demux" --forge "$ICLFORGE_CLI"
+    echo "==> Protected files: MP4, WebM and transport streams"
+    python3 "$SCRIPT_DIR/protected-seeds.py" "$OUT" --forge "$ICLFORGE_CLI"
 else
-    echo "    the 'cryptography' package is missing: the protected MP4 seeds are left as committed"
+    echo "    the 'cryptography' package is missing: the protected seeds are left as committed"
 fi
 
 # The IAB seed comes from examples/encode_iab.cpp's own --write-fixture mode,

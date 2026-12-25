@@ -217,10 +217,13 @@ TEST_CASE("MPEG-TS reads HLS SAMPLE-AES with its key and IV", "[mpegts][reader][
         std::string_view clear;
         bool eac3;
     };
-    // The E-AC-3 is 7.1: a dependent substream follows the first one in each access unit, and the
-    // cipher goes on through both.
-    const File file = GENERATE(File{"shaka-sample-aes-ac3.ts", "clear-ac3.ac3", false},
-                               File{"shaka-sample-aes-eac3.ts", "clear-eac3-71.ec3", true});
+    // The first E-AC-3 is 7.1: a dependent substream follows the first one in each access unit. The
+    // second has two programmes, each an independent substream. The cipher goes on through both
+    // substreams.
+    const File file =
+        GENERATE(File{"shaka-sample-aes-ac3.ts", "clear-ac3.ac3", false},
+                 File{"shaka-sample-aes-eac3.ts", "clear-eac3-71.ec3", true},
+                 File{"shaka-sample-aes-eac3-programmes.ts", "clear-eac3-programmes.ec3", true});
     CAPTURE(file.name);
     const Bytes ts = protected_file(file.name);
     const Bytes clear = protected_file(file.clear);
@@ -240,6 +243,18 @@ TEST_CASE("MPEG-TS reads HLS SAMPLE-AES with its key and IV", "[mpegts][reader][
     check_refuses(ts, keys_of(sample_aes(kWrongKey, kSampleAesIv)), DemuxError::kWrongKey);
     check_refuses(ts, keys_of(sample_aes(kKey, "0102030405060708090a0b0c0d0e0f11")),
                   DemuxError::kWrongKey);
+}
+
+TEST_CASE("MPEG-TS stops at a wrong SAMPLE-AES key and does not wait for the end",
+          "[mpegts][reader][scrambled][keys]") {
+    const Bytes ts = protected_file("shaka-sample-aes-ac3.ts");
+    mpegts::Reader reader{{.keys = keys_of(sample_aes(kWrongKey, kSampleAesIv))}};
+    std::size_t given = 0;
+    const auto pushed =
+        reader.push(ts, [&given](std::span<const std::byte> bytes) { given += bytes.size(); });
+    REQUIRE_FALSE(pushed.has_value());
+    CHECK(pushed.error() == DemuxError::kWrongKey);
+    CHECK(given == 0);
 }
 
 TEST_CASE("DVB-CISSA descrambles the vectors of TS 103 127 Annex B",

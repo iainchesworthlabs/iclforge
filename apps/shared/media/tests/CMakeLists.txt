@@ -39,6 +39,7 @@ iclforge_add_test_binary(iclforge-app-media-tests PROJECT app-media SOURCES
     test_associated_mix.cpp
     test_container_input.cpp
     test_container_stream.cpp
+    test_operator_keys.cpp
     test_qc_report.cpp
     test_recording_sink.cpp
     test_sink_wait.cpp
@@ -58,7 +59,8 @@ target_include_directories(iclforge-app-media-tests PRIVATE "${CMAKE_CURRENT_SOU
 # (tools/generators/gen_cenc_reader_fixtures.py), by path for the reason the CLI tests' seed
 # directories are.
 target_compile_definitions(iclforge-app-media-tests PRIVATE
-    "ICLFORGE_MP4_SEED_DIR=\"${CMAKE_SOURCE_DIR}/libs/containers/fuzz/seeds/fuzz_mp4_demux\"")
+    "ICLFORGE_MP4_SEED_DIR=\"${CMAKE_SOURCE_DIR}/libs/containers/fuzz/seeds/fuzz_mp4_demux\""
+    "ICLFORGE_PROTECTED_DIR=\"${CMAKE_SOURCE_DIR}/testdata/protected\"")
 target_link_libraries(iclforge-app-media-tests
     PRIVATE
         iclforge::ac3

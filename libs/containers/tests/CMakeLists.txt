@@ -9,6 +9,7 @@ iclforge_add_test_binary(iclforge-containers-tests PROJECT containers SOURCES
     matroska/test_matroska_encrypted.cpp
     matroska/test_matroska_reader.cpp
     matroska/test_matroska_text.cpp
+    mp4/test_cenc_sample_cipher.cpp
     mp4/test_mp4_protected.cpp
     mp4/test_mp4_reader.cpp
     mp4/test_mp4_text.cpp
@@ -17,7 +18,8 @@ iclforge_add_test_binary(iclforge-containers-tests PROJECT containers SOURCES
     mpegts/test_mpegts_reader.cpp)
 
 target_link_libraries(iclforge-containers-tests PRIVATE iclforge::containers iclforge::ac3 iclforge::ac4)
-# mpegts/test_mpegts_protected.cpp holds the library's own mpegts/cissa.hpp to published vectors.
+# mpegts/test_mpegts_protected.cpp holds the library's own mpegts/cissa.hpp to published vectors, and
+# mp4/test_cenc_sample_cipher.cpp tests cenc/sample_cipher.hpp.
 target_include_directories(iclforge-containers-tests PRIVATE "${CMAKE_SOURCE_DIR}/libs/containers/src")
 
 # mp4/test_mp4_reader.cpp reads the protected MP4s that are also the MP4 fuzz harness's seeds

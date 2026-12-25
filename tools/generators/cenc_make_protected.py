@@ -621,10 +621,10 @@ def movie_fragment(
 def protect_subsamples(plan: Plan, key: bytes, iv: bytes, sample: bytes) -> tuple[bytes, bytes]:
     """The coded sample and its `senc` entry, with the subsample map that --subsamples gives."""
     pairs, ranges, at = [], [], 0
-    for n, (clear, protected) in enumerate(plan.ranges):
-        clear = min(clear, len(sample) - at)
+    for n, (most_clear, most_protected) in enumerate(plan.ranges):
+        clear = min(most_clear, len(sample) - at)
         left = len(sample) - at - clear
-        protected = left if n + 1 == len(plan.ranges) else min(protected, left)
+        protected = left if n + 1 == len(plan.ranges) else min(most_protected, left)
         pairs.append((clear, protected))
         ranges.append((at + clear, protected))
         at += clear + protected

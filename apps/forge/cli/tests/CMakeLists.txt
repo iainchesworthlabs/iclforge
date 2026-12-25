@@ -19,7 +19,7 @@
 iclforge_add_test_binary(iclforge-forge-cli-tests PROJECT forge-cli SOURCES
     test_cli.cpp test_cli_ac4.cpp test_cli_ac4_decode.cpp test_cli_ac4_encode.cpp
     test_cli_atmos_cbi.cpp test_cli_atmos_encode_ac4.cpp
-    test_cli_containers.cpp
+    test_cli_containers.cpp test_cli_decryption_keys.cpp
     test_cli_live.cpp test_cli_probe.cpp test_cli_stream_tools.cpp
     test_cli_options.cpp test_cli_synth.cpp test_cli_analysis.cpp
     test_cli_encode_paths.cpp test_cli_stream_edges.cpp
@@ -54,6 +54,10 @@ target_compile_definitions(iclforge-forge-cli-tests PRIVATE
 # same reason ICLFORGE_FUZZ_SEED_DIR is.
 target_compile_definitions(iclforge-forge-cli-tests PRIVATE
     "ICLFORGE_MP4_SEED_DIR=\"${CMAKE_SOURCE_DIR}/libs/containers/fuzz/seeds/fuzz_mp4_demux\"")
+# test_cli_decryption_keys.cpp reads the protected files with their keys, which the container
+# library's tests read as well.
+target_compile_definitions(iclforge-forge-cli-tests PRIVATE
+    "ICLFORGE_PROTECTED_DIR=\"${CMAKE_SOURCE_DIR}/testdata/protected\"")
 # test_cli_karaoke_example.cpp probes the karaoke example's committed stream and encodes its
 # committed parts, which it reads from the example's own folder: the folder is what the example
 # ships, so it is read in place and not copied to testdata/.

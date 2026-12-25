@@ -1,21 +1,24 @@
 #!/usr/bin/env python3
-"""Writes testdata/protected: small encrypted files that other programs made, for the readers' tests.
+"""Writes testdata/protected: small files that other programs encrypted, for the tests.
 
 The readers decrypt with the operator's keys (iclforge/base/crypto/decryption_keys.hpp). A test that
 encrypts with the same code that decrypts would agree with itself, so these files come from other
 implementations of the standards:
 
   Shaka Packager 3   shaka-<scheme>.mp4        E-AC-3 in fragmented MP4, `cenc`, `cbc1`, `cens` and
-                                               `cbcs`, with a clear lead in a sample entry of its own
+                                               `cbcs`, with a clear lead in a sample entry of its
+                                               own
                      shaka-cbcs-rotate.mp4     two keys, named by a `seig` group in each fragment
                      shaka-opus.webm           WebM, whole frames, with a clear lead
-                     shaka-sample-aes-<c>.ts   HLS SAMPLE-AES: AC-3, and 7.1 E-AC-3, which has a
-                                               dependent substream in each access unit
+                     shaka-sample-aes-<c>.ts   HLS SAMPLE-AES: AC-3, 7.1 E-AC-3, which has a
+                                               dependent substream in each access unit, and E-AC-3
+                                               with two programmes
   GPAC (MP4Box)      gpac-cenc.mp4             a file that is not fragmented, `senc` in the `trak`
                      gpac-iamf-cenc.mp4        the same for IAMF (Opus)
   this project       subsample-<scheme>.mp4    cenc_make_protected.py, with more than one clear and
-                                               protected range in each sample. The programs that read
-                                               each of them are in libs/containers/ERRATA.md.
+                                               protected range in each sample.
+                                               libs/containers/ERRATA.md has the programs that
+                                               read each of them.
                      iamf-<scheme>.mp4         IAMF (Opus) in fragments; two keys in the `cbc1` file
 
 clear-*.{ec3,ac3} and clear-opus.webm are the streams before encryption. clear-ac4.bin is the same
@@ -30,8 +33,8 @@ nothing but these files.
 --packager is Shaka Packager's program (`packager`; PyPI's shaka-streamer-binaries has it). MP4Box
 and FFmpeg come from PATH. Needs the `cryptography` package, for cenc_make_protected.py. Shaka
 Packager and GPAC write the time and their version in a file, so a second run does not give the same
-bytes. Before it writes a file of AC-3 or E-AC-3, the script reads it with `forge demux` and compares
-the result with the clear stream (--no-verify turns that off).
+bytes. Before it writes a file of AC-3 or E-AC-3, the script reads it with `forge demux` and
+compares the result with the clear stream (--no-verify turns that off).
 """
 
 import argparse
@@ -44,6 +47,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "testdata" / "protected"
+TWO_PROGRAMMES = ROOT / "apps" / "forge" / "gui" / "tests" / "fixtures" / "two-programmes.ec3"
 IAMF_SEEDS = ROOT / "libs" / "containers" / "fuzz" / "seeds" / "fuzz_iamf_parse"
 MAKE_PROTECTED = Path(__file__).resolve().with_name("cenc_make_protected.py")
 
@@ -205,9 +209,15 @@ def make_iamf(m: Maker) -> None:
 
 
 def make_ts(m: Maker) -> None:
+    # Two access units, each of a 5.1 programme and a mono one.
+    programmes = m.work / "clear-eac3-programmes.ec3"
+    programmes.write_bytes(TWO_PROGRAMMES.read_bytes()[: 2 * (1792 + 384)])
+    shutil.copy(programmes, OUT / programmes.name)
+    run(m.forge, "mp4", programmes, programmes.with_suffix(".mp4"), "quiet")
     for codec, clear in (
         ("ac3", m.tone("clear-ac3.ac3", "sine", 96, "stereo", 6 * 384)),
         ("eac3", m.tone("clear-eac3-71.ec3", "eac3-sine", 512, "71", 4 * 3072)),
+        ("eac3-programmes", programmes),
     ):
         template = f"{codec}-$Number$.ts"
         m.shaka(
