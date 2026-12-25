@@ -13,7 +13,7 @@ vcpkg_from_github(
     OUT_SOURCE_PATH SOURCE_PATH
     REPO iainchesworthlabs/iclforge
     REF "v${VERSION}"
-    SHA512 713e21dec1586a02a6facc72f600a88bc1c4e05db6ca9b97e6517293aa21c60f53bf14991e80b0010db1c5fcf6d735ebcb0cefcdc35cccdaf2a7241153a2589f
+    SHA512 a9a1655fbbd946001a80764e2493e8bf46d7b624339604a3a7ee360fb71154ef45ad8a32ef28f1a5c69cea258c0762cbc7c3ff3895cb4f35caf4faa571ad2488
     HEAD_REF main
 )
 

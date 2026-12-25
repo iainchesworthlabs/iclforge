@@ -300,7 +300,7 @@ The job builds the modules, and copies them into the package. It stops if npm is
 | [`packaging/homebrew/Formula/iclforge.rb`](https://github.com/iainchesworthlabs/iclforge/blob/main/packaging/homebrew/Formula/iclforge.rb) | Formula | `forge`, built from the source archive, without the GUI |
 | [`packaging/homebrew/Casks/iclforge.rb`](https://github.com/iainchesworthlabs/iclforge/blob/main/packaging/homebrew/Casks/iclforge.rb) | Cask | `forge-gui.app`, from the `.dmg` of the release |
 
-The two are at `v0.11.0-beta.1` in this repository. The tap [`iainchesworthlabs/homebrew-iclforge`](https://github.com/iainchesworthlabs/homebrew-iclforge) still has the formula `ac3forge` and the cask `ac3gui`, at `v0.10.0-beta.1`. The pull request for the new names replaces them, and adds `tap_migrations.json` for the old names. [`packaging/homebrew/README.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/packaging/homebrew/README.md) gives the reason for a tap of our own.
+The two are at `v0.12.0-beta.1` in this repository. The tap [`iainchesworthlabs/homebrew-iclforge`](https://github.com/iainchesworthlabs/homebrew-iclforge) still has the formula `ac3forge` and the cask `ac3gui`, at `v0.10.0-beta.1`. The pull request for the new names replaces them, and adds `tap_migrations.json` for the old names. [`packaging/homebrew/README.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/packaging/homebrew/README.md) gives the reason for a tap of our own.
 
 **For each release:**
 
