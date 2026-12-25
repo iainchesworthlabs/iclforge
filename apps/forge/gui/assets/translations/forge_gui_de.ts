@@ -544,17 +544,17 @@
 <context>
     <name>EncoderController</name>
     <message>
-        <location filename="../../src/encoder_controller.cpp" line="9296"/>
+        <location filename="../../src/encoder_controller.cpp" line="9307"/>
         <source>Saved to %1</source>
         <translation>Gespeichert unter %1</translation>
     </message>
     <message>
-        <location filename="../../src/encoder_controller.cpp" line="9299"/>
+        <location filename="../../src/encoder_controller.cpp" line="9310"/>
         <source>Could not write %1: %2</source>
         <translation>%1 konnte nicht geschrieben werden: %2</translation>
     </message>
     <message>
-        <location filename="../../src/encoder_controller.cpp" line="9318"/>
+        <location filename="../../src/encoder_controller.cpp" line="9329"/>
         <source>This build carries no embedded notices file (:/notices/NOTICES.txt was not compiled in); the NOTICES.txt beside the application and the repository&apos;s LICENSE say what it ships.</source>
         <translation>Dieser Build enthält keine eingebettete Hinweisdatei (:/notices/NOTICES.txt wurde nicht einkompiliert); die NOTICES.txt neben der Anwendung und die LICENSE des Repositorys sagen, was er ausliefert.</translation>
     </message>
@@ -4626,394 +4626,429 @@
         <translation>Ausgabeordner wählen</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="108"/>
+        <location filename="../qml/PreferencesDialog.qml" line="117"/>
         <source>Save diagnostics</source>
         <translation>Diagnose speichern</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="111"/>
+        <location filename="../qml/PreferencesDialog.qml" line="106"/>
+        <location filename="../qml/PreferencesDialog.qml" line="120"/>
         <source>Text files (*.txt)</source>
         <translation>Textdateien (*.txt)</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="111"/>
+        <location filename="../qml/PreferencesDialog.qml" line="105"/>
+        <location filename="../qml/PreferencesDialog.qml" line="450"/>
+        <source>Choose the file of decryption keys</source>
+        <translation>Datei mit Entschlüsselungsschlüsseln wählen</translation>
+    </message>
+    <message>
+        <location filename="../qml/PreferencesDialog.qml" line="106"/>
+        <location filename="../qml/PreferencesDialog.qml" line="120"/>
         <source>All files (*)</source>
         <translation>Alle Dateien (*)</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="141"/>
-        <location filename="../qml/PreferencesDialog.qml" line="144"/>
+        <location filename="../qml/PreferencesDialog.qml" line="150"/>
+        <location filename="../qml/PreferencesDialog.qml" line="153"/>
         <source>Settings</source>
         <translation>Einstellungen</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="162"/>
+        <location filename="../qml/PreferencesDialog.qml" line="171"/>
         <source>APPEARANCE</source>
         <translation>ERSCHEINUNGSBILD</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="164"/>
-        <location filename="../qml/PreferencesDialog.qml" line="166"/>
+        <location filename="../qml/PreferencesDialog.qml" line="173"/>
+        <location filename="../qml/PreferencesDialog.qml" line="175"/>
         <source>Theme</source>
         <translation>Design</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="168"/>
+        <location filename="../qml/PreferencesDialog.qml" line="177"/>
         <source>Light</source>
         <translation>Hell</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="169"/>
+        <location filename="../qml/PreferencesDialog.qml" line="178"/>
         <source>Dark</source>
         <translation>Dunkel</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="170"/>
-        <location filename="../qml/PreferencesDialog.qml" line="193"/>
-        <location filename="../qml/PreferencesDialog.qml" line="213"/>
+        <location filename="../qml/PreferencesDialog.qml" line="179"/>
+        <location filename="../qml/PreferencesDialog.qml" line="202"/>
+        <location filename="../qml/PreferencesDialog.qml" line="222"/>
         <source>System</source>
         <translation>System</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="176"/>
+        <location filename="../qml/PreferencesDialog.qml" line="185"/>
         <source>Light and dark are each hand-tuned per palette; the level thresholds never move.</source>
         <translation>Hell und Dunkel sind für jede Palette einzeln von Hand abgestimmt; die Pegel-Schwellenwerte ändern sich nie.</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="181"/>
-        <location filename="../qml/PreferencesDialog.qml" line="184"/>
+        <location filename="../qml/PreferencesDialog.qml" line="190"/>
+        <location filename="../qml/PreferencesDialog.qml" line="193"/>
         <source>Text size</source>
         <translation>Textgröße</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="199"/>
+        <location filename="../qml/PreferencesDialog.qml" line="208"/>
         <source>Every size in the window follows this. 100% is the size of the design. System takes the text size of the desktop, and counts 9 pt as 100%. If that size is larger, the window is also larger. Some panels have a fixed height and can clip the largest sizes — docs/forge/gui/accessibility.md lists them.</source>
         <translation>Jede Größe im Fenster folgt diesem Wert; 100% ist die Größe, in der es gezeichnet wird. System übernimmt die Textgröße, die der Desktop meldet, und zählt 9 pt als 100%, sodass das Fenster auf einem Desktop mit größerer Grundgröße ebenfalls größer startet. Einige Bereiche halten ihre Bedienelemente noch auf fester Höhe und können die größten Größen abschneiden — docs/forge/gui/accessibility.md sagt, welche.</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="208"/>
-        <location filename="../qml/PreferencesDialog.qml" line="211"/>
+        <location filename="../qml/PreferencesDialog.qml" line="217"/>
+        <location filename="../qml/PreferencesDialog.qml" line="220"/>
         <source>Motion</source>
         <translation>Bewegung</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="214"/>
+        <location filename="../qml/PreferencesDialog.qml" line="223"/>
         <source>Reduced</source>
         <translation>Reduziert</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="215"/>
+        <location filename="../qml/PreferencesDialog.qml" line="224"/>
         <source>Full</source>
         <translation>Voll</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="221"/>
+        <location filename="../qml/PreferencesDialog.qml" line="230"/>
         <source>Reduced draws the waiting mark as three still squares instead of a turning spinner, and holds the Guided wizard&apos;s movement preview still. System follows the desktop&apos;s own setting for animation.</source>
         <translation>Reduziert zeigt die Warteanzeige als drei ruhende Quadrate statt eines sich drehenden Kreises und hält die Bewegungsvorschau des Assistenten „Geführt“ an. System folgt der Animationseinstellung des Desktops.</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="226"/>
-        <location filename="../qml/PreferencesDialog.qml" line="229"/>
+        <location filename="../qml/PreferencesDialog.qml" line="235"/>
+        <location filename="../qml/PreferencesDialog.qml" line="238"/>
         <source>Palette</source>
         <translation>Palette</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="232"/>
+        <location filename="../qml/PreferencesDialog.qml" line="241"/>
         <source>Signal — the design system&apos;s red</source>
         <translation>Signal — das Rot des Designsystems</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="233"/>
+        <location filename="../qml/PreferencesDialog.qml" line="242"/>
         <source>Ink — a cooler blue</source>
         <translation>Ink — ein kühleres Blau</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="234"/>
+        <location filename="../qml/PreferencesDialog.qml" line="243"/>
         <source>Console — studio amber</source>
         <translation>Console — Studio-Bernstein</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="235"/>
+        <location filename="../qml/PreferencesDialog.qml" line="244"/>
         <source>System — the desktop&apos;s accent colour</source>
         <translation>System — die Akzentfarbe des Desktops</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="246"/>
+        <location filename="../qml/PreferencesDialog.qml" line="255"/>
         <source>System follows the accent colour of the desktop. Windows, macOS and KDE have one. On other desktops, it uses the highlight colour. If you change it in the OS Settings, it changes here immediately.</source>
         <translation>System folgt der vom Desktop bereitgestellten Akzentfarbe — Windows, macOS und KDE liefern sie nativ; andernorts wird auf die Hervorhebungsfarbe zurückgegriffen. Eine Änderung in den Systemeinstellungen wirkt sich hier live aus.</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="255"/>
-        <location filename="../qml/PreferencesDialog.qml" line="290"/>
+        <location filename="../qml/PreferencesDialog.qml" line="264"/>
+        <location filename="../qml/PreferencesDialog.qml" line="299"/>
         <source>Language</source>
         <translation>Sprache</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="291"/>
+        <location filename="../qml/PreferencesDialog.qml" line="300"/>
         <source>Switches the app&apos;s own text; Arabic, Hebrew and Yiddish also mirror the whole window right-to-left.</source>
         <translation>Schaltet den Text der Anwendung selbst um; Arabisch, Hebräisch und Jiddisch spiegeln außerdem das ganze Fenster von rechts nach links.</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="305"/>
+        <location filename="../qml/PreferencesDialog.qml" line="314"/>
         <source>System follows the language the desktop is set to. The translations are machine-made, and no speaker checked them.</source>
         <translation>System folgt der Sprache, auf die der Desktop eingestellt ist. Die Übersetzungen sind maschinell erstellt und wurden nicht von einem Muttersprachler gelesen.</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="311"/>
-        <location filename="../qml/PreferencesDialog.qml" line="313"/>
+        <location filename="../qml/PreferencesDialog.qml" line="320"/>
+        <location filename="../qml/PreferencesDialog.qml" line="322"/>
         <source>Meters — show</source>
         <translation>Pegelanzeigen — anzeigen</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="315"/>
+        <location filename="../qml/PreferencesDialog.qml" line="324"/>
         <source>Every coded channel</source>
         <translation>Jeder codierte Kanal</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="316"/>
+        <location filename="../qml/PreferencesDialog.qml" line="325"/>
         <source>Only speakers a receiver drives</source>
         <translation>Nur Lautsprecher, die ein Receiver ansteuert</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="322"/>
+        <location filename="../qml/PreferencesDialog.qml" line="331"/>
         <source>A stream can carry channels no speaker plays — silent beds under objects, or positions a dependent substream replaces. Showing every coded channel tells you what is in the file; showing rendered speakers tells you what a listener hears.</source>
         <translation>Ein Stream kann Kanäle enthalten, die kein Lautsprecher wiedergibt — stille Betten unter Objekten oder Positionen, die ein abhängiger Teilstream ersetzt. Jeden codierten Kanal anzuzeigen sagt Ihnen, was in der Datei steckt; gerenderte Lautsprecher anzuzeigen sagt Ihnen, was ein Hörer tatsächlich hört.</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="327"/>
+        <location filename="../qml/PreferencesDialog.qml" line="336"/>
         <source>EXPLANATIONS</source>
         <translation>ERKLÄRUNGEN</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="329"/>
+        <location filename="../qml/PreferencesDialog.qml" line="338"/>
         <source>Show the plain-language notes beside controls</source>
         <translation>Erläuterungen in einfacher Sprache neben den Bedienelementen anzeigen</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="335"/>
+        <location filename="../qml/PreferencesDialog.qml" line="344"/>
         <source>Warn before a choice changes the codec</source>
         <translation>Warnen, bevor eine Auswahl den Codec ändert</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="341"/>
+        <location filename="../qml/PreferencesDialog.qml" line="350"/>
         <source>The codec always follows the channels either way — the warning only makes the moment it changes a deliberate one.</source>
         <translation>Der Codec folgt so oder so immer den Kanälen — die Warnung macht den Moment der Änderung lediglich bewusst.</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="352"/>
+        <location filename="../qml/PreferencesDialog.qml" line="361"/>
         <source>WHEN FORGE OPENS</source>
         <translation>BEIM ÖFFNEN VON FORGE</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="354"/>
-        <location filename="../qml/PreferencesDialog.qml" line="356"/>
+        <location filename="../qml/PreferencesDialog.qml" line="363"/>
+        <location filename="../qml/PreferencesDialog.qml" line="365"/>
         <source>Controls</source>
         <translation>Bedienelemente</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="359"/>
+        <location filename="../qml/PreferencesDialog.qml" line="368"/>
         <source>Guided — one step at a time</source>
         <translation>Geführt — Schritt für Schritt</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="360"/>
+        <location filename="../qml/PreferencesDialog.qml" line="369"/>
         <source>Advanced — all the format controls</source>
         <translation>Erweitert — alle Formatsteuerungen</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="361"/>
+        <location filename="../qml/PreferencesDialog.qml" line="370"/>
         <source>Expert — coding tools and broadcast metadata</source>
         <translation>Experte — Codierwerkzeuge und Sendemetadaten</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="362"/>
+        <location filename="../qml/PreferencesDialog.qml" line="371"/>
         <source>Whatever I used last</source>
         <translation>Was ich zuletzt verwendet habe</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="373"/>
+        <location filename="../qml/PreferencesDialog.qml" line="382"/>
         <source>Guided asks a question per step and applies the constraints for you. Advanced shows the format, channels and objects at once. Expert adds the Annex E tools and the metadata panel.</source>
         <translation>Geführt stellt pro Schritt eine Frage und wendet die Einschränkungen für Sie an. Erweitert zeigt Format, Kanäle und Objekte gleichzeitig. Experte fügt die Annex-E-Werkzeuge und das Metadaten-Panel hinzu.</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="377"/>
+        <location filename="../qml/PreferencesDialog.qml" line="386"/>
         <source>Reopen the last session&apos;s sources and assignments</source>
         <translation>Quellen und Zuweisungen der letzten Sitzung wieder öffnen</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="383"/>
+        <location filename="../qml/PreferencesDialog.qml" line="392"/>
         <source>Start on the last screen I was on</source>
         <translation>Beim zuletzt geöffneten Bildschirm starten</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="391"/>
+        <location filename="../qml/PreferencesDialog.qml" line="400"/>
         <source>FILES AND RUNS</source>
         <translation>DATEIEN UND LÄUFE</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="393"/>
+        <location filename="../qml/PreferencesDialog.qml" line="402"/>
         <source>Output folder</source>
         <translation>Ausgabeordner</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="403"/>
+        <location filename="../qml/PreferencesDialog.qml" line="412"/>
         <source>Beside the first source</source>
         <translation>Neben der ersten Quelle</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="410"/>
+        <location filename="../qml/PreferencesDialog.qml" line="419"/>
+        <location filename="../qml/PreferencesDialog.qml" line="449"/>
         <source>Choose…</source>
         <translation>Wählen…</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="415"/>
+        <location filename="../qml/PreferencesDialog.qml" line="424"/>
+        <location filename="../qml/PreferencesDialog.qml" line="456"/>
         <source>Reset</source>
         <translation>Zurücksetzen</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="421"/>
-        <location filename="../qml/PreferencesDialog.qml" line="424"/>
+        <location filename="../qml/PreferencesDialog.qml" line="430"/>
+        <source>Decryption keys</source>
+        <translation>Entschlüsselungsschlüssel</translation>
+    </message>
+    <message>
+        <location filename="../qml/PreferencesDialog.qml" line="441"/>
+        <source>From the environment</source>
+        <translation>Aus der Umgebung</translation>
+    </message>
+    <message>
+        <location filename="../qml/PreferencesDialog.qml" line="442"/>
+        <source>None</source>
+        <translation>Keine</translation>
+    </message>
+    <message>
+        <location filename="../qml/PreferencesDialog.qml" line="457"/>
+        <source>Use no file of decryption keys</source>
+        <translation>Keine Datei mit Entschlüsselungsschlüsseln verwenden</translation>
+    </message>
+    <message>
+        <location filename="../qml/PreferencesDialog.qml" line="469"/>
+        <source>A text file with the keys for encrypted MP4, WebM and transport streams, which you must already have. It applies at once, to files that you open after this. Forge keeps the path, and not the keys.</source>
+        <translation>Eine Textdatei mit den Schlüsseln für verschlüsselte MP4-, WebM- und Transportströme, die Sie bereits haben müssen. Sie gilt sofort, für Dateien, die Sie danach öffnen. Forge speichert den Pfad und nicht die Schlüssel.</translation>
+    </message>
+    <message>
+        <location filename="../qml/PreferencesDialog.qml" line="472"/>
+        <location filename="../qml/PreferencesDialog.qml" line="475"/>
         <source>Name new files</source>
         <translation>Neue Dateien benennen</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="432"/>
+        <location filename="../qml/PreferencesDialog.qml" line="483"/>
         <source>{source} is the first source&apos;s own name, {ext} the suffix the plan derives — a pattern with neither would name every encode identically.</source>
         <translation>{source} ist der eigene Name der ersten Quelle, {ext} das vom Plan abgeleitete Suffix — ein Muster ohne beides würde jede Codierung identisch benennen.</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="436"/>
+        <location filename="../qml/PreferencesDialog.qml" line="487"/>
         <source>Keep partial output when a run fails</source>
         <translation>Teilweise Ausgabe bei fehlgeschlagenem Lauf behalten</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="442"/>
+        <location filename="../qml/PreferencesDialog.qml" line="493"/>
         <source>A failed or cancelled run&apos;s frames are kept beside the intended output as &lt;name&gt;.partial.&lt;ext&gt; — named, never silently discarded.</source>
         <translation>Die Frames eines fehlgeschlagenen oder abgebrochenen Laufs werden neben der vorgesehenen Ausgabe als &lt;name&gt;.partial.&lt;ext&gt; aufbewahrt — benannt, nie stillschweigend verworfen.</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="453"/>
+        <location filename="../qml/PreferencesDialog.qml" line="504"/>
         <source>DEFAULTS FOR A NEW ENCODE</source>
         <translation>STANDARDWERTE FÜR EINE NEUE CODIERUNG</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="455"/>
-        <location filename="../qml/PreferencesDialog.qml" line="457"/>
+        <location filename="../qml/PreferencesDialog.qml" line="506"/>
+        <location filename="../qml/PreferencesDialog.qml" line="508"/>
         <source>Container</source>
         <translation>Container</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="464"/>
-        <location filename="../qml/PreferencesDialog.qml" line="466"/>
+        <location filename="../qml/PreferencesDialog.qml" line="515"/>
+        <location filename="../qml/PreferencesDialog.qml" line="517"/>
         <source>Rate mode</source>
         <translation>Ratenmodus</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="468"/>
+        <location filename="../qml/PreferencesDialog.qml" line="519"/>
         <source>Constant</source>
         <translation>Konstant</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="469"/>
+        <location filename="../qml/PreferencesDialog.qml" line="520"/>
         <source>Variable</source>
         <translation>Variabel</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="475"/>
-        <location filename="../qml/PreferencesDialog.qml" line="478"/>
+        <location filename="../qml/PreferencesDialog.qml" line="526"/>
+        <location filename="../qml/PreferencesDialog.qml" line="529"/>
         <source>Bit rate</source>
         <translation>Bitrate</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="481"/>
-        <location filename="../qml/PreferencesDialog.qml" line="485"/>
+        <location filename="../qml/PreferencesDialog.qml" line="532"/>
+        <location filename="../qml/PreferencesDialog.qml" line="536"/>
         <source>%1 kbps</source>
         <translation>%1 kbit/s</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="495"/>
-        <location filename="../qml/PreferencesDialog.qml" line="506"/>
+        <location filename="../qml/PreferencesDialog.qml" line="546"/>
+        <location filename="../qml/PreferencesDialog.qml" line="557"/>
         <source>VBR quality</source>
         <translation>VBR-Qualität</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="516"/>
-        <location filename="../qml/PreferencesDialog.qml" line="518"/>
+        <location filename="../qml/PreferencesDialog.qml" line="567"/>
+        <location filename="../qml/PreferencesDialog.qml" line="569"/>
         <source>DRC profile</source>
         <translation>DRC-Profil</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="526"/>
+        <location filename="../qml/PreferencesDialog.qml" line="577"/>
         <source>Measure loudness and set dialnorm from it</source>
         <translation>Lautheit messen und dialnorm daraus setzen</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="532"/>
+        <location filename="../qml/PreferencesDialog.qml" line="583"/>
         <source>The codec is not a default — it follows the channels you pick, and there is no default channel layout for the same reason. Variable rate applies to Dolby Digital Plus files only.</source>
         <translation>Der Codec ist keine Standardeinstellung — er folgt den von Ihnen gewählten Kanälen, und aus demselben Grund gibt es kein Standard-Kanallayout. Variable Rate gilt nur für Dolby Digital Plus-Dateien.</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="537"/>
+        <location filename="../qml/PreferencesDialog.qml" line="588"/>
         <source>CAPTURE</source>
         <translation>AUFNAHME</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="539"/>
+        <location filename="../qml/PreferencesDialog.qml" line="590"/>
         <source>Start monitoring as soon as a device is chosen</source>
         <translation>Überwachung starten, sobald ein Gerät ausgewählt ist</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="545"/>
+        <location filename="../qml/PreferencesDialog.qml" line="596"/>
         <source>Ask for a filename before recording</source>
         <translation>Vor der Aufnahme nach einem Dateinamen fragen</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="551"/>
+        <location filename="../qml/PreferencesDialog.qml" line="602"/>
         <source>Left unticked, Record writes straight to the output folder under a timestamped take name — the run strip and status line always say where.</source>
         <translation>Nicht aktiviert, schreibt Aufnahme direkt in den Ausgabeordner unter einem zeitgestempelten Take-Namen — die Laufleiste und die Statuszeile geben immer an, wohin.</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="556"/>
+        <location filename="../qml/PreferencesDialog.qml" line="607"/>
         <source>COMMAND LINE</source>
         <translation>BEFEHLSZEILE</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="558"/>
+        <location filename="../qml/PreferencesDialog.qml" line="609"/>
         <source>Keep the forge line visible</source>
         <translation>forge-Zeile sichtbar halten</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="569"/>
+        <location filename="../qml/PreferencesDialog.qml" line="620"/>
         <source>DIAGNOSTICS</source>
         <translation>DIAGNOSE</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="571"/>
+        <location filename="../qml/PreferencesDialog.qml" line="622"/>
         <source>A plain-text file for a bug report. It has the versions, the platform, the loaded files, the settings and the last messages of the window. It has no audio, no part of your files, no signing key and no value of an environment variable. It only says if the two signing variables have a value.</source>
         <translation>Eine reine Textdatei zum Anhängen an einen Fehlerbericht: die Versionen, die Plattform dieses Rechners, was geladen ist, die geltenden Einstellungen und die letzten Meldungen, die das Fenster protokolliert hat. Sie enthält kein Audio, keinen Teil einer von Ihnen geladenen Datei, keinen Signaturschlüssel und keinen Wert irgendeiner Umgebungsvariablen — nur, ob die beiden Signaturvariablen überhaupt gesetzt sind.</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="579"/>
+        <location filename="../qml/PreferencesDialog.qml" line="630"/>
         <source>Save diagnostics…</source>
         <translation>Diagnose speichern…</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="580"/>
+        <location filename="../qml/PreferencesDialog.qml" line="631"/>
         <source>Writes a plain-text support file where you choose. Nothing is sent anywhere.</source>
         <translation>Schreibt eine reine Textdatei für den Support an einen Ort Ihrer Wahl. Nichts wird irgendwohin gesendet.</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="602"/>
+        <location filename="../qml/PreferencesDialog.qml" line="653"/>
         <source>About Forge…</source>
         <translation>Über Forge…</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="610"/>
+        <location filename="../qml/PreferencesDialog.qml" line="661"/>
         <source>Cancel</source>
         <translation>Abbrechen</translation>
     </message>
     <message>
-        <location filename="../qml/PreferencesDialog.qml" line="615"/>
+        <location filename="../qml/PreferencesDialog.qml" line="666"/>
         <source>Save</source>
         <translation>Speichern</translation>
     </message>
@@ -5388,8 +5423,8 @@
     </message>
     <message>
         <location filename="../qml/StreamPlayerDialog.qml" line="49"/>
-        <source>TrueHD in a container (*.mkv *.mp4 *.m4a *.m2ts *.ts)</source>
-        <translation>TrueHD in einem Container (*.mkv *.mp4 *.m4a *.m2ts *.ts)</translation>
+        <source>Containers (*.mkv *.webm *.mp4 *.m4a *.mov *.ts *.m2ts)</source>
+        <translation>Container (*.mkv *.webm *.mp4 *.m4a *.mov *.ts *.m2ts)</translation>
     </message>
     <message>
         <location filename="../qml/StreamPlayerDialog.qml" line="50"/>

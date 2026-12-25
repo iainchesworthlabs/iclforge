@@ -57,6 +57,7 @@
 #include "iclforge/containers/mp4/hls.hpp"
 #include "iclforge/containers/mp4/mp4.hpp"
 #include "iclforge/containers/mpegts/mpegts.hpp"
+#include "decryption_key_secrets.hpp"
 #include "ac4_channels.hpp"
 #include "ac4_encode_core.hpp"
 #include "content_signer.hpp"
@@ -9083,7 +9084,7 @@ void EncoderController::encodeObjects(const QString& path,
 // Diagnostics. The rule lives in gui_diagnostics.hpp, not here: the report is
 // composed from named fields; the environment's values have none; the
 // settings are a fixed list rather than QSettings::allKeys(); and every
-// spelling of the two signing values is scrubbed from the finished text.
+// spelling of the signing and decryption values is scrubbed from the finished text.
 // This file's job is only to fill those fields from state the window already
 // shows, so the report and the window cannot disagree about what is loaded.
 // ---------------------------------------------------------------------------
@@ -9114,6 +9115,12 @@ forge_gui::Secrets EncoderController::diagnosticsSecrets() const {
     add(qEnvironmentVariable("ICLFORGE_CONTENT_KEY"));
     add_path(ac4_sign_key_);
     add_path(ac4_sign_chain_);
+    for (const QString& path : iclforge::apps::decryption_key_paths()) {
+        add_path(path);
+    }
+    for (const QString& value : iclforge::apps::decryption_key_values()) {
+        add(value);
+    }
     return out;
 }
 
@@ -9146,6 +9153,10 @@ forge_gui::ReportFacts EncoderController::buildReportFacts() const {
     // Whether the variables are set is read; their values never are.
     facts.env_key_file_set = qEnvironmentVariableIsSet("ICLFORGE_SIGNING_KEY_FILE");
     facts.env_key_inline_set = qEnvironmentVariableIsSet("ICLFORGE_SIGNING_KEY");
+    facts.env_decryption_file_set = qEnvironmentVariableIsSet("ICLFORGE_DECRYPTION_KEYS_FILE");
+    facts.env_decryption_inline_set = qEnvironmentVariableIsSet("ICLFORGE_DECRYPTION_KEYS");
+    facts.decryption_file_chosen =
+        QSettings{}.contains(QLatin1String(iclforge::apps::kDecryptionKeyFileSetting));
 
     // Built from sourceModel(), the same list the input rail draws, so the
     // report cannot describe a different set of sources from the window - and

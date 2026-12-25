@@ -53,6 +53,7 @@
 #include "iclforge/render/layout.hpp"
 #include "iclforge/sendspin/crypto.hpp"
 #include "decoder_settings.hpp"
+#include "decryption_key_secrets.hpp"
 #include "diagnostics_report.hpp"
 #include "diagnostics_server.hpp"
 #include "engine_thread.hpp"
@@ -3022,6 +3023,12 @@ QString HearthController::diagnosticsReport() const {
     };
     add_secret(QFileInfo(settings_.fileName()).absolutePath());
     add_secret(QStandardPaths::writableLocation(QStandardPaths::HomeLocation));
+    for (const QString& path : iclforge::apps::decryption_key_paths()) {
+        add_secret(path);
+    }
+    for (const QString& value : iclforge::apps::decryption_key_values()) {
+        secrets.strings.push_back(value.toStdString());
+    }
 
     return QString::fromStdString(iclforge::hearth::render_report(facts, status, log_, secrets));
 }

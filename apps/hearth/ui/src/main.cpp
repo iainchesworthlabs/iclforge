@@ -124,6 +124,7 @@
 #include "iclforge/sendspin/firewall.hpp"
 #include "command_line.hpp"
 #include "hearth_controller.hpp"
+#include "decryption_key_setting.hpp"
 #include "language_manager.hpp"
 #include "microphone_controller.hpp"
 #include "native_log_sink.hpp"
@@ -369,6 +370,12 @@ int main(int argc, char** argv) {
     // identical reason.
     qmlRegisterSingletonInstance("HearthLanguage", 1, 0, "LanguageManager",
                                  &language_manager);
+    // The keys for protected files, before the QML too: the queue of the last run is opened as soon
+    // as the window is there.
+    DecryptionKeySetting decryption_keys;
+    decryption_keys.applyInitial();
+    qmlRegisterSingletonInstance("HearthDecryption", 1, 0, "DecryptionKeySetting",
+                                 &decryption_keys);
 
     // --sing: the capture's microphone is a file, and its output plays to nothing. Both are seams
     // of controllers the window reads once, so they are in place before the QML loads and starts

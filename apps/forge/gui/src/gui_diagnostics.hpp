@@ -134,6 +134,11 @@ struct ReportFacts {
     // Whether the two signing variables exist. Their values are never read.
     bool env_key_file_set = false;    // ICLFORGE_SIGNING_KEY_FILE
     bool env_key_inline_set = false;  // ICLFORGE_SIGNING_KEY
+    // The same for the keys that protected files are read with, and whether a file of them was
+    // chosen in Preferences.
+    bool env_decryption_file_set = false;    // ICLFORGE_DECRYPTION_KEYS_FILE
+    bool env_decryption_inline_set = false;  // ICLFORGE_DECRYPTION_KEYS
+    bool decryption_file_chosen = false;
     std::vector<SourceFacts> sources;
     // The encode plan and the window's own state, as named rows in order.
     std::vector<std::pair<std::string, std::string>> plan;

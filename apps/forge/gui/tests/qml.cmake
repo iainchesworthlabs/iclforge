@@ -86,6 +86,8 @@ qt_add_executable(forge_gui_qmltests
     ../../shared/cdg-picture/src/cdg_picture.hpp
     ../../shared/theme/src/system_theme.cpp
     ../../shared/theme/src/system_theme.hpp
+    ../../shared/preferences/src/decryption_key_setting.cpp
+    ../../shared/preferences/src/decryption_key_setting.hpp
     ../../shared/preferences/src/language_manager.cpp
     ../../shared/preferences/src/language_manager.hpp)
 # Whether the operating system has been asked to cut back animation, which Theme.reducedMotion

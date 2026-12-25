@@ -2,6 +2,7 @@ import QtQuick
 import QtTest
 
 import Hearth
+import HearthDecryption
 import HearthLanguage
 import HearthTest
 
@@ -137,6 +138,21 @@ TestCase {
         tryVerify(function() { return HearthController.inspectedMedia.codec === "ac3"; }, 10000);
         tryVerify(function() { return H.textItem(page, "AC-3") !== null; }, 5000);
         verify(H.textItem(page, "Bitstream information") !== null, "no Bitstream information card for AC-3");
+    }
+
+    // An encrypted file has no codec to describe until its key is there.
+    function test_aProtectedFileIsReadWithTheDecryptionKeys() {
+        const dir = "../../../../../testdata/protected/";
+        const film = decodeURIComponent(Qt.resolvedUrl(dir + "shaka-cenc.mp4").toString()
+                                        .replace(Qt.platform.os === "windows" ? "file:///" : "file://", ""));
+        DecryptionKeySetting.choose(Qt.resolvedUrl(dir + "keys.txt"));
+        verify(DecryptionKeySetting.active, DecryptionKeySetting.error);
+        HearthController.addFiles([film]);
+        tryVerify(function() { return HearthController.queue.length === 1; }, 10000);
+        HearthController.inspectItem(0);
+        tryVerify(function() { return HearthController.inspectedMedia.codec === "eac3"; }, 10000,
+                  JSON.stringify(HearthController.inspectedMedia));
+        DecryptionKeySetting.clear();
     }
 
     // A file with two audio tracks: the page lists them, and the one picked is what it describes and

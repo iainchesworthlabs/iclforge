@@ -98,6 +98,15 @@ Dialog {
         onAccepted: root.outputFolderChoice = selectedFolder.toString()
     }
 
+    // Applied at once and not with Save, as the language is: the keys are not one of this dialog's
+    // staged choices.
+    FileDialog {
+        id: decryptionKeyDialog
+        title: qsTr("Choose the file of decryption keys")
+        nameFilters: [qsTr("Text files (*.txt)"), qsTr("All files (*)")]
+        onAccepted: decryptionKeySetting.choose(selectedFile)
+    }
+
     // Where the diagnostics file goes. selectedFile is set before open(), so
     // the suggested name and folder appear in the dialog - the same shape as
     // the Crucible's own Settings page, and the same defaultSuffix, so a
@@ -416,6 +425,48 @@ Dialog {
                         flat: true
                         onClicked: root.outputFolderChoice = ""
                     }
+                }
+
+                PrefsLabel { text: qsTr("Decryption keys") }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Theme.space2
+
+                    Text {
+                        objectName: "prefsDecryptionKeyFile"
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: 1
+                        text: !decryptionKeySetting ? ""
+                              : decryptionKeySetting.file.length > 0 ? decryptionKeySetting.file
+                              : decryptionKeySetting.active ? qsTr("From the environment")
+                              : qsTr("None")
+                        elide: Text.ElideMiddle
+                        font.pixelSize: Theme.fontSmall
+                        font.family: Theme.monoFamily
+                        color: Theme.text
+                    }
+                    Button {
+                        text: qsTr("Choose…")
+                        Accessible.name: qsTr("Choose the file of decryption keys")
+                        onClicked: decryptionKeyDialog.open()
+                    }
+                    Button {
+                        objectName: "prefsDecryptionKeyReset"
+                        visible: decryptionKeySetting !== null && decryptionKeySetting.file.length > 0
+                        text: qsTr("Reset")
+                        Accessible.name: qsTr("Use no file of decryption keys")
+                        flat: true
+                        onClicked: decryptionKeySetting.clear()
+                    }
+                }
+                PrefsNote {
+                    objectName: "prefsDecryptionKeyError"
+                    visible: text.length > 0
+                    text: decryptionKeySetting ? decryptionKeySetting.error : ""
+                    color: Theme.accentInk
+                }
+                PrefsNote {
+                    text: qsTr("A text file with the keys for encrypted MP4, WebM and transport streams, which you must already have. It applies at once, to files that you open after this. Forge keeps the path, and not the keys.")
                 }
 
                 PrefsLabel { text: qsTr("Name new files") }

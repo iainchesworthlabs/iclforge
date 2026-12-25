@@ -199,6 +199,12 @@ std::string render_report(const ReportFacts& facts, const MessageLog& log, const
     row("ICLFORGE_SIGNING_KEY_FILE", facts.env_key_file_set ? "set" : "not set");
     row("ICLFORGE_SIGNING_KEY", facts.env_key_inline_set ? "set" : "not set");
 
+    line("");
+    line("# decryption");
+    row("key file in Preferences", facts.decryption_file_chosen ? "set" : "not set");
+    row("ICLFORGE_DECRYPTION_KEYS_FILE", facts.env_decryption_file_set ? "set" : "not set");
+    row("ICLFORGE_DECRYPTION_KEYS", facts.env_decryption_inline_set ? "set" : "not set");
+
     // What was loaded, by name and shape. No folder and no sample data - see
     // the header's rule.
     line("");
