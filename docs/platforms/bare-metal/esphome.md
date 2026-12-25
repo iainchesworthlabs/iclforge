@@ -8,7 +8,8 @@ These are its limits:
 
 - It plays an Atmos stream as its bed.
 - It has no AC-4.
-- The tests use an ESP32-S3 board configuration only. It compiles for that part, with ESP-IDF 5.5.6 (the default of ESPHome) and 6.1.1. There is no recorded play on a board.
+- On an ESP32-C6, it is for stereo files only. AC-3 2.0 and E-AC-3 2.0 played for 30 s on one board. 5.1 and Atmos files do not play reliably there, and **they can restart the board**. The README has [the results](https://github.com/iainchesworthlabs/iclforge/blob/main/firmware/esphome/README.md#which-chips).
+- On an ESP32-S3, it compiles, but there is no recorded play on a board.
 
 **The decoder.** `iclforge:` gives another component an `IclForgeComponent`:
 

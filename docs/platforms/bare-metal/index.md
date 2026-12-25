@@ -32,7 +32,7 @@ Floating-point hardware, not RAM, decides if a part is suitable. [Why this part]
 | An ESP32-C6 | [ESP32-C6](esp32-c6.md). The two tiers with times from a board, with and without Wi-Fi, and which streams fit |
 | An ESP32-P4 | [ESP32-P4](esp32-p4.md). The fastest part in this section. Read about the chip revisions before you flash a board |
 | To port, tune or debug memory on an ESP32 | [ESP32 memory layout](memory-layout.md). The flash map, the internal RAM, the PSRAM and the cost of each codec, for the S3, the C6 and the P4 |
-| ESPHome | [ESPHome](esphome.md). An external component that decodes AC-3 only. It is not a `media_player` or `speaker` source |
+| ESPHome | [ESPHome](esphome.md). An external component that plays AC-3 and E-AC-3 through the media player of ESPHome |
 | To build `hearth_sink` for a board, add a Kconfig key or change a board configuration | [ESP32 build profiles](build-profiles.md). The locked configuration of each board, and the check in CI |
 | To change the ESP32 firmware, or a decoder in it | [Testing and benchmarking the boards](board-bench.md). Which tests run on the host, under QEMU and in CI, and which need a board |
 
