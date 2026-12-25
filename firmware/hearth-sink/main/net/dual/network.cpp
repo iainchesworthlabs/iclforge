@@ -131,7 +131,7 @@ void apply(NetworkPreference want) {
     switch (want) {
         case NetworkPreference::automatic:
             // Kept first: nothing is switched off, so there is nothing to verify. The station's
-            // interface before the cable's (station.hpp), then the cable, then the station's
+            // interface, then the cable, then the station's
             // join, so that the cable's address is not held up by it.
             if (!keep()) {
                 return;
@@ -205,8 +205,7 @@ bool network_up() {
     settings_load();
     const NetworkPreference p = preference();
     const bool station = station_allowed(p) && net::station_configured();
-    // The station's interface is made before the cable's, so that the cable's is the one lwIP
-    // routes the local network through (station.hpp). The driver is not started: nothing is joined.
+    // The station's interface. The driver is not started: nothing is joined.
     if (station) {
         net::station_prepare();
     }

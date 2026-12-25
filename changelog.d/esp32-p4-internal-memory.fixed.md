@@ -1,0 +1,1 @@
+**An ESP32-P4 sink keeps internal memory free during a play.** At 9.1.6, a play from a URL or an AC-4 play used all of it, and the web page was then refused. Received frames now wait in PSRAM, and a decoder uses PSRAM when internal memory is low.

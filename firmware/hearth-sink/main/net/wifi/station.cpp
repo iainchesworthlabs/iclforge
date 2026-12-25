@@ -29,6 +29,7 @@
 #include "lwip/pbuf.h"
 #include "discovery.hpp"
 #include "settings.hpp"
+#include "net/frame_copy.hpp"
 #include "net/stack.hpp"
 
 namespace player::net {
@@ -153,6 +154,15 @@ std::atomic<std::uint32_t> g_gateway{0};
 // lwIP's own entry for the station's frames, which on_frame hands on to.
 netif_input_fn g_input = nullptr;
 
+// A part with PSRAM whose WiFi and lwIP still take internal RAM, the ESP32-P4, keeps every waiting
+// frame in PSRAM (frame_copy.hpp). The ESP32-S3's have PSRAM from ESP-IDF
+// (CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP), and the ESP32-C6 has none.
+#if CONFIG_SPIRAM && !CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP
+constexpr bool kFramesInPsram = true;
+#else
+constexpr bool kFramesInPsram = false;
+#endif
+
 // Frames up to this many bytes go to lwIP as a copy of their own size.
 constexpr std::size_t kCopyUpTo = 1024;
 
@@ -193,7 +203,7 @@ err_t on_frame(pbuf* frame, netif* interface) {
             }
         }
     }
-    pbuf* const handed_on = smaller(frame);
+    pbuf* const handed_on = kFramesInPsram ? frame_in_psram(frame) : smaller(frame);
     const err_t result = g_input(handed_on, interface);
     if (result != ERR_OK && handed_on != frame) {
         // The caller frees its own frame when this fails, and that one is gone.
