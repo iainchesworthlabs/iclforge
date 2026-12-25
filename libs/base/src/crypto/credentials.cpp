@@ -5,8 +5,6 @@
 #include <cstdint>
 #include <cstdlib>
 #include <expected>
-#include <fstream>
-#include <ios>
 #include <optional>
 #include <span>
 #include <string>
@@ -14,6 +12,8 @@
 #include <utility>
 #include <vector>
 
+#include "crypto/key_file.hpp"
+#include "crypto/wipe.hpp"
 #include "iclforge/base/crypto/chain.hpp"
 #include "iclforge/base/crypto/der.hpp"
 #include "iclforge/base/crypto/ecdsa_p256.hpp"
@@ -34,13 +34,6 @@ constexpr std::string_view kOidPrime256v1 = "1.2.840.10045.3.1.7";
 
 Unexpected error(CredentialErrorKind kind, std::string message) {
     return Unexpected(CredentialError{kind, std::move(message)});
-}
-
-void wipe(std::vector<std::byte>& bytes) {
-    volatile std::byte* p = bytes.data();
-    for (std::size_t i = 0; i < bytes.size(); ++i) {
-        p[i] = std::byte{0};
-    }
 }
 
 std::string_view as_text(std::span<const std::byte> bytes) {
@@ -234,52 +227,20 @@ std::expected<P256PrivateKey, CredentialError> parse_key_text(std::span<const st
 }
 
 std::expected<std::vector<std::byte>, CredentialError> read_file(const std::string& path) {
-    std::ifstream in;
-    // Unbuffered, and set before the file is opened (a stream ignores the request after): a
-    // stream's own buffer is a block of 4 to 8 KiB that the read fills with the file and that is
-    // freed, unwiped, when the stream is closed. For a key file that is the key.
-    in.rdbuf()->pubsetbuf(nullptr, 0);
-    in.open(path, std::ios::binary);
-    if (!in) {
-        return error(CredentialErrorKind::kUnreadable, "cannot open '" + path + "'");
+    auto bytes = read_key_file(path, kMaxCredentialFileBytes);
+    if (bytes.has_value()) {
+        return std::move(*bytes);
     }
-    std::vector<std::byte> bytes;
-    // A key file is read straight into the vector that is wiped later: no stack buffer and no
-    // stream buffer holds a copy of it, and a vector reserved at the file's size is never regrown,
-    // which would leave the smaller block freed with the key in it. (A source of unknown size, a
-    // pipe, can still regrow.)
-    // The size comes from the stream, not std::filesystem: the Intel macOS wheels' deployment
-    // target (10.9 to 10.13) does not have std::filesystem::file_size, and a pipe has no size.
-    in.seekg(0, std::ios::end);
-    const std::streamoff file_size = in ? static_cast<std::streamoff>(in.tellg()) : -1;
-    in.clear();
-    in.seekg(0, std::ios::beg);
-    in.clear();
-    if (file_size >= 0 && static_cast<std::size_t>(file_size) <= kMaxCredentialFileBytes) {
-        bytes.reserve(static_cast<std::size_t>(file_size) + 1);
-    }
-    constexpr std::size_t kChunk = 4096;
-    for (;;) {
-        const std::size_t before = bytes.size();
-        const std::size_t room = bytes.capacity() > before ? bytes.capacity() - before : kChunk;
-        bytes.resize(before + room);
-        in.read(reinterpret_cast<char*>(bytes.data() + before), static_cast<std::streamsize>(room));
-        const auto got = static_cast<std::size_t>(in.gcount());
-        bytes.resize(before + got);
-        if (got == 0) {
-            break;
-        }
-        if (bytes.size() > kMaxCredentialFileBytes) {
-            wipe(bytes);
+    switch (bytes.error()) {
+        case KeyFileError::kCannotOpen:
+            return error(CredentialErrorKind::kUnreadable, "cannot open '" + path + "'");
+        case KeyFileError::kTooLarge:
             return error(CredentialErrorKind::kMalformed,
                          "'" + path + "' is larger than a key or certificate file should be");
-        }
+        case KeyFileError::kCannotRead:
+            break;
     }
-    if (in.bad()) {
-        wipe(bytes);
-        return error(CredentialErrorKind::kUnreadable, "cannot read '" + path + "'");
-    }
-    return bytes;
+    return error(CredentialErrorKind::kUnreadable, "cannot read '" + path + "'");
 }
 
 std::string env_value(const char* name) {
@@ -497,24 +458,14 @@ std::expected<P256PrivateKey, CredentialError> load_content_key(std::string_view
         }
         bytes = std::move(*file);
     } else {
-        std::string inline_key = env_value("ICLFORGE_CONTENT_KEY");
-        if (inline_key.empty()) {
+        bytes = read_key_variable("ICLFORGE_CONTENT_KEY");
+        if (bytes.empty()) {
             return error(
                 CredentialErrorKind::kAbsent,
                 "no content-key= path, $ICLFORGE_CONTENT_KEY_FILE or $ICLFORGE_CONTENT_KEY "
                 "names a private key");
         }
         source = "$ICLFORGE_CONTENT_KEY";
-        bytes.reserve(inline_key.size());
-        for (const char c : inline_key) {
-            bytes.push_back(static_cast<std::byte>(c));
-        }
-        // This copy of the environment variable is wiped; the process's own environment block,
-        // which getenv() points into and which `ps` and /proc can show, is not ours to wipe.
-        volatile char* text = inline_key.data();
-        for (std::size_t i = 0; i < inline_key.size(); ++i) {
-            text[i] = '\0';
-        }
     }
     auto key = parse_p256_private_key(bytes);
     wipe(bytes);
