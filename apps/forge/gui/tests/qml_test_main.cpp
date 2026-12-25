@@ -28,6 +28,7 @@
 #include "iclforge/ac3/io/wav.hpp"
 #include "iclforge/ac3/version.hpp"
 #include "iclforge/base/crypto/pem.hpp"
+#include "operator_keys.hpp"
 #include "qml_garbage.hpp"
 #include "test_pki.hpp"
 
@@ -374,7 +375,7 @@ public slots:
         language_manager_->applyInitialLanguage();
         engine->rootContext()->setContextProperty(QStringLiteral("languageManager"),
                                                    &*language_manager_);
-        decryption_keys_.emplace();
+        decryption_keys_.emplace(iclforge::apps::set_operator_keys);
         decryption_keys_->applyInitial();
         engine->rootContext()->setContextProperty(QStringLiteral("decryptionKeySetting"),
                                                   &*decryption_keys_);

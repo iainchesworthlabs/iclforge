@@ -25,7 +25,9 @@ It cannot read these:
 
 - **DVB-CSA.** Its definition is not public.
 - **HLS with `METHOD=AES-128`.** The full segment is encrypted, and only the playlist tells how. Decrypt the segments first, for example with `openssl`.
-- **A transport stream with conditional access.** Its control words change every some seconds. You can supply only one pair.
+- **A transport stream with conditional access.** Its control words change after some seconds, and you can supply only one pair.
+
+The C API and the Rust and JavaScript packages take coded audio, and not container files. If you use one of them, decrypt the audio before you give it to them.
 
 No part of the project encrypts a file.
 

@@ -51,6 +51,7 @@
 #include "microphone_input.hpp"
 #include "multi_track_files.hpp"
 #include "network_controller.hpp"
+#include "operator_keys.hpp"
 #include "qml_garbage.hpp"
 #include "test_room.hpp"
 
@@ -766,7 +767,8 @@ public slots:
             *qGuiApp, *engine, QStringLiteral("hearth"));
         qmlRegisterSingletonInstance("HearthLanguage", 1, 0, "LanguageManager",
                                      language_manager_.get());
-        decryption_keys_ = std::make_unique<DecryptionKeySetting>();
+        decryption_keys_ =
+            std::make_unique<DecryptionKeySetting>(iclforge::apps::set_operator_keys);
         decryption_keys_->applyInitial();
         qmlRegisterSingletonInstance("HearthDecryption", 1, 0, "DecryptionKeySetting",
                                      decryption_keys_.get());

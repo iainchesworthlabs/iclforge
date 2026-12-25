@@ -129,6 +129,7 @@
 #include "microphone_controller.hpp"
 #include "native_log_sink.hpp"
 #include "network_controller.hpp"
+#include "operator_keys.hpp"
 #include "qml_garbage.hpp"
 #include "settings_migration.hpp"
 #include "single_instance.hpp"
@@ -372,7 +373,7 @@ int main(int argc, char** argv) {
                                  &language_manager);
     // The keys for protected files, before the QML too: the queue of the last run is opened as soon
     // as the window is there.
-    DecryptionKeySetting decryption_keys;
+    DecryptionKeySetting decryption_keys{iclforge::apps::set_operator_keys};
     decryption_keys.applyInitial();
     qmlRegisterSingletonInstance("HearthDecryption", 1, 0, "DecryptionKeySetting",
                                  &decryption_keys);

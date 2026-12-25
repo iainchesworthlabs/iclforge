@@ -8,12 +8,11 @@
 #include <utility>
 
 #include "decryption_key_secrets.hpp"
-#include "iclforge/base/crypto/decryption_keys.hpp"
-#include "operator_keys.hpp"
 
 using iclforge::apps::kDecryptionKeyFileSetting;
 
-DecryptionKeySetting::DecryptionKeySetting(QObject* parent) : QObject(parent) {}
+DecryptionKeySetting::DecryptionKeySetting(Use use, QObject* parent)
+    : QObject(parent), use_(std::move(use)) {}
 
 void DecryptionKeySetting::applyInitial() {
     file_ = QSettings{}.value(QLatin1String(kDecryptionKeyFileSetting)).toString();
@@ -41,10 +40,9 @@ void DecryptionKeySetting::load() {
     auto keys = crypto::load_decryption_keys(file_.toStdString());
     active_ = keys.has_value();
     if (active_) {
-        iclforge::apps::set_operator_keys(
-            std::make_shared<const crypto::DecryptionKeys>(*std::move(keys)));
+        use_(std::make_shared<const crypto::DecryptionKeys>(*std::move(keys)));
     } else {
-        iclforge::apps::set_operator_keys(nullptr);
+        use_(nullptr);
         if (keys.error().kind != crypto::KeyErrorKind::kAbsent) {
             error_ = QString::fromStdString(keys.error().message);
         }

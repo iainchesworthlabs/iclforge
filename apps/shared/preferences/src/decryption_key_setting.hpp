@@ -4,10 +4,15 @@
 #include <QString>
 #include <QUrl>
 
+#include <functional>
+#include <memory>
+
+#include "iclforge/base/crypto/decryption_keys.hpp"
+
 // The file of decryption keys that a person chose for protected files: which one it is, whether it
-// could be read, and the way to choose another or none. What it loads goes to
-// iclforge::apps::set_operator_keys() (apps/shared/media/src/operator_keys.hpp), where every
-// container that the program opens looks for its key.
+// could be read, and the way to choose another or none. What it loads goes to the function that the
+// program gives it: iclforge::apps::set_operator_keys() (apps/shared/media/src/operator_keys.hpp),
+// where every container that the program opens looks for its key.
 //
 // Shared by the Forge GUI and Hearth, as LanguageManager is. The settings keep the path of the
 // file and never a key, and nothing here gives a key to the window.
@@ -18,7 +23,10 @@ class DecryptionKeySetting : public QObject {
     Q_PROPERTY(QString error READ error NOTIFY changed)
 
    public:
-    explicit DecryptionKeySetting(QObject* parent = nullptr);
+    // Takes the keys that are in use from now on, or null for none.
+    using Use = std::function<void(std::shared_ptr<const iclforge::base::crypto::DecryptionKeys>)>;
+
+    explicit DecryptionKeySetting(Use use, QObject* parent = nullptr);
 
     // Reads the file that was chosen in an earlier run, or what the environment gives. Called once,
     // before the QML loads.
@@ -46,6 +54,7 @@ class DecryptionKeySetting : public QObject {
    private:
     void load();
 
+    Use use_;
     QString file_;
     bool active_ = false;
     QString error_;
