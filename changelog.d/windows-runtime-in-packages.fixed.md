@@ -1,1 +1,0 @@
-**The Windows programs start on a computer without the Visual C++ runtime.** The packages had the installer of the runtime, and nothing started it. Now each package has the DLLs of the runtime beside its programs.

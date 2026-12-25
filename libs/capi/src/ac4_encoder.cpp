@@ -564,10 +564,15 @@ void iclforge_ac4_emdf_payload_init(iclforge_ac4_emdf_payload_t* payload) {
     if (payload == nullptr) {
         return;
     }
-    const iclforge::ac4::EmdfPayload defaults{};
-    *payload = iclforge_ac4_emdf_payload_t{};
-    payload->id = defaults.id;
-    payload->discard_unknown = defaults.discard_unknown ? 1 : 0;
+    // A constant that is copied whole. When the members are set one by one after the zeros, the
+    // Visual C++ 14.52 compiler for Arm64 loses the store to discard_unknown.
+    static constexpr iclforge_ac4_emdf_payload_t kDefaults = [] {
+        iclforge_ac4_emdf_payload_t defaults{};
+        defaults.id = iclforge::ac4::EmdfPayload{}.id;
+        defaults.discard_unknown = iclforge::ac4::EmdfPayload{}.discard_unknown ? 1 : 0;
+        return defaults;
+    }();
+    *payload = kDefaults;
 }
 
 void iclforge_ac4_substream_config_init(iclforge_ac4_substream_config_t* substream) {

@@ -54,9 +54,10 @@ OutputWatch::~OutputWatch() {
     worker_.join();
 }
 
-void OutputWatch::watch(std::vector<std::string> ids) {
+void OutputWatch::watch(std::vector<std::string> ids, std::string absent) {
     const std::scoped_lock lock(mutex_);
     ids_ = std::move(ids);
+    absent_ = std::move(absent);
 }
 
 void OutputWatch::notify() {
@@ -69,16 +70,19 @@ void OutputWatch::notify() {
 
 bool OutputWatch::read_descriptors() {
     std::vector<std::string> ids;
+    std::string absent;
     {
         const std::scoped_lock lock(mutex_);
         ids = ids_;
+        absent = absent_;
     }
     std::map<std::string, Descriptor> now;
     bool differs = false;
     for (std::string& id : ids) {
         Descriptor reading = descriptor_(id);
         const auto before = read_.find(id);
-        differs = differs || (before != read_.end() && !same(before->second, reading));
+        differs = differs || (before != read_.end() ? !same(before->second, reading)
+                                                    : id == absent && reading.has_value());
         now.insert_or_assign(std::move(id), std::move(reading));
     }
     read_ = std::move(now);

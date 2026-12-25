@@ -1,1 +1,0 @@
-**A Sendspin sink refuses a connection from a web page.** A WebSocket upgrade that carries an `Origin` header, which a browser always sends and a Sendspin server never does, is answered with 403, on the ESP32 sinks as well. Discovery also ignores a service that another host advertises at a loopback or unspecified address.

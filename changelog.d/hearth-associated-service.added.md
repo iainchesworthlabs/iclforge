@@ -1,1 +1,0 @@
-**Hearth mixes an E-AC-3 associated service into the programme,** such as an audio description or a commentary. The Decoder page selects the service and its level. Hearth uses the gains and the pan of the stream, as `forge decode associated=` does.

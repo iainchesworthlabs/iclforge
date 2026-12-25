@@ -73,14 +73,11 @@ class Iclforge < Formula
     # shell completion scripts (see apps/forge/cli/CMakeLists.txt,
     # which generates them by running the freshly built forge) under
     # #{prefix}/share. Homebrew links share/man/man1 and
-    # share/zsh/site-functions itself, so those two need nothing here. bash
-    # and fish are the two it expects a formula to place through its own
-    # helpers, so those move into place. The PowerShell script stays where
-    # CMake put it, under share/iclforge/completions: it has no
-    # convention-driven search path to be linked into, and `forge
-    # completions powershell` says so itself.
+    # share/zsh/site-functions itself, and share/fish/vendor_completions.d
+    # is already its directory for fish. Only the bash script moves. The
+    # PowerShell script stays under share/iclforge/completions, because it
+    # has no search path, and `forge completions powershell` says so.
     bash_completion.install share/"bash-completion/completions/forge"
-    fish_completion.install share/"fish/vendor_completions.d/forge.fish"
   end
 
   test do
