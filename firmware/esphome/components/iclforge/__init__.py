@@ -80,8 +80,8 @@ def add_library():
     if not (LIBRARY_COMPONENT / "CMakeLists.txt").is_file():
         raise EsphomeError(
             f"iclforge: no ESP-IDF component at {LIBRARY_COMPONENT}. The ESPHome component "
-            "is built from the whole repository: use the git source in firmware/esphome/README.md, or a "
-            "local source inside a clone."
+            "is built from the whole repository: use the git source in "
+            "firmware/esphome/README.md, or a local source inside a clone."
         )
     # ESPHome compiles as C++20 and the library's headers need C++23 (std::expected).
     cg.set_cpp_standard("gnu++23")
