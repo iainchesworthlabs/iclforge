@@ -178,6 +178,10 @@ def resolve_board(args: argparse.Namespace) -> None:
 # --- the board ------------------------------------------------------------------------
 
 
+# How long the suite waits for a layout to apply. A P4 rev 1.3 took up to 0.3 s in 100 changes.
+LAYOUT_WAIT = 5.0
+
+
 class Board:
     """A hearth_sink board's control surface, as far as the suite reads it."""
 
@@ -243,16 +247,33 @@ class Board:
             raise SuiteError(f"{self.host}: GET /layout answered {status}")
         return data.decode("utf-8", "replace").strip()
 
-    def set_layout(self, name: str) -> int:
-        """PUT /layout: the status code (200, or 409 for a layout the board cannot carry)."""
-        return self.put_layout(name)[0]
-
     def put_layout(self, name: str) -> tuple[int, str]:
         """PUT /layout: the status code and the board's words. A layout the board cannot carry is a
         409 whose body is the reason (iclforge/layout_options.hpp), the sentence GET /layout-options
         lists for it; one it takes with a limit is a 200 that says the limit after the ok."""
         status, _, data = self._request("PUT", "/layout", name.encode("utf-8"))
         return status, data.decode("utf-8", "replace").strip()
+
+    def wait_layout(self, name: str, wait: float = LAYOUT_WAIT, sleep: float = 0.05) -> str | None:
+        """Waits until GET /layout gives `name`: None, or what is wrong when the wait ends. The
+        board answers PUT /layout before it applies the layout, so a read just after the answer can
+        still give the old one."""
+        deadline = time.monotonic() + wait
+        while (shown := self.layout()) != name:
+            if time.monotonic() >= deadline:
+                return f"GET /layout still gives {shown} {wait:g} s after PUT /layout {name}"
+            time.sleep(sleep)
+        return None
+
+    def restore_layout(self, name: str) -> str | None:
+        """Puts the board's own layout back and waits until the board has it: None, or the finding
+        when it has not. A row that leaves another layout behind changes every row after it."""
+        code, body = self.put_layout(name)
+        if code != 200:
+            wrong = f"PUT /layout {name} answered {code}" + (f": {body}" if body else "")
+        else:
+            wrong = self.wait_layout(name)
+        return f"the board's own layout is not back: {wrong}" if wrong else None
 
     def layout_options(self) -> dict[str, Any] | None:
         """GET /layout-options: what the board can be set to, layout by layout, and why not, as the
@@ -568,7 +589,9 @@ def layout_outcome(
     code, body = board.put_layout(layout)
     if code == 200:
         # It took a layout it listed as unavailable: the finding below, and the board's own back.
-        board.set_layout(previous)
+        left = board.restore_layout(previous)
+        if left:
+            result.findings.append(left)
     result.state = "refused-layout"
     if code != 409:
         result.findings.append(
@@ -844,10 +867,23 @@ def run_play(
             f"PUT /layout {layout} answered {code}, expected 200" + (f": {body}" if body else "")
         )
         return refused, mark
+    left: str | None = None
     try:
-        played, mark = _play_http(board, row, base_url, counter, mark, suite, pins, timeout, sleep)
+        late = board.wait_layout(layout)
+        if late:
+            played = PlayResult(
+                id=row["id"], stream=row["stream"], expect=row.get("expect", "pass")
+            )
+            played.state = "refused"
+            played.findings.append(late)
+        else:
+            played, mark = _play_http(
+                board, row, base_url, counter, mark, suite, pins, timeout, sleep
+            )
     finally:
-        board.set_layout(previous)
+        left = board.restore_layout(previous)
+    if left:
+        played.findings.append(left)
     # A layout the board carries with a limit on it is played, and the limit is said.
     entry = layout_entry(layouts, layout)
     if entry is not None and entry.get("verdict") == "limits" and entry.get("reason"):

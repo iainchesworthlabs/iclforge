@@ -80,6 +80,11 @@ class StandIn:
         self.status_extra: dict = {}
         self.layout = "2.0"
         self.layout_puts: list[str] = []  # every PUT /layout, in order
+        # how many times GET /layout still gives the old layout after each PUT, in turn: the board
+        # answers the PUT before it applies the layout. None is a layout that never applies.
+        self.layout_late: list[int | None] = []
+        self.late_reads: int | None = 0
+        self.next_layout: str | None = None
         self.refused_layouts: set[str] = set()  # the layouts PUT /layout answers 409 to
         # the board's words for each: iclforge/layout_options.hpp's sentence, which is also GET
         # /layout-options's reason for it
@@ -145,6 +150,7 @@ class StandIn:
                     self._send(200, data, {"X-Log-Next": str(nxt)})
                 elif path == "/layout":
                     self._send(200, stand_in.layout.encode())
+                    stand_in.layout_was_read()
                 elif path == "/layout-options" and stand_in.layout_options is not None:
                     self._send(200, json.dumps(stand_in.layout_options).encode())
                 else:
@@ -161,7 +167,7 @@ class StandIn:
                     reason = stand_in.refusal_reasons.get(body, "more slots than this sink has")
                     self._send(409, (reason + "\n").encode())
                     return
-                stand_in.layout = body
+                stand_in.take_layout(body)
                 note = stand_in.layout_notes.get(body)
                 said = "ok; a server's stream takes it now, POST /play at the next play"
                 if note:
@@ -189,7 +195,26 @@ class StandIn:
         self.port = self.server.server_address[1]
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
 
+    def take_layout(self, name: str) -> None:
+        self.apply_layout()  # the board's command queue keeps the order of the changes
+        self.next_layout = name
+        self.late_reads = self.layout_late.pop(0) if self.layout_late else 0
+        if self.late_reads == 0:
+            self.apply_layout()
+
+    def layout_was_read(self) -> None:
+        if self.next_layout is not None and self.late_reads is not None:
+            self.late_reads -= 1
+            if self.late_reads == 0:
+                self.apply_layout()
+
+    def apply_layout(self) -> None:
+        if self.next_layout is not None and self.late_reads is not None:
+            self.layout = self.next_layout
+        self.next_layout = None
+
     def play(self, url: str) -> None:
+        self.apply_layout()
         self.plays.append(url)
         name = url.split("?", maxsplit=1)[0].rsplit("/", 1)[-1]
         behaviour = self.behaviours[name]
@@ -590,6 +615,42 @@ class Run(unittest.TestCase):
         self.assertEqual(results[0].state, "finished")
         self.assertEqual(stand_in.layout_puts, ["9.1.6", "2.0"])
         self.assertEqual(stand_in.layout, "2.0")
+
+    def test_a_board_that_applies_a_layout_late_still_gets_its_own_back(self) -> None:
+        # With --repeat, a read of the old layout just after the restore made 9.1.6 the layout the
+        # next play put "back", and every row after it was played on 9.1.6.
+        stand_in = self.board("p4-rev3", {"ffmpeg.ac3": Behaviour(units=79)})
+        stand_in.layout_late = [2] * 6
+        results = self.run_rows(stand_in, "p4-rev3", only=["ac3-5.1-tdm16"], repeat=3)
+        self.assertEqual(results[0].findings, [])
+        self.assertEqual(stand_in.layout_puts, ["9.1.6", "2.0"] * 3)
+        self.assertEqual(stand_in.layout, "2.0")
+        self.assertEqual(len(stand_in.plays), 3)
+
+    def test_a_layout_that_never_applies_fails_the_row_and_nothing_is_played(self) -> None:
+        stand_in = self.board("p4-rev3", {"ffmpeg.ac3": Behaviour(units=79)})
+        stand_in.layout_late = [None, 0]
+        with mock.patch.object(bs.Board.wait_layout, "__defaults__", (0.2, 0.01)):
+            results = self.run_rows(stand_in, "p4-rev3", only=["ac3-5.1-tdm16"], repeat=3)
+        self.assertEqual(
+            results[0].findings, ["GET /layout still gives 2.0 0.2 s after PUT /layout 9.1.6"]
+        )
+        self.assertEqual(stand_in.plays, [])
+        self.assertEqual(stand_in.layout_puts, ["9.1.6", "2.0"], "put back, and not tried again")
+
+    def test_a_layout_that_does_not_come_back_fails_the_row(self) -> None:
+        stand_in = self.board("p4-rev3", {"ffmpeg.ac3": Behaviour(units=79)})
+        stand_in.layout_late = [0, None]
+        with mock.patch.object(bs.Board.wait_layout, "__defaults__", (0.2, 0.01)):
+            results = self.run_rows(stand_in, "p4-rev3", only=["ac3-5.1-tdm16"])
+        self.assertEqual(results[0].state, "finished")
+        self.assertEqual(
+            results[0].findings,
+            [
+                "the board's own layout is not back: GET /layout still gives 9.1.6 0.2 s after "
+                "PUT /layout 2.0"
+            ],
+        )
 
     def test_a_board_that_opens_for_fewer_slots_than_the_row_says_is_a_finding(self) -> None:
         stand_in = self.board("p4-rev3", {"ffmpeg.ac3": Behaviour(units=79, slots=2)})
