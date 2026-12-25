@@ -129,8 +129,8 @@ void Ac4Stream::close() {
     impl_->decoder.reset();
 }
 
-Ac4Stream::Result Ac4Stream::decode(std::span<const std::byte> sync_frame, BlockFn fn,
-                                    void* context) {
+Ac4Stream::Result Ac4Stream::decode(std::span<const std::byte> sync_frame,
+                                    std::span<const std::byte> next, BlockFn fn, void* context) {
     Impl& im = *impl_;
     im.reason = {};
     if (!im.decoder) {
@@ -167,7 +167,7 @@ Ac4Stream::Result Ac4Stream::decode(std::span<const std::byte> sync_frame, Block
                         .index = index++};
         fn(context, out);
     };
-    const auto decoded = im.decoder->decode_by_block(raw, deliver);
+    const auto decoded = im.decoder->decode_by_block(raw, ac4_raw_frame(next), deliver);
     if (!refused.empty()) {
         im.reason = refused;
         return Result::kRefused;

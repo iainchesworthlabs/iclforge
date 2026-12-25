@@ -139,7 +139,9 @@ config ICLFORGE_AC4_INTERNAL_BELOW
     int "AC-4 play: allocations below this many bytes try internal RAM first"
     depends on ICLFORGE_AC4 && SPIRAM_USE_MALLOC
     default 512 if IDF_TARGET_ESP32S3
-    default SPIRAM_MALLOC_ALWAYSINTERNAL
+    # A number and not SPIRAM_MALLOC_ALWAYSINTERNAL, whose default this is: a part without PSRAM does
+    # not define that option, and Kconfig then reports this one, also behind an `if`.
+    default 16384
     range 0 131072
     help
         ESP-IDF's SPIRAM_MALLOC_ALWAYSINTERNAL for the length of an AC-4
@@ -151,8 +153,9 @@ config ICLFORGE_AC4_INTERNAL_BELOW
         Under ESP-IDF's default of 16384 the decoder's many blocks of 8
         to 16 KB fill internal RAM: a 5.1 decode left 2 KB of it free,
         which Wi-Fi and lwIP need. At 512 it keeps 3 to 14 KB there at
-        every layout. On any other part it is ESP-IDF's value, which
-        changes nothing: the ESP32-P4's figures were measured that way.
+        every layout. On any other part it is ESP-IDF's default of 16384,
+        which the ESP32-P4's figures were measured with. A project that
+        changes SPIRAM_MALLOC_ALWAYSINTERNAL there changes this one too.
 
         The setting holds for every task's malloc during the play, and
         allocations that ask for internal or DMA-capable memory by their

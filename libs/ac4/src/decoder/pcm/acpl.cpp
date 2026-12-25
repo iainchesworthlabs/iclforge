@@ -299,50 +299,65 @@ void AcplStage::decorrelate(int decorrelator, std::span<const QmfValue> in, std:
     duckers_[at(decorrelator)].process(out, num_ts);
 }
 
-// Pseudocodes 115 and 116 for one module: x0 and x1 are the channels as they
-// came from A-SPX, before Pseudocode 115's doubling; x1 is empty where the
-// mode passes 0 for it.
-void AcplStage::module(const AcplModuleValues& values, int index, int decorrelator,
-                       std::span<const QmfValue> x0, std::span<const QmfValue> x1,
-                       std::span<QmfValue> z0, std::span<QmfValue> z1, int num_ts) {
-    const std::size_t n = at(num_ts) * kSubbands;
-    work_.resize(n);
-    for (std::size_t i = 0; i < n; ++i) {
-        work_[i] = Real{2} * x0[i];
+void AcplStage::reserve_lanes() {
+    const std::size_t lanes = executor_ != nullptr ? std::max<std::size_t>(executor_->lanes(), 1) : 1;
+    if (module_scratch_.size() < lanes) {
+        module_scratch_.resize(lanes);
     }
-    std::vector<QmfValue>& y = decorrelated_[at(decorrelator)];
+}
+
+// Pseudocodes 115 and 116 for one module. z0 and z1 hold x0 and x1, the channels as they came
+// from A-SPX, before Pseudocode 115's doubling. Each value of the outputs comes from the same value
+// of the inputs, so the outputs can replace them where they are.
+void AcplStage::module(const AcplModuleValues& values, int index, int decorrelator, bool residual,
+                       double gain, std::span<QmfValue> z0, std::span<QmfValue> z1, int num_ts,
+                       ModuleScratch& scratch, Executor* executor) {
+    const std::size_t n = at(num_ts) * kSubbands;
+    std::vector<QmfValue>& work = scratch.work;
+    work.resize(n);
+    for (std::size_t i = 0; i < n; ++i) {
+        work[i] = Real{2} * z0[i];
+    }
+    std::vector<QmfValue>& y = scratch.decorrelated;
     y.resize(n);
-    decorrelate(decorrelator, work_, y, num_ts);
+    decorrelate(decorrelator, work, y, num_ts);
 
     std::array<acpl::ParamPrev, 2>& prev = module_prev_[at(index)];
     const std::array<const acpl::ParamPrev*, 2> prevs = {&prev[0], &prev[1]};
     const Runs runs = runs_of(values.num_bands, prevs);
     const acpl::BasicInterpolator<InterpReal> interpolator(values.framing, num_ts);
-    columns_.resize(at(runs.count) * 2);
+    std::vector<acpl::BasicInterpolator<InterpReal>::Column>& columns = scratch.columns;
+    columns.resize(at(runs.count) * 2);
     for (int run = 0; run < runs.count; ++run) {
-        columns_[at(run) * 2] = column_of(values.num_bands, values.alpha, prev[0], runs.begin(run));
-        columns_[at(run) * 2 + 1] =
+        columns[at(run) * 2] = column_of(values.num_bands, values.alpha, prev[0], runs.begin(run));
+        columns[at(run) * 2 + 1] =
             column_of(values.num_bands, values.beta, prev[1], runs.begin(run));
     }
+    const bool scaled = gain != 1.0;
+    const auto g = static_cast<Real>(gain);
     // Each slot reads its own values of the inputs and the decorrelator's output and writes its
     // own of z0 and z1: the slots may run on either lane.
-    run_lanes(executor_, at(num_ts), [&](std::size_t slot, std::size_t) {
+    run_lanes(executor, at(num_ts), [&](std::size_t slot, std::size_t) {
         const int ts = static_cast<int>(slot);
         for (int run = 0; run < runs.count; ++run) {
             // alpha and beta are the core's interpolation at InterpReal (see this class's
             // declaration), narrowed to Real once for the run.
-            const auto a = static_cast<Real>(interpolator.at(columns_[at(run) * 2], ts));
-            const auto b = static_cast<Real>(interpolator.at(columns_[at(run) * 2 + 1], ts));
+            const auto a = static_cast<Real>(interpolator.at(columns[at(run) * 2], ts));
+            const auto b = static_cast<Real>(interpolator.at(columns[at(run) * 2 + 1], ts));
             for (int sb = runs.begin(run); sb < runs.end(run); ++sb) {
                 const std::size_t i = at(ts) * kSubbands + at(sb);
-                const QmfValue x0in = work_[i];
-                const QmfValue x1in = x1.empty() ? QmfValue{} : Real{2} * x1[i];
+                const QmfValue x0in = work[i];
+                const QmfValue x1in = residual ? Real{2} * z1[i] : QmfValue{};
                 if (sb < values.qmf_band) {
                     z0[i] = Real(0.5) * (x0in + x1in);
                     z1[i] = Real(0.5) * (x0in - x1in);
                 } else {
                     z0[i] = Real(0.5) * (x0in * (Real{1} + a) + y[i] * b);
                     z1[i] = Real(0.5) * (x0in * (Real{1} - a) - y[i] * b);
+                }
+                if (scaled) {
+                    z0[i] *= g;
+                    z1[i] *= g;
                 }
             }
         }
@@ -359,12 +374,13 @@ void AcplStage::coupling(const AcplCouplingValues& values, std::span<const QmfVa
     const auto input_gain = static_cast<Real>(1.0 + 2.0 * std::sqrt(0.5));
     std::vector<QmfValue>& x0in = in_[0];
     std::vector<QmfValue>& x1in = in_[1];
-    x0in.resize(n);
-    x1in.resize(n);
-    for (std::size_t i = 0; i < n; ++i) {
-        x0in[i] = input_gain * x0[i];
-        x1in[i] = input_gain * x1[i];
-    }
+    run_lanes(executor_, in_.size(), [&](std::size_t k, std::size_t) {
+        const std::span<const QmfValue> x = k == 0 ? x0 : x1;
+        in_[k].resize(n);
+        for (std::size_t i = 0; i < n; ++i) {
+            in_[k][i] = input_gain * x[i];
+        }
+    });
 
     // The parameters, with acpl_param_prev, in AcplQuantHistory::coupling's
     // order; the products and sums the pseudocode interpolates take their
@@ -569,21 +585,6 @@ void AcplStage::apply(int ch_mode, bool add_ch_base, ElementKind kind, int codec
         }
         return {};
     };
-    // The inputs are copied first: every output overwrites a channel an
-    // input came from.
-    const auto input = [&](std::size_t slot, Speaker speaker) -> std::span<const QmfValue> {
-        const QmfMatrix matrix = matrix_of(speaker);
-        std::vector<QmfValue>& copy = in_[slot];
-        if (matrix.size() >= n) {
-            // The copy writes every value, so the vector is only made the right size: assign()
-            // of zeros first wrote 16 KB for the copy to write again.
-            copy.resize(n);
-            std::copy_n(matrix.begin(), n, copy.begin());
-        } else {
-            copy.assign(n, QmfValue{});
-        }
-        return copy;
-    };
     const auto output = [&](Speaker speaker) -> std::span<QmfValue> {
         const QmfMatrix matrix = matrix_of(speaker);
         if (matrix.size() < n) {
@@ -624,34 +625,30 @@ void AcplStage::apply(int ch_mode, bool add_ch_base, ElementKind kind, int codec
             return;
         }
         const bool residuals = codec_mode == immersive_mode::kAspxAcpl1;
-        for (std::size_t m = 0; m < modules; ++m) {
-            const std::span<const QmfValue> x0 = input(0, kPairs[m][0]);
-            const std::span<const QmfValue> x1 =
-                residuals ? input(1, kPairs[m][1]) : std::span<const QmfValue>{};
-            module(values.modules[m], static_cast<int>(m), kDecorrelator[m], x0, x1,
-                   output(kPairs[m][0]), output(kPairs[m][1]), num_ts);
-            if (m < kMaxAcplModules - 2) {
-                scale(output(kPairs[m][0]), kSqrt2);
-                scale(output(kPairs[m][1]), kSqrt2);
+        // The modules, then the channels that only take a gain: each has channels, a decorrelator
+        // and an acpl_param_prev of its own, so each may run on either lane.
+        constexpr std::array<S, 3> kDoubled = {S::kCentre, S::kLeft, S::kRight};
+        const std::size_t doubled = fronts ? 1 : kDoubled.size();
+        reserve_lanes();
+        run_lanes(executor_, modules + doubled, [&](std::size_t task, std::size_t lane) {
+            if (task >= modules) {
+                scale(output(kDoubled[task - modules]), 2.0);
+                return;
             }
-        }
-        scale(output(S::kCentre), 2.0);
-        if (!fronts) {
-            scale(output(S::kLeft), 2.0);
-            scale(output(S::kRight), 2.0);
-        }
+            module(values.modules[task], static_cast<int>(task), kDecorrelator[task], residuals,
+                   task < kMaxAcplModules - 2 ? kSqrt2 : 1.0, output(kPairs[task][0]),
+                   output(kPairs[task][1]), num_ts, module_scratch_[lane], nullptr);
+        });
         return;
     }
     if (codec_mode == codec_mode::kAspxAcpl3) {
         if (!values.coupling || !writable({S::kLeft, S::kRight, S::kCentre, S::kLeftSurround, S::kRightSurround})) {
             return;
         }
-        // coupling() copies its inputs before it writes.
+        // coupling() takes what it needs of its inputs before it writes.
         std::array<std::span<QmfValue>, 5> z = {output(S::kLeft), output(S::kLeftSurround), output(S::kRight),
                                                output(S::kRightSurround), output(S::kCentre)};
-        const std::span<const QmfValue> x0 = input(2, S::kLeft);
-        const std::span<const QmfValue> x1 = input(3, S::kRight);
-        coupling(*values.coupling, x0, x1, z, num_ts);
+        coupling(*values.coupling, z[0], z[2], z, num_ts);
         return;
     }
     const bool residuals = codec_mode == codec_mode::kAspxAcpl1;
@@ -659,27 +656,28 @@ void AcplStage::apply(int ch_mode, bool add_ch_base, ElementKind kind, int codec
         if (values.module_count != 1 || !writable({S::kLeft, S::kRight})) {
             return;
         }
-        const std::span<const QmfValue> x0 = input(0, S::kLeft);
-        const std::span<const QmfValue> x1 = residuals ? input(1, S::kRight) : std::span<const QmfValue>{};
-        module(values.modules[0], 0, 0, x0, x1, output(S::kLeft), output(S::kRight), num_ts);
+        // One module alone: its slots are what the lanes share.
+        reserve_lanes();
+        module(values.modules[0], 0, 0, residuals, 1.0, output(S::kLeft), output(S::kRight), num_ts,
+               module_scratch_[0], executor_);
         return;
     }
     const AcplMapping map = mapping_of(ch_mode, add_ch_base, kind);
     if (values.module_count != 2 || !writable({map.x0, map.x1, map.x3, map.x4})) {
         return;
     }
-    const std::span<const QmfValue> x0 = input(0, map.x0);
-    const std::span<const QmfValue> x1 = input(1, map.x1);
-    const std::span<const QmfValue> x3 = residuals ? input(3, map.x3) : std::span<const QmfValue>{};
-    const std::span<const QmfValue> x4 = residuals ? input(4, map.x4) : std::span<const QmfValue>{};
-    module(values.modules[0], 0, 0, x0, x3, output(map.x0), output(map.x3), num_ts);
-    module(values.modules[1], 1, 1, x1, x4, output(map.x1), output(map.x4), num_ts);
-    scale(output(map.x3), kSqrt2);
-    scale(output(map.x4), kSqrt2);
-    if (map.scale_z0_z2) {
-        scale(output(map.x0), kSqrt2);
-        scale(output(map.x1), kSqrt2);
-    }
+    const std::array<std::array<S, 2>, 2> pairs = {{{map.x0, map.x3}, {map.x1, map.x4}}};
+    reserve_lanes();
+    run_lanes(executor_, pairs.size(), [&](std::size_t m, std::size_t lane) {
+        const std::span<QmfValue> z0 = output(pairs[m][0]);
+        const std::span<QmfValue> z1 = output(pairs[m][1]);
+        module(values.modules[m], static_cast<int>(m), static_cast<int>(m), residuals, 1.0, z0, z1,
+               num_ts, module_scratch_[lane], nullptr);
+        scale(z1, kSqrt2);
+        if (map.scale_z0_z2) {
+            scale(z0, kSqrt2);
+        }
+    });
     if (map.x6_x7 && map.scale_z6_z7) {
         scale(output((*map.x6_x7)[0]), kSqrt2);
         scale(output((*map.x6_x7)[1]), kSqrt2);

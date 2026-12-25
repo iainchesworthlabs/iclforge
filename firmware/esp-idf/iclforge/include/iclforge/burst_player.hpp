@@ -221,6 +221,9 @@ struct BurstPlayerStatus {
     iclforge::sendspin::player::Counters counters;
     // The coded bytes of the chunks played so far in this stream (0 for PCM): the screen's bitrate.
     std::uint64_t coded_bytes = 0;
+    // The AC-4 chunks of this stream whose syntax the decode lane read while the chunk before was
+    // decoded.
+    std::uint64_t read_ahead = 0;
     Playout::Stats playout;
 
     // The newest stream frame with a known play time: its position from the

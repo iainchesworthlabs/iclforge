@@ -123,7 +123,8 @@ class AcplStage {
 
     // Where a frame's slots, and the three decorrelators of ASPX_ACPL_3, may run on another thread
     // (iclforge/ac4/decoder/executor.hpp); null, the default, runs them on the caller's. Each
-    // slot's interpolation and mixing, and each decorrelator, reads and writes what no other does.
+    // slot's interpolation and mixing, each decorrelator, and each of an element's modules, reads
+    // and writes what no other does.
     void set_executor(Executor* executor) noexcept { executor_ = executor; }
 
    private:
@@ -135,11 +136,24 @@ class AcplStage {
         acpl::ParamPrev prev{};
     };
 
+    // What a module needs while it runs: a lane has one.
+    struct ModuleScratch {
+        std::vector<QmfValue> work;          // the decorrelator's input
+        std::vector<QmfValue> decorrelated;  // its output
+        // One interpolation column for each run of subbands and parameter.
+        std::vector<acpl::BasicInterpolator<InterpReal>::Column> columns;
+    };
+    // Makes one ModuleScratch for each lane of executor_.
+    void reserve_lanes();
+
     // One module: `index` counts the element's acpl_data_1ch(), whose
-    // acpl_param_prev it keeps, and `decorrelator` is one of decorrelators_.
-    void module(const AcplModuleValues& values, int index, int decorrelator,
-                std::span<const QmfValue> x0, std::span<const QmfValue> x1, std::span<QmfValue> z0,
-                std::span<QmfValue> z1, int num_ts);
+    // acpl_param_prev it keeps, and `decorrelator` is one of decorrelators_. z0 and z1 hold the
+    // inputs x0 and x1 when it starts, and the outputs times `gain` when it returns; without
+    // `residual`, x1 is 0 and z1 is not read. Its slots run through `executor`, which is null
+    // where the module is itself a lane's task.
+    void module(const AcplModuleValues& values, int index, int decorrelator, bool residual,
+                double gain, std::span<QmfValue> z0, std::span<QmfValue> z1, int num_ts,
+                ModuleScratch& scratch, Executor* executor);
     void coupling(const AcplCouplingValues& values, std::span<const QmfValue> x0, std::span<const QmfValue> x1,
                   std::span<std::span<QmfValue>, 5> z, int num_ts);
     // Pseudocode 109 is the core's acpl::BasicInterpolator (acpl/acpl.hpp) at InterpReal: its
@@ -179,10 +193,11 @@ class AcplStage {
     };
 
     // Scratch, kept to save allocations per frame.
-    std::array<std::vector<QmfValue>, 5> in_{};
-    std::array<std::vector<QmfValue>, 3> transformed_{};
-    std::array<std::vector<QmfValue>, kDecorrelatorSlots> decorrelated_{};
-    std::vector<QmfValue> work_;
+    std::vector<ModuleScratch> module_scratch_;
+    // coupling()'s inputs with their gain, and its three decorrelators' inputs and outputs.
+    std::array<std::vector<QmfValue>, 2> in_{};
+    std::array<std::vector<QmfValue>, acpl::kDecorrelators> transformed_{};
+    std::array<std::vector<QmfValue>, acpl::kDecorrelators> decorrelated_{};
     // coupling()'s six gamma parameters with their acpl_param_prev, and the eight sums and
     // products of parameters it interpolates besides: 750 bytes each, too much for locals.
     std::array<Param, 6> coupling_g_{};

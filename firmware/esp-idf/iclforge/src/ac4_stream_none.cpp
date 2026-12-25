@@ -36,7 +36,8 @@ void Ac4Stream::reset() {}
 
 void Ac4Stream::close() {}
 
-Ac4Stream::Result Ac4Stream::decode(std::span<const std::byte>, BlockFn, void*) {
+Ac4Stream::Result Ac4Stream::decode(std::span<const std::byte>,
+                                    std::span<const std::byte>, BlockFn, void*) {
     return Result::kInvalid;
 }
 

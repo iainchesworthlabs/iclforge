@@ -123,8 +123,12 @@ class Ac4Stream {
 
     // One sync frame (0xAC40 or 0xAC41, its size, the frame, the CRC word where there is one, and
     // zeros after it that an HBR16 burst pads with) decoded, its blocks handed to `fn` as they are
-    // completed.
-    [[nodiscard]] Result decode(std::span<const std::byte> sync_frame, BlockFn fn, void* context);
+    // completed. `next` is the sync frame the following call is given, or empty where it is not
+    // known: its syntax is read on Config::executor's second lane meanwhile
+    // (iclforge::ac4::Decoder::decode()). If the following call is then given a different one,
+    // reset() must come before it.
+    [[nodiscard]] Result decode(std::span<const std::byte> sync_frame,
+                                std::span<const std::byte> next, BlockFn fn, void* context);
 
     // The last decode's refusal or error, a string literal; empty after one that decoded.
     [[nodiscard]] std::string_view reason() const;
