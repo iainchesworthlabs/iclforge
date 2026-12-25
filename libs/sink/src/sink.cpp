@@ -138,7 +138,9 @@ class Connection final : public sendspin::PlayerListener, public std::enable_sha
     Connection(Connection&&) = delete;
     Connection& operator=(Connection&&) = delete;
 
-    void start(std::unique_ptr<sendspin::transport::Connection> transport) {
+    // Makes the driver, which every other call here uses: before the sink's other threads can find
+    // this connection.
+    void attach(std::unique_ptr<sendspin::transport::Connection> transport) {
         peer_ = transport->peer();
         Sink* sink = sink_;
         driver_ = std::make_unique<sendspin::SessionDriver>(
@@ -150,9 +152,14 @@ class Connection final : public sendspin::PlayerListener, public std::enable_sha
                 .ended = [sink, id = id_] { sink->post([sink, id] { sink->remove(id); }); }},
             sendspin::SessionDriver::kDefaultMaxQueuedBytes, sink->session_lock_);
         log("connected from " + peer_);
+    }
+
+    // Opens the session and starts the driver's threads: once the sink holds this connection, since
+    // its end removes it.
+    void start() {
         sendspin::SessionOutput first;
         {
-            const std::lock_guard lock(*sink->session_lock_);
+            const std::lock_guard lock(*sink_->session_lock_);
             first = session_->open();
         }
         driver_->start(std::move(first));
@@ -928,11 +935,12 @@ void Sink::accept(std::unique_ptr<sendspin::transport::Connection> transport) {
         const std::lock_guard lock(*session_lock_);
         connection = std::make_shared<Connection>(*this, id, std::move(config));
     }
+    connection->attach(std::move(transport));
     {
         const std::lock_guard lock(connections_mutex_);
         connections_[id] = connection;
     }
-    connection->start(std::move(transport));
+    connection->start();
 }
 
 void Sink::remove(Arbiter::Id id) {
