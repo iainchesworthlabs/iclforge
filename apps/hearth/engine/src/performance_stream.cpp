@@ -233,8 +233,9 @@ using PartsFn = std::function<std::expected<void, std::string>(
     settings.drc_boost = 0.0;
     settings.karaoke = ac3::KaraokeReproduction::kCapable;
     settings.karaoke_vocals = ac3::KaraokeVocals::kNone;
-    StreamDecoder decoder(render::OutputLayout::named("2.0").value(), session->facts().sample_rate,
-                          settings);
+    // A heap object, because it is most of what was a 28 kB stack frame.
+    const auto decoder = std::make_unique<StreamDecoder>(
+        render::OutputLayout::named("2.0").value(), session->facts().sample_rate, settings);
     std::expected<void, std::string> result{};
     const StreamDecoder::BlockFn deliver = [&](std::span<const std::span<const float>> slots,
                                                std::size_t frames) {
@@ -247,7 +248,7 @@ using PartsFn = std::function<std::expected<void, std::string>(
             return cancelled_error();
         }
         const std::uint64_t before = session->position_samples();
-        const auto rendered = session->render(decoder, deliver, kFrame);
+        const auto rendered = session->render(*decoder, deliver, kFrame);
         if (!result) {
             return result;
         }

@@ -93,6 +93,12 @@ bool DeviceEvents::drain() {
         for (std::size_t at = 0; at + sizeof(inotify_event) <= static_cast<std::size_t>(got);) {
             inotify_event event{};
             std::memcpy(&event, buffer.data() + at, sizeof event);
+            if (event.len > static_cast<std::size_t>(got) - at - sizeof event) {
+                // inotify gives whole events, so this is not one: only a new list can say what
+                // happened.
+                relevant = true;
+                break;
+            }
             // The name is padded with nulls, so it reads as a C string.
             const std::string_view name = event.len > 0
                                               ? std::string_view{buffer.data() + at + sizeof event}

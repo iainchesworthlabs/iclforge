@@ -9,8 +9,13 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const npm = (args, cwd) =>
-  execFileSync("npm", args, { cwd, encoding: "utf8", shell: process.platform === "win32" });
+// The npm that runs this script, by its path: a search of PATH could find another one.
+const npmCli = process.env.npm_execpath;
+if (!npmCli) {
+  console.error("check-package: start this with `npm run check-package`");
+  process.exit(2);
+}
+const npm = (args, cwd) => execFileSync(process.execPath, [npmCli, ...args], { cwd, encoding: "utf8" });
 
 const project = mkdtempSync(join(tmpdir(), "iclforge-package-"));
 try {

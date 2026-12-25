@@ -87,7 +87,7 @@ NOT_PROGRESSIVE = {"during", "nothing", "something", "anything", "everything", "
 FENCE = re.compile(r"^\s*(`{3,}|~{3,})")
 ITEM = re.compile(r"^(\s*)([-*+]|\d+[.)])\s+(.*)$")
 SEPARATOR = re.compile(r"^\s*\|?[\s:|-]+\|?\s*$")
-SKIPPED_LINE = re.compile(r'^\s*(?:#{1,6}\s|===|--8<--|\[[^\]]+\]:\s|(?:---+|\*\*\*+)\s*$)')
+SKIPPED_LINE = re.compile(r'^\s*(?:#{1,6}\s|===|--8<--|\[[^\]]+\]:\s|(?:(?:---+|\*\*\*+)\s*$))')
 ADMONITION = re.compile(r"^\s*(?:!!!|\?\?\?\+?)\s")
 SENTENCE_END = re.compile(r"(?<=[.!?:])[\"”)*_]*\s+(?=[\"“(*_\[]*[A-Z0-9`])")
 
