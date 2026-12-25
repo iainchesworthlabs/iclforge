@@ -135,7 +135,8 @@ if(NOT ICLFORGE_SENDSPIN_CORE_ONLY)
         target_include_directories(hearth_controller_tests PRIVATE
             "${CMAKE_SOURCE_DIR}/apps/hearth/ui/src"
             "${CMAKE_SOURCE_DIR}/apps/shared/cdg-picture/src"
-            "${CMAKE_SOURCE_DIR}/apps/shared/media/src")
+            "${CMAKE_SOURCE_DIR}/apps/shared/media/src"
+            "${CMAKE_SOURCE_DIR}/apps/shared/preferences/src")
         # A DEE AC-4 stream, for media_ac4_to_map()'s case.
         target_compile_definitions(hearth_controller_tests PRIVATE
             "ICLFORGE_GOLDEN_EXTERNAL_BASELINE_DIR=\"${CMAKE_SOURCE_DIR}/testdata/external-baseline\""
