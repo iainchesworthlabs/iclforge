@@ -1,7 +1,7 @@
 name: Product pages
 
-# The product pages at https://iainchesworthlabs.com/forge/ (product-pages/README.md). The documentation is a separate site:
-# docs.yml. A pull request builds and checks the pages and, from this repository, puts a preview at
+# The product pages at https://iainchesworthlabs.com/forge/ (product-pages/README.md). docs.yml publishes the
+# documentation, at /forge/docs/. A pull request builds and checks the pages and, from this repository, puts a preview at
 # https://iainchesworthlabs.com/_preview/forge/pr-<n>/. A push to main that changes them publishes them.
 #
 # The role, bucket and distribution come from the repository secrets DOCS_ROLE_ARN, DOCS_PREVIEW_ROLE_ARN, DOCS_BUCKET and
@@ -76,9 +76,11 @@ jobs:
       contents: read
       id-token: write
       pull-requests: write
-    uses: iainchesworthlabs/icl-common-infra/.github/workflows/docs-deploy-aws.yml@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
+    uses: iainchesworthlabs/icl-common-infra/.github/workflows/docs-deploy-aws.yml@aa409d212deed668ee68fe93da55428b30180730 # after v0.1.49
     with:
       prefix: forge
+      # The documentation (docs.yml). Without this, the deploy deletes it.
+      keep: docs
       production-ref: refs/heads/main
     secrets:
       DOCS_ROLE_ARN: ${{ secrets.DOCS_ROLE_ARN }}
@@ -97,7 +99,7 @@ jobs:
       contents: read
       id-token: write
       pull-requests: write
-    uses: iainchesworthlabs/icl-common-infra/.github/workflows/docs-deploy-aws.yml@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
+    uses: iainchesworthlabs/icl-common-infra/.github/workflows/docs-deploy-aws.yml@aa409d212deed668ee68fe93da55428b30180730 # after v0.1.49
     with:
       prefix: forge
       preview: true
@@ -118,7 +120,7 @@ jobs:
       contents: read
       id-token: write
       pull-requests: write
-    uses: iainchesworthlabs/icl-common-infra/.github/workflows/docs-deploy-aws.yml@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71 # v0.1.49
+    uses: iainchesworthlabs/icl-common-infra/.github/workflows/docs-deploy-aws.yml@aa409d212deed668ee68fe93da55428b30180730 # after v0.1.49
     with:
       mode: remove-preview
       prefix: forge

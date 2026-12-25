@@ -221,7 +221,7 @@ An oracle is an independent source for the correct result. This list starts with
 3. **Bitstreams from other encoders.** They test the syntax that our encoder does not write. This method found five errors in the Annex E parser. Use it if you change the syntax of the decoder.
 4. **The Python references in `tools/`.** They are a second version of the text of the standard. Two versions can have the same incorrect interpretation, so this oracle is weaker than a decoder.
 5. **Dolby's Reference Player and Media Encoder**, for the syntax of the object layer.
-6. **The tools of Dolby's Online Delivery Kit** (`streamdemuxer`, `mp4drop`), for the output of the MP4, DASH, HLS and TS writers. The `tools/checks/check_dolby_*.py` scripts use them on your computer. Do not commit the tools. See [docs/verification.md](https://iainchesworthlabs.github.io/iclforge/verification/#dolbys-online-delivery-kit-tools).
+6. **The tools of Dolby's Online Delivery Kit** (`streamdemuxer`, `mp4drop`), for the output of the MP4, DASH, HLS and TS writers. The `tools/checks/check_dolby_*.py` scripts use them on your computer. Do not commit the tools. See [docs/verification.md](https://iainchesworthlabs.com/forge/docs/verification/#dolbys-online-delivery-kit-tools).
 
 CI uses FFmpeg and the other streams in these jobs:
 
@@ -238,9 +238,9 @@ To run the Python checks on your computer, you need `ffmpeg` on the `PATH`. Set 
 
 **The matrix does not test combinations of options.** Three scripts do this, with signals that change in the middle of a frame: `tools/ci/fuzz_encoder_space.py`, `tools/ci/fuzz_eac3_encoder_space.py` and `tools/ci/fuzz_ac4_encoder_space.py`. Each failure prints a seed, and `--replay <seed>` makes the same input again.
 
-There are no free conformance streams for AC-3 and E-AC-3. Read [docs/verification.md](https://iainchesworthlabs.github.io/iclforge/verification/#third-party-bitstreams) before you change the syntax of the decoder.
+There are no free conformance streams for AC-3 and E-AC-3. Read [docs/verification.md](https://iainchesworthlabs.com/forge/docs/verification/#third-party-bitstreams) before you change the syntax of the decoder.
 
-**AC-4 has its own oracles.** [docs/verification.md](https://iainchesworthlabs.github.io/iclforge/verification/#ac-4) describes them. FFmpeg reads the frames of AC-4 and its MP4 track, but it has no AC-4 decoder.
+**AC-4 has its own oracles.** [docs/verification.md](https://iainchesworthlabs.com/forge/docs/verification/#ac-4) describes them. FFmpeg reads the frames of AC-4 and its MP4 track, but it has no AC-4 decoder.
 
 | Part | Oracle |
 |---|---|
@@ -252,7 +252,7 @@ There are no free conformance streams for AC-3 and E-AC-3. Read [docs/verificati
 
 No external program decodes the immersive element and the objects, or reads the IEC 61937 bursts. For these, say so in the commit message. Compare the change with the tables and the formulas of the standard.
 
-**TrueHD has its own oracles.** [docs/verification.md](https://iainchesworthlabs.github.io/iclforge/verification/#truehd-and-mlp) describes them. The codec is lossless, so each sample must agree with the source.
+**TrueHD has its own oracles.** [docs/verification.md](https://iainchesworthlabs.com/forge/docs/verification/#truehd-and-mlp) describes them. The codec is lossless, so each sample must agree with the source.
 
 - FFmpeg decodes our streams, and we decode the streams of its `truehd` and `mlp` encoders (`tools/checks/verify_truehd_interop.py`, `verify_truehd_encode_interop.py`, `verify_truehd_containers.py`).
 - `tools/references/truehd_syntax.py` is a second version of the syntax. `tools/references/truehd_writer.py` makes streams that no encoder writes.
@@ -260,9 +260,9 @@ No external program decodes the immersive element and the objects, or reads the 
 
 The owner has the specification of TrueHD, and it is not in the repository. If it does not agree with a stream, write the decision in `libs/truehd/ERRATA.md`.
 
-**The reconstruction of objects has no external oracle.** Dolby's decoder needs a key to decode objects, so it plays only the 5.1 bed of our streams. FFmpeg does not decode JOC. The `objects` mode of `tools/ci/quality_race.py` measures a scene with five objects each night ([Object quality trend](https://iainchesworthlabs.github.io/iclforge/object-quality-trend/)). If you change `iclforge::objects::oba::joc` or `iclforge::oba`, run it before and after your change. Put the two results in the commit message.
+**The reconstruction of objects has no external oracle.** Dolby's decoder needs a key to decode objects, so it plays only the 5.1 bed of our streams. FFmpeg does not decode JOC. The `objects` mode of `tools/ci/quality_race.py` measures a scene with five objects each night ([Object quality trend](https://iainchesworthlabs.com/forge/docs/object-quality-trend/)). If you change `iclforge::objects::oba::joc` or `iclforge::oba`, run it before and after your change. Put the two results in the commit message.
 
-The [verification-gap table](https://iainchesworthlabs.github.io/iclforge/verification/#where-the-oracles-dont-reach) gives the parts without an oracle. If your change is in such a part, say so in the commit message and test it bit by bit.
+The [verification-gap table](https://iainchesworthlabs.com/forge/docs/verification/#where-the-oracles-dont-reach) gives the parts without an oracle. If your change is in such a part, say so in the commit message and test it bit by bit.
 
 ## Documentation
 

@@ -197,7 +197,7 @@ const broadcast = new Ac4Encoder(module, {
 
 `syncFrame()` puts a raw frame into a sync frame for an `.ac4` file, and `scanSyncFrames()` finds the frames of one. Call `close()` on each object at the end, because the browser does not release its memory automatically.
 
-The [AC-4 demo](https://iainchesworthlabs.github.io/iclforge/wasm-ac4-demo/) uses this module.
+The [AC-4 demo](https://iainchesworthlabs.com/forge/docs/wasm-ac4-demo/) uses this module.
 
 ## TrueHD and MLP
 
@@ -211,7 +211,7 @@ The [AC-4 demo](https://iainchesworthlabs.github.io/iclforge/wasm-ac4-demo/) use
 | `TruehdDecoder` | It decodes one access unit at a time. |
 | `TruehdEncoder` | It encodes PCM as a TrueHD stream. |
 
-The module does not have the Atmos layer and the metadata editor. The [TrueHD demo](https://iainchesworthlabs.github.io/iclforge/wasm-truehd-demo/) uses it.
+The module does not have the Atmos layer and the metadata editor. The [TrueHD demo](https://iainchesworthlabs.com/forge/docs/wasm-truehd-demo/) uses it.
 
 ```ts
 import {
