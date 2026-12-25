@@ -125,7 +125,9 @@ A dry run builds and packages all the platforms. It makes no tag, no signature a
 
 **The release notes** come from `CHANGELOG.md` (`tools/release/render_release_notes.py`), with a link to the full comparison. To add text, use `gh release edit vX.Y.Z --notes-file notes.md`. Write the changelog as in [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), with a **bold** start for each item.
 
-**The documentation.** `docs.yml` publishes the site again after a release. It builds the documentation of the tag below `versions/<tag>/`, with its API reference ([Versions](versions.md)). The site keeps the eight newest releases.
+**The documentation.** `docs.yml` publishes `https://iainchesworthlabs.com/forge/docs/` again after a release. It builds the documentation of the tag below `versions/<tag>/`, with its API reference ([Versions](versions.md)). The site keeps the eight newest releases. Later runs leave the documentation of a release as it is.
+
+The `gh-pages` branch has the old address of the site, `https://iainchesworthlabs.github.io/iclforge/`. Each page there goes to the same page at the new address. No workflow writes to that branch. Do not delete it, because released packages link to it.
 
 **The package manifests.** [`manifest-bump.yml`](https://github.com/iainchesworthlabs/iclforge/blob/main/.github/workflows/manifest-bump.yml) downloads the source archive, the `.dmg` and the Windows zip of the release, and calculates their digests. It compares the last two with `SHA512SUMS`. Then it opens one pull request with the changes to the [vcpkg port](#vcpkg-port), the [Homebrew formula and cask](#homebrew-formula-and-cask), the [winget manifest](#winget-manifest) and the [Conan recipe](#conan-recipe).
 

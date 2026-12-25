@@ -63,12 +63,7 @@ The chart uses only `testdata/audio/reference_51.wav`. It is 2.5 s of synthetic 
 
 <script>
 (function () {
-  // The site is served under the repository's name, so the repository is read off the address:
-  // it is right before and after the repository is renamed. A local preview, and the stub
-  // tools/ci/render_measurement_tiles.js runs the scripts in, have no such address.
-  const REPO = typeof location !== "undefined" && location.hostname.endsWith(".github.io")
-    ? location.hostname.split(".")[0] + "/" + location.pathname.split("/")[1]
-    : "iainchesworthlabs/iclforge";
+  const REPO = "iainchesworthlabs/iclforge";
   const HISTORY_BRANCH = "quality-history";
   const MAIN_COLOR = "#00acc1";
   // Muted and dashed (see buildChart) rather than a third saturated colour -
@@ -681,7 +676,7 @@ A `float` encoder makes different decisions, so its stream is different but also
 
 The history is in `main.jsonl` on the `quality-history` branch. The page reads the newest part (`main.recent.jsonl`) from `raw.githubusercontent.com`, and uses the full file if there is no such part. Thus the page shows new results without a new build of the site.
 
-The branch is separate from `gh-pages`, because each build of the site replaces all of `gh-pages`. `develop.jsonl` has the old `develop` branch, up to 2026-08-24.
+`develop.jsonl` has the old `develop` branch, up to 2026-08-24.
 
 The `Publish quality trend` job in `_build.yml` writes the history when the build legs of a run on `main` pass. It uses the numbers that the check calculated. If a leg fails, the job does not run. If a newer run replaces a leg, only that leg has a gap. The job does not run for a pull request.
 
@@ -742,12 +737,7 @@ The chart shows the worst leg of each commit. If the MOS is 0.1 below the mean o
 
 <script>
 (function () {
-  // The site is served under the repository's name, so the repository is read off the address:
-  // it is right before and after the repository is renamed. A local preview, and the stub
-  // tools/ci/render_measurement_tiles.js runs the scripts in, have no such address.
-  const REPO = typeof location !== "undefined" && location.hostname.endsWith(".github.io")
-    ? location.hostname.split(".")[0] + "/" + location.pathname.split("/")[1]
-    : "iainchesworthlabs/iclforge";
+  const REPO = "iainchesworthlabs/iclforge";
   const HISTORY_BRANCH = "quality-history";
   const REGRESSION_WINDOW = 10;
   const TABLE_ROWS = 40;

@@ -22,7 +22,7 @@ dependencies = ["numpy>=1.24"]
 
 [project.urls]
 Homepage = "https://github.com/iainchesworthlabs/iclforge"
-Documentation = "https://iainchesworthlabs.github.io/iclforge/library/python-api/"
+Documentation = "https://iainchesworthlabs.com/forge/docs/library/python-api/"
 Repository = "https://github.com/iainchesworthlabs/iclforge"
 Changelog = "https://github.com/iainchesworthlabs/iclforge/blob/main/CHANGELOG.md"
 

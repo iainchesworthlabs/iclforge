@@ -1,6 +1,6 @@
 # Product pages
 
-These are the pages at `https://iainchesworthlabs.com/forge/`. They tell a visitor what the products are and where to get them. The documentation is in `docs/`, and goes to GitHub Pages separately. Link to it, and do not repeat it here.
+These are the pages at `https://iainchesworthlabs.com/forge/`. They tell a visitor what the products are and where to get them. The documentation is in `docs/`, and goes to `https://iainchesworthlabs.com/forge/docs/` separately. Link to it, and do not repeat it here.
 
 ```bash
 python3 tools/checks/build_product_pages.py --out build/product-pages/forge
@@ -28,7 +28,7 @@ The build replaces two types of address:
 - `app:hearth/` becomes a relative link to a page here.
 - `repo:docs/….png`, in an image, becomes a copy of that file with its width and height. Thus the pages and the documentation use the same screenshots.
 
-`.github/workflows/product-pages.yml` builds the pages for a pull request. When a merge to `main` changes them, it publishes them. The `forge` entry in `infra/lib/apps.ts` of `icl-site` gives this repository the role for that. Without the four `DOCS_*` secrets, the workflow builds the pages and does not publish them.
+`.github/workflows/product-pages.yml` builds the pages for a pull request. When a merge to `main` changes them, it publishes them, and leaves `/forge/docs/` as it is. The `forge` entry in `infra/lib/apps.ts` of `icl-site` gives this repository the role for that. Without the four `DOCS_*` secrets, the workflow builds the pages and does not publish them.
 
 Write the text with the same rules as the documentation (see "Language" in [CONTRIBUTING.md](../CONTRIBUTING.md)).
 

@@ -182,4 +182,4 @@ The page of the board is then at `http://hearth-XXXXXX.local/`, where `XXXXXX` i
 
 ## Third-party notices
 
-The installer is [ESP Web Tools](https://github.com/esphome/esp-web-tools) 10.4.0, from the ESPHome project, with the Apache License 2.0. The site has its own copy, with the licence (`assets/sink-installer/esp-web-tools/LICENSE`), and does not use a CDN.
+The installer is [ESP Web Tools](https://github.com/esphome/esp-web-tools) 10.4.0, from the ESPHome project, with the Apache License 2.0. The site has its own copy, with the licence (`assets/sink-installer/esp-web-tools/LICENSE.txt`), and does not use a CDN.

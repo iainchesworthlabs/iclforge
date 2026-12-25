@@ -11,7 +11,7 @@ description: A command-line program and a desktop program that encode, decode, i
 
 <section class="icl-section" aria-labelledby="gui"><div class="icl-wrap">
   <h2 id="gui">The desktop program</h2>
-  <p>This page is a summary. The <a href="https://iainchesworthlabs.github.io/iclforge/forge/">documentation</a> has the details.</p>
+  <p>This page is a summary. The <a href="https://iainchesworthlabs.com/forge/docs/forge/">documentation</a> has the details.</p>
   <p><img src="repo:docs/forge/gui/screenshots/overview-default.png" alt="The Forge window with a 5.1 file open: the channel levels on the left and the format settings on the right"></p>
   <ul class="icl-points">
     <li><h3>Encode</h3><p>Choose the format, the channels and the bit rate. A guided view shows only the main settings, and an expert view shows all of them.</p></li>
@@ -19,7 +19,7 @@ description: A command-line program and a desktop program that encode, decode, i
     <li><h3>Check</h3><p>Measure a finished stream and read its metadata. Look at the objects in it.</p></li>
     <li><h3>Make karaoke</h3><p>Make a stream from a backing track, a guide melody and vocals, with the words beside it.</p></li>
   </ul>
-  <p>The window shows the command that does the same work as your settings. The <a href="https://iainchesworthlabs.github.io/iclforge/forge/gui/">guide to the window</a> describes each part.</p>
+  <p>The window shows the command that does the same work as your settings. The <a href="https://iainchesworthlabs.com/forge/docs/forge/gui/">guide to the window</a> describes each part.</p>
 </div></section>
 
 <section class="icl-section icl-section--tint" aria-labelledby="cli"><div class="icl-wrap">
@@ -30,7 +30,7 @@ forge ac4-encode in.wav out.ac4 192
 forge truehd-encode in.wav out.thd
 forge probe out.ac4
 forge decode out.ac4 out.wav</code></pre>
-  <p>It also puts streams into MP4, Matroska and MPEG-TS files, and captures and plays live audio. The <a href="https://iainchesworthlabs.github.io/iclforge/forge/cli/commands/">list of commands</a> has the details.</p>
+  <p>It also puts streams into MP4, Matroska and MPEG-TS files, and captures and plays live audio. The <a href="https://iainchesworthlabs.com/forge/docs/forge/cli/commands/">list of commands</a> has the details.</p>
 </div></section>
 
 <section class="icl-section" aria-labelledby="limits"><div class="icl-wrap">
@@ -38,6 +38,6 @@ forge decode out.ac4 out.wav</code></pre>
   <ul>
     <li>The package for Windows on Arm has only the command-line program, and is experimental.</li>
     <li>The package for macOS needs macOS 14.4 or later. We build it and test it on build servers, but not with sound on a Mac.</li>
-    <li>Many decoders from Dolby play the objects in a stream only if the stream has a signature that they accept. Forge has no key for this signature. Without one, those decoders play the 5.1 channels. See <a href="https://iainchesworthlabs.github.io/iclforge/concepts/object-signing/">object signing</a>.</li>
+    <li>Many decoders from Dolby play the objects in a stream only if the stream has a signature that they accept. Forge has no key for this signature. Without one, those decoders play the 5.1 channels. See <a href="https://iainchesworthlabs.com/forge/docs/concepts/object-signing/">object signing</a>.</li>
   </ul>
 </div></section>

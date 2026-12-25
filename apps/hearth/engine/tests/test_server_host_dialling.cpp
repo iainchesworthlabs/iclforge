@@ -1,5 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <cstddef>
@@ -22,6 +23,7 @@
 #include "iclforge/sendspin/pairing_messages.hpp"
 #include "iclforge/sendspin/server_host.hpp"
 #include "iclforge/sendspin/server_store.hpp"
+#include "iclforge/sendspin/websocket.hpp"
 #include "sink.hpp"
 
 // ServerHost's dialling against a test sink in process over loopback, with mDNS off: what the host
@@ -395,4 +397,40 @@ TEST_CASE("server host: a sink another server holds refuses a waiting connection
 
     host.reset();
     other.reset();
+}
+
+// A new connection is one the host's other threads find at once: a group that looks for a member
+// while it plays, or a page that lists the clients.
+TEST_CASE("server host: the clients can be read while connections come in", "[hearth][server-host][websocket]") {
+    const std::optional<ss::noise::KeyPair> identity = ss::noise::KeyPair::generate();
+    REQUIRE(identity.has_value());
+    ss::MemoryServerStore store;
+    Events events;
+    const auto host = ss::ServerHost::start({.identity = *identity,
+                                             .name = "Test host",
+                                             .languages = {"en"},
+                                             .address = "127.0.0.1",
+                                             .port = 0,
+                                             .advertise = false,
+                                             .browse = false,
+                                             .mdns_interfaces = {}},
+                                            store, events);
+    REQUIRE(host.has_value());
+    const std::string url = "ws://127.0.0.1:" + std::to_string((*host)->port().value()) + "/sendspin";
+    std::atomic<bool> done = false;
+    std::size_t clients = 0;
+    std::thread reader([&] {
+        while (!done) {
+            clients += (*host)->clients().size();
+        }
+    });
+    std::size_t connected = 0;
+    for (int i = 0; i < 200; ++i) {
+        connected += ss::transport::websocket::connect(url).has_value() ? 1U : 0U;
+    }
+    done = true;
+    reader.join();
+    CHECK(connected == 200);
+    // None of them said hello.
+    CHECK(clients == 0);
 }

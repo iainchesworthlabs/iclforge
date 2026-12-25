@@ -162,6 +162,8 @@ Before you upgrade: Hearth and its sinks need aiosendspin 14.0.0 or later, so up
 
 ### Fixed
 
+- **Hearth and the network speaker programs no longer stop when a connection comes in at the wrong moment.** A new connection was in the list before it was ready for use. If Hearth looked for a speaker that was away at that moment, or a sink's screen read its status, the program ended with a memory fault. This was rare: one of 80 runs of a test under load showed it.
+
 - **`forge ac4-encode` no longer takes time that grows with the square of the file's length.** The encoder moved everything it still held of the input after every frame, and the command gives it the whole file at once, so doubling a file more than doubled the time. A 100 second 5.1 file at 256 kbit/s now takes 9.4 s where it took 24.4 s, and 25 seconds take 2.4 s where they took 3.3 s (median of five runs on a Ryzen 9 5950X); the stream is byte for byte the same.
 
 - **`forge decode truehd-render=7.1` now places the objects by the measured bed law, as `truehd-render=L,R,C,LFE,Ls,Rs,Lrs,Rrs` already did.** The name 7.1 lists the same eight speakers in another order (L C R Ls Rs Lrs Rrs LFE), and the check for "the stream's own bed" compared the layout slot for slot, so the name fell back to the layout renderer's panning: a render of a stream's objects did not match the bed in the same stream (a front corner object leaked into the side speaker, and the layout trim was missing). The eight speakers in any order now use the law; the output's channel order is still the layout's.
