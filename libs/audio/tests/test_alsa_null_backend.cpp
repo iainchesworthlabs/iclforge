@@ -37,6 +37,16 @@
 // (libs/audio/tests/CMakeLists.txt), and every case starts the backend's own threads, so
 // every case carries [concurrency].
 
+// The close function of ALSA's own null device does not free the channel map that its
+// configuration names, so each close leaves 48 bytes. Seen with alsa-lib 1.2.11 and the 1.2.15 of
+// Ubuntu 26.04, also in a program that only opens and closes the device. LeakSanitizer calls this
+// function, if the build has it. The name covers that library function only, so a leak of the
+// backend is still an error.
+extern "C" const char* __lsan_default_suppressions();   // NOLINT(bugprone-reserved-identifier)
+extern "C" const char* __lsan_default_suppressions() {  // NOLINT(bugprone-reserved-identifier)
+    return "leak:_snd_pcm_null_open\n";
+}
+
 namespace fs = std::filesystem;
 using namespace std::chrono_literals;
 

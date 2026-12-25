@@ -22,3 +22,8 @@ CONFIG_ICLFORGE_EXAMPLE_MAX_LAPS=2
 # second unit, and at its end. At 2.0 the held unit is the fold's two channels,
 # 12 KB, which fits in internal SRAM, where it goes with no PSRAM.
 CONFIG_ICLFORGE_EXAMPLE_HOLD_FIRST_UNIT=1
+
+# QEMU does not finish the calibration of the S3's PLL. With a USB-Serial-JTAG console, ESP-IDF 6.1.1
+# waits for it before app_main, and the image stops there. UART0 is the console here, so the
+# second console on USB is not necessary.
+CONFIG_ESP_CONSOLE_SECONDARY_NONE=y
