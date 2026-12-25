@@ -383,6 +383,46 @@ double peak_magnitude(std::span<const double> a, std::span<const double> b) {
 
 }  // namespace
 
+TEST_CASE("a channel at amplitude 1 and angle 0 is the coupling channel, at its own level",
+          "[enhanced_coupling]") {
+    // The reference from outside this encoder and decoder, which can share an error of level:
+    // ETSI TS 102 366 V1.4.1 §E.2.5.5.2 gives this case as chmant = ecplmant * ampbnd. It holds
+    // whatever the two neighbouring blocks have.
+    FloatAgreementSource source;
+    constexpr int kEnd = 253;
+    constexpr auto kBins = static_cast<std::size_t>(kEnd - kEcplFirstBin);
+    std::array<double, 256> prev{}, curr{}, next{};
+    std::array<float, 256> prevf{}, currf{}, nextf{};
+    for (int bin = kEcplFirstBin; bin < kEnd; ++bin) {
+        const auto i = static_cast<std::size_t>(bin);
+        prev[i] = 0.5 * source.uniform();
+        curr[i] = 0.5 * source.uniform();
+        next[i] = 0.5 * source.uniform();
+        prevf[i] = static_cast<float>(prev[i]);
+        currf[i] = static_cast<float>(curr[i]);
+        nextf[i] = static_cast<float>(next[i]);
+    }
+    const std::vector<double> amp(kBins, 1.0), angle(kBins, 0.0);
+    const std::vector<float> ampf(kBins, 1.0F), anglef(kBins, 0.0F);
+    for (const bool fast : {false, true}) {
+        CAPTURE(fast);
+        std::array<double, 256> re{}, im{}, out{};
+        ecpl_channel_spectrum(prev, curr, next, re, im, fast);
+        ecpl_channel_coefficients(re, im, amp, angle, kEcplFirstBin, kEnd, out);
+        for (std::size_t bin = 0; bin < 256; ++bin) {
+            CAPTURE(bin);
+            CHECK(std::abs(out[bin] - curr[bin]) <= 1e-6);
+        }
+    }
+    std::array<float, 256> ref{}, imf{}, outf{};
+    ecpl_channel_spectrum(prevf, currf, nextf, ref, imf);
+    ecpl_channel_coefficients(ref, imf, ampf, anglef, kEcplFirstBin, kEnd, outf);
+    for (std::size_t bin = 0; bin < 256; ++bin) {
+        CAPTURE(bin);
+        CHECK(std::abs(outf[bin] - currf[bin]) <= 1e-5F);
+    }
+}
+
 TEST_CASE("dft512's float form agrees with the double one to float precision",
           "[enhanced_coupling]") {
     FloatAgreementSource source;

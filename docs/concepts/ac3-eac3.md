@@ -270,10 +270,10 @@ effect.
 
 The automatic set does not include two of the tools:
 
-- **Enhanced coupling** sounds *better* than usual coupling where the bitrate can carry its additional
-  side information. Measurements on real film material show this at all the bitrates and layouts that
-  were measured. But FFmpeg cannot read it, and the automatic set must make streams that usual decoders
-  can play. If you control the decoder, set it by name (`cpl+ecpl`).
+- **Enhanced coupling** can sound *better* than usual coupling where the bitrate can carry its additional
+  side information. Measurements on one film mix show this at all the bitrates and layouts that were
+  measured. On 11 other clips, there was no difference on average. But FFmpeg cannot read it, and the
+  automatic set must make streams that usual decoders can play. If you control the decoder, set it by name (`cpl+ecpl`).
 - **Transient pre-noise processing** does not improve the quality. It replaces the audio immediately
   before a sharp attack with a copy of earlier audio. This hides the noise that the codec can add before
   the attack. But the measurements on these samples show that the copy is 6.5 to 24 dB further from the

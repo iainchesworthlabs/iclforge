@@ -3715,26 +3715,42 @@ std::expected<std::vector<std::byte>, FrameError> FrameEncoder::encode_frame(
                     }
                 }
             }
-            // Standard coupling divides by nfchans because its decoder-side
-            // formula (coordinate * 8) has room built in to boost a quiet
-            // mean back up. Enhanced coupling's decoder formula has no such
-            // headroom - ecplamp only ever attenuates (Table E3.10 tops out
-            // at 0 dB) - and ecpl_channel_spectrum's own reconstruction
-            // pathway (IMDCT -> overlap -> window -> DFT -> fold) measures as
-            // exactly 0.5x on the way back out, for every bin and block
-            // tried, regardless of content (verified directly against
-            // ecpl_channel_spectrum/ecpl_channel_coefficients rather than
-            // assumed). So the transmitted content here is the RAW sum,
-            // doubled to cancel that 0.5x, landing the per-channel amplitude
-            // fit below on the same sqrt(power_ch / power_sum) shape standard
-            // coupling's own ratio already uses successfully - just against
-            // this pathway's reconstruction of that sum instead of the sum
-            // itself.
-            for (int bin = cpl.strtmant; bin < cpl.endmant; ++bin) {
-                if (cpl.enhanced) {
-                    shared[static_cast<std::size_t>(bin)] *= 2;
-                } else {
+            // The mean, whose level the decoder-side formula (coordinate * 8)
+            // has room to boost back up. Enhanced coupling's formula has none
+            // and takes its own gain, after this loop.
+            if (!cpl.enhanced) {
+                for (int bin = cpl.strtmant; bin < cpl.endmant; ++bin) {
                     shared[static_cast<std::size_t>(bin)] /= static_cast<internal::encode_scalar_t>(scale);
+                }
+            }
+        }
+        if (cpl.enhanced) {
+            // ecplamp only ever attenuates (Table E3.10 tops out at 0 dB), so
+            // the coupling channel is the sum, and 6 dB up: where channels
+            // partly cancel in the sum, one of them can need more than the sum
+            // holds. The amplitude fit below measures against this channel, so
+            // the gain cancels out of the decoded level. The allocator does
+            // see it (the note on absolute psd above): at 1 in place of 2 the
+            // coupled band got fewer bits, and scored 0.06 MOS-LQO lower over
+            // 22 encodes of 11 clips.
+            //
+            // One gain for the frame, as with the mean, and less of it where a
+            // coefficient would pass full scale: a mantissa cannot hold that.
+            using Scalar = internal::encode_scalar_t;
+            Scalar peak = 0;
+            for (int blk = 0; blk < nblks; ++blk) {
+                for (int bin = cpl.strtmant; bin < cpl.endmant; ++bin) {
+                    peak = std::max(
+                        peak, std::abs(coeffs_at(cpl_stream, blk)[static_cast<std::size_t>(bin)]));
+                }
+            }
+            Scalar gain = 2;
+            while (gain * peak >= 1) {
+                gain /= 2;
+            }
+            for (int blk = 0; blk < nblks; ++blk) {
+                for (int bin = cpl.strtmant; bin < cpl.endmant; ++bin) {
+                    coeffs_at(cpl_stream, blk)[static_cast<std::size_t>(bin)] *= gain;
                 }
             }
         }

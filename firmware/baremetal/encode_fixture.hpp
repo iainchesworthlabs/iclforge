@@ -39,6 +39,9 @@
 // more than eight runs qualify keeps the same eight on every standard library. The other five
 // streams did not move. The host build, arm-none-eabi and the ESP32-S3 all print the new value.
 //
+// Re-pinned 2026-12-25 (eac3_ecpl only): enhanced coupling's amplitudes were 6.02 dB too high. The
+// other five streams did not move. Measured on the host build.
+//
 // What a hash match establishes and what it does not: it says the target's
 // encoder produced the same bitstream the host's did from the same input. It
 // does NOT say either is correct - testdata/bitstream-hashes.json and the
@@ -86,7 +89,7 @@ inline constexpr std::uint64_t kEac3Hash = 951368733041448521ULL;
 //
 // 192 kbit/s 2/0 is 768 bytes an access unit, 4,608 for six.
 inline constexpr std::size_t kEac3EcplBytes = 4608;
-inline constexpr std::uint64_t kEac3EcplHash = 9535294852911195028ULL;
+inline constexpr std::uint64_t kEac3EcplHash = 15508446463693810336ULL;
 
 // AC-3 2/0 at 192 kbit/s - the decode probe's ac3_stereo shape seen from the
 // other side, and the layout most AC-3 encode on a small part actually is.

@@ -783,11 +783,21 @@ void ecpl_channel_spectrum_impl(std::span<const Scalar, 256> prev_mant,
 
     // Step 2: overlap the second half of the previous block and the first
     // half of the next block with the current one.
+    //
+    // The factor of two is §7.9.4.1's own (step 6: "pcm[n] = 2 * (x[n] +
+    // delay[n])"). §3.5.5.1 refers to steps 1 to 5 and leaves it out, and
+    // then a channel at amplitude 1 and angle 0 comes back 6 dB below the
+    // coupling channel. It must come back equal: TS 102 366 V1.4.1 §E.2.5.5.2
+    // states that case as chmant = ecplmant * ampbnd, and a Dolby encoder's
+    // streams have the right level only with it.
+    constexpr Scalar kOverlapGain = 2;
     for (int n = 0; n < 256; ++n) {
         s.pcm[static_cast<std::size_t>(n)] =
-            s.x_prev[static_cast<std::size_t>(n) + 256] + s.x_curr[static_cast<std::size_t>(n)];
+            kOverlapGain *
+            (s.x_prev[static_cast<std::size_t>(n) + 256] + s.x_curr[static_cast<std::size_t>(n)]);
         s.pcm[static_cast<std::size_t>(n) + 256] =
-            s.x_curr[static_cast<std::size_t>(n) + 256] + s.x_next[static_cast<std::size_t>(n)];
+            kOverlapGain *
+            (s.x_curr[static_cast<std::size_t>(n) + 256] + s.x_next[static_cast<std::size_t>(n)]);
     }
 
     // Step 3: window again and apply the xcos3/xsin3 twiddle so the
@@ -991,8 +1001,9 @@ void ecpl_channel_spectrum_fixed(std::span<const Fixed32, 256> prev_mant, int pr
     // Normalised to the top of the format, and back into it. The window and
     // the twiddle below only shrink what they multiply, and the transform
     // sheds its own bits as it goes (dft512_fixed), so nothing here has to
-    // leave headroom for either.
-    int norm = base + normalise_to(wide, Fixed32::kFractionBits);
+    // leave headroom for either. The overlap's factor of two (the floating
+    // forms' kOverlapGain) is one off the exponent.
+    int norm = base - 1 + normalise_to(wide, Fixed32::kFractionBits);
     for (std::size_t n = 0; n < 512; ++n) {
         s.pcm[n] = Fixed32::from_raw(static_cast<std::int32_t>(wide[n]));
     }
