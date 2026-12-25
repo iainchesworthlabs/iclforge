@@ -36,7 +36,7 @@ export async function run(task) {
 export function wireFilePicker(onFile) {
     const input = el('fileInput');
     const zone = el('dropZone');
-    const take = (file) => { if (file) run(() => onFile(file)); };
+    const take = (file) => { if (file) void run(() => onFile(file)); };
     input.addEventListener('change', () => {
         take(input.files[0]);
         input.value = ''; // so that the same file can be picked again

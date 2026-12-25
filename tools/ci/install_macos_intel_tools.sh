@@ -28,7 +28,7 @@ mkdir -p "$bin"
 fetch() { # fetch <url> <sha256> <file> [curl arguments]
   local url="$1" sha256="$2" file="$3"
   shift 3
-  curl -fsSL --retry 5 --retry-all-errors "$@" -o "$file" "$url"
+  curl -fsSL --proto '=https' --retry 5 --retry-all-errors "$@" -o "$file" "$url"
   echo "$sha256  $file" | shasum -a 256 -c -
 }
 
@@ -37,8 +37,9 @@ install_bottle() { # install_bottle <formula> <version> <sha256>
   local formula="$1" version="$2" sha256="$3" bottle token
   bottle="$work/$formula--$version.sonoma.bottle.tar.gz"
   # Anyone gets this token: the registry asks for one also where a package is public.
-  token="$(curl -fsSL --retry 5 "https://ghcr.io/token?service=ghcr.io&scope=repository:homebrew/core/$formula:pull" \
-    | python3 -c 'import json, sys; print(json.load(sys.stdin)["token"])')"
+  curl -fsSL --proto '=https' --retry 5 -o "$work/token.json" \
+    "https://ghcr.io/token?service=ghcr.io&scope=repository:homebrew/core/$formula:pull"
+  token="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["token"])' "$work/token.json")"
   fetch "https://ghcr.io/v2/homebrew/core/$formula/blobs/sha256:$sha256" "$sha256" "$bottle" \
     -H "Authorization: Bearer $token"
   # Homebrew would compile the dependencies. The runner image has them, all but Z3.

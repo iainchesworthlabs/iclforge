@@ -380,7 +380,7 @@ int main(int argc, char** argv) {
         auto session = iclforge::hearth::Session::open(input, loader, std::nullopt,
                                                   iclforge::hearth::presentation_choice(settings));
         if (!session) {
-            std::cerr << "hearth-render: " << session.error() << "\n";
+            std::cerr << "hearth-render: " << iclforge::base::crypto::escape_text(session.error()) << "\n";
             return 1;
         }
         layout_text = own_layout(session->facts().channels);

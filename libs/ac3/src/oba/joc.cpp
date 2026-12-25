@@ -1580,7 +1580,7 @@ void keep_frame(const FrameParameters& params, const Scalar* matrix, bool ramped
             // coefficient per subband.
             std::array<const float*, kNumChannels5X> rows{};
             const std::uint8_t* map = ramp.from->map;
-            for (std::size_t c = 0; c < rows.size(); ++c) {
+            for (std::size_t c = 0; c < static_cast<std::size_t>(kNumChannels5X); ++c) {
                 const float* const from = ramp.from->row(c);
                 const float* const to = ramp.to->row(c);
                 if (ramp.from == ramp.to) {
