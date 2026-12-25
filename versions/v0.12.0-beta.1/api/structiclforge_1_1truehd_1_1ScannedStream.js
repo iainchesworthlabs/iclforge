@@ -1,0 +1,25 @@
+var structiclforge_1_1truehd_1_1ScannedStream =
+[
+    [ "samples", "structiclforge_1_1truehd_1_1ScannedStream.html#a75dedd487eea65e4d06fe1fa5192a69c", null ],
+    [ "duration_seconds", "structiclforge_1_1truehd_1_1ScannedStream.html#aa300d45076fbd20a1bbd3e0ff81be64b", null ],
+    [ "unit_start_sample", "structiclforge_1_1truehd_1_1ScannedStream.html#a76f5057602385da21aa5dcef440a6901", null ],
+    [ "unit_at_sample", "structiclforge_1_1truehd_1_1ScannedStream.html#af5dbff7d9c56a77193fac2246495eb64", null ],
+    [ "sample_at_seconds", "structiclforge_1_1truehd_1_1ScannedStream.html#af7dd91e44ce2a5a4c92dcbd66ed65962", null ],
+    [ "restart_at_or_before", "structiclforge_1_1truehd_1_1ScannedStream.html#a1cdcf92fce8e68c054d721a176e490fd", null ],
+    [ "restart_for_sample", "structiclforge_1_1truehd_1_1ScannedStream.html#a23bafc92ff4ee55f8dd951bacc74547c", null ],
+    [ "kind", "structiclforge_1_1truehd_1_1ScannedStream.html#a80b207e3c106f67d5fbdf40441e67c43", null ],
+    [ "sample_rate", "structiclforge_1_1truehd_1_1ScannedStream.html#ad26490ca3aae7a13328683bf5549b56e", null ],
+    [ "samples_per_unit", "structiclforge_1_1truehd_1_1ScannedStream.html#a7bce4ff9f677c46e39ba22ddb07b2fa1", null ],
+    [ "num_substreams", "structiclforge_1_1truehd_1_1ScannedStream.html#a402c86abd771fbd2a1aa47e1d78502a7", null ],
+    [ "channels", "structiclforge_1_1truehd_1_1ScannedStream.html#a99e9200864b7b11a15a07990e4981964", null ],
+    [ "variable_rate", "structiclforge_1_1truehd_1_1ScannedStream.html#a7ad3fa2e615961602e6e4b2024b32ab1", null ],
+    [ "peak_data_rate", "structiclforge_1_1truehd_1_1ScannedStream.html#a2a08d0ff7a9630ccac7bec48b85365f8", null ],
+    [ "has_object_substream", "structiclforge_1_1truehd_1_1ScannedStream.html#acf52e4027149ac828bf94b53f063887b", null ],
+    [ "units", "structiclforge_1_1truehd_1_1ScannedStream.html#ac4085a36873d9a321d110c5fbd1669a4", null ],
+    [ "unit_bytes", "structiclforge_1_1truehd_1_1ScannedStream.html#a65603648e7dff8137b4624751a7003d2", null ],
+    [ "skipped_bytes", "structiclforge_1_1truehd_1_1ScannedStream.html#a8c2558f81b0f70e5aec0e1361c2d503b", null ],
+    [ "leading_bytes", "structiclforge_1_1truehd_1_1ScannedStream.html#a9685b5701dd81ea9e136b799296f01b4", null ],
+    [ "major_syncs", "structiclforge_1_1truehd_1_1ScannedStream.html#aae9d06209af20563b5d6b15fbd4b5a4c", null ],
+    [ "padding_samples", "structiclforge_1_1truehd_1_1ScannedStream.html#adc7c040724bb3f1fe136469d9ced20e9", null ],
+    [ "restarts", "structiclforge_1_1truehd_1_1ScannedStream.html#a7489d8e54971445858c9a09f75bae85f", null ]
+];

@@ -1,0 +1,27 @@
+var structiclforge_1_1ac3_1_1FrameSyntax =
+[
+    [ "reset", "structiclforge_1_1ac3_1_1FrameSyntax.html#a827ab6f26ca0ca1880e6e9bc0e6b658b", null ],
+    [ "add_emdf_payload", "structiclforge_1_1ac3_1_1FrameSyntax.html#aaac6bf070e71ffa65488edbb414c75fd", null ],
+    [ "lfe_stream", "structiclforge_1_1ac3_1_1FrameSyntax.html#af531fc2eb8b240427d48101b25d262a0", null ],
+    [ "valid", "structiclforge_1_1ac3_1_1FrameSyntax.html#a46eb7ccba5fd82ef9fb36c857272a0d3", null ],
+    [ "fbw_channels", "structiclforge_1_1ac3_1_1FrameSyntax.html#af472a41fb3bed3bf35ddd6f0fe09dc28", null ],
+    [ "lfe", "structiclforge_1_1ac3_1_1FrameSyntax.html#a97676e6adae4a7ed588a6bdd383dd22b", null ],
+    [ "block_count", "structiclforge_1_1ac3_1_1FrameSyntax.html#a2ab4721c738581ae8aef5e5f4e549283", null ],
+    [ "aht_stream", "structiclforge_1_1ac3_1_1FrameSyntax.html#a3aa48ab659e0c0790ecbd5526242789a", null ],
+    [ "transient_prenoise", "structiclforge_1_1ac3_1_1FrameSyntax.html#ac5ccecbfa57110cba80f5ae1cc03b1dc", null ],
+    [ "transient_prenoise_channels", "structiclforge_1_1ac3_1_1FrameSyntax.html#a4d575fc3c9f71e3fde96b39686f7e888", null ],
+    [ "block_switch_enabled", "structiclforge_1_1ac3_1_1FrameSyntax.html#a08c7fd6c08f70634baa1a1384017faca", null ],
+    [ "dither_enabled", "structiclforge_1_1ac3_1_1FrameSyntax.html#abfa9d61cfee866357eb3050be9686012", null ],
+    [ "bamode", "structiclforge_1_1ac3_1_1FrameSyntax.html#ab449b71af3bab4aca66d4f6e3f1a8844", null ],
+    [ "delta_bit_alloc_enabled", "structiclforge_1_1ac3_1_1FrameSyntax.html#a0c18a0ac5d6d4599c5a05810dcca5f22", null ],
+    [ "skip_enabled", "structiclforge_1_1ac3_1_1FrameSyntax.html#aeb5a5a9d7391e06679770bff69c9421c", null ],
+    [ "spx_attenuation_enabled", "structiclforge_1_1ac3_1_1FrameSyntax.html#a9283a033ffb74400d92e68b2d3c2a331", null ],
+    [ "snroffststr", "structiclforge_1_1ac3_1_1FrameSyntax.html#a1f8480207f41d70fe45292da787e4d07", null ],
+    [ "per_block_exp_strategy", "structiclforge_1_1ac3_1_1FrameSyntax.html#a493cb4d1ea45d62eecfb5657a6329d59", null ],
+    [ "block_start_info_bit", "structiclforge_1_1ac3_1_1FrameSyntax.html#ac21613d9afe391be1302fe4e7b0eaae6", null ],
+    [ "block_start_info_bits", "structiclforge_1_1ac3_1_1FrameSyntax.html#a87eac9a13b728c6d5125d9fa22ffa361", null ],
+    [ "blocks", "structiclforge_1_1ac3_1_1FrameSyntax.html#abdb4d1bc31b16d431daa6dd1dbab0936", null ],
+    [ "emdf_payload_ids", "structiclforge_1_1ac3_1_1FrameSyntax.html#ac24c97d650430cff3d59f88ea1d80f89", null ],
+    [ "emdf_payload_count", "structiclforge_1_1ac3_1_1FrameSyntax.html#a8c2b3db08c92baa4aade89aa8e1dcd34", null ],
+    [ "emdf_payloads_truncated", "structiclforge_1_1ac3_1_1FrameSyntax.html#a6437ea19b041e0525251532f2bcb56be", null ]
+];

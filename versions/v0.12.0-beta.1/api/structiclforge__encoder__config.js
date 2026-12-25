@@ -1,0 +1,25 @@
+var structiclforge__encoder__config =
+[
+    [ "sample_rate", "structiclforge__encoder__config.html#a77178123bfa100497bf6e44af2f82e56", null ],
+    [ "bitrate_kbps", "structiclforge__encoder__config.html#ab6631ec8f012a4e2aedb08cf008c48ee", null ],
+    [ "dialnorm", "structiclforge__encoder__config.html#a55e2aae7309e39b6b1df35a27d2bd4a6", null ],
+    [ "has_dialnorm2", "structiclforge__encoder__config.html#a37a979246565229087e653fd58be41da", null ],
+    [ "dialnorm2", "structiclforge__encoder__config.html#a7bc8f3202a014680d7e6799def6f8ab6", null ],
+    [ "chbwcod", "structiclforge__encoder__config.html#aca1f2964ed9c4dabce7b602468cb901c", null ],
+    [ "acmod", "structiclforge__encoder__config.html#a7c38f01f75d7a97ceaf1233936137dff", null ],
+    [ "lfe", "structiclforge__encoder__config.html#acf7e1396253ea982271ee94a9d5bcb82", null ],
+    [ "coupling", "structiclforge__encoder__config.html#a7ec1658bdebf504c951b6012abec26d8", null ],
+    [ "cplbegf", "structiclforge__encoder__config.html#a8cac5b2332d7f37b7eea9bffb974217d", null ],
+    [ "cplendf", "structiclforge__encoder__config.html#a78ed82eb845437eb14ef6a12bcdc2ee2", null ],
+    [ "fast_mdct", "structiclforge__encoder__config.html#a3ef690fa39fc01d2977259c521500b98", null ],
+    [ "has_drc", "structiclforge__encoder__config.html#a443f4c34a89e77b20474799b38df87d5", null ],
+    [ "drc_profile", "structiclforge__encoder__config.html#a41cda9bf84a8e0de60138f652b926b71", null ],
+    [ "has_heavy", "structiclforge__encoder__config.html#afbdf95b51c665f4c2f909e3a81bfbba7", null ],
+    [ "heavy", "structiclforge__encoder__config.html#adff21f3561bcb221726fccc99dadf0df", null ],
+    [ "has_drc2", "structiclforge__encoder__config.html#aef5044d3bb79e5289ee512ead2fd0c5a", null ],
+    [ "drc2_profile", "structiclforge__encoder__config.html#a6087f7a9026dcd8a2ab746bd4209fa98", null ],
+    [ "has_heavy2", "structiclforge__encoder__config.html#a8430e12ad50a3bb4b2f1bdb8b90be670", null ],
+    [ "heavy2", "structiclforge__encoder__config.html#aaa32b5b15d761efde5d336f3b999739a", null ],
+    [ "cmixlev", "structiclforge__encoder__config.html#a708bfefb1282e3a1942ea5a3ae1a754f", null ],
+    [ "surmixlev", "structiclforge__encoder__config.html#ad72025ebcbc8722f54eb878f875a75a0", null ]
+];

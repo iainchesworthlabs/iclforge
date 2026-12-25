@@ -1,6 +1,6 @@
 {
   "name": "Hearth sink, ESP32-S3 with 16 MB of flash and octal PSRAM (such as the DevKitC-1 N16R8)",
-  "version": "v0.11.0-beta.1",
+  "version": "v0.12.0-beta.1",
   "new_install_prompt_erase": true,
   "builds": [
     {

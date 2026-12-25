@@ -1,0 +1,8430 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head><meta name="robots" content="noindex">
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="A clean-room AC-3 / E-AC-3 / AC-4 / Dolby Atmos codec library and a TrueHD / MLP codec in C++23, the Forge CLI and GUI over them, Crucible, a desktop per-application Atmos mixer, and Hearth, the player and its network sinks">
+      
+      
+      
+        <link rel="canonical" href="https://iainchesworthlabs.github.io/iclforge/versions/v0.12.0-beta.1/platforms/bare-metal/esp32-p4/">
+      
+      
+        <link rel="prev" href="../esp32-s3/">
+      
+      
+        <link rel="next" href="../esp32-c3/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>ESP32-P4 - ICL Forge</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=IBM+Plex+Sans:300,300i,400,400i,700,700i%7CIBM+Plex+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"IBM Plex Sans";--md-code-font:"IBM Plex Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../../stylesheets/extra.css">
+    
+      <link rel="stylesheet" href="../../../stylesheets/new.css">
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"><div style="padding:.4rem 1rem;background:#7a4b00;color:#fff;font:14px sans-serif">This is the documentation of v0.12.0-beta.1. <a style="color:#fff;text-decoration:underline" href="../../../../../">Go to the current documentation</a>.</div>
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#esp32-p4" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../.." title="ICL Forge" class="md-header__button md-logo" aria-label="ICL Forge" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            ICL Forge
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              ESP32-P4
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/iainchesworthlabs/iclforge" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    iainchesworthlabs/iclforge
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+  
+
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../quickstart/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Getting started
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../library/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Library
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../karaoke/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Karaoke
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../verification/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Validation
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../performance-quality/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Performance & quality
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../forge/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Forge
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../crucible/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Crucible
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../hearth/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Hearth
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../../" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Platforms
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../contributing/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Project
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../.." title="ICL Forge" class="md-nav__button md-logo" aria-label="ICL Forge" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    ICL Forge
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/iainchesworthlabs/iclforge" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    iainchesworthlabs/iclforge
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Getting started
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quick start
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../concepts/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Concepts
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2_2" id="__nav_2_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Concepts
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../concepts/ac3-eac3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AC-3 & E-AC-3
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../concepts/atmos-joc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Atmos & JOC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../concepts/object-signing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Object signing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../concepts/ac4/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AC-4
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../concepts/truehd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TrueHD & MLP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../building/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Building from source
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../library/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Library
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3" id="__nav_3_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Library
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../projects/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The projects of the tree
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../library/capabilities/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Capabilities
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../library/development-status/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Development status
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../library/application-coverage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Application coverage
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_6" id="__nav_3_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Using the library
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Using the library
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../library/examples/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Example programs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../library/encoding-ac3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Encoding AC-3
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../library/encoding-eac3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Encoding E-AC-3
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../library/decoding/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Decoding
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../library/spatial-and-atmos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Spatial & Atmos objects
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../library/station-broadcast/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Worked example — station broadcast
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../library/channel-plans-and-routing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Channel plans & routing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../library/metadata/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Metadata
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../library/muxing-and-sinks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Muxing & sinks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../library/file-io/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    File I/O
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../library/iab/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IAB (SMPTE ST 2098-2) reading
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../library/adm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADM / BW64 reading
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../library/adm-bridge/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADM → Atmos bridging
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../library/iamf/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IAMF reading and writing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../library/ac4/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AC-4 decoding and encoding
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../library/truehd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TrueHD and MLP decoding and encoding
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../library/quality/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Measuring quality
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../library/signing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Object signing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../library/api-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../library/header-map/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Header map
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../library/api-stability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API stability
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_7" id="__nav_3_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bindings
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Bindings
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../library/c-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    C API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../library/python-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Python
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../library/rust-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rust
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../karaoke/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Karaoke
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_4" id="__nav_4_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Karaoke
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../karaoke/forced-alignment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Timing with a forced aligner
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Validation
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Validation
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../verification/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How output is checked
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../threat-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Threat model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../conformance-vectors/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Conformance vectors
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Performance & quality
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Performance & quality
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../performance-quality/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../performance-trend/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Performance trend
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../truehd-comparison/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TrueHD against FFmpeg and DEE
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../quality-trend/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quality trend
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../tool-comparison-trend/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tool comparison trend
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../object-quality-trend/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Object quality trend
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../landscape/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Landscape
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../forge/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Forge
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_7" id="__nav_7_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Forge
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../forge/cli/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI reference
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_7_2" id="__nav_7_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_7_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    CLI reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../forge/cli/commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commands
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../forge/cli/metadata-options/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Options & grammars
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7_3" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../forge/gui/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GUI guide
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_7_3" id="__nav_7_3_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_7_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    GUI guide
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../forge/gui/loading-a-source/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Loading a source
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../forge/gui/format-and-channels/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Format & channels
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../forge/gui/objects-and-motion/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Objects & motion
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../forge/gui/live-session/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Live capture & session
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../forge/gui/source-assignment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multi-source & assignment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../forge/gui/karaoke/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Karaoke
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../forge/gui/projects/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Projects
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../forge/gui/coding-tools/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Coding tools
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../forge/gui/metadata/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Metadata
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../forge/gui/qc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    QC a stream
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../forge/gui/inspect-objects/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inspect objects
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../forge/gui/open-stream/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Open stream
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../forge/gui/truehd-encode/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Encode TrueHD
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../forge/gui/localisation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Localisation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../forge/gui/accessibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Keyboard & text size
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../crucible/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Crucible
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_8" id="__nav_8_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Crucible
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../crucible/install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install & first run
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../crucible/room/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The room
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../crucible/signal-path/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The signal path
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../crucible/settings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Settings
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../crucible/accessibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Keyboard & screen readers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../crucible/localisation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Languages
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../crucible/troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_9" id="__nav_8_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Design record
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Design record
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../crucible/design/promotion/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Promotion plan and record
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../windows-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The Windows demo it grew from
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../hearth/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hearth
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_9" id="__nav_9_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Hearth
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../hearth/desktop-player/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Using the desktop player
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../hearth/player/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hearth Player for Windows
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../hearth/android/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hearth for Android
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../hearth/sink-esp32-s3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    An ESP32-S3 sink
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../hearth/sink-esp32-c6/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    An ESP32-C6 sink
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../hearth/sink-esp32-p4/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    An ESP32-P4 sink
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../hearth/sink-speakers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Speaker levels and the test tone
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../hearth/sink-firmware/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sink firmware
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../hearth/sink-installer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install from the browser
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../hearth/sink-layouts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Choosing the speaker layout
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../hearth/design/player-appliance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Design record
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" checked>
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Platforms
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_10" id="__nav_10_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Platforms
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../windows/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Windows
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../linux/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Linux
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../raspberry-pi/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Raspberry Pi
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../macos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    macOS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../android/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Android (Shield demo)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_10_7" id="__nav_10_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    WebAssembly
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_10_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    WebAssembly
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../wasm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Browser support
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../wasm-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Decode demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../wasm-encode-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Encode demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../wasm-ac4-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AC-4 demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../wasm-truehd-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TrueHD demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10_8" checked>
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bare metal
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_10_8" id="__nav_10_8_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_10_8_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_10_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Bare metal
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cortex-m3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cortex-M3 (QEMU reference)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../esp32-s3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ESP32-S3
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ESP32-P4
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ESP32-P4
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#status" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Status
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-board" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The board
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-chip-revision-and-what-it-blocks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The chip revision, and what it blocks
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#reading-the-console" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reading the console
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#restarting-the-board" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Restarting the board
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-the-part-carries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What the part carries
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#measured-on-a-board" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Measured, on a board
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Measured, on a board">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#decode-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Decode time
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#memory" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Memory
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#stream-set" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Stream set
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ac-4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        AC-4
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="AC-4">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#how-it-was-measured" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How it was measured
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-it-decodes-in-real-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What it decodes in real time
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#decode-time-and-memory" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Decode time and memory
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-d14as-third-part-changed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What D14a's third part changed
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-d14e-changed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What D14e changed
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#where-a-frame-goes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where a frame goes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#allocation-policy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Allocation policy
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-low-power-sram" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The low-power SRAM
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#flash-mode" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Flash mode
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-firmware-in-psram-and-the-second-core" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The firmware in PSRAM and the second core
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-cpls-interpolation-in-single-precision" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A-CPL's interpolation in single precision
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-next-frames-syntax-on-the-second-core" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The next frame's syntax on the second core
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#paced-output" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Paced output
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-frame-rate-converter" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The frame-rate converter
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#float-output-on-the-host-the-cortex-m3-leg-and-the-board" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Float output on the host, the Cortex-M3 leg and the board
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-the-decoder-holds" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What the decoder holds
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#building-with-ac-4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Building with AC-4
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ac-3-and-e-ac-3-in-the-hearth-player" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        AC-3 and E-AC-3 in the Hearth player
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ac-4-from-a-server" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        AC-4 from a server
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="AC-4 from a server">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-late-chunk" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A late chunk
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qemu" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QEMU
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#building" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Building
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-to-go-next" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where to go next
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../esp32-c3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ESP32-C3
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../esp32-c6/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ESP32-C6
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../esphome/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ESPHome
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../memory-layout/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ESP32 memory layout
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../build-profiles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ESP32 build profiles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../board-bench/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Testing and benchmarking the boards
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../windows-driver-acx/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Windows null-sink driver
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_11" >
+        
+          
+          <label class="md-nav__link" for="__nav_11" id="__nav_11_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Project
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_11_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_11">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Project
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../security/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security policy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://github.com/iainchesworthlabs/iclforge/blob/main/CHANGELOG.md" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Release notes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../renamed/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Renamed
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../releasing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Releasing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../versions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Versions of this documentation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../ci-self-hosted-runners/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Self-hosted CI runners
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../ci-lanes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CI lane partitions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../ci-agentic/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CI for many agents
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../history/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    History
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../roadmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#status" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Status
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-board" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The board
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-chip-revision-and-what-it-blocks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The chip revision, and what it blocks
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#reading-the-console" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reading the console
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#restarting-the-board" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Restarting the board
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-the-part-carries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What the part carries
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#measured-on-a-board" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Measured, on a board
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Measured, on a board">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#decode-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Decode time
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#memory" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Memory
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#stream-set" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Stream set
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ac-4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        AC-4
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="AC-4">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#how-it-was-measured" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How it was measured
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-it-decodes-in-real-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What it decodes in real time
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#decode-time-and-memory" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Decode time and memory
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-d14as-third-part-changed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What D14a's third part changed
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-d14e-changed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What D14e changed
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#where-a-frame-goes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where a frame goes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#allocation-policy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Allocation policy
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-low-power-sram" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The low-power SRAM
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#flash-mode" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Flash mode
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-firmware-in-psram-and-the-second-core" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The firmware in PSRAM and the second core
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-cpls-interpolation-in-single-precision" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A-CPL's interpolation in single precision
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-next-frames-syntax-on-the-second-core" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The next frame's syntax on the second core
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#paced-output" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Paced output
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-frame-rate-converter" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The frame-rate converter
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#float-output-on-the-host-the-cortex-m3-leg-and-the-board" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Float output on the host, the Cortex-M3 leg and the board
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-the-decoder-holds" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What the decoder holds
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#building-with-ac-4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Building with AC-4
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ac-3-and-e-ac-3-in-the-hearth-player" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        AC-3 and E-AC-3 in the Hearth player
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ac-4-from-a-server" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        AC-4 from a server
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="AC-4 from a server">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-late-chunk" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A late chunk
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qemu" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        QEMU
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#building" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Building
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-to-go-next" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where to go next
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="esp32-p4">ESP32-P4<a class="headerlink" href="#esp32-p4" title="Permanent link">&para;</a></h1>
+<p>The ESP32-P4 has two RISC-V cores (RV32IMAFC) with a single-precision FPU, 768 KB of L2MEM, and no radio. It uses the float tier of the decoder, from the same component as the <a href="../esp32-s3/">ESP32-S3</a>, <code>firmware/esp-idf/iclforge/</code>. It is the fastest module in the family of Hearth sinks (<a href="../esp32-c3/#why-not-the-esp32-p4">ESP32-C3</a> compares the modules).</p>
+<p>This page has two groups of measurements:</p>
+<ul>
+<li>The AC-3 and E-AC-3 probe, with no network, on 2026-09-23.</li>
+<li><code>hearth_sink</code> with Wi-Fi, from 2026-09-29 to 2026-10-13: <a href="#ac-4">AC-4</a>, <a href="#ac-3-and-e-ac-3-in-the-hearth-player">AC-3 and E-AC-3 in the Hearth player</a> and <a href="#ac-4-from-a-server">AC-4 from a server</a>.</li>
+</ul>
+<p>Unless a section says different, the board has chip revision v1.3 at 360 MHz. In the tables, "x real time" is the decode time divided by the length of the audio. A figure below 1 is real time.</p>
+<h2 id="status">Status<a class="headerlink" href="#status" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AC-3 and E-AC-3 decode</td>
+<td>Correct: all fourteen fixtures, with the correct level in each channel and the correct PCM hashes. The eleven <code>714-*</code> files of the <a href="#stream-set">stream set</a> are also correct</td>
+</tr>
+<tr>
+<td>AC-3 and E-AC-3 real time</td>
+<td><strong>Each fixture and each stream-set file.</strong> The fixtures take 0.027 to 0.448, and the stream set takes a maximum of 0.700</td>
+</tr>
+<tr>
+<td>Memory of the probe</td>
+<td>514,820 bytes free at boot, largest block 385,024. The highest peak is 195,025 (<code>eac3_atmos_render</code>)</td>
+</tr>
+<tr>
+<td>AC-4 decode</td>
+<td>An option, <code>CONFIG_ICLFORGE_AC4</code>. It is off in the component, and on in the two release profiles. The PCM is identical to the PCM of the host for all twenty test plays and all six core-decoding plays</td>
+</tr>
+<tr>
+<td>AC-4 real time</td>
+<td>2.0 takes 0.15 to 0.38, and 5.1 takes 0.39 to 0.62. 5.1.4 takes 0.94 to 1.15, so only the S-CPL mode is in real time (<a href="#what-it-decodes-in-real-time">What it decodes in real time</a>)</td>
+</tr>
+<tr>
+<td>AC-4 memory</td>
+<td>The peak heap is 0.58 MB for 2.0 and 2.2 MB for 5.1.4. The decoder fills the internal RAM: 1 to 8 KB stay free at the lowest</td>
+</tr>
+<tr>
+<td>TrueHD</td>
+<td><code>firmware/truehd-probe</code> measured 0.13 for 2.0 and 0.32 for 5.1 at 24 bits and 48 kHz, on one core with no network. No published image has the decoder. There is no recorded play through the sink on this part</td>
+</tr>
+<tr>
+<td>Encode</td>
+<td>Not measured. The two encoders use floating point</td>
+</tr>
+<tr>
+<td>QEMU</td>
+<td>Does not emulate this part (<a href="#qemu">QEMU</a>)</td>
+</tr>
+<tr>
+<td>CI</td>
+<td>Builds this probe, the component with AC-4 (<code>pack_esp_component.py --with-ac4 --verify --verify-targets esp32p4</code>) and <code>hearth_sink</code> for the two chip revisions. It runs none of them. The jobs are in the <code>esp</code> lane of <code>ci.yml</code>. They run each night, and after a merge that changes the ESP32 code (<a href="../../../ci-lanes/#lane-table">lane table</a>, <a href="../../../ci-agentic/#the-tiers">CI for many agents</a>)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="the-board">The board<a class="headerlink" href="#the-board" title="Permanent link">&para;</a></h2>
+<p>The board is a DFRobot FireBeetle 2 ESP32-P4, with these parts:</p>
+<ul>
+<li><strong>The ESP32-P4</strong>, chip revision v1.3. New parts have v3.x (<a href="#the-chip-revision-and-what-it-blocks">The chip revision</a>).</li>
+<li><strong>An ESP32-C6-MINI-1</strong> for Wi-Fi 6 and Bluetooth LE. It connects to the P4 through SDIO (<code>GPIO14</code> to <code>GPIO19</code>). The probe does not use it. <code>hearth_sink</code> uses it through <code>esp_hosted</code> (<a href="https://github.com/iainchesworthlabs/iclforge/blob/main/firmware/hearth-sink/README.md#on-the-esp32-p4">README</a>).</li>
+<li><strong>Two USB-C connectors</strong>, for two different USB units of the chip. The connector with the label "USB 2.0 OTG" is for the download mode of the ROM. The other connector is the console (<code>VID_303A</code>, <code>PID_1001</code>). You must connect the two: one to flash, and one to read the output.</li>
+<li><strong>16 MB of flash and 32 MB of PSRAM.</strong> The probe does not use the PSRAM. The AC-4 decoder does.</li>
+</ul>
+<h2 id="the-chip-revision-and-what-it-blocks">The chip revision, and what it blocks<a class="headerlink" href="#the-chip-revision-and-what-it-blocks" title="Permanent link">&para;</a></h2>
+<p>ESP-IDF v6.1 builds for ESP32-P4 chip revision v3.1 and later by default. The revisions before v3.0 are different hardware, and are not compatible (<code>components/esp_hw_support/port/esp32p4/Kconfig.hw_support</code>). On a v1.3 chip, the bootloader refuses to start:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>ERROR: A fatal error occurred: &#39;bootloader.bin&#39; requires chip revision in range
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>[v3.1 - v3.99] (this chip is revision v1.3). Use the force argument to flash anyway.
+</code></pre></div>
+<p><strong><code>idf.py flash</code> can hide this error.</strong> It uses the <code>--skip-flashed</code> option of esptool. On this board, it then wrote nothing, showed no progress, and did not report the cause. The board continued to run its old program. To see the error, flash with esptool directly, without <code>--skip-flashed</code>.</p>
+<p>To build for v1.x, set these keys. Do not force the flash:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>CONFIG_ESP32P4_SELECTS_REV_LESS_V3=y
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>CONFIG_ESP32P4_REV_MIN_100=y
+</code></pre></div>
+<p><strong>v1.x has a maximum of 360 MHz.</strong> With 400 MHz, <code>esp_clk_init</code> stops with <code>assert failed: esp_clk_init clk.c:105 (res)</code>, and the chip starts again and again. ESP-IDF selects <code>CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_360</code> when you set <code>ESP32P4_SELECTS_REV_LESS_V3</code>.</p>
+<p><strong>A v3.x chip</strong> has its own image, <code>hearth-sink-esp32p4-rev3</code>. It uses <code>sdkconfig.p4-rev3</code> after <code>sdkconfig.p4</code>. This sets revisions v3.1 to v3.99, 400 MHz, and PSRAM at 200 MHz. The clock of the I2S controller is the 160 MHz PLL. The TDM frame of sixteen slots needs that clock. <a href="../../../hearth/sink-esp32-p4/#on-the-v3x-kit">An ESP32-P4 sink</a> has the measurements of a v3.2 chip, and <a href="../board-bench/#real-time-figures">the board tests</a> have its baseline.</p>
+<h2 id="reading-the-console">Reading the console<a class="headerlink" href="#reading-the-console" title="Permanent link">&para;</a></h2>
+<p><strong>Use the second connector.</strong> The OTG connector is only for the download mode of the ROM. The console is on the other connector, with <code>CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y</code> (<a href="#building">Building</a>). The chip does not have the <code>CONFIG_ESP_CONSOLE_USB_CDC</code> option of the S2 and the S3.</p>
+<p><strong>Use <code>idf.py monitor</code></strong>, or a different tool that toggles DTR and RTS when it connects. A plain serial connection with <code>pyserial</code> received nothing in about eight tests. The cause is not known.</p>
+<p>This board has no circuit for an automatic reset. To put it into download mode before you flash:</p>
+<ol>
+<li>Hold the BOOT button (<code>35/BOOT</code>).</li>
+<li>Press the RST button and release it.</li>
+<li>Release BOOT after about one second.</li>
+</ol>
+<p>The chip does not show on the USB connectors until you do this.</p>
+<h2 id="restarting-the-board">Restarting the board<a class="headerlink" href="#restarting-the-board" title="Permanent link">&para;</a></h2>
+<p>A restart of this board resets the full system, and takes about one second longer than a CPU reset. The <code>esp_restart()</code> of ESP-IDF resets only the CPU core and some modules. After such a restart, the link to the C6 sometimes stopped, and the board had no Wi-Fi:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>H_SDIO_DRV: Reset slave using GPIO[54]
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>H_SDIO_DRV: Card init success, TRANSPORT_RX_ACTIVE
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>E (4300) SD_TRANS: sd_host_wait_for_event returned 0x107
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>E (6800) H_SDIO_DRV: sdio_read_task: Failed to read data - -1 838860 838860
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>I (13070) transport: Not able to connect with ESP-Hosted slave device
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>E (14620) H_SDIO_DRV: failed to read registers
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a>I (14620) H_SDIO_DRV: Host is resetting itself, to avoid any sdio race condition
+</code></pre></div>
+<p>The problem then stayed after each restart. In the tests of 2026-10-12 on two boards, it occurred in 8 of 16 updates immediately after a USB flash.</p>
+<p><strong>The correction.</strong> <code>main/system_reset.cpp</code> changes each restart into a system reset by the RTC watchdog, on a board with <code>esp_hosted</code> (the P4 and the H2). This includes the restart after an update, and the restart that <code>esp_hosted</code> makes when its link does not start. In the tests, 24 of 24 updates were good, and 8 of 8 boards with the problem became good again. A panic is not included, because it does not use <code>esp_restart()</code>. The next boot then corrects the link in about fifteen seconds.</p>
+<p><strong>Effects:</strong></p>
+<ul>
+<li>The USB-Serial-JTAG port disconnects for one or two seconds at each restart. Connect the serial monitor again.</li>
+<li>The image that runs does the restart after an update. If a board has an image from before this correction, the problem can occur one more time.</li>
+</ul>
+<p><strong>To correct a board that has no Wi-Fi</strong>, run <code>esptool --chip esp32p4 --port COMn --before default-reset --after watchdog-reset read-mac</code>. The serial error at the end is correct. If esptool shows <code>Write timeout</code>, first run <code>openocd -c "adapter serial &lt;MAC&gt;" -f board/esp32p4-builtin.cfg -c init -c halt -c "reset run" -c shutdown</code>. The serial number selects the board, and OpenOCD must stop before you start esptool.</p>
+<p><strong>Do not use these methods in the firmware.</strong> Each one stopped the board until a reset through USB-JTAG:</p>
+<ul>
+<li><code>esp_rom_software_reset_system()</code> leaves the two cores stopped in the ROM.</li>
+<li>A watchdog stage of 20 ms resets the system again and again, because its time limit stays after the reset. Use one second, as ESP-IDF does.</li>
+<li><code>esp_cpu_stall()</code> before the reset keeps the core stopped after the reset.</li>
+</ul>
+<h2 id="what-the-part-carries">What the part carries<a class="headerlink" href="#what-the-part-carries" title="Permanent link">&para;</a></h2>
+<p>These are the results of the fourteen fixtures in the float tier, with no network, at 360 MHz:</p>
+<table>
+<thead>
+<tr>
+<th>Fixture</th>
+<th>x real time</th>
+<th>Peak heap in bytes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AC-3 mono, 2/0, 5.1</td>
+<td>0.027, 0.051, 0.181</td>
+<td>47,772 / 49,480 / 56,597</td>
+</tr>
+<tr>
+<td>AC-3 5.1 folded to Lo/Ro</td>
+<td>0.144</td>
+<td>58,645</td>
+</tr>
+<tr>
+<td>E-AC-3 2/0, and 5.1 with AHT, spectral extension and coupling</td>
+<td>0.071, 0.176</td>
+<td>76,090 / 102,342</td>
+</tr>
+<tr>
+<td>E-AC-3 §E3.5 enhanced coupling</td>
+<td>0.371</td>
+<td>129,657</td>
+</tr>
+<tr>
+<td>E-AC-3 5.1 folded to Lo/Ro, and in line mode</td>
+<td>0.182, 0.178</td>
+<td>108,730 / 102,450</td>
+</tr>
+<tr>
+<td>Atmos bed without objects</td>
+<td>0.141</td>
+<td>103,596</td>
+</tr>
+<tr>
+<td>Atmos objects, reconstructed</td>
+<td>0.354</td>
+<td>194,655</td>
+</tr>
+<tr>
+<td>Objects on 7.1.4</td>
+<td>0.417</td>
+<td>195,025</td>
+</tr>
+<tr>
+<td>E-AC-3 7.1.4: a bed and two dependent substreams</td>
+<td>0.429</td>
+<td>167,386</td>
+</tr>
+<tr>
+<td>E-AC-3 7.1.4 folded to Lo/Ro</td>
+<td>0.448</td>
+<td>173,794</td>
+</tr>
+</tbody>
+</table>
+<p>All rows are in real time. There is no recorded run of the fixed-point tier on this part.</p>
+<h2 id="measured-on-a-board">Measured, on a board<a class="headerlink" href="#measured-on-a-board" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Board</td>
+<td>DFRobot FireBeetle 2 ESP32-P4, chip revision v1.3, 360 MHz</td>
+</tr>
+<tr>
+<td>Flash</td>
+<td>16 MB in DIO mode at 80 MHz. <code>hearth_sink</code> uses QIO mode (<a href="#flash-mode">Flash mode</a>)</td>
+</tr>
+<tr>
+<td>Tools</td>
+<td>ESP-IDF v6.1, GCC esp-15.2.0_20251204</td>
+</tr>
+<tr>
+<td>Options</td>
+<td><code>-Os</code>, with <code>-O2</code> for the important decoder files (<code>ICLFORGE_MINIMAL_HOT_O2</code>, the default). Task watchdog off</td>
+</tr>
+</tbody>
+</table>
+<p>The probe decodes six frames of each fixture. The time does not include the level and hash checks.</p>
+<h3 id="decode-time">Decode time<a class="headerlink" href="#decode-time" title="Permanent link">&para;</a></h3>
+<p>A frame has 32,000 microseconds of audio.</p>
+<table>
+<thead>
+<tr>
+<th>Fixture</th>
+<th style="text-align: right;">us/frame</th>
+<th style="text-align: right;">x real time</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ac3_mono</code></td>
+<td style="text-align: right;">864</td>
+<td style="text-align: right;">0.027</td>
+</tr>
+<tr>
+<td><code>ac3_stereo</code></td>
+<td style="text-align: right;">1,633</td>
+<td style="text-align: right;">0.051</td>
+</tr>
+<tr>
+<td><code>ac3_fold</code> 5.1 to Lo/Ro</td>
+<td style="text-align: right;">4,618</td>
+<td style="text-align: right;">0.144</td>
+</tr>
+<tr>
+<td><code>eac3_atmos_bed</code></td>
+<td style="text-align: right;">4,536</td>
+<td style="text-align: right;">0.141</td>
+</tr>
+<tr>
+<td><code>eac3_stereo</code></td>
+<td style="text-align: right;">2,273</td>
+<td style="text-align: right;">0.071</td>
+</tr>
+<tr>
+<td><code>eac3</code> 5.1, AHT, spectral extension, coupling</td>
+<td style="text-align: right;">5,663</td>
+<td style="text-align: right;">0.176</td>
+</tr>
+<tr>
+<td><code>ac3</code> 5.1</td>
+<td style="text-align: right;">5,804</td>
+<td style="text-align: right;">0.181</td>
+</tr>
+<tr>
+<td><code>eac3_fold</code> 5.1 to Lo/Ro</td>
+<td style="text-align: right;">5,849</td>
+<td style="text-align: right;">0.182</td>
+</tr>
+<tr>
+<td><code>eac3_line</code> 5.1, line mode</td>
+<td style="text-align: right;">5,721</td>
+<td style="text-align: right;">0.178</td>
+</tr>
+<tr>
+<td><code>eac3_ecpl</code> 5.1, enhanced coupling</td>
+<td style="text-align: right;">11,880</td>
+<td style="text-align: right;">0.371</td>
+</tr>
+<tr>
+<td><code>eac3_atmos_objects</code></td>
+<td style="text-align: right;">11,357</td>
+<td style="text-align: right;">0.354</td>
+</tr>
+<tr>
+<td><code>eac3_atmos_render</code> onto 7.1.4 (1,638 of it to put the objects onto the speakers)</td>
+<td style="text-align: right;">13,360</td>
+<td style="text-align: right;">0.417</td>
+</tr>
+<tr>
+<td><code>eac3_714</code> 7.1.4</td>
+<td style="text-align: right;">13,741</td>
+<td style="text-align: right;">0.429</td>
+</tr>
+<tr>
+<td><code>eac3_714_fold</code> 7.1.4 to Lo/Ro</td>
+<td style="text-align: right;">14,337</td>
+<td style="text-align: right;">0.448</td>
+</tr>
+</tbody>
+</table>
+<h3 id="memory">Memory<a class="headerlink" href="#memory" title="Permanent link">&para;</a></h3>
+<p>The figures are bytes of internal RAM (<code>MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT</code>):</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th style="text-align: right;">Bytes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Free at boot</td>
+<td style="text-align: right;">514,820</td>
+</tr>
+<tr>
+<td>Largest block at boot</td>
+<td style="text-align: right;">385,024</td>
+</tr>
+<tr>
+<td>Free after all fourteen fixtures</td>
+<td style="text-align: right;">514,564</td>
+</tr>
+<tr>
+<td>Largest block after</td>
+<td style="text-align: right;">294,912</td>
+</tr>
+<tr>
+<td>Highest peak (<code>eac3_atmos_render</code>)</td>
+<td style="text-align: right;">195,025</td>
+</tr>
+<tr>
+<td>Not released after the end</td>
+<td style="text-align: right;">12</td>
+</tr>
+<tr>
+<td>Main task stack left of 40,960</td>
+<td style="text-align: right;">20,272</td>
+</tr>
+</tbody>
+</table>
+<p>The highest peak is 38 % of the free memory at boot. The image has 357,368 bytes.</p>
+<h3 id="stream-set">Stream set<a class="headerlink" href="#stream-set" title="Permanent link">&para;</a></h3>
+<p>The probe also decoded the eleven <code>714-*.ec3</code> files of <code>firmware/hearth-sink/www/</code>. Each file uses one combination of Annex E coding tools at 7.1.4. All levels agree with <code>levels_714</code> in <code>streams.json</code>, and all files are in real time:</p>
+<table>
+<thead>
+<tr>
+<th>Stream</th>
+<th style="text-align: right;">Access units</th>
+<th style="text-align: right;">us/frame</th>
+<th style="text-align: right;">x real time</th>
+<th style="text-align: right;">Peak heap</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>714-none.ec3</code></td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">9,924</td>
+<td style="text-align: right;">0.310</td>
+<td style="text-align: right;">166,930</td>
+</tr>
+<tr>
+<td><code>714-cpl.ec3</code></td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">10,427</td>
+<td style="text-align: right;">0.325</td>
+<td style="text-align: right;">168,014</td>
+</tr>
+<tr>
+<td><code>714-ecpl.ec3</code></td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">22,415</td>
+<td style="text-align: right;"><strong>0.700</strong></td>
+<td style="text-align: right;">196,803</td>
+</tr>
+<tr>
+<td><code>714-spx.ec3</code></td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">11,226</td>
+<td style="text-align: right;">0.350</td>
+<td style="text-align: right;">166,662</td>
+</tr>
+<tr>
+<td><code>714-aht.ec3</code></td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">11,849</td>
+<td style="text-align: right;">0.370</td>
+<td style="text-align: right;">167,886</td>
+</tr>
+<tr>
+<td><code>714-tpn.ec3</code></td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">9,976</td>
+<td style="text-align: right;">0.311</td>
+<td style="text-align: right;">256,584</td>
+</tr>
+<tr>
+<td><code>714-all.ec3</code></td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">12,686</td>
+<td style="text-align: right;">0.396</td>
+<td style="text-align: right;">167,629</td>
+</tr>
+<tr>
+<td><code>714-walk.ec3</code></td>
+<td style="text-align: right;">150 (4.8 s)</td>
+<td style="text-align: right;">10,528</td>
+<td style="text-align: right;">0.329</td>
+<td style="text-align: right;">168,426</td>
+</tr>
+<tr>
+<td><code>714-tones.ec3</code></td>
+<td style="text-align: right;">63 (2.0 s)</td>
+<td style="text-align: right;">10,469</td>
+<td style="text-align: right;">0.327</td>
+<td style="text-align: right;">166,890</td>
+</tr>
+<tr>
+<td><code>714-blocks2.ec3</code></td>
+<td style="text-align: right;">47 (2-block syncframes)</td>
+<td style="text-align: right;">4,286</td>
+<td style="text-align: right;">0.133</td>
+<td style="text-align: right;">80,922</td>
+</tr>
+<tr>
+<td><code>714-blocks3.ec3</code></td>
+<td style="text-align: right;">32 (3-block syncframes)</td>
+<td style="text-align: right;">5,898</td>
+<td style="text-align: right;">0.184</td>
+<td style="text-align: right;">102,722</td>
+</tr>
+</tbody>
+</table>
+<p>Enhanced coupling (<code>714-ecpl</code>) is the slowest. Transient pre-noise (<code>714-tpn</code>) uses the most memory. In <code>streams.json</code>, these two files need PSRAM, but this part has sufficient internal RAM for them. The last two files have shorter syncframes, so each one takes less time.</p>
+<h2 id="ac-4">AC-4<a class="headerlink" href="#ac-4" title="Permanent link">&para;</a></h2>
+<p><code>CONFIG_ICLFORGE_AC4</code> adds the AC-4 inspector, core and decoder of <code>libs/ac4</code> to the component. It uses single precision and the smallest profile (<code>ICLFORGE_MINIMAL_AC4</code>). The player then also reads a stream that starts with an AC-4 sync word. The ring, the renderer and the sinks are the same as for AC-3 and E-AC-3.</p>
+<h3 id="how-it-was-measured">How it was measured<a class="headerlink" href="#how-it-was-measured" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Board.</strong> FireBeetle 2, v1.3, 360 MHz, with Wi-Fi, mDNS, the Sendspin player and the HTTP source on.</li>
+<li><strong>Configuration.</strong> <code>sdkconfig.p4</code> and <code>sdkconfig.ac4</code>, with a 64 KB decode stack. The heap includes the PSRAM, but not the <a href="#the-low-power-sram">low-power SRAM</a>. The allocation policy is the default of ESP-IDF.</li>
+<li><strong>Streams.</strong> Twenty plays of ten-second music streams from the Dolby encoder (DEE), at 23.44, 23.976, 24, 25 and 29.97 fps. A desktop sends them over HTTP, and <code>POST /play</code> plays them.</li>
+<li><strong>Output.</strong> A null sink, which returns immediately. A play thus runs as fast as the decoder.</li>
+<li><strong>Time.</strong> The time of the decode task, minus the time for the layout, the sink and the PCM hash. A frame has 2,048 samples at 48 kHz (42.7 ms), or 1,920, 2,002 or 1,602 at other frame rates. The first frame is not included, because it does the initial setup.</li>
+<li><strong>Heap.</strong> The peak of the memory that the play took, from internal RAM and PSRAM.</li>
+</ul>
+<p>Two boots of the same image can differ by about 1 ms for each frame.</p>
+<h3 id="what-it-decodes-in-real-time">What it decodes in real time<a class="headerlink" href="#what-it-decodes-in-real-time" title="Permanent link">&para;</a></h3>
+<p>These are the results with the current decoder (2026-10-11), with the firmware in PSRAM and the second core on:</p>
+<table>
+<thead>
+<tr>
+<th>Layout</th>
+<th>Codec mode</th>
+<th style="text-align: right;">x real time</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2.0</td>
+<td>SIMPLE</td>
+<td style="text-align: right;">0.15</td>
+</tr>
+<tr>
+<td>2.0</td>
+<td>A-SPX</td>
+<td style="text-align: right;">0.21</td>
+</tr>
+<tr>
+<td>2.0</td>
+<td>A-SPX, with the frame-rate converter (23.976, 24, 25 and 29.97 fps)</td>
+<td style="text-align: right;">0.31 to 0.38</td>
+</tr>
+<tr>
+<td>5.1</td>
+<td>SIMPLE</td>
+<td style="text-align: right;">0.39</td>
+</tr>
+<tr>
+<td>5.1</td>
+<td>A-SPX</td>
+<td style="text-align: right;">0.52</td>
+</tr>
+<tr>
+<td>5.1</td>
+<td>A-SPX, A-CPL mode 2</td>
+<td style="text-align: right;">0.58</td>
+</tr>
+<tr>
+<td>5.1</td>
+<td>A-SPX, A-CPL mode 3</td>
+<td style="text-align: right;">0.62</td>
+</tr>
+<tr>
+<td>5.1.4</td>
+<td>S-CPL</td>
+<td style="text-align: right;">0.94</td>
+</tr>
+<tr>
+<td>5.1.4</td>
+<td>A-SPX, with A-CPL mode 2 or S-CPL</td>
+<td style="text-align: right;"><strong>1.15</strong>, too slow</td>
+</tr>
+<tr>
+<td>5.1.4 folded to 2.0</td>
+<td>All three</td>
+<td style="text-align: right;">0.76 to 0.98</td>
+</tr>
+</tbody>
+</table>
+<p>AC-3 and E-AC-3 5.1 through the same image take 0.16, and E-AC-3 7.1.4 takes 0.35.</p>
+<p><a href="#the-next-frames-syntax-on-the-second-core">The next frame's syntax on the second core</a> has the full table. The sections before it have measurements of older decoders on one core. They show where the time goes, and why the settings are as they are.</p>
+<h3 id="decode-time-and-memory">Decode time and memory<a class="headerlink" href="#decode-time-and-memory" title="Permanent link">&para;</a></h3>
+<p>This table is from 2026-10-02: one core, with the firmware in flash (QIO mode). The time of the current decoder is shorter. The memory columns show the memory of each stream. "512-byte policy" is the time when allocations above 512 bytes go to PSRAM first (<a href="#allocation-policy">Allocation policy</a>).</p>
+<table>
+<thead>
+<tr>
+<th>Stream</th>
+<th>Codec mode</th>
+<th>To</th>
+<th style="text-align: right;">us/frame</th>
+<th style="text-align: right;">x real time</th>
+<th style="text-align: right;">512-byte policy</th>
+<th style="text-align: right;">First frame s</th>
+<th style="text-align: right;">Peak heap MB</th>
+<th style="text-align: right;">Lowest free internal RAM KB</th>
+<th style="text-align: right;">Stack left KB</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>20-music-192</code></td>
+<td>SIMPLE</td>
+<td>2.0</td>
+<td style="text-align: right;">12,039</td>
+<td style="text-align: right;">0.28</td>
+<td style="text-align: right;">0.35</td>
+<td style="text-align: right;">0.30</td>
+<td style="text-align: right;">0.58</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">46.1</td>
+</tr>
+<tr>
+<td><code>20-music-96</code></td>
+<td>A-SPX</td>
+<td>2.0</td>
+<td style="text-align: right;">15,800</td>
+<td style="text-align: right;">0.37</td>
+<td style="text-align: right;">0.43</td>
+<td style="text-align: right;">0.31</td>
+<td style="text-align: right;">0.63</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">42.8</td>
+</tr>
+<tr>
+<td><code>51-music-384</code></td>
+<td>SIMPLE</td>
+<td>2.0</td>
+<td style="text-align: right;">25,781</td>
+<td style="text-align: right;">0.60</td>
+<td style="text-align: right;">0.72</td>
+<td style="text-align: right;">0.31</td>
+<td style="text-align: right;">1.02</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">45.3</td>
+</tr>
+<tr>
+<td><code>51-music-384</code></td>
+<td>SIMPLE</td>
+<td>5.1</td>
+<td style="text-align: right;">27,400</td>
+<td style="text-align: right;">0.64</td>
+<td style="text-align: right;">0.73</td>
+<td style="text-align: right;">0.31</td>
+<td style="text-align: right;">1.06</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">45.3</td>
+</tr>
+<tr>
+<td><code>51-music-192</code></td>
+<td>A-SPX</td>
+<td>2.0</td>
+<td style="text-align: right;">32,553</td>
+<td style="text-align: right;">0.76</td>
+<td style="text-align: right;">0.89</td>
+<td style="text-align: right;">0.31</td>
+<td style="text-align: right;">1.08</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">42.8</td>
+</tr>
+<tr>
+<td><code>51-music-192</code></td>
+<td>A-SPX</td>
+<td>5.1</td>
+<td style="text-align: right;">35,589</td>
+<td style="text-align: right;">0.83</td>
+<td style="text-align: right;">0.96</td>
+<td style="text-align: right;">0.31</td>
+<td style="text-align: right;">1.12</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">42.8</td>
+</tr>
+<tr>
+<td><code>51-music-128</code></td>
+<td>A-SPX, A-CPL 2</td>
+<td>2.0</td>
+<td style="text-align: right;">35,536</td>
+<td style="text-align: right;">0.83</td>
+<td style="text-align: right;">0.95</td>
+<td style="text-align: right;">0.31</td>
+<td style="text-align: right;">1.21</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">43.0</td>
+</tr>
+<tr>
+<td><code>51-music-128</code></td>
+<td>A-SPX, A-CPL 2</td>
+<td>5.1</td>
+<td style="text-align: right;">38,823</td>
+<td style="text-align: right;">0.91</td>
+<td style="text-align: right;">1.03</td>
+<td style="text-align: right;">0.31</td>
+<td style="text-align: right;">1.25</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">42.8</td>
+</tr>
+<tr>
+<td><code>51-music-96</code></td>
+<td>A-SPX, A-CPL 3</td>
+<td>2.0</td>
+<td style="text-align: right;">45,449</td>
+<td style="text-align: right;">1.06</td>
+<td style="text-align: right;">1.18</td>
+<td style="text-align: right;">0.30</td>
+<td style="text-align: right;">1.32</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">35.4</td>
+</tr>
+<tr>
+<td><code>51-music-96</code></td>
+<td>A-SPX, A-CPL 3</td>
+<td>5.1</td>
+<td style="text-align: right;">48,689</td>
+<td style="text-align: right;">1.14</td>
+<td style="text-align: right;">1.26</td>
+<td style="text-align: right;">0.31</td>
+<td style="text-align: right;">1.36</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">35.4</td>
+</tr>
+<tr>
+<td><code>514-music-256</code></td>
+<td>A-SPX, A-CPL 2</td>
+<td>2.0</td>
+<td style="text-align: right;">66,867</td>
+<td style="text-align: right;">1.57</td>
+<td style="text-align: right;">1.72</td>
+<td style="text-align: right;">0.34</td>
+<td style="text-align: right;">1.78</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">42.9</td>
+</tr>
+<tr>
+<td><code>514-music-256</code></td>
+<td>A-SPX, A-CPL 2</td>
+<td>5.1.4</td>
+<td style="text-align: right;">78,306</td>
+<td style="text-align: right;">1.83</td>
+<td style="text-align: right;">1.98</td>
+<td style="text-align: right;">0.35</td>
+<td style="text-align: right;">2.06</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">42.9</td>
+</tr>
+<tr>
+<td><code>514-music-512</code></td>
+<td>A-SPX, S-CPL</td>
+<td>2.0</td>
+<td style="text-align: right;">70,968</td>
+<td style="text-align: right;">1.66</td>
+<td style="text-align: right;">1.82</td>
+<td style="text-align: right;">0.34</td>
+<td style="text-align: right;">1.84</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">42.9</td>
+</tr>
+<tr>
+<td><code>514-music-512</code></td>
+<td>A-SPX, S-CPL</td>
+<td>5.1.4</td>
+<td style="text-align: right;">81,240</td>
+<td style="text-align: right;">1.90</td>
+<td style="text-align: right;">2.08</td>
+<td style="text-align: right;">0.36</td>
+<td style="text-align: right;">2.13</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">42.8</td>
+</tr>
+<tr>
+<td><code>514-music-768</code></td>
+<td>S-CPL</td>
+<td>2.0</td>
+<td style="text-align: right;">57,022</td>
+<td style="text-align: right;">1.34</td>
+<td style="text-align: right;">1.50</td>
+<td style="text-align: right;">0.35</td>
+<td style="text-align: right;">1.89</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">45.0</td>
+</tr>
+<tr>
+<td><code>514-music-768</code></td>
+<td>S-CPL</td>
+<td>5.1.4</td>
+<td style="text-align: right;">66,947</td>
+<td style="text-align: right;">1.57</td>
+<td style="text-align: right;">1.73</td>
+<td style="text-align: right;">0.36</td>
+<td style="text-align: right;">2.18</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">45.0</td>
+</tr>
+<tr>
+<td><code>ims-music-64-23976</code></td>
+<td>A-SPX, 23.976 fps</td>
+<td>2.0</td>
+<td style="text-align: right;">28,502</td>
+<td style="text-align: right;">0.68</td>
+<td style="text-align: right;">0.77</td>
+<td style="text-align: right;">0.30</td>
+<td style="text-align: right;">0.82</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">43.0</td>
+</tr>
+<tr>
+<td><code>ims-music-64-24</code></td>
+<td>A-SPX, 24 fps</td>
+<td>2.0</td>
+<td style="text-align: right;">21,329</td>
+<td style="text-align: right;">0.51</td>
+<td style="text-align: right;">0.58</td>
+<td style="text-align: right;">0.28</td>
+<td style="text-align: right;">0.63</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">43.0</td>
+</tr>
+<tr>
+<td><code>ims-music-64-25</code></td>
+<td>A-SPX, 25 fps</td>
+<td>2.0</td>
+<td style="text-align: right;">21,257</td>
+<td style="text-align: right;">0.53</td>
+<td style="text-align: right;">0.61</td>
+<td style="text-align: right;">0.30</td>
+<td style="text-align: right;">0.64</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">42.9</td>
+</tr>
+<tr>
+<td><code>ims-music-64-2997</code></td>
+<td>A-SPX, 29.97 fps</td>
+<td>2.0</td>
+<td style="text-align: right;">22,978</td>
+<td style="text-align: right;">0.69</td>
+<td style="text-align: right;">0.80</td>
+<td style="text-align: right;">0.24</td>
+<td style="text-align: right;">0.75</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">43.0</td>
+</tr>
+</tbody>
+</table>
+<p>The number at the end of a stream name is its bit rate in kbit/s, and then its frame rate. The <code>ims-</code> streams are immersive stereo.</p>
+<p>The standard also permits core decoding of the three 5.1.4 streams:</p>
+<table>
+<thead>
+<tr>
+<th>Stream</th>
+<th>To</th>
+<th style="text-align: right;">us/frame</th>
+<th style="text-align: right;">x real time</th>
+<th style="text-align: right;">512-byte policy</th>
+<th style="text-align: right;">First frame s</th>
+<th style="text-align: right;">Peak heap MB</th>
+<th style="text-align: right;">Lowest free internal RAM KB</th>
+<th style="text-align: right;">Stack left KB</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>514-music-256</code></td>
+<td>2.0</td>
+<td style="text-align: right;">44,971</td>
+<td style="text-align: right;">1.05</td>
+<td style="text-align: right;">1.19</td>
+<td style="text-align: right;">0.32</td>
+<td style="text-align: right;">1.44</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">42.8</td>
+</tr>
+<tr>
+<td><code>514-music-256</code></td>
+<td>5.1.4</td>
+<td style="text-align: right;">52,703</td>
+<td style="text-align: right;">1.24</td>
+<td style="text-align: right;">1.38</td>
+<td style="text-align: right;">0.34</td>
+<td style="text-align: right;">1.63</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">42.8</td>
+</tr>
+<tr>
+<td><code>514-music-512</code></td>
+<td>2.0</td>
+<td style="text-align: right;">59,393</td>
+<td style="text-align: right;">1.39</td>
+<td style="text-align: right;">1.57</td>
+<td style="text-align: right;">0.33</td>
+<td style="text-align: right;">1.66</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">42.8</td>
+</tr>
+<tr>
+<td><code>514-music-512</code></td>
+<td>5.1.4</td>
+<td style="text-align: right;">67,376</td>
+<td style="text-align: right;">1.58</td>
+<td style="text-align: right;">1.75</td>
+<td style="text-align: right;">0.35</td>
+<td style="text-align: right;">1.86</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">42.8</td>
+</tr>
+<tr>
+<td><code>514-music-768</code></td>
+<td>2.0</td>
+<td style="text-align: right;">45,236</td>
+<td style="text-align: right;">1.06</td>
+<td style="text-align: right;">1.23</td>
+<td style="text-align: right;">0.33</td>
+<td style="text-align: right;">1.70</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">45.0</td>
+</tr>
+<tr>
+<td><code>514-music-768</code></td>
+<td>5.1.4</td>
+<td style="text-align: right;">52,902</td>
+<td style="text-align: right;">1.24</td>
+<td style="text-align: right;">1.41</td>
+<td style="text-align: right;">0.35</td>
+<td style="text-align: right;">1.88</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">45.0</td>
+</tr>
+</tbody>
+</table>
+<h3 id="what-d14as-third-part-changed">What D14a's third part changed<a class="headerlink" href="#what-d14as-third-part-changed" title="Permanent link">&para;</a></h3>
+<p>The name D14a to D14i is a step of the AC-4 work. This step (2026-09-29) made a frame 1.1 to 2.5 times faster:</p>
+<ul>
+<li>The QMF bank uses separate planes for the real and imaginary parts.</li>
+<li>The bit reader has a cache, and the Huffman decoder uses tables.</li>
+<li>Each substream has one transform buffer.</li>
+</ul>
+<p>The decode task now uses 20 to 24 KB of its stack, not 49 to 50.</p>
+<h3 id="what-d14e-changed">What D14e changed<a class="headerlink" href="#what-d14e-changed" title="Permanent link">&para;</a></h3>
+<p>This step (2026-10-02) made a frame 30 % to 72 % faster, and did not change the PCM. It had three changes to the code and two settings:</p>
+<table>
+<thead>
+<tr>
+<th>Change</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Transforms.</strong> One FFT function for each radix and direction (<code>dsp/fft_kernels.hpp</code>), and <code>Imdct::inverse_overlap()</code> in one pass</td>
+<td>The inverse transform of a 5.1 SIMPLE frame takes 5.4 ms, not 8.0. A-SPX takes 8.3 ms for a 5.1 frame, not 16.0, because it keeps the polynomials of its cubic fit</td>
+</tr>
+<tr>
+<td><strong>A-CPL.</strong> The interpolation runs one time for each group of subbands that share a parameter</td>
+<td>Mode 2 takes 7.7 ms, not 28.3. Mode 3 takes 21.6 ms, not 116.6</td>
+</tr>
+<tr>
+<td><strong>Reconstruction and output.</strong> Fewer copies, and a table for the scale factor gains</td>
+<td>The reconstruction of a 5.1 SIMPLE frame takes 8.1 ms, not 15.7</td>
+</tr>
+<tr>
+<td><strong>Compiler.</strong> <code>-O3</code> for the kernels, and <code>-O2</code> for thirteen decoder files</td>
+<td>4 to 7 ms less for a 5.1 frame. The cost is 80 KB of flash</td>
+</tr>
+<tr>
+<td><strong>Flash in QIO mode</strong></td>
+<td>14 % to 25 % less (<a href="#flash-mode">Flash mode</a>)</td>
+</tr>
+</tbody>
+</table>
+<p>These settings were tried, but are not in use:</p>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Effect at 5.1</th>
+<th>Cost</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>-funroll-loops</code> for the kernels at <code>-O2</code></td>
+<td>1.3 to 3.2 ms less</td>
+<td>21 KB of flash more than <code>-O2</code></td>
+</tr>
+<tr>
+<td><code>-O3 -funroll-loops</code> for the kernels</td>
+<td>The same as <code>-O3</code></td>
+<td>31 KB more than <code>-O2</code></td>
+</tr>
+<tr>
+<td><code>-O2 -funroll-loops -fschedule-insns -fsched-pressure</code> for the kernels</td>
+<td>1.3 to 2.8 ms less</td>
+<td>21 KB more than <code>-O2</code></td>
+</tr>
+<tr>
+<td><code>-O3</code> also for the decoder files</td>
+<td>None</td>
+<td>73 KB more than <code>-O2</code></td>
+</tr>
+<tr>
+<td>L2 cache of 256 KB</td>
+<td>2.6 to 3.7 ms less</td>
+<td>128 KB of internal RAM. 1 KB was free at the end of a play</td>
+</tr>
+<tr>
+<td>L2 line of 128 bytes</td>
+<td>0.6 to 2.2 ms less, about the variation between two boots</td>
+<td>Three of nine plays stopped</td>
+</tr>
+<tr>
+<td>The automatic prefetch of the cache, from the ROM</td>
+<td>Not measured</td>
+<td>The board had a panic, and then started again and again until a watchdog reset</td>
+</tr>
+<tr>
+<td>Flash at 120 MHz</td>
+<td>Not measured</td>
+<td>It needs <code>IDF_EXPERIMENTAL_FEATURES</code></td>
+</tr>
+</tbody>
+</table>
+<p>The vector extension of the P4 works with integers, so it cannot give the same bits as the <code>float</code> kernels.</p>
+<h3 id="where-a-frame-goes">Where a frame goes<a class="headerlink" href="#where-a-frame-goes" title="Permanent link">&para;</a></h3>
+<p>This table has the microseconds of each stage, on one core with the firmware in flash (2026-10-02). The parse column is the syntax and the Huffman decoding. The reconstruct column is the spectral reconstruction, the stereo and channel processing, the downmix, DRC and the output.</p>
+<table>
+<thead>
+<tr>
+<th>Stream</th>
+<th>To</th>
+<th style="text-align: right;">parse</th>
+<th style="text-align: right;">reconstruct</th>
+<th style="text-align: right;">imdct</th>
+<th style="text-align: right;">QMF analysis</th>
+<th style="text-align: right;">QMF synthesis</th>
+<th style="text-align: right;">A-SPX</th>
+<th style="text-align: right;">A-CPL</th>
+<th style="text-align: right;">converter</th>
+<th style="text-align: right;">frame</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>20-music-192</code></td>
+<td>2.0</td>
+<td style="text-align: right;">4,373</td>
+<td style="text-align: right;">2,139</td>
+<td style="text-align: right;">1,422</td>
+<td style="text-align: right;">2,231</td>
+<td style="text-align: right;">1,830</td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;">12,039</td>
+</tr>
+<tr>
+<td><code>20-music-96</code></td>
+<td>2.0</td>
+<td style="text-align: right;">4,063</td>
+<td style="text-align: right;">3,350</td>
+<td style="text-align: right;">1,341</td>
+<td style="text-align: right;">2,172</td>
+<td style="text-align: right;">1,934</td>
+<td style="text-align: right;">2,894</td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;">15,800</td>
+</tr>
+<tr>
+<td><code>51-music-384</code></td>
+<td>2.0</td>
+<td style="text-align: right;">6,810</td>
+<td style="text-align: right;">6,591</td>
+<td style="text-align: right;">4,284</td>
+<td style="text-align: right;">6,001</td>
+<td style="text-align: right;">2,012</td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;">25,781</td>
+</tr>
+<tr>
+<td><code>51-music-384</code></td>
+<td>5.1</td>
+<td style="text-align: right;">6,625</td>
+<td style="text-align: right;">4,497</td>
+<td style="text-align: right;">4,209</td>
+<td style="text-align: right;">5,963</td>
+<td style="text-align: right;">5,902</td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;">27,400</td>
+</tr>
+<tr>
+<td><code>51-music-192</code></td>
+<td>2.0</td>
+<td style="text-align: right;">6,103</td>
+<td style="text-align: right;">7,777</td>
+<td style="text-align: right;">4,071</td>
+<td style="text-align: right;">5,845</td>
+<td style="text-align: right;">1,984</td>
+<td style="text-align: right;">6,630</td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;">32,553</td>
+</tr>
+<tr>
+<td><code>51-music-192</code></td>
+<td>5.1</td>
+<td style="text-align: right;">5,981</td>
+<td style="text-align: right;">7,350</td>
+<td style="text-align: right;">4,062</td>
+<td style="text-align: right;">5,893</td>
+<td style="text-align: right;">5,525</td>
+<td style="text-align: right;">6,587</td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;">35,589</td>
+</tr>
+<tr>
+<td><code>51-music-128</code></td>
+<td>2.0</td>
+<td style="text-align: right;">5,046</td>
+<td style="text-align: right;">7,505</td>
+<td style="text-align: right;">3,931</td>
+<td style="text-align: right;">5,931</td>
+<td style="text-align: right;">1,976</td>
+<td style="text-align: right;">4,134</td>
+<td style="text-align: right;">6,820</td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;">35,536</td>
+</tr>
+<tr>
+<td><code>51-music-128</code></td>
+<td>5.1</td>
+<td style="text-align: right;">4,973</td>
+<td style="text-align: right;">7,320</td>
+<td style="text-align: right;">3,896</td>
+<td style="text-align: right;">5,936</td>
+<td style="text-align: right;">5,574</td>
+<td style="text-align: right;">4,172</td>
+<td style="text-align: right;">6,749</td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;">38,823</td>
+</tr>
+<tr>
+<td><code>51-music-96</code></td>
+<td>2.0</td>
+<td style="text-align: right;">4,369</td>
+<td style="text-align: right;">7,027</td>
+<td style="text-align: right;">3,686</td>
+<td style="text-align: right;">5,832</td>
+<td style="text-align: right;">2,001</td>
+<td style="text-align: right;">2,596</td>
+<td style="text-align: right;">19,693</td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;">45,449</td>
+</tr>
+<tr>
+<td><code>51-music-96</code></td>
+<td>5.1</td>
+<td style="text-align: right;">4,395</td>
+<td style="text-align: right;">6,574</td>
+<td style="text-align: right;">3,673</td>
+<td style="text-align: right;">5,799</td>
+<td style="text-align: right;">5,484</td>
+<td style="text-align: right;">2,618</td>
+<td style="text-align: right;">19,920</td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;">48,689</td>
+</tr>
+<tr>
+<td><code>514-music-256</code></td>
+<td>2.0</td>
+<td style="text-align: right;">9,943</td>
+<td style="text-align: right;">12,226</td>
+<td style="text-align: right;">8,738</td>
+<td style="text-align: right;">11,491</td>
+<td style="text-align: right;">2,007</td>
+<td style="text-align: right;">9,342</td>
+<td style="text-align: right;">12,867</td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;">66,867</td>
+</tr>
+<tr>
+<td><code>514-music-256</code></td>
+<td>5.1.4</td>
+<td style="text-align: right;">10,107</td>
+<td style="text-align: right;">15,243</td>
+<td style="text-align: right;">8,744</td>
+<td style="text-align: right;">11,579</td>
+<td style="text-align: right;">9,763</td>
+<td style="text-align: right;">9,460</td>
+<td style="text-align: right;">13,194</td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;">78,306</td>
+</tr>
+<tr>
+<td><code>514-music-512</code></td>
+<td>2.0</td>
+<td style="text-align: right;">17,642</td>
+<td style="text-align: right;">15,927</td>
+<td style="text-align: right;">9,192</td>
+<td style="text-align: right;">11,723</td>
+<td style="text-align: right;">2,020</td>
+<td style="text-align: right;">14,374</td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;">70,968</td>
+</tr>
+<tr>
+<td><code>514-music-512</code></td>
+<td>5.1.4</td>
+<td style="text-align: right;">17,637</td>
+<td style="text-align: right;">18,576</td>
+<td style="text-align: right;">9,160</td>
+<td style="text-align: right;">11,723</td>
+<td style="text-align: right;">9,674</td>
+<td style="text-align: right;">14,376</td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;">81,240</td>
+</tr>
+<tr>
+<td><code>514-music-768</code></td>
+<td>2.0</td>
+<td style="text-align: right;">19,142</td>
+<td style="text-align: right;">14,518</td>
+<td style="text-align: right;">9,402</td>
+<td style="text-align: right;">11,870</td>
+<td style="text-align: right;">1,982</td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;">57,022</td>
+</tr>
+<tr>
+<td><code>514-music-768</code></td>
+<td>5.1.4</td>
+<td style="text-align: right;">18,555</td>
+<td style="text-align: right;">17,516</td>
+<td style="text-align: right;">9,373</td>
+<td style="text-align: right;">11,717</td>
+<td style="text-align: right;">9,687</td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;">66,947</td>
+</tr>
+<tr>
+<td><code>ims-music-64-23976</code></td>
+<td>2.0</td>
+<td style="text-align: right;">3,389</td>
+<td style="text-align: right;">3,051</td>
+<td style="text-align: right;">1,415</td>
+<td style="text-align: right;">1,938</td>
+<td style="text-align: right;">2,013</td>
+<td style="text-align: right;">2,380</td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;">14,108</td>
+<td style="text-align: right;">28,502</td>
+</tr>
+<tr>
+<td><code>ims-music-64-24</code></td>
+<td>2.0</td>
+<td style="text-align: right;">3,467</td>
+<td style="text-align: right;">2,956</td>
+<td style="text-align: right;">1,439</td>
+<td style="text-align: right;">1,946</td>
+<td style="text-align: right;">1,662</td>
+<td style="text-align: right;">2,379</td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;">7,320</td>
+<td style="text-align: right;">21,329</td>
+</tr>
+<tr>
+<td><code>ims-music-64-25</code></td>
+<td>2.0</td>
+<td style="text-align: right;">3,409</td>
+<td style="text-align: right;">2,990</td>
+<td style="text-align: right;">1,195</td>
+<td style="text-align: right;">2,048</td>
+<td style="text-align: right;">1,794</td>
+<td style="text-align: right;">2,467</td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;">7,181</td>
+<td style="text-align: right;">21,257</td>
+</tr>
+<tr>
+<td><code>ims-music-64-2997</code></td>
+<td>2.0</td>
+<td style="text-align: right;">3,296</td>
+<td style="text-align: right;">2,579</td>
+<td style="text-align: right;">998</td>
+<td style="text-align: right;">1,614</td>
+<td style="text-align: right;">1,577</td>
+<td style="text-align: right;">1,964</td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;">10,761</td>
+<td style="text-align: right;">22,978</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>The parse time increases with the bit rate.</li>
+<li>The QMF banks take 0.8 to 1.1 ms for each channel and frame.</li>
+<li>A-CPL takes the same time at 2.0 and at 5.1, because its decorrelators run before the fold.</li>
+</ul>
+<h3 id="allocation-policy">Allocation policy<a class="headerlink" href="#allocation-policy" title="Permanent link">&para;</a></h3>
+<p>By default, ESP-IDF puts allocations below 16 KB in internal RAM while there is space (<code>CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL</code>). <code>sdkconfig.ac4</code> keeps this default, because it is the fastest on this part.</p>
+<p>With a limit of 512 bytes, 281 to 298 KB of internal RAM stay free, but the decode is slower:</p>
+<ul>
+<li>An AC-4 frame takes 1.08 to 1.24 times as long in the twenty plays, and 1.11 to 1.16 times in core decoding.</li>
+<li>AC-3 and E-AC-3 take 1.05 to 1.5 times as long: 0.19 for AC-3 5.1, 0.25 for E-AC-3 5.1 and 0.54 for 7.1.4.</li>
+</ul>
+<h3 id="the-low-power-sram">The low-power SRAM<a class="headerlink" href="#the-low-power-sram" title="Permanent link">&para;</a></h3>
+<p>By default, ESP-IDF adds the low-power SRAM of the P4 to the heap: 32 KB at 0x50108000 (<code>CONFIG_ESP_SYSTEM_ALLOW_RTC_FAST_MEM_AS_HEAP</code>). When the main RAM is full, an allocation can come from this memory. It has no cache, and is very slow. These are the cycles for each access at 360 MHz:</p>
+<table>
+<thead>
+<tr>
+<th>Memory</th>
+<th style="text-align: right;">Load, each depends on the last</th>
+<th style="text-align: right;">Load in sequence</th>
+<th style="text-align: right;">Store in sequence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Main RAM, 8 KB</td>
+<td style="text-align: right;">6.0</td>
+<td style="text-align: right;">7.0</td>
+<td style="text-align: right;">6.0</td>
+</tr>
+<tr>
+<td>PSRAM, 8 KB, in the L1 data cache</td>
+<td style="text-align: right;">6.9</td>
+<td style="text-align: right;">7.0</td>
+<td style="text-align: right;"></td>
+</tr>
+<tr>
+<td>PSRAM, 16 MB, each load a cache miss</td>
+<td style="text-align: right;">167.2</td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;"></td>
+</tr>
+<tr>
+<td>PSRAM, 4 MB in sequence, not in the cache</td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;">18.2</td>
+<td style="text-align: right;"></td>
+</tr>
+<tr>
+<td>Low-power SRAM, 8 KB</td>
+<td style="text-align: right;">173.9</td>
+<td style="text-align: right;">194.9</td>
+<td style="text-align: right;">173.3</td>
+</tr>
+</tbody>
+</table>
+<p>The AC-4 decoder fills the main RAM, so some of its buffers went into this memory. One example is the 29.97 fps stream, where the converter took 93.8 ms for a frame. Without the low-power SRAM it takes 12.0 ms. For this reason, <code>sdkconfig.p4</code> has this line:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>CONFIG_ESP_SYSTEM_ALLOW_RTC_FAST_MEM_AS_HEAP=n
+</code></pre></div>
+<p>The heap is then 32,640 bytes smaller. The frame times of the twenty plays became 3 % to 24 % shorter, and 71 % shorter for the 29.97 fps stream. The PCM did not change. <strong>If your own project decodes AC-4 on this part, set the same option.</strong></p>
+<p>There is no recorded measurement of the 8 KB of tightly coupled memory at 0x30100000, which is also in the heap. There is also none of this option on the S3 and the C6.</p>
+<h3 id="flash-mode">Flash mode<a class="headerlink" href="#flash-mode" title="Permanent link">&para;</a></h3>
+<p><code>sdkconfig.p4</code> reads the flash in QIO mode, with four data lines (<code>CONFIG_ESPTOOLPY_FLASHMODE_QIO</code>). The default of ESP-IDF is DIO, with two. The clock is 80 MHz in the two modes. With the firmware in flash, QIO saves 14 % to 25 % of an AC-4 frame, and 4 % to 8 % of an AC-3 or E-AC-3 frame:</p>
+<table>
+<thead>
+<tr>
+<th>Stream</th>
+<th>To</th>
+<th style="text-align: right;">DIO us/frame</th>
+<th style="text-align: right;">QIO us/frame</th>
+<th style="text-align: right;">Less</th>
+<th style="text-align: right;">DIO x real time</th>
+<th style="text-align: right;">QIO x real time</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>51-music-384</code></td>
+<td>5.1</td>
+<td style="text-align: right;">35,026</td>
+<td style="text-align: right;">27,399</td>
+<td style="text-align: right;">7,627 (22%)</td>
+<td style="text-align: right;">0.82</td>
+<td style="text-align: right;">0.64</td>
+</tr>
+<tr>
+<td><code>51-music-192</code></td>
+<td>5.1</td>
+<td style="text-align: right;">42,921</td>
+<td style="text-align: right;">35,621</td>
+<td style="text-align: right;">7,300 (17%)</td>
+<td style="text-align: right;">1.00</td>
+<td style="text-align: right;">0.83</td>
+</tr>
+<tr>
+<td><code>51-music-128</code></td>
+<td>5.1</td>
+<td style="text-align: right;">46,329</td>
+<td style="text-align: right;">38,932</td>
+<td style="text-align: right;">7,397 (16%)</td>
+<td style="text-align: right;">1.08</td>
+<td style="text-align: right;">0.91</td>
+</tr>
+<tr>
+<td><code>51-music-96</code></td>
+<td>5.1</td>
+<td style="text-align: right;">56,153</td>
+<td style="text-align: right;">48,255</td>
+<td style="text-align: right;">7,898 (14%)</td>
+<td style="text-align: right;">1.32</td>
+<td style="text-align: right;">1.13</td>
+</tr>
+<tr>
+<td><code>20-music-192</code></td>
+<td>2.0</td>
+<td style="text-align: right;">14,905</td>
+<td style="text-align: right;">11,148</td>
+<td style="text-align: right;">3,757 (25%)</td>
+<td style="text-align: right;">0.35</td>
+<td style="text-align: right;">0.26</td>
+</tr>
+<tr>
+<td><code>ims-music-64-25</code></td>
+<td>2.0</td>
+<td style="text-align: right;">25,540</td>
+<td style="text-align: right;">21,206</td>
+<td style="text-align: right;">4,334 (17%)</td>
+<td style="text-align: right;">0.64</td>
+<td style="text-align: right;">0.53</td>
+</tr>
+</tbody>
+</table>
+<p><strong>The mode belongs to the bootloader, not to the application.</strong> An update over the network keeps the bootloader. If a board has a DIO bootloader, flash it one time over USB with its bootloader (<code>idf.py flash</code>, or <code>esptool write-flash @flash_args</code> from a build directory). An application that you built for QIO also runs with a DIO bootloader, but at DIO speed.</p>
+<ul>
+<li>The QIO bootloader has 24,368 bytes at the Info log level, and the maximum is 24,576. <code>CONFIG_BOOTLOADER_LOG_LEVEL_WARN</code> makes it 2.5 KB smaller.</li>
+<li>If the bootloader cannot set the QIO mode of a flash chip, it stays in DIO.</li>
+<li>If the flash of your board has no quad mode, set <code>CONFIG_ESPTOOLPY_FLASHMODE_DIO=y</code> after <code>sdkconfig.p4</code>.</li>
+</ul>
+<h3 id="the-firmware-in-psram-and-the-second-core">The firmware in PSRAM and the second core<a class="headerlink" href="#the-firmware-in-psram-and-the-second-core" title="Permanent link">&para;</a></h3>
+<p>Two changes of 2026-10-11 made a frame faster, and did not change the PCM.</p>
+<p><strong>The firmware in PSRAM</strong> (<code>CONFIG_SPIRAM_XIP_FROM_PSRAM</code>, in <code>sdkconfig.p4</code>). The code of the decoder (1.4 MB) and its constants (0.8 MB) are much larger than the caches. The PSRAM fills a cache line faster than the flash. On one core, an AC-4 frame takes 14 % to 36 % less time. AC-3 and E-AC-3 5.1 take 7 % to 8 % less, and 7.1.4 takes 2 % less.</p>
+<p>The cost is 14 KB of image, and no internal RAM. An update over the network works as before.</p>
+<p><strong>The second core</strong> (<code>CONFIG_ICLFORGE_EXAMPLE_AC4_PARALLEL</code>, in <code>sdkconfig.ac4</code>). The decoder gives work to a second task through <code>iclforge::ac4::Executor</code> (<code>libs/ac4/include/iclforge/ac4/decoder/executor.hpp</code>). To select it for one play, add <code>?parallel=off</code> or <code>?parallel=on</code> to the location. These stages use the two cores:</p>
+<ul>
+<li>the inverse transform and the QMF analysis of each channel</li>
+<li>the A-SPX elements</li>
+<li>the A-CPL slots and the three decorrelators</li>
+<li>the downmix outputs</li>
+<li>the QMF synthesis and the converter of each output.</li>
+</ul>
+<p>No task reads the data that a different task writes, so the PCM is the same. The second task exists only during a play. This made a frame 15 % to 28 % faster than one core.</p>
+<h3 id="a-cpls-interpolation-in-single-precision">A-CPL's interpolation in single precision<a class="headerlink" href="#a-cpls-interpolation-in-single-precision" title="Permanent link">&para;</a></h3>
+<p>The interpolation of the A-CPL parameters (Pseudocode 109 of Part 1) uses single precision in the <code>float</code> tier (<code>acpl::BasicInterpolator&lt;float&gt;</code>). With <code>double</code>, each operation was a software routine, about 46,000 for each frame in A-CPL mode 3. A frame in mode 3 is 14 % faster now, and a frame in mode 2 is 2 % to 3 % faster.</p>
+<p>This change moved the PCM of streams with A-CPL by some parts in 10<sup>7</sup>. The PCM of all other streams stayed the same. The P4 and the S3 give the same hash for all twenty plays, with one core or two. These are the hashes of the streams with A-CPL:</p>
+<table>
+<thead>
+<tr>
+<th>Stream</th>
+<th>Codec mode</th>
+<th>To</th>
+<th>PCM hash</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>51-music-128</code></td>
+<td>A-SPX, A-CPL 2</td>
+<td>2.0</td>
+<td><code>2bc144823ea72fde</code></td>
+</tr>
+<tr>
+<td><code>51-music-128</code></td>
+<td>A-SPX, A-CPL 2</td>
+<td>5.1</td>
+<td><code>7c91e8b9828e38c0</code></td>
+</tr>
+<tr>
+<td><code>51-music-96</code></td>
+<td>A-SPX, A-CPL 3</td>
+<td>2.0</td>
+<td><code>620448a59e186f2d</code></td>
+</tr>
+<tr>
+<td><code>51-music-96</code></td>
+<td>A-SPX, A-CPL 3</td>
+<td>5.1</td>
+<td><code>e8d63b1359038f8e</code></td>
+</tr>
+<tr>
+<td><code>514-music-256</code></td>
+<td>A-SPX, A-CPL 2</td>
+<td>2.0</td>
+<td><code>cbae570067f556d9</code></td>
+</tr>
+<tr>
+<td><code>514-music-256</code></td>
+<td>A-SPX, A-CPL 2</td>
+<td>5.1.4</td>
+<td><code>1087ea4936a6478f</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="the-next-frames-syntax-on-the-second-core">The next frame's syntax on the second core<a class="headerlink" href="#the-next-frames-syntax-on-the-second-core" title="Permanent link">&para;</a></h3>
+<p>The decoder reads the syntax of the next frame on the second core, while it reconstructs the current frame. The caller gives the two frames to <code>Decoder::decode(frame, next)</code> or <code>decode_by_block(frame, next, sink)</code>. The player thus keeps one frame, and decodes it when the next one arrives. The PCM, <code>metadata()</code> and <code>presentations()</code> are the same as without <code>next</code>. The second task has a stack of 24 KB in internal RAM on this part, and the syntax uses a maximum of 13.2 KB.</p>
+<p>This is the current result of all twenty plays (2026-10-11):</p>
+<table>
+<thead>
+<tr>
+<th>Stream</th>
+<th>Codec mode</th>
+<th>To</th>
+<th style="text-align: right;">One core, x real time</th>
+<th style="text-align: right;">Two cores, x real time</th>
+<th style="text-align: right;">us/frame</th>
+<th style="text-align: right;">Slowest frame ms</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>20-music-192</code></td>
+<td>SIMPLE</td>
+<td>2.0</td>
+<td style="text-align: right;">0.19</td>
+<td style="text-align: right;">0.15</td>
+<td style="text-align: right;">6,302</td>
+<td style="text-align: right;">17</td>
+</tr>
+<tr>
+<td><code>20-music-96</code></td>
+<td>A-SPX</td>
+<td>2.0</td>
+<td style="text-align: right;">0.24</td>
+<td style="text-align: right;">0.21</td>
+<td style="text-align: right;">8,828</td>
+<td style="text-align: right;">19</td>
+</tr>
+<tr>
+<td><code>51-music-384</code></td>
+<td>SIMPLE</td>
+<td>2.0</td>
+<td style="text-align: right;">0.48</td>
+<td style="text-align: right;">0.37</td>
+<td style="text-align: right;">15,813</td>
+<td style="text-align: right;">31</td>
+</tr>
+<tr>
+<td><code>51-music-384</code></td>
+<td>SIMPLE</td>
+<td>5.1</td>
+<td style="text-align: right;">0.53</td>
+<td style="text-align: right;">0.39</td>
+<td style="text-align: right;">16,720</td>
+<td style="text-align: right;">34</td>
+</tr>
+<tr>
+<td><code>51-music-192</code></td>
+<td>A-SPX</td>
+<td>2.0</td>
+<td style="text-align: right;">0.61</td>
+<td style="text-align: right;">0.48</td>
+<td style="text-align: right;">20,616</td>
+<td style="text-align: right;">31</td>
+</tr>
+<tr>
+<td><code>51-music-192</code></td>
+<td>A-SPX</td>
+<td>5.1</td>
+<td style="text-align: right;">0.68</td>
+<td style="text-align: right;">0.52</td>
+<td style="text-align: right;">22,359</td>
+<td style="text-align: right;">34</td>
+</tr>
+<tr>
+<td><code>51-music-128</code></td>
+<td>A-SPX, A-CPL 2</td>
+<td>2.0</td>
+<td style="text-align: right;">0.64</td>
+<td style="text-align: right;">0.53</td>
+<td style="text-align: right;">22,657</td>
+<td style="text-align: right;">29</td>
+</tr>
+<tr>
+<td><code>51-music-128</code></td>
+<td>A-SPX, A-CPL 2</td>
+<td>5.1</td>
+<td style="text-align: right;">0.72</td>
+<td style="text-align: right;">0.58</td>
+<td style="text-align: right;">24,586</td>
+<td style="text-align: right;">36</td>
+</tr>
+<tr>
+<td><code>51-music-96</code></td>
+<td>A-SPX, A-CPL 3</td>
+<td>2.0</td>
+<td style="text-align: right;">0.72</td>
+<td style="text-align: right;">0.58</td>
+<td style="text-align: right;">24,820</td>
+<td style="text-align: right;">32</td>
+</tr>
+<tr>
+<td><code>51-music-96</code></td>
+<td>A-SPX, A-CPL 3</td>
+<td>5.1</td>
+<td style="text-align: right;">0.79</td>
+<td style="text-align: right;">0.62</td>
+<td style="text-align: right;">26,353</td>
+<td style="text-align: right;">37</td>
+</tr>
+<tr>
+<td><code>514-music-256</code></td>
+<td>A-SPX, A-CPL 2</td>
+<td>2.0</td>
+<td style="text-align: right;">1.27</td>
+<td style="text-align: right;">0.98</td>
+<td style="text-align: right;">41,931</td>
+<td style="text-align: right;">52</td>
+</tr>
+<tr>
+<td><code>514-music-256</code></td>
+<td>A-SPX, A-CPL 2</td>
+<td>5.1.4</td>
+<td style="text-align: right;">1.51</td>
+<td style="text-align: right;">1.15</td>
+<td style="text-align: right;">48,958</td>
+<td style="text-align: right;">63</td>
+</tr>
+<tr>
+<td><code>514-music-512</code></td>
+<td>A-SPX, S-CPL</td>
+<td>2.0</td>
+<td style="text-align: right;">1.29</td>
+<td style="text-align: right;">0.98</td>
+<td style="text-align: right;">41,665</td>
+<td style="text-align: right;">58</td>
+</tr>
+<tr>
+<td><code>514-music-512</code></td>
+<td>A-SPX, S-CPL</td>
+<td>5.1.4</td>
+<td style="text-align: right;">1.53</td>
+<td style="text-align: right;">1.15</td>
+<td style="text-align: right;">48,954</td>
+<td style="text-align: right;">74</td>
+</tr>
+<tr>
+<td><code>514-music-768</code></td>
+<td>S-CPL</td>
+<td>2.0</td>
+<td style="text-align: right;">1.00</td>
+<td style="text-align: right;">0.76</td>
+<td style="text-align: right;">32,456</td>
+<td style="text-align: right;">58</td>
+</tr>
+<tr>
+<td><code>514-music-768</code></td>
+<td>S-CPL</td>
+<td>5.1.4</td>
+<td style="text-align: right;">1.25</td>
+<td style="text-align: right;">0.94</td>
+<td style="text-align: right;">40,024</td>
+<td style="text-align: right;">74</td>
+</tr>
+<tr>
+<td><code>ims-music-64-23976</code></td>
+<td>A-SPX, 23.976 fps</td>
+<td>2.0</td>
+<td style="text-align: right;">0.52</td>
+<td style="text-align: right;">0.38</td>
+<td style="text-align: right;">15,828</td>
+<td style="text-align: right;">282</td>
+</tr>
+<tr>
+<td><code>ims-music-64-24</code></td>
+<td>A-SPX, 24 fps</td>
+<td>2.0</td>
+<td style="text-align: right;">0.43</td>
+<td style="text-align: right;">0.32</td>
+<td style="text-align: right;">13,350</td>
+<td style="text-align: right;">273</td>
+</tr>
+<tr>
+<td><code>ims-music-64-25</code></td>
+<td>A-SPX, 25 fps</td>
+<td>2.0</td>
+<td style="text-align: right;">0.42</td>
+<td style="text-align: right;">0.31</td>
+<td style="text-align: right;">12,351</td>
+<td style="text-align: right;">24</td>
+</tr>
+<tr>
+<td><code>ims-music-64-2997</code></td>
+<td>A-SPX, 29.97 fps</td>
+<td>2.0</td>
+<td style="text-align: right;">0.53</td>
+<td style="text-align: right;">0.38</td>
+<td style="text-align: right;">12,601</td>
+<td style="text-align: right;">230</td>
+</tr>
+</tbody>
+</table>
+<p>The gain of this step is 0 % to 10 % of a frame. It is largest for streams with a high bit rate, where the syntax is a large part of the time.</p>
+<h3 id="paced-output">Paced output<a class="headerlink" href="#paced-output" title="Permanent link">&para;</a></h3>
+<p>The tables above use a null sink. An I2S sink waits until the frame is in the DMA queue, and the decode and the write are in the same task. If the decode of a frame takes longer than the queue holds, there is an underrun, also when the average is in real time.</p>
+<p>For this reason, <code>sdkconfig.p4</code> has a queue of 64 ms: 12 descriptors of 256 frames, 24 KB of internal RAM at 2.0. The default queue of 20 ms is too short for 5.1 streams. These plays through the I2S sink at 2.0 used the decoder of 2026-10-02:</p>
+<table>
+<thead>
+<tr>
+<th>Stream</th>
+<th>To</th>
+<th style="text-align: right;">Decoder x real time</th>
+<th>Queue</th>
+<th style="text-align: right;">Seconds for 10.1 s of audio</th>
+<th style="text-align: right;">Underruns</th>
+<th style="text-align: right;">Silence ms</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>20-music-192</code></td>
+<td>2.0</td>
+<td style="text-align: right;">0.28</td>
+<td>default, 20 ms</td>
+<td style="text-align: right;">10.0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td><code>51-music-192</code></td>
+<td>2.0</td>
+<td style="text-align: right;">0.76</td>
+<td>default, 20 ms</td>
+<td style="text-align: right;">13.5</td>
+<td style="text-align: right;">236</td>
+<td style="text-align: right;">3,474</td>
+</tr>
+<tr>
+<td><code>20-music-192</code></td>
+<td>2.0</td>
+<td style="text-align: right;">0.28</td>
+<td>64 ms</td>
+<td style="text-align: right;">10.0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td><code>51-music-384</code></td>
+<td>2.0</td>
+<td style="text-align: right;">0.60</td>
+<td>64 ms</td>
+<td style="text-align: right;">10.0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td><code>51-music-192</code></td>
+<td>2.0</td>
+<td style="text-align: right;">0.76</td>
+<td>64 ms</td>
+<td style="text-align: right;">10.0</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">11</td>
+</tr>
+<tr>
+<td><code>51-music-128</code></td>
+<td>2.0</td>
+<td style="text-align: right;">0.83</td>
+<td>64 ms</td>
+<td style="text-align: right;">10.0</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">3</td>
+</tr>
+<tr>
+<td><code>51-music-96</code></td>
+<td>2.0</td>
+<td style="text-align: right;">1.06</td>
+<td>64 ms</td>
+<td style="text-align: right;">11.4</td>
+<td style="text-align: right;">236</td>
+<td style="text-align: right;">1,351</td>
+</tr>
+</tbody>
+</table>
+<p>There is no recorded new run with the current decoder, which decodes all of these streams in real time.</p>
+<p>The wide TDM sink, for 5.1 and wider layouts, does not start on chip revision v1.x (<code>could not start I2S in TDM mode</code>). It starts on v3.x (<a href="../../../hearth/sink-esp32-p4/#what-changes-for-the-audio">An ESP32-P4 sink</a>). A wide TDM frame has 64 bytes, so a 64 ms queue needs 196 KB of internal RAM.</p>
+<h3 id="the-frame-rate-converter">The frame-rate converter<a class="headerlink" href="#the-frame-rate-converter" title="Permanent link">&para;</a></h3>
+<p>AC-4 streams at 23.976, 24, 25 and 29.97 fps need a frame-rate converter (Part 1 clause 6.2.15). These times are from 2026-10-02, on one core with the firmware in flash:</p>
+<table>
+<thead>
+<tr>
+<th>Stream</th>
+<th>Ratio</th>
+<th style="text-align: right;">Samples a frame</th>
+<th style="text-align: right;">us/frame</th>
+<th style="text-align: right;">x real time</th>
+<th style="text-align: right;">Converter us/frame</th>
+<th style="text-align: right;">First frame s</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ims-music-64-24</code></td>
+<td>25/24</td>
+<td style="text-align: right;">2,000</td>
+<td style="text-align: right;">21,329</td>
+<td style="text-align: right;">0.51</td>
+<td style="text-align: right;">7,320</td>
+<td style="text-align: right;">0.28</td>
+</tr>
+<tr>
+<td><code>ims-music-64-23976</code></td>
+<td>1001/960</td>
+<td style="text-align: right;">2,002</td>
+<td style="text-align: right;">28,502</td>
+<td style="text-align: right;">0.68</td>
+<td style="text-align: right;">14,108</td>
+<td style="text-align: right;">0.30</td>
+</tr>
+<tr>
+<td><code>ims-music-64-25</code></td>
+<td>15/16</td>
+<td style="text-align: right;">1,920</td>
+<td style="text-align: right;">21,257</td>
+<td style="text-align: right;">0.53</td>
+<td style="text-align: right;">7,181</td>
+<td style="text-align: right;">0.30</td>
+</tr>
+<tr>
+<td><code>ims-music-64-2997</code></td>
+<td>1001/960</td>
+<td style="text-align: right;">1,602</td>
+<td style="text-align: right;">22,978</td>
+<td style="text-align: right;">0.69</td>
+<td style="text-align: right;">10,761</td>
+<td style="text-align: right;">0.24</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Arithmetic.</strong> The filter has 94 or 100 taps for each phase, in <code>float</code>. The sum has a fixed sequence (<code>dsp/resampler_vector.hpp</code>), so the host, the Cortex-M3 leg and the board give the same samples.</li>
+<li><strong>Tables.</strong> The compiler calculates the three tables (<code>dsp/resampler_design.hpp</code>), without calls to the C library. A table has only half of the phases, because the other half is the same in the opposite direction. The three tables have 196,464 bytes in the image.</li>
+<li><strong>Memory.</strong> The filter copies its table into RAM, because the flash is too slow for the 188 KB table of 1001/960. That table goes to PSRAM. The two small tables (4.9 and 3.2 KB) go to internal RAM.</li>
+</ul>
+<h3 id="float-output-on-the-host-the-cortex-m3-leg-and-the-board">Float output on the host, the Cortex-M3 leg and the board<a class="headerlink" href="#float-output-on-the-host-the-cortex-m3-leg-and-the-board" title="Permanent link">&para;</a></h3>
+<p>The <code>float</code> decoder must give identical output on all machines. <code>testdata/ac4-probe-pcm-hashes.json</code> has the hashes of the six probe fixtures, for the x86-64 host and the Cortex-M3 under QEMU. The hashes of the board are the same (FNV-1a of the sample bits):</p>
+<table>
+<thead>
+<tr>
+<th>Fixture</th>
+<th>Hash</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ac4_20_music</code></td>
+<td><code>f860e51f602ae753</code></td>
+</tr>
+<tr>
+<td><code>ac4_20_acpl</code></td>
+<td><code>e8b8cfa716dd0e1c</code></td>
+</tr>
+<tr>
+<td><code>ac4_51_music</code></td>
+<td><code>6d36d7d2e8a070e9</code></td>
+</tr>
+<tr>
+<td><code>ac4_51_acpl</code></td>
+<td><code>dc9687f3f1be5f67</code></td>
+</tr>
+<tr>
+<td><code>ac4_514_tones</code></td>
+<td><code>e3c8eeec6565b940</code></td>
+</tr>
+<tr>
+<td><code>ac4_20_companding</code></td>
+<td><code>5b93c61c57566b0c</code></td>
+</tr>
+</tbody>
+</table>
+<p>On 2026-10-02, the board also agreed with the host on the twenty plays and the six core-decoding plays. The host used GCC 16, Clang 22 and MSVC.</p>
+<p>To keep this result, the decoder does not use the <code>float</code> functions of the C library, other than <code>sqrtf</code> and <code>floorf</code>, which are exact. Different C libraries give a different last bit for functions such as <code>std::pow</code> and <code>std::exp2</code>. One such difference moved 8,960 of 92,160 samples in a stream with companding. The decoder uses <code>iclforge::internal::scalar_exp2</code> and <code>scalar_log2</code> in their place. Some calls with <code>double</code> stay, and their results are rounded to <code>float</code> one time.</p>
+<p>These are the hashes of four cuts of 24 frames, which are the same on the host, the Cortex-M3 program and the board:</p>
+<table>
+<thead>
+<tr>
+<th>Cut</th>
+<th>Hash</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2.0 SIMPLE</td>
+<td><code>e5812ac315509622</code></td>
+</tr>
+<tr>
+<td>5.1</td>
+<td><code>6fd5e30cd9430f02</code></td>
+</tr>
+<tr>
+<td>2.0 A-SPX at 25 fps (converter)</td>
+<td><code>aed7f679dfeee053</code></td>
+</tr>
+<tr>
+<td>2.0 A-SPX with companding</td>
+<td><code>24f1c0e157ad0819</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="what-the-decoder-holds">What the decoder holds<a class="headerlink" href="#what-the-decoder-holds" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>PSRAM</strong> has the large blocks: 0.24 MB for 2.0 in SIMPLE mode, 0.7 to 1.0 MB for 5.1, and 1.7 to 1.8 MB for 5.1.4.</li>
+<li><strong>Internal RAM</strong> has the many small blocks, until it is full.</li>
+<li><strong>The peak heap</strong>, with the memory of the network, is 0.58 MB, 1.1 to 1.4 MB and 2.1 to 2.2 MB.</li>
+<li><strong>The stack</strong> of the decode task uses 19 to 30 KB. A-CPL mode 3 uses the most.</li>
+<li><strong>The first frame</strong> takes 0.24 to 0.36 s.</li>
+</ul>
+<h3 id="building-with-ac-4">Building with AC-4<a class="headerlink" href="#building-with-ac-4" title="Permanent link">&para;</a></h3>
+<p>Run this command in <code>firmware/hearth-sink/</code>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>idf.py<span class="w"> </span>-DIDF_TARGET<span class="o">=</span>esp32p4<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">  </span><span class="s2">&quot;-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.hw;sdkconfig.p4;sdkconfig.sendspin;sdkconfig.ac4&quot;</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">  </span>-DICLFORGE_STAGE_TIMERS<span class="o">=</span>ON<span class="w"> </span>build
+</code></pre></div>
+<p><code>sdkconfig.ac4</code> sets <code>CONFIG_ICLFORGE_AC4</code> and a decode stack of 40 KB. The image for the measurements on this page also has these settings:</p>
+<ul>
+<li><code>ICLFORGE_EXAMPLE_SINK_NULL</code></li>
+<li><code>ICLFORGE_EXAMPLE_AC4_PCM_HASH</code></li>
+<li><code>ESP_TASK_WDT_INIT=n</code></li>
+<li>a stack of 64 KB</li>
+<li>the credentials of the network.</li>
+</ul>
+<p><code>tools/hearth/ota.py push</code> puts the image on the board, but keeps the bootloader (<a href="#flash-mode">Flash mode</a>).</p>
+<p>These options go in the location of a play:</p>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>?decoding=core</code></td>
+<td>Core decoding</td>
+</tr>
+<tr>
+<td><code>?hash=off</code></td>
+<td>A play without the PCM hash, which takes 0.6 ms for each frame at 2.0</td>
+</tr>
+<tr>
+<td><code>?parallel=off</code></td>
+<td>A play on one core</td>
+</tr>
+</tbody>
+</table>
+<p>A play ends with these lines: <code>ac4.lap</code> (frames, samples, the decode time, the slowest frame and the hash), <code>ac4.heap</code>, and one <code>play.stage[...]</code> line for each stage.</p>
+<p><strong>The component archive</strong> has the AC-4 sources only with <code>--with-ac4</code>. With <code>--verify</code>, the packer then builds a test project for each part in the manifest, with the decoder on. CI does this for <code>esp32p4</code>, <code>esp32c3</code> and <code>esp32c6</code>. The compiler calculates the converter tables in <code>libs/dsp/src/tiered/resampler.cpp</code>, which takes 8.4 s. <code>libs/ac4/CMakeLists.txt</code> increases the limit of the compiler for this file (<code>-fconstexpr-ops-limit</code>).</p>
+<h2 id="ac-3-and-e-ac-3-in-the-hearth-player">AC-3 and E-AC-3 in the Hearth player<a class="headerlink" href="#ac-3-and-e-ac-3-in-the-hearth-player" title="Permanent link">&para;</a></h2>
+<p>These times are for the Hearth player on 2026-10-11, with a null sink. They include the decode, the render and the sink. The second core does part of the E-AC-3 work in the <code>decode-lane</code> task (<code>CONFIG_ICLFORGE_EXAMPLE_DECODE_LANE</code>, on by default). This part is the inverse transforms, the QMF analysis of the bed, the JOC objects and the enhanced coupling. The levels are the same with and without it.</p>
+<table>
+<thead>
+<tr>
+<th>Stream</th>
+<th>To</th>
+<th style="text-align: right;">One core</th>
+<th style="text-align: right;">Two cores</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>714-walk</code></td>
+<td>7.1.4</td>
+<td style="text-align: right;">0.39</td>
+<td style="text-align: right;">0.31</td>
+</tr>
+<tr>
+<td><code>714-ecpl</code></td>
+<td>7.1.4</td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;">0.73</td>
+</tr>
+<tr>
+<td><code>dee-eac3-51</code></td>
+<td>5.1</td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;">0.15</td>
+</tr>
+<tr>
+<td><code>demo</code>, 4 objects</td>
+<td>7.1.4</td>
+<td style="text-align: right;">0.76</td>
+<td style="text-align: right;">0.42</td>
+</tr>
+<tr>
+<td><code>objects-mdct</code>, 5 objects</td>
+<td>7.1.4</td>
+<td style="text-align: right;">0.84</td>
+<td style="text-align: right;">0.43</td>
+</tr>
+<tr>
+<td><code>height</code>, 6 objects</td>
+<td>7.1.4</td>
+<td style="text-align: right;">0.94</td>
+<td style="text-align: right;">0.49</td>
+</tr>
+<tr>
+<td><code>514-joc-dee</code>, 12 objects</td>
+<td>7.1.4</td>
+<td style="text-align: right;">1.59</td>
+<td style="text-align: right;">0.79</td>
+</tr>
+</tbody>
+</table>
+<p>With two cores, each of these streams is in real time over HTTP.</p>
+<p><strong>Over Sendspin</strong>, an object takes about 1.4 ms of a frame (<code>hearth-testserver</code>, 7.1.4, null sink, 2026-10-12). The number of objects is the number that <code>forge probe</code> shows, with the LFE object:</p>
+<table>
+<thead>
+<tr>
+<th>JOC objects</th>
+<th style="text-align: right;">2</th>
+<th style="text-align: right;">3</th>
+<th style="text-align: right;">4</th>
+<th style="text-align: right;">5</th>
+<th style="text-align: right;">6</th>
+<th style="text-align: right;">8</th>
+<th style="text-align: right;">12</th>
+<th style="text-align: right;">15</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>x real time</td>
+<td style="text-align: right;">0.41</td>
+<td style="text-align: right;">0.43</td>
+<td style="text-align: right;">0.49</td>
+<td style="text-align: right;">0.53</td>
+<td style="text-align: right;">0.59</td>
+<td style="text-align: right;">0.68</td>
+<td style="text-align: right;">0.85</td>
+<td style="text-align: right;"><strong>0.97</strong></td>
+</tr>
+<tr>
+<td>Slowest burst</td>
+<td style="text-align: right;">0.62</td>
+<td style="text-align: right;">0.68</td>
+<td style="text-align: right;">0.83</td>
+<td style="text-align: right;">0.79</td>
+<td style="text-align: right;">0.86</td>
+<td style="text-align: right;">0.89</td>
+<td style="text-align: right;">1.24</td>
+<td style="text-align: right;">2.44</td>
+</tr>
+</tbody>
+</table>
+<p>Fifteen objects caused 24 underruns in a play of 20 s. Channel-based 7.1.4 takes 0.33 with no coding tools, 0.43 with all of them, and 0.62 with enhanced coupling. E-AC-3 5.1 takes 0.18. 108 KB or more of internal RAM stay free.</p>
+<p><strong>If a stream has too many objects, the board plays its bed.</strong> The P4 reports <code>max_objects</code> as 12 (<code>CONFIG_ICLFORGE_EXAMPLE_SENDSPIN_MAX_OBJECTS</code>). If the first unit of a stream declares more, the player does not reconstruct the objects (<a href="../esp32-s3/#objects">how the player decides</a>). The declared number does not include the LFE, so it is one less than the number in <code>forge probe</code>. The console shows one line: <code>burst player: a stream declaring 14 objects is past the 12 this board places in real time: playing its bed</code>.</p>
+<p>These are the results with this rule (2026-10-12):</p>
+<table>
+<thead>
+<tr>
+<th>Stream</th>
+<th style="text-align: right;">Objects in <code>forge probe</code></th>
+<th style="text-align: right;">Declared</th>
+<th style="text-align: right;">x real time</th>
+<th>Slowest burst</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>joc15</code></td>
+<td style="text-align: right;">15</td>
+<td style="text-align: right;">14</td>
+<td style="text-align: right;">0.22</td>
+<td>0.28 to 0.49</td>
+<td>The bed plays, with 0 or 1 underrun</td>
+</tr>
+<tr>
+<td><code>joc12</code></td>
+<td style="text-align: right;">12</td>
+<td style="text-align: right;">11</td>
+<td style="text-align: right;">0.85</td>
+<td>0.99</td>
+<td>The objects play</td>
+</tr>
+<tr>
+<td><code>514-joc-dee</code></td>
+<td style="text-align: right;">12</td>
+<td style="text-align: right;">11</td>
+<td style="text-align: right;">0.85</td>
+<td>1.03</td>
+<td>The objects play</td>
+</tr>
+<tr>
+<td><code>714-none</code></td>
+<td style="text-align: right;">None</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0.33</td>
+<td></td>
+<td>Channel-based</td>
+</tr>
+</tbody>
+</table>
+<p>At 5.1, the player does not render the objects, and always plays the bed. There is no recorded test with exactly 12 declared objects.</p>
+<h2 id="ac-4-from-a-server">AC-4 from a server<a class="headerlink" href="#ac-4-from-a-server" title="Permanent link">&para;</a></h2>
+<p>A Sendspin group can send an AC-4 stream to the board without a change, with one sync frame in each chunk. The board decodes it with the same decoder as the HTTP source (<code>ac4_stream.cpp</code>). These settings control what the board reports to the server:</p>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>P4</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>CONFIG_ICLFORGE_EXAMPLE_SENDSPIN_AC4</code></td>
+<td>1</td>
+<td>The board accepts <code>ac4</code></td>
+</tr>
+<tr>
+<td><code>..._AC4_MAX_CODED_CHANNELS</code></td>
+<td>6</td>
+<td>For a stream with more channels, such as 5.1.4, the server sends PCM</td>
+</tr>
+<tr>
+<td>Objects</td>
+<td>0</td>
+<td>The board places no AC-4 objects. A server does not send a presentation that has only objects (<code>apps/hearth/engine/src/sink_form.cpp</code>)</td>
+</tr>
+</tbody>
+</table>
+<p>These are the results of 2026-10-12, with streams of 20 s from DEE and a null sink. The time includes the decode and the render, and a frame has 42.7 ms:</p>
+<table>
+<thead>
+<tr>
+<th>Stream</th>
+<th>To</th>
+<th style="text-align: right;">x real time</th>
+<th style="text-align: right;">Slowest burst</th>
+<th style="text-align: right;">Late</th>
+<th style="text-align: right;">Underruns</th>
+<th style="text-align: right;">Lowest free internal RAM</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ac4-stereo-64</code></td>
+<td>2.0</td>
+<td style="text-align: right;">0.22</td>
+<td style="text-align: right;">0.38</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">14 KB</td>
+</tr>
+<tr>
+<td><code>ac4-20-music-192</code></td>
+<td>2.0</td>
+<td style="text-align: right;">0.18</td>
+<td style="text-align: right;">0.41</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">28 KB</td>
+</tr>
+<tr>
+<td><code>ac4-ims-music-64-2997</code> (29.97 fps converter)</td>
+<td>2.0</td>
+<td style="text-align: right;">0.33</td>
+<td style="text-align: right;">5.38</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">2.9 KB</td>
+</tr>
+<tr>
+<td><code>ac4-51-music-128</code></td>
+<td>5.1</td>
+<td style="text-align: right;">0.68</td>
+<td style="text-align: right;">0.84</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">4.3 KB</td>
+</tr>
+<tr>
+<td><code>ac4-51-music-192</code></td>
+<td>5.1</td>
+<td style="text-align: right;">0.63</td>
+<td style="text-align: right;">0.82</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">19 KB</td>
+</tr>
+<tr>
+<td><code>ac4-51-music-384</code></td>
+<td>5.1</td>
+<td style="text-align: right;">0.51</td>
+<td style="text-align: right;">0.79</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">31 KB</td>
+</tr>
+<tr>
+<td><code>ac4-51-film-96</code></td>
+<td>5.1</td>
+<td style="text-align: right;">0.73</td>
+<td style="text-align: right;">0.84</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">3.9 KB</td>
+</tr>
+<tr>
+<td><code>ac4-514-tones-256</code></td>
+<td>7.1.4</td>
+<td style="text-align: right;">Refused: more channels than 6</td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;"></td>
+</tr>
+</tbody>
+</table>
+<p>The output levels agree with the host decoder to 0.01 dB. The player can change from E-AC-3 to AC-4 and back, and releases the memory of the first decoder.</p>
+<p><strong>Risk.</strong> The AC-4 decoder uses almost all of the internal RAM. There is no recorded run of a network update or a lyric document during an AC-4 stream.</p>
+<h3 id="a-late-chunk">A late chunk<a class="headerlink" href="#a-late-chunk" title="Permanent link">&para;</a></h3>
+<p>An AC-4 frame depends on the frames before it, back to the last I-frame. If the player drops a late chunk, it loses all audio until the next I-frame. For this reason, the player can decode a late AC-4 chunk and discard its audio. It does so if that loses less (<code>kExpectedIFrameWaitUs</code>, <a href="../esp32-s3/#ac-4-from-a-server">AC-4 from a server on the S3</a>).</p>
+<p>These are the results of 2026-10-13, for the streams that had late chunks in one of two plays:</p>
+<table>
+<thead>
+<tr>
+<th>Stream</th>
+<th style="text-align: right;">Late chunks when dropped</th>
+<th style="text-align: right;">Audio lost</th>
+<th style="text-align: right;">Late chunks when kept</th>
+<th style="text-align: right;">Audio lost</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ac4-stereo-64</code></td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0 s</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">0.13 s</td>
+</tr>
+<tr>
+<td><code>ac4-ims-music-64-2997</code> (29.97 fps)</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">0.97 s</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">0.13 s</td>
+</tr>
+<tr>
+<td><code>ac4-51-music-128</code></td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">0.98 s</td>
+<td style="text-align: right;">18</td>
+<td style="text-align: right;">0.77 s</td>
+</tr>
+<tr>
+<td><code>ac4-51-film-96</code></td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0 s</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">0.09 s</td>
+</tr>
+</tbody>
+</table>
+<p>Three other streams had no late chunks. In a test with a stall of 3.2 s, the new rule lost 1.92 s, and the old rule lost 1.62 s. With a stall of 2.2 s, the figures were 0.77 s and 1.62 s.</p>
+<p><strong>Objects beside a bed.</strong> If a presentation has objects and a 5.1 bed, the player plays the bed and skips the objects (<code>Ac4Stream::Config::skip_objects</code>, on by default). This saves much time:</p>
+<table>
+<thead>
+<tr>
+<th>Stream</th>
+<th style="text-align: right;">Objects</th>
+<th style="text-align: right;">x real time with the objects</th>
+<th style="text-align: right;">x real time without</th>
+<th style="text-align: right;">Slowest burst without</th>
+<th style="text-align: right;">Lowest free internal RAM, with and without</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Bed and A-JOC</td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">2.51</td>
+<td style="text-align: right;">0.59</td>
+<td style="text-align: right;">0.89</td>
+<td style="text-align: right;">1.0 KB, 9.6 KB</td>
+</tr>
+<tr>
+<td>Bed and A-JOC</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">1.26</td>
+<td style="text-align: right;">0.58</td>
+<td style="text-align: right;">0.90</td>
+<td style="text-align: right;">2.7 KB, 18 KB</td>
+</tr>
+<tr>
+<td>Bed and direct-coded</td>
+<td style="text-align: right;">Dynamic</td>
+<td style="text-align: right;">1.00</td>
+<td style="text-align: right;">0.56</td>
+<td style="text-align: right;">0.90</td>
+<td style="text-align: right;">2.5 KB, 28 KB</td>
+</tr>
+<tr>
+<td>A-JOC only</td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">1.62, with 186 late chunks</td>
+<td style="text-align: right;">Refused</td>
+<td style="text-align: right;">0.15</td>
+<td style="text-align: right;">2.1 KB, 253 KB</td>
+</tr>
+</tbody>
+</table>
+<p>The levels of the bed agree with the host decoder to 0.01 dB. The decoder refuses a stream that has only objects.</p>
+<h2 id="qemu">QEMU<a class="headerlink" href="#qemu" title="Permanent link">&para;</a></h2>
+<p>The <code>qemu-system-riscv32</code> of ESP-IDF v6.1 emulates only the <code>esp32c3</code> of the RISC-V parts. <code>idf.py qemu</code> refuses this part, as it refuses the <a href="../esp32-c6/#qemu">ESP32-C6</a>. CI builds for it, and all figures on this page come from a board.</p>
+<h2 id="building">Building<a class="headerlink" href="#building" title="Permanent link">&para;</a></h2>
+<p><code>firmware/baremetal/platform/esp32p4/</code> is the probe:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>.<span class="w"> </span><span class="nv">$IDF_PATH</span>/export.sh
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="nb">cd</span><span class="w"> </span>firmware/baremetal/platform/esp32p4
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>idf.py<span class="w"> </span>set-target<span class="w"> </span>esp32p4
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>idf.py<span class="w"> </span>build<span class="w">                                  </span><span class="c1"># -DICLFORGE_ESP_PROFILE=decoder by default</span>
+</code></pre></div>
+<p>The component (<code>firmware/esp-idf/iclforge/CMakeLists.txt</code>) selects the <code>float</code> tier automatically, because the part has an FPU.</p>
+<p>To flash a board in the download mode of the ROM, use the OTG connector (<a href="#reading-the-console">Reading the console</a>):</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>python<span class="w"> </span>-m<span class="w"> </span>esptool<span class="w"> </span>--chip<span class="w"> </span>esp32p4<span class="w"> </span>-p<span class="w"> </span>&lt;OTG-PORT&gt;<span class="w"> </span>-b<span class="w"> </span><span class="m">460800</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="w">  </span>--before<span class="w"> </span>default-reset<span class="w"> </span>--after<span class="w"> </span>hard-reset<span class="w"> </span>write-flash<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="w">  </span>--flash-mode<span class="w"> </span>dio<span class="w"> </span>--flash-size<span class="w"> </span>16MB<span class="w"> </span>--flash-freq<span class="w"> </span>80m<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="w">  </span>0x2000<span class="w"> </span>build/bootloader/bootloader.bin<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="w">  </span>0x8000<span class="w"> </span>build/partition_table/partition-table.bin<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="w">  </span>0x10000<span class="w"> </span>build/iclforge_probe_esp32p4.bin
+<a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a>idf.py<span class="w"> </span>-B<span class="w"> </span>build<span class="w"> </span>-p<span class="w"> </span>&lt;CONSOLE-PORT&gt;<span class="w"> </span>monitor
+</code></pre></div>
+<p><code>idf.py flash</code> also works, if the build has the correct chip revision (<a href="#the-chip-revision-and-what-it-blocks">The chip revision</a>).</p>
+<p>There is no <code>run_esp32p4_probe.sh</code>, because CI has no board. <code>.github/workflows/_build.yml</code> only builds this probe.</p>
+<h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
+<ul>
+<li><a href="../esp32-s3/">ESP32-S3</a> is the primary target for a Wi-Fi Sendspin sink.</li>
+<li><a href="../esp32-c6/">ESP32-C6</a> is the smallest module of the family.</li>
+<li><a href="../../../hearth/sink-esp32-p4/">An ESP32-P4 sink</a> shows how to build and use the sink, with the v3.x kit and its screen.</li>
+<li><a href="../">Bare metal overview</a> shows how the pages in this section relate.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["navigation.tabs", "navigation.sections", "navigation.top", "navigation.indexes", "search.suggest", "search.highlight", "content.code.copy", "content.tabs.link", "toc.follow"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="../../../javascripts/enhancements.js"></script>
+      
+        <script src="../../../javascripts/hero-stats.js"></script>
+      
+    
+  </body>
+</html>

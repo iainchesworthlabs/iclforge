@@ -1,0 +1,28 @@
+var structiclforge_1_1ac3_1_1io_1_1FrameHeader =
+[
+    [ "coded_channels", "structiclforge_1_1ac3_1_1io_1_1FrameHeader.html#ad24fef0d14e1982c331407b03f8459ec", null ],
+    [ "kind", "structiclforge_1_1ac3_1_1io_1_1FrameHeader.html#abe7f355ccf8bf4888799b94ecebbf78f", null ],
+    [ "bytes", "structiclforge_1_1ac3_1_1io_1_1FrameHeader.html#a2e5e335eea19fe3796b7322db696b0a6", null ],
+    [ "bsid", "structiclforge_1_1ac3_1_1io_1_1FrameHeader.html#a16b72ec99a51764d2d4f566301bbd3fa", null ],
+    [ "bsmod", "structiclforge_1_1ac3_1_1io_1_1FrameHeader.html#a154323e4520bb2271eecfbcdb6328913", null ],
+    [ "bsmod_present", "structiclforge_1_1ac3_1_1io_1_1FrameHeader.html#a925b11e0eabf7128ebd2c6b057167591", null ],
+    [ "dsurmod", "structiclforge_1_1ac3_1_1io_1_1FrameHeader.html#af34f5bbf44d312f6038b1f93cf22e1f8", null ],
+    [ "sample_rate", "structiclforge_1_1ac3_1_1io_1_1FrameHeader.html#a6e11ed70f6955a7efcfb063e13a24afd", null ],
+    [ "acmod", "structiclforge_1_1ac3_1_1io_1_1FrameHeader.html#afcf0f889847aedc89eb731819e80f57e", null ],
+    [ "lfe", "structiclforge_1_1ac3_1_1io_1_1FrameHeader.html#a9bed775c822db038f016f051261980b9", null ],
+    [ "dialnorm", "structiclforge_1_1ac3_1_1io_1_1FrameHeader.html#a75956e8cfe638fd29bfc86f7ba7d081c", null ],
+    [ "compr", "structiclforge_1_1ac3_1_1io_1_1FrameHeader.html#a1a6e112a1653909e06885681a9f68462", null ],
+    [ "dialnorm2", "structiclforge_1_1ac3_1_1io_1_1FrameHeader.html#af00cbbfb8f519bbad97c17d903ff7308", null ],
+    [ "compr2", "structiclforge_1_1ac3_1_1io_1_1FrameHeader.html#ae5b410878a9668195de7f81853935132", null ],
+    [ "dmixmod", "structiclforge_1_1ac3_1_1io_1_1FrameHeader.html#ad8ab20e1b98be762f457db3671174db2", null ],
+    [ "strmtyp", "structiclforge_1_1ac3_1_1io_1_1FrameHeader.html#a658aad8204c31651a9618d0601a65120", null ],
+    [ "substreamid", "structiclforge_1_1ac3_1_1io_1_1FrameHeader.html#addda07df598ee937ecbd1a8d520e0aee", null ],
+    [ "numblkscod", "structiclforge_1_1ac3_1_1io_1_1FrameHeader.html#ab760134be1d4b1cfab59680036749923", null ],
+    [ "reduced_rate", "structiclforge_1_1ac3_1_1io_1_1FrameHeader.html#ab503dcf0a5065d5c31d6da66daf9a94b", null ],
+    [ "chanmap", "structiclforge_1_1ac3_1_1io_1_1FrameHeader.html#aa50cded73b882a11dbd3e60bc10a5e2d", null ],
+    [ "oba_complexity_index", "structiclforge_1_1ac3_1_1io_1_1FrameHeader.html#ad041c124e5801580ee87e26f783c4af4", null ],
+    [ "converted_frmsizecod", "structiclforge_1_1ac3_1_1io_1_1FrameHeader.html#a69f8970efc2f8300d9e928c7200b281f", null ],
+    [ "mix_metadata", "structiclforge_1_1ac3_1_1io_1_1FrameHeader.html#abe25ffad34c0af19f3ebcfb8d7130e6e", null ],
+    [ "bit_rate_code", "structiclforge_1_1ac3_1_1io_1_1FrameHeader.html#a87bb65c6c8370596574cc6a05c8c2621", null ],
+    [ "bitrate_kbps", "structiclforge_1_1ac3_1_1io_1_1FrameHeader.html#aa96cd98c13f3a620037c295b9a14c0d7", null ]
+];

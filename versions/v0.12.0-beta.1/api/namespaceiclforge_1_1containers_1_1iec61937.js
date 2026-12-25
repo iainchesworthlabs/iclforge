@@ -1,0 +1,76 @@
+var namespaceiclforge_1_1containers_1_1iec61937 =
+[
+    [ "Eac3BurstPacker", "classiclforge_1_1containers_1_1iec61937_1_1Eac3BurstPacker.html", "classiclforge_1_1containers_1_1iec61937_1_1Eac3BurstPacker" ],
+    [ "Ac4BurstTiming", "structiclforge_1_1containers_1_1iec61937_1_1Ac4BurstTiming.html", "structiclforge_1_1containers_1_1iec61937_1_1Ac4BurstTiming" ],
+    [ "Ac4SyncFrame", "structiclforge_1_1containers_1_1iec61937_1_1Ac4SyncFrame.html", "structiclforge_1_1containers_1_1iec61937_1_1Ac4SyncFrame" ],
+    [ "Ac4BurstPacker", "classiclforge_1_1containers_1_1iec61937_1_1Ac4BurstPacker.html", "classiclforge_1_1containers_1_1iec61937_1_1Ac4BurstPacker" ],
+    [ "BurstHeader", "structiclforge_1_1containers_1_1iec61937_1_1BurstHeader.html", "structiclforge_1_1containers_1_1iec61937_1_1BurstHeader" ],
+    [ "BurstReader", "classiclforge_1_1containers_1_1iec61937_1_1BurstReader.html", "classiclforge_1_1containers_1_1iec61937_1_1BurstReader" ],
+    [ "PassthroughDetector", "classiclforge_1_1containers_1_1iec61937_1_1PassthroughDetector.html", "classiclforge_1_1containers_1_1iec61937_1_1PassthroughDetector" ],
+    [ "MatPacker", "classiclforge_1_1containers_1_1iec61937_1_1MatPacker.html", "classiclforge_1_1containers_1_1iec61937_1_1MatPacker" ],
+    [ "BurstDataType", "namespaceiclforge_1_1containers_1_1iec61937.html#ac1e3e42ff2754556b5f2edf0ce4d53cb", [
+      [ "kAc3", "namespaceiclforge_1_1containers_1_1iec61937.html#ac1e3e42ff2754556b5f2edf0ce4d53cbac18fcb08b5db9ea5719a1f99868bf017", null ],
+      [ "kEac3", "namespaceiclforge_1_1containers_1_1iec61937.html#ac1e3e42ff2754556b5f2edf0ce4d53cba428913717874d6a6236f7bee2b8ecd6b", null ],
+      [ "kAc4", "namespaceiclforge_1_1containers_1_1iec61937.html#ac1e3e42ff2754556b5f2edf0ce4d53cba68bf255b924ee179d807a4d9ca10485b", null ],
+      [ "kAc4Hbr4", "namespaceiclforge_1_1containers_1_1iec61937.html#ac1e3e42ff2754556b5f2edf0ce4d53cbad5d815ce92b3ca85533d8abb80f401c2", null ],
+      [ "kAc4Hbr16", "namespaceiclforge_1_1containers_1_1iec61937.html#ac1e3e42ff2754556b5f2edf0ce4d53cba1486e7c89259342ecdb43fbb09ce23b7", null ],
+      [ "kAc4Ld", "namespaceiclforge_1_1containers_1_1iec61937.html#ac1e3e42ff2754556b5f2edf0ce4d53cba02161986a2b66446fe4a8104cbb7f1ed", null ]
+    ] ],
+    [ "WrapError", "namespaceiclforge_1_1containers_1_1iec61937.html#aaf7b4e1fd0687bb3cd4d238478638da1", [
+      [ "kNotAFrame", "namespaceiclforge_1_1containers_1_1iec61937.html#aaf7b4e1fd0687bb3cd4d238478638da1a961ead4b1dd3af1787cf95551139e32a", null ],
+      [ "kFrameTooLarge", "namespaceiclforge_1_1containers_1_1iec61937.html#aaf7b4e1fd0687bb3cd4d238478638da1ab2d9f49997c936ffee4163acffe0885b", null ],
+      [ "kUnsupportedRate", "namespaceiclforge_1_1containers_1_1iec61937.html#aaf7b4e1fd0687bb3cd4d238478638da1a004855d253a2bb94fb8ea44268af8df8", null ],
+      [ "kRateChanged", "namespaceiclforge_1_1containers_1_1iec61937.html#aaf7b4e1fd0687bb3cd4d238478638da1a316076b310b1ab1b2b759067f4159068", null ]
+    ] ],
+    [ "WordOrder", "namespaceiclforge_1_1containers_1_1iec61937.html#ab7066ad9eb1b13bc2d43f32e6e60c6ed", [
+      [ "kLittleEndian", "namespaceiclforge_1_1containers_1_1iec61937.html#ab7066ad9eb1b13bc2d43f32e6e60c6eda9bda05ab3b6b46f6b3aaf5ef902e92f2", null ],
+      [ "kBigEndian", "namespaceiclforge_1_1containers_1_1iec61937.html#ab7066ad9eb1b13bc2d43f32e6e60c6edae74c66f6201c541b482e76453a66a05c", null ]
+    ] ],
+    [ "UnwrapError", "namespaceiclforge_1_1containers_1_1iec61937.html#a74e0c765a6511c62c64f35b735bae71d", [
+      [ "kNoSync", "namespaceiclforge_1_1containers_1_1iec61937.html#a74e0c765a6511c62c64f35b735bae71da01aaf2ad302db24e05b3725640a455b9", null ],
+      [ "kTruncatedBurst", "namespaceiclforge_1_1containers_1_1iec61937.html#a74e0c765a6511c62c64f35b735bae71daf66cdc16885017d93367d1ec8c4c38c8", null ],
+      [ "kPayloadTooLarge", "namespaceiclforge_1_1containers_1_1iec61937.html#a74e0c765a6511c62c64f35b735bae71daa935586cd10bc7f87343a1ed99177bea", null ]
+    ] ],
+    [ "MatError", "namespaceiclforge_1_1containers_1_1iec61937.html#afdbf88f997d2cec5ab3c2f55e3d437b6", [
+      [ "kNotAnAccessUnit", "namespaceiclforge_1_1containers_1_1iec61937.html#afdbf88f997d2cec5ab3c2f55e3d437b6a564fab29d5e175179f22b2eae7ebf10c", null ],
+      [ "kNoSync", "namespaceiclforge_1_1containers_1_1iec61937.html#afdbf88f997d2cec5ab3c2f55e3d437b6a01aaf2ad302db24e05b3725640a455b9", null ],
+      [ "kNotMat", "namespaceiclforge_1_1containers_1_1iec61937.html#afdbf88f997d2cec5ab3c2f55e3d437b6a356a834b7ddccd539419a69620880e85", null ],
+      [ "kTruncatedBurst", "namespaceiclforge_1_1containers_1_1iec61937.html#afdbf88f997d2cec5ab3c2f55e3d437b6af66cdc16885017d93367d1ec8c4c38c8", null ],
+      [ "kBadCode", "namespaceiclforge_1_1containers_1_1iec61937.html#afdbf88f997d2cec5ab3c2f55e3d437b6aac4499dbd21b81e65a48baaea1c7eb24", null ],
+      [ "kBadAccessUnit", "namespaceiclforge_1_1containers_1_1iec61937.html#afdbf88f997d2cec5ab3c2f55e3d437b6aa00a899da8679a739db1e5fb86f28152", null ]
+    ] ],
+    [ "is_ac4", "namespaceiclforge_1_1containers_1_1iec61937.html#a3279033203b93a636d89d47801af44b6", null ],
+    [ "data_type_name", "namespaceiclforge_1_1containers_1_1iec61937.html#a05951a59843c35ceb2bf3a128e51b5a3", null ],
+    [ "wrap_frame", "namespaceiclforge_1_1containers_1_1iec61937.html#a2defc106d309794d64be1364e54a3b2a", null ],
+    [ "wrap_stream", "namespaceiclforge_1_1containers_1_1iec61937.html#a8767e9c52bc4cc28eef5deba5819ddc3", null ],
+    [ "ac4_burst_timing", "namespaceiclforge_1_1containers_1_1iec61937.html#aa325736ff772336653a7675c5c55ac4c", null ],
+    [ "ac4_burst_timing_for_code", "namespaceiclforge_1_1containers_1_1iec61937.html#a691fe79bcc80ee5899e00c71bd083c6b", null ],
+    [ "ac4_burst_type_for", "namespaceiclforge_1_1containers_1_1iec61937.html#a1512a5cddd7224afd4c3cf12254a6ac4", null ],
+    [ "read_ac4_sync_frame", "namespaceiclforge_1_1containers_1_1iec61937.html#a04d1360651568bb532e90de7016c07a3", null ],
+    [ "wrap_ac4_stream", "namespaceiclforge_1_1containers_1_1iec61937.html#a96e0eb3901001ba2d1370ed29e4ad9f5", null ],
+    [ "burst_period_bytes", "namespaceiclforge_1_1containers_1_1iec61937.html#a1377f7008788903e648b4613f9070408", null ],
+    [ "burst_from_parts", "namespaceiclforge_1_1containers_1_1iec61937.html#a88687177e48128a1baf9a85b9bff33f4", null ],
+    [ "null_burst", "namespaceiclforge_1_1containers_1_1iec61937.html#a0dbc78f37e956ee4286a062f051b67eb", null ],
+    [ "describe", "namespaceiclforge_1_1containers_1_1iec61937.html#a9976f10b5cc51b69d51964bcfb405ab7", null ],
+    [ "repetition_period", "namespaceiclforge_1_1containers_1_1iec61937.html#a6743ef0d9736cfaf0f6af43d8ff6ccbe", null ],
+    [ "unwrap_stream", "namespaceiclforge_1_1containers_1_1iec61937.html#abb7e2d84aef90c206dd3d9883023ccdf", null ],
+    [ "carrier_from_capture", "namespaceiclforge_1_1containers_1_1iec61937.html#a294546369c1651dbdf6bd45fc8f800fe", null ],
+    [ "describe", "namespaceiclforge_1_1containers_1_1iec61937.html#a4a5de08c0120ae184beba66f6668a784", null ],
+    [ "wrap_mat_stream", "namespaceiclforge_1_1containers_1_1iec61937.html#af3b0e5e7a30b5f43743e4595169c101a", null ],
+    [ "unwrap_mat_stream", "namespaceiclforge_1_1containers_1_1iec61937.html#a40714b89ec12e930445d4aad0f023601", null ],
+    [ "kBurstBytes", "namespaceiclforge_1_1containers_1_1iec61937.html#a1175f9274cd1d19d1c4d5b1197291c9a", null ],
+    [ "kEac3BurstBytes", "namespaceiclforge_1_1containers_1_1iec61937.html#aec555d88159da68dc88e11d539dc0748", null ],
+    [ "kMatBurstBytes", "namespaceiclforge_1_1containers_1_1iec61937.html#ae68094bc0d72620fbb0ce4c7d6cefeee", null ],
+    [ "kMatPreambleBytes", "namespaceiclforge_1_1containers_1_1iec61937.html#ac2b1bfbdef932bedeeab6875dcf12cb6", null ],
+    [ "kMatPayloadBytes", "namespaceiclforge_1_1containers_1_1iec61937.html#a3d798b7b2b60b2742ab910f51154f487", null ],
+    [ "kMatAccessUnitsPerFrame", "namespaceiclforge_1_1containers_1_1iec61937.html#a7eb34903810dd77791110f0776618151", null ],
+    [ "kMatUnitPeriodBytes", "namespaceiclforge_1_1containers_1_1iec61937.html#a32aeef97299da529d198c7b343b09398", null ],
+    [ "kMatStartCodeBytes", "namespaceiclforge_1_1containers_1_1iec61937.html#a24a9c640693134c0fa3f3c236e418010", null ],
+    [ "kMatMiddleCodeBytes", "namespaceiclforge_1_1containers_1_1iec61937.html#acf944be15363c176de30a29963c44492", null ],
+    [ "kMatMiddleCodeOffset", "namespaceiclforge_1_1containers_1_1iec61937.html#acc026f6f7966de8c389b5dc91cf11b57", null ],
+    [ "kMatEndCodeBytes", "namespaceiclforge_1_1containers_1_1iec61937.html#a1df27152dcbbce4dae0eef017c6bbc07", null ],
+    [ "kMatCountedPayloadBytes", "namespaceiclforge_1_1containers_1_1iec61937.html#ac318f3d6c9aa350a2b96e98c1590507b", null ],
+    [ "kMatEndCodeOffset", "namespaceiclforge_1_1containers_1_1iec61937.html#ae5303b467a057c86ee78a948cbf7d8b9", null ],
+    [ "kMatPc", "namespaceiclforge_1_1containers_1_1iec61937.html#ad6a98b97825348f963664ccf1a23be33", null ],
+    [ "kMatPd", "namespaceiclforge_1_1containers_1_1iec61937.html#a1309c68917f2ec646d09da62e13de1f0", null ]
+];

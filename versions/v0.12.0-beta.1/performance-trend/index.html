@@ -1,0 +1,7537 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head><meta name="robots" content="noindex">
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="A clean-room AC-3 / E-AC-3 / AC-4 / Dolby Atmos codec library and a TrueHD / MLP codec in C++23, the Forge CLI and GUI over them, Crucible, a desktop per-application Atmos mixer, and Hearth, the player and its network sinks">
+      
+      
+      
+        <link rel="canonical" href="https://iainchesworthlabs.github.io/iclforge/versions/v0.12.0-beta.1/performance-trend/">
+      
+      
+        <link rel="prev" href="../performance-quality/">
+      
+      
+        <link rel="next" href="../truehd-comparison/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Performance trend - ICL Forge</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=IBM+Plex+Sans:300,300i,400,400i,700,700i%7CIBM+Plex+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"IBM Plex Sans";--md-code-font:"IBM Plex Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../stylesheets/extra.css">
+    
+      <link rel="stylesheet" href="../stylesheets/new.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"><div style="padding:.4rem 1rem;background:#7a4b00;color:#fff;font:14px sans-serif">This is the documentation of v0.12.0-beta.1. <a style="color:#fff;text-decoration:underline" href="../../../">Go to the current documentation</a>.</div>
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#performance-trend" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="ICL Forge" class="md-header__button md-logo" aria-label="ICL Forge" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            ICL Forge
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Performance trend
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/iainchesworthlabs/iclforge" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    iainchesworthlabs/iclforge
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+  
+
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href=".." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../quickstart/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Getting started
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../library/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Library
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../karaoke/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Karaoke
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../verification/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Validation
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../performance-quality/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Performance & quality
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../forge/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Forge
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../crucible/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Crucible
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../hearth/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Hearth
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../platforms/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Platforms
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../contributing/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Project
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="ICL Forge" class="md-nav__button md-logo" aria-label="ICL Forge" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    ICL Forge
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/iainchesworthlabs/iclforge" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    iainchesworthlabs/iclforge
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Getting started
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quick start
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../concepts/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Concepts
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2_2" id="__nav_2_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Concepts
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../concepts/ac3-eac3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AC-3 & E-AC-3
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../concepts/atmos-joc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Atmos & JOC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../concepts/object-signing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Object signing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../concepts/ac4/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AC-4
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../concepts/truehd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TrueHD & MLP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../building/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Building from source
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../library/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Library
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3" id="__nav_3_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Library
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../projects/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The projects of the tree
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../library/capabilities/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Capabilities
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../library/development-status/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Development status
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../library/application-coverage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Application coverage
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_6" id="__nav_3_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Using the library
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Using the library
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../library/examples/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Example programs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../library/encoding-ac3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Encoding AC-3
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../library/encoding-eac3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Encoding E-AC-3
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../library/decoding/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Decoding
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../library/spatial-and-atmos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Spatial & Atmos objects
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../library/station-broadcast/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Worked example — station broadcast
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../library/channel-plans-and-routing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Channel plans & routing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../library/metadata/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Metadata
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../library/muxing-and-sinks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Muxing & sinks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../library/file-io/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    File I/O
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../library/iab/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IAB (SMPTE ST 2098-2) reading
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../library/adm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADM / BW64 reading
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../library/adm-bridge/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADM → Atmos bridging
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../library/iamf/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IAMF reading and writing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../library/ac4/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AC-4 decoding and encoding
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../library/truehd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TrueHD and MLP decoding and encoding
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../library/quality/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Measuring quality
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../library/signing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Object signing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../library/api-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../library/header-map/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Header map
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../library/api-stability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API stability
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_7" id="__nav_3_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bindings
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Bindings
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../library/c-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    C API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../library/python-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Python
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../library/rust-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rust
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../karaoke/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Karaoke
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_4" id="__nav_4_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Karaoke
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../karaoke/forced-alignment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Timing with a forced aligner
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Validation
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Validation
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../verification/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How output is checked
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../threat-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Threat model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../conformance-vectors/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Conformance vectors
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Performance & quality
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Performance & quality
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../performance-quality/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Performance trend
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Performance trend
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#what-is-measured-and-on-what" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What is measured, and on what
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#profile-by-source-line-not-by-symbol" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Profile by source line, not by symbol
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-bench-that-cannot-see-a-bug-class-cannot-gate-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A bench that cannot see a bug class cannot gate it
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="A bench that cannot see a bug class cannot gate it">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#how-ci-checks-the-series" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How CI checks the series
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#whole-frame-trend" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Whole-frame trend
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#per-kernel-trend" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Per-kernel trend
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#memory-trend" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Memory trend
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#minimum-footprint-decoder" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Minimum-footprint decoder
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Minimum-footprint decoder">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#static-footprint" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Static footprint
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#table-rom-budget" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Table ROM budget
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#runtime-footprint" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Runtime footprint
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#instructions-per-frame" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Instructions per frame
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#instructions-per-frame-fixed-point-tier" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Instructions per frame, fixed-point tier
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#instructions-per-encoded-frame" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Instructions per encoded frame
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-ac-4-decoder" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The AC-4 decoder
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../truehd-comparison/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TrueHD against FFmpeg and DEE
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../quality-trend/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quality trend
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tool-comparison-trend/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tool comparison trend
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../object-quality-trend/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Object quality trend
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../landscape/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Landscape
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../forge/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Forge
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_7" id="__nav_7_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Forge
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../forge/cli/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI reference
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_7_2" id="__nav_7_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_7_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    CLI reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../forge/cli/commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commands
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../forge/cli/metadata-options/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Options & grammars
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7_3" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../forge/gui/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GUI guide
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_7_3" id="__nav_7_3_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_7_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    GUI guide
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../forge/gui/loading-a-source/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Loading a source
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../forge/gui/format-and-channels/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Format & channels
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../forge/gui/objects-and-motion/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Objects & motion
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../forge/gui/live-session/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Live capture & session
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../forge/gui/source-assignment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multi-source & assignment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../forge/gui/karaoke/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Karaoke
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../forge/gui/projects/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Projects
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../forge/gui/coding-tools/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Coding tools
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../forge/gui/metadata/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Metadata
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../forge/gui/qc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    QC a stream
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../forge/gui/inspect-objects/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inspect objects
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../forge/gui/open-stream/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Open stream
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../forge/gui/truehd-encode/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Encode TrueHD
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../forge/gui/localisation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Localisation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../forge/gui/accessibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Keyboard & text size
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../crucible/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Crucible
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_8" id="__nav_8_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Crucible
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../crucible/install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install & first run
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../crucible/room/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The room
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../crucible/signal-path/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The signal path
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../crucible/settings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Settings
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../crucible/accessibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Keyboard & screen readers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../crucible/localisation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Languages
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../crucible/troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_8_9" id="__nav_8_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Design record
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Design record
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../crucible/design/promotion/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Promotion plan and record
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../platforms/windows-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The Windows demo it grew from
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../hearth/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hearth
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_9" id="__nav_9_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Hearth
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hearth/desktop-player/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Using the desktop player
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hearth/player/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hearth Player for Windows
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hearth/android/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hearth for Android
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hearth/sink-esp32-s3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    An ESP32-S3 sink
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hearth/sink-esp32-c6/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    An ESP32-C6 sink
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hearth/sink-esp32-p4/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    An ESP32-P4 sink
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hearth/sink-speakers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Speaker levels and the test tone
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hearth/sink-firmware/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sink firmware
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hearth/sink-installer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install from the browser
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hearth/sink-layouts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Choosing the speaker layout
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hearth/design/player-appliance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Design record
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../platforms/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Platforms
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_10" id="__nav_10_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Platforms
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../platforms/windows/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Windows
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../platforms/linux/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Linux
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../platforms/raspberry-pi/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Raspberry Pi
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../platforms/macos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    macOS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../platforms/android/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Android (Shield demo)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_10_7" id="__nav_10_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    WebAssembly
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_10_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    WebAssembly
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../platforms/wasm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Browser support
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wasm-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Decode demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wasm-encode-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Encode demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wasm-ac4-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AC-4 demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wasm-truehd-demo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TrueHD demo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10_8" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../platforms/bare-metal/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bare metal
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_10_8" id="__nav_10_8_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_10_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Bare metal
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../platforms/bare-metal/cortex-m3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cortex-M3 (QEMU reference)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../platforms/bare-metal/esp32-s3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ESP32-S3
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../platforms/bare-metal/esp32-p4/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ESP32-P4
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../platforms/bare-metal/esp32-c3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ESP32-C3
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../platforms/bare-metal/esp32-c6/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ESP32-C6
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../platforms/bare-metal/esphome/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ESPHome
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../platforms/bare-metal/memory-layout/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ESP32 memory layout
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../platforms/bare-metal/build-profiles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ESP32 build profiles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../platforms/bare-metal/board-bench/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Testing and benchmarking the boards
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../platforms/windows-driver-acx/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Windows null-sink driver
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_11" >
+        
+          
+          <label class="md-nav__link" for="__nav_11" id="__nav_11_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Project
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_11_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_11">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Project
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../security/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security policy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://github.com/iainchesworthlabs/iclforge/blob/main/CHANGELOG.md" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Release notes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../renamed/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Renamed
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../releasing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Releasing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../versions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Versions of this documentation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ci-self-hosted-runners/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Self-hosted CI runners
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ci-lanes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CI lane partitions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ci-agentic/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CI for many agents
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../history/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    History
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../roadmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#what-is-measured-and-on-what" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What is measured, and on what
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#profile-by-source-line-not-by-symbol" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Profile by source line, not by symbol
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-bench-that-cannot-see-a-bug-class-cannot-gate-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A bench that cannot see a bug class cannot gate it
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="A bench that cannot see a bug class cannot gate it">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#how-ci-checks-the-series" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How CI checks the series
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#whole-frame-trend" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Whole-frame trend
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#per-kernel-trend" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Per-kernel trend
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#memory-trend" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Memory trend
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#minimum-footprint-decoder" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Minimum-footprint decoder
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Minimum-footprint decoder">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#static-footprint" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Static footprint
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#table-rom-budget" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Table ROM budget
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#runtime-footprint" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Runtime footprint
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#instructions-per-frame" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Instructions per frame
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#instructions-per-frame-fixed-point-tier" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Instructions per frame, fixed-point tier
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#instructions-per-encoded-frame" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Instructions per encoded frame
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-ac-4-decoder" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The AC-4 decoder
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="performance-trend">Performance trend<a class="headerlink" href="#performance-trend" title="Permanent link">&para;</a></h1>
+<p>This page shows the speed and the memory use of ICL Forge with time. Five tools measure them:</p>
+<table>
+<thead>
+<tr>
+<th>Tool</th>
+<th>What it does</th>
+<th>When</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>iclforge-perf</code> (<code>tests/performance/test_performance.cpp</code>)</td>
+<td>It fails if a workload needs more than twice its real time (<code>kSlackFactor</code>). The factor of two is for slow runners.</td>
+<td>In the checks of a pull request (<code>Performance</code> tests), in the merge queue and after a merge</td>
+</tr>
+<tr>
+<td>The <code>compare</code> job (<code>_compare.yml</code>)</td>
+<td>It compares a change to <code>src/</code> with the commit before it. A large loss of speed stops the merge, through the <code>performance-gate</code> job.</td>
+<td>In the merge queue</td>
+</tr>
+<tr>
+<td><code>iclforge-bench</code> (<code>tests/performance/bench_encoder.cpp</code>)</td>
+<td>It measures the time for each frame, over 200 frames. It finds a slow change that <code>iclforge-perf</code> does not see.</td>
+<td>On <code>main</code></td>
+</tr>
+<tr>
+<td><code>iclforge-kernelbench</code> (<code>tests/performance/kernel_bench.cpp</code>)</td>
+<td>It measures each important function alone, in ns for each call. It shows which part of a frame became slower.</td>
+<td>On <code>main</code></td>
+</tr>
+<tr>
+<td><code>iclforge-membench</code> (<code>tests/performance/bench_memory.cpp</code>)</td>
+<td>It counts the memory requests for each frame, the bytes that stay in use, and the maximum memory of the process</td>
+<td>On <code>main</code></td>
+</tr>
+</tbody>
+</table>
+<p>If a slower result is intentional, add the <code>perf-regression-approved</code> label to the pull request. The ASan and UBSan build does not run the speed tests, because its added code is slow.</p>
+<p>The memory counts are almost the same for each run. Thus a mark in the memory tables shows a real change.</p>
+<h2 id="what-is-measured-and-on-what">What is measured, and on what<a class="headerlink" href="#what-is-measured-and-on-what" title="Permanent link">&para;</a></h2>
+<p>The names of the workloads start with the codec:</p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Codec</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>plain_*</code>, <code>ac3_*</code></td>
+<td>AC-3. <code>plain_51</code> is the encoder at 5.1 and 448 kbit/s.</td>
+</tr>
+<tr>
+<td><code>eac3_*</code>, <code>ecpl_*</code></td>
+<td>E-AC-3. <code>ecpl</code> uses enhanced coupling.</td>
+</tr>
+<tr>
+<td><code>atmos_*</code></td>
+<td>Atmos objects in E-AC-3</td>
+</tr>
+<tr>
+<td><code>ac4_*</code></td>
+<td>AC-4</td>
+</tr>
+<tr>
+<td><code>truehd_*</code></td>
+<td>TrueHD</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Codec</th>
+<th>Encoders</th>
+<th>Decoders</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AC-3</td>
+<td><code>plain_51</code>, <code>plain_51_fast_mdct</code></td>
+<td><code>ac3_51_decode</code></td>
+</tr>
+<tr>
+<td>E-AC-3</td>
+<td><code>eac3_51_auto</code>, <code>eac3_stereo_auto</code></td>
+<td><code>eac3_51_decode</code></td>
+</tr>
+<tr>
+<td>Atmos</td>
+<td><code>atmos_4obj</code>, <code>atmos_4obj_fast_mdct</code>, <code>atmos_4obj_qmf_fast_mdct</code></td>
+<td><code>atmos_4obj_decode</code></td>
+</tr>
+<tr>
+<td>AC-4</td>
+<td><code>ac4_stereo_encode</code> (192 kbit/s), <code>ac4_51_encode</code> (448 kbit/s)</td>
+<td><code>ac4_stereo_decode</code>, <code>ac4_51_decode</code></td>
+</tr>
+<tr>
+<td>TrueHD</td>
+<td><code>truehd_stereo_encode</code>, <code>truehd_51_encode</code>, <code>truehd_71_encode</code>, <code>truehd_51_96k_encode</code>, <code>truehd_stereo_192k_encode</code></td>
+<td>The same names with <code>_decode</code></td>
+</tr>
+</tbody>
+</table>
+<p>The memory series use names such as <code>ac3_51_encode</code> and <code>ecpl_51_encode</code>. Each decoder reads a stream that the encoder made in the same run.</p>
+<p><strong>Frame length.</strong> The real time is different for each codec:</p>
+<table>
+<thead>
+<tr>
+<th>Codec</th>
+<th style="text-align: right;">Samples in a frame</th>
+<th style="text-align: right;">Time at 48 kHz</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AC-3, E-AC-3</td>
+<td style="text-align: right;">1,536</td>
+<td style="text-align: right;">32 ms</td>
+</tr>
+<tr>
+<td>AC-4 (<code>frame_rate_index</code> 13)</td>
+<td style="text-align: right;">2,048</td>
+<td style="text-align: right;">42.67 ms</td>
+</tr>
+<tr>
+<td>TrueHD</td>
+<td style="text-align: right;">40</td>
+<td style="text-align: right;">0.83 ms</td>
+</tr>
+</tbody>
+</table>
+<p><strong>TrueHD.</strong> The file has only 16 bits, so the low byte of the 24-bit source is a fixed random sequence. The 7.1 rows repeat two channels, and the rows at 96 and 192 kHz use the same samples at a higher rate. The encoder does most of its work one time for 128 units, so the maximum time is much higher than the mean.</p>
+<p>For a comparison with other encoders, see <a href="../truehd-comparison/">TrueHD against FFmpeg and DEE</a>. <code>iclforge-bench --truehd-fixtures</code> measures the streams in <code>testdata/truehd</code>, but CI does not use it.</p>
+<p><strong>Source.</strong> All the workloads use <code>testdata/audio/reference_51.wav</code>. A single tone is not a correct test, because it does not use coupling, rematrixing or short blocks. The file has 78 frames, so the tools read it more than one time.</p>
+<p><strong>Computers.</strong> CI measures only <code>linux-gcc</code>. The whole-frame series also has <code>linux-gcc-arm64</code>. Do not compare these numbers with the numbers of your computer.</p>
+<p>GitHub changes the CPU of the <code>linux-gcc</code> runner from run to run. The same code can be two times as fast on a different CPU:</p>
+<table>
+<thead>
+<tr>
+<th>CPU model</th>
+<th style="text-align: right;"><code>plain_51</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>EPYC 9V45</td>
+<td style="text-align: right;">2.07 ms/frame</td>
+</tr>
+<tr>
+<td>EPYC 9V74</td>
+<td style="text-align: right;">3.74 ms/frame</td>
+</tr>
+<tr>
+<td>EPYC 7763</td>
+<td style="text-align: right;">4.38 ms/frame</td>
+</tr>
+</tbody>
+</table>
+<p>Thus the charts and the checks compare a result only with results from the same CPU model. The whole-frame records have the model since 2026-09-01, and the kernel records since 2026-10-13. The arm64 runner is a Neoverse-N2.</p>
+<p>A small improvement can be too small for these series, because the results change from run to run. To see it, measure only that function.</p>
+<h2 id="profile-by-source-line-not-by-symbol">Profile by source line, not by symbol<a class="headerlink" href="#profile-by-source-line-not-by-symbol" title="Permanent link">&para;</a></h2>
+<p>A profile by function can show the wrong cause. The compiler puts small functions into their callers, so the time of a small function appears in the caller.</p>
+<p>For example, <code>joc::reconstruct_mdct_band</code> used 62% of the time of an Atmos decode. But most of that time was in <code>FrameParameters::object_offset()</code>, which read a list for each coefficient. The correction made a decode with 12 objects 1.82 times as fast with the MDCT method, and 2.90 times as fast with the QMF method.</p>
+<ol>
+<li>Build with <code>RelWithDebInfo</code> and <code>-O3 -g</code>. With GCC, also add <code>-Wno-error=null-dereference</code>.</li>
+<li>Run <code>perf report --sort=srcline</code>.</li>
+<li>Find the lines that use the time, and then plan the change.</li>
+</ol>
+<h2 id="a-bench-that-cannot-see-a-bug-class-cannot-gate-it">A bench that cannot see a bug class cannot gate it<a class="headerlink" href="#a-bench-that-cannot-see-a-bug-class-cannot-gate-it" title="Permanent link">&para;</a></h2>
+<p>Select the size of a workload carefully. The error in the section above increased with the square of the number of objects. With four objects, <code>iclforge-kernelbench</code> showed only 26%. With 12 objects, the real decode was 1.8 to 2.9 times as slow.</p>
+<p><code>joc_reconstruct_mdct_12obj</code> and <code>joc_reconstruct_qmf_12obj</code> now test 12 objects. TS 103 420 permits 15 objects and the LFE.</p>
+<h3 id="how-ci-checks-the-series">How CI checks the series<a class="headerlink" href="#how-ci-checks-the-series" title="Permanent link">&para;</a></h3>
+<p>Scripts in <code>tools/ci/</code> add the numbers of each <code>main</code> run to the <code>quality-history</code> branch. They compare each number with the mean of the last 10 records of the same series:</p>
+<table>
+<thead>
+<tr>
+<th>Script</th>
+<th>20% worse</th>
+<th>100% worse</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>append_performance_history.py</code> (time for each frame)</td>
+<td>Warning</td>
+<td>The <code>persist-performance-trend</code> job fails</td>
+</tr>
+<tr>
+<td><code>append_kernel_history.py</code> (time for each call)</td>
+<td>Warning</td>
+<td>Warning. The kernel times change too much to stop a build.</td>
+</tr>
+<tr>
+<td><code>append_memory_history.py</code> (allocations or bytes for each frame)</td>
+<td>Warning</td>
+<td>The job fails</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>The job records the numbers before it fails.</li>
+<li>The time scripts use only the records of the same CPU model. If there are none, they use the records of all the computers, and the message says so.</li>
+<li><code>append_memory_history.py</code> also checks the bytes that stay in use. It gives a warning at 4 KiB, and fails at 1 MiB.</li>
+<li>A new workload or kernel starts a new series, and has no check in its first run. Do not use an old name for a different measurement.</li>
+</ul>
+<p>The series of the old <code>develop</code> branch stopped on 2026-08-24. You can open them below each chart.</p>
+<h2 id="whole-frame-trend">Whole-frame trend<a class="headerlink" href="#whole-frame-trend" title="Permanent link">&para;</a></h2>
+<p>Each series has a chart and a table. The chart shows the time for each frame against the date of the commit:</p>
+<table>
+<thead>
+<tr>
+<th>Mark</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A line with one colour</td>
+<td>One CPU model. A step from one line to a different line is only a change of computer.</td>
+</tr>
+<tr>
+<td>A dashed ring</td>
+<td>A commit that has a release tag</td>
+</tr>
+<tr>
+<td>A dashed horizontal line</td>
+<td>The real-time limit. It appears only if the slowest point is near it. If not, the legend shows the number.</td>
+</tr>
+</tbody>
+</table>
+<p>Lower is better. Point at a mark to see the commit, the date, the time and the CPU model. The table shows the last 20 rows. The old <code>develop</code> branch is in <strong>Show historical data (develop, pre-2026-08-25 GitFlow era)</strong>.</p>
+<div id="performance-trend-app">
+  <p class="performance-trend-status">Loading trend data…</p>
+</div>
+
+<style>
+#performance-trend-app { margin: 1.5em 0; }
+.performance-trend-status { color: var(--md-default-fg-color--light); font-style: italic; }
+.performance-trend-chart-wrap { overflow-x: auto; margin-bottom: 0.5em; }
+.performance-trend-chart { display: block; }
+.performance-trend-legend { display: flex; gap: 1.5em; font-size: 0.8em; margin: 0.25em 0 1em; color: var(--md-default-fg-color--light); flex-wrap: wrap; }
+.performance-trend-legend span { display: inline-flex; align-items: center; gap: 0.4em; }
+.performance-trend-legend i { width: 0.9em; height: 0.9em; border-radius: 50%; display: inline-block; background: #7c4dff; }
+/* One colour a CPU model, the same on every chart. Seven slots in a fixed order chosen so that
+   neighbours stay apart for colour-blind readers, with their own steps for the dark scheme;
+   red is left out, being this page's colour for a budget and a breach of one. Six colours on
+   one chart are more than colour alone can keep apart for every reader, so the legend, a
+   point's tooltip and the table's CPU column each name the model in words. A model past the
+   seventh, and a record that names no model, is grey. */
+#performance-trend-app {
+  --perf-cpu-1: #2a78d6; --perf-cpu-2: #eb6834; --perf-cpu-3: #1baf7a; --perf-cpu-4: #eda100;
+  --perf-cpu-5: #e87ba4; --perf-cpu-6: #4a3aa7; --perf-cpu-7: #008300; --perf-cpu-none: #9e9e9e;
+}
+[data-md-color-scheme="slate"] #performance-trend-app {
+  --perf-cpu-1: #3987e5; --perf-cpu-2: #d95926; --perf-cpu-3: #199e70; --perf-cpu-4: #c98500;
+  --perf-cpu-5: #d55181; --perf-cpu-6: #9085e9; --perf-cpu-7: #008300;
+}
+.performance-trend-cpu { display: inline-flex; align-items: center; gap: 0.4em; }
+.performance-trend-cpu i { width: 0.7em; height: 0.7em; border-radius: 50%; display: inline-block; }
+.performance-trend-table-wrap { overflow-x: auto; }
+#performance-trend-app table { width: 100%; border-collapse: collapse; font-size: 0.85em; }
+#performance-trend-app th, #performance-trend-app td { padding: 0.35em 0.6em; text-align: left; border-bottom: 1px solid var(--md-default-fg-color--lightest); white-space: nowrap; }
+/* Red is this page's colour for a budget and for a breach of one, orange for a soft drift
+   (.kernel-trend-soft below). Material's own variables cannot supply either: --md-typeset-mark-color
+   is the <mark> highlight's background (pale yellow, translucent blue on the dark scheme) and
+   --md-warning-fg-color is near-black on both schemes, so a fallback written after them never
+   applied. Each colour is a pair, as performance-quality.md's .pq-watch is: a deep step on the
+   light page and a pale one on the dark page. */
+.performance-trend-over-budget { color: #c62828; font-weight: 600; }
+.performance-trend-budget-line { stroke: #c62828; }
+.performance-trend-legend i.performance-trend-budget-swatch { background: none; border: 1.5px dashed #c62828; border-radius: 0; }
+[data-md-color-scheme="slate"] .performance-trend-over-budget { color: #e57373; }
+[data-md-color-scheme="slate"] .performance-trend-budget-line { stroke: #e57373; }
+[data-md-color-scheme="slate"] .performance-trend-legend i.performance-trend-budget-swatch { border-color: #e57373; }
+.performance-trend-release-row { background: color-mix(in srgb, var(--md-accent-fg-color, #7c4dff) 8%, transparent); }
+.performance-trend-release { text-decoration: none; font-weight: 600; }
+.performance-trend-release:hover { text-decoration: underline; }
+.performance-trend-historical { margin-top: 1.5em; border-top: 1px solid var(--md-default-fg-color--lightest); padding-top: 0.75em; }
+.performance-trend-historical summary { cursor: pointer; font-weight: 600; color: var(--md-default-fg-color--light); }
+.performance-trend-historical summary:hover { color: var(--md-default-fg-color); }
+</style>
+
+<script>
+  // Shared by all three sections below (whole-frame, per-kernel, memory) so
+  // the fetch/parse plumbing and the main-vs-historical split live in one
+  // place instead of three near-identical copies - the three IIFEs used to
+  // redefine rawUrl/parseJsonl/shortSha/groupBy identically. Deliberately
+  // scoped to this one page, not a separate docs/javascripts asset: every
+  // trend page here is self-contained by design (see the top of this repo's
+  // docs/CONTRIBUTING notes on the CI-trend pages), and these three sections
+  // are the only ones on the same page repeating each other - the sibling
+  // pages' own near-duplication is across separate documents, not something
+  // a page-local script can reach anyway.
+  // The site is served under the repository's name, so the repository is read off the address:
+  // it is right before and after the repository is renamed. A local preview, and the stub
+  // tools/ci/render_measurement_tiles.js runs the scripts in, have no such address.
+  const PERF_TREND_REPO = typeof location !== "undefined" && location.hostname.endsWith(".github.io")
+    ? location.hostname.split(".")[0] + "/" + location.pathname.split("/")[1]
+    : "iainchesworthlabs/iclforge";
+  const PERF_TREND_HISTORY_BRANCH = "quality-history";
+  // main's track has a colour for each CPU model (--perf-cpu-N in the style block above).
+  // Muted and dashed (see each section's buildChart) rather than a second
+  // saturated colour - the historical track reads as archived, not as a
+  // second live series. Matches the sibling trend pages' identical choice.
+  const PERF_TREND_HISTORICAL_COLOR = "#9e9e9e";
+
+  function perfTrendRawUrl(branch, file) {
+    return `https://raw.githubusercontent.com/${PERF_TREND_REPO}/${branch}/${file}`;
+  }
+
+  function perfTrendParseJsonl(text) {
+    return text.split("\n").filter((l) => l.trim().length > 0).map((l) => JSON.parse(l));
+  }
+
+  // Milliseconds a frame: three decimals from 1 ms up, three significant digits below it. A TrueHD
+  // access unit is 0.83 ms and a decode of one takes microseconds, which three decimals show as 0.002.
+  function perfTrendMs(ms) {
+    return ms >= 1 ? ms.toFixed(3) : ms.toPrecision(3);
+  }
+
+  function perfTrendShortSha(sha) {
+    return (sha || "").slice(0, 7);
+  }
+
+  function perfTrendGroupBy(records, keyFn) {
+    const groups = new Map();
+    for (const rec of records) {
+      const key = keyFn(rec);
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(rec);
+    }
+    return groups;
+  }
+
+  function perfTrendEsc(text) {
+    return String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  // The CPU model a record was measured on, or "" for a record that names none: one written
+  // before the model was recorded, or one whose runner gave the capture script no name
+  // ("unknown"). The hosted x86 runner is one of several models from run to run and twice as
+  // fast on one as on another, so this is what a figure is comparable by. Mirrors
+  // UNNAMED_CPU_MODELS in tools/ci/append_performance_history.py.
+  function perfTrendCpu(rec) {
+    return rec.cpu_model && rec.cpu_model !== "unknown" ? rec.cpu_model : "";
+  }
+
+  // A model as a legend and a table show it: the vendor's string without its trademark marks,
+  // core count and clock speed ("AMD EPYC 7763 64-Core Processor" is "AMD EPYC 7763"). Display
+  // only - records are matched on the whole string.
+  function perfTrendCpuLabel(model) {
+    if (!model) return "CPU not recorded";
+    return model.replace(/\((R|TM)\)/gi, "").replace(/\s+CPU\s+@.*$/i, "")
+      .replace(/\s+\d+-Core Processor$/i, "").replace(/\s+/g, " ").trim();
+  }
+
+  // The rows a row's trailing mean is taken over, as the append scripts choose them
+  // (like_for_like_baseline in tools/ci/append_performance_history.py, whose
+  // MIN_SAME_CPU_RECORDS this mirrors; tools/ci/test_append_kernel_history.py runs this
+  // function against the script's): the last `window` earlier rows from the row's own CPU
+  // model, or, when the row names no model or has too few earlier rows from it, the last
+  // `window` earlier rows of any.
+  const PERF_TREND_MIN_SAME_CPU_RECORDS = 1;
+  function perfTrendBaselineRows(rows, i, window) {
+    const before = rows.slice(0, i);
+    const cpu = perfTrendCpu(rows[i]);
+    const same = cpu ? before.filter((p) => perfTrendCpu(p) === cpu) : [];
+    return same.length >= PERF_TREND_MIN_SAME_CPU_RECORDS
+      ? { rows: same.slice(-window), sameCpu: true }
+      : { rows: before.slice(-window), sameCpu: false };
+  }
+
+  // When the newest figures below are from: the newest commit recorded on main, the day it was
+  // made and how long ago that is. CI writes this history after merges or nightly, and when it
+  // has written nothing for a while (main red, a failed nightly) the chart and the table still
+  // end at the last record: this line is what says how old that is, and past `staleAfterDays`
+  // it says nothing newer has been recorded. The date is the commit's own, which is all a record
+  // carries; its figures were measured within hours of it. Empty with no record on main.
+  function perfTrendAsOfLine(records, staleAfterDays) {
+    let last = null;
+    for (const r of records) {
+      if (r.branch !== "main" || Number.isNaN(Date.parse(r.commit_date))) continue;
+      if (!last || Date.parse(r.commit_date) >= Date.parse(last.commit_date)) last = r;
+    }
+    if (!last) return "";
+    const hours = Math.max(0, Math.floor((Date.now() - Date.parse(last.commit_date)) / 3600000));
+    // Hours up to two days, days after.
+    const ago = hours < 1 ? "within the last hour" : hours === 1 ? "1 hour ago"
+      : hours < 48 ? `${hours} hours ago` : `${Math.floor(hours / 24)} days ago`;
+    const stale = hours > staleAfterDays * 24;
+    return `<p class="trend-asof${stale ? " trend-asof-stale" : ""}">Newest record: ` +
+      `<a href="https://github.com/${PERF_TREND_REPO}/commit/${last.commit}"><code>main@${String(last.commit).slice(0, 8)}</code></a>, ` +
+      `committed ${new Date(Date.parse(last.commit_date)).toISOString().slice(0, 10)} (${ago}).` +
+      `${stale ? " Nothing newer has been recorded since." : ""}</p>`;
+  }
+
+  // Renders `sectionRenderer`'s output for main's records directly - no
+  // heading, since main is the only ongoing track and this page no longer
+  // presents it as one of two choices - then, only if this fetch actually
+  // has develop rows, renders develop's output again inside a collapsed
+  // <details>, explicitly labelled as frozen pre-2026-08-25 GitFlow-era
+  // history rather than an ongoing parallel branch. `sectionRenderer`
+  // receives (records, isHistorical); the whole-frame section uses
+  // isHistorical to pick a chart colour, the kernel and memory sections
+  // (table-only, no chart) ignore it.
+  function perfTrendRenderMainAndHistorical(root, allRecords, sectionRenderer, noDataMessage) {
+    const mainRecords = allRecords.filter((r) => r.branch === "main");
+    const historicalRecords = allRecords.filter((r) => r.branch === "develop");
+    if (mainRecords.length === 0 && historicalRecords.length === 0) {
+      root.innerHTML = noDataMessage;
+      return;
+    }
+    // Speed, kernels and memory are written by one job, after merges and nightly: two days
+    // without a record is longer than they are normally left.
+    const mainHtml = mainRecords.length
+      ? perfTrendAsOfLine(mainRecords, 2) + sectionRenderer(mainRecords, false)
+      : "<p><em>No data yet on main.</em></p>";
+    const historicalHtml = historicalRecords.length
+      ? `<details class="performance-trend-historical"><summary>Show historical data (develop, pre-2026-08-25 GitFlow era)</summary>${sectionRenderer(historicalRecords, true)}</details>`
+      : "";
+    root.innerHTML = mainHtml + historicalHtml;
+  }
+</script>
+
+<script>
+(function () {
+  const REPO = PERF_TREND_REPO;
+  // How many of each (leg, config) series' most recent rows to show in the
+  // table - a trend readout, not a full audit log. Mirrors quality-trend.md's
+  // own TABLE_ROWS in spirit, just scoped per-series instead of globally,
+  // since performance-trend.md has two whole-frame legs rather than
+  // quality-trend's five. The chart is not capped to this table limit; it
+  // plots every row in the fetched recent window.
+  const ROWS_PER_SERIES = 20;
+
+  const root = document.getElementById("performance-trend-app");
+
+  async function fetchBranch(branch) {
+    for (const file of [`performance-${branch}.recent.jsonl`, `performance-${branch}.jsonl`]) {
+      try {
+        const resp = await fetch(perfTrendRawUrl(PERF_TREND_HISTORY_BRANCH, file));
+        if (!resp.ok) continue;
+        return perfTrendParseJsonl(await resp.text());
+      } catch (e) {
+        // fall through to the authoritative full history
+      }
+    }
+    return [];
+  }
+
+  // Same best-effort tag->commit join quality-trend.md already relies on:
+  // release.yml tags an existing main commit after the fact, so the tag
+  // never appears in the performance-history record for that commit itself -
+  // this is a client-side join against the GitHub API, not a second data
+  // source. A rate-limited or offline response just means no release
+  // markers, not a broken page.
+  async function fetchReleaseShaMap() {
+    let shaMap = {};
+    try {
+      const resp = await fetch(`https://api.github.com/repos/${REPO}/tags?per_page=100`);
+      if (!resp.ok) return shaMap;
+      const tags = await resp.json();
+      for (const t of tags) {
+        if (t.commit && t.commit.sha) shaMap[t.commit.sha] = { tag: t.name, name: t.name, url: `https://github.com/${REPO}/releases/tag/${t.name}` };
+      }
+    } catch (e) {
+      return shaMap;
+    }
+    try {
+      const resp = await fetch(`https://api.github.com/repos/${REPO}/releases?per_page=100`);
+      if (resp.ok) {
+        const releases = await resp.json();
+        const byTag = {};
+        for (const rel of releases) byTag[rel.tag_name] = rel;
+        for (const sha of Object.keys(shaMap)) {
+          const rel = byTag[shaMap[sha].tag];
+          if (rel) {
+            shaMap[sha].name = rel.name || shaMap[sha].tag;
+            shaMap[sha].prerelease = !!rel.prerelease;
+            shaMap[sha].url = rel.html_url || shaMap[sha].url;
+          }
+        }
+      }
+    } catch (e) {
+      // Tag->sha map still usable without release metadata.
+    }
+    return shaMap;
+  }
+
+  // How many CPU models have a colour of their own (--perf-cpu-1 to -7 in the style block above).
+  const CPU_COLOR_SLOTS = 7;
+
+  // model -> its colour, for every chart on the page: the models of the fetched records in
+  // name order take the slots in order, so a model is one colour wherever it is drawn. The
+  // colours move only when a model enters or leaves the fetched window. Sorted by code unit,
+  // which is the same in every reader's locale.
+  function cpuColors(records) {
+    const models = [...new Set(records.map(perfTrendCpu).filter(Boolean))].sort();
+    return (model) => {
+      const slot = models.indexOf(model);
+      return slot >= 0 && slot < CPU_COLOR_SLOTS ? `var(--perf-cpu-${slot + 1})` : "var(--perf-cpu-none)";
+    };
+  }
+
+  // Whether the budget line belongs on a series' chart: where it is within twice the slowest
+  // point. 24 of the 28 series run at a tenth of their budget or less (2026-10-13), and a
+  // scale that reached up to it left their whole history in the bottom tenth of the chart,
+  // one flat band in which the machines could not be told apart.
+  function budgetIsOnChart(sortedRows, budget) {
+    return budget !== null && budget <= 2 * Math.max(...sortedRows.map((r) => r.ms_per_frame));
+  }
+
+  // sortedRows: full series history, oldest to newest. Budget is read off
+  // the most recent row, same as the table below - a config's budget
+  // doesn't change often, but this always reflects the current one, not a
+  // stale first-run value. colorOf gives a row's CPU model its colour; dashed
+  // is the historical track's styling, where colorOf gives every row the one
+  // muted colour - see perfTrendRenderMainAndHistorical above.
+  function buildChart(sortedRows, releasesBySha, opts) {
+    const { colorOf, dashed = false } = opts;
+    const width = 720, height = 160, pad = { top: 10, right: 12, bottom: 22, left: 46 };
+    const lastBudget = sortedRows.length ? sortedRows[sortedRows.length - 1].real_time_budget_ms_per_frame : null;
+    const budget = budgetIsOnChart(sortedRows, lastBudget) ? lastBudget : null;
+    const values = sortedRows.map((r) => r.ms_per_frame).concat(budget !== null ? [budget] : []);
+    const minMs = Math.min(...values) * 0.95;
+    const maxMs = Math.max(...values) * 1.05;
+    const times = sortedRows.map((r) => Date.parse(r.commit_date));
+    const minT = Math.min(...times);
+    const maxT = Math.max(...times);
+
+    const x = (t) => pad.left + (maxT === minT ? (width - pad.left - pad.right) / 2 : ((t - minT) / (maxT - minT)) * (width - pad.left - pad.right));
+    const y = (ms) => height - pad.bottom - ((ms - minMs) / (maxMs - minMs)) * (height - pad.top - pad.bottom);
+
+    let svg = `<svg class="performance-trend-chart" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="ms per frame by commit date">`;
+    for (let i = 0; i <= 3; i++) {
+      const ms = minMs + ((maxMs - minMs) * i) / 3;
+      const gy = y(ms);
+      svg += `<line x1="${pad.left}" y1="${gy}" x2="${width - pad.right}" y2="${gy}" stroke="var(--md-default-fg-color--lightest)" stroke-width="1"/>`;
+      svg += `<text x="${pad.left - 6}" y="${gy + 3}" text-anchor="end" font-size="10" fill="var(--md-default-fg-color--light)">${ms.toFixed(2)}</text>`;
+    }
+    if (budget !== null) {
+      const by = y(budget);
+      svg += `<line x1="${pad.left}" y1="${by}" x2="${width - pad.right}" y2="${by}" class="performance-trend-budget-line" stroke-width="1" stroke-dasharray="4,3"><title>Budget: ${budget.toFixed(3)} ms/frame</title></line>`;
+    }
+    svg += `<text x="${pad.left}" y="${height - 6}" text-anchor="start" font-size="10" fill="var(--md-default-fg-color--light)">${new Date(minT).toISOString().slice(0, 10)}</text>`;
+    svg += `<text x="${width - pad.right}" y="${height - 6}" text-anchor="end" font-size="10" fill="var(--md-default-fg-color--light)">${new Date(maxT).toISOString().slice(0, 10)}</text>`;
+
+    // One line a CPU model. The points of one machine are comparable with each other and with
+    // no other machine's, so a line never joins two models: joined in date order they drew a
+    // sawtooth between machines that a change in the code could not be told from.
+    const dash = dashed ? ' stroke-dasharray="5,3"' : "";
+    for (const [model, track] of perfTrendGroupBy(sortedRows, perfTrendCpu)) {
+      if (track.length < 2) continue;
+      const path = track.map((r, i) => `${i === 0 ? "M" : "L"}${x(Date.parse(r.commit_date)).toFixed(1)},${y(r.ms_per_frame).toFixed(1)}`).join(" ");
+      svg += `<path d="${path}" fill="none" stroke="${colorOf(model)}" stroke-width="2"${dash}/>`;
+    }
+    sortedRows.forEach((r) => {
+      const cx = x(Date.parse(r.commit_date)).toFixed(1);
+      const cy = y(r.ms_per_frame).toFixed(1);
+      const color = colorOf(perfTrendCpu(r));
+      const release = releasesBySha[r.commit];
+      const title = `${perfTrendShortSha(r.commit)} - ${perfTrendMs(r.ms_per_frame)} ms/frame on ${r.commit_date.slice(0, 10)}, ${perfTrendEsc(perfTrendCpuLabel(perfTrendCpu(r)))}${release ? ` - release ${release.name}` : ""}`;
+      svg += `<circle cx="${cx}" cy="${cy}" r="3" fill="${color}"><title>${title}</title></circle>`;
+      if (release) {
+        svg += `<circle cx="${cx}" cy="${cy}" r="6.5" fill="none" stroke="${color}" stroke-width="1.5" stroke-dasharray="2,1.5"><title>${title}</title></circle>`;
+      }
+    });
+    svg += "</svg>";
+    return svg;
+  }
+
+  // The historical track is one muted colour and says only what it plots. main's names each
+  // CPU model the chart has, in the colour order, with the records that name none last.
+  function buildLegend(sortedRows, releasesBySha, opts) {
+    const { colorOf, isHistorical } = opts;
+    const anyRelease = sortedRows.some((r) => releasesBySha[r.commit]);
+    const models = [...new Set(sortedRows.map(perfTrendCpu))].sort((a, b) => (a === "") - (b === "") || (a < b ? -1 : 1));
+    const items = isHistorical
+      ? [`<span><i style="background:${colorOf("")}"></i>ms/frame</span>`]
+      : models.map((m) => `<span title="${perfTrendEsc(m)}"><i style="background:${colorOf(m)}"></i>${perfTrendEsc(perfTrendCpuLabel(m))}</span>`);
+    const budget = sortedRows.length ? sortedRows[sortedRows.length - 1].real_time_budget_ms_per_frame : null;
+    // A swatch for the line where the line is drawn; where it is not, the figure in words.
+    if (budget !== null) {
+      items.push(budgetIsOnChart(sortedRows, budget)
+        ? '<span><i class="performance-trend-budget-swatch"></i>budget</span>'
+        : `<span>Budget ${budget.toFixed(3)} ms/frame, above this scale</span>`);
+    }
+    if (anyRelease) {
+      items.push('<span><i style="background:none;border:1.5px dashed var(--md-default-fg-color--light);"></i>tagged release</span>');
+    }
+    return `<div class="performance-trend-legend">${items.join("")}</div>`;
+  }
+
+  // The machine of a table row: its chart colour and its name. Empty for a record that names none.
+  function cpuCell(model, colorOf) {
+    if (!model) return "";
+    return `<span class="performance-trend-cpu" title="${perfTrendEsc(model)}"><i style="background:${colorOf(model)}"></i>${perfTrendEsc(perfTrendCpuLabel(model))}</span>`;
+  }
+
+  function renderSeries(leg, config, rows, releasesBySha, isHistorical, mainColorOf) {
+    const sorted = rows.slice().sort((a, b) => a.commit_date.localeCompare(b.commit_date));
+    const recent = sorted.slice(-ROWS_PER_SERIES).reverse();
+    const budget = sorted.length ? sorted[sorted.length - 1].real_time_budget_ms_per_frame : null;
+    const colorOf = isHistorical ? () => PERF_TREND_HISTORICAL_COLOR : mainColorOf;
+    const trs = recent.map((r) => {
+      const overBudget = budget !== null && r.ms_per_frame > budget;
+      const release = releasesBySha[r.commit];
+      const classes = [overBudget ? "performance-trend-over-budget" : "", release ? "performance-trend-release-row" : ""].filter(Boolean).join(" ");
+      const releaseBadge = release
+        ? `<a class="performance-trend-release" href="${release.url}" title="${release.prerelease ? "Prerelease" : "Release"} tagged at this commit">🏷 ${release.name}</a>`
+        : "";
+      return `<tr${classes ? ` class="${classes}"` : ""}>
+        <td>${r.commit_date ? r.commit_date.slice(0, 10) : ""}</td>
+        <td><a href="https://github.com/${REPO}/commit/${r.commit}">${perfTrendShortSha(r.commit)}</a></td>
+        <td>${perfTrendMs(r.ms_per_frame)}</td>
+        <td>${cpuCell(perfTrendCpu(r), colorOf)}</td>
+        <td>${budget !== null ? budget.toFixed(3) : ""}</td>
+        <td>${r.frames}</td>
+        <td>${releaseBadge}</td>
+      </tr>`;
+    }).join("");
+
+    return `<h4>${leg} / ${config}</h4>
+    <div class="performance-trend-chart-wrap">${buildChart(sorted, releasesBySha, { colorOf, dashed: isHistorical })}</div>
+    ${buildLegend(sorted, releasesBySha, { colorOf, isHistorical })}
+    <div class="performance-trend-table-wrap">
+      <table>
+        <thead><tr><th>Date</th><th>Commit</th><th>ms/frame</th><th>CPU</th><th>Budget (ms/frame)</th><th>Frames</th><th>Release</th></tr></thead>
+        <tbody>${trs}</tbody>
+      </table>
+    </div>`;
+  }
+
+  async function render() {
+    const [mainRecords, developRecords, releasesBySha] = await Promise.all([
+      fetchBranch("main"),
+      fetchBranch("develop"),
+      fetchReleaseShaMap(),
+    ]);
+    const allRecords = [...mainRecords, ...developRecords];
+    const mainColorOf = cpuColors(mainRecords);
+    const sectionRenderer = (records, isHistorical) => {
+      const groups = perfTrendGroupBy(records, (r) => `${r.leg} ${r.config}`);
+      return [...groups.entries()]
+        .sort((a, b) => a[0].localeCompare(b[0]))
+        .map(([key, rows]) => {
+          const [leg, config] = key.split(" ");
+          return renderSeries(leg, config, rows, releasesBySha, isHistorical, mainColorOf);
+        })
+        .join("\n");
+    };
+    perfTrendRenderMainAndHistorical(root, allRecords, sectionRenderer,
+      '<p class="performance-trend-status">No performance-trend data recorded yet - it appears after the first run of main that reaches the persist-performance-trend CI job.</p>');
+  }
+
+  render();
+})();
+</script>
+
+<h2 id="per-kernel-trend">Per-kernel trend<a class="headerlink" href="#per-kernel-trend" title="Permanent link">&para;</a></h2>
+<p>These tables show the time for each call of each kernel, from <code>iclforge-kernelbench</code>. The transforms have two versions:</p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Version</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>&lt;name&gt;_fast</code></td>
+<td>The fast version, which the encoder and the decoder use</td>
+</tr>
+<tr>
+<td><code>&lt;name&gt;</code></td>
+<td>The formula of the standard, which <code>mode=reference</code> uses (<a href="../verification/#performance-and-reference-modes">Validation</a>)</td>
+</tr>
+</tbody>
+</table>
+<p>The Δ column compares the row with the mean of the 10 rows before it, from the same CPU model. A mark shows 20% and 100%. A mark here does not fail CI. If a Δ has <em>(mixed)</em>, it compares with all the computers. Then a change can be only a change of computer. All the rows before 2026-10-13 are of this type.</p>
+<div id="kernel-trend-app">
+  <p class="performance-trend-status">Loading kernel trend data…</p>
+</div>
+
+<style>
+#kernel-trend-app { margin: 1.5em 0; }
+#kernel-trend-app table { width: 100%; border-collapse: collapse; font-size: 0.85em; }
+#kernel-trend-app th, #kernel-trend-app td { padding: 0.35em 0.6em; text-align: left; border-bottom: 1px solid var(--md-default-fg-color--lightest); white-space: nowrap; }
+/* The memory section's rows use these classes too. Colours as for .performance-trend-over-budget
+   above; the soft tier is the 900 step of orange, not .pq-watch's 800, being small bold text. */
+.kernel-trend-soft { color: #e65100; font-weight: 600; }
+.kernel-trend-hard { color: #c62828; font-weight: 600; }
+[data-md-color-scheme="slate"] .kernel-trend-soft { color: #ffb74d; }
+[data-md-color-scheme="slate"] .kernel-trend-hard { color: #e57373; }
+</style>
+
+<script>
+(function () {
+  const REPO = PERF_TREND_REPO;
+  // Fewer rows per series than the whole-frame tables' 20: there are a dozen-plus
+  // kernel series to the whole-frame tables' handful of configs, and this page is
+  // a trend readout, not an audit log - the JSONL keeps everything.
+  const ROWS_PER_SERIES = 10;
+  // Mirrors append_kernel_history.py's REGRESSION_TRAILING_WINDOW and its two
+  // annotation tiers, so a flagged row here and a ::warning:: in the CI log are
+  // the same statement about the same numbers.
+  const TRAILING_WINDOW = 10;
+  const SOFT_FRACTION = 0.20;
+  const HARD_FRACTION = 1.0;
+
+  const root = document.getElementById("kernel-trend-app");
+
+  async function fetchBranch(branch) {
+    for (const file of [`kernels-${branch}.recent.jsonl`, `kernels-${branch}.jsonl`]) {
+      try {
+        const resp = await fetch(perfTrendRawUrl(PERF_TREND_HISTORY_BRANCH, file));
+        if (!resp.ok) continue;
+        return perfTrendParseJsonl(await resp.text());
+      } catch (e) {
+        // fall through to the authoritative full history
+      }
+    }
+    return [];
+  }
+
+  function formatNs(ns) {
+    return ns >= 100 ? ns.toFixed(0) : ns.toFixed(1);
+  }
+
+  function renderSeries(leg, kernel, rows) {
+    // Each row's baseline is the trailing mean of the rows BEFORE it - the
+    // same the-append-script-saw-it semantics as the CI annotations, which
+    // compute the baseline before appending the new record - and of the rows
+    // from its own CPU model where it has any, as the script takes it.
+    const annotated = rows.map((r, i) => {
+      const basis = perfTrendBaselineRows(rows, i, TRAILING_WINDOW);
+      const tail = basis.rows.map((p) => p.ns_per_call);
+      const baseline = tail.length ? tail.reduce((a, b) => a + b, 0) / tail.length : null;
+      const slowdown = baseline && baseline > 0 ? (r.ns_per_call - baseline) / baseline : null;
+      return { ...r, slowdown, sameCpu: basis.sameCpu };
+    });
+    const recent = annotated.slice(-ROWS_PER_SERIES).reverse();
+    const trs = recent.map((r) => {
+      let cls = "";
+      if (r.slowdown !== null && r.slowdown >= HARD_FRACTION) cls = ' class="kernel-trend-hard"';
+      else if (r.slowdown !== null && r.slowdown >= SOFT_FRACTION) cls = ' class="kernel-trend-soft"';
+      const delta = r.slowdown === null ? "" : `${r.slowdown >= 0 ? "+" : ""}${(r.slowdown * 100).toFixed(1)}%` +
+        (r.sameCpu ? "" : ' <span title="Against the rows of every machine, not of one CPU model">(mixed)</span>');
+      const cpu = perfTrendCpu(r);
+      return `<tr${cls}>
+        <td>${r.commit_date ? r.commit_date.slice(0, 10) : ""}</td>
+        <td><a href="https://github.com/${REPO}/commit/${r.commit}">${perfTrendShortSha(r.commit)}</a></td>
+        <td>${formatNs(r.ns_per_call)}</td>
+        <td>${delta}</td>
+        <td${cpu ? ` title="${perfTrendEsc(cpu)}"` : ""}>${cpu ? perfTrendEsc(perfTrendCpuLabel(cpu)) : ""}</td>
+        <td>${r.iters}</td>
+      </tr>`;
+    }).join("");
+
+    return `<h4>${leg} / ${kernel}</h4>
+    <div class="performance-trend-table-wrap">
+      <table>
+        <thead><tr><th>Date</th><th>Commit</th><th>ns/call</th><th>Δ vs trailing mean</th><th>CPU</th><th>Iters</th></tr></thead>
+        <tbody>${trs}</tbody>
+      </table>
+    </div>`;
+  }
+
+  async function render() {
+    const [mainRecords, developRecords] = await Promise.all([fetchBranch("main"), fetchBranch("develop")]);
+    const allRecords = [...mainRecords, ...developRecords];
+    // Grouped per (leg, kernel), never merged across kernels - a series is
+    // only meaningful against its own history.
+    const sectionRenderer = (records) => {
+      const groups = perfTrendGroupBy(records, (r) => `${r.leg} ${r.kernel}`);
+      return [...groups.entries()]
+        .sort((a, b) => a[0].localeCompare(b[0]))
+        .map(([key, rows]) => {
+          const [leg, kernel] = key.split(" ");
+          return renderSeries(leg, kernel, rows);
+        })
+        .join("\n");
+    };
+    perfTrendRenderMainAndHistorical(root, allRecords, sectionRenderer,
+      '<p class="performance-trend-status">No kernel-trend data recorded yet - it appears after the first run of main that reaches the persist-performance-trend CI job.</p>');
+  }
+
+  render();
+})();
+</script>
+
+<h2 id="memory-trend">Memory trend<a class="headerlink" href="#memory-trend" title="Permanent link">&para;</a></h2>
+<p>These tables show the memory requests of each workload, from <code>iclforge-membench</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Column</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Allocation per frame</td>
+<td>The number and the bytes of the heap requests in a frame. It is not the memory in use, because it counts a buffer again each time.</td>
+</tr>
+<tr>
+<td>Δ</td>
+<td>The bytes compared with the mean of the last 10 runs. The marks are at 20% and 100%.</td>
+</tr>
+<tr>
+<td><strong>live growth</strong></td>
+<td>The bytes that stay in use after many frames (199 of 200 for most workloads)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Before a merge.</strong> The <code>compare</code> job in <code>_compare.yml</code> makes the same comparison in the merge queue (<code>tools/ci/compare_memory.py</code>). It measures the change and the commit before it, with the same limits. If a value is 100% worse, the <code>Memory gate</code> job stops the merge.</p>
+<p>If the larger memory use is intentional, add the <code>memory-regression-approved</code> label before the pull request enters the queue. For <strong>live growth</strong>, the job looks only at what the change adds, because some workloads are already above 4 KiB.</p>
+<p><strong>History.</strong> If the file of a branch has fewer than three records, the check also uses the history of the other branch. If a workload has no history, a message says that there is no check.</p>
+<p>These are the encoder values from 2026-09-12:</p>
+<table>
+<thead>
+<tr>
+<th>Workload</th>
+<th style="text-align: right;">Allocations in a frame</th>
+<th style="text-align: right;">Bytes in a frame</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AC-3 encode</td>
+<td style="text-align: right;">58.06</td>
+<td style="text-align: right;">20,111</td>
+</tr>
+<tr>
+<td>E-AC-3 encode</td>
+<td style="text-align: right;">41.15</td>
+<td style="text-align: right;">34,582</td>
+</tr>
+<tr>
+<td>Atmos encode</td>
+<td style="text-align: right;">81.14</td>
+<td style="text-align: right;">32,980</td>
+</tr>
+</tbody>
+</table>
+<p>The commands that write a file use the same memory for each length of audio. For example, a 5.1 encode of 3 minutes uses about 9.3 MiB, a decode uses 28.5 MiB, and <code>spdif</code> uses 18.0 MiB.</p>
+<p>The fast inverse transform is the default. A decode of 180 s needs 0.79 s for AC-3 and 0.75 s for E-AC-3. With <code>mode=reference</code>, it needs about 3.5 s.</p>
+<div id="memory-trend-app">
+  <p class="performance-trend-status">Loading memory trend data…</p>
+</div>
+
+<h2 id="minimum-footprint-decoder">Minimum-footprint decoder<a class="headerlink" href="#minimum-footprint-decoder" title="Permanent link">&para;</a></h2>
+<p>This section is not a trend. It has the measured size and speed of the smallest decoder build on a small processor:</p>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Processor</td>
+<td>Cortex-M3 with no floating-point unit and no operating system, in QEMU (<code>mps2-an385</code>)</td>
+</tr>
+<tr>
+<td>Options</td>
+<td><code>ICLFORGE_MINIMAL_DECODER=ON</code>, <code>CMAKE_BUILD_TYPE=MinSizeRel</code></td>
+</tr>
+<tr>
+<td>Tools</td>
+<td><code>arm-none-eabi</code> GCC 14.2.1, QEMU 10.2.1</td>
+</tr>
+<tr>
+<td>Date</td>
+<td>2026-09-11, if the table does not give a different date</td>
+</tr>
+</tbody>
+</table>
+<p><a href="../building/#minimum-footprint-decoder-profile">Building</a> describes this profile.</p>
+<p><code>firmware/baremetal/probe.cpp</code> decodes six frames of each fixture:</p>
+<table>
+<thead>
+<tr>
+<th>Fixture</th>
+<th>Stream</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ac3</code> 5.1</td>
+<td>AC-3, 448 kbit/s, with coupling</td>
+</tr>
+<tr>
+<td><code>ac3_stereo</code>, <code>ac3_mono</code></td>
+<td>AC-3, 192 and 128 kbit/s</td>
+</tr>
+<tr>
+<td><code>eac3</code> 5.1</td>
+<td>E-AC-3, 384 kbit/s, with AHT, spectral extension and coupling</td>
+</tr>
+<tr>
+<td><code>eac3_ecpl</code></td>
+<td>E-AC-3 5.1, 384 kbit/s, with enhanced coupling</td>
+</tr>
+<tr>
+<td><code>eac3_stereo</code></td>
+<td>E-AC-3, 192 kbit/s, with rematrixing</td>
+</tr>
+<tr>
+<td><code>eac3_714</code></td>
+<td>E-AC-3 7.1.4, 640 kbit/s, with two dependent substreams</td>
+</tr>
+<tr>
+<td><code>eac3_atmos_bed</code>, <code>eac3_atmos_objects</code></td>
+<td>Atmos, 448 kbit/s, with six objects: only the bed, and with the objects</td>
+</tr>
+<tr>
+<td><code>eac3_atmos_render</code></td>
+<td>Atmos with three objects at the ceiling, placed on 7.1.4</td>
+</tr>
+<tr>
+<td><code>eac3_line</code></td>
+<td>The 5.1 stream with dynamic range words and dialnorm 24, in line mode</td>
+</tr>
+<tr>
+<td><code>ac3_fold</code>, <code>eac3_fold</code>, <code>eac3_714_fold</code></td>
+<td>The 5.1 and 7.1.4 streams, mixed to stereo in line mode</td>
+</tr>
+</tbody>
+</table>
+<p>To measure it on your computer, use <code>tools/checks/run_baremetal_probe.sh</code>. In CI, the <code>build-footprint</code> job runs it each night, and after a merge that changes the related files (<a href="../ci-lanes/">CI lane partitions</a>). The script has limits a little above the values in these tables, and fails if a value is higher:</p>
+<table>
+<thead>
+<tr>
+<th>Limit</th>
+<th style="text-align: right;">Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Image</td>
+<td style="text-align: right;">465,000 bytes</td>
+</tr>
+<tr>
+<td>Maximum heap</td>
+<td style="text-align: right;">300,000 bytes</td>
+</tr>
+<tr>
+<td>Allocations in a frame</td>
+<td style="text-align: right;">100</td>
+</tr>
+<tr>
+<td>Bytes that stay after the test</td>
+<td style="text-align: right;">1,024 bytes</td>
+</tr>
+</tbody>
+</table>
+<h3 id="static-footprint">Static footprint<a class="headerlink" href="#static-footprint" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Bytes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>.text</code> (code + read-only data)</td>
+<td>289,484</td>
+</tr>
+<tr>
+<td><code>.data</code> (initialised)</td>
+<td>400</td>
+</tr>
+<tr>
+<td><code>.bss</code> (zero-initialised)</td>
+<td>62,217</td>
+</tr>
+<tr>
+<td><strong>Image total</strong></td>
+<td><strong>352,101</strong> (343.8 KiB)</td>
+</tr>
+</tbody>
+</table>
+<p>These are the columns of <code>arm-none-eabi-size</code>, which adds some small sections to them. About 60 KiB of <code>.text</code> is the test streams, not code.</p>
+<p>This table shows the objects above 2 KiB. For the full list, run <code>tools/checks/footprint_report.py --map</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Object</th>
+<th><code>.text</code></th>
+<th><code>.bss</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>probe.cpp.obj</code> (the test itself, with its streams)</td>
+<td>86.0 KiB</td>
+<td>809 B</td>
+</tr>
+<tr>
+<td><code>eac3_decoder.cpp.obj</code> (all of Annex E)</td>
+<td>37.5 KiB</td>
+<td>0 B</td>
+</tr>
+<tr>
+<td><code>eac3_tools.cpp.obj</code> (spectral extension and enhanced coupling)</td>
+<td>19.8 KiB</td>
+<td>11.2 KiB</td>
+</tr>
+<tr>
+<td><code>mdct.cpp.obj</code> (the fast inverse transform)</td>
+<td>15.9 KiB</td>
+<td>14.6 KiB</td>
+</tr>
+<tr>
+<td><code>decoder.cpp.obj</code> (AC-3)</td>
+<td>20.8 KiB</td>
+<td>0 B</td>
+</tr>
+<tr>
+<td><code>joc.cpp.obj</code> (the objects)</td>
+<td>14.0 KiB</td>
+<td>0 B</td>
+</tr>
+<tr>
+<td><code>qmf.cpp.obj</code> (the QMF method for objects)</td>
+<td>6.0 KiB</td>
+<td>4.2 KiB</td>
+</tr>
+<tr>
+<td><code>fft.cpp.obj</code> (the 512-point DFT for enhanced coupling)</td>
+<td>2.9 KiB</td>
+<td>5.0 KiB</td>
+</tr>
+<tr>
+<td><code>oamd.cpp.obj</code> (object metadata)</td>
+<td>6.8 KiB</td>
+<td>0 B</td>
+</tr>
+<tr>
+<td><code>output.cpp.obj</code> (the output stage of the two decoders)</td>
+<td>4.5 KiB</td>
+<td>16 B</td>
+</tr>
+<tr>
+<td><code>tls.cpp.obj</code> (the thread-local storage)</td>
+<td>8 B</td>
+<td>4.0 KiB</td>
+</tr>
+<tr>
+<td><code>bitalloc.cpp.obj</code> (bit allocation)</td>
+<td>3.9 KiB</td>
+<td>0 B</td>
+</tr>
+<tr>
+<td><code>transient_prenoise.cpp.obj</code> (transient pre-noise processing)</td>
+<td>744 B</td>
+<td>3.0 KiB</td>
+</tr>
+<tr>
+<td><code>libm_a-e_pow.o</code> (<code>pow</code> of newlib)</td>
+<td>2.9 KiB</td>
+<td>0 B</td>
+</tr>
+<tr>
+<td><code>stage_timers.cpp.obj</code> (the tables of the stage timers)</td>
+<td>918 B</td>
+<td>1.9 KiB</td>
+</tr>
+<tr>
+<td><code>arm_librdimon_a-syscalls.o</code> (system calls of newlib)</td>
+<td>2.5 KiB</td>
+<td>176 B</td>
+</tr>
+<tr>
+<td><code>libm_a-k_rem_pio2.o</code> (trigonometry of newlib)</td>
+<td>2.2 KiB</td>
+<td>0 B</td>
+</tr>
+<tr>
+<td>All the others</td>
+<td>22.3 KiB</td>
+<td>769 B</td>
+</tr>
+</tbody>
+</table>
+<p>The library keeps no large buffer in thread-local storage. FreeRTOS puts that storage in the stack of each task, so a large buffer there would stop the program.</p>
+<h3 id="table-rom-budget">Table ROM budget<a class="headerlink" href="#table-rom-budget" title="Permanent link">&para;</a></h3>
+<p>The tables for <code>mode=reference</code> are not in this image. They would need more memory than the device has:</p>
+<table>
+<thead>
+<tr>
+<th>Table</th>
+<th>Bytes</th>
+<th>Only needed by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ForwardCosTable&lt;512&gt;</code></td>
+<td>1,048,576</td>
+<td>Direct-form forward MDCT, long, only for an encoder</td>
+</tr>
+<tr>
+<td><code>ForwardCosTable&lt;256&gt;</code> × 2</td>
+<td>524,288</td>
+<td>Direct-form forward MDCT, short, only for an encoder</td>
+</tr>
+<tr>
+<td><code>InnerSumTable</code></td>
+<td>262,144</td>
+<td>Direct-form inverse, long</td>
+</tr>
+<tr>
+<td><code>InnerSumPairTable</code></td>
+<td>65,536</td>
+<td>Direct-form inverse, short</td>
+</tr>
+<tr>
+<td><strong>Total that is not in the image</strong></td>
+<td><strong>1,900,544</strong> (1.81 MiB)</td>
+<td></td>
+</tr>
+<tr>
+<td><em>Tables of the fast transform, which are in the image</em></td>
+<td><em>~12,600</em></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>If a program asks for <code>mode=reference</code> in this profile, the decoder returns <code>DecodeError::kNoReferenceTransform</code>.</p>
+<h3 id="runtime-footprint">Runtime footprint<a class="headerlink" href="#runtime-footprint" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Peak heap</td>
+<td>237,206 bytes (231.6 KiB), for <code>eac3_714_fold</code></td>
+</tr>
+<tr>
+<td>Bytes that stay after the test</td>
+<td>12 bytes. This is the record of one <code>thread_local</code> pointer, not a leak.</td>
+</tr>
+<tr>
+<td><code>sizeof(iclforge::ac3::FrameDecoder)</code></td>
+<td>4 bytes (one <code>unique_ptr</code>)</td>
+</tr>
+<tr>
+<td><code>sizeof(iclforge::ac3::Eac3Decoder)</code></td>
+<td>4 bytes (one <code>unique_ptr</code>)</td>
+</tr>
+<tr>
+<td>PCM buffer of the caller</td>
+<td>None. The <code>_by_block</code> functions give the blocks of the decoder.</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Fixture</th>
+<th style="text-align: right;">Peak heap</th>
+<th style="text-align: right;">Allocations per frame</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ac3_mono</code></td>
+<td style="text-align: right;">47,596</td>
+<td style="text-align: right;">1</td>
+</tr>
+<tr>
+<td><code>ac3_stereo</code></td>
+<td style="text-align: right;">49,304</td>
+<td style="text-align: right;">1</td>
+</tr>
+<tr>
+<td><code>ac3</code> 5.1</td>
+<td style="text-align: right;">56,421</td>
+<td style="text-align: right;">3</td>
+</tr>
+<tr>
+<td><code>ac3_fold</code></td>
+<td style="text-align: right;">58,469</td>
+<td style="text-align: right;">3</td>
+</tr>
+<tr>
+<td><code>eac3_atmos_bed</code></td>
+<td style="text-align: right;">124,903</td>
+<td style="text-align: right;">20</td>
+</tr>
+<tr>
+<td><code>eac3_stereo</code></td>
+<td style="text-align: right;">141,702</td>
+<td style="text-align: right;">10</td>
+</tr>
+<tr>
+<td><code>eac3_ecpl</code></td>
+<td style="text-align: right;">158,661</td>
+<td style="text-align: right;">12</td>
+</tr>
+<tr>
+<td><code>eac3</code> 5.1</td>
+<td style="text-align: right;">168,210</td>
+<td style="text-align: right;">12</td>
+</tr>
+<tr>
+<td><code>eac3_line</code></td>
+<td style="text-align: right;">168,286</td>
+<td style="text-align: right;">12</td>
+</tr>
+<tr>
+<td><code>eac3_fold</code></td>
+<td style="text-align: right;">174,566</td>
+<td style="text-align: right;">12</td>
+</tr>
+<tr>
+<td><code>eac3_atmos_objects</code></td>
+<td style="text-align: right;">211,371</td>
+<td style="text-align: right;">31</td>
+</tr>
+<tr>
+<td><code>eac3_atmos_render</code></td>
+<td style="text-align: right;">211,741</td>
+<td style="text-align: right;">36</td>
+</tr>
+<tr>
+<td><code>eac3_714</code></td>
+<td style="text-align: right;">230,798</td>
+<td style="text-align: right;">35</td>
+</tr>
+<tr>
+<td><code>eac3_714_fold</code></td>
+<td style="text-align: right;">237,206</td>
+<td style="text-align: right;">35</td>
+</tr>
+</tbody>
+</table>
+<p>The target for allocations in a frame is zero (<a href="../building/#gaps">Building</a>). The remaining ones are <code>std::vector</code> members of <code>DecodedFrame</code> and <code>DecodedSubstream</code>. To remove them, the public types must change.</p>
+<p>The Cortex-M3 and the ESP32-S3 legs give the same counts and the same heap. <a href="../platforms/bare-metal/esp32-s3/#objects">The ESP32-S3 page</a> compares them with the free memory of that device.</p>
+<p>After enhanced coupling, call <code>iclforge::ac3::eac3::release_ecpl_scratch()</code> to release its buffer of 23,552 bytes. If you do not, a small device can have too little memory for the objects of the next stream.</p>
+<h3 id="instructions-per-frame">Instructions per frame<a class="headerlink" href="#instructions-per-frame" title="Permanent link">&para;</a></h3>
+<p><code>tools/checks/run_baremetal_probe.sh --icount</code> counts the instructions in QEMU. The count is the same for each run, so it shows a change of 1%. These values are for <code>-Os</code> with software floating point:</p>
+<table>
+<thead>
+<tr>
+<th>Fixture</th>
+<th style="text-align: right;">Instructions per frame</th>
+<th style="text-align: right;">Ceiling</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ac3_mono</code></td>
+<td style="text-align: right;">1,626,000</td>
+<td style="text-align: right;">2,000,000</td>
+</tr>
+<tr>
+<td><code>ac3_stereo</code></td>
+<td style="text-align: right;">3,550,000</td>
+<td style="text-align: right;">4,500,000</td>
+</tr>
+<tr>
+<td><code>eac3_stereo</code></td>
+<td style="text-align: right;">4,858,000</td>
+<td style="text-align: right;">6,000,000</td>
+</tr>
+<tr>
+<td><code>eac3_atmos_bed</code></td>
+<td style="text-align: right;">8,945,000</td>
+<td style="text-align: right;">11,000,000</td>
+</tr>
+<tr>
+<td><code>ac3</code> 5.1</td>
+<td style="text-align: right;">10,228,000</td>
+<td style="text-align: right;">13,000,000</td>
+</tr>
+<tr>
+<td><code>ac3_fold</code></td>
+<td style="text-align: right;">10,770,000</td>
+<td style="text-align: right;">13,500,000</td>
+</tr>
+<tr>
+<td><code>eac3</code> 5.1</td>
+<td style="text-align: right;">12,965,000</td>
+<td style="text-align: right;">16,000,000</td>
+</tr>
+<tr>
+<td><code>eac3_line</code></td>
+<td style="text-align: right;">13,595,000</td>
+<td style="text-align: right;">17,000,000</td>
+</tr>
+<tr>
+<td><code>eac3_fold</code></td>
+<td style="text-align: right;">14,244,000</td>
+<td style="text-align: right;">17,000,000</td>
+</tr>
+<tr>
+<td><code>eac3_atmos_objects</code></td>
+<td style="text-align: right;">28,218,000</td>
+<td style="text-align: right;">35,000,000</td>
+</tr>
+<tr>
+<td><code>eac3_atmos_render</code></td>
+<td style="text-align: right;">28,941,000</td>
+<td style="text-align: right;">36,000,000</td>
+</tr>
+<tr>
+<td><code>eac3_ecpl</code></td>
+<td style="text-align: right;">28,863,000</td>
+<td style="text-align: right;">36,000,000</td>
+</tr>
+<tr>
+<td><code>eac3_714</code></td>
+<td style="text-align: right;">33,900,000</td>
+<td style="text-align: right;">42,000,000</td>
+</tr>
+<tr>
+<td><code>eac3_714_fold</code></td>
+<td style="text-align: right;">36,040,000</td>
+<td style="text-align: right;">45,000,000</td>
+</tr>
+</tbody>
+</table>
+<p>This is not a number of cycles. A real Cortex-M3 needs more cycles, and an ESP32-S3 has a floating-point unit and needs far fewer. The <a href="../platforms/bare-metal/esp32-c3/">ESP32-C3 page</a> uses this table.</p>
+<p>The stereo mix adds 5% for AC-3 5.1, 10% for E-AC-3 5.1 and 6% for 7.1.4. The placement of the objects adds about 3%.</p>
+<h3 id="instructions-per-frame-fixed-point-tier">Instructions per frame, fixed-point tier<a class="headerlink" href="#instructions-per-frame-fixed-point-tier" title="Permanent link">&para;</a></h3>
+<p>This table is for the decoder with integer arithmetic (<code>tools/checks/run_baremetal_probe.sh --scalar=fixed --icount</code>):</p>
+<table>
+<thead>
+<tr>
+<th>Fixture</th>
+<th style="text-align: right;">Fixed tier</th>
+<th style="text-align: right;">Float tier</th>
+<th style="text-align: right;">Ratio</th>
+<th style="text-align: right;">Ceiling</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ac3_mono</code></td>
+<td style="text-align: right;">615,000</td>
+<td style="text-align: right;">1,626,000</td>
+<td style="text-align: right;">0.38x</td>
+<td style="text-align: right;">1,000,000</td>
+</tr>
+<tr>
+<td><code>ac3_stereo</code></td>
+<td style="text-align: right;">1,245,000</td>
+<td style="text-align: right;">3,550,000</td>
+<td style="text-align: right;">0.35x</td>
+<td style="text-align: right;">2,000,000</td>
+</tr>
+<tr>
+<td><code>eac3_stereo</code></td>
+<td style="text-align: right;">1,817,000</td>
+<td style="text-align: right;">4,858,000</td>
+<td style="text-align: right;">0.37x</td>
+<td style="text-align: right;">2,500,000</td>
+</tr>
+<tr>
+<td><code>eac3_atmos_bed</code></td>
+<td style="text-align: right;">3,538,000</td>
+<td style="text-align: right;">8,945,000</td>
+<td style="text-align: right;">0.40x</td>
+<td style="text-align: right;">4,500,000</td>
+</tr>
+<tr>
+<td><code>ac3</code> 5.1</td>
+<td style="text-align: right;">3,804,000</td>
+<td style="text-align: right;">10,228,000</td>
+<td style="text-align: right;">0.37x</td>
+<td style="text-align: right;">5,000,000</td>
+</tr>
+<tr>
+<td><code>ac3_fold</code></td>
+<td style="text-align: right;">5,301,000</td>
+<td style="text-align: right;">10,770,000</td>
+<td style="text-align: right;">0.49x</td>
+<td style="text-align: right;">7,000,000</td>
+</tr>
+<tr>
+<td><code>eac3</code> 5.1</td>
+<td style="text-align: right;">4,825,000</td>
+<td style="text-align: right;">12,965,000</td>
+<td style="text-align: right;">0.37x</td>
+<td style="text-align: right;">6,500,000</td>
+</tr>
+<tr>
+<td><code>eac3_line</code></td>
+<td style="text-align: right;">6,273,000</td>
+<td style="text-align: right;">13,595,000</td>
+<td style="text-align: right;">0.46x</td>
+<td style="text-align: right;">7,000,000</td>
+</tr>
+<tr>
+<td><code>eac3_fold</code></td>
+<td style="text-align: right;">7,985,000</td>
+<td style="text-align: right;">14,244,000</td>
+<td style="text-align: right;">0.56x</td>
+<td style="text-align: right;">10,500,000</td>
+</tr>
+<tr>
+<td><code>eac3_atmos_objects</code></td>
+<td style="text-align: right;">25,091,000</td>
+<td style="text-align: right;">28,218,000</td>
+<td style="text-align: right;">0.89x</td>
+<td style="text-align: right;">31,500,000</td>
+</tr>
+<tr>
+<td><code>eac3_atmos_render</code></td>
+<td style="text-align: right;">25,522,000</td>
+<td style="text-align: right;">28,941,000</td>
+<td style="text-align: right;">0.88x</td>
+<td style="text-align: right;">32,000,000</td>
+</tr>
+<tr>
+<td><code>eac3_ecpl</code></td>
+<td style="text-align: right;">10,086,000</td>
+<td style="text-align: right;">28,863,000</td>
+<td style="text-align: right;">0.35x</td>
+<td style="text-align: right;">13,000,000</td>
+</tr>
+<tr>
+<td><code>eac3_714</code></td>
+<td style="text-align: right;">12,087,000</td>
+<td style="text-align: right;">33,900,000</td>
+<td style="text-align: right;">0.36x</td>
+<td style="text-align: right;">15,500,000</td>
+</tr>
+<tr>
+<td><code>eac3_714_fold</code></td>
+<td style="text-align: right;">17,019,000</td>
+<td style="text-align: right;">36,040,000</td>
+<td style="text-align: right;">0.47x</td>
+<td style="text-align: right;">21,500,000</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>The output stage gains less, because its samples are <code>float</code>. It is in the fold rows and in <code>eac3_line</code>.</li>
+<li>The object rows gain little, because the object code uses <code>float</code> in each build (<code>recon_scalar_t</code> in <code>iclforge/ac3/oba/joc.hpp</code>).</li>
+<li>The image is 364,685 bytes, and the maximum heap is 244,502 bytes.</li>
+<li>The PCM is the same on this processor and on x86-64. <code>tools/checks/check_probe_hashes.py</code> compares it with <code>testdata/fixed-probe-pcm-hashes.json</code>.</li>
+</ul>
+<h3 id="instructions-per-encoded-frame">Instructions per encoded frame<a class="headerlink" href="#instructions-per-encoded-frame" title="Permanent link">&para;</a></h3>
+<p>This table is for the encoders (<code>tools/checks/run_baremetal_probe.sh --encoder --icount</code>), measured on 2026-09-10:</p>
+<table>
+<thead>
+<tr>
+<th>Row</th>
+<th style="text-align: right;">Instructions per frame</th>
+<th style="text-align: right;">Ceiling</th>
+<th style="text-align: right;">Peak heap</th>
+<th style="text-align: right;">Allocations per frame</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ac3_stereo</code> 2/0, 192 kbit/s</td>
+<td style="text-align: right;">9,136,000</td>
+<td style="text-align: right;">16,000,000</td>
+<td style="text-align: right;">52,707</td>
+<td style="text-align: right;">34</td>
+</tr>
+<tr>
+<td><code>eac3_stereo</code> 2/0, 192 kbit/s</td>
+<td style="text-align: right;">12,683,000</td>
+<td style="text-align: right;">30,000,000</td>
+<td style="text-align: right;">79,894</td>
+<td style="text-align: right;">76</td>
+</tr>
+<tr>
+<td><code>eac3_tools</code> 2/0, 192 kbit/s, cpl + spx + AHT</td>
+<td style="text-align: right;">16,920,000</td>
+<td style="text-align: right;">31,000,000</td>
+<td style="text-align: right;">143,037</td>
+<td style="text-align: right;">47</td>
+</tr>
+<tr>
+<td><code>ac3</code> 5.1, 448 kbit/s</td>
+<td style="text-align: right;">24,866,000</td>
+<td style="text-align: right;">43,000,000</td>
+<td style="text-align: right;">110,918</td>
+<td style="text-align: right;">67</td>
+</tr>
+<tr>
+<td><code>eac3</code> 5.1, 384 kbit/s</td>
+<td style="text-align: right;">33,207,000</td>
+<td style="text-align: right;">78,000,000</td>
+<td style="text-align: right;">158,602</td>
+<td style="text-align: right;">173</td>
+</tr>
+<tr>
+<td><code>eac3_ecpl</code> 2/0, 192 kbit/s, enhanced coupling</td>
+<td style="text-align: right;">48,217,000</td>
+<td style="text-align: right;">104,000,000</td>
+<td style="text-align: right;">130,887</td>
+<td style="text-align: right;">87</td>
+</tr>
+</tbody>
+</table>
+<p>An encoder needs 1.7 to 3 times the instructions of the decoder, because it tries many bit allocations for each frame. The image is 225,357 bytes. <a href="../building/#what-the-encode-direction-costs">Building</a> tells you which encoders do not fit on an ESP32-S3.</p>
+<h3 id="the-ac-4-decoder">The AC-4 decoder<a class="headerlink" href="#the-ac-4-decoder" title="Permanent link">&para;</a></h3>
+<p><code>tools/checks/run_baremetal_probe.sh --ac4</code> measures the AC-4 decoder in a separate build (<code>ICLFORGE_MINIMAL_AC4=ON</code>). The presets are <code>config-arm-none-eabi-minimal-ac4</code> and <code>config-linux-gcc-minimal-ac4</code>. <code>tools/generators/gen_baremetal_ac4_fixture.py</code> makes the six fixtures:</p>
+<table>
+<thead>
+<tr>
+<th>Fixture</th>
+<th>Stream</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ac4_20_music</code></td>
+<td>2.0 from DEE, with A-SPX</td>
+</tr>
+<tr>
+<td><code>ac4_20_acpl</code></td>
+<td>2.0 with A-CPL, which our tool made</td>
+</tr>
+<tr>
+<td><code>ac4_20_companding</code></td>
+<td>2.0 from DEE at 48 kbit/s, with companding</td>
+</tr>
+<tr>
+<td><code>ac4_51_music</code></td>
+<td>5.1 from DEE</td>
+</tr>
+<tr>
+<td><code>ac4_51_acpl</code></td>
+<td>5.1 with A-CPL, which our tool made</td>
+</tr>
+<tr>
+<td><code>ac4_514_tones</code></td>
+<td>5.1.4 tones from DEE</td>
+</tr>
+</tbody>
+</table>
+<p>These are the values from 2026-10-03, for the <code>float</code> decoder and the integer decoder:</p>
+<table>
+<thead>
+<tr>
+<th>Fixture</th>
+<th style="text-align: right;"><code>float</code> instructions per frame</th>
+<th style="text-align: right;">Fixed instructions per frame</th>
+<th style="text-align: right;"><code>float</code> peak heap</th>
+<th style="text-align: right;">Fixed peak heap</th>
+<th style="text-align: right;">Allocations per frame</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ac4_20_music</code></td>
+<td style="text-align: right;">25,226,000</td>
+<td style="text-align: right;">6,700,000</td>
+<td style="text-align: right;">286,365</td>
+<td style="text-align: right;">286,365</td>
+<td style="text-align: right;">55</td>
+</tr>
+<tr>
+<td><code>ac4_20_acpl</code></td>
+<td style="text-align: right;">35,114,000</td>
+<td style="text-align: right;">10,529,000</td>
+<td style="text-align: right;">418,110</td>
+<td style="text-align: right;">426,918</td>
+<td style="text-align: right;">48</td>
+</tr>
+<tr>
+<td><code>ac4_51_music</code></td>
+<td style="text-align: right;">87,174,000</td>
+<td style="text-align: right;">24,041,000</td>
+<td style="text-align: right;">696,375</td>
+<td style="text-align: right;">704,311</td>
+<td style="text-align: right;">143</td>
+</tr>
+<tr>
+<td><code>ac4_51_acpl</code></td>
+<td style="text-align: right;">100,699,000</td>
+<td style="text-align: right;">28,787,000</td>
+<td style="text-align: right;">859,616</td>
+<td style="text-align: right;">868,424</td>
+<td style="text-align: right;">82</td>
+</tr>
+<tr>
+<td><code>ac4_514_tones</code></td>
+<td style="text-align: right;">161,804,000</td>
+<td style="text-align: right;">42,962,000</td>
+<td style="text-align: right;">1,494,319</td>
+<td style="text-align: right;">1,502,903</td>
+<td style="text-align: right;">202</td>
+</tr>
+<tr>
+<td><code>ac4_20_companding</code></td>
+<td style="text-align: right;">29,271,000</td>
+<td style="text-align: right;">8,308,000</td>
+<td style="text-align: right;">321,307</td>
+<td style="text-align: right;">329,147</td>
+<td style="text-align: right;">71</td>
+</tr>
+</tbody>
+</table>
+<p>The script has these limits. The instruction limits are in the script, and the heap and allocation limits are in <code>testdata/ac4-probe-ceilings.json</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Fixture</th>
+<th style="text-align: right;"><code>float</code> instructions</th>
+<th style="text-align: right;">Fixed instructions</th>
+<th style="text-align: right;">Peak heap</th>
+<th style="text-align: right;">Allocations per frame</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ac4_20_music</code></td>
+<td style="text-align: right;">28,000,000</td>
+<td style="text-align: right;">7,500,000</td>
+<td style="text-align: right;">325,000</td>
+<td style="text-align: right;">58</td>
+</tr>
+<tr>
+<td><code>ac4_20_acpl</code></td>
+<td style="text-align: right;">39,000,000</td>
+<td style="text-align: right;">11,600,000</td>
+<td style="text-align: right;">480,000</td>
+<td style="text-align: right;">56</td>
+</tr>
+<tr>
+<td><code>ac4_51_music</code></td>
+<td style="text-align: right;">96,000,000</td>
+<td style="text-align: right;">26,500,000</td>
+<td style="text-align: right;">795,000</td>
+<td style="text-align: right;">168</td>
+</tr>
+<tr>
+<td><code>ac4_51_acpl</code></td>
+<td style="text-align: right;">111,000,000</td>
+<td style="text-align: right;">31,700,000</td>
+<td style="text-align: right;">975,000</td>
+<td style="text-align: right;">99</td>
+</tr>
+<tr>
+<td><code>ac4_514_tones</code></td>
+<td style="text-align: right;">178,000,000</td>
+<td style="text-align: right;">47,500,000</td>
+<td style="text-align: right;">1,680,000</td>
+<td style="text-align: right;">210</td>
+</tr>
+<tr>
+<td><code>ac4_20_companding</code></td>
+<td style="text-align: right;">32,500,000</td>
+<td style="text-align: right;">9,200,000</td>
+<td style="text-align: right;">372,000</td>
+<td style="text-align: right;">82</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th style="text-align: right;"><code>float</code></th>
+<th style="text-align: right;">Fixed</th>
+<th>Limit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Image, 2026-11-11</td>
+<td style="text-align: right;">923,148 bytes</td>
+<td style="text-align: right;">1,001,916 bytes</td>
+<td>940,000 and 1,020,000 bytes</td>
+</tr>
+<tr>
+<td>Stack</td>
+<td style="text-align: right;">19,472 bytes</td>
+<td style="text-align: right;">22,312 bytes</td>
+<td>21,500 and 24,500 bytes, and 28,500 bytes on x86-64</td>
+</tr>
+<tr>
+<td>Bytes that stay after the test</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td>1,024 bytes</td>
+</tr>
+</tbody>
+</table>
+<p>The image became about 97 KB larger between October and 2026-11-11. The cause is not known.</p>
+<p>The PCM of each fixture is the same on the Cortex-M3 and on x86-64. The integer decoder also gives the same PCM on RV32IMC. The expected hashes are in <code>testdata/ac4-probe-pcm-hashes.json</code> and <code>testdata/ac4-fixed-probe-pcm-hashes.json</code>.</p>
+<p>The first frame of a stream allocates the state of the decoder. This is about 270 KB for 2.0, 660 KB for 5.1 and 1.47 MB for 5.1.4. After that, each frame has 48 to 202 allocations, because the syntax code builds its vectors again. The ESP32-S3 has too little internal memory for this state, so it uses PSRAM (<a href="../platforms/bare-metal/esp32-s3/#ac-4">ESP32-S3</a>).</p>
+<style>
+#memory-trend-app { margin: 1.5em 0; }
+#memory-trend-app table { width: 100%; border-collapse: collapse; font-size: 0.85em; }
+#memory-trend-app th, #memory-trend-app td { padding: 0.35em 0.6em; text-align: left; border-bottom: 1px solid var(--md-default-fg-color--lightest); white-space: nowrap; }
+</style>
+
+<script>
+(function () {
+  const REPO = PERF_TREND_REPO;
+  const ROWS_PER_SERIES = 10;
+  // Mirrors append_memory_history.py's window and tiers, so a flagged row
+  // here and an annotation in the CI log are the same statement about the
+  // same numbers. The flag is on the WORSE of the two churn metrics.
+  const TRAILING_WINDOW = 10;
+  const SOFT_FRACTION = 0.20;
+  const HARD_FRACTION = 1.0;
+
+  const root = document.getElementById("memory-trend-app");
+
+  async function fetchBranch(branch) {
+    for (const file of [`memory-${branch}.recent.jsonl`, `memory-${branch}.jsonl`]) {
+      try {
+        const resp = await fetch(perfTrendRawUrl(PERF_TREND_HISTORY_BRANCH, file));
+        if (!resp.ok) continue;
+        return perfTrendParseJsonl(await resp.text());
+      } catch (e) {
+        // fall through to the authoritative full history
+      }
+    }
+    return [];
+  }
+
+  function formatBytes(b) {
+    if (b >= 1024 * 1024) return `${(b / (1024 * 1024)).toFixed(1)} MiB`;
+    if (b >= 1024) return `${(b / 1024).toFixed(1)} KiB`;
+    return `${Math.round(b)} B`;
+  }
+
+  function metricGrowth(rows, i, metric) {
+    const tail = rows.slice(Math.max(0, i - TRAILING_WINDOW), i).map((p) => p[metric]);
+    const baseline = tail.length ? tail.reduce((a, b) => a + b, 0) / tail.length : null;
+    if (baseline === null || baseline <= 0) return null;
+    return (rows[i][metric] - baseline) / baseline;
+  }
+
+  function renderSeries(leg, config, rows) {
+    // Same the-append-script-saw-it semantics as the kernel tables: each
+    // row's baseline is the trailing mean of the rows BEFORE it.
+    const annotated = rows.map((r, i) => {
+      const allocsGrowth = metricGrowth(rows, i, "allocs_per_frame");
+      const bytesGrowth = metricGrowth(rows, i, "bytes_per_frame");
+      const worst = [allocsGrowth, bytesGrowth].filter((g) => g !== null)
+        .reduce((a, b) => Math.max(a, b), -Infinity);
+      return { ...r, bytesGrowth, worst: worst === -Infinity ? null : worst };
+    });
+    const recent = annotated.slice(-ROWS_PER_SERIES).reverse();
+    const trs = recent.map((r) => {
+      let cls = "";
+      if (r.worst !== null && r.worst >= HARD_FRACTION) cls = ' class="kernel-trend-hard"';
+      else if (r.worst !== null && r.worst >= SOFT_FRACTION) cls = ' class="kernel-trend-soft"';
+      const delta = r.bytesGrowth === null ? "" : `${r.bytesGrowth >= 0 ? "+" : ""}${(r.bytesGrowth * 100).toFixed(1)}%`;
+      return `<tr${cls}>
+        <td>${r.commit_date ? r.commit_date.slice(0, 10) : ""}</td>
+        <td><a href="https://github.com/${REPO}/commit/${r.commit}">${perfTrendShortSha(r.commit)}</a></td>
+        <td>${r.allocs_per_frame.toFixed(1)}</td>
+        <td>${formatBytes(r.bytes_per_frame)}</td>
+        <td>${r.steady_live_growth === 0 ? "0" : formatBytes(r.steady_live_growth)}</td>
+        <td>${delta}</td>
+        <td>${formatBytes(r.peak_rss_bytes)}</td>
+      </tr>`;
+    }).join("");
+
+    return `<h4>${leg} / ${config}</h4>
+    <div class="performance-trend-table-wrap">
+      <table>
+        <thead><tr><th>Date</th><th>Commit</th><th>Allocs/frame</th><th>Bytes/frame</th><th>Live growth</th><th>Δ bytes vs trailing mean</th><th>Peak RSS</th></tr></thead>
+        <tbody>${trs}</tbody>
+      </table>
+    </div>`;
+  }
+
+  async function render() {
+    const [mainRecords, developRecords] = await Promise.all([fetchBranch("main"), fetchBranch("develop")]);
+    const allRecords = [...mainRecords, ...developRecords];
+    const sectionRenderer = (records) => {
+      const groups = perfTrendGroupBy(records, (r) => `${r.leg} ${r.config}`);
+      return [...groups.entries()]
+        .sort((a, b) => a[0].localeCompare(b[0]))
+        .map(([key, rows]) => {
+          const [leg, config] = key.split(" ");
+          return renderSeries(leg, config, rows);
+        })
+        .join("\n");
+    };
+    perfTrendRenderMainAndHistorical(root, allRecords, sectionRenderer,
+      '<p class="performance-trend-status">No memory-trend data recorded yet - it appears after the first run of main that reaches the persist-performance-trend CI job.</p>');
+  }
+
+  render();
+})();
+</script>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.sections", "navigation.top", "navigation.indexes", "search.suggest", "search.highlight", "content.code.copy", "content.tabs.link", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="../javascripts/enhancements.js"></script>
+      
+        <script src="../javascripts/hero-stats.js"></script>
+      
+    
+  </body>
+</html>

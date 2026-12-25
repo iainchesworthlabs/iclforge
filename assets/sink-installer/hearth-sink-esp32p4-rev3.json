@@ -1,6 +1,6 @@
 {
   "name": "Hearth sink, ESP32-P4 of silicon revision v3.x with a 7-inch panel (such as the ESP32-P4-Function-EV-Board)",
-  "version": "v0.11.0-beta.1",
+  "version": "v0.12.0-beta.1",
   "new_install_prompt_erase": true,
   "builds": [
     {

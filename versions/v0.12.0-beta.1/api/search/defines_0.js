@@ -1,0 +1,26 @@
+var searchData=
+[
+  ['iclforge_5fac4_5fmax_5fdownmix_5fsignals_0',['ICLFORGE_AC4_MAX_DOWNMIX_SIGNALS',['../iclforge_8h.html#adbd9821a7b999770bc9e41db9a6c4271',1,'iclforge.h']]],
+  ['iclforge_5fac4_5fmax_5fobjects_1',['ICLFORGE_AC4_MAX_OBJECTS',['../iclforge_8h.html#a4274c651a239c2ecb7bc6f2f2bbd719f',1,'iclforge.h']]],
+  ['iclforge_5fbed_5fc_2',['ICLFORGE_BED_C',['../iclforge_8h.html#aee523fb3d9f9bf50c3a25dff5d887d0e',1,'iclforge.h']]],
+  ['iclforge_5fbed_5flb_5frb_3',['ICLFORGE_BED_LB_RB',['../iclforge_8h.html#a3462774b7ac27dbd362407d84bf66529',1,'iclforge.h']]],
+  ['iclforge_5fbed_5flfe_4',['ICLFORGE_BED_LFE',['../iclforge_8h.html#ae8acd2ca67bd33478b0243d052a22786',1,'iclforge.h']]],
+  ['iclforge_5fbed_5flfe2_5',['ICLFORGE_BED_LFE2',['../iclforge_8h.html#a0e3ed8ab3fed11c058b19a3585d30671',1,'iclforge.h']]],
+  ['iclforge_5fbed_5flr_6',['ICLFORGE_BED_LR',['../iclforge_8h.html#a4036f2587179d57be3bb44fae3f2c3e4',1,'iclforge.h']]],
+  ['iclforge_5fbed_5fls_5frs_7',['ICLFORGE_BED_LS_RS',['../iclforge_8h.html#a25ac7eb72992f2eaa07b4e33504ad0c7',1,'iclforge.h']]],
+  ['iclforge_5fbed_5flw_5frw_8',['ICLFORGE_BED_LW_RW',['../iclforge_8h.html#a99dd51c1962dd9682178c62e8433d804',1,'iclforge.h']]],
+  ['iclforge_5fbed_5ftbl_5ftbr_9',['ICLFORGE_BED_TBL_TBR',['../iclforge_8h.html#a4abda70fcd43375a247ed38a2d8beb1c',1,'iclforge.h']]],
+  ['iclforge_5fbed_5ftfl_5ftfr_10',['ICLFORGE_BED_TFL_TFR',['../iclforge_8h.html#a65dc25fedeca5dd3a04e20831bae3854',1,'iclforge.h']]],
+  ['iclforge_5fbed_5ftsl_5ftsr_11',['ICLFORGE_BED_TSL_TSR',['../iclforge_8h.html#a56d69c78df85c0c751a64ca75ea7940c',1,'iclforge.h']]],
+  ['iclforge_5fblocks_5fper_5fframe_12',['ICLFORGE_BLOCKS_PER_FRAME',['../iclforge_8h.html#aa3ffe301a9ad28fc1abbf1ce93ebaa07',1,'iclforge.h']]],
+  ['iclforge_5fchanmap_5f512_5fheight_13',['ICLFORGE_CHANMAP_512_HEIGHT',['../iclforge_8h.html#aac882174efd3f54c4ceb27c81a08b4f4',1,'iclforge.h']]],
+  ['iclforge_5fchanmap_5f71_5frear_14',['ICLFORGE_CHANMAP_71_REAR',['../iclforge_8h.html#a36ebd94e57a1ae89752ee9d415181534',1,'iclforge.h']]],
+  ['iclforge_5fchanmap_5ftop_5fquad_15',['ICLFORGE_CHANMAP_TOP_QUAD',['../iclforge_8h.html#ac6664f596a50bf1cc632909445c23cdf',1,'iclforge.h']]],
+  ['iclforge_5fdecoder_5fmax_5fchannels_16',['ICLFORGE_DECODER_MAX_CHANNELS',['../iclforge_8h.html#a73d7db956135e0ccd77803b1408acce4',1,'iclforge.h']]],
+  ['iclforge_5feac3_5fdecoder_5fmax_5fchannels_17',['ICLFORGE_EAC3_DECODER_MAX_CHANNELS',['../iclforge_8h.html#a811db98cb756c4b7dcbf1065eee741d3',1,'iclforge.h']]],
+  ['iclforge_5fkaraoke_5fmax_5flevel_5fdb_18',['ICLFORGE_KARAOKE_MAX_LEVEL_DB',['../iclforge_8h.html#a0f4c01347650f681025998d4c2ca2443',1,'iclforge.h']]],
+  ['iclforge_5fkaraoke_5fmin_5flevel_5fdb_19',['ICLFORGE_KARAOKE_MIN_LEVEL_DB',['../iclforge_8h.html#a84544ad567d251af074cb5d483c13b3e',1,'iclforge.h']]],
+  ['iclforge_5flevel_5fmeter_5ffloor_5fdb_20',['ICLFORGE_LEVEL_METER_FLOOR_DB',['../iclforge_8h.html#ab79d4921622cb9fa4683b5db08a2d94d',1,'iclforge.h']]],
+  ['iclforge_5fsamples_5fper_5fblock_21',['ICLFORGE_SAMPLES_PER_BLOCK',['../iclforge_8h.html#a812a5a1fffcaedb263e7fd24054e10d9',1,'iclforge.h']]],
+  ['iclforge_5fsamples_5fper_5fframe_22',['ICLFORGE_SAMPLES_PER_FRAME',['../iclforge_8h.html#a10f3b05686a3b5188784e73e3711badd',1,'iclforge.h']]]
+];
