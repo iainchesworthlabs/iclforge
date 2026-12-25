@@ -8,7 +8,7 @@ These are its limits:
 
 - It plays an Atmos stream as its bed.
 - It has no AC-4.
-- On an ESP32-C6, it is for stereo files only. AC-3 2.0 and E-AC-3 2.0 played for 30 s on one board. 5.1 and Atmos files do not play reliably there, and **they can restart the board**. The README has [the results](https://github.com/iainchesworthlabs/iclforge/blob/main/firmware/esphome/README.md#which-chips).
+- On an ESP32-C6, it is for stereo files only, and the speaker must have `buffer_duration: 100ms`. AC-3 2.0 and E-AC-3 2.0 played on one board. 5.1 and Atmos files are too slow to decode there, and a play stops with an error. The README has [the errors and their causes](https://github.com/iainchesworthlabs/iclforge/blob/main/firmware/esphome/README.md#when-a-play-stops-with-an-error).
 - On an ESP32-S3, it compiles, but there is no recorded play on a board.
 
 **The decoder.** `iclforge:` gives another component an `IclForgeComponent`:

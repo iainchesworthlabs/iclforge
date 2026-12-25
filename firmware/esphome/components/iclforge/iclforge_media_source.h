@@ -10,6 +10,8 @@
 
 #include "iclforge/player.hpp"
 
+#include "play_watch.h"
+
 #include <esp_http_client.h>
 
 #include <array>
@@ -28,7 +30,8 @@ namespace iclforge {
 // ::iclforge::Player does the work: its fetch task reads the URL through read(), its decode task
 // folds the stream to one or two channels and hands each block to write(), which passes it to the
 // media player's speaker as 16-bit PCM. write() blocks until the speaker has taken the block, and
-// that paces the decode. Everything else here runs on the main loop.
+// that paces the decode. Everything else here runs on the main loop, which the decode shares its
+// priority with, and which ends a play that cannot go on (play_watch.h).
 class IclForgeMediaSource final : public Component,
                                   public media_source::MediaSource,
                                   protected ::iclforge::ByteSource,
@@ -58,6 +61,8 @@ class IclForgeMediaSource final : public Component,
   // Deletes the player. Only when its fetch task is not inside a socket call, which would hold the
   // main loop for the length of the HTTP timeout.
   void end_();
+  // Ends a play that cannot go on, with the reason in the log.
+  void give_up_();
   bool open_();
   void close_();
 
@@ -70,14 +75,20 @@ class IclForgeMediaSource final : public Component,
 
   // The fetch task's.
   esp_http_client_handle_t client_{nullptr};
-  // The decode task's: one block of 16-bit samples.
+  // The decode task's: one block of 16-bit samples, and how long the speaker has taken none.
   std::array<int16_t, ::iclforge::ac3::kSamplesPerBlock * 2> pcm_{};
+  SpeakerWait speaker_wait_;
+  // The main loop's.
+  DecodeLag decode_lag_;
+  bool gave_up_{false};
 
   // Written on one task and read on another.
   std::atomic<bool> stop_{false};
   std::atomic<bool> pause_{false};
   std::atomic<bool> fetching_{false};
   std::atomic<bool> fetch_failed_{false};
+  std::atomic<bool> speaker_failed_{false};
+  std::atomic<uint64_t> decoded_frames_{0};
 };
 
 }  // namespace iclforge
