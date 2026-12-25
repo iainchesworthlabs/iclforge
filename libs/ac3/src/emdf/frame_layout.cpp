@@ -454,6 +454,12 @@ FrameLayout walk_frame(std::span<const std::byte> frame) {
     // to know where the bits end.
     bool spxinu = false;
     std::array<bool, kMaxFbwChannels> chinspx{};
+    // §E2.3.2.28: whether the channel's next coordinates are implied. A
+    // block that takes the channel out of the tool arms it again, so this is
+    // not a synonym for "blk == 0".
+    std::array<bool, kMaxFbwChannels> firstspxcos{};
+    firstspxcos.fill(true);
+    std::array<bool, eac3::kSpxSubBands> spx_structure = eac3::kDefaultSpxBandStructure;
     int spx_band_count = 0;
     int spx_startmant = 0;
 
@@ -516,31 +522,31 @@ FrameLayout walk_frame(std::span<const std::byte> frame) {
                     return out_of_scope();
                 }
                 const int subband_count = end_subbnd - begin_subbnd;
-                std::array<bool, eac3::kSpxSubBands> structure{};
                 if (r.read(1)) {  // spxbndstrce
-                    for (int i = 1; i < subband_count; ++i) {
-                        structure[static_cast<std::size_t>(i)] = r.read(1) != 0;
-                    }
-                } else {
-                    for (int i = 0; i < subband_count; ++i) {
-                        structure[static_cast<std::size_t>(i)] =
-                            eac3::kDefaultSpxBandStructure[static_cast<std::size_t>(begin_subbnd +
-                                                                                    i)];
+                    for (int sbnd = begin_subbnd + 1; sbnd < end_subbnd; ++sbnd) {
+                        spx_structure[static_cast<std::size_t>(sbnd)] = r.read(1) != 0;
                     }
                 }
                 const auto spx_bands = eac3::group_bands(
                     eac3::spx_band_start(begin_subbnd), subband_count, eac3::kSpxBinsPerSubBand,
-                    std::span{structure}.first(static_cast<std::size_t>(subband_count)));
+                    std::span{spx_structure}.subspan(static_cast<std::size_t>(begin_subbnd),
+                                                     static_cast<std::size_t>(subband_count)));
                 spx_band_count = spx_bands.count;
                 spx_startmant = eac3::spx_band_start(begin_subbnd);
+            } else {
+                chinspx.fill(false);
+                firstspxcos.fill(true);
             }
         }
         if (spxinu) {
             for (int ch = 0; ch < nfchans; ++ch) {
+                bool& first = firstspxcos[static_cast<std::size_t>(ch)];
                 if (!chinspx[static_cast<std::size_t>(ch)]) {
+                    first = true;
                     continue;
                 }
-                const bool send = (blk == 0) || (r.read(1) != 0);  // spxcoe[ch]
+                const bool send = first || r.read(1) != 0;  // spxcoe[ch]
+                first = false;
                 if (!send) {
                     continue;
                 }
