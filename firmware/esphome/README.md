@@ -72,7 +72,9 @@ The log gives the reason, and the board continues to run:
 
 The decoder has the same priority as the main loop of ESPHome, so the two share a core. The memory check uses the largest value that the probe measured for each type of stream. A stream can thus be refused although it fits.
 
-These errors are tested on a computer only.
+On an ESP32-C6, the first and the third error stopped 12 of 12 plays of 5.1 and Atmos files. The board did not restart, and a stereo file played after each of them. The memory error did not occur on a board; it is tested on a computer only.
+
+A pause starts the 10 s of the speaker again.
 
 ## Using the decoder from another component
 
@@ -91,9 +93,35 @@ iclforge:
 | ESP32-C6 | Tested on one board, without PSRAM. Use it only for stereo files |
 | ESP32-C3, ESP32-P4 | No recorded build with ESPHome |
 
-**On an ESP32-C6, play only stereo files.** AC-3 2.0 and E-AC-3 2.0 played to their end for 30 s, with ESPHome 2026.12.2 and `buffer_size: 16384`. No person listened to the sound.
+**On an ESP32-C6, play only stereo files, and always set `buffer_duration: 100ms` for the speaker:**
 
-A 5.1 or Atmos file is too slow to decode there when it is folded to stereo ([the measured times](../../docs/platforms/bare-metal/esp32-c6.md)). A short file can come to its end. A longer one stops with an error.
+```yaml
+speaker:
+  - platform: i2s_audio
+    id: dac
+    dac_type: external
+    i2s_dout_pin: GPIO7
+    sample_rate: 48000
+    channel: stereo
+    buffer_duration: 100ms
+
+media_source:
+  - platform: iclforge
+    id: dolby
+    buffer_size: 16384
+```
+
+The default of 500 ms needs one block of 96,000 bytes, and that is almost all that the chip has. In one of 16 stereo plays, the largest free block was 94,208 bytes, and there was no sound.
+
+These are the results on one board, with ESPHome 2026.12.2 and `buffer_size: 16384`. No person listened to the sound.
+
+| File | `buffer_duration: 100ms` | Default |
+|---|---|---|
+| AC-3 and E-AC-3 2.0 | 9 of 9 plays came to their end. The lowest free heap was 103,264 bytes | 15 of 16 plays came to their end. The lowest free heap was 24,752 bytes |
+| E-AC-3 5.1 | Too slow. A play stops with an error after approximately 2.5 s | The speaker does not start. A play stops with an error after 10 s |
+| E-AC-3 with Atmos | Too slow. A play stops with an error after approximately 4.5 s | The same as 5.1 |
+
+AC-3 5.1 is also too slow when it is folded to stereo ([the measured times](../../docs/platforms/bare-metal/esp32-c6.md)). A short file can come to its end.
 
 The component compiles the project as C++23, because the library needs it. The default of ESPHome is C++20.
 
