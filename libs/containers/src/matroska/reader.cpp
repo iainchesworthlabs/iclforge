@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <expected>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -13,6 +14,7 @@
 #include <vector>
 
 #include "ebml_detail.hpp"
+#include "iclforge/base/crypto/aes.hpp"
 #include "iclforge/containers/matroska/matroska.hpp"
 #include "cenc/plausible.hpp"
 #include "matroska/content_encoding.hpp"
@@ -966,12 +968,13 @@ std::expected<void, DemuxError> finish_verdict(const ReaderState& s) {
             return std::unexpected(DemuxError::kTruncated);
         }
         // A named track_number means the refused track asked for, not any.
-        const auto refused = std::ranges::find_if(s.skipped, [&s](const SkippedTrack& track) {
-            return track.refusal.has_value() && (s.options.track_number == 0 ||
-                                                 track.track_number == s.options.track_number);
-        });
-        return std::unexpected(refused != s.skipped.end() ? *refused->refusal
-                                                          : DemuxError::kNoAudioTrack);
+        for (const SkippedTrack& track : s.skipped) {
+            if (track.refusal.has_value() &&
+                (s.options.track_number == 0 || track.track_number == s.options.track_number)) {
+                return std::unexpected(*track.refusal);
+            }
+        }
+        return std::unexpected(DemuxError::kNoAudioTrack);
     }
     return {};
 }

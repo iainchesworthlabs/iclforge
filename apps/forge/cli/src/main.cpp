@@ -34,6 +34,7 @@
 #include "exit_codes.hpp"
 #include "platform/console_encoding.hpp"
 #include "iclforge/base/crypto/decryption_keys.hpp"
+#include "iclforge/base/crypto/signing_key.hpp"
 #include "operator_keys.hpp"
 #include "support.hpp"
 #include "usage.hpp"

@@ -3,14 +3,12 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
-#include <cstdint>
 #include <cstdlib>
 #include <expected>
 #include <optional>
 #include <span>
 #include <string>
 #include <string_view>
-#include <utility>
 #include <vector>
 
 #include "crypto/key_file.hpp"
@@ -84,7 +82,8 @@ struct SecretBlock {
     if (!size.has_value()) {
         return std::nullopt;
     }
-    return std::vector<std::byte>{bytes.begin(), bytes.begin() + static_cast<std::ptrdiff_t>(*size)};
+    return std::vector<std::byte>{bytes.begin(),
+                                  bytes.begin() + static_cast<std::ptrdiff_t>(*size)};
 }
 
 // Adds what one entry of the list says. False when it says nothing that is understood.

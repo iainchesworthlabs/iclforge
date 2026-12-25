@@ -13,6 +13,7 @@
 #include <utility>
 #include <vector>
 
+#include "iclforge/base/crypto/aes.hpp"
 #include "iclforge/containers/mpegts/mpegts.hpp"
 #include "cenc/plausible.hpp"
 #include "cissa.hpp"
@@ -423,9 +424,11 @@ constexpr int kBadStartsToJudge = 3;
             return false;
         }
         if (byte_at(descriptors, d) == kTagPrivateDataIndicatorDescriptor && length >= 4) {
-            return byte_at(descriptors, d + 2) == (eac3 ? 'e' : 'a') &&
-                   byte_at(descriptors, d + 3) == 'c' && byte_at(descriptors, d + 4) == '3' &&
-                   byte_at(descriptors, d + 5) == 'd';
+            constexpr std::array kAc3d{std::byte{'a'}, std::byte{'c'}, std::byte{'3'},
+                                       std::byte{'d'}};
+            constexpr std::array kEc3d{std::byte{'e'}, std::byte{'c'}, std::byte{'3'},
+                                       std::byte{'d'}};
+            return std::ranges::equal(descriptors.subspan(d + 2, 4), eac3 ? kEc3d : kAc3d);
         }
         d += 2 + length;
     }

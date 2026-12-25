@@ -11,6 +11,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "cenc/plausible.hpp"
@@ -764,18 +765,18 @@ DemuxError refuse_selected(ReaderState& s, DemuxError error, const cenc::KeyId& 
 // Finds out how the samples from `first` on are encrypted, now that every box of their track or
 // fragment has been read.
 [[nodiscard]] std::expected<void, DemuxError> resolve_protection(
-    ReaderState& s, std::size_t first, const std::vector<std::uint32_t>& descriptions,
+    ReaderState& s, cenc::TrackDecryptor& decryptor, const cenc::KeyId& default_kid,
+    std::size_t first, const std::vector<std::uint32_t>& descriptions,
     std::span<const std::size_t> run_starts, std::uint64_t base, cenc::ScopeBoxes& boxes,
     bool whole_track) {
     std::vector<std::uint32_t> records(s.samples.size() - first);
     const cenc::TrackDecryptor::ScopeSamples samples{
         .entries = descriptions, .run_starts = run_starts, .base = base};
     const cenc::Status status = whole_track
-                                    ? s.decryptor->add_track(std::move(boxes), samples, records)
-                                    : s.decryptor->add_fragment(boxes, samples, records);
+                                    ? decryptor.add_track(std::move(boxes), samples, records)
+                                    : decryptor.add_fragment(boxes, samples, records);
     if (status != cenc::Status::kOk) {
-        return std::unexpected(
-            refuse_selected(s, error_of(status), s.track.protection->default_kid));
+        return std::unexpected(refuse_selected(s, error_of(status), default_kid));
     }
     for (std::size_t i = 0; i < records.size(); ++i) {
         s.samples[first + i].protection = records[i];
@@ -812,8 +813,10 @@ DemuxError refuse_selected(ReaderState& s, DemuxError error, const cenc::KeyId& 
     if (!pending.protection.has_value()) {
         return {};
     }
-    s.decryptor.emplace(options.keys, std::move(pending.encryption));
-    return resolve_protection(s, 0, descriptions, chunk_starts, 0, pending.protection_boxes, true);
+    cenc::TrackDecryptor& decryptor =
+        s.decryptor.emplace(options.keys, std::move(pending.encryption));
+    return resolve_protection(s, decryptor, pending.protection->default_kid, 0, descriptions,
+                              chunk_starts, 0, pending.protection_boxes, true);
 }
 
 [[nodiscard]] bool is_wanted_track(const PendingTrack& track, const ReadOptions& options) {
@@ -845,9 +848,10 @@ enum class ProtectedTrack : std::uint8_t {
     kIgnore,  // not a track this reader takes, protected or not
 };
 
-[[nodiscard]] ProtectedTrack judge_protected(const PendingTrack& track, const ReadOptions& options,
-                                             ProtectionRefusal& why) {
-    if (!track.has_entry && !is_dolby_or_unstated(*track.protection)) {
+[[nodiscard]] ProtectedTrack judge_protected(const PendingTrack& track,
+                                             const Protection& protection,
+                                             const ReadOptions& options, ProtectionRefusal& why) {
+    if (!track.has_entry && !is_dolby_or_unstated(protection)) {
         return ProtectedTrack::kIgnore;
     }
     why = ProtectionRefusal::kNoKeys;
@@ -863,8 +867,8 @@ enum class ProtectedTrack : std::uint8_t {
     }
     why = ProtectionRefusal::kMissingKey;
     const bool has_key =
-        !track.protection->default_is_protected ||
-        options.keys->find(std::as_bytes(std::span{track.protection->default_kid})) != nullptr;
+        !protection.default_is_protected ||
+        options.keys->find(std::as_bytes(std::span{protection.default_kid})) != nullptr;
     return has_key ? ProtectedTrack::kRead : ProtectedTrack::kFallback;
 }
 
@@ -876,7 +880,7 @@ enum class ProtectedTrack : std::uint8_t {
     if (pending.protection.has_value()) {
         pending.protection->track_has_clear_entry = pending.has_clear_entry;
         ProtectionRefusal why = ProtectionRefusal::kNoKeys;
-        const ProtectedTrack verdict = judge_protected(pending, options, why);
+        const ProtectedTrack verdict = judge_protected(pending, *pending.protection, options, why);
         const bool readable = verdict == ProtectedTrack::kRead;
         if (!readable && verdict != ProtectedTrack::kIgnore &&
             s.refused.size() < kMaxSkippedTracks) {
@@ -918,14 +922,15 @@ enum class ProtectedTrack : std::uint8_t {
 
 // A 'traf' has ended.
 [[nodiscard]] std::expected<void, DemuxError> close_fragment(ReaderState& s) {
-    if (!s.traf_is_selected || !s.decryptor.has_value()) {
+    if (!s.traf_is_selected || !s.decryptor.has_value() || !s.track.protection.has_value()) {
         return {};
     }
     s.traf_is_selected = false;
     const std::vector<std::uint32_t> descriptions(s.samples.size() - s.traf_first_sample,
                                                   s.traf_description);
-    return resolve_protection(s, s.traf_first_sample, descriptions, s.traf_run_starts,
-                              s.traf_base_offset, s.traf_protection_boxes, false);
+    return resolve_protection(s, *s.decryptor, s.track.protection->default_kid, s.traf_first_sample,
+                              descriptions, s.traf_run_starts, s.traf_base_offset,
+                              s.traf_protection_boxes, false);
 }
 
 // Returns an error rather than void because closing a trak is where the
@@ -1469,16 +1474,18 @@ constexpr std::uint64_t kMaxDataOffset = std::uint64_t{1} << 62U;
 // Decrypts `sample`, which `record` is for, in place.
 [[nodiscard]] std::expected<void, DemuxError> decrypt_in_place(ReaderState& s, std::uint32_t record,
                                                                std::span<std::byte> sample) {
-    const cenc::Status status = s.decryptor->decrypt(record, sample);
+    if (!s.decryptor.has_value()) {
+        return std::unexpected(DemuxError::kProtectedTrack);
+    }
+    cenc::TrackDecryptor& decryptor = *s.decryptor;
+    const cenc::Status status = decryptor.decrypt(record, sample);
     if (status != cenc::Status::kOk) {
-        return std::unexpected(
-            refuse_selected(s, error_of(status), s.decryptor->last_key_id()));
+        return std::unexpected(refuse_selected(s, error_of(status), decryptor.last_key_id()));
     }
     // One sample in 128 looks like AC-4 by chance, so four are looked at.
     constexpr std::uint32_t kSamplesToJudge = 4;
-    if (s.decryptor->place_in_its_key() < kSamplesToJudge && !looks_decrypted(s.track, sample)) {
-        return std::unexpected(
-            refuse_selected(s, DemuxError::kWrongKey, s.decryptor->last_key_id()));
+    if (decryptor.place_in_its_key() < kSamplesToJudge && !looks_decrypted(s.track, sample)) {
+        return std::unexpected(refuse_selected(s, DemuxError::kWrongKey, decryptor.last_key_id()));
     }
     return {};
 }

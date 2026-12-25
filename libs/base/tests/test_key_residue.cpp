@@ -106,7 +106,9 @@ void* operator new(std::size_t size) {
     if (size > static_cast<std::size_t>(PTRDIFF_MAX) - kHeaderBytes) {
         throw std::bad_alloc();
     }
-    void* raw = std::malloc(size + kHeaderBytes);
+    // Cleared: a block that is never written to in full would otherwise be freed with what an
+    // earlier owner of the memory left in it, such as a test's own text of the key.
+    void* raw = std::calloc(1, size + kHeaderBytes);
     if (raw == nullptr) {
         throw std::bad_alloc();
     }

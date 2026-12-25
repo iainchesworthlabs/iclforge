@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cstddef>
-#include <cstdint>
 #include <span>
 #include <string_view>
 
@@ -13,8 +12,8 @@ namespace iclforge::containers::detail::cenc {
 namespace {
 
 using base::crypto::Aes128;
-using base::crypto::Aes128Ctr;
 using base::crypto::aes128_cbc_decrypt;
+using base::crypto::Aes128Ctr;
 using base::crypto::AesBlock;
 using base::crypto::kAesBlockBytes;
 
@@ -117,9 +116,8 @@ bool decrypt_sample(Scheme scheme, const Aes128& key, const AesBlock& iv, Patter
             // Only encrypted blocks count, through all the ranges of the sample.
             Aes128Ctr stream{key, iv};
             for_each_range(subsamples, sample, [&stream, used](std::span<std::byte> range) {
-                for_each_encrypted_run(range, used, [&stream](std::span<std::byte> run) {
-                    stream.apply(run);
-                });
+                for_each_encrypted_run(range, used,
+                                       [&stream](std::span<std::byte> run) { stream.apply(run); });
             });
             return true;
         }

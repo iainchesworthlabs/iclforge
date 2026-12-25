@@ -1151,12 +1151,13 @@ TEST_CASE("probe and demux refuse a Matroska audio track that declares ContentEn
     CHECK(run_cli("probe \"" + path.string() + "\"", log) == 1);
     const auto probed = read_log(log);
     INFO(probed);
-    CHECK(probed.find("Matroska/WebM file this build cannot demux (the audio track is encrypted") !=
+    CHECK(probed.find("Matroska/WebM file this build cannot demux: track 1 is encrypted") !=
           std::string::npos);
+    CHECK(probed.find("no decryption key was given") != std::string::npos);
 
     const auto out = scratch_dir() / "encrypted_mkv.ac3";
     fs::remove(out);
     CHECK(run_cli("demux \"" + path.string() + "\" \"" + out.string() + "\"", log) == 2);
-    CHECK(read_log(log).find("the audio track is encrypted") != std::string::npos);
+    CHECK(read_log(log).find("track 1 is encrypted") != std::string::npos);
     CHECK_FALSE(fs::exists(out));
 }

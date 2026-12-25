@@ -3,13 +3,14 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
-#include <cstdint>
 #include <optional>
 #include <span>
 #include <utility>
 
 #include "cenc/plausible.hpp"
 #include "iclforge/base/crc16.hpp"
+#include "iclforge/base/crypto/aes.hpp"
+#include "iclforge/base/crypto/decryption_keys.hpp"
 
 namespace iclforge::containers::mpegts::detail {
 
