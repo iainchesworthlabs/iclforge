@@ -1022,7 +1022,7 @@ jobs:
             ls -1 build/crucible/packages || true
             exit 1
           fi
-          dpkg-deb -I "${debs[0]}" | grep -q '^ Architecture: arm64$' || {
+          grep -q '^ Architecture: arm64$' < <(dpkg-deb -I "${debs[0]}") || {
             echo "::error::the Crucible .deb is named for arm64 but does not declare Architecture: arm64"
             exit 1
           }

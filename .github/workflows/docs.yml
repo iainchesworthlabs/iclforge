@@ -220,12 +220,12 @@ jobs:
           cmake --build build/config-wasm-emscripten
           for demo in decode ac4 truehd; do
             mkdir -p "build/config-wasm-emscripten/bin/wasm_${demo}_demo/package"
-            cp -r bindings/js/dist/. "build/config-wasm-emscripten/bin/wasm_${demo}_demo/package/"
+            cp -R bindings/js/dist/. "build/config-wasm-emscripten/bin/wasm_${demo}_demo/package/"
           done
           for demo in decode encode ac4 truehd; do
             rm -rf "docs/assets/wasm-${demo}-demo"
             mkdir -p "docs/assets/wasm-${demo}-demo"
-            cp -r "build/config-wasm-emscripten/bin/wasm_${demo}_demo/." "docs/assets/wasm-${demo}-demo/"
+            cp -R "build/config-wasm-emscripten/bin/wasm_${demo}_demo/." "docs/assets/wasm-${demo}-demo/"
           done
 
       # The Hearth sink installer (docs/hearth/sink-installer.md) flashes a board from
@@ -249,7 +249,7 @@ jobs:
           fi
           tar -xzf "$tarball" -C "$work" package/dist/web package/LICENSE
           mkdir -p docs/assets/sink-installer/esp-web-tools
-          cp -r "$work/package/dist/web/." docs/assets/sink-installer/esp-web-tools/
+          cp -R "$work/package/dist/web/." docs/assets/sink-installer/esp-web-tools/
           # With an extension: the website takes a path without one for a directory.
           cp "$work/package/LICENSE" docs/assets/sink-installer/esp-web-tools/LICENSE.txt
 
