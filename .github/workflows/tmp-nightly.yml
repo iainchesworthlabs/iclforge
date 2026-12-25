@@ -1,0 +1,378 @@
+name: Temporary nightly checks
+on:
+  push:
+    branches:
+    - chore/nightly-checks-test
+permissions:
+  contents: read
+jobs:
+  ffmpeg-validate:
+    name: FFmpeg Validate
+    runs-on: ubuntu-latest
+    container: ubuntu:26.04
+    outputs:
+      result: ${{ steps.record-result.outputs.status }}
+    steps:
+    - name: Bootstrap container
+      run: "set -eu\nexport DEBIAN_FRONTEND=noninteractive\nattempt=1\nuntil apt-get update -qq && apt-get install -y -qq --no-install-recommends \\\n  build-essential ca-certificates cmake curl git gnupg lsb-release \\\n  ninja-build pkg-config python3-pip software-properties-common \\\n  tar unzip wget zip \\\n  ffmpeg=7:8.0.1-3ubuntu2\ndo\n  echo \"::warning title=apt-get::attempt $attempt of 3 failed\"\n  [ \"$attempt\" -lt 3 ] || exit 1\n  attempt=$((attempt + 1))\n  sleep 30\ndone\n"
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        persist-credentials: false
+    - name: Install LLVM 23
+      uses: iainchesworthlabs/icl-common-infra/actions/setup-llvm@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71
+      with:
+        export-compiler: 'false'
+    - uses: iainchesworthlabs/icl-common-infra/actions/setup-vcpkg@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71
+      with:
+        vcpkg-commit: 386d7c478221b7ee0c97bfe6ea61dcf65121d564
+    - name: Install numpy, matplotlib and visqol-python
+      run: pip install --quiet --break-system-packages --ignore-installed --require-hashes -r requirements/requirements-ffmpeg-validate.txt
+    - name: Report ffmpeg version
+      run: ffmpeg -version | head -1
+    - name: Configure
+      run: cmake --preset config-linux-llvm
+    - name: Build forge, the TrueHD tools and Crucible's tests
+      run: cmake --build --preset build-linux-llvm --target forge iclforge-truehd-container-tool iclforge-truehd-encode-tool iclforge-crucible-tests -- -k 0
+    - name: Codec matrix against the FFmpeg oracle
+      env:
+        ICLFORGE_REQUIRE_OPENSSL: '1'
+      run: bash tools/ci/run_codec_matrix.sh build/config-linux-llvm/bin/forge
+      if: ${{ !cancelled() }}
+    - name: TrueHD and MLP decode against FFmpeg (bit-exact)
+      run: python3 tools/checks/verify_truehd_interop.py --forge build/config-linux-llvm/bin/forge --reference --require-ffmpeg
+      if: ${{ !cancelled() }}
+    - name: TrueHD hand-built streams against FFmpeg's strict decode
+      run: python3 tools/checks/verify_truehd_interop.py --handbuilt --forge build/config-linux-llvm/bin/forge --reference --require-ffmpeg
+      if: ${{ !cancelled() }}
+    - name: TrueHD encoder against FFmpeg's strict decode (bit-exact)
+      run: python3 tools/checks/verify_truehd_encode_interop.py --forge build/config-linux-llvm/bin/forge --require-ffmpeg
+      if: ${{ !cancelled() }}
+    - name: TrueHD encoder size against FFmpeg's and DEE's streams
+      run: python3 tools/checks/compare_truehd_encoders.py --forge build/config-linux-llvm/bin/forge --max-ratio-ffmpeg 1.0 --max-ratio-dee 1.0
+      if: ${{ !cancelled() }}
+    - name: TrueHD Atmos encoder, objects against the reference and the bed against FFmpeg
+      run: python3 tools/checks/verify_truehd_atmos_interop.py --forge build/config-linux-llvm/bin/forge --require-ffmpeg
+      if: ${{ !cancelled() }}
+    - name: TrueHD encoder input-space regressions (recorded past failures)
+      run: python3 tools/ci/fuzz_truehd_encoder_space.py --tool build/config-linux-llvm/bin/iclforge-truehd-encode-tool --regressions
+      if: ${{ !cancelled() }}
+    - name: TrueHD in MP4, Matroska, MPEG-TS and MAT against FFmpeg (bit-exact)
+      run: python3 tools/checks/verify_truehd_containers.py --tool build/config-linux-llvm/bin/iclforge-truehd-container-tool
+      if: ${{ !cancelled() }}
+    - name: Crucible's TrueHD 5.1 leg against FFmpeg's strict decode (bit-exact)
+      run: python3 tools/checks/verify_crucible_truehd_leg.py --tests build/config-linux-llvm/bin/iclforge-crucible-tests --tool build/config-linux-llvm/bin/iclforge-truehd-container-tool
+      if: ${{ !cancelled() }}
+    - name: TrueHD fixture set carries every feature
+      run: python3 tools/checks/check_truehd_coverage.py
+      if: ${{ !cancelled() }}
+    - name: TrueHD decode of Blu-ray layout stand-ins against FFmpeg
+      run: python3 tools/checks/verify_truehd_local_streams.py --self-test --forge build/config-linux-llvm/bin/forge
+      if: ${{ !cancelled() }}
+    - name: Metadata checks against FFmpeg (dynrng, compr, downmix, dialnorm)
+      run: python3 tools/checks/check_drc.py --cli build/config-linux-llvm/bin/forge
+      if: ${{ !cancelled() }}
+    - name: Coupling checks against FFmpeg (envelope and absolute level)
+      env:
+        ICLFORGE_CLI: build/config-linux-llvm/bin/forge
+      run: 'python3 tools/checks/check_coupling.py
+
+        python3 tools/checks/check_coupling_level.py
+
+        '
+      if: ${{ !cancelled() }}
+    - name: Fidelity gate against FFmpeg (SNR/LSD floors)
+      env:
+        ICLFORGE_CLI: build/config-linux-llvm/bin/forge
+      run: python3 tools/ci/quality_race.py ci
+      if: ${{ !cancelled() }}
+    - name: AC-4 decode against DEE's sources (level, SNR floors, lag)
+      id: ac4-decode-score
+      run: "python3 tools/checks/score_ac4_decode.py --cli build/config-linux-llvm/bin/forge \\\n  --json-out ac4-quality/ac4-decode-quality.json\n"
+      if: ${{ !cancelled() }}
+    - name: Upload AC-4 decode quality results
+      if: ${{ !cancelled() && steps.ac4-decode-score.outcome != 'skipped' }}
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      with:
+        name: ac4-quality-decode-linux-llvm
+        path: ac4-quality/ac4-decode-quality.json
+        if-no-files-found: error
+    - name: AC-4 output level and downmix gains against Part 1's formulas
+      run: python3 tools/checks/gain_ac4_decode.py --cli build/config-linux-llvm/bin/forge
+      if: ${{ !cancelled() }}
+    - name: AC-4 output gains against Part 1's formulas on the encoder's streams
+      run: python3 tools/checks/gain_ac4_decode.py --cli build/config-linux-llvm/bin/forge --encoder
+      if: ${{ !cancelled() }}
+    - name: AC-4 presentation mixes against Part 1's and Part 2's formulas
+      run: python3 tools/checks/mix_ac4_decode.py --cli build/config-linux-llvm/bin/forge
+      if: ${{ !cancelled() }}
+    - name: AC-4 encode, decoded against its sources (SNR, LSD and ViSQOL floors)
+      id: ac4-encode-score
+      run: "python3 tools/checks/score_ac4_encode.py --cli build/config-linux-llvm/bin/forge \\\n  --json-out ac4-quality/ac4-encode-quality.json\n"
+      if: ${{ !cancelled() }}
+    - name: Upload AC-4 encode quality results
+      if: ${{ !cancelled() && steps.ac4-encode-score.outcome != 'skipped' }}
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      with:
+        name: ac4-quality-encode-linux-llvm
+        path: ac4-quality/ac4-encode-quality.json
+        if-no-files-found: error
+    - name: Build a float32 forge
+      run: 'cmake --preset config-linux-llvm -B build/decode-scalar-float -DICLFORGE_DECODE_SCALAR=float
+
+        cmake --build build/decode-scalar-float --target forge -- -k 0
+
+        '
+      if: ${{ !cancelled() }}
+    - name: AC-4 decode against DEE's sources, float32 decoder
+      run: python3 tools/checks/score_ac4_decode.py --cli build/decode-scalar-float/bin/forge
+      if: ${{ !cancelled() }}
+    - name: AC-4 encode, decoded by the float32 decoder against its sources
+      run: python3 tools/checks/score_ac4_encode.py --cli build/decode-scalar-float/bin/forge
+      if: ${{ !cancelled() }}
+    - name: AC-4 float32 against double decode (below and above A-SPX's crossover)
+      run: "python3 tools/checks/check_ac4_decode_scalar_snr.py \\\n  --double-cli build/config-linux-llvm/bin/forge \\\n  --float-cli build/decode-scalar-float/bin/forge\n"
+      if: ${{ !cancelled() }}
+    - name: Build a fixed-point forge
+      run: 'cmake --preset config-linux-llvm -B build/decode-scalar-fixed -DICLFORGE_DECODE_SCALAR=fixed
+
+        cmake --build build/decode-scalar-fixed --target forge -- -k 0
+
+        '
+      if: ${{ !cancelled() }}
+    - name: AC-4 decode against DEE's sources, fixed-point decoder
+      run: python3 tools/checks/score_ac4_decode.py --cli build/decode-scalar-fixed/bin/forge
+      if: ${{ !cancelled() }}
+    - name: AC-4 encode, decoded by the fixed-point decoder against its sources
+      run: python3 tools/checks/score_ac4_encode.py --cli build/decode-scalar-fixed/bin/forge
+      if: ${{ !cancelled() }}
+    - name: AC-4 fixed-point against double decode (below and above A-SPX's crossover)
+      run: "python3 tools/checks/check_ac4_decode_scalar_snr.py \\\n  --double-cli build/config-linux-llvm/bin/forge \\\n  --fixed-cli build/decode-scalar-fixed/bin/forge\n"
+      if: ${{ !cancelled() }}
+    - name: Matrix coverage (every CLI option is exercised somewhere)
+      run: python3 tools/checks/check_matrix_coverage.py --cli build/config-linux-llvm/bin/forge
+      if: ${{ !cancelled() }}
+    - name: Encoder acceptance envelope (the rate floors the search draws from)
+      env:
+        ICLFORGE_CLI: build/config-linux-llvm/bin/forge
+      run: python3 tools/ci/fuzz_encoder_space.py --check-envelope
+      if: ${{ !cancelled() }}
+    - name: Encoder input-space regressions (recorded past failures)
+      env:
+        ICLFORGE_CLI: build/config-linux-llvm/bin/forge
+      run: python3 tools/ci/fuzz_encoder_space.py --regressions
+      if: ${{ !cancelled() }}
+    - name: Encoder input-space fuzz (bounded, both decoders)
+      env:
+        ICLFORGE_CLI: build/config-linux-llvm/bin/forge
+      run: python3 tools/ci/fuzz_encoder_space.py --seconds 120
+      if: ${{ !cancelled() }}
+    - name: E-AC-3 encoder oracle model (what this FFmpeg can actually read)
+      env:
+        ICLFORGE_CLI: build/config-linux-llvm/bin/forge
+      run: python3 tools/ci/fuzz_eac3_encoder_space.py --check-oracles
+      if: ${{ !cancelled() }}
+    - name: E-AC-3 encoder acceptance envelope (rate floors + the frmsiz ceiling)
+      env:
+        ICLFORGE_CLI: build/config-linux-llvm/bin/forge
+      run: python3 tools/ci/fuzz_eac3_encoder_space.py --check-envelope
+      if: ${{ !cancelled() }}
+    - name: E-AC-3 encoder input-space regressions (recorded past failures)
+      env:
+        ICLFORGE_CLI: build/config-linux-llvm/bin/forge
+      run: python3 tools/ci/fuzz_eac3_encoder_space.py --regressions
+      if: ${{ !cancelled() }}
+    - name: E-AC-3 encoder input-space fuzz (bounded, both decoders)
+      env:
+        ICLFORGE_CLI: build/config-linux-llvm/bin/forge
+      run: python3 tools/ci/fuzz_eac3_encoder_space.py --seconds 120
+      if: ${{ !cancelled() }}
+    - name: AC-4 encoder acceptance envelope (the rates it takes)
+      env:
+        ICLFORGE_CLI: build/config-linux-llvm/bin/forge
+      run: python3 tools/ci/fuzz_ac4_encoder_space.py --check-envelope
+      if: ${{ !cancelled() }}
+    - name: AC-4 encoder input-space regressions (recorded past failures)
+      env:
+        ICLFORGE_CLI: build/config-linux-llvm/bin/forge
+      run: python3 tools/ci/fuzz_ac4_encoder_space.py --regressions
+      if: ${{ !cancelled() }}
+    - name: AC-4 encoder input-space fuzz (bounded; three traces, FFmpeg's framing, a decode)
+      env:
+        ICLFORGE_CLI: build/config-linux-llvm/bin/forge
+      run: python3 tools/ci/fuzz_ac4_encoder_space.py --seconds 120
+      if: ${{ !cancelled() }}
+    - name: Upload failing encoder-space inputs
+      if: failure()
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      with:
+        name: encoder-space-artifacts
+        path: 'fuzz-encoder-artifacts/
+
+          fuzz-eac3-encoder-artifacts/
+
+          '
+        if-no-files-found: ignore
+    - name: External-encoder landscape trend (compute-only)
+      env:
+        ICLFORGE_CLI: build/config-linux-llvm/bin/forge
+      run: python3 tools/ci/quality_race.py trend --json-out results/trend.json --spectrogram-dir results/spectrograms
+      if: ${{ !cancelled() }}
+    - name: Upload landscape trend
+      if: always()
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      with:
+        name: external-encoder-landscape-trend
+        path: results/trend.json
+    - name: Upload quality spectrograms
+      if: always()
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      with:
+        name: quality-spectrograms
+        path: results/spectrograms
+    - name: Object-reconstruction quality (compute-only)
+      env:
+        ICLFORGE_CLI: build/config-linux-llvm/bin/forge
+      run: python3 tools/ci/quality_race.py objects --json-out results/objects.json
+      if: ${{ !cancelled() }}
+    - name: Upload object-reconstruction quality
+      if: always()
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      with:
+        name: object-reconstruction-quality
+        path: results/objects.json
+    - name: Record result
+      id: record-result
+      if: always()
+      shell: bash
+      env:
+        STATUS: ${{ job.status }}
+      run: echo "status=$STATUS" >> "$GITHUB_OUTPUT"
+    - name: Save vcpkg caches
+      if: always()
+      continue-on-error: true
+      uses: iainchesworthlabs/icl-common-infra/actions/save-vcpkg-cache@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71
+  truehd-off:
+    name: Library without TrueHD (Linux, GCC)
+    runs-on: ubuntu-latest
+    container: ubuntu:26.04
+    outputs:
+      result: ${{ steps.record-result.outputs.status }}
+    steps:
+    - name: Bootstrap container
+      run: "set -eu\nexport DEBIAN_FRONTEND=noninteractive\nattempt=1\nuntil apt-get update -qq && apt-get install -y -qq --no-install-recommends \\\n  build-essential ca-certificates cmake curl git gnupg libasound2-dev lsb-release \\\n  ninja-build pkg-config python3-pip software-properties-common tar unzip wget zip\ndo\n  echo \"::warning title=apt-get::attempt $attempt of 3 failed\"\n  [ \"$attempt\" -lt 3 ] || exit 1\n  attempt=$((attempt + 1))\n  sleep 30\ndone\n"
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        persist-credentials: false
+    - name: Install GCC
+      uses: iainchesworthlabs/icl-common-infra/actions/setup-gcc@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71
+      with:
+        export-compiler: 'false'
+    - uses: iainchesworthlabs/icl-common-infra/actions/setup-vcpkg@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71
+      with:
+        vcpkg-commit: 386d7c478221b7ee0c97bfe6ea61dcf65121d564
+    - name: Configure
+      shell: bash
+      run: 'set -euo pipefail
+
+        cmake --preset config-linux-gcc-no-truehd
+
+        grep -q ''^ICLFORGE_BUILD_TRUEHD:BOOL=OFF$'' build/config-linux-gcc-no-truehd/CMakeCache.txt
+
+        '
+    - name: Build
+      shell: bash
+      run: cmake --build --preset build-linux-gcc-no-truehd -- -k 0
+    - name: Test
+      shell: bash
+      run: 'set -euo pipefail
+
+        # Into a variable first: `ctest -N | grep -q` has grep quit at the first match, ctest then
+
+        # gets SIGPIPE while it still lists thousands of tests, and pipefail makes that 141.
+
+        listed=$(ctest --preset test-linux-gcc-no-truehd -N)
+
+        grep -q ''without ICLFORGE_BUILD_TRUEHD every TrueHD call is unsupported'' <<< "$listed"
+
+        ctest --preset test-linux-gcc-no-truehd -LE Performance
+
+        '
+    - name: Record result
+      id: record-result
+      if: always()
+      shell: bash
+      env:
+        STATUS: ${{ job.status }}
+      run: echo "status=$STATUS" >> "$GITHUB_OUTPUT"
+    - name: Save vcpkg caches
+      if: always()
+      continue-on-error: true
+      uses: iainchesworthlabs/icl-common-infra/actions/save-vcpkg-cache@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71
+  abi-gate:
+    name: ABI gate
+    runs-on: ubuntu-latest
+    container: ubuntu:26.04
+    env:
+      ABI_ENFORCE: 'false'
+    steps:
+    - name: Bootstrap container
+      run: "set -eu\nexport DEBIAN_FRONTEND=noninteractive\nattempt=1\nuntil apt-get update -qq && apt-get install -y -qq --no-install-recommends \\\n  abigail-tools build-essential ca-certificates cmake curl git gnupg lsb-release \\\n  ninja-build pkg-config python3 software-properties-common tar unzip wget zip\ndo\n  echo \"::warning title=apt-get::attempt $attempt of 3 failed\"\n  [ \"$attempt\" -lt 3 ] || exit 1\n  attempt=$((attempt + 1))\n  sleep 30\ndone\n"
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        persist-credentials: false
+        fetch-depth: 0
+    - name: Install LLVM 23
+      uses: iainchesworthlabs/icl-common-infra/actions/setup-llvm@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71
+      with:
+        export-compiler: 'false'
+    - uses: iainchesworthlabs/icl-common-infra/actions/setup-vcpkg@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71
+      with:
+        vcpkg-commit: 386d7c478221b7ee0c97bfe6ea61dcf65121d564
+    - name: Resolve the comparison point
+      id: base
+      shell: bash
+      env:
+        BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        EVENT_NAME: ${{ github.event_name }}
+      run: "set -euo pipefail\ngit config --global --add safe.directory '*'\nif [ \"$EVENT_NAME\" = \"pull_request\" ]; then\n  # On a pull_request event the checked-out HEAD is the merge\n  # commit, so BASE_SHA is already an ancestor of it and this\n  # returns BASE_SHA itself. Asking git rather than trusting that\n  # keeps the answer right if GitHub ever hands over a base tip\n  # that has moved on - same reasoning as _compare.yml's performance-compare.\n  ref=\"$(git merge-base \"$BASE_SHA\" HEAD)\"\n  {\n    echo \"skip=false\"\n    echo \"ref=$ref\"\n    echo \"label=merge base $(git rev-parse --short \"$ref\")\"\n  } >> \"$GITHUB_OUTPUT\"\n  echo \"Comparing HEAD against merge base $ref\"\nelse\n  # Push, tag or manual run: the release-relative view.\n  tag=\"$(git tag -l 'v*' --sort=-v:refname | head -1)\"\n  if [ -z \"$tag\" ]; then\n    echo \"skip=true\" >> \"$GITHUB_OUTPUT\"\n    echo \"No v* tag found yet - nothing to diff against.\"\n  else\n    {\n      echo \"skip=false\"\n      echo \"ref=$tag\"\n      echo \"label=$tag\"\n    } >> \"$GITHUB_OUTPUT\"\n    echo \"Comparing HEAD against $tag\"\n  fi\nfi\n"
+    - name: Build HEAD (config-linux-llvm-shared)
+      shell: bash
+      run: 'set -euo pipefail
+
+        cmake --preset config-linux-llvm-shared
+
+        cmake --build build/config-linux-llvm-shared -- -k 0
+
+        '
+    - name: Build the comparison point (config-linux-llvm-shared)
+      if: steps.base.outputs.skip == 'false'
+      shell: bash
+      env:
+        BASE_REF: ${{ steps.base.outputs.ref }}
+      run: 'set -euo pipefail
+
+        git worktree add --detach ../abi-base "$BASE_REF"
+
+        pushd ../abi-base >/dev/null
+
+        cmake --preset config-linux-llvm-shared
+
+        cmake --build build/config-linux-llvm-shared -- -k 0
+
+        popd >/dev/null
+
+        '
+    - name: abidiff each shared library against the comparison point
+      if: steps.base.outputs.skip == 'false'
+      shell: bash
+      env:
+        BASE_LABEL: ${{ steps.base.outputs.label }}
+      run: "set -uo pipefail\nfence='```'\n{\n  echo \"## ABI diff vs $BASE_LABEL\"\n  echo\n  if [ \"$ABI_ENFORCE\" != \"true\" ]; then\n    echo \"_Advisory: pre-1.0 there is no ABI-compatibility promise to\"\n    echo \"enforce. This reports; it does not fail the build._\"\n    echo\n  fi\n} >> \"$GITHUB_STEP_SUMMARY\"\n\n# tools/ci/abi-suppressions.ini drops the libstdc++/runtime\n# template instantiations that are not part of any ABI this\n# project controls - see that file's header for why they show up\n# in the first place.\nerrors=0\nincompatible=0\nchanged=0\n# find_so <build dir> <find arguments>: the library directories of one build.\n# An absent directory is not a failure: the step runs under bash -e, and a\n# `[ -d ] && find` that ends the function with the test's status 1 would end the\n# step at the first assignment from it (HEAD has libs/ and no src/, the base the\n# other way round). tools/ci/test_abi_find_so.py runs this function.\nfind_so() {\n  local build=\"$1\" dir\n  shift\n  for dir in libs src; do\n    if [ -d \"$build/$dir\" ]; then\n      find \"$build/$dir\" \"$@\"\n    fi\n  done\n}\nmapfile -t libs < <(\n  { find_so build/config-linux-llvm-shared -name '*.so' -exec basename {} \\;\n    find_so ../abi-base/build/config-linux-llvm-shared -name '*.so' -exec basename {} \\;\n  } 2>/dev/null | sort -u)\nfor lib in \"${libs[@]}\"; do\n  head_lib=\"$(find_so build/config-linux-llvm-shared -name \"$lib\" -print | head -n 1)\"\n  base_lib=\"$(find_so ../abi-base/build/config-linux-llvm-shared -name \"$lib\" -print | head -n 1)\"\n  if [ -z \"$head_lib\" ]; then\n    echo \"### $lib\" >> \"$GITHUB_STEP_SUMMARY\"\n    echo \"(not built at HEAD)\" >> \"$GITHUB_STEP_SUMMARY\"\n    continue\n  fi\n  if [ -z \"$base_lib\" ]; then\n    echo \"### $lib\" >> \"$GITHUB_STEP_SUMMARY\"\n    echo \"(not present at $BASE_LABEL - new library)\" >> \"$GITHUB_STEP_SUMMARY\"\n    continue\n  fi\n  out=\"$(abidiff --suppressions tools/ci/abi-suppressions.ini \\\n           \"$base_lib\" \"$head_lib\" 2>&1)\" && rc=0 || rc=$?\n\n  # abidiff's exit status is a bitfield: 1 ABIDIFF_ERROR,\n  # 4 ABIDIFF_ABI_CHANGE, 8 ABIDIFF_ABI_INCOMPATIBLE_CHANGE.\n  if [ \"$(( rc & 1 ))\" -ne 0 ]; then\n    errors=1\n    verdict=\"abidiff errored\"\n  elif [ \"$(( rc & 8 ))\" -ne 0 ]; then\n    incompatible=1\n    verdict=\"incompatible change\"\n  elif [ \"$(( rc & 4 ))\" -ne 0 ]; then\n    changed=1\n    verdict=\"additive change\"\n  else\n    verdict=\"no change\"\n  fi\n\n  echo \"$lib: $verdict\"\n  echo \"### $lib - $verdict\" >> \"$GITHUB_STEP_SUMMARY\"\n  if [ \"$rc\" -ne 0 ]; then\n    echo \"$out\"\n    {\n      echo \"$fence\"\n      echo \"$out\"\n      echo \"$fence\"\n    } >> \"$GITHUB_STEP_SUMMARY\"\n  fi\ndone\n\nif [ \"$errors\" -ne 0 ]; then\n  echo \"::error title=ABI gate::abidiff failed to run - that is a broken check, not a finding about the code.\"\n  exit 1\nfi\nif [ \"$incompatible\" -ne 0 ]; then\n  if [ \"$ABI_ENFORCE\" = \"true\" ]; then\n    echo \"::error title=ABI gate::Incompatible ABI change vs $BASE_LABEL.\"\n    exit 1\n  fi\n  echo \"::notice title=ABI gate::Incompatible ABI change vs $BASE_LABEL - advisory pre-1.0, would fail once ABI_ENFORCE is true.\"\nelif [ \"$changed\" -ne 0 ]; then\n  echo \"::notice title=ABI gate::Additive ABI change vs $BASE_LABEL - passes even when enforcing.\"\nfi\nexit 0\n"
+    - name: Exported-symbol allowlist check
+      if: ${{ !cancelled() }}
+      shell: bash
+      run: "set -uo pipefail\nfence='```'\nlibs=()\nwhile IFS= read -r found; do\n  libs+=(--lib \"$found\")\ndone < <(find build/config-linux-llvm-shared/libs -name '*.so' | sort)\nif [ \"${#libs[@]}\" -eq 0 ]; then\n  echo \"::error title=ABI gate::No shared libraries were built - nothing to check.\"\n  exit 1\nfi\nout=\"$(python3 tools/ci/check_abi_symbols.py \\\n         --allowlist-dir tools/ci/abi-allowlist \"${libs[@]}\" 2>&1)\" && rc=0 || rc=$?\necho \"$out\"\n{\n  echo \"## Exported-symbol allowlist\"\n  echo\n  echo \"$fence\"\n  echo \"$out\"\n  echo \"$fence\"\n} >> \"$GITHUB_STEP_SUMMARY\"\nif [ \"$rc\" -eq 0 ]; then\n  exit 0\nfi\nif [ \"$ABI_ENFORCE\" = \"true\" ]; then\n  echo \"::error title=ABI gate::Exported symbols no longer match the allowlist.\"\n  exit 1\nfi\necho \"::notice title=ABI gate::Exported symbols no longer match the allowlist - advisory pre-1.0, would fail once ABI_ENFORCE is true. Regenerate with --update if the change is deliberate.\"\nexit 0\n"
+    - name: Save vcpkg caches
+      if: always()
+      continue-on-error: true
+      uses: iainchesworthlabs/icl-common-infra/actions/save-vcpkg-cache@5fd972b69092cb5f83e3d1e132ec7e2b3d1f1b71
