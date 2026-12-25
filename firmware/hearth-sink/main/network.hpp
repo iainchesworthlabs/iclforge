@@ -65,6 +65,11 @@ namespace player {
 // bring the network up itself.
 [[nodiscard]] bool network_ready();
 
+// The board has no network, and its WiFi station has tried everything short of a
+// restart of the board (net/wifi/station.hpp, station_wants_reboot()). app_main
+// restarts the board for it when nothing plays.
+[[nodiscard]] bool network_wants_reboot();
+
 // The address the board holds, as text ("192.168.1.45"), or empty when it
 // holds none: the interface in use, on a board with two (the cable's while it
 // has one, then the station's). For the URL an Improv client sends the user

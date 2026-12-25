@@ -74,6 +74,8 @@ bool source_open() {
     return true;
 }
 
+void source_close() { file_source::close(); }
+
 bool source_set_location(const char* location) { return file_source::set_path(location); }
 
 const char* source_location() {

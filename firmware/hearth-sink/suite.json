@@ -290,38 +290,32 @@
         {
           "id": "ac3-2.0-sendspin",
           "stream": "ac3-2.0",
-          "via": "sendspin",
-          "unrecorded": true
+          "via": "sendspin"
         },
         {
           "id": "eac3-2.0-sendspin",
           "stream": "eac3-2.0",
-          "via": "sendspin",
-          "unrecorded": true
+          "via": "sendspin"
         },
         {
           "id": "ac4-20-music-sendspin",
           "stream": "ac4-20-music",
-          "via": "sendspin",
-          "unrecorded": true
+          "via": "sendspin"
         },
         {
           "id": "ac4-51-music-sendspin",
           "stream": "ac4-51-music",
-          "via": "sendspin",
-          "unrecorded": true
+          "via": "sendspin"
         },
         {
           "id": "truehd-2.0-sendspin",
           "stream": "truehd-2.0",
-          "via": "sendspin",
-          "unrecorded": true
+          "via": "sendspin"
         },
         {
           "id": "truehd-5.1-sendspin",
           "stream": "truehd-5.1",
-          "via": "sendspin",
-          "unrecorded": true
+          "via": "sendspin"
         }
       ],
       "tolerance": {

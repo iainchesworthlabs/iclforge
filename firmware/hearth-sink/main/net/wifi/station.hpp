@@ -28,10 +28,9 @@ struct StationInfo {
 // Whether there is a network to join: one stored in NVS, or the image's own.
 [[nodiscard]] bool station_configured();
 
-// Makes the station's interface and starts the driver, without joining anything. The station's
-// interface is made here rather than at the first join so that a board with a cable can make it
-// before the cable's: lwIP routes a destination on the local network through the interface made
-// last (netif_add puts a new one at the head of its list), and the cable's is the one to prefer.
+// Makes the station's interface and starts the driver, without joining anything. Which interface the
+// local network is reached through is not settled here: ESP-IDF adds an interface to lwIP when it
+// starts, not when it is made, and ethernet.cpp puts the cable's first (lead_the_list).
 // Does nothing the second time.
 void station_prepare();
 
@@ -46,6 +45,11 @@ void station_stop();
 
 // Holds an address now.
 [[nodiscard]] bool station_ready();
+
+// The link went dead without a word from the driver, and neither a reconnect nor a restart of
+// the station brought an address (libs/device's link_watch.hpp). Only a restart of the board is
+// left. Cleared when an address comes or the station is switched off.
+[[nodiscard]] bool station_wants_reboot();
 [[nodiscard]] std::string station_address();
 [[nodiscard]] StationInfo station_info();
 
