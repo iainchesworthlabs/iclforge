@@ -162,6 +162,8 @@ Click **Settings** in the header. Forge keeps these settings for the next start 
 - Start on the last screen.
 - **Files and runs:** the output folder, the pattern for file names (`{source}.{ext}`), and an option to keep partial output. The default folder is that of the
   first source. With this option, a run that fails or stops leaves `<name>.partial.<ext>`.
+- **Decryption keys**, in the same part: a text file with your keys for [protected files](../../concepts/protected-files.md). It applies immediately, and does not wait
+  for **Save**. **Reset** stops the use of the file.
 
 **Defaults for a new encode:**
 

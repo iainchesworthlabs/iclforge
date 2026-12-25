@@ -105,6 +105,7 @@ uses other checks for AC-4 ([Validation: AC-4](../verification.md#ac-4)).
 - [Object signing](object-signing.md): the keyed EMDF protection tag that a licensed decoder checks
   before it reconstructs objects. This page also tells you why the project supplies the algorithm but
   not the key, and how to sign a stream.
+- [Protected files](protected-files.md): how to read a file with encrypted audio, if you have its keys.
 - [AC-4](ac4.md): a separate codec. The page explains frames, presentations and coding tools, and shows
   what the library decodes and encodes.
 - [TrueHD and MLP](truehd.md): a lossless codec. The page explains access units, restarts, substreams

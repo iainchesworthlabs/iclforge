@@ -98,6 +98,7 @@ All commands accept these two options:
 
 - `quiet` stops the status text. It does not stop errors, reports, or the output of a pipe.
 - `verbose` always shows the progress line on stderr.
+- `decryption-keys=<file>` gives your keys for a [protected input](../../concepts/protected-files.md).
 
 ### Output and exit codes
 

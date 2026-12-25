@@ -425,7 +425,7 @@ None of these is an error in `forge`. The tools of Dolby are the only reference 
 
 **The encryption is not tested.** For 76 of the 108 files, streamdemuxer gave "Need a key for decryption". The correct key in different formats made no difference. Thus the check does not run the decryption tests.
 
-With `--require-decrypt`, this is an error. GPAC and FFmpeg are the only references for the decryption. A newer streamdemuxer, or a protected stream from Dolby with a public key, can answer this question.
+With `--require-decrypt`, this is an error. The other programs in [Protected files](#protected-files) are the references for the decryption. A newer streamdemuxer, or a protected stream from Dolby with a public key, can answer this question.
 
 **Files that the tool does not read.** streamdemuxer writes nothing for the 32 files with a clear entry beside an `enca` entry. It also crashes on an MP4 with fragments from GPAC (`MP4Box -frag`), but it reads those of `forge`.
 
@@ -449,6 +449,25 @@ You can use it by hand:
 | File | Version and date of the validator | Result | Error |
 |---|---|---|---|
 | (not run) | | | |
+
+## Protected files
+
+The readers decrypt a protected track with the key of the operator ([Protected files](concepts/protected-files.md)). A test that encrypts and decrypts with the same code can only agree with itself. Thus the committed files in `testdata/protected/` come from other programs, or were read by them:
+
+| Protection | Reference |
+|---|---|
+| AES-128 | The vectors of FIPS 197 and NIST SP 800-38A |
+| Common Encryption in MP4 | Files from Shaka Packager 3.9.3 (four schemes, a clear start, a change of key) and GPAC 2.2.1 (a file without fragments) |
+| Common Encryption with subsamples | Files from `cenc_make_protected.py`, which Shaka Packager, GPAC and FFmpeg 6.1.1 decrypt. Not each program reads each file. |
+| IAMF in protected MP4 | A file from GPAC. The two other files are from this project. |
+| WebM encryption | A file from Shaka Packager |
+| HLS SAMPLE-AES | Files from Shaka Packager: AC-3, 7.1 E-AC-3 and E-AC-3 with two programmes |
+| DVB-CISSA | The vectors in ETSI TS 103 127 Annex B. No program that we have writes such a stream. |
+| TrueHD and AC-4 | Files from this project only. FFmpeg decrypts the TrueHD files with `cenc` and `cbcs` to the same bytes. |
+
+Each test compares the decrypted stream with the clear stream, byte for byte. It also tries an absent and an incorrect key, and examines the text of the error for a key. Where the programs do not agree, [`libs/containers/ERRATA.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/libs/containers/ERRATA.md#common-encryption) gives the interpretation that we selected.
+
+We had no file from a commercial service, and no text of ISO/IEC 23001-7.
 
 ## Going the other way: published conformance vectors
 

@@ -399,13 +399,15 @@ The seeds in `fuzz/seeds/<harness>/` are small valid inputs, so the fuzzer does 
 | `fuzz_signing_verify` | Atmos streams with and without a signature, and a random key |
 | `fuzz_content_signature` (31 files), `fuzz_ac4_content_signature` (11 files) | `tools/fuzz/signature-seeds.py`, with temporary keys from openssl. No seed has a private key. |
 | `fuzz_mp4_demux` | `tools/generators/gen_cenc_reader_fixtures.py` and `tools/fuzz/protected-seeds.py` for the protected files, and `forge mp4` |
-| `fuzz_matroska_demux`, `fuzz_mpegts_demux` | Files in the repository, and `forge mkv` and `ts` |
+| `fuzz_matroska_demux`, `fuzz_mpegts_demux` | Files in the repository, and `forge mkv` and `ts`. The protected files are from `tools/fuzz/protected-seeds.py`. |
 | The TrueHD harnesses | `tools/fuzz/truehd-seeds.py`, from `testdata/truehd`: the start of each stream, for each rate, number of channels and function |
 | `fuzz_truehd_encode` | 18 files, each with a configuration and a difficult signal |
 | `fuzz_mat_unwrap` | MAT bursts from `forge spdif`, in the two byte orders |
-| `fuzz_iamf_parse` | 17 files from `iclforge-iamf-seed-tool`, as `.obu` and `.mp4` |
+| `fuzz_iamf_parse` | 17 files from `iclforge-iamf-seed-tool`, as `.obu` and `.mp4`, and three protected files from `tools/fuzz/protected-seeds.py` |
 | `fuzz_iab_parse` | One file from `encode_iab --write-fixture` |
 | `fuzz_osc_parse` and the `fuzz_sendspin_*` harnesses | Files in the repository |
+
+The harnesses of the containers read each input without keys, and then with the keys in `libs/containers/fuzz/protected_keys.hpp`.
 
 No seed comes from a disc or from the signed file of a different person.
 

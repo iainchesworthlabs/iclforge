@@ -37,6 +37,8 @@ Hearth has three parts:
 - elementary streams: `.ac3`, `.ec3`, `.ac4`, `.thd` and `.mlp`
 - the first AC-3, E-AC-3, AC-4 or TrueHD track of an MP4, Matroska or MPEG-TS file (`.mp4`, `.mkv`, `.ts`).
 
+If you have the keys of a [protected file](../concepts/protected-files.md), select your file of keys in Settings > Playback.
+
 Hearth finds the type of a container from its first bytes, and not from its name. For an MP4 file, it uses the edit list to remove the priming and the padding of the encoder.
 
 **Add folder…** adds the files with these eight extensions. You can add or drop any file. If Hearth cannot read a file, it marks it as not playable, with the reason, when it comes to it. It then goes to the next file or stops, as you set in Settings > Playback > **An item fails**.

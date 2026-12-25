@@ -90,12 +90,13 @@ Run all the scripts from the root of the repository. "Python only" means that th
 | `gen_karaoke_duet_example.py` | `examples/karaoke/leave-her-johnny/`. `--check` compares the files. | Python only. The stream needs `--forge`. |
 | `gen_atmos_demo_track.py` | A free Atmos piece of 72 s (E-AC-3 JOC, 768 kb/s, nine objects), as `.ec3` and `.m4a`. It is not in the repository. | numpy, scipy, `ffmpeg`, `--forge` |
 
-**Protected MP4 files:**
+**Protected files:**
 
 | Script | Result | What it needs |
 | --- | --- | --- |
-| `cenc_make_protected.py` | A protected MP4 (Common Encryption) from a clear one, with all four schemes. `--profile dolby-ott` uses the layout of the public OTT audio of Dolby. The result is not in the repository, and is not a reference for the standard. | `cryptography` |
+| `cenc_make_protected.py` | A protected MP4 (Common Encryption) from a clear one, with all four schemes. `--profile dolby-ott` uses the layout of the public OTT audio of Dolby. It is not a reference for the standard. | `cryptography` |
 | `gen_cenc_reader_fixtures.py` | Seven small MP4 files in `libs/containers/fuzz/seeds/fuzz_mp4_demux/`: three with `--set refusal`, and four with `--set dolby-ott`. `--check` compares the files. | `--forge`, `cryptography` |
+| `gen_protected_fixtures.py` | `testdata/protected/`: MP4, IAMF, WebM and MPEG-TS files that Shaka Packager, GPAC and this project encrypted, with their clear streams. `keys.txt` in the same directory has the keys, which are test values. | **Shaka Packager**, **GPAC**, `ffmpeg`, `--forge`, `cryptography` |
 
 **Tables and text:**
 

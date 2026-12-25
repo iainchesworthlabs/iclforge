@@ -30,9 +30,9 @@ This page is not a promise that there are no defects. It gives the trust boundar
 | ADM XML with BW64 or RF64 (an optional build) | `iclforge::adm::parse_bw64`, with libadm and libbw64 | `fuzz_adm_parse`, only with `ICLFORGE_BUILD_ADM`. See [ADM](#adm-xml-and-bw64). |
 | The removal of an object layer. It finds the fields with the frame walk or the decoder, and then writes the frame. | `iclforge::ac3::io::strip_objects` | `fuzz_scan`, with the same seeds |
 | The signature of an object layer | `iclforge::ac3::signing::verify_atmos_frame` | `fuzz_signing_verify`. The key is a part of the input. |
-| Matroska and WebM | `iclforge::containers::matroska::demux`, `iclforge::containers::matroska::Reader` | `fuzz_matroska_demux` |
-| MP4 and ISOBMFF, with the boxes of a protected track (Common Encryption). The reader refuses such a track and does not decrypt it. | `iclforge::containers::mp4::demux`, `iclforge::containers::mp4::Reader`, `iclforge::containers::mp4::demux_seekable` | `fuzz_mp4_demux`, with protected files in its seeds |
-| MPEG-TS | `iclforge::containers::mpegts::demux`, `iclforge::containers::mpegts::Reader` | `fuzz_mpegts_demux` |
+| Matroska and WebM, with an encrypted track | `iclforge::containers::matroska::demux`, `iclforge::containers::matroska::Reader` | `fuzz_matroska_demux`, with and without keys |
+| MP4 and ISOBMFF, with the boxes and the samples of a protected track (Common Encryption) | `iclforge::containers::mp4::demux`, `iclforge::containers::mp4::Reader`, `iclforge::containers::mp4::demux_seekable` | `fuzz_mp4_demux`, with and without keys, and with protected files in its seeds |
+| MPEG-TS, with scrambled packets and SAMPLE-AES | `iclforge::containers::mpegts::demux`, `iclforge::containers::mpegts::Reader` | `fuzz_mpegts_demux`, with and without keys |
 | IAMF: the OBU stream, and its MP4 form | `iclforge::containers::iamf` | `fuzz_iamf_parse` |
 | OSC packets (UDP), a live source of object positions | `iclforge::objects::oba::parse_osc_packet` | `fuzz_osc_parse` |
 | The handshake messages of Sendspin (Hearth build) | `iclforge::sendspin::handshake` | `fuzz_sendspin_handshake` |
@@ -46,6 +46,8 @@ This page is not a promise that there are no defects. It gives the trust boundar
 - **The configuration of the encoders**: `EncoderConfig`, `eac3::FrameConfig`, `AtmosEncoder`, `iclforge::ac4::EncoderConfig` and the `forge` command line. The library refuses an illegal combination with a `FrameError`. For AC-4 it is `EncodeError::kInvalidConfig`, and `Encoder::refusal_reason()` names the rule.
 - **The PCM for the encoder.** Any `float` value is legal audio.
 - **The signing key.** This code never makes a key, writes it to a disk or puts it in a log. `iclforge::base::crypto::SigningKey` clears its memory at the end.
+- **The decryption keys** ([Protected files](concepts/protected-files.md)). `iclforge::base::crypto::DecryptionKeys` clears the memory of a key when it releases it. An error about the list of keys gives the number of the line, and not its text. A copy that your program makes is its own responsibility.
+- **A program on the same computer.** The AES code uses tables, and thus its time can depend on the key. An attacker who runs a program on that computer can possibly measure this. We accept it, because the person who supplies the key also runs the program.
 - **File paths, output destinations, and the spans** that the `_into` functions write into. See [Raw-pointer boundaries](#raw-pointer-boundaries).
 
 The project has a reader for each container that it writes, and the table above contains them all. If you use a different container, such as Ogg or ADTS, you trust the demuxer that you use.

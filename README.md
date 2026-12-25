@@ -126,9 +126,10 @@ See [Capabilities](docs/library/capabilities.md#truehd-and-mlp) and
 chain (`forge ac4-sign`), and check a signature (`ac4-verify`). The project supplies no key and no
 certificate. It signs or checks a stream only if you tell it to.
 
-If an MP4 file has Common Encryption, the
-reader refuses it and gives the reason. No part of the project decrypts such a file. See
-[Signing](docs/library/signing.md#ac-4-content-signing) and [Common Encryption](ROADMAP.md#proposed).
+If you have the keys of an encrypted MP4, WebM or transport stream file, `forge`, the two windows and
+the library can read it. The project does not get keys, and does not read such a file without them. See
+[Signing](docs/library/signing.md#ac-4-content-signing) and
+[Protected files](docs/concepts/protected-files.md).
 
 **AC-4 containers and receivers.** MP4, CMAF and MPEG-TS carry AC-4. Matroska has no registered codec ID
 for AC-4, so `forge mkv` refuses it. The project knows of no receiver that accepts AC-4 through

@@ -7,7 +7,10 @@ also export the decode, as `forge decode` does. It does not use the source in th
 ## Opening it
 
 1. Click **Open stream…** in the header.
-2. Click **Choose file…** and select a file. The file dialog has filters for `*.ac3`/`*.ec3`, `*.ac4`, `*.thd`/`*.mlp` and **All files**.
+2. Click **Choose file…** and select a file. The file dialog has filters for `*.ac3`/`*.ec3`, `*.ac4`, `*.thd`/`*.mlp`, containers and **All files**.
+
+The dialog also opens the first AC-3, E-AC-3, AC-4 or TrueHD track of a Matroska, MP4 or MPEG-TS file. For a
+[protected file](../../concepts/protected-files.md), select your file of keys in **Settings** first.
 
 Forge decodes an AC-3, E-AC-3 or AC-4 file immediately, and keeps the full decode in memory. You can continue to use the dialog during the
 decode.

@@ -99,7 +99,7 @@ Each field is from the IAMF v2.0.0 specification, and the code in `libs/containe
 - sample tables, or `moof`/`trun` fragments with all their types of offset, size, duration and flag
 - `co64`, `stss`, 32 and 64-bit `mdat` sizes, `edts`/`elst` and the `mdhd` timescale.
 
-It reads the first IA track, and ignores the other tracks. `read_isobmff_tracks()` returns each IA track as a `Sequence`. If a track has Common Encryption (`enca` with the original format `iamf`), the error is `kUnsupported`.
+It reads the first IA track, and ignores the other tracks. `read_isobmff_tracks()` returns each IA track as a `Sequence`. A track can have Common Encryption (`enca` with the original format `iamf`). To read it, supply its key in `IsobmffReadOptions::keys` ([Protected files](../concepts/protected-files.md)). Without the key, the error is `kProtected`.
 
 **`read_sequence()`** reads a raw OBU stream. It divides the Temporal Units at the Temporal Delimiters. If there are none, a new unit starts when a substream occurs again.
 
@@ -152,7 +152,7 @@ const auto file = iclforge::containers::iamf::mux_coded(track, frames);
 
 - **Encode or decode of Opus, AAC-LC or FLAC.** Use your own codec.
 - **Rendering.** The Mix Presentations and the animated parameters are only data here. The Open Audio Renderer applies them (section 7.4).
-- **Encryption** (Common Encryption, 6.3). The library identifies a protected track and refuses it. Encryption needs AES, and this part has no other library. A packager can encrypt the file after this library writes it.
+- **Encryption of the output** (Common Encryption, 6.3). The library reads a protected track with your key, but does not write one. A packager can encrypt the file after this library writes it.
 - **More than one IA track in the output.** An IA Sequence is one track (6.2.1), and the writers write one. `read_isobmff_tracks()` reads more than one.
 
 ## Checked against

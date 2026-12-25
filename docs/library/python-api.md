@@ -316,6 +316,7 @@ These types are in `iclforge.ac4` ([AC-4](ac4.md)):
 **`iclforge.containers`** writes and reads full files as bytes:
 
 - `mux_matroska`, `mux_mp4` and `mux_mpegts` take a `MatroskaTrack`, `Mp4Track` or `TsTrack`. `demux_matroska`, `demux_mp4` and `demux_mpegts` return the frames.
+- For a [protected file](../concepts/protected-files.md), give the three `demux_` functions your keys as text: `demux_mp4(data, keys=Path("keys.txt").read_text())`. Without the correct key, the error is a `ValueError` that names the track and the key ID.
 - `Mp4Track.codec_config` takes the `dac3` or `dec3` box from `iclforge.build_codec_config_box(stream)`, which reads the bitstream.
 - For AC-4 in MPEG-TS, use `containers.TsCodec.kAc4` (DVB only).
 - For AC-4 in MP4, use `Mp4Track(codec_id="ac-4", codec_config=...)` with the box from `ac4.Encoder.toc.build_dac4()`. Each sample is then a sync sample. This function cannot write 29.97, 59.94 or 119.88 frames per second, because the length of their frames changes. For those, use `forge` or C++.
