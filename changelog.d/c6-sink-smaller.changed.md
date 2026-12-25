@@ -1,1 +1,0 @@
-**The ESP32-C6 sink's image is about 100 KB smaller.** It leaves out Atmos object reconstruction, which this part cannot do in real time and which the sink never offered to a server, and the server side of TLS and enterprise Wi-Fi sign-in, which nothing used. An Atmos stream plays as its bed, as before. `CONFIG_ICLFORGE_OBJECTS` is the switch in the ESP-IDF component.

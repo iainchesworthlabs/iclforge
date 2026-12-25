@@ -83,7 +83,7 @@ Your program can use its own copy of these libraries, in any version. We do not 
 
 ## vcpkg
 
-The port is in [`packaging/vcpkg-port/iclforge/`](https://github.com/iainchesworthlabs/iclforge/tree/main/packaging/vcpkg-port/iclforge). It is not in the `microsoft/vcpkg` registry yet ([Releasing](../releasing.md#vcpkg-port)). Until then, point vcpkg to a clone of this repository, with `--overlay-ports` or `VCPKG_OVERLAY_PORTS`:
+The port is in [`packaging/vcpkg-port/iclforge/`](https://github.com/iainchesworthlabs/iclforge/tree/main/packaging/vcpkg-port/iclforge). It is not in the `microsoft/vcpkg` registry yet ([Releasing](../releasing.md#vcpkg-port)). Until then, use the registry [`iainchesworthlabs/vcpkg-registry`](https://github.com/iainchesworthlabs/vcpkg-registry), whose README has the configuration. You can also point vcpkg to a clone of this repository, with `--overlay-ports` or `VCPKG_OVERLAY_PORTS`:
 
 ```bash
 vcpkg install iclforge --overlay-ports=/path/to/iclforge/packaging/vcpkg-port

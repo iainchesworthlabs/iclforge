@@ -1,1 +1,0 @@
-**An ESP32-C6 sink plays PCM from an aiosendspin server, such as Music Assistant's.** The server sends 25 ms of PCM in a chunk, which was larger than the board accepted, so it played nothing. The board now takes that chunk at 16-bit, and no longer lists 24-bit PCM, whose chunk does not fit its memory. It has not been run on a board.
