@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.12.0.schema.json
+PackageIdentifier: iainchesworthlabs.iclforge
+PackageVersion: 0.12.0-beta.1
+InstallerLocale: en-US
+Platform:
+  - Windows.Desktop
+MinimumOSVersion: 10.0.17763.0
+InstallerType: nullsoft
+Scope: machine
+Dependencies:
+  # The programs need the Visual C++ runtime. The packages have its DLLs after 0.11.0-beta.1
+  # (cmake/WindowsRuntime.cmake). In that release they have only its installer, which
+  # nothing starts.
+  PackageDependencies:
+    - PackageIdentifier: Microsoft.VCRedist.2015+.x64
+Installers:
+  - Architecture: x64
+    InstallerUrl: https://github.com/iainchesworthlabs/iclforge/releases/download/v0.12.0-beta.1/iclforge-0.12.0-win64.exe
+    # The SHA-256 of the release file. SHA512SUMS does not have it.
+    InstallerSha256: 9e7ed26e602fc7698045a65193bb331b67b0be2b9b99d2e9ae21df200d2838de
+ManifestType: installer
+ManifestVersion: 1.12.0
