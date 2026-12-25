@@ -48,7 +48,8 @@ CONFIG_ICLFORGE_EXAMPLE_NETWORK_ETHERNET=y
 # and ESP-IDF's 20 buffers of 512 bytes hold 6 such frames. One of 1,536 bytes holds a full frame, so 20 of them hold
 # the window and the small packets between. On 2026-12-24 a TrueHD 5.1 play lost 151 frames ("no buffer" on the console)
 # and played 6 chunks of 980. Six buffers for sending in the place of 10, which are of the same size: a sink sends
-# little. Together 24,576 bytes more of internal RAM.
+# little. Together 24,576 bytes more of internal RAM; ethernet.cpp keeps the
+# frames that wait for a reader in PSRAM, which gives about as much back during a play.
 CONFIG_ETH_DMA_BUFFER_SIZE=1536
 CONFIG_ETH_DMA_RX_BUFFER_NUM=20
 CONFIG_ETH_DMA_TX_BUFFER_NUM=6

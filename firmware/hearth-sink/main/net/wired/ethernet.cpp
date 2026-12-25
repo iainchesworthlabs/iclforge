@@ -11,7 +11,9 @@
 #include <atomic>
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <mutex>
+#include <new>
 #include <string>
 
 #include "discovery.hpp"
@@ -21,10 +23,14 @@
 #include "esp_eth_netif_glue.h"
 #include "esp_eth_phy_802_3.h"
 #include "esp_event.h"
+#include "esp_heap_caps.h"
 #include "esp_netif.h"
+#include "esp_netif_net_stack.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/event_groups.h"
+#include "lwip/netif.h"
+#include "lwip/pbuf.h"
 #include "net/stack.hpp"
 #include "soc/emac_dma_struct.h"
 
@@ -96,10 +102,75 @@ void on_link_event(void*, esp_event_base_t, std::int32_t id, void*) {
     }
 }
 
+// lwIP's own entry for the cable's frames, which on_frame hands on to.
+netif_input_fn g_input = nullptr;
+
+// Run by lwIP when the last reader has let go of a frame that in_psram() made.
+void free_frame(pbuf* frame) {
+    auto* const block = reinterpret_cast<pbuf_custom*>(frame);
+    block->~pbuf_custom();
+    heap_caps_free(block);
+}
+
+// A copy of the frame in PSRAM, or the frame itself when it cannot be copied.
+//
+// The driver copies each frame out of its DMA buffers into a block of the
+// default heap, which is internal RAM at this size, and lwIP keeps it until a
+// program reads it. A connection whose reader waits, as a URL play's does with
+// its ring full, holds a whole TCP window that way: 16 frames, 25 KB. On the
+// bench that left no block for a new connection's mailbox, which can only be
+// internal, and the web server refused it.
+pbuf* in_psram(pbuf* frame) {
+    if (frame->next != nullptr) {
+        return frame;
+    }
+    // The payload follows its header in one block.
+    void* const memory =
+        heap_caps_malloc(sizeof(pbuf_custom) + frame->len, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (memory == nullptr) {
+        return frame;
+    }
+    auto* const block = new (memory) pbuf_custom{};
+    block->custom_free_function = &free_frame;
+    void* const payload = block + 1;
+    pbuf* const copy =
+        pbuf_alloced_custom(PBUF_RAW, frame->len, PBUF_REF, block, payload, frame->len);
+    if (copy == nullptr) {
+        heap_caps_free(memory);
+        return frame;
+    }
+    std::memcpy(payload, frame->payload, frame->len);
+    pbuf_free(frame);
+    return copy;
+}
+
+err_t on_frame(pbuf* frame, netif* interface) {
+    pbuf* const handed_on = in_psram(frame);
+    const err_t result = g_input(handed_on, interface);
+    if (result != ERR_OK && handed_on != frame) {
+        // The caller frees its own frame when this fails, and that one is gone.
+        pbuf_free(handed_on);
+        return ERR_OK;
+    }
+    return result;
+}
+
+// On lwIP's task, by esp_netif_tcpip_exec. ESP-IDF adds the interface to lwIP again at each start
+// of the driver, with lwIP's own entry.
+esp_err_t take_frames(void*) {
+    auto* const interface = static_cast<netif*>(esp_netif_get_netif_impl(g_netif));
+    if (interface != nullptr && interface->input != nullptr && interface->input != &on_frame) {
+        g_input = interface->input;
+        interface->input = &on_frame;
+    }
+    return ESP_OK;
+}
+
 void on_ip_event(void*, esp_event_base_t, std::int32_t id, void* data) {
     if (id == IP_EVENT_ETH_GOT_IP) {
         const auto* event = static_cast<const ip_event_got_ip_t*>(data);
         g_address = true;
+        (void)esp_netif_tcpip_exec(&take_frames, nullptr);
         std::printf("network: ethernet address " IPSTR " via " IPSTR "\n",
                     IP2STR(&event->ip_info.ip), IP2STR(&event->ip_info.gw));
         xEventGroupSetBits(g_events, kAddressBit);
