@@ -18,12 +18,10 @@
 #include <vector>
 
 #include <catch2/catch_test_macros.hpp>
-#include <catch2/generators/catch_generators.hpp>
 
 #include "iclforge/ac4/io/elementary.hpp"
 #include "iclforge/ac4/core/toc.hpp"
 #include "iclforge/ac4/decoder/decoder.hpp"
-#include "encoder/frame/toc_writer.hpp"
 #include "sanitized.hpp"
 
 namespace {
@@ -802,83 +800,6 @@ TEST_CASE(
     CHECK(peak_difference(actual.channels, 0, expected.channels, 0, expected.channels.front().size()) ==
           0.0F);
 }
-
-// assemble_frame() is internal, and libiclforge_ac4.so does not export it (../CMakeLists.txt).
-#ifndef ICLFORGE_AC4_TESTS_SHARED
-TEST_CASE("a substream one group names as stereo is stereo in a group that names it 0b1111001",
-          "[ac4][decoder][pcm]") {
-    // FFmpeg's FATE sample ac4/presentations.ac4 has a stereo presentation and a second one, not of
-    // presentation_version 2, whose group gives the same substream channel_mode 0b1111001 (7.1:
-    // 3/4/0.1 in Table 56). The substream holds one channel element, so one of the codes is immersive
-    // stereo's (libs/ac4/ERRATA.md). Here DEE's stereo substream is named by two groups that way, in
-    // both orders, and each presentation decodes to the samples of the stream DEE wrote.
-    const auto frames = raw_frames(read_stream("ac4-20-music-192"));
-    constexpr std::size_t kFrames = 30;
-    REQUIRE(frames.size() > kFrames);
-    const bool stereo_first = GENERATE(true, false);
-    CAPTURE(stereo_first);
-    std::vector<std::vector<std::byte>> shared;
-    for (const std::vector<std::byte>& frame : std::span(frames).first(kFrames)) {
-        const auto parsed = iclforge::ac4::parse_raw_frame(frame);
-        REQUIRE(parsed.has_value());
-        const auto& presentation = parsed->toc.presentations_v1.at(0);
-        const auto& chan = parsed->toc.substream_groups.at(0).substreams.at(0).chan;
-        REQUIRE(presentation.presentation_substream_index.has_value());
-        REQUIRE(chan.has_value());
-        REQUIRE(chan->substream_index.has_value());
-        const auto bytes_of = [&](int index) {
-            const auto& located = parsed->substreams.at(static_cast<std::size_t>(index));
-            const auto held = std::span(frame).subspan(located.offset, located.size);
-            return std::vector<std::byte>(held.begin(), held.end());
-        };
-        const std::vector<std::byte> own = bytes_of(*presentation.presentation_substream_index);
-        const std::vector<std::vector<std::byte>> substreams{own, own, bytes_of(*chan->substream_index)};
-        iclforge::ac4::detail::TocLayout toc;
-        toc.sequence_counter = parsed->toc.sequence_counter;
-        toc.wait_frames = 7;
-        toc.br_code = 3;
-        toc.frame_rate_index = parsed->toc.frame_rate_index;
-        toc.iframe_global = is_iframe(frame);
-        for (int i = 0; i < 2; ++i) {
-            iclforge::ac4::detail::TocPresentation named;
-            named.groups = {i};
-            named.presentation_id = i + 1;
-            named.pres_ndot = presentation.b_pres_ndot;
-            named.presentation_substream = i;
-            toc.presentations.push_back(std::move(named));
-            iclforge::ac4::detail::TocSubstream audio;
-            audio.ch_mode = (i == 0) == stereo_first ? 1 : 6;
-            audio.iframe = is_iframe(frame);
-            audio.substream_index = 2;
-            iclforge::ac4::detail::TocGroup group;
-            group.substreams.push_back(audio);
-            toc.groups.push_back(std::move(group));
-        }
-        auto written = iclforge::ac4::detail::assemble_frame(toc, substreams);
-        REQUIRE(written.has_value());
-        shared.push_back(std::move(*written));
-    }
-    const auto reread = iclforge::ac4::parse_raw_frame(shared.front());
-    REQUIRE(reread.has_value());
-    REQUIRE(reread->toc.substream_groups.at(stereo_first ? 1 : 0).substreams.at(0).chan->channel_mode ==
-            0b1111001);
-
-    iclforge::ac4::Decoder plain;
-    const Decoded expected = decode_frames(plain, std::span(frames).first(kFrames));
-    for (const int id : {1, 2}) {
-        CAPTURE(id);
-        iclforge::ac4::DecoderConfig config;
-        config.presentation.presentation_id = id;
-        iclforge::ac4::Decoder decoder(config);
-        const Decoded actual = decode_frames(decoder, shared);
-        REQUIRE(actual.lengths == expected.lengths);
-        CHECK(actual.nothing == expected.nothing);
-        REQUIRE(actual.channels.size() == 2);
-        CHECK(peak_difference(actual.channels, 0, expected.channels, 0,
-                              expected.channels.front().size()) == 0.0F);
-    }
-}
-#endif
 
 TEST_CASE("the converter's output counts stay locked to sequence_counter across a splice",
           "[ac4][decoder][pcm][src]") {
