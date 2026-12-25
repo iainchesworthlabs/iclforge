@@ -320,7 +320,7 @@ std::unique_ptr<testsink::Sink> start_sink(const fs::path& directory, std::strin
 
 // The local time each logged chunk puts the stream's first frame at.
 std::vector<double> first_frame_times(const fs::path& log) {
-    testsink::FileWriter::settle();
+    REQUIRE(testsink::FileWriter::settle());
     std::vector<double> times;
     std::ifstream in(log);
     std::string line;
@@ -339,7 +339,7 @@ std::vector<double> first_frame_times(const fs::path& log) {
 
 // The only file in `directory` whose name starts with `prefix` and ends with `extension`.
 fs::path only_file(const fs::path& directory, std::string_view prefix, std::string_view extension) {
-    testsink::FileWriter::settle();
+    REQUIRE(testsink::FileWriter::settle());
     std::vector<fs::path> found;
     for (const fs::directory_entry& entry : fs::directory_iterator(directory)) {
         const std::string name = entry.path().filename().string();
@@ -683,7 +683,7 @@ TEST_CASE("group: two test sinks play one programme in step, in PCM and FLAC", "
     host->reset();
 
     // Each WAV is the programme, sample for sample.
-    testsink::FileWriter::settle();
+    REQUIRE(testsink::FileWriter::settle());
     for (const fs::path& directory : {scratch / "kitchen", scratch / "lounge"}) {
         const auto wav =
             iclforge::ac3::io::read_wav((directory / "out" / "stream-1-1.wav").string());

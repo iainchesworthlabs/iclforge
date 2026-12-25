@@ -330,7 +330,7 @@ std::vector<std::byte> ac4_frames(const fs::path& path, std::size_t count) {
 
 // The only file in `directory` whose name starts with `prefix` and ends with `extension`.
 fs::path only_file(const fs::path& directory, std::string_view prefix, std::string_view extension) {
-    testsink::FileWriter::settle();
+    REQUIRE(testsink::FileWriter::settle());
     std::vector<fs::path> found;
     for (const fs::directory_entry& entry : fs::directory_iterator(directory)) {
         const std::string name = entry.path().filename().string();

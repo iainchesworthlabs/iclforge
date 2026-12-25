@@ -32,9 +32,10 @@ class FileWriter {
     // Queues `work`, which is done in order. It must not throw.
     void post(std::function<void()> work);
 
-    // Waits until every writer in the process has done what was queued: for a test about to read
-    // a sink's files.
-    static void settle();
+    // Waits until every stream in the process is closed and its files are written: for a test about
+    // to read a sink's files. A sink counts the last audio before it reads the end of the stream, so
+    // the count alone does not say that the files are whole. False if that takes over a minute.
+    [[nodiscard]] static bool settle();
 
    private:
     void run();
@@ -50,6 +51,13 @@ class FileWriter {
 // their own: every call returns at once.
 class StreamFiles {
    public:
+    StreamFiles() = default;
+    ~StreamFiles();
+    StreamFiles(const StreamFiles&) = delete;
+    StreamFiles& operator=(const StreamFiles&) = delete;
+    StreamFiles(StreamFiles&&) = delete;
+    StreamFiles& operator=(StreamFiles&&) = delete;
+
     // Closes the last stream's files and starts `file` and its log. A file that cannot be opened is
     // reported on standard error, and the stream is then not written.
     void open(const std::filesystem::path& file, std::uint32_t sample_rate, std::uint16_t channels);

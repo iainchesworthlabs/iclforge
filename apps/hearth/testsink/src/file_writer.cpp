@@ -1,5 +1,6 @@
 #include "file_writer.hpp"
 
+#include <chrono>
 #include <condition_variable>
 #include <cstddef>
 #include <cstdint>
@@ -17,7 +18,8 @@ namespace iclforge::hearth::testsink {
 
 namespace {
 
-// The work queued in every writer and not yet done.
+// The work queued in every writer and not yet done. An open stream counts as one more: its files are
+// not whole until it is closed.
 struct Pending {
     std::mutex mutex;
     std::condition_variable none;
@@ -27,6 +29,18 @@ struct Pending {
 Pending& pending() {
     static Pending instance;
     return instance;
+}
+
+void add_pending() {
+    const std::lock_guard lock(pending().mutex);
+    ++pending().count;
+}
+
+void finish_pending() {
+    const std::lock_guard lock(pending().mutex);
+    if (--pending().count == 0) {
+        pending().none.notify_all();
+    }
 }
 
 }  // namespace
@@ -43,10 +57,7 @@ FileWriter::~FileWriter() {
 }
 
 void FileWriter::post(std::function<void()> work) {
-    {
-        const std::lock_guard lock(pending().mutex);
-        ++pending().count;
-    }
+    add_pending();
     {
         const std::lock_guard lock(mutex_);
         queue_.push_back(std::move(work));
@@ -54,9 +65,9 @@ void FileWriter::post(std::function<void()> work) {
     changed_.notify_all();
 }
 
-void FileWriter::settle() {
+bool FileWriter::settle() {
     std::unique_lock lock(pending().mutex);
-    pending().none.wait(lock, [] { return pending().count == 0; });
+    return pending().none.wait_for(lock, std::chrono::seconds(60), [] { return pending().count == 0; });
 }
 
 void FileWriter::run() {
@@ -70,19 +81,17 @@ void FileWriter::run() {
         queue_.pop_front();
         lock.unlock();
         work();
-        {
-            const std::lock_guard done(pending().mutex);
-            if (--pending().count == 0) {
-                pending().none.notify_all();
-            }
-        }
+        finish_pending();
         lock.lock();
     }
 }
 
+StreamFiles::~StreamFiles() { close(); }
+
 void StreamFiles::open(const std::filesystem::path& file, std::uint32_t sample_rate, std::uint16_t channels) {
     close();
     open_ = true;
+    add_pending();
     writer_.post([this, file, sample_rate, channels] {
         if (!wav_.open(file.string(), sample_rate, channels)) {
             std::cerr << "cannot write " + file.string() + "\n";
@@ -123,6 +132,7 @@ void StreamFiles::close() {
         if (log_.is_open()) {
             log_.close();
         }
+        finish_pending();
     });
 }
 

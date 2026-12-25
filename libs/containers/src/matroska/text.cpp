@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "ebml_detail.hpp"
+#include "iclforge/containers/matroska/reader.hpp"
 #include "iclforge/containers/timed_text.hpp"
 #include "matroska/content_encoding.hpp"
 #include "matroska/inflate.hpp"
