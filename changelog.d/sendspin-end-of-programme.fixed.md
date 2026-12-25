@@ -1,1 +1,0 @@
-**The end of a PCM programme plays.** Hearth sent the last part of a programme, when it was shorter than a whole chunk, only after its play time. Each sink then dropped that part and could count one underrun. Hearth now sends it with the rest of the programme.

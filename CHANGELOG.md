@@ -12,6 +12,117 @@ See [README.md](README.md) for the project overview and
 
 Changes pending release are one file each in [`changelog.d/`](changelog.d/README.md); a release moves them into the section below.
 
+## [0.13.0-beta.1] - 2026-12-26
+
+Thirteenth tagged release. The network sinks take more formats and more speakers: `hearth-player` runs on Windows, Linux and macOS, decodes AC-4 and TrueHD, and renders to more speakers than stereo. Hearth for Android decodes what a receiver does not take. The ESP32-P4 and ESP32-S3 images decode TrueHD, and an ESPHome component plays AC-3 and E-AC-3. Many corrections keep the ESP32 boards playing on a slow or broken network link. `forge` writes MLP, and the readers open more Matroska and MP4 files.
+
+Before you upgrade: update Hearth, its sinks and the ESP32 boards together. To pair a sink, first choose **Allow pairing** at the sink. If your ESPHome project sets the option `version` of the component, remove it and set `ref` in `external_components`. In the C++ library, `MatPacker::push` returns a list of bursts.
+
+### Added
+
+- **The AC-4 decoder uses the alternative object properties of an alternative presentation.** The stream
+  gives targets for types of device, and the decoder selects the target for the output or for
+  `OutputConfig::target_device`. The objects then get the gains and positions that the stream has for that
+  target. A substream that the target does not use is silent. Before, the decoder read these values and
+  ignored them.
+
+- **The ESP32-P4 and ESP32-S3 sink images decode TrueHD.** A P4 takes up to 5.1 from a Sendspin group and an S3 takes 2.0. A server sends a wider stream as its 5.1 or 2.0 presentation, or as PCM. The C6 has no room for the decoder and gets PCM.
+
+- **The ESPHome component plays AC-3 and E-AC-3.** `media_source: - platform: iclforge` streams a `.ac3`, `.ec3` or `.eac3` address through ESPHome's `speaker_source` media player, folded to stereo or mono, with an Atmos stream played as its bed. The decoder that the component lends to other components reads E-AC-3 too, and the project now compiles as C++23, without which the component did not build. On one ESP32-C6 board, stereo files played; 5.1 and Atmos files are not reliable there and can restart the board. For the ESP32-S3 it has been compiled and not played on a board.
+
+- **QC in the Forge window reads TrueHD from MKV, MP4 and TS files.** It took only a bare stream. The
+  track is chosen and measured as `forge qc` does it. The player and QC now also set aside the AC-3
+  core that a Blu-ray transport stream can carry between the TrueHD units.
+
+- **Hearth for Android decodes what the receiver does not take, and plays PCM, FLAC and Opus.** A stream
+  was passed to the receiver or not heard. The app now decodes AC-3, E-AC-3 and TrueHD where the HDMI
+  route refuses the format, AC-4 always, and a karaoke stream when the server asks for a choice of
+  vocals, and it renders to the 7.1, 5.1 or stereo PCM the route takes. So it no longer needs a
+  receiver. The app has not been run on a TV box with this change. A release carries its APK.
+
+- **`hearth-player` runs on Linux and macOS, takes AC-4 and TrueHD, and renders to more than stereo.**
+  The network sink with no window was a Windows program that folded AC-3 and E-AC-3 to stereo.
+  `--layout` now chooses the speakers (a name, a list, or `auto` for the ones the device has), objects
+  are placed on them, and each speaker's samples go to the device channel that has that speaker. It
+  follows a server's volume, mute and choice of karaoke vocals, opens a device again that went away, and
+  prints the words of a song as they are sung (`--lyrics`). Each release has a package of it for Windows,
+  Linux and macOS, without Qt.
+
+- **HLS master playlists have `AVERAGE-BANDWIDTH`.** It is the average segment bit rate of RFC 8216, beside the peak in `BANDWIDTH`.
+
+- **Matroska tracks with compressed frames are read.** 0.12.0-beta.1 refuses them. The reader now gives the original frames of a track that is compressed with zlib, or that leaves out the bytes that every frame begins with (header stripping), for audio and for the text tracks that Hearth shows as lyrics. A track that uses bzip2, LZO or Zstandard is still refused with `DemuxError::kCompressedTrack`.
+
+- **The encoder writes MLP, the lossless format of DVD-Audio.** `forge truehd-encode in.wav out.mlp` encodes
+  1 to 6 channels of 16, 20 or 24 bit PCM at 44.1 to 192 kHz, in one substream. In the C++ library, set
+  `EncoderConfig::kind` to `kMlp`. The strict decode of FFmpeg gives back each sample of the source. MLP has no
+  end-of-stream marker, so zero samples fill the last access unit (40 samples at 48 kHz). The
+  C API, the bindings and the GUI do not write MLP.
+
+- **An ESP32-P4 of revision v1.x has multi-channel output.** Its sink opens a 256-bit TDM frame, which its clock reaches, where it asked for the 512 bits of a v3.x chip and could open nothing wider than stereo: 8 slots at 32-bit (up to 7.1) and 16 at 16-bit (up to 9.1.6). A DAC on it has to be set up for that frame.
+
+- **Hearth can rename a sink.** The page of a paired sink has a **Name** field. The sink keeps the name when it restarts, and each server shows it. This works for ESP32 boards, Hearth for Android and `hearth-player`; an ESP32 board now takes a name of up to 64 bytes, and a rename no longer waits for the stream to end. `libs/sendspin` also carries the command that names a source's input.
+
+### Changed
+
+- **The ESP32-C6 sink's image is about 100 KB smaller.** It leaves out Atmos object reconstruction, which this part cannot do in real time and which the sink never offered to a server, and the server side of TLS and enterprise Wi-Fi sign-in, which nothing used. An Atmos stream plays as its bed, as before. `CONFIG_ICLFORGE_OBJECTS` is the switch in the ESP-IDF component.
+
+- **The ESP32 images are built with ESP-IDF 6.1.1 and LVGL 9.6.1.** They were built with 6.1 and 9.5. The image for an ESP32-P4 with a screen draws the same screens; some lines of text break one word later.
+
+### Fixed
+
+- **An ESP32-C6 sink plays PCM from an aiosendspin server, such as Music Assistant's.** The server sends 25 ms of PCM in a chunk, which was larger than the board accepted, so it played nothing. The board now takes that chunk at 16-bit, and no longer lists 24-bit PCM, whose chunk does not fit its memory.
+
+- **An ESP32-C6 sink has about 26 KB more free memory while it plays stereo.** Its audio buffers were sized for the widest layout the board can be set to; they now follow the layout in use. On a board, the lowest free memory in stereo E-AC-3 plays is now 83.7 KB.
+
+- **An ESP32-C6 sink has a larger buffer for uncompressed audio over Wi-Fi.** It holds about 336 ms of stereo in place of 250 ms, and the TCP mailbox and window are larger. On a test board, 3 of 12 plays of 60 s had a break, each time because the Wi-Fi link stopped for 0.5 s or more. With the smaller buffer, 7 of 12 had one.
+
+- **More Matroska and MP4 files open.** Matroska audio with the older names `A_AC3/BSID9` and `A_AC3/BSID10`, and MLP (`A_MLP`), is read. An MP4 file is known by more first boxes: `free`, `skip`, `wide`, `pdin`, `sidx`, `ssix`, `emsg` and `prft`.
+
+- **An ESP32-P4 sink with a cable and Wi-Fi uses the cable for connections that it makes to the local network.** It used Wi-Fi for them, for example to play a URL.
+
+- **The ESP32-P4 sink with the screen has room for a full burst from the server on its cable.** Its Ethernet receive buffers held 6 full frames, and a server can send 16 at once. The lost frames could stop most of the sound of a TrueHD 5.1 play. The buffers now hold 20 full frames.
+
+- **An ESP32-P4 sink keeps internal memory free during a play.** At 9.1.6, a play from a URL or an AC-4 play used all of it, and the web page was then refused. Received frames now wait in PSRAM, and a decoder uses PSRAM when internal memory is low.
+
+- **An ESP32 sink closes its connection to the web server when it refuses to play a URL.** The connection stayed open until the next play. The sink now also closes it at the end of each play.
+
+- **An ESP32 sink does not go deaf when a sender waits on a connection that the board does not read.** The small packets of such a sender could use all the Wi-Fi receive buffers of the board, and the board then got nothing until a restart. The board now releases these buffers at once. If a Wi-Fi link stops without a report from the radio, the board connects again by itself.
+
+- **The ESPHome component compiles with its documented setup.** The build stopped in CMake with "no library sources", because the ESP-IDF component manager copied only one directory of the repository. The build now uses the clone that ESPHome makes for `external_components`. The option `version` is gone: `ref` in `external_components` selects the version of the component and of the library.
+
+- **Controls in Hearth keep what you select while the window reads new data.** When you selected an audio track, the list of tracks was empty until Hearth read the file again. A second press of the key then did nothing. The keys moved the volume of a speaker in a group by one step only. The box that adds a speaker to a group could go back to its first row.
+
+- **Text that you type in Hearth stays until you complete it.** New data from a speaker or from the player could replace it. On the page of a network speaker, a click in the layout, trim or delay box made the box empty. A key moved a compression slider from 0.
+
+- **A network speaker that loses its connection plays on when it is back.** If the speaker connected again before Hearth sent the next block of audio, for example around a pause, it stayed silent until the next programme. When it was the only speaker in its group, the audio for the time it was away also came late, and the speaker dropped it. Hearth now goes on from where the programme stopped.
+
+- **Multichannel PCM reaches the right speakers on ALSA, PipeWire and macOS.** The monitor output wrote
+  channels in the order of the channel mask, whatever order the device had. On ALSA it now follows the
+  device's channel map, on PipeWire it names each channel's position, and on macOS it follows the
+  device's preferred channel layout.
+
+- **An ESP32-P4 v1.x sink lists the layouts wider than 2.0 as supported.** A v1.3 board played 5.1 and 7.1 with 32-bit slots, and 7.1.4 and 9.1.6 with 16-bit slots, without an underrun.
+
+- **The end of a PCM programme plays.** Hearth sent the last part of a programme, when it was shorter than a whole chunk, only after its play time. Each sink then dropped that part and could count one underrun. Hearth now sends it with the rest of the programme.
+
+- **A speaker that falls behind over a slow network link plays again soon after the link recovers.** Hearth continued to send the audio that waited, in order, so each part came too late and the speaker could play almost none of it. Hearth now skips to the current position, and the other speakers in the group play on without a change.
+
+- **An ESP32 sink no longer closes a new HTTP connection before its first answer.** With more than three connections open, the web server could close the newest one in place of the one unused for longest, and the client saw a connection reset.
+
+- **An ESP32 sink now says correctly when a new layout applies.** The console, the web page and the reply to `PUT /layout` said "the next play", but a stream from a server takes the layout at once.
+
+- **TrueHD over HDMI keeps a long gap in the timing of the stream.** When a stream has a low peak rate, a
+  large access unit starts early. The next unit can then start up to 75 ms later. The IEC 61937 packer
+  closed a gap of 10 ms or more, so the audio after it came to the receiver too early. `forge spdif`,
+  `forge play`, Hearth, Crucible and the Sendspin sink now keep the gap, as FFmpeg 9.1 does. In the library,
+  `MatPacker::push` now returns a list of bursts, because a unit after a gap can complete more than one.
+
+- **An ESP32-P4 or ESP32-S3 sink has a larger buffer for streams from a server.** It is 1 MB in place of 256 KB. For TrueHD 5.1 it holds about 1.5 s in place of 0.4 s, so that a short gap in the network does not break the sound. On the P4 board with a screen, 8 of 8 TrueHD 5.1 plays had late audio before, and none of 16 after.
+
+### Security
+
+- **A sink accepts a pairing code only after a person at the sink allows it.** Choose **Allow pairing** on an ESP32 board's screen or page, or in Hearth for Android, or type `pair open` on the board's console or `window` in `hearth-player`. The sink then accepts a code for five minutes, and it plays and shows nothing that a server sends during that time. Hearth tells you to do this first, and shows when a sink waits for it. Before, any server on the network could make a sink show a code.
+
 ## [0.12.0-beta.1] - 2026-12-25
 
 Twelfth tagged release. The encoders and decoders for AC-3, E-AC-3, AC-4 and Atmos objects and the TrueHD decoder take less time, and a review of the codecs and transports corrected many streams that decoded with a wrong level, order or time. `forge` writes Blu-ray `.m2ts` files, makes AC-4 from TrueHD, plays TrueHD and writes QC reports. The AC-4 tab of the Forge window covers immersive layouts, presentations, signing and live sessions. Hearth plays any audio track of a file, reads lyrics from text tracks, mixes associated services and shows AC-4 objects. The C, Python, Rust and JavaScript packages have all of the AC-4 encoder's configuration. On Linux, ALSA reports sound cards that arrive and leave, and a PipeWire capture of one application follows all its streams. Hearth and Crucible have macOS packages.

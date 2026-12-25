@@ -1,1 +1,0 @@
-**An ESP32-C6 sink has about 26 KB more free memory while it plays stereo.** Its audio buffers were sized for the widest layout the board can be set to; they now follow the layout in use. On a board, the lowest free memory in stereo E-AC-3 plays is now 83.7 KB.

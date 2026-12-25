@@ -37,21 +37,18 @@ Use one of these methods:
   (`.exe`). Releases up to `0.10.0-beta.1` have the older names `ac3forge-*`, `ac3cli` and `ac3gui`
   ([Renamed](../renamed.md#what-a-release-carries)).
 - **Homebrew** (macOS and Linux). The formula and the cask are in the tap
-  [`iainchesworthlabs/homebrew-iclforge`](https://github.com/iainchesworthlabs/homebrew-iclforge). At this
-  time the tap has only the older release `0.10.0-beta.1`, with the older names:
-    - `brew install iainchesworthlabs/iclforge/ac3forge` builds and installs `ac3cli`.
-    - `brew install --cask iainchesworthlabs/iclforge/ac3gui` installs `ac3gui.app`. There is no full test
-      of the cask on a Mac.
+  [`iainchesworthlabs/homebrew-iclforge`](https://github.com/iainchesworthlabs/homebrew-iclforge):
+    - `brew install iainchesworthlabs/iclforge/iclforge` builds and installs `forge`.
+    - `brew install --cask iainchesworthlabs/iclforge/iclforge` installs `forge-gui.app` (macOS only).
 
-    When the tap has a newer release, the formula and the cask will have the name `iclforge`. See
-    [Homebrew formula and cask](../releasing.md#homebrew-formula-and-cask).
+    See [Homebrew formula and cask](../releasing.md#homebrew-formula-and-cask).
 
 - **winget** (Windows). The package is not in the winget registry, so
   `winget install iainchesworthlabs.iclforge` does not find it. You can install it from the manifest in a
   clone of this repository:
 
     ```powershell
-    winget install --manifest packaging/winget/manifests/i/iainchesworthlabs/iclforge/0.11.0-beta.1
+    winget install --manifest packaging/winget/manifests/i/iainchesworthlabs/iclforge/0.12.0-beta.1
     ```
 
     See [winget manifest](../releasing.md#winget-manifest).

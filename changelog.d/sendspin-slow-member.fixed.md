@@ -1,1 +1,0 @@
-**A speaker that falls behind over a slow network link plays again soon after the link recovers.** Hearth continued to send the audio that waited, in order, so each part came too late and the speaker could play almost none of it. Hearth now skips to the current position, and the other speakers in the group play on without a change.

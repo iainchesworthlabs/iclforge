@@ -1,1 +1,0 @@
-**An ESP32 sink no longer closes a new HTTP connection before its first answer.** With more than three connections open, the web server could close the newest one in place of the one unused for longest, and the client saw a connection reset.

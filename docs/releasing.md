@@ -20,10 +20,10 @@ This table shows the published packages on 2026-12-24, from GitHub and from each
 
 | Registry | State |
 |---|---|
-| GitHub Releases | Eleven prereleases, from `v0.2.0-beta.1` to `v0.11.0-beta.1`. There is no stable release. |
-| PyPI | [`iclforge`](https://pypi.org/project/iclforge/) 0.11.0b1, with 25 wheels for CPython 3.10 to 3.14. The old project [`ac3forge`](https://pypi.org/project/ac3forge/) has 0.9.0b1 and 0.10.0b1, with fifteen wheels each. There is no sdist. |
-| Homebrew | The tap [`iainchesworthlabs/homebrew-iclforge`](https://github.com/iainchesworthlabs/homebrew-iclforge) has `Formula/ac3forge.rb` and `Casks/ac3gui.rb`, at `v0.10.0-beta.1`. It does not have `v0.11.0-beta.1`. |
-| vcpkg | Not published. Pull request #53470 on `microsoft/vcpkg` has the old name `ac3forge`. It is a draft, and a reviewer asked for changes. |
+| GitHub Releases | Twelve prereleases, from `v0.2.0-beta.1` to `v0.12.0-beta.1`. There is no stable release. |
+| PyPI | [`iclforge`](https://pypi.org/project/iclforge/) 0.12.0b1, with 25 wheels for CPython 3.10 to 3.14. The old project [`ac3forge`](https://pypi.org/project/ac3forge/) has 0.9.0b1 and 0.10.0b1, with fifteen wheels each. There is no sdist. |
+| Homebrew | The tap [`iainchesworthlabs/homebrew-iclforge`](https://github.com/iainchesworthlabs/homebrew-iclforge) has the formula and the cask `iclforge`, at `v0.12.0-beta.1`. |
+| vcpkg | The registry [`iainchesworthlabs/vcpkg-registry`](https://github.com/iainchesworthlabs/vcpkg-registry) has `0.12.0-beta.1` ([vcpkg port](#vcpkg-port)). It is not in `microsoft/vcpkg`: pull request #53470 there has the old name `ac3forge`, and is a draft. |
 | winget | Not published. A bot closed pull request #419594 on `microsoft/winget-pkgs` (see [winget manifest](#winget-manifest)). |
 | ConanCenter | Not published. There is no pull request. |
 | npm | Not published |
@@ -40,6 +40,7 @@ This table shows what each GitHub Release added. The number includes the signatu
 | `v0.6.0-beta.1` to `v0.9.0-beta.1` | 108 | The Linux packages for aarch64. For 0.8.0, `v0.8.0-beta.2` is the second one. |
 | `v0.10.0-beta.1` | 127 | The Windows installer, the Windows arm64 packages, the AppImage and the conformance vectors. The macOS `.zip` of the programs is not there. |
 | `v0.11.0-beta.1` | 246 | The new names, the packages of Hearth and Crucible, and the sink firmware for five boards |
+| `v0.12.0-beta.1` | 254 | The macOS packages of Hearth and Crucible |
 
 ## Versioning
 
@@ -120,7 +121,7 @@ A dry run builds and packages all the platforms. It makes no tag, no signature a
 1. Examine the release page: the files must be complete and the text must be correct.
 2. Make sure that the [browser installer](hearth/sink-installer.md) shows the new version. The release publishes the documentation again, with the new sink firmware.
 3. Examine and merge the pull request of `manifest-bump.yml`.
-4. Merge the pull request on the Homebrew tap when its Tap Test workflow passes ([Homebrew formula and cask](#homebrew-formula-and-cask)).
+4. Test the formula and the cask on a Mac. Then merge the pull request on the Homebrew tap.
 5. For `v1.0.0` only: publish the first npm version manually ([Publishing to npm](#publishing-to-npm)). Then correct the pages that say that the package is not on npm (`docs/platforms/index.md`, `docs/platforms/wasm.md` and this page).
 
 **The release notes** come from `CHANGELOG.md` (`tools/release/render_release_notes.py`), with a link to the full comparison. To add text, use `gh release edit vX.Y.Z --notes-file notes.md`. Write the changelog as in [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), with a **bold** start for each item.
@@ -188,7 +189,7 @@ If the library links an external library, do only steps 1 and 4 ([ADM](library/a
 
 **Which registry.** `microsoft/vcpkg` accepts a component that has a release of six months or more, or six months of public development ([maturity](https://learn.microsoft.com/vcpkg/contributing/maintainer-guide)). It sees frequent changes of the name as a sign against a component. The first release was on 2026-08-10, and the name changed in `0.11.0-beta.1`. Thus do not submit the port before 2027-02-10.
 
-Until then, a git registry of the project can supply the port. It is a repository with `ports/` and `versions/` at its top, and it does not exist yet. To put a release into it:
+Until then, the git registry [`iainchesworthlabs/vcpkg-registry`](https://github.com/iainchesworthlabs/vcpkg-registry) supplies the port, from `0.12.0-beta.1`. To put a release into it, after the pull request of [`manifest-bump.yml`](#post-release) is merged:
 
 1. Clone the registry.
 2. Run `python3 tools/release/update_vcpkg_registry.py --registry <clone>`.
@@ -201,7 +202,7 @@ A project then names the registry in its `vcpkg-configuration.json`:
   "registries": [
     {
       "kind": "git",
-      "repository": "<address of the registry>",
+      "repository": "https://github.com/iainchesworthlabs/vcpkg-registry",
       "baseline": "<commit of the registry>",
       "packages": ["iclforge"]
     }
@@ -209,7 +210,7 @@ A project then names the registry in its `vcpkg-configuration.json`:
 }
 ```
 
-**The port of `0.11.0-beta.1` does not build** with the current vcpkg registry. That registry has fast_float 9, and that release accepts only version 8. The next release accepts the two versions.
+**The port of `0.11.0-beta.1` does not build** with the current vcpkg registry. That registry has fast_float 9, and that release accepts only version 8. `0.12.0-beta.1` accepts the two versions.
 
 **For each release, after the port is in the `microsoft/vcpkg` registry:**
 
@@ -300,19 +301,17 @@ The job builds the modules, and copies them into the package. It stops if npm is
 | [`packaging/homebrew/Formula/iclforge.rb`](https://github.com/iainchesworthlabs/iclforge/blob/main/packaging/homebrew/Formula/iclforge.rb) | Formula | `forge`, built from the source archive, without the GUI |
 | [`packaging/homebrew/Casks/iclforge.rb`](https://github.com/iainchesworthlabs/iclforge/blob/main/packaging/homebrew/Casks/iclforge.rb) | Cask | `forge-gui.app`, from the `.dmg` of the release |
 
-The two are at `v0.12.0-beta.1` in this repository. The tap [`iainchesworthlabs/homebrew-iclforge`](https://github.com/iainchesworthlabs/homebrew-iclforge) still has the formula `ac3forge` and the cask `ac3gui`, at `v0.10.0-beta.1`. The pull request for the new names replaces them, and adds `tap_migrations.json` for the old names. [`packaging/homebrew/README.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/packaging/homebrew/README.md) gives the reason for a tap of our own.
+The tap [`iainchesworthlabs/homebrew-iclforge`](https://github.com/iainchesworthlabs/homebrew-iclforge) has the two from `v0.12.0-beta.1`. Its `tap_migrations.json` leads from the old names `ac3forge` and `ac3gui` to the new ones. [`packaging/homebrew/README.md`](https://github.com/iainchesworthlabs/iclforge/blob/main/packaging/homebrew/README.md) gives the reason for a tap of our own.
 
 **For each release:**
 
 1. Merge the pull request of [`manifest-bump.yml`](#post-release). It changes the version, the `url` and the `sha256`.
-2. Make sure that the Tap Test workflow passes on the pull request of the tap. It installs, tests and audits the formula and the cask on a macOS runner, and starts the app.
+2. Run the `Tap Test` workflow of the tap on the branch of its pull request. It installs, tests and starts the two on a macOS runner. To do the same on your own Mac, see below.
 3. Merge the pull request on the tap. The `main` branch of the tap accepts only pull requests.
 
 If there is no pull request on the tap, make one with the two files.
 
-Tap Test first passed with `v0.12.0-beta.1` ([run](https://github.com/iainchesworthlabs/homebrew-iclforge/actions/runs/51792059989)). It uses one runner, with Apple Silicon. It cannot test the sound, or the first start by a person, when macOS blocks the app. There is no recorded test of the sound on a Mac.
-
-**To test the formula on your Mac**, run these commands with Homebrew:
+**To test the formula**, run these commands on a Mac with Homebrew:
 
 ```bash
 brew install --build-from-source ./packaging/homebrew/Formula/iclforge.rb
@@ -321,7 +320,7 @@ brew audit --formula ./packaging/homebrew/Formula/iclforge.rb
 brew uninstall iclforge
 ```
 
-**To test the cask on your Mac**, run these commands:
+**To test the cask**, run these commands:
 
 ```bash
 brew audit --cask ./packaging/homebrew/Casks/iclforge.rb

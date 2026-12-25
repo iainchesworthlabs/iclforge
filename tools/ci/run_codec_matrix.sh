@@ -2000,11 +2000,31 @@ cmp -s te_st48_s24.thd te_stdout.thd || {
     exit 1
 }
 
+# A .mlp name gives an MLP stream. FFmpeg's strict decode and forge's decode must both give the source
+# samples. The sources are whole access units long, so the last unit has no fill samples after them.
+for name in te_st48_s24 te_st48_s16 te_m51_48_s24; do
+    run truehd-encode "$name.wav" "$name.mlp" verify
+    run probe "$name.mlp"
+    count=$((count + 1))
+    echo "[$count] mlp encode $name: ffmpeg's strict decode and forge's decode equal the source"
+    truehd_ffmpeg_pcm "$name.mlp" -f mlp >"$name.mlp.ffmpeg.s32"
+    cmp -s "$name.src.s32" "$name.mlp.ffmpeg.s32" || {
+        echo "ffmpeg's strict decode of $name.mlp differs from the source samples" >&2
+        exit 1
+    }
+    run decode "$name.mlp" "$name.mlp.wav"
+    ffmpeg -v error -y -i "$name.mlp.wav" -f s32le "$name.mlp.dec.s32"
+    cmp -s "$name.mlp.dec.s32" "$name.mlp.ffmpeg.s32" || {
+        echo "forge's decode of $name.mlp differs from ffmpeg's strict decode" >&2
+        exit 1
+    }
+done
+
 # What the encoder does not write, and an output it has no name for, are usage errors (exit 1).
 count=$((count + 1))
-echo "[$count] truehd-encode refuses an MLP name, an unknown output, an unsupported rate and options it does not apply"
+echo "[$count] truehd-encode refuses MLP with a downmix, an unknown output, an unsupported rate and options it does not apply"
 ffmpeg -v error -y -f lavfi -i "sine=frequency=440:sample_rate=32000:duration=1" -c:a pcm_s24le te_32k.wav
-for refused in "truehd-encode te_st48_s24.wav te_refused.mlp" "truehd-encode te_st48_s24.wav te_refused.wav" \
+for refused in "truehd-encode te_st48_s24.wav te_refused.mlp truehd-downmix=standard" "truehd-encode te_st48_s24.wav te_refused.wav" \
     "truehd-encode te_32k.wav te_refused.thd" \
     "truehd-encode te_st48_s24.wav te_refused.thd src=te_st48_s24.wav" \
     "truehd-encode te_st48_s24.wav te_refused.thd dialnorm=27" "truehd-encode te_st48_s24.wav te_refused.thd map=0:0"; do
