@@ -284,7 +284,7 @@ TEST_CASE("Matroska reads frames with clear and encrypted parts",
     for (const unsigned offset : {9U, 200U}) {
         CAPTURE(offset);
         Bytes bad = frame;
-        bad[1 + 8 + 1 + 4 + 3] = static_cast<std::byte>(offset);
+        bad.at(1 + 8 + 1 + 4 + 3) = static_cast<std::byte>(offset);
         const auto read = matroska::demux(file_of("A_EAC3", {encryption(0)}, {bad}), {.keys = keys});
         REQUIRE_FALSE(read.has_value());
         CHECK(read.error() == DemuxError::kMalformed);
