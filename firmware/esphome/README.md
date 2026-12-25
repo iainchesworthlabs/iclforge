@@ -71,7 +71,19 @@ iclforge:
 
 ## Which chips
 
-**The only tested chip is the ESP32-S3.** CI compiles for `esp32-s3-devkitc-1` with the default ESP-IDF of ESPHome. It also compiled for that chip with ESP-IDF 6.1.1. There is no recorded play on a board, and no recorded build for a different chip.
+| Chip | State |
+|---|---|
+| ESP32-S3 | CI compiles the setup of this page. There is no recorded play on a board |
+| ESP32-C6 | Tested on one board, without PSRAM. Use it only for stereo files |
+| ESP32-C3, ESP32-P4 | No recorded build with ESPHome |
+
+**On an ESP32-C6, play only stereo files.** AC-3 2.0 and E-AC-3 2.0 played to their end for 30 s, with ESPHome 2026.12.2 and `buffer_size: 16384`. No person listened to the sound.
+
+A 5.1 or Atmos file does not play reliably there, and **it can restart the board**:
+
+- With the default `buffer_duration` of the speaker (500 ms), E-AC-3 5.1 and Atmos gave no sound, and the player stayed in the state "playing".
+- With `buffer_duration: 100ms`, a short E-AC-3 5.1 file played, but each Atmos play restarted the board.
+- AC-3 5.1 was tested only with a file of 2.5 s. It played with the two values.
 
 The component compiles the project as C++23, because the library needs it. The default of ESPHome is C++20.
 
