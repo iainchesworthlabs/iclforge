@@ -3,11 +3,13 @@
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
 #include <vector>
 
+#include "iclforge/base/crypto/decryption_keys.hpp"
 #include "iclforge/containers/export.hpp"
 #include "iclforge/containers/iamf/model.hpp"
 #include "iclforge/containers/iamf/sequence.hpp"
@@ -63,18 +65,26 @@ struct IsobmffFile {
 [[nodiscard]] ICLFORGE_CONTAINERS_EXPORT std::expected<Bytes, Error> write_isobmff(const Sequence& sequence,
                                                                               const IsobmffOptions& options = {});
 
+struct IsobmffReadOptions {
+    // The keys for tracks that are protected with Common Encryption (ISO/IEC 23001-7), which is
+    // how IAMF section 6.3 protects an IA track (iclforge/base/crypto/decryption_keys.hpp).
+    std::shared_ptr<const base::crypto::DecryptionKeys> keys{};
+};
+
 // Reads a file written by write_isobmff(), by FragmentedWriter, or by another IAMF muxer that
 // follows the same encapsulation. Only the first IA track is read: the specification stores an IA
 // Sequence as one track, and read_isobmff_tracks() is for a file that has several. Tracks that are
 // not IA tracks (video, say) and the movie fragments of other tracks are skipped. An IA track that
-// is protected with Common Encryption is not readable without its key: a file whose only IA tracks
-// are protected is kUnsupported.
-[[nodiscard]] ICLFORGE_CONTAINERS_EXPORT std::expected<IsobmffFile, Error> read_isobmff(std::span<const std::byte> file);
+// is protected with Common Encryption is read with its key and skipped without: a file whose only
+// IA tracks are protected is then kProtected, kMissingKey, kWrongKey or, for a form of protection
+// that is not read, kUnsupported.
+[[nodiscard]] ICLFORGE_CONTAINERS_EXPORT std::expected<IsobmffFile, Error> read_isobmff(
+    std::span<const std::byte> file, const IsobmffReadOptions& options = {});
 
 // Every readable IA track of the file, in track order: each is its own IA Sequence. At least one,
 // or the error read_isobmff() would return. More than 64 IA tracks is kUnsupported.
 [[nodiscard]] ICLFORGE_CONTAINERS_EXPORT std::expected<std::vector<IsobmffFile>, Error> read_isobmff_tracks(
-    std::span<const std::byte> file);
+    std::span<const std::byte> file, const IsobmffReadOptions& options = {});
 
 // A fragmented writer. initialization_segment() holds the ftyp and a moov with an empty sample
 // table and an mvex box; each fragment() call returns one moof and mdat for the Temporal Units

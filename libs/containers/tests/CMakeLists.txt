@@ -6,19 +6,25 @@ iclforge_add_test_binary(iclforge-containers-tests PROJECT containers SOURCES
     iec61937/test_iec61937_parts.cpp
     iec61937/test_iec61937_unwrap.cpp
     matroska/test_matroska.cpp
+    matroska/test_matroska_encrypted.cpp
     matroska/test_matroska_reader.cpp
     matroska/test_matroska_text.cpp
+    mp4/test_mp4_protected.cpp
     mp4/test_mp4_reader.cpp
     mp4/test_mp4_text.cpp
     mpegts/test_mpegts_m2ts.cpp
+    mpegts/test_mpegts_protected.cpp
     mpegts/test_mpegts_reader.cpp)
 
 target_link_libraries(iclforge-containers-tests PRIVATE iclforge::containers iclforge::ac3 iclforge::ac4)
+# mpegts/test_mpegts_protected.cpp holds the library's own mpegts/cissa.hpp to published vectors.
+target_include_directories(iclforge-containers-tests PRIVATE "${CMAKE_SOURCE_DIR}/libs/containers/src")
 
 # mp4/test_mp4_reader.cpp reads the protected MP4s that are also the MP4 fuzz harness's seeds
 # (tools/generators/gen_cenc_reader_fixtures.py makes them). A path, for the reason the CLI tests'
 # ICLFORGE_FUZZ_SEED_DIR is one: ctest runs the binary from the build tree.
 target_compile_definitions(iclforge-containers-tests PRIVATE
+    "ICLFORGE_PROTECTED_DIR=\"${CMAKE_SOURCE_DIR}/testdata/protected\""
     "ICLFORGE_MP4_SEED_DIR=\"${CMAKE_SOURCE_DIR}/libs/containers/fuzz/seeds/fuzz_mp4_demux\"")
 
 # The IAMF writer and reader (libs/containers/src/iamf) are gated by their own ICLFORGE_BUILD_IAMF
@@ -26,7 +32,8 @@ target_compile_definitions(iclforge-containers-tests PRIVATE
 if(ICLFORGE_BUILD_IAMF)
     target_sources(iclforge-containers-tests PRIVATE
         iamf/test_iamf.cpp iamf/test_iamf_container.cpp iamf/test_iamf_objects.cpp
-        iamf/test_iamf_coded.cpp iamf/test_iamf_scalable.cpp iamf/test_iamf_sequence.cpp
+        iamf/test_iamf_coded.cpp iamf/test_iamf_protected.cpp
+        iamf/test_iamf_scalable.cpp iamf/test_iamf_sequence.cpp
         iamf/test_iamf_seeds.cpp)
     target_compile_definitions(iclforge-containers-tests PRIVATE
         "ICLFORGE_IAMF_SEED_DIR=\"${CMAKE_SOURCE_DIR}/libs/containers/fuzz/seeds/fuzz_iamf_parse\"")

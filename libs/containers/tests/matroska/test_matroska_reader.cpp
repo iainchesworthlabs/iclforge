@@ -967,7 +967,10 @@ TEST_CASE("Matroska describe() names every demux error", "[matroska][reader]") {
                              iclforge::containers::matroska::DemuxError::kNoAudioTrack,
                              iclforge::containers::matroska::DemuxError::kLimitExceeded,
                              iclforge::containers::matroska::DemuxError::kEncryptedTrack,
-                             iclforge::containers::matroska::DemuxError::kCompressedTrack}) {
+                             iclforge::containers::matroska::DemuxError::kCompressedTrack,
+                             iclforge::containers::matroska::DemuxError::kMissingKey,
+                             iclforge::containers::matroska::DemuxError::kWrongKey,
+                             iclforge::containers::matroska::DemuxError::kUnsupportedEncryption}) {
         CHECK_FALSE(iclforge::containers::matroska::describe(error).empty());
         CHECK(iclforge::containers::matroska::describe(error) != "unknown error");
     }

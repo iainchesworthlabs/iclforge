@@ -42,6 +42,14 @@ std::string_view describe(Error error) {
             return "a value does not fit the field that carries it";
         case Error::kUnsupported:
             return "a construct this module does not read or write";
+        case Error::kProtected:
+            return "the IA track is protected with Common Encryption, and no decryption key was "
+                   "given";
+        case Error::kMissingKey:
+            return "the IA track is protected with a key ID that no decryption key was given for";
+        case Error::kWrongKey:
+            return "the IA track is protected, and the decryption key given for its key ID is not "
+                   "the right one";
     }
     return "unknown iclforge::iamf error";
 }

@@ -18,7 +18,9 @@
 # installs none of its headers (cmake/InstallLibrary.cmake). The five were libraries of their own
 # until they were merged here.
 # ---------------------------------------------------------------------------
-set(_containers_sources src/iec61937/iec61937.cpp src/iec61937/mat.cpp)
+# src/cenc is Common Encryption, which the MP4 and IAMF parts share.
+set(_containers_sources src/iec61937/iec61937.cpp src/iec61937/mat.cpp
+    src/cenc/sample_cipher.cpp src/cenc/track_encryption.cpp)
 set(_containers_not_built "")
 if(ICLFORGE_BUILD_MATROSKA)
     list(APPEND _containers_sources
@@ -41,7 +43,8 @@ else()
     list(APPEND _containers_not_built mp4)
 endif()
 if(ICLFORGE_BUILD_MPEGTS)
-    list(APPEND _containers_sources src/mpegts/mpegts.cpp src/mpegts/reader.cpp)
+    list(APPEND _containers_sources src/mpegts/mpegts.cpp src/mpegts/reader.cpp
+        src/mpegts/sample_aes.cpp)
 else()
     list(APPEND _containers_not_built mpegts)
 endif()

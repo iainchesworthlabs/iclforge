@@ -13,6 +13,9 @@
 #include <string_view>
 #include <vector>
 
+#include "cenc/plausible.hpp"
+#include "cenc/sample_cipher.hpp"
+#include "cenc/track_encryption.hpp"
 #include "iclforge/base/bitreader.hpp"
 #include "isobmff_detail.hpp"
 #include "iclforge/containers/mp4/mp4.hpp"
@@ -20,6 +23,8 @@
 namespace iclforge::containers::mp4 {
 
 namespace {
+
+namespace cenc = containers::detail::cenc;
 
 using detail::BoxHeader;
 using detail::BoxRead;
@@ -241,7 +246,12 @@ CodecConfig parse_codec_config(std::uint32_t box_type, std::span<const std::byte
 struct SampleRef {
     std::uint64_t offset = 0;
     std::uint32_t size = 0;
+    // The sample's record in the track's decryptor: TrackDecryptor::kClear for a clear sample, and
+    // kUnresolved until the boxes that say which have all been read.
+    std::uint32_t protection = cenc::TrackDecryptor::kClear;
 };
+
+constexpr std::uint32_t kUnresolved = UINT32_MAX;
 
 // A run of chunks that all carry the same number of samples - ISO/IEC
 // 14496-12 §8.7.4's stsc entry, which is a run-length encoding: an entry
@@ -249,6 +259,7 @@ struct SampleRef {
 struct ChunkRun {
     std::uint32_t first_chunk = 0;  // 1-based, as stored
     std::uint32_t samples_per_chunk = 0;
+    std::uint32_t description = 1;  // sample_description_index
 };
 
 // Everything one trak contributes, gathered as its boxes arrive and only
@@ -267,6 +278,10 @@ struct PendingTrack {
     // holds an entry that is not protected.
     std::optional<Protection> protection;
     bool has_clear_entry = false;
+    // How the samples of each entry of 'stsd' are encrypted, and the track's own protection
+    // boxes. Both are for a track that is read with ReadOptions::keys.
+    std::vector<cenc::EntryEncryption> encryption;
+    cenc::ScopeBoxes protection_boxes;
     std::uint32_t entry_type = 0;
     std::uint32_t sample_rate = 0;
     int channels = 0;
@@ -337,7 +352,8 @@ void for_each_child(std::span<const std::byte> body, std::size_t at, std::size_t
 // writes and GPAC and FFmpeg decrypt: version and flags (4), a reserved byte, a byte that is
 // reserved in version 0 and in version 1 holds crypt_byte_block (high four bits) and
 // skip_byte_block (low four), default_isProtected, default_Per_Sample_IV_Size, default_KID (16),
-// and, for a protected track with an IV size of 0, a constant IV that is not read here.
+// and, for a protected track with an IV size of 0, the size of a constant IV and the IV
+// (cenc::read_tenc reads that).
 void read_tenc(std::span<const std::byte> body, Protection& out) {
     constexpr std::size_t kTencBytes = 24;
     if (body.size() < kTencBytes) {
@@ -358,23 +374,27 @@ void read_tenc(std::span<const std::byte> body, Protection& out) {
 // 'sinf' holds 'frma' (the original format: four characters), 'schm' (version and flags, the
 // scheme_type's four characters, a 32-bit scheme_version) and 'schi', which for Common Encryption
 // holds the 'tenc'. The 'schm' scheme_uri that flag 1 adds is not read.
-void read_sinf(std::span<const std::byte> body, Protection& out) {
-    for_each_child(
-        body, 0, body.size(), [&out](std::uint32_t type, std::span<const std::byte> inner) {
-            if (type == kFrma && inner.size() >= 4) {
-                out.original_format = fourcc_text(get_u32(inner, 0));
-            } else if (type == kSchm && inner.size() >= 12) {
-                out.scheme = fourcc_text(get_u32(inner, 4));
-                out.scheme_version = get_u32(inner, 8);
-            } else if (type == kSchi) {
-                for_each_child(inner, 0, inner.size(),
-                               [&out](std::uint32_t schi_type, std::span<const std::byte> tenc) {
+void read_sinf(std::span<const std::byte> body, Protection& out,
+               cenc::EntryEncryption& encryption) {
+    for_each_child(body, 0, body.size(),
+                   [&](std::uint32_t type, std::span<const std::byte> inner) {
+                       if (type == kFrma && inner.size() >= 4) {
+                           out.original_format = fourcc_text(get_u32(inner, 0));
+                       } else if (type == kSchm && inner.size() >= 12) {
+                           out.scheme = fourcc_text(get_u32(inner, 4));
+                           out.scheme_version = get_u32(inner, 8);
+                           encryption.scheme = cenc::scheme_of(out.scheme);
+                       } else if (type == kSchi) {
+                           for_each_child(
+                               inner, 0, inner.size(),
+                               [&](std::uint32_t schi_type, std::span<const std::byte> tenc) {
                                    if (schi_type == kTenc) {
                                        read_tenc(tenc, out);
+                                       encryption.defaults = cenc::read_tenc(tenc);
                                    }
                                });
-            }
-        });
+                       }
+                   });
 }
 
 // The protection a sample entry [start, end) of `body` declares. The 'sinf' sits among the
@@ -382,20 +402,24 @@ void read_sinf(std::span<const std::byte> body, Protection& out) {
 // parse_stsd) or a VisualSampleEntry (78: 8 of SampleEntry and 70 of its own, ISO/IEC 14496-12
 // section 12.1.3, from the fields' widths), and Dolby's text puts it after the 'dec3' or 'dac4'
 // while parsers must also accept it first (cenc-conformance.md, section 3); the walk takes either.
-// An entry whose 'sinf' cannot be read is still protected: the result says so with empty fields.
+// An entry whose 'sinf' cannot be read is still protected: the result says so with empty fields,
+// and `encryption` with a scheme that is not known.
 Protection parse_protection(std::uint32_t entry_type, std::span<const std::byte> body,
-                            std::size_t start, std::size_t end, std::uint32_t index) {
+                            std::size_t start, std::size_t end, std::uint32_t index,
+                            cenc::EntryEncryption& encryption) {
     Protection out;
     out.entry_type = fourcc_text(entry_type);
     out.entry_index = index;
+    encryption.is_protected = true;
+    encryption.defaults = cenc::read_tenc({});
     const std::size_t fixed = entry_type == kEnca ? 28 : 78;
     if (end - start < fixed) {
         return out;
     }
     for_each_child(body, start + fixed, end,
-                   [&out](std::uint32_t type, std::span<const std::byte> sinf) {
+                   [&](std::uint32_t type, std::span<const std::byte> sinf) {
                        if (type == kSinf) {
-                           read_sinf(sinf, out);
+                           read_sinf(sinf, out, encryption);
                        }
                    });
     return out;
@@ -409,6 +433,16 @@ Protection parse_protection(std::uint32_t entry_type, std::span<const std::byte>
            (protection.original_format.empty() || protection.original_format == "ac-3" ||
             protection.original_format == "ec-3" || protection.original_format == "ac-4" ||
             protection.original_format == "mlpa");
+}
+
+// The sample entry type of a format this reader takes, for the name 'frma' gives it; 0 for another.
+[[nodiscard]] std::uint32_t dolby_entry_type(std::string_view original_format) {
+    for (const std::uint32_t type : {kAc3Entry, kEc3Entry, kAc4Entry, kMlpaEntry}) {
+        if (original_format == fourcc_text(type)) {
+            return type;
+        }
+    }
+    return 0;
 }
 
 // What a track that was not selected is listed as: its handler decides the kind, and its first
@@ -438,9 +472,13 @@ Protection parse_protection(std::uint32_t entry_type, std::span<const std::byte>
 // samples_per_chunk of four billion, sizes that sum past any plausible
 // file. Every one of those is a false return rather than an allocation or
 // an out-of-range read - the ranges themselves are bounds-checked later,
-// against the bytes actually present.
+// against the bytes actually present. For a protected track, `descriptions` gets the
+// sample_description_index of each sample and `chunk_starts` the first sample of each chunk; for
+// any other they stay empty.
 [[nodiscard]] bool build_sample_refs(const PendingTrack& track, const ReadOptions& options,
-                                     std::vector<SampleRef>& out) {
+                                     std::vector<SampleRef>& out,
+                                     std::vector<std::uint32_t>& descriptions,
+                                     std::vector<std::size_t>& chunk_starts) {
     if (track.chunk_offsets.empty() || track.sizes.empty()) {
         // A track with a sample entry but no samples is legal (a fragmented
         // file's init segment is exactly that) and not an error; it simply
@@ -475,6 +513,9 @@ Protection parse_protection(std::uint32_t entry_type, std::span<const std::byte>
             return false;
         }
         std::uint64_t offset = track.chunk_offsets[chunk];
+        if (track.protection.has_value()) {
+            chunk_starts.push_back(sample);
+        }
         for (std::uint32_t i = 0; i < per_chunk; ++i) {
             if (sample >= track.sizes.size()) {
                 // The chunk map claims more samples than stsz describes.
@@ -484,7 +525,10 @@ Protection parse_protection(std::uint32_t entry_type, std::span<const std::byte>
                 return true;
             }
             const std::uint32_t size = track.sizes[sample];
-            out.push_back(SampleRef{offset, size});
+            out.push_back(SampleRef{.offset = offset, .size = size});
+            if (track.protection.has_value()) {
+                descriptions.push_back(track.chunk_runs[run].description);
+            }
             offset += size;
             ++sample;
         }
@@ -511,8 +555,16 @@ std::string_view describe(DemuxError error) {
                    "cannot be read as a stream; read it from a source that can be read at an "
                    "offset (demux_seekable()) or hand demux() the whole file";
         case DemuxError::kProtectedTrack:
-            return "the audio track is protected (Common Encryption, ISO/IEC 23001-7): its "
-                   "samples are encrypted and decryption is not supported";
+            return "the audio track is protected (Common Encryption, ISO/IEC 23001-7) and no "
+                   "decryption key was given";
+        case DemuxError::kMissingKey:
+            return "the audio track is protected (Common Encryption, ISO/IEC 23001-7) with a key "
+                   "ID that no decryption key was given for";
+        case DemuxError::kWrongKey:
+            return "the audio track is protected (Common Encryption, ISO/IEC 23001-7) and the "
+                   "decryption key given for its key ID is not the right one";
+        case DemuxError::kUnsupportedProtection:
+            return "the audio track is protected in a way that is not supported";
     }
     return "unknown error";
 }
@@ -541,6 +593,26 @@ std::string describe(const Protection& protection) {
     return out;
 }
 
+namespace {
+
+// The end of a refused track's sentence: why it was refused.
+[[nodiscard]] std::string refusal_reason(const SkippedTrack& track) {
+    switch (track.refusal) {
+        case ProtectionRefusal::kNoKeys:
+            return "no decryption key was given";
+        case ProtectionRefusal::kMissingKey:
+            return "no decryption key was given for key ID " + format_kid(track.refused_kid);
+        case ProtectionRefusal::kWrongKey:
+            return "the decryption key given for key ID " + format_kid(track.refused_kid) +
+                   " is not the right one";
+        case ProtectionRefusal::kUnsupported:
+            break;
+    }
+    return "this protection is not supported";
+}
+
+}  // namespace
+
 std::string describe_refusal(std::span<const SkippedTrack> refused) {
     std::string out;
     for (const SkippedTrack& track : refused) {
@@ -551,19 +623,16 @@ std::string describe_refusal(std::span<const SkippedTrack> refused) {
         if (!out.empty()) {
             out += "; ";
         }
-        const std::string id = std::to_string(track.track_id);
+        out += "track " + std::to_string(track.track_id);
         if (protection.track_has_clear_entry) {
-            out += "track " + id + " mixes a clear sample entry with a protected one, entry " +
-                   std::to_string(protection.entry_index) + " (" + describe(protection) +
-                   "), and is refused whole";
+            out += " mixes a clear sample entry with a protected one, entry " +
+                   std::to_string(protection.entry_index);
         } else {
-            out += "track " + id + " is protected (" + describe(protection) + ")";
+            out += " is protected";
         }
+        out += " (" + describe(protection) + "): " + refusal_reason(track);
     }
-    if (out.empty()) {
-        return std::string{describe(DemuxError::kProtectedTrack)};
-    }
-    return out + "; decryption is not supported";
+    return out.empty() ? std::string{describe(DemuxError::kProtectedTrack)} : out;
 }
 
 namespace detail {
@@ -602,6 +671,11 @@ struct ReaderState {
     // Those of them refused for being protected (each is in `skipped` too), to kMaxSkippedTracks:
     // the reason finish_verdict gives kProtectedTrack and not kNoAudioTrack.
     std::vector<SkippedTrack> refused;
+    // The first protected track whose default key ID has no key, taken when 'moov' ends without a
+    // better one: its samples may use another key ID, and if not, they say which key is missing.
+    std::optional<PendingTrack> fallback;
+    // Set when `track` is protected.
+    std::optional<cenc::TrackDecryptor> decryptor;
     bool saw_box = false;
     bool saw_mdat = false;
     // A moov that arrived after mdat: fatal for the streaming Reader, fine
@@ -612,6 +686,7 @@ struct ReaderState {
     // the traf being read.
     struct TrexDefaults {
         std::uint32_t track_id = 0;
+        std::uint32_t description = 1;
         std::uint32_t sample_size = 0;
     };
     std::vector<TrexDefaults> trex;
@@ -625,17 +700,24 @@ struct ReaderState {
     std::uint64_t traf_run_offset = 0;
     std::uint32_t traf_default_sample_size = 0;
     bool traf_is_selected = false;
+    // The protection of the samples of the fragment being read, for the selected track.
+    std::uint32_t traf_description = 1;
+    std::size_t traf_first_sample = 0;
+    std::vector<std::size_t> traf_run_starts;
+    cenc::ScopeBoxes traf_protection_boxes;
 
     // Samples found but not yet handed to the caller, in ascending offset
     // order. An MP4's sample table is an O(duration) index by construction;
     // ReadOptions::max_samples bounds it. The AUDIO never accumulates - only
-    // these 12-byte records do, and only until their bytes arrive.
+    // these 16-byte records do, and only until their bytes arrive.
     std::vector<SampleRef> samples;
     std::size_t next_sample = 0;
     std::size_t samples_read = 0;
 
     // Incremental input only.
     std::vector<std::byte> buffer;
+    // The last sample of a protected track, decrypted.
+    std::vector<std::byte> plain;
 };
 
 }  // namespace detail
@@ -644,78 +726,231 @@ namespace {
 
 using detail::ReaderState;
 
+[[nodiscard]] DemuxError error_of(cenc::Status status) {
+    switch (status) {
+        case cenc::Status::kMissingKey:
+            return DemuxError::kMissingKey;
+        case cenc::Status::kUnsupported:
+            return DemuxError::kUnsupportedProtection;
+        case cenc::Status::kLimit:
+            return DemuxError::kLimitExceeded;
+        case cenc::Status::kMalformed:
+        case cenc::Status::kOk:
+            break;
+    }
+    return DemuxError::kMalformed;
+}
+
+// Lists the track being read as refused for its protection, for refused_tracks(), and gives the
+// error that says the same.
+DemuxError refuse_selected(ReaderState& s, DemuxError error, const cenc::KeyId& kid) {
+    if (is_protection_error(error) && s.track.protection.has_value() &&
+        s.refused.size() < kMaxSkippedTracks) {
+        SkippedTrack refused;
+        refused.track_id = s.track.track_id;
+        refused.kind = TrackKind::kAudio;
+        refused.codec_id = s.track.protection->entry_type;
+        refused.language = s.track.language;
+        refused.protection = s.track.protection;
+        refused.refusal = error == DemuxError::kMissingKey ? ProtectionRefusal::kMissingKey
+                          : error == DemuxError::kWrongKey ? ProtectionRefusal::kWrongKey
+                                                           : ProtectionRefusal::kUnsupported;
+        refused.refused_kid = kid;
+        s.refused.push_back(std::move(refused));
+    }
+    return error;
+}
+
+// Finds out how the samples from `first` on are encrypted, now that every box of their track or
+// fragment has been read.
+[[nodiscard]] std::expected<void, DemuxError> resolve_protection(
+    ReaderState& s, std::size_t first, const std::vector<std::uint32_t>& descriptions,
+    std::span<const std::size_t> run_starts, std::uint64_t base, cenc::ScopeBoxes& boxes,
+    bool whole_track) {
+    std::vector<std::uint32_t> records(s.samples.size() - first);
+    const cenc::TrackDecryptor::ScopeSamples samples{
+        .entries = descriptions, .run_starts = run_starts, .base = base};
+    const cenc::Status status = whole_track
+                                    ? s.decryptor->add_track(std::move(boxes), samples, records)
+                                    : s.decryptor->add_fragment(boxes, samples, records);
+    if (status != cenc::Status::kOk) {
+        return std::unexpected(
+            refuse_selected(s, error_of(status), s.track.protection->default_kid));
+    }
+    for (std::size_t i = 0; i < records.size(); ++i) {
+        s.samples[first + i].protection = records[i];
+    }
+    return {};
+}
+
+// Makes `pending` the track that is read.
+[[nodiscard]] std::expected<void, DemuxError> select_track(ReaderState& s, PendingTrack& pending,
+                                                           const ReadOptions& options) {
+    s.track = ReadTrack{
+        .track_id = pending.track_id,
+        .codec_id = std::string{pending.entry_type == kAc3Entry    ? kCodecAc3
+                                : pending.entry_type == kAc4Entry  ? kCodecAc4
+                                : pending.entry_type == kMlpaEntry ? kCodecTruehd
+                                                                   : kCodecEac3},
+        .sample_rate = pending.sample_rate,
+        .channels = pending.channels,
+        .timescale = pending.timescale,
+        .movie_timescale = s.movie_timescale,
+        .language = pending.language,
+        .codec_config = pending.codec_config,
+        .edits = pending.edits,
+        .protection = pending.protection,
+    };
+    s.track_found = true;
+    // The plain path's samples exist the moment the table is whole; the
+    // fragmented path's arrive per moof later.
+    std::vector<std::uint32_t> descriptions;
+    std::vector<std::size_t> chunk_starts;
+    if (!build_sample_refs(pending, options, s.samples, descriptions, chunk_starts)) {
+        return std::unexpected(DemuxError::kMalformed);
+    }
+    if (!pending.protection.has_value()) {
+        return {};
+    }
+    s.decryptor.emplace(options.keys, std::move(pending.encryption));
+    return resolve_protection(s, 0, descriptions, chunk_starts, 0, pending.protection_boxes, true);
+}
+
+[[nodiscard]] bool is_wanted_track(const PendingTrack& track, const ReadOptions& options) {
+    if (!track.has_entry) {
+        return false;
+    }
+    if (options.track_id != 0) {
+        return track.track_id == options.track_id;
+    }
+    return (track.entry_type == kAc3Entry && options.auto_select.ac3) ||
+           (track.entry_type == kEc3Entry && options.auto_select.eac3) ||
+           (track.entry_type == kAc4Entry && options.auto_select.ac4) ||
+           (track.entry_type == kMlpaEntry && options.auto_select.truehd);
+}
+
+// What to do with a track that has a protected sample entry, once the whole of it has been read.
+//
+// The entry a sample belongs to is named per chunk ('stsc' sample_description_index) or per
+// fragment ('tfhd', 'trex'), and a packager that writes a clear lead-in puts a clear entry and a
+// protected one in one track. A reader that took the clear entry alone would hand back the
+// lead-in, or the lead-in and then ciphertext as audio. So without keys the whole track is
+// refused, and it is decided here, at 'moov', before any sample is delivered: the streaming Reader
+// and a pipe get the same answer as demux(). The price is that a track declaring a protected entry
+// no sample uses is refused too; none of the files examined writes one.
+enum class ProtectedTrack : std::uint8_t {
+    kRead,      // there is a key for it
+    kFallback,  // there are keys, and none for its default key ID
+    kRefuse,
+    kIgnore,  // not a track this reader takes, protected or not
+};
+
+[[nodiscard]] ProtectedTrack judge_protected(const PendingTrack& track, const ReadOptions& options,
+                                             ProtectionRefusal& why) {
+    if (!track.has_entry && !is_dolby_or_unstated(*track.protection)) {
+        return ProtectedTrack::kIgnore;
+    }
+    why = ProtectionRefusal::kNoKeys;
+    if (options.keys == nullptr) {
+        return ProtectedTrack::kRefuse;
+    }
+    why = ProtectionRefusal::kUnsupported;
+    const bool known = std::ranges::all_of(track.encryption, [](const cenc::EntryEncryption& e) {
+        return !e.is_protected || (e.scheme != cenc::Scheme::kUnknown && e.defaults.readable);
+    });
+    if (!track.has_entry || !known) {
+        return ProtectedTrack::kRefuse;
+    }
+    why = ProtectionRefusal::kMissingKey;
+    const bool has_key =
+        !track.protection->default_is_protected ||
+        options.keys->find(std::as_bytes(std::span{track.protection->default_kid})) != nullptr;
+    return has_key ? ProtectedTrack::kRead : ProtectedTrack::kFallback;
+}
+
+// A 'trak' has ended: the track is read, or listed with the others.
+[[nodiscard]] std::expected<void, DemuxError> close_track(ReaderState& s,
+                                                          const ReadOptions& options) {
+    PendingTrack& pending = s.pending;
+    bool take = !s.track_found && is_wanted_track(pending, options);
+    if (pending.protection.has_value()) {
+        pending.protection->track_has_clear_entry = pending.has_clear_entry;
+        ProtectionRefusal why = ProtectionRefusal::kNoKeys;
+        const ProtectedTrack verdict = judge_protected(pending, options, why);
+        const bool readable = verdict == ProtectedTrack::kRead;
+        if (!readable && verdict != ProtectedTrack::kIgnore &&
+            s.refused.size() < kMaxSkippedTracks) {
+            s.refused.push_back(skipped_of(pending));
+            s.refused.back().refusal = why;
+            s.refused.back().refused_kid = pending.protection->default_kid;
+        }
+        if (take && verdict == ProtectedTrack::kFallback && !s.fallback.has_value() &&
+            s.refused.size() < kMaxSkippedTracks && s.skipped.size() < kMaxSkippedTracks) {
+            s.fallback = pending;
+        }
+        take = take && readable;
+    }
+    if (take) {
+        return select_track(s, pending, options);
+    }
+    if (pending.track_id != 0 && s.skipped.size() < kMaxSkippedTracks) {
+        s.skipped.push_back(skipped_of(pending));
+    }
+    return {};
+}
+
+// 'moov' has ended. With no better track, the fallback is the one that is read.
+[[nodiscard]] std::expected<void, DemuxError> close_movie(ReaderState& s,
+                                                          const ReadOptions& options) {
+    if (s.track_found || !s.fallback.has_value()) {
+        s.fallback.reset();
+        return {};
+    }
+    PendingTrack track = std::move(*s.fallback);
+    s.fallback.reset();
+    const auto is_it = [&track](const SkippedTrack& other) {
+        return other.track_id == track.track_id;
+    };
+    std::erase_if(s.refused, is_it);
+    std::erase_if(s.skipped, is_it);
+    return select_track(s, track, options);
+}
+
+// A 'traf' has ended.
+[[nodiscard]] std::expected<void, DemuxError> close_fragment(ReaderState& s) {
+    if (!s.traf_is_selected || !s.decryptor.has_value()) {
+        return {};
+    }
+    s.traf_is_selected = false;
+    const std::vector<std::uint32_t> descriptions(s.samples.size() - s.traf_first_sample,
+                                                  s.traf_description);
+    return resolve_protection(s, s.traf_first_sample, descriptions, s.traf_run_starts,
+                              s.traf_base_offset, s.traf_protection_boxes, false);
+}
+
 // Returns an error rather than void because closing a trak is where the
 // sample table is finally assembled, and a table that does not add up is a
 // malformed file - discarding that verdict would leave a hostile stsc
 // silently producing no samples instead of an explanation.
 std::expected<void, DemuxError> close_finished(ReaderState& s, const ReadOptions& options) {
     while (!s.open.empty()) {
-        const auto& top = s.open.back();
+        const auto top = s.open.back();
         if (top.to_eof || s.parse_pos < top.end) {
             return {};
         }
-        if (top.type == kTrak) {
-            bool selected_now = false;
-            // A track with a protected sample entry is never selected, whatever else its 'stsd'
-            // holds. The entry a sample belongs to is named per chunk ('stsc'
-            // sample_description_index) or per fragment ('tfhd', 'trex'); a packager that writes a
-            // clear lead-in puts a clear entry and a protected one in one track, and a reader that
-            // took the clear entry would hand back the lead-in, or the lead-in and then ciphertext
-            // as audio. Refusing the whole track is the
-            // strictest rule that keeps every clear track working, and it is decided here, at
-            // 'moov', before any sample is delivered, so the streaming Reader and a pipe get the
-            // same answer as demux(). The price is that a track declaring a protected entry no
-            // sample uses is refused too; none of the files examined writes one. Reading the clear
-            // samples of such a track, and decrypting the rest, waits for a key.
-            const bool refuse =
-                s.in_trak && s.pending.protection.has_value() &&
-                (s.pending.has_entry || is_dolby_or_unstated(*s.pending.protection));
-            if (s.in_trak && s.pending.protection.has_value()) {
-                s.pending.protection->track_has_clear_entry = s.pending.has_clear_entry;
-            }
-            if (refuse) {
-                if (s.refused.size() < kMaxSkippedTracks) {
-                    s.refused.push_back(skipped_of(s.pending));
-                }
-            } else if (s.in_trak && !s.track_found && s.pending.has_entry) {
-                const bool wanted =
-                    options.track_id != 0
-                        ? s.pending.track_id == options.track_id
-                        : ((s.pending.entry_type == kAc3Entry && options.auto_select.ac3) ||
-                           (s.pending.entry_type == kEc3Entry && options.auto_select.eac3) ||
-                           (s.pending.entry_type == kAc4Entry && options.auto_select.ac4) ||
-                           (s.pending.entry_type == kMlpaEntry && options.auto_select.truehd));
-                if (wanted) {
-                    s.track = ReadTrack{
-                        .track_id = s.pending.track_id,
-                        .codec_id = std::string{s.pending.entry_type == kAc3Entry    ? kCodecAc3
-                                                : s.pending.entry_type == kAc4Entry  ? kCodecAc4
-                                                : s.pending.entry_type == kMlpaEntry ? kCodecTruehd
-                                                                                     : kCodecEac3},
-                        .sample_rate = s.pending.sample_rate,
-                        .channels = s.pending.channels,
-                        .timescale = s.pending.timescale,
-                        .movie_timescale = s.movie_timescale,
-                        .language = s.pending.language,
-                        .codec_config = s.pending.codec_config,
-                        .edits = s.pending.edits,
-                    };
-                    s.track_found = true;
-                    selected_now = true;
-                    // The plain path's samples exist the moment the table is
-                    // whole; the fragmented path's arrive per moof later.
-                    if (!build_sample_refs(s.pending, options, s.samples)) {
-                        return std::unexpected(DemuxError::kMalformed);
-                    }
-                }
-            }
-            if (s.in_trak && !selected_now && s.pending.track_id != 0 &&
-                s.skipped.size() < kMaxSkippedTracks) {
-                s.skipped.push_back(skipped_of(s.pending));
-            }
-            s.in_trak = false;
-        }
         s.open.pop_back();
+        std::expected<void, DemuxError> closed{};
+        if (top.type == kTrak && s.in_trak) {
+            s.in_trak = false;
+            closed = close_track(s, options);
+        } else if (top.type == kMoov) {
+            closed = close_movie(s, options);
+        } else if (top.type == kTraf) {
+            closed = close_fragment(s);
+        }
+        if (!closed.has_value()) {
+            return closed;
+        }
     }
     return {};
 }
@@ -853,21 +1088,22 @@ void take_codec_config(std::uint32_t type, std::span<const std::byte> payload,
 
 // The 'ac-3'/'ec-3'/'ac-4'/'mlpa' entry at `at` in `body`: the track's channel count, rate and
 // codec configuration box. False only for a layout that cannot be read.
+// `type` is the format: the entry's own type, or the one that the 'frma' of an 'enca' gives.
 [[nodiscard]] bool parse_dolby_entry(std::span<const std::byte> body, const BoxHeader& entry,
-                                     std::size_t at, PendingTrack& track) {
+                                     std::size_t at, std::uint32_t type, PendingTrack& track) {
     const std::size_t fields = at + entry.header_bytes;
     const std::size_t entry_end = at + static_cast<std::size_t>(entry.size);
     if (fields + kAudioSampleEntryBytes > body.size()) {
         return false;
     }
     const std::uint16_t quicktime_version = get_u8(body, 0) == 0 ? get_u16(body, fields + 8) : 0;
-    track.entry_type = entry.type;
+    track.entry_type = type;
     track.channels = static_cast<int>(get_u16(body, fields + 16));
     const std::uint32_t rate_field = get_u32(body, fields + 24);
     // 16.16 fixed point, except in 'mlpa', where the field holds the rate as a plain integer
     // (ERRATA C2). A plain rate always has a non-zero low half (no rate is a multiple of 65,536),
     // a 16.16 one of the same rate never does, which tells a file written either way apart.
-    track.sample_rate = (entry.type == kMlpaEntry && (rate_field & 0xFFFFU) != 0)
+    track.sample_rate = (type == kMlpaEntry && (rate_field & 0xFFFFU) != 0)
                             ? rate_field
                             : rate_field >> 16U;
     track.has_entry = true;
@@ -907,9 +1143,9 @@ void take_codec_config(std::uint32_t type, std::span<const std::byte> payload,
         if (config.type == kWave) {
             bool found = false;
             for_each_child(payload, 0, payload.size(),
-                           [&](std::uint32_t type, std::span<const std::byte> inner) {
-                               if (!found && is_codec_config(type)) {
-                                   take_codec_config(type, inner, track);
+                           [&](std::uint32_t child_type, std::span<const std::byte> inner) {
+                               if (!found && is_codec_config(child_type)) {
+                                   take_codec_config(child_type, inner, track);
                                    found = true;
                                }
                            });
@@ -924,7 +1160,7 @@ void take_codec_config(std::uint32_t type, std::span<const std::byte> payload,
 
 // stsd is a FullBox whose body is an entry count followed by sample entries. The first
 // 'ac-3'/'ec-3'/'ac-4' one gives the track its codec; anything else means this trak is not ours,
-// which is not an error. Every entry is looked at for protection (close_finished says why): the
+// which is not an error. Every entry is looked at for protection (ProtectedTrack says why): the
 // first 'enca' or 'encv' is read into the track's Protection, and whether an entry that is not
 // protected sits beside it is noted. Once the track has its codec entry, an entry that cannot be
 // walked ends the scan quietly, as the scan ended there before; before it, it is malformed.
@@ -944,17 +1180,27 @@ void take_codec_config(std::uint32_t type, std::span<const std::byte> payload,
             track.first_entry = entry.type;
         }
         const std::size_t entry_end = at + static_cast<std::size_t>(entry.size);
+        cenc::EntryEncryption& encryption = track.encryption.emplace_back();
         if (entry.type == kEnca || entry.type == kEncv) {
+            Protection protection = parse_protection(
+                entry.type, body, at + entry.header_bytes, entry_end, i + 1, encryption);
+            // The same fields as in the clear entry it was made from. One that cannot be read
+            // leaves a track that is refused, not a malformed file.
+            const std::uint32_t original =
+                entry.type == kEnca ? dolby_entry_type(protection.original_format) : 0;
+            if (!track.has_entry && original != 0 &&
+                !parse_dolby_entry(body, entry, at, original, track)) {
+                track.has_entry = false;
+            }
             if (!track.protection.has_value()) {
-                track.protection =
-                    parse_protection(entry.type, body, at + entry.header_bytes, entry_end, i + 1);
+                track.protection = std::move(protection);
             }
         } else {
             track.has_clear_entry = true;
             if (!track.has_entry &&
                 (entry.type == kAc3Entry || entry.type == kEc3Entry || entry.type == kAc4Entry ||
                  entry.type == kMlpaEntry) &&
-                !parse_dolby_entry(body, entry, at, track)) {
+                !parse_dolby_entry(body, entry, at, entry.type, track)) {
                 return false;
             }
         }
@@ -980,7 +1226,9 @@ void take_codec_config(std::uint32_t type, std::span<const std::byte> payload,
     for (std::uint32_t i = 0; i < count; ++i) {
         const std::size_t at = 8 + (static_cast<std::size_t>(i) * 12);
         track.chunk_runs.push_back(
-            ChunkRun{.first_chunk = get_u32(body, at), .samples_per_chunk = get_u32(body, at + 4)});
+            ChunkRun{.first_chunk = get_u32(body, at),
+                     .samples_per_chunk = get_u32(body, at + 4),
+                     .description = get_u32(body, at + 8)});
     }
     return true;
 }
@@ -1095,14 +1343,19 @@ constexpr std::uint64_t kMaxDataOffset = std::uint64_t{1} << 62U;
         at += 8;
     }
     s.traf_run_offset = s.traf_base_offset;
+    const auto defaults =
+        std::ranges::find(s.trex, s.traf_track_id, &ReaderState::TrexDefaults::track_id);
+    s.traf_description = defaults != s.trex.end() ? defaults->description : 1;
     if ((flags & 0x000002U) != 0) {  // sample-description-index-present
+        if (body.size() < at + 4) {
+            return false;
+        }
+        s.traf_description = get_u32(body, at);
         at += 4;
     }
     if ((flags & 0x000008U) != 0) {  // default-sample-duration-present
         at += 4;
     }
-    const auto defaults =
-        std::ranges::find(s.trex, s.traf_track_id, &ReaderState::TrexDefaults::track_id);
     s.traf_default_sample_size = defaults != s.trex.end() ? defaults->sample_size : 0;
     if ((flags & 0x000010U) != 0) {  // default-sample-size-present
         if (body.size() < at + 4) {
@@ -1111,6 +1364,9 @@ constexpr std::uint64_t kMaxDataOffset = std::uint64_t{1} << 62U;
         s.traf_default_sample_size = get_u32(body, at);
     }
     s.traf_is_selected = s.track_found && s.traf_track_id == s.track.track_id;
+    s.traf_first_sample = s.samples.size();
+    s.traf_run_starts.clear();
+    s.traf_protection_boxes = {};
     return true;
 }
 
@@ -1174,6 +1430,7 @@ constexpr std::uint64_t kMaxDataOffset = std::uint64_t{1} << 62U;
         if (s.samples.size() + count > s.options.max_samples) {
             return false;
         }
+        s.traf_run_starts.push_back(s.samples.size() - s.traf_first_sample);
     }
 
     if (!has_size && !s.traf_is_selected) {
@@ -1184,7 +1441,11 @@ constexpr std::uint64_t kMaxDataOffset = std::uint64_t{1} << 62U;
                 has_size ? get_u32(body, at + (static_cast<std::size_t>(i) * stride) + size_at)
                          : s.traf_default_sample_size;
             if (s.traf_is_selected) {
-                s.samples.push_back(SampleRef{offset, size});
+                s.samples.push_back(SampleRef{.offset = offset,
+                                              .size = size,
+                                              .protection = s.decryptor.has_value()
+                                                                ? kUnresolved
+                                                                : cenc::TrackDecryptor::kClear});
             }
             offset += size;
         }
@@ -1194,15 +1455,56 @@ constexpr std::uint64_t kMaxDataOffset = std::uint64_t{1} << 62U;
     return true;
 }
 
+// Whether a decrypted sample can be what its track says it holds, which is how a wrong key shows.
+// An AC-4 sample has no fixed bytes, so for it the decoder is the judge.
+[[nodiscard]] bool looks_decrypted(std::string_view codec_id, std::span<const std::byte> sample) {
+    if (codec_id == kCodecAc3 || codec_id == kCodecEac3) {
+        return containers::detail::starts_with_ac3_syncword(sample);
+    }
+    return codec_id != kCodecTruehd || containers::detail::is_mlp_access_units(sample);
+}
+
+// Decrypts `sample`, which `record` is for, in place.
+[[nodiscard]] std::expected<void, DemuxError> decrypt_in_place(ReaderState& s, std::uint32_t record,
+                                                               std::span<std::byte> sample) {
+    const cenc::Status status = s.decryptor->decrypt(record, sample);
+    if (status != cenc::Status::kOk) {
+        return std::unexpected(
+            refuse_selected(s, error_of(status), s.decryptor->last_key_id()));
+    }
+    if (s.decryptor->first_of_its_key() && !looks_decrypted(s.track.codec_id, sample)) {
+        return std::unexpected(
+            refuse_selected(s, DemuxError::kWrongKey, s.decryptor->last_key_id()));
+    }
+    return {};
+}
+
 // Hands over every pending sample whose bytes are inside `window`, which
 // starts at absolute offset `window_pos`. Samples come out in the order the
 // table declares them, which for audio is both decode and presentation
-// order.
+// order. `on_sample` gets the bytes as the file has them, and the sample's
+// record in the decryptor.
+template <typename SampleFn>
 [[nodiscard]] std::expected<void, DemuxError> drain_samples(ReaderState& s,
                                                             std::span<const std::byte> window,
                                                             std::uint64_t window_pos,
-                                                            const Reader::SampleFn& on_sample) {
+                                                            const SampleFn& on_sample) {
     const std::uint64_t window_end = window_pos + window.size();
+    // The IVs and subsample maps that are not in a box of their own lie in the file as samples do.
+    while (s.decryptor.has_value()) {
+        const auto* fetch = s.decryptor->next_fetch();
+        if (fetch == nullptr) {
+            break;
+        }
+        if (fetch->offset < window_pos) {
+            return std::unexpected(DemuxError::kMoovAfterMdat);
+        }
+        if (fetch->offset > window_end || fetch->bytes > window_end - fetch->offset) {
+            break;
+        }
+        s.decryptor->fetched(window.subspan(static_cast<std::size_t>(fetch->offset - window_pos),
+                                            fetch->bytes));
+    }
     while (s.next_sample < s.samples.size()) {
         const auto& ref = s.samples[s.next_sample];
         if (ref.offset < window_pos) {
@@ -1215,11 +1517,41 @@ constexpr std::uint64_t kMaxDataOffset = std::uint64_t{1} << 62U;
         if (end > window_end) {
             break;  // not here yet
         }
-        on_sample(window.subspan(static_cast<std::size_t>(ref.offset - window_pos), ref.size));
+        if (ref.protection == kUnresolved ||
+            (s.decryptor.has_value() && !s.decryptor->ready(ref.protection))) {
+            break;  // what says how it is encrypted is not here yet
+        }
+        const auto delivered = on_sample(
+            window.subspan(static_cast<std::size_t>(ref.offset - window_pos), ref.size),
+            ref.protection);
+        if (!delivered.has_value()) {
+            return delivered;
+        }
         ++s.next_sample;
         ++s.samples_read;
     }
     return {};
+}
+
+// The sample as the caller gets it: `sample` itself, or its decrypted form in s.plain.
+[[nodiscard]] std::expected<std::span<const std::byte>, DemuxError> plain_sample(
+    ReaderState& s, std::span<const std::byte> sample, std::uint32_t record) {
+    if (record == cenc::TrackDecryptor::kClear) {
+        return sample;
+    }
+    s.plain.assign(sample.begin(), sample.end());
+    if (const auto done = decrypt_in_place(s, record, s.plain); !done.has_value()) {
+        return std::unexpected(done.error());
+    }
+    return std::span<const std::byte>{s.plain};
+}
+
+// Whether the walk reads this box for the protection of the selected track. Without keys there is
+// no such track, and these boxes are stepped over as they always were.
+[[nodiscard]] bool is_protection_box(const ReaderState& s, const BoxHeader& box) {
+    return s.options.keys != nullptr && !box.to_eof && box.size <= s.options.max_box_bytes &&
+           cenc::ScopeBoxes::wants(box.type) &&
+           (s.in_trak || (s.traf_is_selected && s.decryptor.has_value()));
 }
 
 // Parses as much of `window` as it can. `window_pos` is the absolute file
@@ -1284,6 +1616,9 @@ std::expected<void, DemuxError> walk(ReaderState& s, std::span<const std::byte> 
             if (s.open.size() >= s.options.max_depth) {
                 return std::unexpected(DemuxError::kLimitExceeded);
             }
+            if (box.type == kTraf) {
+                s.traf_is_selected = false;  // until its 'tfhd' says so
+            }
             if (box.type == kMoof) {
                 s.current_moof_start = s.parse_pos;
                 s.moof_data_end = s.parse_pos;
@@ -1304,7 +1639,8 @@ std::expected<void, DemuxError> walk(ReaderState& s, std::span<const std::byte> 
             continue;
         }
 
-        if (!is_wanted_leaf(box.type)) {
+        const bool protection_box = is_protection_box(s, box);
+        if (!is_wanted_leaf(box.type) && !protection_box) {
             // Skipped by length alone - never held. mdat lands here, which
             // is exactly right: its bytes reach the caller through
             // drain_samples, not through this parser.
@@ -1374,6 +1710,7 @@ std::expected<void, DemuxError> walk(ReaderState& s, std::span<const std::byte> 
                 // independent read_trex().
                 if (body.size() >= 20 && s.trex.size() < kMaxTrex) {
                     s.trex.push_back(ReaderState::TrexDefaults{.track_id = get_u32(body, 4),
+                                                               .description = get_u32(body, 8),
                                                                .sample_size = get_u32(body, 16)});
                 }
                 break;
@@ -1384,6 +1721,8 @@ std::expected<void, DemuxError> walk(ReaderState& s, std::span<const std::byte> 
                 ok = parse_trun(body, s);
                 break;
             default:
+                (s.in_trak ? s.pending.protection_boxes : s.traf_protection_boxes)
+                    .take(box.type, body);
                 break;
         }
         if (!ok) {
@@ -1410,14 +1749,22 @@ std::expected<void, DemuxError> walk(ReaderState& s, std::span<const std::byte> 
         if (s.traks_seen == 0) {
             return std::unexpected(DemuxError::kTruncated);
         }
-        const bool protected_named =
-            s.options.track_id == 0
-                ? !s.refused.empty()
-                : std::ranges::any_of(s.refused, [&s](const SkippedTrack& track) {
-                      return track.track_id == s.options.track_id;
-                  });
-        return std::unexpected(protected_named ? DemuxError::kProtectedTrack
-                                               : DemuxError::kNoAudioTrack);
+        const auto named = std::ranges::find_if(s.refused, [&s](const SkippedTrack& track) {
+            return s.options.track_id == 0 || track.track_id == s.options.track_id;
+        });
+        if (named == s.refused.end()) {
+            return std::unexpected(DemuxError::kNoAudioTrack);
+        }
+        switch (named->refusal) {
+            case ProtectionRefusal::kNoKeys:
+                return std::unexpected(DemuxError::kProtectedTrack);
+            case ProtectionRefusal::kMissingKey:
+                return std::unexpected(DemuxError::kMissingKey);
+            case ProtectionRefusal::kWrongKey:
+                return std::unexpected(DemuxError::kWrongKey);
+            case ProtectionRefusal::kUnsupported:
+                return std::unexpected(DemuxError::kUnsupportedProtection);
+        }
     }
     return {};
 }
@@ -1445,8 +1792,32 @@ std::expected<Demuxed, DemuxError> demux(std::span<const std::byte> file,
     // dropped, not fabricated: a truncated download is the ordinary case,
     // and the samples before the cut are all real.
     out.samples.reserve(s.samples.size());
-    const auto collect = [&out](std::span<const std::byte> sample) {
+    // The decrypted samples go end to end in one block, which must not move once there are views
+    // into it: so its size comes first. Samples past the end of the file are not read, below.
+    std::uint64_t decrypted_bytes = 0;
+    for (const auto& ref : s.samples) {
+        if (ref.offset > file.size() || ref.size > file.size() - ref.offset) {
+            break;
+        }
+        decrypted_bytes += ref.protection != cenc::TrackDecryptor::kClear ? ref.size : 0U;
+        if (decrypted_bytes > options.max_decrypted_bytes) {
+            return std::unexpected(DemuxError::kLimitExceeded);
+        }
+    }
+    out.storage.reserve(static_cast<std::size_t>(decrypted_bytes));
+    const auto collect = [&](std::span<const std::byte> sample,
+                             std::uint32_t record) -> std::expected<void, DemuxError> {
+        if (record != cenc::TrackDecryptor::kClear) {
+            const std::size_t at = out.storage.size();
+            out.storage.insert(out.storage.end(), sample.begin(), sample.end());
+            const auto plain = std::span<std::byte>{out.storage}.subspan(at);
+            if (const auto done = decrypt_in_place(s, record, plain); !done.has_value()) {
+                return done;
+            }
+            sample = plain;
+        }
         out.samples.push_back(sample);
+        return {};
     };
     const auto drained = drain_samples(s, file, 0, collect);
     if (!drained.has_value()) {
@@ -1481,7 +1852,16 @@ std::expected<void, DemuxError> Reader::push(std::span<const std::byte> chunk,
     if (!walked.has_value()) {
         return std::unexpected(walked.error());
     }
-    const auto drained = drain_samples(s, s.buffer, s.window_pos, on_sample);
+    const auto deliver = [&](std::span<const std::byte> sample,
+                             std::uint32_t record) -> std::expected<void, DemuxError> {
+        const auto plain = plain_sample(s, sample, record);
+        if (!plain.has_value()) {
+            return std::unexpected(plain.error());
+        }
+        on_sample(*plain);
+        return {};
+    };
+    const auto drained = drain_samples(s, s.buffer, s.window_pos, deliver);
     if (!drained.has_value()) {
         return std::unexpected(drained.error());
     }
@@ -1493,7 +1873,16 @@ std::expected<void, DemuxError> Reader::push(std::span<const std::byte> chunk,
     // keeps peak memory at a chunk plus a sample rather than the file.
     const std::uint64_t next_needed =
         s.next_sample < s.samples.size() ? s.samples[s.next_sample].offset : s.parse_pos;
-    const std::uint64_t keep_from = std::min(s.parse_pos, next_needed);
+    std::uint64_t keep_from = std::min(s.parse_pos, next_needed);
+    if (const auto* fetch = s.decryptor.has_value() ? s.decryptor->next_fetch() : nullptr;
+        fetch != nullptr) {
+        // Samples may wait for IVs that come after them. That is a chunk or a fragment of audio,
+        // so more than the largest box is a file that never sends them.
+        keep_from = std::min(keep_from, fetch->offset);
+        if (s.buffer.size() > s.options.max_box_bytes + chunk.size()) {
+            return std::unexpected(DemuxError::kLimitExceeded);
+        }
+    }
     if (keep_from > s.window_pos) {
         const auto drop = std::min<std::uint64_t>(keep_from - s.window_pos, s.buffer.size());
         s.buffer.erase(s.buffer.begin(), s.buffer.begin() + static_cast<std::ptrdiff_t>(drop));
@@ -1556,6 +1945,64 @@ namespace {
     return {};
 }
 
+// Pass two of demux_seekable(): each sample where the table says, one at a time. A sample
+// whose range runs past the end of the input stops delivery, as demux()
+// stops at the first one a truncated file does not hold: the samples
+// before it are real, and a later one is not fabricated.
+[[nodiscard]] std::expected<void, DemuxError> read_samples(ReaderState& s, const ReadAtFn& read_at,
+                                                           std::uint64_t size,
+                                                           const SampleAtFn& on_sample) {
+    std::vector<std::byte> sample;
+    while (s.decryptor.has_value() && s.decryptor->next_fetch() != nullptr) {
+        const auto* fetch = s.decryptor->next_fetch();
+        if (fetch->offset > size || fetch->bytes > size - fetch->offset) {
+            break;  // the file was cut before it, and the samples that need it are not ready
+        }
+        sample.resize(fetch->bytes);
+        if (read_at(fetch->offset, sample) != fetch->bytes) {
+            break;
+        }
+        s.decryptor->fetched(sample);
+    }
+    for (const auto& ref : s.samples) {
+        if (ref.offset > size || ref.size > size - ref.offset || ref.protection == kUnresolved ||
+            (s.decryptor.has_value() && !s.decryptor->ready(ref.protection))) {
+            break;
+        }
+        if (ref.size > s.options.max_box_bytes) {
+            return std::unexpected(DemuxError::kLimitExceeded);
+        }
+        sample.resize(ref.size);
+        if (read_at(ref.offset, sample) != ref.size) {
+            break;
+        }
+        const auto plain = plain_sample(s, sample, ref.protection);
+        if (!plain.has_value()) {
+            return std::unexpected(plain.error());
+        }
+        on_sample(*plain, ref.offset);
+        ++s.samples_read;
+    }
+    return {};
+}
+
+// What list_refused_tracks() answers after the boxes: with keys, the track that would be read may
+// still turn out to need another one, which its samples say.
+[[nodiscard]] std::expected<std::vector<SkippedTrack>, DemuxError> refused_after_boxes(
+    ReaderState& s, const ReadAtFn& read_at, std::uint64_t size) {
+    if (!s.saw_box) {
+        return std::unexpected(DemuxError::kNotIsobmff);
+    }
+    if (s.decryptor.has_value()) {
+        const auto read =
+            read_samples(s, read_at, size, [](std::span<const std::byte>, std::uint64_t) {});
+        if (!read.has_value() && !is_protection_error(read.error())) {
+            return std::unexpected(read.error());
+        }
+    }
+    return s.refused;
+}
+
 }  // namespace
 
 std::expected<ReadTrack, DemuxError> demux_seekable(const ReadAtFn& read_at, std::uint64_t size,
@@ -1591,24 +2038,8 @@ std::expected<ReadTrack, DemuxError> demux_seekable_at(const ReadAtFn& read_at,
         on_track(s.track);
     }
 
-    // Pass two: each sample where the table says, one at a time. A sample
-    // whose range runs past the end of the input stops delivery, as demux()
-    // stops at the first one a truncated file does not hold: the samples
-    // before it are real, and a later one is not fabricated.
-    std::vector<std::byte> sample;
-    for (const auto& ref : s.samples) {
-        if (ref.offset > size || ref.size > size - ref.offset) {
-            break;
-        }
-        if (ref.size > options.max_box_bytes) {
-            return std::unexpected(DemuxError::kLimitExceeded);
-        }
-        sample.resize(ref.size);
-        if (read_at(ref.offset, sample) != ref.size) {
-            break;
-        }
-        on_sample(sample, ref.offset);
-        ++s.samples_read;
+    if (const auto read = read_samples(s, read_at, size, on_sample); !read.has_value()) {
+        return std::unexpected(read.error());
     }
     return s.track;
 }
@@ -1617,26 +2048,33 @@ std::expected<std::vector<SkippedTrack>, DemuxError> list_refused_tracks(
     std::span<const std::byte> file, const ReadOptions& options) {
     detail::ReaderState s;
     s.options = options;
-    if (const auto walked = walk(s, file, 0); !walked.has_value()) {
+    if (const auto walked = walk(s, file, 0);
+        !walked.has_value() && !is_protection_error(walked.error())) {
         return std::unexpected(walked.error());
+    } else if (!walked.has_value()) {
+        return s.refused;
     }
-    if (!s.saw_box) {
-        return std::unexpected(DemuxError::kNotIsobmff);
-    }
-    return s.refused;
+    const ReadAtFn read_at = [file](std::uint64_t offset, std::span<std::byte> out) {
+        const auto rest = file.subspan(static_cast<std::size_t>(
+            std::min<std::uint64_t>(offset, file.size())));
+        const std::size_t bytes = std::min(rest.size(), out.size());
+        std::ranges::copy(rest.first(bytes), out.begin());
+        return bytes;
+    };
+    return refused_after_boxes(s, read_at, file.size());
 }
 
 std::expected<std::vector<SkippedTrack>, DemuxError> list_refused_tracks(
     const ReadAtFn& read_at, std::uint64_t size, const ReadOptions& options) {
     detail::ReaderState s;
     s.options = options;
-    if (const auto boxes = read_boxes(s, read_at, size); !boxes.has_value()) {
+    if (const auto boxes = read_boxes(s, read_at, size);
+        !boxes.has_value() && !is_protection_error(boxes.error())) {
         return std::unexpected(boxes.error());
+    } else if (!boxes.has_value()) {
+        return s.refused;
     }
-    if (!s.saw_box) {
-        return std::unexpected(DemuxError::kNotIsobmff);
-    }
-    return s.refused;
+    return refused_after_boxes(s, read_at, size);
 }
 
 }  // namespace iclforge::containers::mp4

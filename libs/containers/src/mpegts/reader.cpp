@@ -14,6 +14,9 @@
 #include <vector>
 
 #include "iclforge/containers/mpegts/mpegts.hpp"
+#include "cenc/plausible.hpp"
+#include "cissa.hpp"
+#include "sample_aes.hpp"
 #include "ts_detail.hpp"
 
 namespace iclforge::containers::mpegts {
@@ -39,6 +42,9 @@ constexpr std::array<Grid, 3> kGrids{Grid{188, 0}, Grid{192, 4}, Grid{204, 0}};
 // four more landing exactly a stride apart are about one in 2^32) and few
 // enough that a capture starting mid-packet still locks within one PES.
 constexpr int kSyncConfirmations = 5;
+
+// The bytes of a PES packet up to PES_header_data_length, which say where its payload starts.
+constexpr std::size_t kMinPesHeader = 9;
 
 [[nodiscard]] std::uint8_t byte_at(std::span<const std::byte> data, std::size_t at) {
     return std::to_integer<std::uint8_t>(data[at]);
@@ -182,8 +188,20 @@ std::string_view describe(DemuxError error) {
         case DemuxError::kLimitExceeded:
             return "a PES packet or PSI section beyond the reader's limits";
         case DemuxError::kScrambled:
-            return "the audio stream is scrambled: a packet has transport_scrambling_control "
-                   "set, its payload is ciphertext and descrambling is not supported";
+            return "the audio stream is scrambled, and no control word was given for it (DVB-CISSA "
+                   "is the only scrambling that can be undone)";
+        case DemuxError::kSampleAes:
+            return "the audio stream is encrypted with HLS SAMPLE-AES, and no key and "
+                   "initialisation vector were given for it";
+        case DemuxError::kMissingKey:
+            return "the audio stream is scrambled with an even and an odd control word, and only "
+                   "one of them was given";
+        case DemuxError::kWrongKey:
+            return "the audio stream is protected, and the decryption key given for it is not the "
+                   "right one";
+        case DemuxError::kUnsupportedScrambling:
+            return "the audio stream is scrambled with an algorithm that is not supported "
+                   "(DVB-CISSA version 1 is)";
     }
     return "unknown error";
 }
@@ -232,6 +250,18 @@ struct ReaderState {
 
     std::size_t payloads_read = 0;
 
+    // DVB-CISSA. The payload of a packet, descrambled, and the PES_scrambling_control of the PES
+    // packet being reassembled.
+    std::array<std::byte, kTsPacketSize> descrambled{};
+    unsigned pes_scrambling = 0;
+    // How many scrambled PES packets in a row did not start as they have to, and whether one did.
+    int bad_starts = 0;
+    bool good_start = false;
+
+    // HLS SAMPLE-AES. Set while the stream is encrypted. A PMT that says otherwise than the one
+    // before counts from the next PES packet on.
+    std::optional<SampleAesDecryptor> sample_aes;
+
     // Incremental input only: whole packets are parsed and dropped, so this
     // never holds more than one packet plus one chunk's remainder.
     std::vector<std::byte> buffer;
@@ -243,31 +273,123 @@ namespace {
 
 using detail::ReaderState;
 
+// How many scrambled PES packets in a row may start with something else before the control word is
+// called wrong: a packet damaged on the way is not that.
+constexpr int kBadStartsToJudge = 3;
+
+// Counts a scrambled PES packet that starts, or does not, as one has to when it is descrambled.
+[[nodiscard]] std::expected<void, DemuxError> judge_start(ReaderState& s, bool good) {
+    s.bad_starts = good ? 0 : s.bad_starts + 1;
+    s.good_start = s.good_start || good;
+    if (s.bad_starts >= kBadStartsToJudge) {
+        return std::unexpected(DemuxError::kWrongKey);
+    }
+    return {};
+}
+
+// Whether a PES payload can be the start of what the PMT says the stream is.
+[[nodiscard]] bool looks_descrambled(const ReadStream& stream, std::span<const std::byte> payload) {
+    if (stream.truehd) {
+        return containers::detail::is_mlp_access_units(payload);
+    }
+    if (stream.ac4) {
+        // The two sync words of an AC-4 sync frame (TS 103 190-1 Annex G.3).
+        return payload.size() >= 2 && byte_at(payload, 0) == 0xAC &&
+               (byte_at(payload, 1) & 0xFEU) == 0x40;
+    }
+    return containers::detail::starts_with_ac3_syncword(payload);
+}
+
 // Hands one completed PES packet's payload to the caller. The PES header is
 // stripped here, not by the caller: where the payload starts is
 // PES-syntax, not codec-syntax (ISO/IEC 13818-1 §2.4.3.7).
-void emit_pes(ReaderState& s, const Reader::PayloadFn& on_payload) {
+[[nodiscard]] std::expected<void, DemuxError> emit_pes(ReaderState& s,
+                                                       const Reader::PayloadFn& on_payload) {
     if (!s.pes_open) {
-        return;
+        return {};
     }
     s.pes_open = false;
     const auto pes = std::span<const std::byte>{s.pes};
     // packet_start_code_prefix(3) + stream_id(1) + PES_packet_length(2), then
     // for the stream ids that carry one, flags(2) + PES_header_data_length(1).
-    constexpr std::size_t kMinPesHeader = 9;
     if (pes.size() < kMinPesHeader) {
         s.pes.clear();
-        return;
+        return {};
     }
     const std::size_t header_data_length = byte_at(pes, 8);
     const std::size_t payload_at = kMinPesHeader + header_data_length;
     if (payload_at >= pes.size()) {
         s.pes.clear();
-        return;  // a header that swallows its own packet carries nothing
+        return {};  // a header that swallows its own packet carries nothing
     }
-    on_payload(pes.subspan(payload_at));
+    const auto payload = pes.subspan(payload_at);
+    // With data_alignment_indicator the payload starts where a frame does, so it shows whether the
+    // control word that descrambled it was the right one.
+    const bool aligned = (byte_at(pes, 6) & 0x04U) != 0;
+    if (s.pes_scrambling != 0 && aligned) {
+        const bool good = looks_descrambled(s.stream, payload);
+        const auto judged = judge_start(s, good);
+        if (!good) {
+            s.pes.clear();
+            return judged;
+        }
+    }
+    if (s.sample_aes.has_value()) {
+        s.sample_aes->payload(payload, on_payload);
+    } else {
+        on_payload(payload);
+    }
     ++s.payloads_read;
     s.pes.clear();
+    if (s.sample_aes.has_value() && s.sample_aes->wrong_key(false)) {
+        return std::unexpected(DemuxError::kWrongKey);
+    }
+    return {};
+}
+
+// Takes up what the PMT says of SAMPLE-AES when a PES packet starts.
+[[nodiscard]] std::expected<void, DemuxError> settle_sample_aes(
+    ReaderState& s, const Reader::PayloadFn& on_payload) {
+    if (s.stream.sample_aes == s.sample_aes.has_value()) {
+        return {};
+    }
+    if (!s.stream.sample_aes) {
+        s.sample_aes->finish(on_payload);
+        const bool wrong = s.sample_aes->wrong_key(true);
+        s.sample_aes.reset();
+        if (wrong) {
+            return std::unexpected(DemuxError::kWrongKey);
+        }
+        return {};
+    }
+    if (s.options.keys == nullptr || !s.options.keys->sample_aes().has_value()) {
+        return std::unexpected(DemuxError::kSampleAes);
+    }
+    s.sample_aes.emplace(*s.options.keys->sample_aes());
+    return {};
+}
+
+// The control word for a scrambling_control value, of a packet or of a PES: 2 is the even one and 3
+// the odd one (ETSI TS 100 289 section 5.1).
+[[nodiscard]] std::expected<const base::crypto::Aes128*, DemuxError> control_word(
+    const ReaderState& s, unsigned scrambling_control) {
+    constexpr unsigned kEven = 2;
+    constexpr unsigned kReserved = 1;
+    if (scrambling_control == kReserved ||
+        s.stream.scrambling_mode.value_or(kScramblingModeCissa) != kScramblingModeCissa) {
+        return std::unexpected(DemuxError::kUnsupportedScrambling);
+    }
+    if (s.options.keys == nullptr) {
+        return std::unexpected(DemuxError::kScrambled);
+    }
+    const auto& even = s.options.keys->cissa_even();
+    const auto& odd = s.options.keys->cissa_odd();
+    const auto& wanted = scrambling_control == kEven ? even : odd;
+    if (!wanted.has_value()) {
+        return std::unexpected(even.has_value() || odd.has_value() ? DemuxError::kMissingKey
+                                                                   : DemuxError::kScrambled);
+    }
+    return &*wanted;
 }
 
 // A language descriptor's code (ISO/IEC 13818-1 section 2.6.18: three ISO 8859-1 characters of ISO
@@ -293,6 +415,23 @@ void emit_pes(ReaderState& s, const Reader::PayloadFn& on_payload) {
     return a.eac3 == b.eac3 && a.ac4 == b.ac4 && a.truehd == b.truehd;
 }
 
+// Whether a stream's descriptors have the private_data_indicator_descriptor of SAMPLE-AES.
+[[nodiscard]] bool names_sample_aes(std::span<const std::byte> descriptors, bool eac3) {
+    for (std::size_t d = 0; d + 2 <= descriptors.size();) {
+        const std::size_t length = byte_at(descriptors, d + 1);
+        if (d + 2 + length > descriptors.size()) {
+            return false;
+        }
+        if (byte_at(descriptors, d) == kTagPrivateDataIndicatorDescriptor && length >= 4) {
+            return byte_at(descriptors, d + 2) == (eac3 ? 'e' : 'a') &&
+                   byte_at(descriptors, d + 3) == 'c' && byte_at(descriptors, d + 4) == '3' &&
+                   byte_at(descriptors, d + 5) == 'd';
+        }
+        d += 2 + length;
+    }
+    return false;
+}
+
 // Reads a PMT section that has already passed its CRC: every elementary stream
 // of a codec this reader knows. Returns nothing when the section is well-formed
 // but names nothing usable, which is not an error - a multi-programme stream
@@ -312,9 +451,10 @@ void emit_pes(ReaderState& s, const Reader::PayloadFn& on_payload) {
     const std::size_t program_info_length =
         ((static_cast<std::size_t>(byte_at(section, 10)) & 0x0FU) << 8U) | byte_at(section, 11);
     std::size_t at = 12 + program_info_length;
-    // The program-level descriptors: only the registration descriptor 'HDMV' matters, and only to
-    // say which form of TrueHD signalling follows.
+    // The program-level descriptors: the registration descriptor 'HDMV', which says which form of
+    // TrueHD signalling follows, and the scrambling_descriptor.
     bool hdmv = false;
+    std::optional<std::uint8_t> scrambling_mode;
     for (std::size_t d = 12; d + 2 <= std::min(at, section.size() - 4);) {
         const std::size_t length = byte_at(section, d + 1);
         if (d + 2 + length > at) {
@@ -324,6 +464,9 @@ void emit_pes(ReaderState& s, const Reader::PayloadFn& on_payload) {
             byte_at(section, d + 2) == 'H' && byte_at(section, d + 3) == 'D' &&
             byte_at(section, d + 4) == 'M' && byte_at(section, d + 5) == 'V') {
             hdmv = true;
+        }
+        if (byte_at(section, d) == kTagScramblingDescriptor && length >= 1) {
+            scrambling_mode = byte_at(section, d + 2);
         }
         d += 2 + length;
     }
@@ -355,6 +498,7 @@ void emit_pes(ReaderState& s, const Reader::PayloadFn& on_payload) {
         bool truehd = false;
         bool matched = false;
         bool ac4_registered = false;
+        bool sample_aes = false;
         CodecSignalling signalling = CodecSignalling::kAtscStreamType;
 
         // TrueHD names the codec in stream_type 0x83 (TH spec §21.2).
@@ -379,6 +523,17 @@ void emit_pes(ReaderState& s, const Reader::PayloadFn& on_payload) {
             eac3 = true;
             matched = true;
             signalling = CodecSignalling::kHdmvStreamType;
+        }
+
+        // HLS SAMPLE-AES has stream types of its own. They are user private values, so a
+        // private_data_indicator_descriptor of 'ac3d' or 'ec3d' has to say the same.
+        if (!matched && (stream_type == kStreamTypeSampleAesAc3 ||
+                         stream_type == kStreamTypeSampleAesEac3)) {
+            eac3 = stream_type == kStreamTypeSampleAesEac3;
+            sample_aes = names_sample_aes(
+                section.subspan(descriptors_at, es_info_length), eac3);
+            matched = sample_aes;
+            signalling = CodecSignalling::kSampleAesStreamType;
         }
 
         // DVB and the registration form both live in the descriptor loop.
@@ -487,6 +642,8 @@ void emit_pes(ReaderState& s, const Reader::PayloadFn& on_payload) {
                                         .ac4 = ac4,
                                         .truehd = truehd,
                                         .signalling = signalling,
+                                        .sample_aes = sample_aes,
+                                        .scrambling_mode = scrambling_mode,
                                         .packet_size = s.grid.stride,
                                         .service = service,
                                         .language = std::move(language)});
@@ -590,11 +747,15 @@ void on_pmt_section(std::span<const std::byte> section, std::uint16_t pmt_pid, R
     s.pmt_crc = crc;
     s.next_stream.reset();
     const std::vector<ReadStream> listed = streams_of_pmt(section, pmt_pid, s);
-    const bool here = std::ranges::any_of(listed, [&s](const ReadStream& found) {
+    const auto same = std::ranges::find_if(listed, [&s](const ReadStream& found) {
         return found.elementary_pid == s.stream.elementary_pid && same_codec(found, s.stream);
     });
+    const bool here = same != listed.end();
     s.pid_reassigned = !here && pmt_lists_pid(section, s.stream.elementary_pid);
     if (here) {
+        // HLS can start with segments that are clear.
+        s.stream.sample_aes = same->sample_aes;
+        s.stream.scrambling_mode = same->scrambling_mode;
         s.stream.codec_changed = false;
         s.stream.language_changed = false;
         return;
@@ -739,7 +900,7 @@ std::expected<void, DemuxError> parse_packet(ReaderState& s, std::span<const std
     if (at >= kTsPacketSize) {
         return {};
     }
-    const auto payload = packet.subspan(at);
+    auto payload = packet.subspan(at);
 
     const auto counter = static_cast<std::uint8_t>(byte_at(packet, 3) & 0x0FU);
 
@@ -782,37 +943,67 @@ std::expected<void, DemuxError> parse_packet(ReaderState& s, std::span<const std
 
     if (s.pid_reassigned && (unit_start || !s.pes_open)) {
         // Another stream has the PID now. A PES left open ends where the new stream starts.
-        emit_pes(s, on_payload);
-        return {};
+        return emit_pes(s, on_payload);
     }
 
     // The audio PID. transport_scrambling_control is the top two bits of the fourth header byte:
     // 00 is clear and anything else says the payload of this packet is scrambled
     // (ISO/IEC 13818-1 section 2.4.3.2; DVB uses 10 and 11 for the even and odd key). The PES
-    // parse below would take those bytes for audio, so the stream is refused here, before them.
+    // parse below would take those bytes for audio, so without a key the stream is refused here.
     // A packet with transport_error_indicator set has bit errors its receiver could not correct,
     // these two bits included, so it is dropped rather than believed.
-    if ((byte_at(packet, 3) >> 6U) != 0) {
-        if ((byte_at(packet, 1) & 0x80U) != 0) {
-            return {};
-        }
-        return std::unexpected(DemuxError::kScrambled);
+    const unsigned packet_scrambling = byte_at(packet, 3) >> 6U;
+    if (packet_scrambling != 0 && (byte_at(packet, 1) & 0x80U) != 0) {
+        return {};
     }
     if (s.audio_last.repeated_by(payload, counter)) {
         return {};
     }
+    const auto descramble = [&s, &payload](unsigned control,
+                                           std::size_t from) -> std::expected<void, DemuxError> {
+        const auto word = control_word(s, control);
+        if (!word.has_value()) {
+            return std::unexpected(word.error());
+        }
+        const auto bytes = std::span<std::byte>{s.descrambled}.first(payload.size());
+        std::ranges::copy(payload, bytes.begin());
+        cissa_descramble(**word, bytes.subspan(std::min(from, bytes.size())));
+        payload = bytes;
+        s.stream.descrambled = true;
+        return {};
+    };
+    if (packet_scrambling != 0) {
+        if (const auto done = descramble(packet_scrambling, 0); !done.has_value()) {
+            return done;
+        }
+    }
     if (unit_start) {
         // A new PES starts here, which is also what ends the previous one
         // when it used the unbounded length form.
-        emit_pes(s, on_payload);
+        if (const auto emitted = emit_pes(s, on_payload); !emitted.has_value()) {
+            return emitted;
+        }
         if (payload.size() < 6) {
             return {};
         }
         // packet_start_code_prefix must be 0x000001, or this is not a PES.
-        if (byte_at(payload, 0) != 0x00 || byte_at(payload, 1) != 0x00 ||
-            byte_at(payload, 2) != 0x01) {
+        const bool is_pes = byte_at(payload, 0) == 0x00 && byte_at(payload, 1) == 0x00 &&
+                            byte_at(payload, 2) == 0x01;
+        if (packet_scrambling != 0) {
+            if (const auto judged = judge_start(s, is_pes); !judged.has_value()) {
+                return judged;
+            }
+        }
+        if (!is_pes) {
             return {};
         }
+        if (const auto settled = settle_sample_aes(s, on_payload); !settled.has_value()) {
+            return settled;
+        }
+        // A PES header with flags starts them with '10', and then PES_scrambling_control.
+        s.pes_scrambling = payload.size() >= kMinPesHeader && (byte_at(payload, 6) >> 6U) == 2
+                               ? (byte_at(payload, 6) >> 4U) & 0x03U
+                               : 0U;
         s.pes_want =
             (static_cast<std::size_t>(byte_at(payload, 4)) << 8U) | byte_at(payload, 5);
         // §2.4.3.7: a PES_packet_length of 0 is the unbounded form. It
@@ -824,6 +1015,15 @@ std::expected<void, DemuxError> parse_packet(ReaderState& s, std::span<const std
     if (!s.pes_open) {
         return {};  // mid-PES bytes with no start seen: we tuned in late
     }
+    if (s.pes_scrambling != 0 && packet_scrambling == 0) {
+        // TS 103 127 section 6.3.3: scrambled at one level only, and the header is clear and is all in
+        // the first packet.
+        const std::size_t clear = unit_start ? kMinPesHeader + byte_at(payload, 8) : 0;
+        if (const auto done = descramble(s.pes_scrambling, clear); !done.has_value()) {
+            s.pes_open = false;
+            return done;
+        }
+    }
     s.pes.insert(s.pes.end(), payload.begin(), payload.end());
     if (s.pes.size() > s.options.max_pes_bytes) {
         // Only reachable through the unbounded form - a bounded PES cannot
@@ -833,7 +1033,7 @@ std::expected<void, DemuxError> parse_packet(ReaderState& s, std::span<const std
     }
     if (s.pes_want != 0 && s.pes.size() >= s.pes_want) {
         s.pes.resize(s.pes_want);
-        emit_pes(s, on_payload);
+        return emit_pes(s, on_payload);
     }
     return {};
 }
@@ -876,6 +1076,23 @@ std::expected<std::size_t, DemuxError> walk(ReaderState& s, std::span<const std:
     return at;
 }
 
+// Gives out what is only complete now that the input has stopped: the last PES packet, when it uses
+// the unbounded length form.
+[[nodiscard]] std::expected<void, DemuxError> flush(ReaderState& s,
+                                                    const Reader::PayloadFn& on_payload) {
+    if (const auto emitted = emit_pes(s, on_payload); !emitted.has_value()) {
+        return emitted;
+    }
+    if (s.sample_aes.has_value()) {
+        s.sample_aes->finish(on_payload);
+    }
+    if ((s.bad_starts > 0 && !s.good_start) ||
+        (s.sample_aes.has_value() && s.sample_aes->wrong_key(true))) {
+        return std::unexpected(DemuxError::kWrongKey);
+    }
+    return {};
+}
+
 [[nodiscard]] std::expected<void, DemuxError> finish_verdict(const ReaderState& s) {
     if (!s.synced) {
         return std::unexpected(DemuxError::kNotTransportStream);
@@ -913,9 +1130,9 @@ std::expected<Demuxed, DemuxError> demux(std::span<const std::byte> file,
     if (!walked.has_value()) {
         return std::unexpected(walked.error());
     }
-    // The last PES of a capture using the unbounded length form is only
-    // complete when the input stops.
-    emit_pes(s, keep);
+    if (const auto flushed = flush(s, keep); !flushed.has_value()) {
+        return std::unexpected(flushed.error());
+    }
 
     const auto verdict = finish_verdict(s);
     if (!verdict.has_value()) {
@@ -963,7 +1180,9 @@ std::expected<void, DemuxError> Reader::finish(const PayloadFn& on_payload) {
     // PES using the unbounded length form ends at the next
     // payload_unit_start_indicator or at end-of-input, and for the last one
     // in a capture that is here.
-    emit_pes(s, on_payload);
+    if (const auto flushed = flush(s, on_payload); !flushed.has_value()) {
+        return flushed;
+    }
     return finish_verdict(s);
 }
 

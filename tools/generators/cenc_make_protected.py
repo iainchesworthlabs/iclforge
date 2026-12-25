@@ -1,10 +1,10 @@
-"""Makes a protected (Common Encryption) fragmented MP4 from a clear AC-3, E-AC-3 or AC-4 MP4.
+"""Makes a protected (Common Encryption) fragmented MP4 from a clear MP4 of one audio track.
 
 Why. FFmpeg 6.1 writes `enca` and `tenc` for AC-3 and E-AC-3 but leaves the samples clear and the
 `senc` empty, and cannot put AC-4 in an MP4 at all, so it cannot make a protected Dolby fixture.
 GPAC's `MP4Box -crypt` can, but not the layouts a packager uses for a clear lead-in or a key
-rotation. This script writes those. It exists to make test input for the work planned on
-protected Dolby audio; nothing in the library reads it.
+rotation. This script writes those. It makes test input for the MP4 and IAMF readers, which decrypt
+with the operator's keys (libs/containers/src/cenc). It shares no code with them.
 
 What it is not. The scheme rules below are written from memory, not from ISO/IEC 23001-7, which this
 project does not hold. They are checked only by agreement with other implementations: GPAC 2.2.1
@@ -12,7 +12,7 @@ and FFmpeg 6.1.1 decrypt the `core` layout of all four schemes to the clear samp
 decrypts `leader_entry`, `leader_seig` and `rotate` too. A 1:9 pattern on audio is not agreed by
 either of them. Do not use this file as a reference for the standard.
 
-Input is an MP4 with one `ac-3`, `ec-3`, `ac-4` or `mlpa` (TrueHD or MLP) track, such as
+Input is an MP4 with one `ac-3`, `ec-3`, `ac-4`, `mlpa` (TrueHD or MLP) or `iamf` track, such as
 `forge mp4 in.ec3 out.mp4` or `forge ac4-encode in.wav out.mp4` writes. Output is a fragmented MP4
 (default-base-is-moof, one `traf` per `moof`) whose `stsd` entry is `enca`, with the original
 configuration box kept and a `sinf` after it. Audio is protected whole-sample, with no subsample
@@ -309,6 +309,43 @@ def crypt_sample(
     return bytes(out)
 
 
+def crypt_ranges(
+    plan: "Plan", key: bytes, sample: bytes, iv: bytes, ranges: list[tuple[int, int]]
+) -> bytes:
+    """Encrypts the (offset, length) protected ranges of one sample.
+
+    `cenc` runs one key stream over the ranges as if they were joined, so a range that is not a
+    whole number of blocks leaves the next one in the middle of a block. `cens` counts encrypted
+    blocks through the whole sample and starts the pattern again in each range. `cbc1` keeps one
+    chain through the sample, and `cbcs` starts each range from the IV.
+    """
+    out = bytearray(sample)
+    joined = b"".join(sample[at : at + length] for at, length in ranges)
+    if plan.scheme == "cenc":
+        coded = crypt_sample("cenc", key, joined, iv)
+        done = 0
+        for at, length in ranges:
+            out[at : at + length] = coded[done : done + length]
+            done += length
+        return bytes(out)
+    if plan.scheme == "cbcs":
+        for at, length in ranges:
+            out[at : at + length] = crypt_sample(
+                "cbcs", key, sample[at : at + length], iv, plan.crypt, plan.skip
+            )
+        return bytes(out)
+    chosen = [
+        at + 16 * block
+        for at, length in ranges
+        for block in _pattern_blocks(length, plan.crypt, plan.skip)
+    ]
+    blocks = b"".join(sample[at : at + 16] for at in chosen)
+    coded = crypt_sample("cenc" if plan.scheme == "cens" else "cbc1", key, blocks, iv)
+    for n, at in enumerate(chosen):
+        out[at : at + 16] = coded[16 * n : 16 * n + 16]
+    return bytes(out)
+
+
 def sample_iv(number: int, iv_size: int) -> bytes:
     """The IV of the number-th protected sample (1-based); the constant IV when iv_size is 0."""
     if iv_size == 0:
@@ -334,6 +371,8 @@ class Plan:
     key2: bytes
     profile: str = "plain"
     subsample: bool = False  # one subsample per sample: a clear lead, then the protected range
+    # (clear, protected) bytes of each subsample, from --subsamples; the last takes the rest.
+    ranges: tuple[tuple[int, int], ...] = ()
 
     @property
     def dolby(self) -> bool:
@@ -384,9 +423,14 @@ def seig_entry(plan: Plan, protected: int, kid: bytes) -> bytes:
 
 
 def sample_group_boxes(entries: list[bytes], count: int, index: int) -> bytes:
+    """A fragment's own `sgpd` and the `sbgp` that puts all its samples in entry `index` (1-based).
+
+    An index above 0x10000 names a description of the fragment, and one below it a description of
+    the movie (ISO/IEC 14496-12 section 8.9.4).
+    """
     described = b"".join(struct.pack(">I", len(e)) + e for e in entries)
     sgpd = fullbox(b"sgpd", 1, 0, b"seig" + struct.pack(">II", 0, len(entries)) + described)
-    sbgp = fullbox(b"sbgp", 0, 0, b"seig" + struct.pack(">III", 1, count, index))
+    sbgp = fullbox(b"sbgp", 0, 0, b"seig" + struct.pack(">III", 1, count, 0x10000 + index))
     return sgpd + sbgp
 
 
@@ -445,8 +489,8 @@ def init_segment(clear: bytes, plan: Plan) -> tuple[bytes, int]:
     pos, header, size = find(clear, "moov/trak/mdia/minf/stbl/stsd")
     kind, first, _h, entry_size = next(boxes(clear, pos + header + 8, pos + size))
     entry = clear[first : first + entry_size]
-    if kind not in (b"ec-3", b"ac-3", b"ac-4", b"mlpa"):
-        sys.exit("the input needs one ac-3, ec-3, ac-4 or mlpa track")
+    if kind not in (b"ec-3", b"ac-3", b"ac-4", b"mlpa", b"iamf"):
+        sys.exit("the input needs one ac-3, ec-3, ac-4, mlpa or iamf track")
     prefix = entry[8 : 8 + AUDIO_ENTRY_BYTES]
     children = entry[8 + AUDIO_ENTRY_BYTES :]
     protected = box(b"enca", prefix + children + sinf(plan, kind, plan.kid1))
@@ -490,6 +534,8 @@ def init_segment(clear: bytes, plan: Plan) -> tuple[bytes, int]:
         brands = [b"iso6", b"cmfc"] + (
             [plan.scheme.encode()] if plan.scheme in ("cenc", "cbcs") else []
         )
+        if kind == b"iamf":
+            brands.append(kind)  # the brand is how an IAMF file is known
         major = b"iso6"
     moov = box(b"moov", part("moov/mvhd") + trak + box(b"mvex", trex) + pssh)
     ftyp = box(b"ftyp", major + struct.pack(">I", 0) + b"".join(brands))
@@ -516,7 +562,7 @@ def aux_boxes(plan: Plan, entries: list[bytes], saio_offset: int) -> tuple[bytes
     give `saiz` 0 and a count of 0.
     """
     sizes = [len(e) for e in entries]
-    if plan.subsample:
+    if plan.subsample or plan.ranges:
         saiz_body = bytes([0]) + struct.pack(">I", len(entries)) + bytes(sizes)
     else:
         default = sizes[0] if sizes else 0
@@ -524,7 +570,7 @@ def aux_boxes(plan: Plan, entries: list[bytes], saio_offset: int) -> tuple[bytes
     senc = fullbox(
         b"senc",
         0,
-        0x2 if plan.subsample else 0,
+        0x2 if plan.subsample or plan.ranges else 0,
         struct.pack(">I", len(entries)) + b"".join(entries),
     )
     piff = box(b"uuid", PIFF_SENC_USERTYPE + senc[8:]) if plan.piff else b""
@@ -553,7 +599,7 @@ def movie_fragment(
     )
     tfdt = fullbox(b"tfdt", 1, 0, struct.pack(">Q", decode_time))
     groups = fragment_groups(plan, number, len(coded), clear)
-    with_aux = (plan.dolby or plan.iv_size != 0) and not clear
+    with_aux = (plan.dolby or plan.iv_size != 0 or bool(plan.ranges)) and not clear
     mfhd = fullbox(b"mfhd", 0, 0, struct.pack(">I", number))
 
     def build(data_offset: int, saio_offset: int) -> tuple[bytes, int]:
@@ -572,9 +618,26 @@ def movie_fragment(
     return build(data_offset, saio_offset)[0]
 
 
+def protect_subsamples(plan: Plan, key: bytes, iv: bytes, sample: bytes) -> tuple[bytes, bytes]:
+    """The coded sample and its `senc` entry, with the subsample map that --subsamples gives."""
+    pairs, ranges, at = [], [], 0
+    for n, (clear, protected) in enumerate(plan.ranges):
+        clear = min(clear, len(sample) - at)
+        left = len(sample) - at - clear
+        protected = left if n + 1 == len(plan.ranges) else min(protected, left)
+        pairs.append((clear, protected))
+        ranges.append((at + clear, protected))
+        at += clear + protected
+    entry = iv if plan.iv_size else b""
+    entry += struct.pack(">H", len(pairs)) + b"".join(struct.pack(">HI", *pair) for pair in pairs)
+    return crypt_ranges(plan, key, sample, iv, ranges), entry
+
+
 def protect_sample(plan: Plan, key: bytes, number: int, sample: bytes) -> tuple[bytes, bytes]:
     """The coded sample and its `senc` entry for the number-th protected sample (1-based)."""
     iv = sample_iv(number, plan.iv_size)
+    if plan.ranges:
+        return protect_subsamples(plan, key, iv, sample)
     lead = plan.clear_lead(number, len(sample))
     coded = sample[:lead] + crypt_sample(plan.scheme, key, sample[lead:], iv, plan.crypt, plan.skip)
     entry = iv if plan.iv_size else b""
@@ -612,7 +675,7 @@ def build(clear: bytes, plan: Plan, per_fragment: int, max_samples: int = 0) -> 
 
 def verify(clear: bytes, protected: bytes, plan: Plan, max_samples: int = 0) -> None:
     """Decrypts the `core` output with its key and compares with the clear samples."""
-    if plan.variant != "core":
+    if plan.variant != "core" or plan.ranges:
         return  # the other layouts are for the oracles to judge
     got, want = read_samples(protected), read_samples(clear)
     if max_samples:
@@ -636,7 +699,7 @@ def parse_pattern(text: str) -> tuple[int, int]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n", maxsplit=1)[0])
-    parser.add_argument("input", help="clear MP4 with one ac-3, ec-3, ac-4 or mlpa track")
+    parser.add_argument("input", help="clear MP4 with one ac-3, ec-3, ac-4, mlpa or iamf track")
     parser.add_argument("output", help="protected fragmented MP4 to write")
     parser.add_argument("scheme", choices=SCHEMES)
     parser.add_argument("--variant", choices=VARIANTS, default="core")
@@ -653,6 +716,11 @@ def main() -> None:
     parser.add_argument("--key", default=KEY1.hex())
     parser.add_argument("--kid2", default=KID2.hex(), help="second KID, for --variant rotate")
     parser.add_argument("--key2", default=KEY2.hex(), help="second key, for --variant rotate")
+    parser.add_argument(
+        "--subsamples",
+        help="clear:protected byte counts of each subsample, such as 10:37,3:0; the last takes the "
+        "rest of the sample as its protected range (plain profile)",
+    )
     parser.add_argument("--no-verify", action="store_true")
     args = parser.parse_args()
 
@@ -664,6 +732,8 @@ def main() -> None:
         sys.exit("the dolby-ott profile takes the cenc and cbcs schemes and the core variant")
     if dolby and original not in (b"ec-3", b"ac-4"):
         sys.exit("the dolby-ott profile takes an ec-3 or ac-4 input")
+    if dolby and args.subsamples:
+        sys.exit("the dolby-ott profile has its own subsample map")
     patterned = args.scheme in ("cens", "cbcs")
     pattern = args.pattern or (("1:9" if original == b"ac-4" else "0:0") if dolby else "1:0")
     crypt, skip = parse_pattern(pattern) if patterned else (0, 0)
@@ -683,6 +753,7 @@ def main() -> None:
         bytes.fromhex(args.key2),
         args.profile,
         subsample=dolby and original == b"ac-4",
+        ranges=tuple(parse_pattern(pair) for pair in (args.subsamples or "").split(",") if pair),
     )
     protected = build(clear, plan, args.fragment, args.max_samples)
     if not args.no_verify:

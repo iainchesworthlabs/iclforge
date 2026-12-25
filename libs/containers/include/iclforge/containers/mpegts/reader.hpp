@@ -11,6 +11,7 @@
 #include <string_view>
 #include <vector>
 
+#include "iclforge/base/crypto/decryption_keys.hpp"
 #include "iclforge/containers/export.hpp"
 #include "iclforge/containers/mpegts/mpegts.hpp"
 
@@ -53,12 +54,26 @@
 // Reed-Solomon parity after each, so 204. The grid size is detected from the
 // sync-byte spacing rather than assumed.
 //
-// SCRAMBLED STREAMS ARE REFUSED, NOT READ. The two transport_scrambling_control bits of a packet
-// header say the payload is scrambled (ISO/IEC 13818-1 section 2.4.3.2; conditional access, not
-// Common Encryption). A scrambled packet of the audio PID is ciphertext that the PES parse would
-// take for audio, so the reader stops at the first one with kScrambled. Payloads delivered before
-// it were clear packets. The PMT's conditional_access_descriptor is not read: it says a stream may
-// be scrambled, and the packet bits say whether this one is. Nothing here descrambles.
+// PROTECTED STREAMS ARE READ WITH THE OPERATOR'S KEYS, AND REFUSED WITHOUT. ReadOptions::keys gives
+// the reader the keys for two protections:
+//
+// DVB-CISSA version 1 (ETSI TS 103 127), at the level of the transport stream or of the PES. The
+// two transport_scrambling_control bits of a packet header, or the PES_scrambling_control bits of a
+// PES header, say that the payload is scrambled and with which of two control words, the even or
+// the odd one. They do not say with which algorithm; the PMT's scrambling_descriptor does, and where
+// it names another one than DVB-CISSA the stream is refused with kUnsupportedScrambling. DVB-CSA is
+// not read: its definition is not public. Only one pair of control words can be given, so a stream
+// whose control words change, as they do under conditional access, stops being read when they do.
+//
+// HLS SAMPLE-AES for AC-3 and E-AC-3 (Apple, "MPEG-2 Stream Encryption Format for HTTP Live
+// Streaming"), which the PMT names with stream types of its own. The key and the initialisation
+// vector are in the playlist or come with it, not in the stream. The payloads that the reader gives
+// are then whole syncframes, not the payloads as they were cut.
+//
+// Without the key the reader stops with kScrambled or kSampleAes at the first protected packet, and
+// with kWrongKey when what comes out is not what the PMT says. The payloads before that were clear.
+// Whole segments that HLS encrypted (METHOD=AES-128) are not transport streams before they are
+// decrypted, so they are not found here. The PMT's conditional_access_descriptor is not read.
 //
 // UNTRUSTED INPUT. A transport stream is the format most likely to arrive
 // damaged - it is designed to be tuned into mid-flight and to survive bit
@@ -83,7 +98,13 @@ enum class DemuxError : std::uint8_t {
     kNoAudioStream,       // the PMT held no AC-3/E-AC-3 elementary stream
     kMalformed,           // a PES or section layout that cannot be parsed
     kLimitExceeded,       // a PES or section beyond ReadOptions
-    kScrambled,           // a packet of the audio PID has transport_scrambling_control set
+    // A packet of the audio PID is scrambled (DVB transport_scrambling_control or
+    // PES_scrambling_control), and ReadOptions::keys has no control word.
+    kScrambled,
+    kSampleAes,   // the stream is HLS SAMPLE-AES, and ReadOptions::keys has no key for that
+    kMissingKey,  // only the other of the two control words, even and odd, was given
+    kWrongKey,    // the key given does not turn the stream into what the PMT says it is
+    kUnsupportedScrambling,  // scrambled, and not with DVB-CISSA version 1
 };
 
 [[nodiscard]] ICLFORGE_CONTAINERS_EXPORT std::string_view describe(DemuxError error);
@@ -102,6 +123,7 @@ enum class CodecSignalling : std::uint8_t {
     // Its 0x81 for AC-3 is ATSC's own value and is reported as that.
     kHdmvStreamType,
     kBareTruehdStreamType,  // stream_type 0x83 alone, as FFmpeg's muxer writes it (TrueHD)
+    kSampleAesStreamType,   // HLS SAMPLE-AES: stream_type 0xC1 (AC-3) or 0xC2 (E-AC-3)
 };
 
 struct ReadStream {
@@ -129,6 +151,15 @@ struct ReadStream {
     // code "und" (undetermined), is not another one.
     bool language_changed = false;
     CodecSignalling signalling = CodecSignalling::kAtscStreamType;
+    // The PMT says that the stream is encrypted with HLS SAMPLE-AES. The payloads are decrypted. In
+    // a stream whose first part is clear, this is what the last PMT said.
+    bool sample_aes = false;
+    // A packet of the stream was scrambled, and has been descrambled with a control word of
+    // ReadOptions::keys.
+    bool descrambled = false;
+    // The scrambling_mode of the PMT's scrambling_descriptor (EN 300 468), when it has one. 0x10 is
+    // DVB-CISSA version 1.
+    std::optional<std::uint8_t> scrambling_mode = std::nullopt;
     // The detected grid: 188 (TS), 192 (M2TS) or 204 (TS with RS parity).
     std::size_t packet_size = 188;
     // The PMT's own AC-3/E-AC-3 audio descriptor, decoded back into the same
@@ -172,6 +203,9 @@ struct ReadOptions {
     // `auto_select` allows. A PID the PMT does not give to a stream this reader knows is
     // kNoAudioStream.
     std::uint16_t elementary_pid = 0;
+    // The keys for protected streams (iclforge/base/crypto/decryption_keys.hpp): sample_aes() and
+    // cissa_even() and cissa_odd(). Without them a protected stream is refused.
+    std::shared_ptr<const base::crypto::DecryptionKeys> keys{};
     // The largest PES packet the reader will assemble. PES_packet_length is
     // 16 bits, so a bounded PES cannot exceed 64 KiB - but the UNBOUNDED
     // form (length 0) has no ceiling of its own and ends only at the next

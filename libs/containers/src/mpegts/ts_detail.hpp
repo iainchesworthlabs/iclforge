@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <string_view>
 
 // The transport-stream constants and the PSI section CRC shared between
 // mpegts.cpp (the writer: mux() and Writer) and reader.cpp (the reader:
@@ -65,6 +66,17 @@ inline constexpr std::uint8_t kTagAtscEac3Descriptor = 0xCC;
 inline constexpr std::uint8_t kTagRegistrationDescriptor = 0x05;
 // ISO/IEC 13818-1 section 2.6.18: a stream's language, as ISO 639-2 codes.
 inline constexpr std::uint8_t kTagLanguageDescriptor = 0x0A;
+
+// HLS SAMPLE-AES gives its streams stream types and a private_data_indicator_descriptor of their
+// own (Apple, "MPEG-2 Stream Encryption Format for HTTP Live Streaming").
+inline constexpr std::uint8_t kStreamTypeSampleAesAc3 = 0xC1;
+inline constexpr std::uint8_t kStreamTypeSampleAesEac3 = 0xC2;
+inline constexpr std::uint8_t kTagPrivateDataIndicatorDescriptor = 0x0F;
+
+// ETSI EN 300 468 section 6.2.32: the scrambling_descriptor, and its value for DVB-CISSA version 1
+// (ETSI TS 103 127 Table 2).
+inline constexpr std::uint8_t kTagScramblingDescriptor = 0x65;
+inline constexpr std::uint8_t kScramblingModeCissa = 0x10;
 
 // ISO/IEC 13818-1 Annex B: the CRC_32 every PSI section ends with is the
 // non-reflected CRC-32/MPEG-2 variant - generator polynomial 0x04C11DB7,
