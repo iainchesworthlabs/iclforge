@@ -931,6 +931,12 @@ run loudness bootstrap_51.wav
 run qc bootstrap_51.ac3
 run qc eac3enc_none.ec3 report=qc_report.json report=qc_report.html
 python3 -m json.tool qc_report.json >/dev/null
+# The reports hold the time of the measurement. Take it out, because the cross-tier mode compares
+# every file here and its two passes run minutes apart.
+for report in qc_report.json qc_report.html; do
+    sed -E 's/[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z/(time)/' "$report" >"$report.tmp"
+    mv "$report.tmp" "$report"
+done
 count=$((count + 1))
 echo "[$count] qc bootstrap_51.ac3 preset=all (verdict not asserted - see comment above)"
 "$CLI" qc bootstrap_51.ac3 preset=all >/dev/null || true

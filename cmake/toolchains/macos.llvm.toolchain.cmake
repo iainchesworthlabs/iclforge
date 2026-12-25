@@ -81,6 +81,7 @@ unset(_LLVM_BIN_HINTS)
 # __builtin_available(macOS 14.0 / 14.2, *) gates in the Core Audio code
 # stay: they compile to constant-true under this target without a diagnostic
 # (clang 22, this repo's whole warning set, both slices), and cost nothing.
+# The two macOS triplets in cmake/vcpkg/triplets give vcpkg's ports the same version.
 set(CMAKE_OSX_DEPLOYMENT_TARGET "14.4" CACHE STRING "Minimum macOS version")
 
 execute_process(
@@ -145,9 +146,28 @@ if(EXISTS "${_LLVM_LIBCXX_INCLUDE}")
     string(APPEND CMAKE_OBJCXX_FLAGS_INIT
         " -nostdinc++ -isystem ${_LLVM_LIBCXX_INCLUDE} -D_LIBCPP_DISABLE_AVAILABILITY")
 
-    set(CMAKE_EXE_LINKER_FLAGS_INIT
-        "-L${_LLVM_LIBCXX_LIB}/c++ -L${_LLVM_LIBCXX_LIB} -Wl,-rpath,${_LLVM_LIBCXX_LIB}/c++ -Wl,-rpath,${_LLVM_LIBCXX_LIB}")
+    # The static libc++ where there is one, so that a program needs nothing of LLVM's to start. The
+    # dynamic one has its path in the Homebrew directory as its name, and a program that links it
+    # starts only on a Mac that has Homebrew's LLVM: the forge command of 0.11.0-beta.1 did.
+    # macdeployqt puts a copy into an app bundle, but nothing does that for a command.
+    #
+    # -load_hidden keeps the archives' symbols inside the program. operator new is a weak symbol,
+    # and with a visible one the frameworks of macOS and Qt would call this copy, also before its
+    # own initialisers have run.
+    set(_LLVM_STATIC_LIBCXX_A "${_LLVM_LIBCXX_LIB}/c++/libc++.a")
+    set(_LLVM_STATIC_LIBCXXABI_A "${_LLVM_LIBCXX_LIB}/c++/libc++abi.a")
+    if(EXISTS "${_LLVM_STATIC_LIBCXX_A}" AND EXISTS "${_LLVM_STATIC_LIBCXXABI_A}")
+        message(STATUS "Linking LLVM's static libc++: ${_LLVM_STATIC_LIBCXX_A}")
+        set(CMAKE_EXE_LINKER_FLAGS_INIT "-nostdlib++")
+        set(CMAKE_CXX_STANDARD_LIBRARIES
+            "-Wl,-load_hidden,${_LLVM_STATIC_LIBCXX_A} -Wl,-load_hidden,${_LLVM_STATIC_LIBCXXABI_A}")
+        set(CMAKE_OBJCXX_STANDARD_LIBRARIES "${CMAKE_CXX_STANDARD_LIBRARIES}")
+    else()
+        set(CMAKE_EXE_LINKER_FLAGS_INIT
+            "-L${_LLVM_LIBCXX_LIB}/c++ -L${_LLVM_LIBCXX_LIB} -Wl,-rpath,${_LLVM_LIBCXX_LIB}/c++ -Wl,-rpath,${_LLVM_LIBCXX_LIB}")
+    endif()
     set(CMAKE_SHARED_LINKER_FLAGS_INIT "${CMAKE_EXE_LINKER_FLAGS_INIT}")
+    set(CMAKE_MODULE_LINKER_FLAGS_INIT "${CMAKE_EXE_LINKER_FLAGS_INIT}")
 else()
     # Apple's clang - fall back to the SDK libc++. C++23 library coverage then
     # depends on the Xcode version rather than on the LLVM version.

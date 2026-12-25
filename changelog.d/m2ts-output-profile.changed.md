@@ -1,1 +1,0 @@
-**`.m2ts` outputs are Blu-ray streams for every codec.** `forge ts` and `forge remux` wrote the DVB profile in 188-byte packets for AC-3 and E-AC-3 with this name. Name the profile (`dvb` or `atsc`) to get those bytes. AC-4 needs a `.ts` name, because Blu-ray does not carry it.

@@ -156,22 +156,32 @@ jobs:
       # is enough for find_program to pick it over Apple's system clang -
       # PATH is exported too so plain `c++`/`clang++` invocations (the assert
       # step, ad-hoc debugging) see the same compiler CMake configures with.
+      #
+      # On the Intel leg the script installs ffmpeg, Ninja and ccache also: Homebrew has no binary
+      # packages for Intel Macs, and compiles there what it installs.
       - name: Install LLVM (macOS)
         if: matrix.llvm && runner.os == 'macOS'
         run: |
           set -euo pipefail
+          if [ "$MAC_ARCH" = x64 ]; then
+            tools/ci/install_macos_intel_tools.sh
+            exit 0
+          fi
           brew install llvm
           llvm_prefix="$(brew --prefix llvm)"
           echo "${llvm_prefix}/bin" >> "$GITHUB_PATH"
+        env:
+          MAC_ARCH: ${{ matrix.mac_arch }}
 
       - name: Install ffmpeg (macOS)
-        if: matrix.gold_reference && runner.os == 'macOS'
+        if: matrix.gold_reference && runner.os == 'macOS' && matrix.mac_arch != 'x64'
         run: brew install ffmpeg
 
       # Unconditional here (the original step's `if: !matrix.container` is
       # always true on this platform - no macOS leg ever sets `container`,
       # unlike _ci-linux.yml's own copy of this step, where it still matters).
       - name: Install Ninja
+        if: matrix.mac_arch != 'x64'
         shell: bash
         run: |
           set -euo pipefail

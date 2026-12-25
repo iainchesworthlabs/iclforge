@@ -33,7 +33,7 @@ The two builds make one universal package. The entries **Source** and **In devel
 
 The build uses LLVM from Homebrew, not the clang of Apple (`cmake/toolchains/macos.llvm.toolchain.cmake`). The vcpkg triplet is `arm64-macos-llvm` for Apple Silicon and `x64-macos-llvm` for Intel. The toolchain file gets the architecture from `VCPKG_TARGET_ARCHITECTURE`, or from `uname -m`.
 
-The LLVM version is not pinned, because the Homebrew `llvm` formula has no pinned version. CI installs the current version and reports it.
+The LLVM version is not pinned, because the Homebrew `llvm` formula has no pinned version. CI installs the current version and reports it. The Intel job of CI is different, because Homebrew makes no binary packages for Intel Macs any more: `tools/ci/install_macos_intel_tools.sh` installs LLVM 23.1.0, the last one that Homebrew made for them. On your own Intel Mac, `brew install llvm` compiles LLVM, which takes some hours.
 
 ## Universal binaries
 

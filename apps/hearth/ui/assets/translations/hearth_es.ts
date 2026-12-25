@@ -6288,12 +6288,12 @@ Suelta aquí archivos AC-3, E-AC-3, AC-4, TrueHD o MLP (sin procesar, MP4, Matro
         <translation>Esta compilación no lleva ningún archivo de avisos incrustado (:/notices/NOTICES.txt no se compiló); el NOTICES.txt que está junto a la aplicación y el LICENSE del repositorio indican lo que se distribuye.</translation>
     </message>
     <message>
-        <location filename="../../src/hearth_controller.cpp" line="3049"/>
+        <location filename="../../src/hearth_controller.cpp" line="3055"/>
         <source>saved to %1</source>
         <translation>guardado en %1</translation>
     </message>
     <message>
-        <location filename="../../src/hearth_controller.cpp" line="3052"/>
+        <location filename="../../src/hearth_controller.cpp" line="3058"/>
         <source>could not write %1: %2</source>
         <translation>no se pudo escribir %1: %2</translation>
     </message>

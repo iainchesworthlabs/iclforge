@@ -94,8 +94,11 @@ jobs:
     # case). This is deliberately generous - the slowest leg observed so far
     # (windows-llvm, packaging included on windows-msvc) is ~22 minutes - so
     # it should never fire for a legitimately slow-but-working run, only for
-    # a genuine hang anywhere in the job, known or not-yet-known.
-    timeout-minutes: 90
+    # a genuine hang anywhere in the job, known or not-yet-known. A release
+    # leg starts with a cold cache: on a self-hosted runner it built and
+    # tested for 81 minutes, and 90 then stopped it while cpack made the
+    # installer.
+    timeout-minutes: 150
     # A failing experimental leg annotates the run but does not fail it.
     continue-on-error: ${{ matrix.experimental || false }}
     strategy:
@@ -1055,7 +1058,35 @@ jobs:
       - name: Assert the packages have the Visual C++ runtime (Windows)
         if: matrix.packageable && (matrix.preset == 'windows-msvc' || (inputs.do_package && matrix.release_package)) && runner.os == 'Windows'
         shell: bash
-        run: python tools/ci/check_windows_runtime.py packages/*.zip
+        run: |
+          set -euo pipefail
+          python tools/ci/check_windows_runtime.py packages/*.zip
+          # The installer has the same files as the archives, thus their names are sufficient here.
+          if ! seven_zip="$(command -v 7z || ls '/c/Program Files/7-Zip/7z.exe')"; then
+            echo "::warning::this runner has no 7-Zip, thus the files in the installer were not examined."
+            exit 0
+          fi
+          for installer in packages/*.exe; do
+            "$seven_zip" l "$installer" > installer-files.txt
+            for dll in msvcp140.dll vcruntime140.dll; do
+              if ! grep -qi "[\\/ ]${dll}" installer-files.txt; then
+                echo "::error::${installer}: ${dll} is not in the installer. See cmake/WindowsRuntime.cmake."
+                exit 1
+              fi
+            done
+            echo "${installer}: the Visual C++ runtime is in the installer"
+          done
+
+      # A silent installation and its removal, for a release only. It does not stop the release: it
+      # needs an administrator, and a runner of our own keeps what a failed removal leaves.
+      - name: Install and uninstall the package (Windows)
+        if: matrix.packageable && inputs.do_package && matrix.release_package && runner.os == 'Windows'
+        continue-on-error: true
+        timeout-minutes: 10
+        shell: pwsh
+        run: |
+          $installer = (Get-Item packages/*.exe)[0].FullName
+          ./tools/ci/try_windows_installer.ps1 -Installer $installer
 
       # The demo's own archive (cmake/Packaging.cmake's crucible component).
       # Without this the component could stop being packaged - a stale

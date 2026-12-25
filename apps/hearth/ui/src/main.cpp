@@ -128,6 +128,7 @@
 #include "microphone_controller.hpp"
 #include "native_log_sink.hpp"
 #include "network_controller.hpp"
+#include "qml_garbage.hpp"
 #include "settings_migration.hpp"
 #include "single_instance.hpp"
 #include "window_memory.hpp"
@@ -218,6 +219,8 @@ int main(int argc, char** argv) {
     // comment says why that matters).
     iclforge::hearth::install_native_log_sink();
 
+    // Before the engine below is made, or Qt can free what the window still uses.
+    iclforge::theme::collect_qml_garbage_in_one_go();
     // Render on the GUI thread, as Crucible's window does and for the same
     // reason: the threaded loop's render thread paints a frame behind a
     // window drag on Windows.

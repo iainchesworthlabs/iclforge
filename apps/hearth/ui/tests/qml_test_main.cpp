@@ -50,6 +50,7 @@
 #include "microphone_input.hpp"
 #include "multi_track_files.hpp"
 #include "network_controller.hpp"
+#include "qml_garbage.hpp"
 #include "test_room.hpp"
 
 // Qt Quick Test entry point for the Hearth window: runs every tst_*.qml under
@@ -706,6 +707,8 @@ class HearthTestIsolation : public QObject {
 
 public slots:
     void applicationAvailable() {
+        // As main.cpp does, and before Qt Quick Test makes its engine.
+        iclforge::theme::collect_qml_garbage_in_one_go();
         QCoreApplication::setOrganizationName(QStringLiteral("iclforge"));
         QCoreApplication::setApplicationName(QStringLiteral("Hearth"));
         QQuickStyle::setStyle(QStringLiteral("Basic"));

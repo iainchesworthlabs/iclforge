@@ -1567,8 +1567,12 @@ async function startStub() {
     // not idle yet when next() closed the idle ones: a poll's answer, still going out, and the request to be dropped
     // then goes down that connection, and its second sending is answered. So a drop that met a reused connection
     // takes the same request's second sending with it, and that one is not recorded: the page sent it once.
+    // A spare connection counts as reused here: Chromium opens some ahead of need, and treats one that waited as it
+    // does one that carried a request. A spare is open when next() is called, or waits longer than SPARE_MS for its
+    // first request.
     const resends = new Map();
     const RESEND_WINDOW_MS = 3000;
+    const SPARE_MS = 100;
     let reusing = false; // reuseConnections(): the answers and the idle connections are left open
     const closing = (res) => {
         if (!reusing && (dropsPending > 0 || device.down > 0)) {
@@ -2326,6 +2330,7 @@ async function startStub() {
     }
 
     const server = http.createServer((req, res) => {
+        const reused = req.socket.served > 0 || req.socket.spare || Date.now() - req.socket.openedAt > SPARE_MS;
         // As bytes: an image's are not text.
         const chunks = [];
         req.on('data', (chunk) => chunks.push(chunk));
@@ -2333,7 +2338,6 @@ async function startStub() {
             const raw = Buffer.concat(chunks);
             const body = raw.toString('utf8');
             const route = req.method + ' ' + (req.url || '/').split('?')[0];
-            const reused = req.socket.served > 0;
             req.socket.served = (req.socket.served || 0) + 1;
             const resend = resends.get(route);
             if (resend && body === resend.body && Date.now() - resend.at < RESEND_WINDOW_MS) {
@@ -2380,6 +2384,7 @@ async function startStub() {
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
     const sockets = new Set();
     server.on('connection', (socket) => {
+        socket.openedAt = Date.now();
         sockets.add(socket);
         socket.on('close', () => sockets.delete(socket));
     });
@@ -2403,8 +2408,13 @@ async function startStub() {
             scripted.get(route).push(reply);
             if (reply === 'drop') {
                 dropsPending += 1;
-                if (!reusing) {
+                const spares = [...sockets].filter((socket) => !socket.served);
+                if (reusing) {
+                    spares.forEach((socket) => (socket.spare = true));
+                } else {
                     server.closeIdleConnections();
+                    // Node does not count a connection that has had no request as idle.
+                    spares.forEach((socket) => socket.destroy());
                 }
             }
         },

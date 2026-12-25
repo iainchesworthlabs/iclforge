@@ -59,8 +59,10 @@ public:
     OutputWatch& operator=(OutputWatch&&) = delete;
 
     // The outputs whose descriptors are read, in place of those before. An output added here is
-    // compared from its first reading on: adding one is not a change.
-    void watch(std::vector<std::string> ids);
+    // compared from its first reading on: adding one is not a change. `absent` is one of them that
+    // the caller has found not to be there: a descriptor at its first reading is a change, since it
+    // was plugged in between the two.
+    void watch(std::vector<std::string> ids, std::string absent = {});
 
     // An output changed: what a platform event does.
     void notify();
@@ -78,6 +80,7 @@ private:
     std::condition_variable wake_;
     bool stopping_ = false;
     std::vector<std::string> ids_;
+    std::string absent_;
     std::uint64_t events_ = 0;
 
     // The worker's own: the last reading of each output.

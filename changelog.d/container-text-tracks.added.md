@@ -1,1 +1,0 @@
-**The Matroska and MP4 readers give the text tracks of a file.** `read_text_tracks()` in `iclforge/containers/matroska/text.hpp` and `iclforge/containers/mp4/text.hpp` returns the cues with their times, and does not read the audio or the video.
